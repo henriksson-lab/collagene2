@@ -175,6 +175,9 @@ fn digest(s: &str) -> bool {
 #[derive(Default)]
 struct Budget {
     resource_only: bool,
+    /// Preliminary use of the SAME typed-origin traversal. Admit all currently
+    /// owned model trees before recursive serialization of their enclosing DTOs.
+    borrowed_models_only: bool,
     bytes: usize,
     steps: usize,
     bases: usize,
@@ -188,7 +191,6 @@ impl Budget {
         }
         add(&mut self.steps, plan.steps.len(), MAX_STEPS)?;
         add(&mut self.inputs, plan.inputs.len(), 1000)?;
-        crate::encoding::bounded_json::preflight(plan, MAX_AGGREGATE_ORIGIN_BYTES)?;
         for input in &plan.inputs {
             add(
                 &mut self.bases,
@@ -196,6 +198,27 @@ impl Budget {
                 MAX_INPUT_BASES,
             )?;
             self.models.molecule(&input.molecule)?;
+        }
+        for operation in &plan.steps {
+            self.operation_resources(operation)?;
+        }
+        Ok(())
+    }
+    fn operation_resources(&self, operation: &Operation) -> Result<(), Error> {
+        if crate::planning::editing::reference_count(operation)
+            > crate::planning::editing::MAX_SOURCES_PER_STEP
+        {
+            return Err(Error::TooLarge);
+        }
+        // Only fixed container bounds needed before expanding typed origins.
+        // Incomplete scientific settings remain editable declarations; their
+        // native method owners keep the existing resource/semantic checks.
+        match operation {
+            Operation::Topo { request, .. } | Operation::CheckedTopo { request, .. } => {
+                graph_resources(request)?
+            }
+            Operation::TopoActions { request, .. } => graph_resources(&request.preparation)?,
+            _ => {}
         }
         Ok(())
     }
@@ -233,6 +256,7 @@ impl Budget {
             }
         }
         for (index, op) in plan.steps.iter().enumerate() {
+            self.operation_resources(op)?;
             if matches!(
                 op,
                 Operation::ReconstructRunProduct {
@@ -264,6 +288,29 @@ enum Pending<'a> {
     DerivedRecord(std::borrow::Cow<'a, crate::material::derivation::Record>),
     TopoGraph(std::borrow::Cow<'a, crate::cloning::topo::graph_history::Capsule>),
     TopoGraphRecord(std::borrow::Cow<'a, crate::cloning::topo::graph_history::Record>),
+}
+impl Pending<'_> {
+    fn borrowed(&self) -> Pending<'_> {
+        match self {
+            Self::Run(origin) => Pending::Run(std::borrow::Cow::Borrowed(origin.as_ref())),
+            Self::Derived(origin) => Pending::Derived(std::borrow::Cow::Borrowed(origin.as_ref())),
+            Self::DerivedRecord(record) => {
+                Pending::DerivedRecord(std::borrow::Cow::Borrowed(record.as_ref()))
+            }
+            Self::TopoGraph(origin) => {
+                Pending::TopoGraph(std::borrow::Cow::Borrowed(origin.as_ref()))
+            }
+            Self::TopoGraphRecord(record) => {
+                Pending::TopoGraphRecord(std::borrow::Cow::Borrowed(record.as_ref()))
+            }
+        }
+    }
+}
+fn graph_resources(request: &crate::cloning::topo::Request) -> Result<(), Error> {
+    if request.recipe.materials.len() > 64 || request.steps.len() > 64 {
+        return Err(Error::TooLarge);
+    }
+    Ok(())
 }
 fn material_node(origin: &run_material::MaterialOrigin) -> Pending<'_> {
     match origin {
@@ -301,26 +348,35 @@ fn owned_graph_nodes(
             _ => None,
         })
 }
-fn origins(plan: &DesignPlan) -> Vec<(usize, Pending<'_>)> {
-    let mut result = vec![];
-    for op in &plan.steps {
-        match op {
-            Operation::ReconstructRunProduct { origin, .. } => {
-                result.push((1, Pending::Run(std::borrow::Cow::Borrowed(origin))))
-            }
-            Operation::ReconstructMaterial { origin, .. } => {
-                result.push((1, Pending::Derived(std::borrow::Cow::Borrowed(origin))))
-            }
-            Operation::Topo { request, .. } | Operation::CheckedTopo { request, .. } => {
-                result.extend(graph_nodes(request).map(|n| (1, n)))
-            }
-            Operation::TopoActions { request, .. } => {
-                result.extend(graph_nodes(&request.preparation).map(|n| (1, n)))
-            }
-            _ => {}
+fn operation_origins(operation: &Operation) -> Result<Vec<(usize, Pending<'_>)>, Error> {
+    // Fixed expansion bounds precede collection even for callers whose current
+    // plan has no semantic/native replay admission yet.
+    Budget::default().operation_resources(operation)?;
+    Ok(match operation {
+        Operation::ReconstructRunProduct { origin, .. } => {
+            vec![(1, Pending::Run(std::borrow::Cow::Borrowed(origin)))]
         }
+        Operation::ReconstructMaterial { origin, .. } => {
+            vec![(1, Pending::Derived(std::borrow::Cow::Borrowed(origin)))]
+        }
+        Operation::Topo { request, .. } | Operation::CheckedTopo { request, .. } => {
+            graph_nodes(request).map(|node| (1, node)).collect()
+        }
+        Operation::TopoActions { request, .. } => graph_nodes(&request.preparation)
+            .map(|node| (1, node))
+            .collect(),
+        _ => vec![],
+    })
+}
+fn origins(plan: &DesignPlan) -> Result<Vec<(usize, Pending<'_>)>, Error> {
+    if plan.steps.len() > MAX_STEPS {
+        return Err(Error::TooLarge);
     }
-    result
+    let mut result = vec![];
+    for operation in &plan.steps {
+        result.extend(operation_origins(operation)?);
+    }
+    Ok(result)
 }
 // Count bounded serialized structure without allocating a duplicate capsule. In
 // particular an opaque derived record is charged before its bytes are decoded.
@@ -425,6 +481,39 @@ pub fn validate_input_origins(
 
 fn walk<'a>(
     roots: Vec<(usize, Pending<'a>)>,
+    budget: Budget,
+    visit: impl FnMut(&Capsule, &Candidate) -> Result<(), Error>,
+    derived_visit: impl FnMut(
+        &crate::material::derivation::Record,
+        Option<&[crate::material::derivation::SourceSnapshot]>,
+    ) -> Result<(), Error>,
+    graph_visit: impl FnMut(
+        &crate::cloning::topo::graph_history::Record,
+        Option<&[crate::cloning::topo::Input]>,
+    ) -> Result<(), Error>,
+) -> Result<(), Error> {
+    // No source clone, opaque decode, hash or recursive JSON pass precedes this
+    // bounded borrowed model phase. Decoded opaque children subsequently enter
+    // through the canonical native Model/Location decoder, then this traversal.
+    walk_nodes(
+        roots
+            .iter()
+            .map(|(depth, node)| (*depth, node.borrowed()))
+            .collect(),
+        Budget {
+            resource_only: true,
+            borrowed_models_only: true,
+            ..Budget::default()
+        },
+        |_, _| Ok(()),
+        |_, _| Ok(()),
+        |_, _| Ok(()),
+    )?;
+    walk_nodes(roots, budget, visit, derived_visit, graph_visit)
+}
+
+fn walk_nodes<'a>(
+    roots: Vec<(usize, Pending<'a>)>,
     mut budget: Budget,
     mut visit: impl FnMut(&Capsule, &Candidate) -> Result<(), Error>,
     mut derived_visit: impl FnMut(
@@ -443,6 +532,13 @@ fn walk<'a>(
         }
         match node {
             Pending::Run(origin) => {
+                if budget.borrowed_models_only {
+                    if origin.inputs.len() > 1000 || origin.products.len() > 1000 {
+                        return Err(Error::TooLarge);
+                    }
+                    budget.model(&origin.target)?;
+                    continue;
+                }
                 if origin.candidate.len() > MAX_CAPSULE_BYTES {
                     return Err(Error::TooLarge);
                 }
@@ -485,6 +581,15 @@ fn walk<'a>(
                 }
             }
             Pending::Derived(origin) => {
+                if budget.borrowed_models_only {
+                    if origin.source_snapshots.len() > crate::material::derivation::MAX_SOURCES {
+                        return Err(Error::TooLarge);
+                    }
+                    for source in &origin.source_snapshots {
+                        budget.model(&source.molecule)?;
+                    }
+                    continue;
+                }
                 // Account the opaque bytes and full wrapper BEFORE decoding it.
                 charge_serialized_bounded(
                     &mut budget,
@@ -524,6 +629,15 @@ fn walk<'a>(
                 }
             }
             Pending::TopoGraph(origin) => {
+                if budget.borrowed_models_only {
+                    if origin.source_snapshots.len() > 32 {
+                        return Err(Error::TooLarge);
+                    }
+                    for source in &origin.source_snapshots {
+                        budget.model(&source.molecule)?;
+                    }
+                    continue;
+                }
                 charge_serialized_bounded(
                     &mut budget,
                     origin.as_ref(),
@@ -562,11 +676,14 @@ fn walk<'a>(
                 stack.extend(owned_graph_nodes(record.request.request).map(|n| (depth + 1, n)));
             }
             Pending::TopoGraphRecord(record) => {
-                charge_serialized_bounded(
-                    &mut budget,
-                    record.as_ref(),
-                    crate::cloning::topo::graph_history::MAX_RECORD_BYTES,
-                )?;
+                if !budget.borrowed_models_only {
+                    charge_serialized_bounded(
+                        &mut budget,
+                        record.as_ref(),
+                        crate::cloning::topo::graph_history::MAX_RECORD_BYTES,
+                    )?;
+                }
+                graph_resources(&record.request.request)?;
                 if budget.resource_only {
                     if record.schema_version != 2
                         || record.request.bindings.len() > 32
@@ -612,7 +729,9 @@ fn walk<'a>(
                 }
             }
             Pending::DerivedRecord(record) => {
-                charge_serialized(&mut budget, record.as_ref())?;
+                if !budget.borrowed_models_only {
+                    charge_serialized(&mut budget, record.as_ref())?;
+                }
                 if budget.resource_only {
                     if record.schema_version != 5
                         || record.request.sources.len() > crate::material::derivation::MAX_SOURCES
@@ -673,23 +792,41 @@ pub fn plan_resource_preflight(plan: &DesignPlan) -> Result<(), Error> {
     };
     budget.plan_resources(plan)?;
     walk(
-        origins(plan),
+        origins(plan)?,
         budget,
         |_, _| Ok(()),
         |_, _| Ok(()),
         |_, _| Ok(()),
-    )
+    )?;
+    crate::encoding::bounded_json::preflight(plan, MAX_AGGREGATE_ORIGIN_BYTES)
+}
+/// Current editable-operation resource admission through the same native origin
+/// owner. No synthetic plan, source semantics or scientific reconstruction.
+pub(crate) fn operation_resource_preflight(operation: &Operation) -> Result<(), Error> {
+    let budget = Budget {
+        resource_only: true,
+        ..Budget::default()
+    };
+    budget.operation_resources(operation)?;
+    walk(
+        operation_origins(operation)?,
+        budget,
+        |_, _| Ok(()),
+        |_, _| Ok(()),
+        |_, _| Ok(()),
+    )?;
+    crate::encoding::bounded_json::preflight(operation, MAX_AGGREGATE_ORIGIN_BYTES)
 }
 pub fn plan_preflight(plan: &DesignPlan) -> Result<(), Error> {
     if let Some(declaration) = &plan.standard {
         declaration.validate()?;
     }
-    if origins(plan).is_empty() {
+    if origins(plan)?.is_empty() {
         return Ok(());
     }
     let mut budget = Budget::default();
     budget.plan(plan)?;
-    let nodes = origins(plan);
+    let nodes = origins(plan)?;
     walk(nodes, budget, |_, _| Ok(()), |_, _| Ok(()), |_, _| Ok(()))
 }
 pub fn capsules_preflight<'a>(origins: impl IntoIterator<Item = &'a Capsule>) -> Result<(), Error> {
@@ -1046,7 +1183,7 @@ pub fn documentary_origins(
                 budget.plan(&record.plan)?;
                 budget.model(target)?;
                 nodes.extend(
-                    origins(&record.plan)
+                    origins(&record.plan)?
                         .into_iter()
                         .map(|(depth, node)| (depth + 1, node)),
                 );
@@ -1298,12 +1435,12 @@ fn workspace_walk(
     )
 }
 pub fn validate_plan_origins(workspace: &Workspace, plan: &DesignPlan) -> Result<(), Error> {
-    if origins(plan).is_empty() {
+    if origins(plan)?.is_empty() {
         return Ok(());
     }
     let mut budget = Budget::default();
     budget.plan(plan)?;
-    let nodes = origins(plan);
+    let nodes = origins(plan)?;
     workspace_walk(workspace, nodes, budget)
 }
 pub(crate) fn validate_run_capsule_origins(
@@ -1363,7 +1500,7 @@ pub fn visit_candidate_plans(
     let candidate = transfer::decode_candidate_shallow(first)?;
     budget.plan(&candidate.plan)?;
     visit(&candidate)?;
-    let nodes = origins(&candidate.plan)
+    let nodes = origins(&candidate.plan)?
         .into_iter()
         .map(|(depth, node)| (depth + 1, node))
         .collect();
@@ -1707,3 +1844,6 @@ mod scoped_replay_tests {
         assert!(replay(&origin, &saved).is_ok());
     }
 }
+
+#[cfg(test)]
+mod admission_tests;

@@ -14,11 +14,14 @@ pub(crate) fn lines(
         return Ok(vec![]);
     };
     let mut lines = vec![
-        "Declared source-part standard — advisory format review".into(),
+        "Declared part standard — advisory format review".into(),
         review.scope.clone(),
         format!(
-            "Plan {}; declaration {}; review {}.",
-            review.plan_revision, review.declaration_revision, review.review_revision
+            "Plan {}; declaration {}; review {}; retained review allowance {} bytes.",
+            review.plan_revision,
+            review.declaration_revision,
+            review.review_revision,
+            review.maximum_review_bytes
         ),
         format!(
             "Comparison allowance: requested {}, effective {:?}, remaining before {}; charge {:?}. Reservations after refusal are not measured comparisons.",
@@ -58,6 +61,13 @@ pub(crate) fn lines(
                 report.context_revision, report.assessment.request_revision, report.report_revision
             ));
             lines.push(report.profile.scope.clone());
+            for (index, coordinate) in review.coordinates.iter().enumerate() {
+                lines.push(format!(
+                    "Part {} realized coordinate axis: {:?}.",
+                    index + 1,
+                    coordinate
+                ));
+            }
             for (index, (source, part)) in report
                 .sources
                 .iter()
@@ -67,6 +77,21 @@ pub(crate) fn lines(
                 lines.push(format!("Part {} role {}: source revision {}, source start {} length {} reverse {}; slot {}; explicit oriented body [{}..{}).", index+1, source.id, source.revision, source.start, source.length, source.reverse, part.slot, part.body_start, part.body_end));
             }
             for finding in &report.assessment.findings {
+                if let (
+                    Some(index),
+                    collagene_assembly_standards::assessment::FindingKind::AvoidedSite {
+                        start,
+                        end,
+                        ..
+                    },
+                ) = (finding.part_index, &finding.kind)
+                {
+                    let mapped = review.map_interval(index, *start, *end)?;
+                    lines.push(format!(
+                        "Native declared-axis intervals (zero-based half-open): {:?}.",
+                        mapped
+                    ));
+                }
                 lines.push(format!(
                     "Part {:?}: {:?}; {:?}.",
                     finding.part_index.map(|i| i + 1),

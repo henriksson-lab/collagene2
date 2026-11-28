@@ -613,6 +613,74 @@ impl<'a, 'scope> Execution<'a, 'scope> {
                 CheckScope::Target { step_index: index }, "Target comparison is blocked because the designated final step has no established product; another successful branch is not substituted."));
         }
     }
+    /// Optional format advice consumes the same committed native material slots
+    /// after reconstruction. It never performs a second preparation or restores
+    /// private state from a retained report or molecule metadata.
+    pub fn assess_standard(&mut self, plan: &DesignPlan) -> Result<(), Error> {
+        if plan.standard.is_none() {
+            return Ok(());
+        }
+        let used = evidence_bytes(&self.report, VerificationReport::MAX_BYTES)?;
+        // finish only changes the short status value. Preserve its JSON framing
+        // headroom without charging optional advice to the material budget.
+        let available = VerificationReport::MAX_BYTES
+            .saturating_sub(used)
+            .saturating_sub(64);
+        let context = crate::cloning::assembly::standards::declaration::NativeContext::new(
+            &self.report.steps,
+            &self.physical,
+            available,
+        );
+        self.report.standard_review =
+            crate::cloning::assembly::standards::declaration::assess_declared(
+                plan,
+                &mut self.scientific.standards,
+                &context,
+            )?;
+        Ok(())
+    }
+
+    /// Atomic output admission failure, not a source-format or chemistry verdict.
+    /// Normal limited/failed advice is a typed Unavailable review; this branch is
+    /// reserved for an unrepresentable enclosing evidence envelope.
+    pub fn refuse_evidence(
+        self,
+    ) -> (
+        VerificationReport,
+        Vec<Option<TrackedDuplex>>,
+        Option<Result<super::super::ancestry::ReconstructionTrace, Error>>,
+    ) {
+        let ancestry_requested = self.ancestry.is_some() || self.ancestry_error.is_some();
+        *self.final_golden_gate = None;
+        let report = VerificationReport {
+            standard_review: None,
+            plan_revision: String::new(),
+            target_revision: String::new(),
+            engine_version: ENGINE_VERSION.into(),
+            status: Status::Invalid,
+            findings: vec![CheckFinding::new(
+                RuleId::Admission,
+                CheckVerdict::Fail,
+                CheckScope::Plan,
+                "The complete verification evidence could not be published within its resource bound. No reconstructed product or source-format verdict is published.",
+            )],
+            assumptions: vec![
+                "This is an output resource refusal, not a biological assessment.".into(),
+            ],
+            planned_steps: 0,
+            steps: Vec::new(),
+            exhaustive_alternative_search: false,
+            step_reports: Vec::new(),
+            physical_processing_reports: Vec::new(),
+            reference_step_reports: Vec::new(),
+        };
+        (
+            report,
+            Vec::new(),
+            ancestry_requested.then_some(Err(Error::TooLarge)),
+        )
+    }
+
     pub fn finish(
         mut self,
     ) -> (

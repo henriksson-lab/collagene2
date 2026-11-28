@@ -896,7 +896,7 @@ fn typed_reference_action_larger_than_manifest_limit_roundtrips_in_its_own_blob(
 #[test]
 fn current_archive_plan_records_preserve_declared_and_null_standard_and_require_the_field() {
     use collagene_core::cloning::assembly::standards::declaration::{
-        Declaration, DeclaredPart, ProfileRef,
+        Declaration, DeclaredPart, PartAxis, PartInterval, ProfileRef,
     };
     let mut workspace = simple();
     let source = workspace.revisions[&workspace.documents[0].head].clone();
@@ -927,8 +927,9 @@ fn current_archive_plan_records_preserve_declared_and_null_standard_and_require_
             role: "literal-part".into(),
             input_id: "source".into(),
             source_revision: source.revision(),
-            start: 0,
-            length: source.sequence.len(),
+            axis: PartAxis::OriginalReference,
+            prepared_source: None,
+            interval: PartInterval::Full,
             reverse: false,
             slot: "literal-slot".into(),
             body_start: 0,
@@ -947,7 +948,7 @@ fn current_archive_plan_records_preserve_declared_and_null_standard_and_require_
     );
     let files = unpack(&bytes).into_iter().collect::<BTreeMap<_, _>>();
     let manifest: Value = serde_json::from_slice(&files["manifest.json"]).unwrap();
-    assert_eq!(manifest["plan_schema"], 33);
+    assert_eq!(manifest["plan_schema"], 34);
     for index in 0..2 {
         let original = manifest["candidates"][index].as_str().unwrap();
         let mut record: Value =

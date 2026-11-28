@@ -1,9 +1,11 @@
 # Assembly-standard workflow: current implementation
 
-Current status, 2026-11-28. The registered F37 workflow passes the selected native
-and WASM checks in the combined F20/F28/F37 batch, including corrected native
-archive declaration retention and real SDK round trips.
-[Execution scope and source stages](connected-design-current-integration.json).
+Current status, 2026-11-28. Original-reference and prepared-strand advice pass
+native and WASM compilation. The current batch records 511 distinct effective
+passing focused cases and the final 230-tool memory-only MCP stdio check.
+[Exact execution scope and source hashes](prepared-standard-current-integration.json)
+include the corrected fixture, UI reorder bug and GenBank writer regression.
+Unchanged passing cases were retained rather than rerun on final binaries.
 Browser/application and final user acceptance remain unperformed.
 
 ## What is connected
@@ -11,17 +13,20 @@ Browser/application and final user acceptance remain unperformed.
 The assembly wizard now has a collapsed **Declared part standard (advisory)**
 section. The operator chooses an installed profile and explicitly binds it to the
 current stable source roles and exact retained events. Each part needs a declared
-grammar slot and explicit zero-based body start/exclusive end within its selected
-oriented source interval. Binding a profile leaves those fields blank; gene
+grammar slot, an explicit original-reference/prepared-top/prepared-bottom axis,
+a full or ranged source interval, and zero-based body start/exclusive end within
+that oriented interval. Binding a profile leaves body fields blank; gene
 names, feature labels, primers, tails and clamps do not supply their values.
 
 The current native contract is `DesignPlan.standard: Option<Declaration>`, a
 required-current nullable field on the single canonical plan. The declaration
-contains an installed profile ID/identity, ordered role/input/revision/interval/
-orientation/slot/body descriptors, and native assessment limits. It contains no
+contains an installed profile ID/identity, ordered role/input/revision/axis/interval/
+orientation/slot/body descriptors, a required nullable prepared-source locator,
+and native assessment limits. It contains no
 new molecule copies, executable DNA operation or alternate plan. The native
-standards owner resolves the plan's actual original input snapshots, checks exact
-revisions, and calls the existing `standards::Request`/`assess` implementation.
+standards owner resolves original input snapshots or committed native strand
+states from the same execution, checks source association, and calls the existing
+`standards::Request`/`assess` implementation.
 
 `VerificationReport.standard_review` is a separate required-current nullable
 advisory field. Its closed state is `Assessed(existing standards Report)` or
@@ -66,13 +71,33 @@ or clearing of that declaration. Rebinding is an explicit action that clears
 prior slot/body values. Scientific nonconformity in a fresh native review remains
 advisory; an unfinished/stale editable declaration is a separate workflow issue.
 
-Current support is original-reference input intervals only. Saved/prepared strand
-coordinates are not converted by length, DNA equality or labels. The UI refuses
-to bind a material-origin selector as an original part, and native physical-marker
-inputs produce typed unavailable advice without dropping physical products.
-Future prepared-part support needs a genuine native reference-coordinate receipt.
-The independent source-format review does not infer the final prepared fragment's
-ends, inserted PCR sequence or biological identity from its declared role.
+Original-reference and prepared-strand coordinates remain separate. Native recipe
+compilers bind a prepared part to the actual producer selected for its stable
+role, including Golden Gate restoration and treatment steps. The UI never guesses
+step indexes or prepared lengths. A full prepared interval is explicit and is
+resolved against the actual native strand only after reconstruction. Changed
+preparation settings require rebinding; body text is not reinterpreted silently.
+
+Advice runs after the existing native reconstruction and uses its private tracked
+slots. No second PCR, saved-material replay or alignment establishes coordinates.
+The selected stored top or bottom strand supplies the actual sequence, including
+literal primer additions and staggered ends. Geometry and product/state/view pins
+are retained in the report; they are not predeclared product revisions that would
+depend circularly on the plan's own hash. Bottom positions retain their stored
+strand axis rather than becoming original-reference positions through an offset
+or equal-DNA inference. Explicit reverse reading remains a separate declaration.
+
+Sequence-format advice does not assert that a body is fully paired, nick-free,
+cleavable or biologically functional. Nicks and overhangs remain truthful geometry
+context. Failed, reference-only, untracked or unrelated producer slots withhold
+prepared advice without changing chemistry or target findings. Imported metadata
+and retained reports cannot supply the private native context. Original-reference
+advice still refuses to treat physical-marker metadata as reference authority.
+
+Manual whole-plan edits remap locators along the same producer-index map used by
+operation dependencies. Removing a producer clears its advice locator; replacing
+a preparation clears its and its descendants' locators. Body intent remains for
+explicit rebinding. Saving the editor retains the updated declaration.
 
 Native overlap, ligation and tailing recipes and Golden Gate reaction requests
 carry the optional declaration into the plan before its final hash/verification.
@@ -85,7 +110,7 @@ method preview.
 
 ## Persistence and protocol output
 
-The editable draft payload is version 24. Named designs retain the current typed
+The editable draft payload is version 25. Named designs retain the current typed
 settings and exact standard event pins; library recovery inventories also retain
 working and inactive construct declarations. Source pin attestation checks actual
 retained events, not equal DNA or current heads. Restoring settings does not

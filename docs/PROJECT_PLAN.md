@@ -5735,3 +5735,57 @@ records its Windows portable executable, macOS installers/app archive and Debian
 package; those artifacts exclude this newer annotation-merge source. Partial or
 indel donor correspondence and general qualifier reconciliation remain outside
 the implemented merge scope. The full implementation goal remains active.
+
+### Prepared-part standard advice — current integration batch
+
+The next F37 batch extends the same declaration and checker to explicit original,
+prepared-top and prepared-bottom coordinate axes. Full or ranged intervals and
+body offsets are declared explicitly. Native recipe compilers bind actual
+prepared sources; the verifier supplies committed strand states from its one
+existing reconstruction. Product/state/view revisions belong to the resulting
+review, avoiding a circular dependency on the plan's own revision. Literal
+primer-added DNA remains visible; stored bottom coordinates are not relabeled as
+original-reference coordinates. Nicks and staggered ends retain geometry without
+turning sequence-format advice into a chemical or experimental pass.
+
+Whole-plan graph edits now move prepared-source locators with their actual
+producer. Removing or replacing a preparation clears affected bindings for
+explicit rebinding while retaining body intent. The manual editor retains this
+updated declaration when saving. This replaces the superseded public step-vector
+editing interface directly; it adds no compatibility wrapper.
+
+Integration review also found recursive serialization preceding borrowed model
+tree admission in the native origin resource owner. The canonical guard now
+admits owned root and nested source snapshots before recursive counting or
+hashing, reusing the existing origin traversal and resource limits. Deep owned
+location fixtures are part of this batch; this is a resource-order correction,
+not a new scientific engine or an expanded limit.
+
+Current source versions are plan 34, candidate 36, worker 141, verifier science-40
+and active draft 25. Native and WASM compilation pass, with 511 distinct effective
+passing focused cases and the final 230-tool memory-only MCP stdio check.
+The two initial case failures were a missing terminal-chemistry declaration in a
+new fixture and a real positional-index UI binding bug; both are corrected.
+The published-CI GenBank writer regression is also fixed and its five unit cases
+pass. Unchanged passing cases were retained rather than rerun on final binaries.
+[Current evidence](audits/prepared-standard-current-integration.json) records the
+exact source hashes and execution scope. Browser and GUI acceptance remain deferred.
+
+### Next cloning batch: restriction setup evidence
+
+A source audit after the prepared-part work identifies a remaining F21 workflow
+gap: restriction conditions retain buffer, formulation, temperature and time,
+while star activity and duration assessment are explicitly always Unknown.
+Reaction-volume arithmetic is retained separately; enzyme dose, stock glycerol
+contributions and assay substrate are not yet connected to supplier evidence.
+
+Implement a bounded formulation-specific declared reaction context using the
+existing exact quantity arithmetic. Admit only a small primary-source-reviewed
+set of conditional observations, matching all required assay dimensions; absent,
+stale or mismatched dimensions remain Unknown. Retain the declared context and
+assessment through setup controls, saved quantities and HTML/PDF output, separately
+from molecular reconstruction. This introduces no inventory, universal glycerol
+or time threshold, experimental success probability or external scientific tool.
+Catalogue evidence, core assessment and workflow/output can be separate workers
+in one coherent integration batch. Additional practical formulations require
+primary evidence before inclusion.

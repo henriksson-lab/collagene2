@@ -602,7 +602,7 @@ async fn declared_standard_survives_session_workspace_and_candidate_with_fresh_a
     use collagene_core::{
         cloning::assembly::standards::{
             self,
-            declaration::{Declaration, DeclaredPart, ProfileRef},
+            declaration::{Declaration, DeclaredPart, PartAxis, PartInterval, ProfileRef},
         },
         verification::evidence::VerificationReport,
     };
@@ -623,8 +623,9 @@ async fn declared_standard_survives_session_workspace_and_candidate_with_fresh_a
             role: "promoter-part".into(),
             input_id: "source".into(),
             source_revision: source.revision(),
-            start: 0,
-            length: 6,
+            axis: PartAxis::OriginalReference,
+            prepared_source: None,
+            interval: PartInterval::Full,
             reverse: false,
             slot: "promoter".into(),
             body_start: 0,
@@ -755,4 +756,174 @@ async fn declared_standard_survives_session_workspace_and_candidate_with_fresh_a
     assert_eq!(unavailable["status"], baseline["status"]);
     client.cancel().await.unwrap();
     server.await.unwrap();
+}
+
+#[tokio::test]
+async fn actual_prepared_pcr_standard_axes_survive_sdk_verification_without_changing_product_or_status()
+ {
+    use collagene_core::{
+        chemistry::Strand,
+        cloning::assembly::standards::{
+            self,
+            declaration::{
+                CoordinateBinding, Declaration, DeclaredPart, DeclaredReviewState, PartAxis,
+                PartInterval, ProfileRef,
+            },
+        },
+        sequence::analysis::Primer,
+        verification::evidence::VerificationReport,
+    };
+    const PREFIX: &str = "GAATTCGCGGCCGCTTCTAGAG";
+    const BODY: &str = "AGTCGCAT";
+    const SUFFIX: &str = "TACTAGTAGCGGCCGCTGCAG";
+    let (client, server) = setup().await;
+    let source = Molecule::dna(
+        "Actual independent prepared SDK source",
+        BODY,
+        Topology::Linear,
+    )
+    .unwrap();
+    let target = Molecule::dna(
+        "Actual independent prepared SDK target",
+        &format!("{PREFIX}{BODY}{SUFFIX}"),
+        Topology::Linear,
+    )
+    .unwrap();
+    let frame = Workspace::from_documents(
+        "Actual prepared SDK inputs",
+        vec![source.clone(), target.clone()],
+        1,
+    )
+    .unwrap();
+    call(
+        &client,
+        "import_workspace_archive",
+        json!({"data_base64":STANDARD.encode(workspace::save_workspace(&frame).unwrap())}),
+    )
+    .await;
+    let documents = call(&client, "list_documents", json!({})).await;
+    let reference = |name: &str| {
+        let document = documents["documents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|document| document["name"] == name)
+            .unwrap();
+        json!({"id":document["id"],"revision":document["revision"]})
+    };
+    let profile = standards::catalogue()
+        .unwrap()
+        .into_iter()
+        .find(|profile| profile.profile_id == collagene_assembly_standards::profile::RFC10_ID)
+        .unwrap();
+    let declaration = Declaration {
+        profile: ProfileRef {
+            profile_id: profile.profile_id,
+            profile_identity: profile.profile_identity,
+        },
+        parts: vec![DeclaredPart {
+            role: "actual-PCR-prepared-format".into(),
+            input_id: "body".into(),
+            source_revision: source.revision(),
+            axis: PartAxis::PreparedTop,
+            prepared_source: Some(Source::Step(0)),
+            interval: PartInterval::Full,
+            reverse: false,
+            slot: "noncoding".into(),
+            body_start: PREFIX.len(),
+            body_end: PREFIX.len() + BODY.len(),
+        }],
+        limits: Default::default(),
+    };
+    let reverse_tail = collagene_model::Sequence::dna(SUFFIX)
+        .unwrap()
+        .reverse_complement()
+        .unwrap();
+    let steps = vec![Operation::Pcr {
+        template: Source::Input("body".into()),
+        forward: Primer::new("Forward", "AGTC", PREFIX).unwrap(),
+        reverse: Primer::new("Reverse", "ATGC", reverse_tail.as_str()).unwrap(),
+        template_strand: Strand::Top,
+    }];
+    let mut proposal = json!({"name":"Actual prepared SDK advice","target":reference(&target.name),"inputs":[{"id":"body","document":reference(&source.name)}],"steps":steps,"standard":null});
+    let ordinary = call(&client, "propose_plan", proposal.clone()).await;
+    let baseline = call(
+        &client,
+        "verify_plan",
+        json!({"plan_revision":ordinary["plan_revision"]}),
+    )
+    .await;
+    let baseline: VerificationReport =
+        serde_json::from_slice(&artifact(&client, &baseline["artifact_id"]).await).unwrap();
+    proposal["standard"] = serde_json::to_value(&declaration).unwrap();
+    let prepared = call(&client, "propose_plan", proposal.clone()).await;
+    let verified = call(
+        &client,
+        "verify_plan",
+        json!({"plan_revision":prepared["plan_revision"]}),
+    )
+    .await;
+    let full: VerificationReport =
+        serde_json::from_slice(&artifact(&client, &verified["artifact_id"]).await).unwrap();
+    assert_eq!(full.status, baseline.status);
+    assert_eq!(
+        full.product(0).unwrap().sequence,
+        baseline.product(0).unwrap().sequence
+    );
+    let review = full.standard_review.as_ref().unwrap();
+    let DeclaredReviewState::Assessed(report) = &review.state else {
+        panic!("actual prepared view unavailable")
+    };
+    assert_eq!(
+        report.assessment.outcome,
+        collagene_assembly_standards::assessment::Outcome::Conforms
+    );
+    let CoordinateBinding::PreparedStrand {
+        strand,
+        source_length,
+        product_revision,
+        ..
+    } = &review.coordinates[0]
+    else {
+        panic!("missing actual prepared axis")
+    };
+    assert_eq!(*strand, Strand::Top);
+    assert_eq!(*source_length, target.sequence.len());
+    assert_eq!(product_revision, &full.product(0).unwrap().revision());
+    let mut bottom = declaration;
+    bottom.parts[0].axis = PartAxis::PreparedBottom;
+    bottom.parts[0].reverse = true;
+    proposal["standard"] = serde_json::to_value(&bottom).unwrap();
+    let bottom = call(&client, "propose_plan", proposal).await;
+    let bottom = call(
+        &client,
+        "verify_plan",
+        json!({"plan_revision":bottom["plan_revision"]}),
+    )
+    .await;
+    let bottom: VerificationReport =
+        serde_json::from_slice(&artifact(&client, &bottom["artifact_id"]).await).unwrap();
+    assert_eq!(bottom.status, baseline.status);
+    let review = bottom.standard_review.as_ref().unwrap();
+    assert!(matches!(
+        &review.coordinates[0],
+        CoordinateBinding::PreparedStrand {
+            strand: Strand::Bottom,
+            ..
+        }
+    ));
+    let DeclaredReviewState::Assessed(report) = &review.state else {
+        panic!("actual stored Bottom view unavailable")
+    };
+    assert_eq!(
+        report.assessment.outcome,
+        collagene_assembly_standards::assessment::Outcome::Conforms
+    );
+    assert_eq!(
+        bottom.product(0).unwrap().sequence,
+        baseline.product(0).unwrap().sequence
+    );
+    assert_eq!(call(&client, "list_documents", json!({})).await, documents);
+    drop(client);
+    server.abort();
 }

@@ -42,7 +42,7 @@ pub struct Proposal {
     pub inputs: Vec<BoundInput>,
     /// Typed operations refer to input IDs or earlier steps. OverlapExtension explicitly denatures/reanneals two intact linear tracked duplexes and extends their selected terminal pairing; use actual PCR oligos before and after it. Reference overlap assemblies cannot substitute for physical PCR templates.
     pub steps: Vec<Operation>,
-    /// Explicit nullable source-format advisory declaration; not physical standard acceptance.
+    /// Explicit nullable part-format advice with a declared original or prepared strand axis; no physical standard acceptance.
     #[serde(deserialize_with = "Option::deserialize")]
     #[schemars(required)]
     pub standard: Option<collagene_core::cloning::assembly::standards::declaration::Declaration>,
@@ -606,6 +606,8 @@ impl CollageneServer {
                 "requested_limits": review.requested_limits,
                 "effective_limits": review.effective_limits,
                 "charge": review.charge,
+                "coordinates": review.coordinates,
+                "maximum_review_bytes": review.maximum_review_bytes,
                 "assessment": state,
                 "full_evidence_artifact": artifact,
             })

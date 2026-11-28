@@ -313,3 +313,6 @@ impl Report {
 pub mod declaration;
 #[cfg(test)]
 mod declared_tests;
+
+#[cfg(test)]
+mod prepared_tests;

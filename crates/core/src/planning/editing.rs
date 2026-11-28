@@ -1,6 +1,6 @@
 //! Atomic edits of a typed plan's dependency graph. Original step identities are
 //! remapped explicitly; molecule content, targets and science are never evaluated.
-use crate::planning::plan::{Operation, Source};
+use crate::planning::plan::{DesignPlan, Operation, Source};
 use collagene_model::Error;
 use std::collections::BTreeSet;
 pub const MAX_INPUTS: usize = 1000;
@@ -103,12 +103,12 @@ pub fn validate_steps(input_ids: &[String], steps: &[Operation]) -> Result<(), E
 }
 /// `to` is the moved step's final zero-based index. Dependencies retain their
 /// original producing-step identity; moving a consumer before its producer fails.
-pub fn moved(
+fn moved_steps(
     input_ids: &[String],
     steps: &[Operation],
     from: usize,
     to: usize,
-) -> Result<Vec<Operation>, Error> {
+) -> Result<EditedGraph, Error> {
     validate_steps(input_ids, steps)?;
     if from >= steps.len() || to >= steps.len() {
         return Err(bad("move index is outside the step list"));
@@ -140,15 +140,18 @@ pub fn moved(
         }
         result.push(operation);
     }
-    Ok(result)
+    Ok(EditedGraph {
+        steps: result,
+        mapping: mapping.into_iter().map(Some).collect(),
+    })
 }
 /// Refuses removal of a referenced producer. Remaining dependency identities are
 /// retained with shifted indexes; dependent subgraphs are never silently deleted.
-pub fn removed(
+fn removed_steps(
     input_ids: &[String],
     steps: &[Operation],
     index: usize,
-) -> Result<Vec<Operation>, Error> {
+) -> Result<EditedGraph, Error> {
     validate_steps(input_ids, steps)?;
     if index >= steps.len() {
         return Err(bad("remove index is outside the step list"));
@@ -176,16 +179,21 @@ pub fn removed(
         }
         result.push(operation);
     }
-    Ok(result)
+    Ok(EditedGraph {
+        steps: result,
+        mapping: (0..steps.len())
+            .map(|old| (old != index).then(|| if old > index { old - 1 } else { old }))
+            .collect(),
+    })
 }
 /// Existing steps use their old indexes. A new operation's Step references also
 /// use PRE-insertion indexes and must already precede the insertion position.
-pub fn inserted(
+fn inserted_steps(
     input_ids: &[String],
     steps: &[Operation],
     index: usize,
     operation: Operation,
-) -> Result<Vec<Operation>, Error> {
+) -> Result<EditedGraph, Error> {
     validate_steps(input_ids, steps)?;
     if index > steps.len() || steps.len() >= MAX_STEPS {
         return Err(bad("insert position or step capacity is invalid"));
@@ -209,16 +217,21 @@ pub fn inserted(
             result.push(old);
         }
     }
-    Ok(result)
+    Ok(EditedGraph {
+        steps: result,
+        mapping: (0..steps.len())
+            .map(|old| Some(if old >= index { old + 1 } else { old }))
+            .collect(),
+    })
 }
 /// Replacement retains this step's identity for later consumers. It does not
 /// claim that changed preparation settings still produce a suitable molecule.
-pub fn replaced(
+fn replaced_steps(
     input_ids: &[String],
     steps: &[Operation],
     index: usize,
     operation: Operation,
-) -> Result<Vec<Operation>, Error> {
+) -> Result<EditedGraph, Error> {
     if steps.len() > MAX_STEPS || index >= steps.len() {
         return Err(bad("replace index or step capacity is invalid"));
     }
@@ -230,5 +243,81 @@ pub fn replaced(
     }
     let mut result = steps.to_vec();
     result[index] = operation;
-    Ok(result)
+    let mut changed = vec![false; result.len()];
+    changed[index] = true;
+    // Dependencies are already a validated DAG. A changed preparation also
+    // changes the coordinate meaning of every descendant preparation.
+    for current in index + 1..result.len() {
+        changed[current] = references(&result[current])?
+            .iter()
+            .any(|source| matches!(source, Source::Step(prior) if changed[*prior]));
+    }
+    Ok(EditedGraph {
+        steps: result,
+        mapping: changed
+            .into_iter()
+            .enumerate()
+            .map(|(old, changed)| (!changed).then_some(old))
+            .collect(),
+    })
+}
+
+/// Native graph identity changes, shared by operation edges and advice locators.
+/// This is an in-process edit result, never a serialized plan representation.
+struct EditedGraph {
+    steps: Vec<Operation>,
+    mapping: Vec<Option<usize>>,
+}
+impl EditedGraph {
+    fn install(self, mut plan: DesignPlan) -> Result<DesignPlan, Error> {
+        if let Some(standard) = &mut plan.standard {
+            for part in &mut standard.parts {
+                if let Some(Source::Step(old)) = &part.prepared_source {
+                    part.prepared_source =
+                        self.mapping.get(*old).copied().flatten().map(Source::Step);
+                }
+            }
+        }
+        plan.steps = self.steps;
+        crate::material::capsule::plan_resource_preflight(&plan)?;
+        Ok(plan)
+    }
+}
+impl DesignPlan {
+    fn edit_input_ids(&self) -> Result<Vec<String>, Error> {
+        // Source models and opaque saved-origin scopes are admitted before any
+        // operation cloning. Scientific settings remain editable declarations.
+        crate::material::capsule::plan_resource_preflight(self)?;
+        let ids = self
+            .inputs
+            .iter()
+            .map(|input| input.id.clone())
+            .collect::<Vec<_>>();
+        identifiers(&ids)?;
+        Ok(ids)
+    }
+    /// Move a producer and all references to its exact identity together.
+    pub fn moved(self, from: usize, to: usize) -> Result<Self, Error> {
+        let ids = self.edit_input_ids()?;
+        moved_steps(&ids, &self.steps, from, to)?.install(self)
+    }
+    /// Remove an unreferenced operation. Optional advice referring to the deleted
+    /// producer becomes explicitly unbound instead of selecting the shifted slot.
+    pub fn removed(self, index: usize) -> Result<Self, Error> {
+        let ids = self.edit_input_ids()?;
+        removed_steps(&ids, &self.steps, index)?.install(self)
+    }
+    /// Insert one operation; references use the pre-insertion step identities.
+    pub fn inserted(self, index: usize, operation: Operation) -> Result<Self, Error> {
+        let ids = self.edit_input_ids()?;
+        crate::material::capsule::operation_resource_preflight(&operation)?;
+        inserted_steps(&ids, &self.steps, index, operation)?.install(self)
+    }
+    /// Replacing a preparation invalidates its and its descendants' optional
+    /// prepared-coordinate bindings. Body intent remains available for rebinding.
+    pub fn replaced(self, index: usize, operation: Operation) -> Result<Self, Error> {
+        let ids = self.edit_input_ids()?;
+        crate::material::capsule::operation_resource_preflight(&operation)?;
+        replaced_steps(&ids, &self.steps, index, operation)?.install(self)
+    }
 }

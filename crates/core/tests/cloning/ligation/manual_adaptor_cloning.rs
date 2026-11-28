@@ -6,10 +6,7 @@ use collagene_core::{
         workspace::{self, Workspace},
     },
     material::lineage::{self as run_lineage, EventBinding, InputEventBinding},
-    planning::{
-        editing as edit,
-        plan::{DesignPlan, Operation, OrientedSource, PlanInput, Source},
-    },
+    planning::plan::{DesignPlan, Operation, OrientedSource, PlanInput, Source},
     verification::{self as v, evidence::Status},
 };
 use collagene_model::{Molecule, Topology};
@@ -31,7 +28,12 @@ fn fixture() -> (DesignPlan, Molecule) {
         input("adaptor-bottom", BOTTOM, Topology::Linear),
         input("original-backbone", BACKBONE, Topology::Circular),
     ];
-    let ids = inputs.iter().map(|i| i.id.clone()).collect::<Vec<_>>();
+    let target = Molecule::dna(
+        "Independently specified22bp circle",
+        TARGET,
+        Topology::Circular,
+    )
+    .unwrap();
     let initial = vec![Operation::AnnealOligos {
         top: Source::Input("adaptor-top".into()),
         bottom: Source::Input("adaptor-bottom".into()),
@@ -43,54 +45,44 @@ fn fixture() -> (DesignPlan, Molecule) {
         },
         candidate_index: 0,
     }];
-    let steps = edit::inserted(
-        &ids,
-        &initial,
-        1,
-        Operation::Digest {
-            template: Source::Input("original-backbone".into()),
-            enzymes: vec!["EcoRI".into()],
-            fragment_index: 0,
-        },
-    )
-    .unwrap();
-    let steps = edit::inserted(
-        &ids,
-        &steps,
-        2,
-        Operation::Ligate {
-            fragments: vec![
-                OrientedSource {
-                    source: Source::Step(1),
-                    reverse: false,
-                },
-                OrientedSource {
-                    source: Source::Step(0),
-                    reverse: false,
-                },
-            ],
-            circular: true,
-            allow_nicked: false,
-            options: Default::default(),
-        },
-    )
-    .unwrap();
-    let target = Molecule::dna(
-        "Independently specified22bp circle",
-        TARGET,
-        Topology::Circular,
-    )
-    .unwrap();
-    (
-        DesignPlan {
-            standard: None,
-            name: "Annealed adaptor into a separately digested backbone".into(),
-            target_revision: target.revision(),
-            inputs,
-            steps,
-        },
-        target,
-    )
+    let plan = DesignPlan {
+        standard: None,
+        name: "Annealed adaptor into a separately digested backbone".into(),
+        target_revision: target.revision(),
+        inputs,
+        steps: initial,
+    };
+    let plan = plan
+        .inserted(
+            1,
+            Operation::Digest {
+                template: Source::Input("original-backbone".into()),
+                enzymes: vec!["EcoRI".into()],
+                fragment_index: 0,
+            },
+        )
+        .unwrap();
+    let plan = plan
+        .inserted(
+            2,
+            Operation::Ligate {
+                fragments: vec![
+                    OrientedSource {
+                        source: Source::Step(1),
+                        reverse: false,
+                    },
+                    OrientedSource {
+                        source: Source::Step(0),
+                        reverse: false,
+                    },
+                ],
+                circular: true,
+                allow_nicked: false,
+                options: Default::default(),
+            },
+        )
+        .unwrap();
+    (plan, target)
 }
 #[test]
 fn literal_adaptor_annealing_and_actual_backbone_digest_form_the_frozen_circle() {
@@ -168,12 +160,11 @@ fn literal_adaptor_annealing_and_actual_backbone_digest_form_the_frozen_circle()
 #[test]
 fn dependency_preserving_edits_reverify_while_invalid_order_or_target_never_inherits_success() {
     let (mut plan, target) = fixture();
-    let ids = plan.inputs.iter().map(|i| i.id.clone()).collect::<Vec<_>>();
     let before = serde_json::to_vec(&plan.steps).unwrap();
-    assert!(edit::removed(&ids, &plan.steps, 0).is_err());
-    assert!(edit::moved(&ids, &plan.steps, 0, 2).is_err());
+    assert!(plan.clone().removed(0).is_err());
+    assert!(plan.clone().moved(0, 2).is_err());
     assert_eq!(serde_json::to_vec(&plan.steps).unwrap(), before);
-    plan.steps = edit::moved(&ids, &plan.steps, 1, 0).unwrap();
+    plan = plan.moved(1, 0).unwrap();
     let r = v::engine::verify(&plan, &target);
     assert_eq!(
         r.status,

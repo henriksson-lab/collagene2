@@ -1,0 +1,263 @@
+{
+  "date": "2026-11-28",
+  "base_commit": "340c4961eeca4e8f0879479eb17098491065f246",
+  "status": "verified",
+  "scope": "F37 original/prepared stored-strand standard reviews; native actual-producer binding; whole-plan editor remapping; literal PCR/digest geometry; bounded canonical capsule admission order; current UI, SDK and printable evidence. Also correct a published-CI GenBank writer regression.",
+  "compiler_runs": [
+    {
+      "target": "native",
+      "run": 1,
+      "success": false,
+      "diagnostics": [
+        {
+          "message": "no variant, associated function, or constant named `Pcr` found for enum `cloning_methods_model::OverlapPreparation` in the current scope",
+          "locations": [
+            {
+              "path": "crates/web/src/assembly/draft/model/tests/standard_tests.rs",
+              "line": 272
+            }
+          ]
+        },
+        {
+          "message": "cannot find type `PartAxis` in this scope",
+          "locations": [
+            {
+              "path": "crates/core/tests/history/workspace/workspace.rs",
+              "line": 930
+            }
+          ]
+        },
+        {
+          "message": "cannot find type `PartInterval` in this scope",
+          "locations": [
+            {
+              "path": "crates/core/tests/history/workspace/workspace.rs",
+              "line": 932
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "native",
+      "run": 2,
+      "success": true,
+      "diagnostics": []
+    },
+    {
+      "target": "native",
+      "run": 3,
+      "success": true,
+      "diagnostics": []
+    },
+    {
+      "target": "native",
+      "run": 4,
+      "success": true,
+      "diagnostics": []
+    },
+    {
+      "target": "wasm",
+      "run": 1,
+      "success": true,
+      "diagnostics": []
+    },
+    {
+      "target": "wasm",
+      "run": 2,
+      "success": true,
+      "diagnostics": []
+    }
+  ],
+  "distinct_effective_passing_cases": 511,
+  "effective_failing_cases": 0,
+  "historical_failure_outcomes": [
+    {
+      "package": "collagene-core",
+      "target": "collagene_core",
+      "test": "cloning::assembly::standards::prepared_tests::native_nicked_prepared_sequence_retains_geometry_without_turning_format_advice_into_a_ligation_gate",
+      "result": "FAILED",
+      "stage": "initial",
+      "binary_sha256": "6911aa894f4608915f76b9f881b202dcb52b73a7d0f289b50b3c0ad989aaf780"
+    },
+    {
+      "package": "collagene-web",
+      "target": "collagene-web",
+      "test": "assembly::draft::model::standard_tests::role_reorder_changes_declared_grammar_order_without_guessing_new_body_geometry",
+      "result": "FAILED",
+      "stage": "initial",
+      "binary_sha256": "3bdaf5de43389c4391e0078e7ade14cfe46e538a34d0f15c67e9f4d060fbb95e"
+    }
+  ],
+  "case_index": "docs/audits/prepared-standard-cases.tsv",
+  "case_index_sha256": "2fb16037bc42ac192663dc619cc36e4c482ef9533898f466725339e4f55b0b0f",
+  "current_input_files": {
+    "crates/core/src/chemistry/tracked_duplex.rs": {
+      "sha256": "88e4e776260c3557bf26a895e4f10059a3a4be6d22c4a89b958408a38f6925cd",
+      "bytes": 65761
+    },
+    "crates/core/src/cloning/assembly/library_history.rs": {
+      "sha256": "277e68fdcf3d94374d1ebef8faab5e1318c6bb918139fc0a053567330bd26ba4",
+      "bytes": 19404
+    },
+    "crates/core/src/cloning/assembly/recipe.rs": {
+      "sha256": "75af6e11d06f649672636cbb6759dfd479ef2555dec132182a0efef229c3adc6",
+      "bytes": 93547
+    },
+    "crates/core/src/cloning/assembly/standards.rs": {
+      "sha256": "7948f595c865599d06357cbf464ec6a3832e133f00a5cb0248a0f6bd29e996dc",
+      "bytes": 11349
+    },
+    "crates/core/src/cloning/assembly/standards/declaration.rs": {
+      "sha256": "a941a3097e35ab3fbf703e96b0c3588c9cfd2cc563b4ba0e9837542c4b7b0483",
+      "bytes": 55727
+    },
+    "crates/core/src/cloning/assembly/standards/declared_tests.rs": {
+      "sha256": "a9ca6e83e23670ecbf5a7098450b527c648a2ed553443e62b5340a8bd30cb999",
+      "bytes": 19840
+    },
+    "crates/core/src/cloning/assembly/standards/prepared_tests.rs": {
+      "sha256": "f41fc2c666aaaed5ecf21df07ae593eac754ea3f5a48550f21a6498a8d6461c6",
+      "bytes": 20258
+    },
+    "crates/core/src/cloning/golden_gate/reaction.rs": {
+      "sha256": "1117310b1a2531083e1e13d0c3eade7de54630934a242a134891e77276d5c6a5",
+      "bytes": 23914
+    },
+    "crates/core/src/cloning/ligation/recipe.rs": {
+      "sha256": "cdead45e48ba4a3b6fa58e010c448fed3edc360c8c2f05eaa99b9efefe8841a0",
+      "bytes": 24142
+    },
+    "crates/core/src/cloning/ligation/tailing_recipe.rs": {
+      "sha256": "cfbeb802beee0ea828f9553430e13df2b154f12471fa3090048566a559e205c9",
+      "bytes": 21365
+    },
+    "crates/core/src/documents/workspace.rs": {
+      "sha256": "2701880cca0416d67bb87b578251b3a6fecb18287ee7f609cbddb96bed801afb",
+      "bytes": 54920
+    },
+    "crates/core/src/formats/sequence/feature_writer.rs": {
+      "sha256": "90722cd2f9d11e81b5aa5609c87754a3f2f3f14b407134a7bc74343ad13dc0fe",
+      "bytes": 13524
+    },
+    "crates/core/src/material/capsule.rs": {
+      "sha256": "25e81b7908be30568bcee37253817f55c59c940771b3fe93c837982c3d23cf6b",
+      "bytes": 72044
+    },
+    "crates/core/src/material/capsule/admission_tests.rs": {
+      "sha256": "b1e0df5bb41e2ca72a41393b5cbc146c0f3b08abde874ca20042f80727ba0ae1",
+      "bytes": 3224
+    },
+    "crates/core/src/output/standard_review.rs": {
+      "sha256": "5fa4e853d36431b8083b68500833e14cbd74ee09b071e7cf72a4f81d3e39e80d",
+      "bytes": 5351
+    },
+    "crates/core/src/planning/editing.rs": {
+      "sha256": "8b6b27ea157599fa1e0722876ea384b2f3ce10c5132ee36d44d5d5a9b7f1e7e9",
+      "bytes": 12406
+    },
+    "crates/core/src/protocol/schema.rs": {
+      "sha256": "cc646f21bcde05bdb81ba62a4a9af7c69a326564df54a2de9fe9ba7ce5a5e5d6",
+      "bytes": 51270
+    },
+    "crates/core/src/verification/engine.rs": {
+      "sha256": "4203b2e7bffad8cebbbebd5f9c22e4844ee1c00ffc5dd695e3b70b91be52d1b8",
+      "bytes": 18717
+    },
+    "crates/core/src/verification/engine/execution.rs": {
+      "sha256": "a4e9444c3cf4cd22e9b80f85723ebdf3fbe82627a4f7d47938d44664af610069",
+      "bytes": 31317
+    },
+    "crates/core/src/verification/evidence.rs": {
+      "sha256": "18a63d727d4acfc009da4c5d874b70d3cedf2769f6d674e045f6494862993a37",
+      "bytes": 26263
+    },
+    "crates/core/src/verification/mod.rs": {
+      "sha256": "af8b68d7f077cdee6d54f502e4f7031aa31b6a66bf08adf1af827bc0594a5455",
+      "bytes": 364
+    },
+    "crates/core/tests/cloning/homology/three_prime_recipe.rs": {
+      "sha256": "440aa8a097794924947442515d86069e4421f677a4910d7bc6e5df35db288f17",
+      "bytes": 29847
+    },
+    "crates/core/tests/cloning/ligation/manual_adaptor_cloning.rs": {
+      "sha256": "4eeb882964429edcf43d3dbe2dd58e5bd44822d31e2296d45cc6f14a25b5b9ef",
+      "bytes": 9021
+    },
+    "crates/core/tests/history/runs/run_review.rs": {
+      "sha256": "af713925daca08d79b2fc78565f225c04ff1074c01fa97cddc429c1e9913a12a",
+      "bytes": 15539
+    },
+    "crates/core/tests/history/workspace/workspace.rs": {
+      "sha256": "7664642db14c983b091b0f93cfb3d9d1247cf136618f2c7101ace112b712e30c",
+      "bytes": 38141
+    },
+    "crates/core/tests/verification/design/plan_editing.rs": {
+      "sha256": "a3a3e2671622ca67c860e7dc378bdc09a9355de0bba13785e087047d1846c1de",
+      "bytes": 21066
+    },
+    "crates/mcp/src/tools/assembly/intents.rs": {
+      "sha256": "0c71033b4c6f5639433112cb1ff39e8177d0aa13268899a6c665025d8f75bc34",
+      "bytes": 43937
+    },
+    "crates/mcp/tests/workspace/workspace_read_tools.rs": {
+      "sha256": "8fa839e930e2d9cad1b76f40d717f4393d9a602422d92977d47ba21c6bd0625f",
+      "bytes": 32516
+    },
+    "crates/web/src/assembly/draft/assembly_standard_model.rs": {
+      "sha256": "99ae10d10cbeae2c490d87dd1c8ab3fa06a45b10b7325ff554d697d2d040ad11",
+      "bytes": 16357
+    },
+    "crates/web/src/assembly/draft/assembly_standard_view.rs": {
+      "sha256": "d4e8537ab59d76ee9db60b45ef16aaeb2bc3ea6a36f5db68ab0108e166e5e6aa",
+      "bytes": 14887
+    },
+    "crates/web/src/assembly/draft/assembly_workspace.rs": {
+      "sha256": "834caa01db41f870c638e2af609a8aa4462be9edf7a4e1be4845d51e51ab5615",
+      "bytes": 114564
+    },
+    "crates/web/src/assembly/draft/model/tests/standard_tests.rs": {
+      "sha256": "082629364b61f1fb0d35f6eb60bd7ee576bdc0186e419b35d8735a59eb5c80c6",
+      "bytes": 12998
+    },
+    "crates/web/src/protocol/plan_editing_view.rs": {
+      "sha256": "7b4354d5a1fde13a2eddf6fb3978f1b579effd4cc42fea3b7e1acdcdf47399ff",
+      "bytes": 50199
+    },
+    "crates/web/src/protocol/verification_view.rs": {
+      "sha256": "848087e66993b0694bb12a14dc13be0f660918775c29111efbe98181c68265c9",
+      "bytes": 9218
+    }
+  },
+  "execution_scope": [
+    "Initial 506 cases across eight native harnesses. Saved-material, cloning, graph-edit, archive and SDK cases passed.",
+    "Corrected the nicked-ligation fixture to declare known 3-prime hydroxyl termini; unspecified original termini correctly cannot authorize ligation. Only that affected scientific case was rerun.",
+    "A real UI reorder bug was fixed by omitting positional document indexes from preparation pins while exhaustively retaining every preparation control and separate exact source-event bindings. The selected 12 web cases were rerun.",
+    "Published CI for base340c496 exposed an unrelated GenBank writer regression: unconditional ledger admission rejected a removable review marker before emitted-qualifier counting. Validate reserved ledgers when present; retain writer output bounds. Existing writer unit cases were added to the focused rerun.",
+    "Unchanged passing cases were not rerun on the final binaries. Native and WASM final compilation cover current production source."
+  ],
+  "stdio_smoke": {
+    "exit_code": 0,
+    "tool_count": 230,
+    "script_sha256": "69e732e6c0ecf61f4c821ea9d530c5adc1bf28488cc42aa69d4dc9b12fa36013",
+    "binary_sha256": "f134645af2d14c4dea68e3dc85fb6a3fc1920f0ff282110c0da804ba1824bece",
+    "scope": "Default memory-only executable stdio; no optional external storage or workspace modes."
+  },
+  "layout_check": {
+    "rust_files": 1471,
+    "directories": 260,
+    "violations": [],
+    "size_warnings": []
+  },
+  "format_check": {
+    "mode": "Targeted rustfmt with skip_children=true on changed Rust files",
+    "status": "passed"
+  },
+  "limitations": [
+    "No browser, CDP, screenshots, application HTTP, live providers, installation or GUI acceptance checks.",
+    "Standard reviews are advisory sequence-format evidence, never chemical compatibility, experimental or functional confirmation.",
+    "Only exact native private reconstruction can authorize prepared coordinates; imported metadata and retained reports cannot.",
+    "Other assembly-standard catalogues and broader feature milestones remain incomplete; the full goal remains active.",
+    "Final cross-platform/package status requires CI for the newly published commit."
+  ]
+}

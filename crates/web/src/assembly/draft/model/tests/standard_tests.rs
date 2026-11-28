@@ -265,3 +265,75 @@ fn html_and_pdf_bind_fresh_advisory_scope_and_same_canonical_plan() {
     assert_eq!(pdf.target_revision, target.revision());
     assert_eq!(pdf.status, result.verification.status);
 }
+
+#[test]
+fn standard_binding_rejects_changed_full_pcr_settings_before_native_recipe_compilation() {
+    let (_, mut draft, _) = fixture();
+    draft.methods.rows[0].preparation = OverlapPreparation::ExactPcr;
+    draft.methods.rows[0].forward = "ACAC".into();
+    draft.methods.rows[0].reverse_primer = "GTGT".into();
+    let profile = draft.methods.standard.as_ref().unwrap().profile.clone();
+    let bound = StandardDraft::capture(&draft, profile).unwrap();
+    bound.validate_sources(&draft).unwrap();
+    let mut changed = draft.clone();
+    changed.methods.rows[0].forward_tail = "GGGG".into();
+    assert!(bound.validate_sources(&changed).is_err());
+    let mut changed = draft;
+    changed.methods.rows[0].template_strand = collagene_core::chemistry::Strand::Bottom;
+    assert!(bound.validate_sources(&changed).is_err());
+}
+
+#[test]
+fn prepared_bottom_uses_explicit_full_axis_and_native_compiler_binding_without_length_guess() {
+    use collagene_core::cloning::assembly::standards::declaration::{
+        CoordinateBinding, PartAxis, PartInterval,
+    };
+    let (_, mut draft, target) = fixture();
+    let original = preview(&draft, &target);
+    let row = &mut draft.methods.standard.as_mut().unwrap().rows[0];
+    row.axis = PartAxis::PreparedBottom;
+    row.part_reverse = false;
+    row.whole_axis = true;
+    let intent = draft.methods.standard_declaration().unwrap().unwrap();
+    assert_eq!(intent.parts[0].axis, PartAxis::PreparedBottom);
+    assert_eq!(intent.parts[0].interval, PartInterval::Full);
+    assert!(intent.parts[0].prepared_source.is_none());
+    let prepared = preview(&draft, &target);
+    let compiled = prepared.compiled.plan.standard.as_ref().unwrap();
+    compiled
+        .validate_compiled_intent(&intent, &prepared.compiled.plan)
+        .unwrap();
+    assert!(compiled.parts[0].prepared_source.is_some());
+    let advice = prepared.verification.standard_review.as_ref().unwrap();
+    assert!(matches!(
+        advice.coordinates[0],
+        CoordinateBinding::PreparedStrand {
+            strand: collagene_core::chemistry::Strand::Bottom,
+            ..
+        }
+    ));
+    let DeclaredReviewState::Assessed(checked) = &advice.state else {
+        panic!("literal prepared bottom format must be assessed");
+    };
+    // Independent literal reverse complement of the declared top ACACAC.
+    assert_eq!(
+        checked.assessment.parts[0].sequence_blake3,
+        blake3::hash(b"GTGTGT").to_hex().as_str()
+    );
+    let intervals = advice.map_interval(0, 1, 4).unwrap();
+    assert_eq!(intervals.len(), 1);
+    assert_eq!(intervals[0].axis, PartAxis::PreparedBottom);
+    assert_eq!(
+        (intervals[0].start, intervals[0].end, intervals[0].reverse),
+        (1, 4, false)
+    );
+    assert_eq!(prepared.verification.status, original.verification.status);
+    assert_eq!(
+        prepared.verification.final_product().unwrap().sequence,
+        target.sequence
+    );
+    assert_eq!(
+        serde_json::to_value(&prepared.product_physical).unwrap(),
+        serde_json::to_value(&original.product_physical).unwrap()
+    );
+}

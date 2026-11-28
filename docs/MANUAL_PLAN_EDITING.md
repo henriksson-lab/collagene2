@@ -32,12 +32,17 @@ need fresh inspection after edits.
 
 ## Dependency edits and exact identities
 
-The core `plan_editing` helper validates named input references and strictly earlier
-step dependencies. Moving a step remaps producer indexes so consumers still refer
+The core `DesignPlan` editing methods validate named input references and strictly
+earlier step dependencies. Moving a step remaps producer indexes so consumers still refer
 to the same producer. Removing a referenced producer is refused; remove or rebind
 its consumers first. Insertion shifts existing dependency indexes, while the new
 operation selects pre-insertion earlier producers. A rejected edit leaves the
-original step vector intact. These helpers evaluate no DNA or chemical state.
+saved candidate intact. These edits evaluate no DNA or chemical state.
+
+Declared-standard locators follow the same producer identities. Removing a
+producer clears its locator; replacing a preparation also clears locators for its
+descendants. Body intent stays visible for explicit rebinding. Applying the editor
+saves the updated declaration with the edited plan.
 
 The editor holds input models through shared references while field edits affect
 operation drafts. Long lists page ten steps/inputs and six source references.
@@ -58,7 +63,7 @@ Candidate event preferences are session state. Reopening a portable candidate ca
 require fresh source choices; retained runs preserve exact events in their native
 history. Unapplied editor field changes are local and Cancel discards them.
 
-## Native validation and compatibility
+## Native verification
 
 The independent adaptor fixture supplies top `AATTGCTACG`, bottom `AATTCGTAGC`
 and circular backbone `GGAATTCTTACG`. A six-base overlap produces two ten-base
@@ -71,13 +76,7 @@ events and excludes the target from physical product parents.
 
 Graph edit fixtures independently track producer identities and preserve primers,
 tails, orientations and operation settings through valid edits and atomic failures.
-Scientific checking remains the existing deterministic verifier. Fifteen focused
-native cases pass, as does the full application/worker WASM build. Port8082 serves
-the new immutable snapshot with compatibility workers; no application browser or
-HTTP smoke checks were performed.
-
-No operation/report/wire fields or runtime dependencies are added. Worker67,
-candidate15, plan13, science18 and MCP165 remain the current interfaces. Other
-unfinished method chemistry, richer preparation controls, durable graph-only
-review, bulk/platform delivery and final GUI acceptance remain active. Browser
-checks stay deferred; this increment makes no rendered-layout acceptance claim.
+Scientific checking remains the existing deterministic verifier. Current focused
+execution evidence is recorded in [the prepared-standard audit](audits/prepared-standard-current.md).
+Browser checks stay deferred; this document makes no rendered-layout acceptance
+claim.

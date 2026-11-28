@@ -278,9 +278,17 @@ fn compile(
         options: r.options.clone(),
         candidate_index: 0,
     });
+    let mut standard = r.standard.clone();
+    if let Some(declaration) = &mut standard {
+        declaration.bind_prepared_rows(
+            materials
+                .iter()
+                .map(|row| (row.role.as_str(), row.input_id.as_str(), &row.source)),
+        );
+    }
     Ok((
         DesignPlan {
-            standard: r.standard.clone(),
+            standard,
             name: r.name.clone(),
             inputs: inputs.to_vec(),
             target_revision: target.revision(),

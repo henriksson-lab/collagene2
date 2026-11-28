@@ -66,6 +66,9 @@ pub struct StepOutcome {
     pub blocked_by: Vec<Source>,
 }
 impl VerificationReport {
+    /// Aggregate serialized verification evidence, including optional advice.
+    pub const MAX_BYTES: usize = 64 * 1024 * 1024;
+
     pub fn product(&self, step_index: usize) -> Option<&Molecule> {
         self.steps
             .get(step_index)
@@ -93,9 +96,10 @@ impl VerificationReport {
         plan: &crate::planning::plan::DesignPlan,
     ) -> Result<(), Error> {
         self.validate_documentary()?;
-        // A global resource refusal deliberately did not hash or assess the
-        // supplied plan. Retain that negative artifact without trying again or
-        // pretending that its missing advice says anything about conformity.
+        // A global resource refusal publishes no bound assessment of the plan.
+        // Retain that negative artifact without trying again or treating missing
+        // advice as evidence of conformity. The refusal may occur at initial
+        // admission or when the complete output cannot be represented.
         if self.status == Status::Invalid
             && self.planned_steps == 0
             && self.steps.is_empty()
@@ -159,7 +163,7 @@ impl VerificationReport {
         for finding in &self.findings {
             finding.validate()?;
         }
-        evidence_bytes(self, 64 * 1024 * 1024)?;
+        evidence_bytes(self, Self::MAX_BYTES)?;
         evidence_bytes(&self.findings, MAX_FINDING_BYTES)?;
         let hex = |text: &str| {
             text.len() == 64

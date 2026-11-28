@@ -1,5 +1,8 @@
 use super::{assembly_standard_model::StandardDraft, model::Draft};
-use collagene_core::cloning::assembly::standards::{self, declaration::ProfileRef};
+use collagene_core::cloning::assembly::standards::{
+    self,
+    declaration::{PartAxis, ProfileRef},
+};
 use leptos::prelude::*;
 
 #[component]
@@ -45,8 +48,8 @@ pub(crate) fn AssemblyStandardControls(
         <details class="assembly-source-details">
             <summary>"Declared part standard (advisory)"</summary>
             <p class="helper">
-                "Review the whole ordered source-part set under a pinned format profile. "
-                "This checks scoped grammar and sequence facts, not vector compliance, actual ends, coding function or experimental success."
+                "Check the ordered parts against a selected sequence-format profile.
+                This is advisory; it does not verify physical compatibility or biological function."
             </p>
             <label>"Installed source-part profile"
                 <select disabled=move || locked.get() prop:value=move || choice.get()
@@ -68,13 +71,13 @@ pub(crate) fn AssemblyStandardControls(
                 })
             }))}
             <button disabled=move || locked.get() on:click=move |_| bind.run(())>
-                "Bind profile to current source roles (clears prior slot/body declarations)"
+                "Bind current parts (clears prior boundaries)"
             </button>
             <button disabled=move || locked.get() || draft.with(|d| d.methods.standard.is_none())
                 on:click=move |_| draft.update(|d| d.methods.standard = None)>"Clear declared standard"</button>
             <p role="status">{move || status.get()}</p>
             {move || draft.with(|d| d.methods.standard.as_ref().map(|standard| {
-                let state = standard.validate_sources(d).and_then(|_| standard.declaration(&d.methods)).map(|_| "Declaration ready for fresh ordered source-format review.".to_string()).unwrap_or_else(|error| error);
+                let state = standard.validate_storage().map(|_| "Source and preparation bindings are checked during method review. Rebind after changing a source or preparation.".to_string()).unwrap_or_else(|error| error);
                 view! { <p class="helper">{state}</p> }
             }))}
             <For each=move || draft.with(|d| {
@@ -88,12 +91,73 @@ pub(crate) fn AssemblyStandardControls(
                             let roles = d.methods.role_ids(d.slots.len()).unwrap_or_default();
                             roles.iter().position(|r| r.role == role.get_value()).and_then(|i| d.slots.get(i)).map(|slot| slot.label.clone()).unwrap_or_else(|| role.get_value())
                         })}</summary>
-                        <p class="helper">{move || draft.with(|d| {
-                            d.methods.standard.as_ref()
-                                .and_then(|s| s.rows.iter().find(|r| r.role == role.get_value()))
-                                .map(|r| format!("Exact event {} · input {} · declared interval {:?}", r.event.event_id, r.input_id, r.selector))
-                                .unwrap_or_else(|| "This role is unbound; rebind or clear the declaration.".into())
-                        })}</p>
+                        <details><summary>"Source binding"</summary>
+                            <p>{move || draft.with(|d| {
+                                d.methods.standard.as_ref().and_then(|s| s.rows.iter().find(|r| r.role == role.get_value()))
+                                    .map(|r| format!("Event {} · input {} · source interval {:?} · preparation {} · geometry {}",
+                                        r.event.event_id, r.input_id, r.selector, r.preparation_revision, r.geometry_revision))
+                                    .unwrap_or_else(|| "Rebind this part to its current source.".into())
+                            })}</p>
+                        </details>
+                        <label>"Body coordinate axis"
+                            <select disabled=move || locked.get()
+                                prop:value=move || draft.with(|d| d.methods.standard.as_ref()
+                                    .and_then(|s| s.rows.iter().find(|r| r.role == role.get_value()))
+                                    .map(|r| match r.axis { PartAxis::OriginalReference => "reference", PartAxis::PreparedTop => "top", PartAxis::PreparedBottom => "bottom" })
+                                    .unwrap_or("reference"))
+                                on:change=move |event| draft.update(|d| {
+                                    if let Some(row) = d.methods.standard.as_mut().and_then(|s| s.rows.iter_mut().find(|r| r.role == role.get_value())) {
+                                        row.axis = match event_target_value(&event).as_str() { "top" => PartAxis::PreparedTop, "bottom" => PartAxis::PreparedBottom, _ => PartAxis::OriginalReference };
+                                        row.part_reverse = match (&row.axis, &row.selector) {
+                                            (PartAxis::OriginalReference, collagene_core::cloning::assembly::intent::Selector::ReferenceRange { reverse, .. }) => *reverse,
+                                            _ => false,
+                                        };
+                                        row.whole_axis = true;
+                                        row.interval_start.clear(); row.interval_length.clear();
+                                        row.body_start.clear(); row.body_end.clear();
+                                    }
+                                })>
+                                <option value="reference">"Original reference interval"</option>
+                                <option value="top">"Prepared top strand (5′→3′)"</option>
+                                <option value="bottom">"Prepared bottom strand (5′→3′)"</option>
+                            </select>
+                        </label>
+                        <p class="helper">"Body offsets refer to the selected interval on this axis, after its explicit orientation. Prepared strands include actual primer additions and end processing."</p>
+                        <Show when=move || draft.with(|d| d.methods.standard.as_ref()
+                            .and_then(|s| s.rows.iter().find(|r| r.role == role.get_value()))
+                            .is_some_and(|r| !matches!(r.axis, PartAxis::OriginalReference)))>
+                            <label><input type="checkbox" disabled=move || locked.get()
+                                prop:checked=move || draft.with(|d| d.methods.standard.as_ref().and_then(|s| s.rows.iter().find(|r| r.role == role.get_value())).is_some_and(|r| r.whole_axis))
+                                on:change=move |event| draft.update(|d| {
+                                    if let Some(row) = d.methods.standard.as_mut().and_then(|s| s.rows.iter_mut().find(|r| r.role == role.get_value())) {
+                                        row.whole_axis = event_target_checked(&event);
+                                        row.interval_start.clear(); row.interval_length.clear();
+                                        row.body_start.clear(); row.body_end.clear();
+                                    }
+                                })/>"Use the whole prepared strand"</label>
+                            <Show when=move || draft.with(|d| d.methods.standard.as_ref().and_then(|s| s.rows.iter().find(|r| r.role == role.get_value())).is_some_and(|r| !r.whole_axis))>
+                                {[("Interval start (zero-based)", true), ("Interval length", false)].into_iter().map(move |(label, start)| view! {
+                                    <label>{label}<input inputmode="numeric" maxlength="20" disabled=move || locked.get()
+                                        prop:value=move || draft.with(|d| d.methods.standard.as_ref().and_then(|s| s.rows.iter().find(|r| r.role == role.get_value()))
+                                            .map(|r| if start { r.interval_start.clone() } else { r.interval_length.clone() }).unwrap_or_default())
+                                        on:input=move |event| draft.update(|d| {
+                                            if let Some(row) = d.methods.standard.as_mut().and_then(|s| s.rows.iter_mut().find(|r| r.role == role.get_value())) {
+                                                if start { row.interval_start = event_target_value(&event); } else { row.interval_length = event_target_value(&event); }
+                                                row.body_start.clear(); row.body_end.clear();
+                                            }
+                                        })/>
+                                    </label>
+                                }).collect_view()}
+                            </Show>
+                        </Show>
+                        <label><input type="checkbox" disabled=move || locked.get()
+                            prop:checked=move || draft.with(|d| d.methods.standard.as_ref().and_then(|s| s.rows.iter().find(|r| r.role == role.get_value())).is_some_and(|r| r.part_reverse))
+                            on:change=move |event| draft.update(|d| {
+                                if let Some(row) = d.methods.standard.as_mut().and_then(|s| s.rows.iter_mut().find(|r| r.role == role.get_value())) {
+                                    row.part_reverse = event_target_checked(&event);
+                                    row.body_start.clear(); row.body_end.clear();
+                                }
+                            })/>"Reverse complement this interval for format review"</label>
                         <label>"Declared grammar slot"
                             <select disabled=move || locked.get()
                                 prop:value=move || draft.with(|d| d.methods.standard.as_ref().and_then(|s| s.rows.iter().find(|r| r.role == role.get_value())).map(|r| r.slot.clone()).unwrap_or_default())
@@ -111,7 +175,7 @@ pub(crate) fn AssemblyStandardControls(
                                 })}
                             </select>
                         </label>
-                        {[("Body start (zero-based oriented-part offset)", true), ("Body end (exclusive oriented-part offset)", false)].into_iter().map(move |(label, start)| view! {
+                        {[("Body start (zero-based oriented-interval offset)", true), ("Body end (exclusive oriented-interval offset)", false)].into_iter().map(move |(label, start)| view! {
                             <label>{label}
                                 <input inputmode="numeric" maxlength="20" disabled=move || locked.get()
                                     prop:value=move || draft.with(|d| {
@@ -131,9 +195,9 @@ pub(crate) fn AssemblyStandardControls(
                 }
             }/>
             <p class="helper">
-                "No slot or body boundaries are guessed from names, gene arrows or primers. "
-                "PCR tails/clamps are neither inserted nor stripped. Reordering uses exact stable roles; changed sources, orientation or preparations must be explicitly rebound. "
-                "Fresh format findings are shown with the method preview and retained in its protocol."
+                "No body boundaries are guessed or clamps stripped. Changing the axis, interval or
+                orientation clears body offsets. Changed sources or preparation settings require rebinding.
+                Fresh format advice appears in the method preview and saved protocol."
             </p>
         </details>
     }

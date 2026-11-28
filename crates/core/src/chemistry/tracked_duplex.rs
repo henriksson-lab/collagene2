@@ -438,6 +438,13 @@ impl TrackedDuplex {
             Strand::Bottom => (&self.duplex.bottom, &self.bottom_modifications),
         }
     }
+    /// Exact current native state identity, without cloning a summary's generation
+    /// records. This remains documentary when serialized; private native execution
+    /// owns the state that an advisory coordinate context consumes.
+    pub fn state_revision(&self) -> Result<String, Error> {
+        self.validate()?;
+        hash(self)
+    }
     /// Summarize actual positional states after validating this tracked operand.
     pub fn summary(&self) -> Result<ModificationSummary, Error> {
         self.validate()?;

@@ -3,7 +3,7 @@ use collagene_core::{
     chemistry::{EndRepairMethod, EndTreatment},
     planning::{
         editing as edit,
-        plan::{Operation, OrientedSource, Source},
+        plan::{DesignPlan, Operation, OrientedSource, PlanInput, Source},
     },
     sequence::analysis::Primer,
 };
@@ -15,6 +15,28 @@ fn step(i: usize) -> Source {
 }
 fn inputs() -> Vec<String> {
     vec!["original-a".into(), "original-b".into()]
+}
+fn plan(steps: &[Operation]) -> DesignPlan {
+    let inputs = inputs()
+        .into_iter()
+        .map(|id| {
+            let molecule =
+                collagene_model::Molecule::dna(&id, "ACGT", collagene_model::Topology::Linear)
+                    .unwrap();
+            PlanInput {
+                id,
+                revision: molecule.revision(),
+                molecule,
+            }
+        })
+        .collect::<Vec<_>>();
+    DesignPlan {
+        standard: None,
+        name: "Literal graph edit fixture".into(),
+        target_revision: inputs[0].revision.clone(),
+        inputs,
+        steps: steps.to_vec(),
+    }
 }
 fn graph() -> Vec<Operation> {
     vec![
@@ -92,7 +114,10 @@ fn bytes(ops: &[Operation]) -> Vec<u8> {
 fn moving_independent_branch_preserves_literal_dag_edges_orientation_and_pcr_parameters() {
     let original = graph();
     let frozen = bytes(&original);
-    let moved = edit::moved(&inputs(), &original, 1, 0).unwrap();
+    let moved = plan(&original)
+        .moved(1, 0)
+        .map(|edited| edited.steps)
+        .unwrap();
     assert_eq!(
         moved.iter().map(label).collect::<Vec<_>>(),
         vec!["B", "A", "C", "D", "E"]
@@ -133,20 +158,45 @@ fn moving_independent_branch_preserves_literal_dag_edges_orientation_and_pcr_par
     assert_eq!(forward.name, "A forward");
     assert_eq!(forward.ordered_sequence(), "GGACGT");
     assert_eq!(reverse.ordered_sequence(), "CCTGCA");
-    let restored = edit::moved(&inputs(), &moved, 0, 1).unwrap();
+    let restored = plan(&moved).moved(0, 1).map(|edited| edited.steps).unwrap();
     assert_eq!(bytes(&restored), frozen);
 }
 #[test]
 fn moving_consumer_before_producer_or_producer_after_consumer_fails_atomically() {
     let original = graph();
     let frozen = bytes(&original);
-    assert!(edit::moved(&inputs(), &original, 3, 0).is_err());
-    assert!(edit::moved(&inputs(), &original, 0, 4).is_err());
-    assert!(edit::moved(&inputs(), &original, usize::MAX, 0).is_err());
-    assert!(edit::moved(&inputs(), &original, 0, original.len()).is_err());
+    assert!(
+        plan(&original)
+            .moved(3, 0)
+            .map(|edited| edited.steps)
+            .is_err()
+    );
+    assert!(
+        plan(&original)
+            .moved(0, 4)
+            .map(|edited| edited.steps)
+            .is_err()
+    );
+    assert!(
+        plan(&original)
+            .moved(usize::MAX, 0)
+            .map(|edited| edited.steps)
+            .is_err()
+    );
+    assert!(
+        plan(&original)
+            .moved(0, original.len())
+            .map(|edited| edited.steps)
+            .is_err()
+    );
     assert_eq!(bytes(&original), frozen);
     assert_eq!(
-        bytes(&edit::moved(&inputs(), &original, 2, 2).unwrap()),
+        bytes(
+            &plan(&original)
+                .moved(2, 2)
+                .map(|edited| edited.steps)
+                .unwrap()
+        ),
         frozen
     );
 }
@@ -154,8 +204,18 @@ fn moving_consumer_before_producer_or_producer_after_consumer_fails_atomically()
 fn deletion_refuses_live_producer_and_shifts_independent_remaining_edges() {
     let original = graph();
     let frozen = bytes(&original);
-    assert!(edit::removed(&inputs(), &original, 1).is_err());
-    assert!(edit::removed(&inputs(), &original, 0).is_err());
+    assert!(
+        plan(&original)
+            .removed(1)
+            .map(|edited| edited.steps)
+            .is_err()
+    );
+    assert!(
+        plan(&original)
+            .removed(0)
+            .map(|edited| edited.steps)
+            .is_err()
+    );
     assert_eq!(bytes(&original), frozen);
     // Remove B from a graph where that branch is explicitly no longer consumed.
     let mut independent = graph();
@@ -163,7 +223,10 @@ fn deletion_refuses_live_producer_and_shifts_independent_remaining_edges() {
         panic!()
     };
     fragments.pop();
-    let removed = edit::removed(&inputs(), &independent, 1).unwrap();
+    let removed = plan(&independent)
+        .removed(1)
+        .map(|edited| edited.steps)
+        .unwrap();
     assert_eq!(
         removed.iter().map(label).collect::<Vec<_>>(),
         vec!["A", "C", "D", "E"]
@@ -172,7 +235,10 @@ fn deletion_refuses_live_producer_and_shifts_independent_remaining_edges() {
         edges(&removed),
         vec!["A<-input:original-a", "C<-A", "D<-C", "E<-D"]
     );
-    let sink_removed = edit::removed(&inputs(), &original, 4).unwrap();
+    let sink_removed = plan(&original)
+        .removed(4)
+        .map(|edited| edited.steps)
+        .unwrap();
     assert_eq!(sink_removed.len(), 4);
     assert_eq!(
         edges(&sink_removed),
@@ -184,7 +250,10 @@ fn deletion_refuses_live_producer_and_shifts_independent_remaining_edges() {
             "D<-C"
         ]
     );
-    let empty = edit::removed(&inputs(), &original[..1], 0).unwrap();
+    let empty = plan(&original[..1])
+        .removed(0)
+        .map(|edited| edited.steps)
+        .unwrap();
     assert!(empty.is_empty());
     edit::validate_steps(&[], &empty).unwrap();
 }
@@ -196,7 +265,10 @@ fn insertion_uses_pre_insertion_indices_and_does_not_retarget_existing_consumers
         template: step(1),
         treatment: EndTreatment::Dephosphorylate,
     };
-    let inserted = edit::inserted(&inputs(), &original, 2, new).unwrap();
+    let inserted = plan(&original)
+        .inserted(2, new)
+        .map(|edited| edited.steps)
+        .unwrap();
     let Operation::TreatEnds {
         template,
         treatment,
@@ -218,43 +290,43 @@ fn insertion_uses_pre_insertion_indices_and_does_not_retarget_existing_consumers
     assert_eq!(bytes(&original), frozen);
     edit::validate_steps(&inputs(), &inserted).unwrap();
     assert!(
-        edit::inserted(
-            &inputs(),
-            &original,
-            2,
-            Operation::TreatEnds {
-                template: step(2),
-                treatment: EndTreatment::Phosphorylate
-            }
-        )
-        .is_err(),
+        plan(&original)
+            .inserted(
+                2,
+                Operation::TreatEnds {
+                    template: step(2),
+                    treatment: EndTreatment::Phosphorylate
+                }
+            )
+            .map(|edited| edited.steps)
+            .is_err(),
         "the old step2 has not been produced before insertion position2"
     );
-    let at_start = edit::inserted(
-        &inputs(),
-        &original,
-        0,
-        Operation::Digest {
-            template: input("original-a"),
-            enzymes: vec![],
-            fragment_index: 0,
-        },
-    )
-    .unwrap();
+    let at_start = plan(&original)
+        .inserted(
+            0,
+            Operation::Digest {
+                template: input("original-a"),
+                enzymes: vec![],
+                fragment_index: 0,
+            },
+        )
+        .map(|edited| edited.steps)
+        .unwrap();
     let Operation::TreatEnds { template, .. } = &at_start[3] else {
         panic!()
     };
     assert!(matches!(template, Source::Step(1)));
-    let appended = edit::inserted(
-        &inputs(),
-        &original,
-        5,
-        Operation::TreatEnds {
-            template: step(4),
-            treatment: EndTreatment::Phosphorylate,
-        },
-    )
-    .unwrap();
+    let appended = plan(&original)
+        .inserted(
+            5,
+            Operation::TreatEnds {
+                template: step(4),
+                treatment: EndTreatment::Phosphorylate,
+            },
+        )
+        .map(|edited| edited.steps)
+        .unwrap();
     assert_eq!(appended.len(), 6);
     assert_eq!(bytes(&appended[..5]), frozen);
 }
@@ -262,17 +334,17 @@ fn insertion_uses_pre_insertion_indices_and_does_not_retarget_existing_consumers
 fn replacement_retains_node_identity_and_separates_graph_edits_from_scientific_claims() {
     let original = graph();
     let frozen = bytes(&original);
-    let changed = edit::replaced(
-        &inputs(),
-        &original,
-        1,
-        Operation::Digest {
-            template: input("original-a"),
-            enzymes: vec![],
-            fragment_index: 999,
-        },
-    )
-    .unwrap();
+    let changed = plan(&original)
+        .replaced(
+            1,
+            Operation::Digest {
+                template: input("original-a"),
+                enzymes: vec![],
+                fragment_index: 999,
+            },
+        )
+        .map(|edited| edited.steps)
+        .unwrap();
     // Empty enzyme settings are an unfinished editable declaration. The graph
     // helper must neither simulate it nor claim its chemistry is valid.
     let Operation::Digest {
@@ -290,29 +362,29 @@ fn replacement_retains_node_identity_and_separates_graph_edits_from_scientific_c
     };
     assert!(matches!(fragments[1].source, Source::Step(1)));
     assert!(
-        edit::replaced(
-            &inputs(),
-            &original,
-            1,
-            Operation::TreatEnds {
-                template: step(1),
-                treatment: EndTreatment::Phosphorylate
-            }
-        )
-        .is_err()
+        plan(&original)
+            .replaced(
+                1,
+                Operation::TreatEnds {
+                    template: step(1),
+                    treatment: EndTreatment::Phosphorylate
+                }
+            )
+            .map(|edited| edited.steps)
+            .is_err()
     );
     assert!(
-        edit::replaced(
-            &inputs(),
-            &original,
-            1,
-            Operation::Digest {
-                template: input("missing"),
-                enzymes: vec!["EcoRI".into()],
-                fragment_index: 0
-            }
-        )
-        .is_err()
+        plan(&original)
+            .replaced(
+                1,
+                Operation::Digest {
+                    template: input("missing"),
+                    enzymes: vec!["EcoRI".into()],
+                    fragment_index: 0
+                }
+            )
+            .map(|edited| edited.steps)
+            .is_err()
     );
     assert_eq!(bytes(&original), frozen);
 }
@@ -342,7 +414,12 @@ fn borrowed_ids_unknown_inputs_forward_edges_and_native_graph_caps_are_explicit(
         1000
     ];
     edit::validate_steps(&inputs(), &large).unwrap();
-    assert!(edit::inserted(&inputs(), &large, 1000, large[0].clone()).is_err());
+    assert!(
+        plan(&large)
+            .inserted(1000, large[0].clone())
+            .map(|edited| edited.steps)
+            .is_err()
+    );
     assert!(edit::validate_steps(&inputs(), &vec![large[0].clone(); 1001]).is_err());
     let references = vec![Operation::Overlap {
         fragments: vec![input("original-a"); 1001],
@@ -404,15 +481,192 @@ fn replacement_can_repair_one_invalid_imported_dependency_without_changing_other
     let mut broken = graph();
     *collagene_core::planning::plan::Operation::sources_mut(&mut broken[0])[0] = Source::Step(4);
     assert!(edit::validate_steps(&ids, &broken).is_err());
-    let fixed = edit::replaced(&ids, &broken, 0, graph()[0].clone()).unwrap();
+    let fixed = plan(&broken)
+        .replaced(0, graph()[0].clone())
+        .map(|edited| edited.steps)
+        .unwrap();
     edit::validate_steps(&ids, &fixed).unwrap();
     assert_eq!(
         serde_json::to_value(&fixed).unwrap(),
         serde_json::to_value(graph()).unwrap()
     );
-    assert!(edit::replaced(&ids, &broken, 1, graph()[1].clone()).is_err());
+    assert!(
+        plan(&broken)
+            .replaced(1, graph()[1].clone())
+            .map(|edited| edited.steps)
+            .is_err()
+    );
     assert!(matches!(
         collagene_core::planning::plan::Operation::sources(&broken[0])[0],
         Source::Step(4)
     ));
+}
+
+fn declared_equal_producers() -> DesignPlan {
+    use collagene_core::cloning::assembly::standards::{
+        self,
+        declaration::{Declaration, DeclaredPart, PartAxis, PartInterval, ProfileRef},
+    };
+    let mut result = plan(&[]);
+    let producer = Operation::TreatEnds {
+        template: input("original-a"),
+        treatment: EndTreatment::Phosphorylate,
+    };
+    result.steps = vec![
+        producer.clone(),
+        producer,
+        Operation::TreatEnds {
+            template: step(0),
+            treatment: EndTreatment::Phosphorylate,
+        },
+        Operation::TreatEnds {
+            template: step(1),
+            treatment: EndTreatment::Dephosphorylate,
+        },
+    ];
+    let profile = standards::catalogue()
+        .unwrap()
+        .into_iter()
+        .find(|profile| profile.profile_id == collagene_assembly_standards::profile::RFC1000_L0_ID)
+        .unwrap();
+    result.standard = Some(Declaration {
+        profile: ProfileRef {
+            profile_id: profile.profile_id,
+            profile_identity: profile.profile_identity,
+        },
+        parts: [0, 2, 1]
+            .into_iter()
+            .enumerate()
+            .map(|(index, producer)| DeclaredPart {
+                role: format!("declared-physical-occurrence-{index}"),
+                input_id: "original-a".into(),
+                source_revision: result.inputs[0].revision.clone(),
+                axis: PartAxis::PreparedTop,
+                prepared_source: Some(step(producer)),
+                interval: PartInterval::Full,
+                reverse: false,
+                slot: "promoter".into(),
+                body_start: 0,
+                body_end: 4,
+            })
+            .collect(),
+        limits: Default::default(),
+    });
+    result
+}
+#[test]
+fn whole_plan_move_and_insert_preserve_exact_prepared_occurrences_among_equal_producers() {
+    let original = declared_equal_producers();
+    assert_eq!(
+        serde_json::to_value(&original.steps[0]).unwrap(),
+        serde_json::to_value(&original.steps[1]).unwrap()
+    );
+    let moved = original.clone().moved(1, 0).unwrap();
+    let parts = &moved.standard.as_ref().unwrap().parts;
+    assert_eq!(parts[0].prepared_source, Some(step(1)));
+    assert_eq!(parts[1].prepared_source, Some(step(2)));
+    assert_eq!(parts[2].prepared_source, Some(step(0)));
+    let Operation::TreatEnds { template, .. } = &moved.steps[2] else {
+        panic!()
+    };
+    assert_eq!(template, &step(1));
+    let restored = moved.moved(0, 1).unwrap();
+    assert_eq!(
+        serde_json::to_value(&restored).unwrap(),
+        serde_json::to_value(&original).unwrap()
+    );
+    let inserted = original
+        .clone()
+        .inserted(0, original.steps[0].clone())
+        .unwrap();
+    let parts = &inserted.standard.as_ref().unwrap().parts;
+    assert_eq!(
+        parts[0].prepared_source,
+        Some(step(1)),
+        "a new identical producer is a distinct occurrence"
+    );
+    assert_eq!(parts[1].prepared_source, Some(step(3)));
+    assert_eq!(parts[2].prepared_source, Some(step(2)));
+    assert_eq!(inserted.target_revision, original.target_revision);
+    assert_eq!(
+        serde_json::to_value(&inserted.inputs).unwrap(),
+        serde_json::to_value(&original.inputs).unwrap()
+    );
+    for (actual, expected) in parts.iter().zip(&original.standard.as_ref().unwrap().parts) {
+        assert_eq!(actual.body_start, expected.body_start);
+        assert_eq!(actual.body_end, expected.body_end);
+        assert_eq!(actual.source_revision, expected.source_revision);
+    }
+}
+#[test]
+fn removal_clears_deleted_prepared_binding_instead_of_retargeting_the_shifted_same_input_slot() {
+    let original = declared_equal_producers();
+    // Remove the independent consumer first, then its producer. The old step2
+    // shifts into numerical slot1; it must not inherit deleted producer1's role.
+    let edited = original.clone().removed(3).unwrap().removed(1).unwrap();
+    let parts = &edited.standard.as_ref().unwrap().parts;
+    assert_eq!(parts[0].prepared_source, Some(step(0)));
+    assert_eq!(parts[1].prepared_source, Some(step(1)));
+    assert_eq!(parts[2].prepared_source, None);
+    assert_eq!(
+        parts[2].axis,
+        original.standard.as_ref().unwrap().parts[2].axis
+    );
+    assert_eq!(parts[2].body_start, 0);
+    assert_eq!(parts[2].body_end, 4);
+    assert_eq!(parts[2].input_id, "original-a");
+    let frozen = serde_json::to_vec(&original).unwrap();
+    assert!(
+        original.clone().removed(0).is_err(),
+        "a live operation consumer still blocks removal"
+    );
+    assert_eq!(serde_json::to_vec(&original).unwrap(), frozen);
+}
+#[test]
+fn replacing_even_identical_producer_invalidates_its_actual_descendants_but_keeps_independent_roles()
+ {
+    let original = declared_equal_producers();
+    let frozen = serde_json::to_vec(&original).unwrap();
+    let replacement = original.steps[0].clone();
+    let replaced = original.clone().replaced(0, replacement).unwrap();
+    assert_eq!(
+        serde_json::to_value(&replaced.steps).unwrap(),
+        serde_json::to_value(&original.steps).unwrap()
+    );
+    let parts = &replaced.standard.as_ref().unwrap().parts;
+    assert_eq!(parts[0].prepared_source, None);
+    assert_eq!(parts[1].prepared_source, None);
+    assert_eq!(parts[2].prepared_source, Some(step(1)));
+    assert!(
+        parts
+            .iter()
+            .all(|part| part.body_start == 0 && part.body_end == 4)
+    );
+    assert_ne!(replaced.revision(), original.revision());
+    assert!(original.clone().moved(0, 3).is_err());
+    assert!(
+        original
+            .clone()
+            .inserted(
+                0,
+                Operation::TreatEnds {
+                    template: step(0),
+                    treatment: EndTreatment::Phosphorylate
+                }
+            )
+            .is_err()
+    );
+    assert!(
+        original
+            .clone()
+            .replaced(
+                0,
+                Operation::TreatEnds {
+                    template: step(2),
+                    treatment: EndTreatment::Phosphorylate
+                }
+            )
+            .is_err()
+    );
+    assert_eq!(serde_json::to_vec(&original).unwrap(), frozen);
 }

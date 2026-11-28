@@ -229,25 +229,6 @@ fn evaluate_native(
             }),
         );
     }
-    match crate::cloning::assembly::standards::declaration::assess_declared(
-        plan,
-        &mut scientific.standards,
-    ) {
-        Ok(review) => report.standard_review = review,
-        Err(_) => {
-            report.findings.push(CheckFinding::new(
-                RuleId::Admission,
-                CheckVerdict::Fail,
-                CheckScope::Plan,
-                "Bounded advisory evidence envelope could not be constructed after resource admission; the request was refused before reconstruction.",
-            ));
-            return (
-                report,
-                vec![],
-                capture_ancestry.map(|_| Err(Error::TooLarge)),
-            );
-        }
-    }
     report.plan_revision = plan.revision();
     report.target_revision = target.revision();
     report.planned_steps = plan.steps.len();
@@ -271,6 +252,9 @@ fn evaluate_native(
     };
     let mut execution = Execution::new(report, final_golden_gate, scientific, trace, trace_error);
     execution.reconstruct(plan, target);
+    if execution.assess_standard(plan).is_err() {
+        return execution.refuse_evidence();
+    }
     execution.finish()
 }
 

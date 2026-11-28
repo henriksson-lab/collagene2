@@ -142,6 +142,54 @@ fn new_operation(kind: &str, source: Source) -> Operation {
         },
     }
 }
+// Borrow source models and every serialized plan component before allocating a
+// new owned plan. Native graph edits still enforce their full origin-tree bound.
+fn draft_preflight(
+    inputs: &[Arc<PlanInput>],
+    additional: Option<&PlanInput>,
+    name: &str,
+    target: &str,
+    steps: &[Operation],
+    standard: &Option<collagene_core::cloning::assembly::standards::declaration::Declaration>,
+) -> Result<(), String> {
+    let maximum = collagene_core::material::capsule::MAX_AGGREGATE_ORIGIN_BYTES;
+    if inputs
+        .len()
+        .checked_add(usize::from(additional.is_some()))
+        .is_none_or(|count| count > plan_editing::MAX_INPUTS)
+    {
+        return Err("The plan exceeds its input-count allowance.".into());
+    }
+    let borrowed_inputs = inputs.iter().map(Arc::as_ref).collect::<Vec<_>>();
+    collagene_model::bounds::native_frame_preflight(
+        inputs
+            .iter()
+            .map(|input| &input.molecule)
+            .chain(additional.into_iter().map(|input| &input.molecule)),
+        maximum,
+    )
+    .map_err(error)?;
+    struct Remaining(usize);
+    impl std::io::Write for Remaining {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 = self
+                .0
+                .checked_sub(bytes.len())
+                .ok_or_else(|| std::io::Error::other("edited plan byte allowance"))?;
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    // The borrowed tuple counts all values; 4096 bytes reserve native object
+    // field names/enclosing framing without creating another stored plan format.
+    serde_json::to_writer(
+        Remaining(maximum.saturating_sub(4096)),
+        &(name, target, &borrowed_inputs, additional, steps, standard),
+    )
+    .map_err(|_| "The edited plan exceeds its aggregate byte allowance.".to_string())
+}
 #[derive(Clone)]
 struct EditFrame {
     generation: u64,
@@ -169,6 +217,7 @@ pub fn PlanEditingView(
             .collect::<Vec<_>>(),
     );
     let steps = RwSignal::new(std::mem::take(&mut base.steps));
+    let standard = RwSignal::new(base.standard.take());
     let name = RwSignal::new(std::mem::take(&mut base.name));
     let target = base.target_revision.clone();
     let base = StoredValue::new(base);
@@ -229,17 +278,47 @@ pub fn PlanEditingView(
         })));
         status.set(String::new());
     });
+    let current_plan = Callback::new(move |()| -> Result<DesignPlan, String> {
+        let mut plan = base.get_value();
+        inputs.with_untracked(|inputs| {
+            steps.with_untracked(|steps| {
+                standard.with_untracked(|standard| {
+                    draft_preflight(
+                        inputs,
+                        None,
+                        &name.get_untracked(),
+                        &plan.target_revision,
+                        steps,
+                        standard,
+                    )
+                })
+            })
+        })?;
+        plan.name = name.get_untracked();
+        plan.steps = steps.get_untracked();
+        plan.standard = standard.get_untracked();
+        // The whole-plan edit methods consume this owner; large inputs are copied once.
+        plan.inputs = inputs
+            .with_untracked(|inputs| inputs.iter().map(|input| input.as_ref().clone()).collect());
+        Ok(plan)
+    });
+    let install_edit = Callback::new(move |mut plan: DesignPlan| {
+        batch(|| {
+            steps.set(std::mem::take(&mut plan.steps));
+            standard.set(plan.standard.take());
+        });
+    });
     let move_step = Callback::new(move |to: usize| {
         if stale.get_untracked() || frame.with_untracked(Option::is_some) {
             return;
         }
         let from = selected.get_untracked();
-        let result = steps
-            .with_untracked(|rows| plan_editing::moved(&ids.get_untracked(), rows, from, to))
-            .map_err(error);
+        let result = current_plan
+            .run(())
+            .and_then(|plan| plan.moved(from, to).map_err(error));
         match result {
-            Ok(rows) => {
-                steps.set(rows);
+            Ok(plan) => {
+                install_edit.run(plan);
                 selected.set(to);
                 page.set(to / 10);
                 status.set("Step order changed; source dependencies were preserved. Verify after applying.".into());
@@ -252,13 +331,13 @@ pub fn PlanEditingView(
             return;
         }
         let index = selected.get_untracked();
-        match steps
-            .with_untracked(|rows| plan_editing::removed(&ids.get_untracked(), rows, index))
-            .map_err(error)
+        match current_plan
+            .run(())
+            .and_then(|plan| plan.removed(index).map_err(error))
         {
-            Ok(rows) => {
-                let next = index.min(rows.len().saturating_sub(1));
-                steps.set(rows);
+            Ok(plan) => {
+                let next = index.min(plan.steps.len().saturating_sub(1));
+                install_edit.run(plan);
                 selected.set(next);
                 page.set(next / 10);
                 status.set(
@@ -294,6 +373,24 @@ pub fn PlanEditingView(
         };
         match capture_input.run((id.clone(), source.binding)) {
             Ok(input) if input.id == id => {
+                let admitted = inputs.with_untracked(|inputs| {
+                    steps.with_untracked(|steps| {
+                        standard.with_untracked(|standard| {
+                            draft_preflight(
+                                inputs,
+                                Some(&input),
+                                &name.get_untracked(),
+                                &base.with_value(|base| base.target_revision.clone()),
+                                steps,
+                                standard,
+                            )
+                        })
+                    })
+                });
+                if let Err(error) = admitted {
+                    status.set(error);
+                    return;
+                }
                 inputs.update(|rows| rows.push(Arc::new(input)));
                 bound.update(|ids| {
                     ids.insert(id);
@@ -376,11 +473,13 @@ pub fn PlanEditingView(
             status.set(e.to_string());
             return;
         }
-        let mut plan = base.get_value();
-        plan.name = name;
-        plan.steps = steps.get_untracked();
-        plan.inputs =
-            inputs.with_untracked(|rows| rows.iter().map(|row| row.as_ref().clone()).collect());
+        let plan = match current_plan.run(()) {
+            Ok(plan) => plan,
+            Err(error) => {
+                status.set(error);
+                return;
+            }
+        };
         match on_apply.run(plan) {
             Ok(()) => {}
             Err(e) => status.set(e),
@@ -406,14 +505,21 @@ pub fn PlanEditingView(
         });
         view! {<OperationEditor edit choices stale on_cancel=Callback::new(move|()|frame.set(None)) on_commit=Callback::new(move|operation:Operation|{
             if stale.get_untracked(){return Err("Workspace changed; reopen the plan editor.".into());}
-            let result=steps.with_untracked(|rows|if inserting{plan_editing::inserted(&ids.get_untracked(),rows,at,operation)}else{plan_editing::replaced(&ids.get_untracked(),rows,at,operation)}).map_err(error)?;
-            steps.set(result);selected.set(at);page.set(at/10);frame.set(None);status.set("Step declaration updated. Apply the plan and verify again.".into());Ok(())
+            let plan = current_plan.run(())?;
+            let result = if inserting { plan.inserted(at, operation) } else { plan.replaced(at, operation) }.map_err(error)?;
+            install_edit.run(result);selected.set(at);page.set(at/10);frame.set(None);status.set("Step declaration updated. Apply the plan and verify again.".into());Ok(())
         })/>}
     };
     view! {<section class="plan-editing-view">
         <style>".plan-editing-view .plan-edit-actions{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.plan-editing-view .plan-edit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}.plan-editing-view label{display:block;margin:8px 0}.plan-editing-view input,.plan-editing-view select{max-width:100%;box-sizing:border-box}.plan-editing-view pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}.plan-editing-view .plan-edit-row{border-bottom:1px solid #dce3e8;padding:8px 0}.plan-editing-view .plan-edit-row.active{border-left:3px solid #2b8775;padding-left:8px}.plan-editing-view fieldset{min-width:0;border:1px solid #dce3e8;padding:10px}.plan-editing-view .plan-edit-source select{width:100%}"</style>
         <h2>"Edit cloning plan"</h2><p class="helper">"Edit declarations, then apply and verify the complete candidate. Existing scientific results are not carried over to the edited plan."</p>
         <p class="helper">{format!("Independent target remains fixed · {}…",short(&target))}</p>
+        <Show when=move || standard.with(|standard| standard.as_ref().is_some_and(|standard|
+            standard.parts.iter().any(|part| !matches!(part.axis,
+                collagene_core::cloning::assembly::standards::declaration::PartAxis::OriginalReference)
+                && part.prepared_source.is_none())))>
+            <p class="helper">"Prepared-part format advice needs rebinding. Body declarations are retained."</p>
+        </Show>
         <Show when=move||stale.get()><p role="alert">"The workspace changed. Close and reopen this editor before applying changes."</p></Show>
         <fieldset disabled=move||stale.get()>
         <label>"Plan name"<input aria-label="Edited plan name" maxlength="1024" prop:value=move||name.get() on:input=move|e|name.set(event_target_value(&e))/></label>

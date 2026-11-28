@@ -231,7 +231,6 @@ fn edited_saved_pcr_reverifies_original_target_and_records_new_run_without_rewin
         chemistry::{EndTreatment, FivePrime},
         documents::transfer,
         material::run as run_material,
-        planning::editing as plan_editing,
     };
     let (mut w, id) = fixture();
     let original = run_lineage::load_run(&w, &id).unwrap();
@@ -246,21 +245,15 @@ fn edited_saved_pcr_reverifies_original_target_and_records_new_run_without_rewin
     assert_ne!(event(&w, 0), prepared.inputs[0].event);
     assert_ne!(event(&w, 1), prepared.target_event);
     let mut edited = prepared.candidate.plan.clone();
-    let inputs = edited
-        .inputs
-        .iter()
-        .map(|i| i.id.clone())
-        .collect::<Vec<_>>();
-    edited.steps = plan_editing::inserted(
-        &inputs,
-        &edited.steps,
-        1,
-        Operation::TreatEnds {
-            template: Source::Step(0),
-            treatment: EndTreatment::Phosphorylate,
-        },
-    )
-    .unwrap();
+    edited = edited
+        .inserted(
+            1,
+            Operation::TreatEnds {
+                template: Source::Step(0),
+                treatment: EndTreatment::Phosphorylate,
+            },
+        )
+        .unwrap();
     edited.name = "Explicit terminal phosphorylation after saved PCR review".into();
     let candidate = transfer::Candidate::new(edited);
     candidate.validate().unwrap();

@@ -1054,8 +1054,11 @@ fn FrozenWorkspace(
                 if let Some(standard) = &d.methods.standard { standard.validate_sources(d)?; }
                 d.methods.standard_declaration()
             })?;
-            if candidate.plan.standard != standard {
-                return Err("Candidate does not retain the current declared source standard; preview the method again before review.".into());
+            match (candidate.plan.standard.as_ref(), standard.as_ref()) {
+                (Some(compiled), Some(intent)) => compiled.validate_compiled_intent(intent, &candidate.plan)
+                    .map_err(|error| error.to_string())?,
+                (None, None) => {},
+                _ => return Err("Candidate does not retain the current declared part standard; preview the method again before review.".into()),
             }
             if candidate.plan.target_revision != f.target_revision
                 || candidate.plan.inputs.len() != f.sources.len()

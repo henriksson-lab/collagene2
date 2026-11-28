@@ -66,7 +66,7 @@ pub(crate) fn standard_review(
                     Outcome::Indeterminate => "Scoped source format: unresolved",
                 };
                 let findings = StoredValue::new(report.assessment.findings.clone());
-                let sources = StoredValue::new(report.sources.clone());
+                let coordinate_review = StoredValue::new(review.clone());
                 let page = RwSignal::new(0usize);
                 let count = findings.with_value(Vec::len);
                 view! {
@@ -83,6 +83,9 @@ pub(crate) fn standard_review(
                     )}</p>
                     <p class="helper">{format!("Request {} · report {} · budget limits {:?}", report.context_revision, report.report_revision, report.assessment.budgets_hit)}</p>
                     <details><summary>"Exact ordered source and body declarations"</summary>
+                        {review.coordinates.iter().enumerate().map(|(index, coordinate)| view! {
+                            <p>{format!("Part {} realized coordinate axis: {:?}", index + 1, coordinate)}</p>
+                        }).collect_view()}
                         {report.sources.iter().zip(&report.assessment.parts).enumerate().map(|(index, (source, part))| view! {
                             <p>{format!(
                                 "{}: {} · slot {} · source revision {} · source interval start {}, length {}, reverse {} · oriented body [{}..{})",
@@ -94,12 +97,11 @@ pub(crate) fn standard_review(
                     <p>{format!("{} retained findings; full evidence is retained in the report/protocol.", count)}</p>
                     {move || findings.with_value(|items| items.iter().skip(page.get()*25).take(25).map(|finding| {
                         let coordinates = match (&finding.kind, finding.part_index) {
-                            (FindingKind::AvoidedSite { start, end, .. }, Some(index)) => sources.with_value(|sources| {
-                                sources.get(index)
-                                    .and_then(|source| source.map_interval(*start, *end).ok())
-                                    .map(|spans| format!("Original source spans (one-based inclusive): {:?}",
-                                        spans.into_iter().map(|(start,end)| (start+1,end)).collect::<Vec<_>>()))
-                                    .unwrap_or_else(|| "Original source coordinate mapping unavailable.".into())
+                            (FindingKind::AvoidedSite { start, end, .. }, Some(index)) => coordinate_review.with_value(|review| {
+                                review.map_interval(index, *start, *end).ok().map(|spans| {
+                                    spans.into_iter().map(|span| format!("{:?} span {}..{} (one-based inclusive; reverse {})",
+                                        span.axis, span.start + 1, span.end, span.reverse)).collect::<Vec<_>>().join("; ")
+                                }).unwrap_or_else(|| "Coordinate mapping unavailable for this declared axis.".into())
                             }),
                             _ => String::new(),
                         };
@@ -119,9 +121,10 @@ pub(crate) fn standard_review(
         };
         view! {
             <details class="verification-source-format">
-                <summary>"Declared source-part format — advisory"</summary>
+                <summary>"Declared part format — advisory"</summary>
                 <p class="helper">{review.scope.clone()}</p>
                 <p class="helper">{format!("Declaration {} · review {} · comparison charge {:?}", review.declaration_revision, review.review_revision, review.charge)}</p>
+                <p class="helper">{format!("Retained format-review allowance: {} bytes", review.maximum_review_bytes)}</p>
                 {body}
             </details>
         }

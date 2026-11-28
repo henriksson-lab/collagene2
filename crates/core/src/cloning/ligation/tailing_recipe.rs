@@ -227,9 +227,19 @@ fn compile_bound(
         recipe.circular,
         recipe.allow_nicked,
     ));
+    let mut standard = recipe.standard.clone();
+    if let Some(declaration) = &mut standard {
+        declaration.bind_prepared_rows(rows.iter().map(|row| {
+            (
+                row.preparation.role.as_str(),
+                row.preparation.input_id.as_str(),
+                &row.prepared_source,
+            )
+        }));
+    }
     let result = Compiled {
         plan: DesignPlan {
-            standard: recipe.standard.clone(),
+            standard,
             name: recipe.name.clone(),
             target_revision: target_revision.into(),
             inputs: inputs.to_vec(),
@@ -401,6 +411,15 @@ impl Preview {
         self.verification.validate_documentary()?;
         self.verification
             .validate_standard_for_plan(&self.compiled.plan)?;
+        if let Some(declaration) = &self.compiled.plan.standard {
+            declaration.validate_prepared_rows(self.compiled.rows.iter().map(|row| {
+                (
+                    row.preparation.role.as_str(),
+                    row.preparation.input_id.as_str(),
+                    &row.prepared_source,
+                )
+            }))?;
+        }
         let recipe = &self.recipe;
         let inputs = &self.compiled.plan.inputs;
         let target_revision = &self.compiled.plan.target_revision;

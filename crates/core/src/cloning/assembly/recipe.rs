@@ -1732,9 +1732,19 @@ pub fn compile(
         circular: recipe.circular,
         options: recipe.options.clone(),
     });
+    let mut standard = recipe.standard.clone();
+    if let Some(declaration) = &mut standard {
+        declaration.bind_prepared_rows(rows.iter().map(|row| {
+            (
+                row.role.as_str(),
+                row.input_id.as_str(),
+                &row.prepared_source,
+            )
+        }));
+    }
     let compiled = Compiled {
         plan: DesignPlan {
-            standard: recipe.standard.clone(),
+            standard,
             name: recipe.name.clone(),
             target_revision: prepared.target_revision,
             inputs: prepared.inputs,
@@ -2052,6 +2062,15 @@ impl Preview {
         self.verification.validate_documentary()?;
         self.verification
             .validate_standard_for_plan(&self.compiled.plan)?;
+        if let Some(declaration) = &self.compiled.plan.standard {
+            declaration.validate_prepared_rows(self.compiled.rows.iter().map(|row| {
+                (
+                    row.role.as_str(),
+                    row.input_id.as_str(),
+                    &row.prepared_source,
+                )
+            }))?;
+        }
         if !hex(&self.context_revision)
             || self.compiled.rows.is_empty()
             || self.compiled.rows.len() > MAX_ROWS

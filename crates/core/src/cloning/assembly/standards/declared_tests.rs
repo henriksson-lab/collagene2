@@ -38,8 +38,9 @@ fn plan(profile_id: &str, sources: &[(&str, &str)]) -> DesignPlan {
             role: format!("role-{index}"),
             input_id: input.id.clone(),
             source_revision: input.revision.clone(),
-            start: 0,
-            length: input.molecule.sequence.len(),
+            axis: PartAxis::OriginalReference,
+            prepared_source: None,
+            interval: PartInterval::Full,
             reverse: false,
             slot: (*slot).into(),
             body_start: 0,
@@ -62,9 +63,13 @@ fn plan(profile_id: &str, sources: &[(&str, &str)]) -> DesignPlan {
     }
 }
 fn review(plan: &DesignPlan) -> DeclaredReview {
-    assess_declared(plan, &mut DeclarationBudget::new(64_000_000).unwrap())
-        .unwrap()
-        .unwrap()
+    assess_declared(
+        plan,
+        &mut DeclarationBudget::new(64_000_000).unwrap(),
+        &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES),
+    )
+    .unwrap()
+    .unwrap()
 }
 fn native(review: &DeclaredReview) -> &standards::Report {
     match &review.state {
@@ -170,8 +175,10 @@ fn reversed_circular_interval_and_real_native_finding_map_to_original_source_coo
     let input_revision = source.inputs[0].revision.clone();
     let part = &mut source.standard.as_mut().unwrap().parts[0];
     part.source_revision = input_revision;
-    part.start = 7;
-    part.length = 6;
+    part.interval = PartInterval::Range {
+        start: 7,
+        length: 6,
+    };
     part.body_end = 6;
     part.reverse = true;
     let result = review(&source);
@@ -197,9 +204,42 @@ fn reversed_circular_interval_and_real_native_finding_map_to_original_source_coo
     assert_eq!(finding, (0, 6, true));
     assert_eq!(
         result.map_interval(0, finding.0, finding.1).unwrap(),
-        [(7, 10), (0, 3)]
+        [
+            MappedInterval {
+                part_index: 0,
+                axis: PartAxis::OriginalReference,
+                start: 7,
+                end: 10,
+                reverse: true
+            },
+            MappedInterval {
+                part_index: 0,
+                axis: PartAxis::OriginalReference,
+                start: 0,
+                end: 3,
+                reverse: true
+            }
+        ]
     );
-    assert_eq!(result.map_interval(0, 1, 5).unwrap(), [(8, 10), (0, 2)]);
+    assert_eq!(
+        result.map_interval(0, 1, 5).unwrap(),
+        [
+            MappedInterval {
+                part_index: 0,
+                axis: PartAxis::OriginalReference,
+                start: 8,
+                end: 10,
+                reverse: true
+            },
+            MappedInterval {
+                part_index: 0,
+                axis: PartAxis::OriginalReference,
+                start: 0,
+                end: 2,
+                reverse: true
+            }
+        ]
+    );
 }
 #[test]
 fn profile_source_body_and_missing_role_bindings_are_explicit_unavailable_not_new_geometry() {
@@ -223,7 +263,10 @@ fn profile_source_body_and_missing_role_bindings_are_explicit_unavailable_not_ne
     wrong.standard.as_mut().unwrap().parts[0].body_end = 7;
     unavailable(&review(&wrong), UnavailableKind::InvalidBody);
     let mut wrong = source.clone();
-    wrong.standard.as_mut().unwrap().parts[0].start = 6;
+    wrong.standard.as_mut().unwrap().parts[0].interval = PartInterval::Range {
+        start: 6,
+        length: 6,
+    };
     unavailable(&review(&wrong), UnavailableKind::InvalidInterval);
     let mut unknown_slot = source.clone();
     unknown_slot.standard.as_mut().unwrap().parts[0].slot = "undeclared-module-type".into();
@@ -254,7 +297,13 @@ fn ambiguity_and_shared_exhaustion_never_become_source_format_passes() {
     assert_ne!(native(&result).assessment.outcome, Outcome::Conforms);
     let source = plan(RFC1000_L0_ID, &[("promoter", "ACACACACACACACACACACACAC")]);
     let mut budget = DeclarationBudget::new(1).unwrap();
-    let limited = assess_declared(&source, &mut budget).unwrap().unwrap();
+    let limited = assess_declared(
+        &source,
+        &mut budget,
+        &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES),
+    )
+    .unwrap()
+    .unwrap();
     assert!(!native(&limited).assessment.complete);
     assert_eq!(budget.charged(), 1);
     assert_eq!(budget.observed_comparisons(), 1);
@@ -266,7 +315,13 @@ fn ambiguity_and_shared_exhaustion_never_become_source_format_passes() {
         limited.requested_limits.max_comparisons,
         Limits::default().max_comparisons
     );
-    let exhausted = assess_declared(&source, &mut budget).unwrap().unwrap();
+    let exhausted = assess_declared(
+        &source,
+        &mut budget,
+        &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES),
+    )
+    .unwrap()
+    .unwrap();
     unavailable(&exhausted, UnavailableKind::SharedBudgetExhausted);
     assert_eq!(exhausted.charge, Charge::NotRun);
     assert_eq!(budget.charged(), 1);
@@ -283,7 +338,13 @@ fn late_native_refusal_reservation_is_distinct_from_measured_comparisons() {
     limits.max_report_bytes = 4096;
     limits.max_comparisons = 1000;
     let mut budget = DeclarationBudget::new(2000).unwrap();
-    let result = assess_declared(&source, &mut budget).unwrap().unwrap();
+    let result = assess_declared(
+        &source,
+        &mut budget,
+        &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES),
+    )
+    .unwrap()
+    .unwrap();
     unavailable(&result, UnavailableKind::ResourceLimit);
     assert_eq!(
         result.charge,
@@ -301,7 +362,12 @@ fn current_declaration_association_and_integrity_are_checked_without_restoring_a
     result
         .validate_binding(&source.revision(), declaration)
         .unwrap();
-    result.validate_for(&source).unwrap();
+    result
+        .validate_native(
+            &source,
+            &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES),
+        )
+        .unwrap();
     let mut changed = declaration.clone();
     changed.parts[0].reverse = true;
     assert!(
@@ -319,7 +385,15 @@ fn current_declaration_association_and_integrity_are_checked_without_restoring_a
     let mut absent = source.clone();
     absent.standard = None;
     let mut budget = DeclarationBudget::new(100).unwrap();
-    assert!(assess_declared(&absent, &mut budget).unwrap().is_none());
+    assert!(
+        assess_declared(
+            &absent,
+            &mut budget,
+            &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES)
+        )
+        .unwrap()
+        .is_none()
+    );
     assert_eq!(budget.charged(), 0);
 }
 
@@ -365,7 +439,12 @@ fn verifier_advice_does_not_change_products_or_scientific_status_and_is_required
         .insert("plan_revision".into(), declared_revision);
     assert_eq!(result.final_product(), Some(&expected));
     let advisory = result.standard_review.as_ref().unwrap();
-    advisory.validate_for(&declared).unwrap();
+    advisory
+        .validate_native(
+            &declared,
+            &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES),
+        )
+        .unwrap();
     assert_ne!(native(advisory).assessment.outcome, Outcome::Conforms);
     assert!(baseline.standard_review.is_none());
     result.validate_documentary().unwrap();

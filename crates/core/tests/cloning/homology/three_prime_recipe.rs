@@ -583,9 +583,7 @@ fn literal_recipe_binding_and_previous_five_prime_route_remain_distinct() {
     ));
     let (mut plan, _, target) = resection_plan();
     let before = serde_json::to_value(&plan).unwrap();
-    let steps =
-        collagene_core::planning::editing::moved(&["stock".into()], &plan.steps, 1, 1).unwrap();
-    plan.steps = steps;
+    plan = plan.moved(1, 1).unwrap();
     assert_eq!(serde_json::to_value(&plan).unwrap(), before);
     assert_eq!(
         verification::engine::verify(&plan, &target).status,

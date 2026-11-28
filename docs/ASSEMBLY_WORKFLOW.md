@@ -66,3 +66,23 @@ Steps HTML/PDF. These actions capture the same reviewed plan/target and use priv
 workers. Order export preserves added tails and every use's domain/mismatch
 metadata. Missing order details stop the automatic all-required download; report
 completeness is not amplification or experimental verification.
+
+## Review a declared part standard
+
+Expand **Declared part standard (advisory)**, choose an installed scoped profile,
+and select **Bind current parts (clears prior boundaries)**. Assign a profile slot
+and body boundaries to each part. Choose original-reference, prepared-top or
+prepared-bottom coordinates explicitly. Both prepared strands are stored 5′→3′;
+reverse reading is a separate choice.
+
+For a prepared strand, use its full length or enter a zero-based interval start
+and length. Body offsets refer to that interval after the chosen orientation.
+The native preparation supplies its actual sequence, including primer additions
+and end processing. Changing an axis or interval clears the old body boundaries.
+Changing a source or preparation requires rebinding; moving unchanged source roles
+preserves their bindings.
+
+Run the normal method review. The advisory result and coordinate bindings appear
+with verification and in Steps HTML/PDF. Failed or unavailable standard advice is
+separate from chemical compatibility and independent target checks. A matching
+sequence format does not establish biological function or experimental success.

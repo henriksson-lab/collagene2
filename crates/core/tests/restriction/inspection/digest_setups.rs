@@ -3,7 +3,7 @@ use collagene_core::documents::reference_edit::Operation as Edit;
 use collagene_core::{
     cloning::restriction::{
         catalog::{self as catalog_digest, catalog},
-        conditions::{self, ChosenFormulation, EvidenceStatus, ReactionConditions, Unassessed},
+        conditions::{self, ChosenFormulation, EvidenceStatus, ReactionConditions},
         history as restriction_history,
         inspection::InspectionOptions,
         setups::{self as digest_setups, CleavageMode, Record},
@@ -61,7 +61,8 @@ fn fixture() -> (catalog::Catalog, Workspace, EventBinding, DigestPreview) {
 }
 fn reaction() -> ReactionConditions {
     ReactionConditions {
-        schema_version: 1,
+        schema_version: 2,
+        setup: None,
         formulations: vec![
             ChosenFormulation {
                 enzyme_id: "ecori".into(),
@@ -470,10 +471,13 @@ fn reaction_setup_retains_typed_documentary_evidence_without_changing_ideal_dige
         EvidenceStatus::Unknown
     );
     assert!(evidence.formulations[1].formulation.is_none());
-    assert_eq!(evidence.formulations[0].star_risk, Unassessed::Unknown);
     assert_eq!(
-        evidence.formulations[0].incubation_duration,
-        Unassessed::Unknown
+        evidence.formulations[0].star_risk.status,
+        EvidenceStatus::Unknown
+    );
+    assert_eq!(
+        evidence.formulations[0].incubation_duration.status,
+        EvidenceStatus::Unknown
     );
     let restored = workspace::load_workspace(&workspace::save_workspace(&saved).unwrap()).unwrap();
     let reopened = digest_setups::load(&restored, &hash).unwrap();

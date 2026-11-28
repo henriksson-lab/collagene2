@@ -20,7 +20,8 @@ use collagene_model::{Molecule, Topology};
 mod pdf_readback;
 fn choices(enzyme: &str, formulation: Option<&str>) -> ReactionConditions {
     ReactionConditions {
-        schema_version: 1,
+        schema_version: 2,
+        setup: None,
         formulations: vec![ChosenFormulation {
             enzyme_id: enzyme.into(),
             formulation_id: formulation.map(str::to_owned),
@@ -97,9 +98,7 @@ fn declared_unknown_and_unmet_conditions_keep_products_and_independent_compariso
         report.step_reports[0].validate_documentary().unwrap();
         let html = export_protocol_html(&plan, &target);
         assert!(html.contains("Documentary reaction-condition evidence:"));
-        assert!(
-            html.contains("Star activity and incubation-duration compatibility remain unassessed")
-        );
+        assert!(html.contains("Star risk remains Unknown. Duration predicates apply only"));
         assert!(html.contains("Documentary source provenance:"));
         assert!(html.contains("incubation_minutes&quot;:60"));
         let pdf = collagene_core::output::pdf::export_protocol_pdf(&plan, &target).unwrap();

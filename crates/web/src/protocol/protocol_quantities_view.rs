@@ -550,7 +550,7 @@ pub fn ReactionQuantitiesView(
     view! {<details class="assembly-fragment-options"><summary>"Reaction quantities"</summary><p class="helper">"Amounts stay tied to this plan. Missing amounts remain unspecified; these calculations do not change sequence verification."</p>
           <details><summary>"Exact plan and event identities"</summary>{binding.with_value(|b|b.as_ref().map(|b|view!{<p>{format!("Plan {} · independent target document {} · event {} · revision {}",b.plan_revision,b.target.document_id,b.target.event_id,b.target.revision)}</p><ul>{b.inputs.iter().map(|i|view!{<li>{format!("{}: document {} · event {} · revision {}",i.input_id,i.event.document_id,i.event.event_id,i.event.revision)}</li>}).collect_view()}</ul>}))}</details>
     <fieldset disabled=move||pending.get()||workspace_busy.get()><label>"Quantity document name"<input maxlength="256" prop:value=move||form.with(|f|f.name.clone()) on:input=move|e|form.update(|f|f.name=event_target_value(&e))/></label><button class="button secondary" on:click=move|_|{let mut result=Ok(());form.update(|f|result=f.add_reaction());if let Err(e)=result{status.set(e);}}>"Add explicit reaction"</button>
-       <For each=move||form.with(|f|f.reactions.iter().map(|r|r.id.clone()).collect::<Vec<_>>()) key=|id|id.clone() children=move|reaction_id|view!{<ReactionEditor form reaction_id binding=binding.get_value()/>}/>
+       <For each=move||form.with(|f|f.reactions.iter().map(|r|r.id.clone()).collect::<Vec<_>>()) key=|id|id.clone() children=move|reaction_id|view!{<ReactionEditor form reaction_id binding=binding.get_value() snapshot/>}/>
        <details><summary>"Apply quantities to selected reactions"</summary>
        <p class="helper">"Copy the source reaction's amount, concentration, rounding and fill declarations. Destination rows are replaced only when every selected operation has the same type and each material operand maps unambiguously by position. No compatibility, concentration measurement or experimental success is inferred."</p>
        <label>"Copy from reaction"<select aria-label="Quantity copy source" prop:value=move||copy_source.get() on:change=move|e|{copy_source.set(event_target_value(&e));copy_targets.set(vec![]);}><option value="">"Choose explicitly"</option>{move||form.with(|f|f.reactions.iter().map(|r|view!{<option value=r.id.clone()>{format!("{} · operation {}",r.id,r.step.parse::<usize>().map(|v|(v+1).to_string()).unwrap_or_else(|_|"unselected".into()))}</option>}).collect_view())}</select></label>
@@ -594,12 +594,40 @@ fn ReactionEditor(
     form: RwSignal<model::Form>,
     reaction_id: String,
     binding: Option<Arc<model::Binding>>,
+    snapshot: Callback<(), Result<Workspace, String>>,
 ) -> impl IntoView {
     let id = StoredValue::new(reaction_id);
     let note = RwSignal::new(String::new());
     let binding = StoredValue::new(binding);
     let row = move || form.with(|f| f.reactions.iter().find(|r| r.id == id.get_value()).cloned());
+    let copy_setup = Callback::new(move |()| {
+        let result = (|| {
+            let binding = binding
+                .get_value()
+                .ok_or("No exact plan binding is available.")?;
+            let step = row()
+                .ok_or("Reaction no longer exists.")?
+                .step
+                .parse::<usize>()
+                .map_err(|_| "Choose an operation before copying its setup.")?;
+            let request = binding.setup_request(step)?;
+            let context =
+                native::restriction_setup::declared_context(&snapshot.run(())?, &request, step)
+                    .map_err(|error| error.to_string())?
+                    .ok_or("This operation has no declared restriction setup volumes.")?;
+            let mut copied = Ok(());
+            form.update(|value| copied = value.copy_declared_setup(&id.get_value(), &context));
+            copied
+        })();
+        note.set(match result {
+            Ok(()) => {
+                "Copied declared volumes. Bind material inputs explicitly where needed.".into()
+            }
+            Err(error) => error,
+        });
+    });
     view! {<details open><summary>{id.get_value()}</summary><label>"Canonical operation"<select prop:value=move||row().map(|r|r.step).unwrap_or_default() on:change=move|e|edit_reaction(form,&id.get_value(),|r|r.step=event_target_value(&e))><option value="">"Choose explicitly"</option>{binding.with_value(|b|b.as_ref().map(|b|(0..b.step_count).map(|i|view!{<option value=i.to_string()>{format!("Operation {}",i+1)}</option>}).collect_view()))}</select></label><label>"Final reaction volume"<input maxlength="64" prop:value=move||row().map(|r|r.total).unwrap_or_default() on:input=move|e|edit_reaction(form,&id.get_value(),|r|r.total=event_target_value(&e))/></label><label>"Volume unit"<select prop:value=move||row().map(|r|r.unit).unwrap_or_default() on:change=move|e|edit_reaction(form,&id.get_value(),|r|r.unit=event_target_value(&e))><option value="nL">"nL"</option><option value="uL">"µL"</option><option value="mL">"mL"</option></select></label>
+    <button class="text-tool" on:click=move|_|copy_setup.run(())>"Replace with declared digest setup volumes"</button>
     <label class="checkbox-label"><input type="checkbox" prop:checked=move||row().is_some_and(|r|r.fill) on:change=move|e|edit_reaction(form,&id.get_value(),|r|r.fill=event_target_checked(&e))/>"Explicitly allocate remaining volume to a named fill component"</label><Show when=move||row().is_some_and(|r|r.fill)><label>"Fill component ID"<input maxlength="128" prop:value=move||row().map(|r|r.fill_id).unwrap_or_default() on:input=move|e|edit_reaction(form,&id.get_value(),|r|r.fill_id=event_target_value(&e))/></label><label>"Fill label (no default reagent)"<input maxlength="256" prop:value=move||row().map(|r|r.fill_label).unwrap_or_default() on:input=move|e|edit_reaction(form,&id.get_value(),|r|r.fill_label=event_target_value(&e))/></label></Show>
     <For each=move||row().map(|r|r.components.into_iter().map(|c|c.id).collect::<Vec<_>>()).unwrap_or_default() key=|id|id.clone() children=move|component_id|view!{<ComponentEditor form reaction_id=id.get_value() component_id binding=binding.get_value()/>}/>
     <button class="button secondary" on:click=move|_|{let mut result:Result<(),String>=Err("Reaction no longer exists".into());form.update(|f|if let Some(i)=f.reactions.iter().position(|r|r.id==id.get_value()){result=f.add_component(i)});if let Err(e)=result{note.set(e);}}>"Add component with blank amount"</button><button class="text-tool" on:click=move|_|form.update(|f|f.reactions.retain(|r|r.id!=id.get_value()))>"Remove reaction"</button><p role="status">{move||note.get()}</p></details>}
@@ -654,6 +682,12 @@ fn QuantityReport(preview: Arc<native::Preview>) -> impl IntoView {
     view! {<section><p>{saved.with_value(|p|format!("{} · arithmetic complete {} · context {}",p.plan_name,p.complete,p.context_revision))}</p>{saved.with_value(|p|p.warnings.iter().map(|w|view!{<p class="helper">{w.clone()}</p>}).collect_view())}<details><summary>{format!("Calculation findings ({finding_count})")}</summary>
     {move||saved.with_value(|p|p.findings.iter().skip(finding_page.get().min(finding_pages-1)*40).take(40).map(|f|view!{<p>{format!("{}: {}",f.path,f.message)}</p>}).collect_view())}
     <Show when={move||finding_pages>1}><p>{move||format!("Page {} of {}",finding_page.get().min(finding_pages-1)+1,finding_pages)}</p><button class="text-tool" disabled=move||finding_page.get()==0 on:click=move|_|finding_page.update(|p|*p=p.saturating_sub(1))>"Previous findings"</button><button class="text-tool" disabled=move||finding_page.get()+1>=finding_pages on:click=move|_|finding_page.update(|p|*p=(*p+1).min(finding_pages-1))>"Next findings"</button></Show></details>
+    {move||saved.with_value(|p|p.restriction_setups.iter().skip(page.get().min(pages-1)*8).take(8).map(|review| {
+        let lines=review.protocol_lines().unwrap_or_else(|error|vec![error.to_string()]);
+        view!{<details><summary>{format!("Restriction setup · {} · {:?}",review.reaction_id,review.status)}</summary>
+            {lines.into_iter().map(|line|view!{<p class="helper">{line}</p>}).collect_view()}
+        </details>}
+    }).collect_view())}
     {move||saved.with_value(|p|p.reactions.iter().enumerate().skip(page.get().min(pages-1)*8).take(8).map(|(index,_)|view!{<ReactionReport preview=saved.get_value() index/>}).collect_view())}<p>{move||format!("{} reactions · page {} of {}",total,page.get().min(pages-1)+1,pages)}</p><button class="text-tool" disabled={move||page.get()==0} on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous reaction calculations"</button><button class="text-tool" disabled={move||page.get()+1>=pages} on:click=move|_|page.update(|p|*p=(*p+1).min(pages-1))>"Next reaction calculations"</button></section>}
 }
 #[component]

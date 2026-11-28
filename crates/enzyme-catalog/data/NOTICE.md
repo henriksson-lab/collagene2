@@ -27,3 +27,15 @@ bulk supplier databases, product images or proprietary program code.
 The exact admitted scope, citations, remaining data gaps and dataset integrity
 receipt are recorded in
 [the current admission audit](../../../docs/audits/restriction-next-data-current.md).
+
+The 2026-11-28.3 schema4 source batch adds eight narrowly scoped NEB product
+records with setup/unit-assay facts: R0104, R3104, R0145, R0146, R3189, R3539,
+R0734 and R0569. Review date2026-11-28 and exact product URLs are retained in
+sources. The independently authored encoding includes only selected quantities,
+relative-activity facts, product/lot scope and citations; it copies no supplier
+prose, HTML, images, table layout or bulk compilation. The rendered official
+Canadian SapI page supplied complete current properties after the /en and /en-us
+pages timed out; no exact raw snapshot hash is claimed. Time-Saver labels and
+historical BamHI star-assay endpoints do not establish a general star-safe rule.
+MIT does not sublicense the underlying supplier publications. Existing Terms of
+Use qualifications above remain applicable; no new redistribution grant is claimed.

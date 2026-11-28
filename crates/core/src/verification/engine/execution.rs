@@ -43,7 +43,7 @@ pub(super) fn admit(plan: &DesignPlan, target: &Molecule) -> Result<(), Error> {
     collagene_model::bounds::model_preflight(&models)?;
     evidence_bytes(target, 32 * 1024 * 1024)?;
     crate::material::capsule::plan_resource_preflight(plan)?;
-    ReferenceChecks::new(plan)?;
+    ReferenceChecks::current(plan)?;
     for operation in &plan.steps {
         match operation {
             Operation::RecombineReference { request, .. } => {
@@ -263,7 +263,7 @@ impl<'a, 'scope> Execution<'a, 'scope> {
         if self.ancestry_error.is_some() {
             self.ancestry = None;
         }
-        let checks = match ReferenceChecks::new(plan) {
+        let checks = match ReferenceChecks::current(plan) {
             Ok(checks) => checks,
             Err(_) => {
                 self.limited = true;

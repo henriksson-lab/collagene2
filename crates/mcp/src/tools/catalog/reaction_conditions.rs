@@ -47,6 +47,16 @@ pub(super) async fn assess(
                 "selected_enzyme_count":args.selection.enzymes.len(),
                 "common_condition_count":report.common_conditions.len(),
                 "suggestions_complete":report.suggestions_complete,
+                "setup": report.setup.as_ref().map(|setup| json!({
+                    "context_revision":setup.context_revision,
+                    "components_complete":setup.components_complete,
+                    "component_count":setup.components.len(),
+                    "known_glycerol_fraction":setup.known_glycerol_fraction,
+                    "final_glycerol_fraction":setup.final_glycerol_fraction,
+                    "enzyme_count":setup.enzymes.len(),
+                    "unknown_count":setup.unknowns.len(),
+                    "report_revision":setup.report_revision
+                })),
                 "artifact_id":artifact_id,"encoding":"utf-8",
                 "authority":AUTHORITY,"sequence_assessed":false,
                 "experimental_success_established":false,"persistence":"session only"

@@ -57,7 +57,7 @@ impl Candidate {
             )
             .is_ok()
                 && crate::material::capsule::plan_preflight(&plan).is_ok()
-                && crate::verification::sources::validate_reference_steps(&plan).is_ok()
+                && crate::verification::sources::validate_retained_reference_steps(&plan).is_ok()
             {
                 crate::planning::plan::DesignPlan::revision(&plan)
             } else {
@@ -73,7 +73,7 @@ impl Candidate {
             crate::formats::sequence::MAX_IMPORT_BYTES,
         )?;
         crate::material::capsule::plan_preflight(plan)?;
-        crate::verification::sources::validate_reference_steps(plan)?;
+        crate::verification::sources::validate_retained_reference_steps(plan)?;
         if plan.name.trim().is_empty()
             || plan.name.len() > 1024
             || plan.steps.is_empty()

@@ -82,7 +82,8 @@ async fn reaction_conditions_preserve_formulation_differences_unknowns_and_exact
     let catalog = builtin_catalog().unwrap();
     let selection = select(&catalog, &["ecori".into()]).unwrap();
     let options = json!({
-        "schema_version":1,
+        "schema_version":2,
+        "setup":null,
         "formulations":[{"enzyme_id":"ecori","formulation_id":"neb-r0101"}],
         "buffer":"rCutSmart","temperature_milli_c":37000,
         "incubation_minutes":60,"minimum_activity_percent":75,
@@ -177,7 +178,7 @@ async fn reaction_conditions_preserve_formulation_differences_unknowns_and_exact
     wrong_enzyme["options"]["formulations"][0]["formulation_id"] = json!("neb-r0141");
     reject(&client, "assess_restriction_conditions", wrong_enzyme).await;
     let mut unsupported = arguments.clone();
-    unsupported["options"]["schema_version"] = json!(2);
+    unsupported["options"]["schema_version"] = json!(3);
     reject(&client, "assess_restriction_conditions", unsupported).await;
     let mut invented_field = arguments;
     invented_field["document"] = source;
@@ -425,4 +426,96 @@ async fn single_catalog_artifact_refuses_full_session_without_partial_publicatio
     assert_eq!(call(&c, "list_documents", json!({})).await, before);
     c.cancel().await.unwrap();
     s.await.unwrap();
+}
+
+#[tokio::test]
+async fn exact_setup_arithmetic_is_bound_to_formulation_and_never_summarized_as_star_safe() {
+    use collagene_core::cloning::restriction::conditions::{self, setup};
+    use collagene_core::output::quantities::units::{Mass, MassUnit, Rational, Volume, VolumeUnit};
+    let (client, service) = setup().await;
+    let catalogue = builtin_catalog().unwrap();
+    let selection = select(&catalogue, &["sapi".into()]).unwrap();
+    let volume = |n| Some(Volume::from_unit(Rational::integer(n), VolumeUnit::Microliter).unwrap());
+    let options = conditions::ReactionConditions {
+        schema_version: 2,
+        formulations: vec![conditions::ChosenFormulation {
+            enzyme_id: "sapi".into(),
+            formulation_id: Some("neb-r0569".into()),
+        }],
+        buffer: "rCutSmart".into(),
+        temperature_milli_c: 37000,
+        incubation_minutes: 120,
+        minimum_activity_percent: 1,
+        activity_context: Some("NEB unit-assay relative activity".into()),
+        temperature_context: Some("vendor recommended incubation".into()),
+        setup: Some(setup::Context {
+            final_volume: volume(20),
+            components_complete: true,
+            substrate: Some(setup::Substrate {
+                description: "Explicit lambda DNA aliquot".into(),
+                mass: Some(Mass::from_unit(Rational::ONE, MassUnit::Microgram).unwrap()),
+            }),
+            components: vec![
+                setup::Component {
+                    id: "enzyme".into(),
+                    label: "Explicit diluted enzyme stock".into(),
+                    volume: volume(1),
+                    glycerol_fraction: Some(Rational::new(1, 4).unwrap()),
+                    enzyme: Some(setup::EnzymeStock {
+                        enzyme_id: "sapi".into(),
+                        formulation_id: "neb-r0569".into(),
+                        units_per_microliter: Some(Rational::integer(10)),
+                    }),
+                },
+                setup::Component {
+                    id: "other".into(),
+                    label: "All other declared mixture components".into(),
+                    volume: volume(19),
+                    glycerol_fraction: Some(Rational::ZERO),
+                    enzyme: None,
+                },
+            ],
+        }),
+    };
+    let response = call(
+        &client,
+        "assess_restriction_conditions",
+        json!({"selection":selection,"options":options}),
+    )
+    .await;
+    assert_eq!(response["sequence_assessed"], false);
+    assert_eq!(response["experimental_success_established"], false);
+    assert_eq!(response["setup"]["component_count"], 2);
+    let full = artifact(&client, &response["artifact_id"]).await;
+    let native: conditions::ConditionsReport = serde_json::from_value(full).unwrap();
+    native
+        .validate_for(&catalogue, &selection, &options)
+        .unwrap();
+    assert_eq!(
+        native.setup.as_ref().unwrap().final_glycerol_fraction,
+        Some(Rational::new(1, 80).unwrap())
+    );
+    assert_eq!(
+        native.formulations[0].star_risk.status,
+        conditions::EvidenceStatus::Unknown
+    );
+    assert_eq!(native.formulations[0].incubation_duration.warnings.len(), 1);
+    assert_eq!(
+        native.setup.as_ref().unwrap().enzymes[0].units_per_microgram,
+        Some(Rational::integer(10))
+    );
+    let mut invalid = options;
+    invalid.setup.as_mut().unwrap().components[0]
+        .enzyme
+        .as_mut()
+        .unwrap()
+        .formulation_id = "neb-r0101".into();
+    reject(
+        &client,
+        "assess_restriction_conditions",
+        json!({"selection":selection,"options":invalid}),
+    )
+    .await;
+    client.cancel().await.unwrap();
+    service.await.unwrap();
 }

@@ -33,7 +33,9 @@ below-threshold or otherwise unresolved declared conditions leave the correspond
 constraint incomplete while retaining available product geometry and independent
 target comparison. Satisfying the exact documentary request does not prove cleavage,
 reaction compatibility or experimental success. Recorded unit-assay activity is not
-percent cleavage. Star activity and incubation-duration suitability remain unassessed.
+percent cleavage. Star activity remains unknown. Exact product-specific duration
+guidance is retained separately; it does not establish incubation suitability or
+complete digestion.
 
 HTML and PDF protocols retain choices, source/formulation citations, contexts and
 the documentary limitations. Originating assessments are identified as provenance;
@@ -48,6 +50,36 @@ Broader curated coverage, source-host presets and appropriately supported star f
 remain on the [current plan](PROJECT_PLAN.md). No external scientific executable is
 used. See [design checks](DESIGN_CHECKS.md) for the separate construct-QC, assembly
 format and oligo-collection tools.
+
+
+## Declare reaction quantities
+
+Expand **Reaction quantities (optional)** within the condition editor. Enter the
+final volume and each component volume, its known glycerol fraction (v/v, from
+zero to one), and any exact enzyme-stock units per microlitre. Add other glycerol
+contributors explicitly. A diluted stock needs its own declared fraction and
+strength; catalogue storage values are not copied into these fields. Leave
+unknown values blank. Declare substrate description and mass separately when
+units per microgram are useful.
+
+Mark the component list complete only when it includes the full reaction.
+Missing values or unaccounted volume keep the final concentration incomplete;
+known contributions remain visible as partial sums. Enzyme units describe the
+supplier's assay-defined activity, not a prediction of digestion or star cleavage.
+The product-specific SapI duration note is a warning about extending incubation
+without more enzyme, not a general time cutoff.
+
+For a saved plan's **Reaction quantities** document, select its digest operation
+and choose **Replace with declared digest setup volumes**. This explicit action
+copies the declared component IDs and volumes. It replaces that reaction's
+quantity entries; bind material input sources separately where needed. Fresh
+preview compares all component and final volumes with the retained setup.
+Mismatches and missing declarations remain visible; they do not alter molecular
+verification. Saved quantity records and HTML/PDF output retain this comparison.
+Reopening a current-format record checks its exact saved plan, operation and
+source events. Retained catalogue facts remain documentary evidence even if that
+edition is no longer installed. New assessment uses the current catalogue; a
+retained report cannot substitute for it.
 
 
 ## Documentary source hosts

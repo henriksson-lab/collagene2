@@ -5789,3 +5789,41 @@ or time threshold, experimental success probability or external scientific tool.
 Catalogue evidence, core assessment and workflow/output can be separate workers
 in one coherent integration batch. Additional practical formulations require
 primary evidence before inclusion.
+
+
+### Restriction setup quantities — current integration batch
+
+F21 now has source work for a required-nullable explicit quantity context on the
+current reaction conditions, exact rational glycerol and enzyme-dose arithmetic,
+partial sums and missing-value disclosure, and product-specific duration guidance.
+Eight new formulation setup records extend the catalogue to schema 4 / edition
+2026-11-28.3, 16 formulations and 128 ordinary observations. Supplier unit assays
+and storage glycerol are documentary data, never autofilled user quantities.
+No universal star-safe dose, time threshold or digestion probability is inferred.
+
+The shared optional editor preserves all entered values and exact formulation
+pins. Protocol quantity documents compare actual computed component/fill volumes
+against the retained digest setup; an explicit copy action preserves component
+IDs without guessing material source events. Comparisons and native setup results
+are retained in current captures and HTML/PDF protocols, separately from arithmetic
+completeness and molecular verification. Quantity kind/schema 2 rejects obsolete
+internal encodings directly.
+
+Source versions are plan 35, candidate 37, worker 142, verifier science-41 and
+active assembly draft 26. Native and WASM compilation pass, with 329 distinct
+effective passing focused cases and the final 230-tool memory-only MCP stdio
+check. The final selection ran/reused 311 cases; 18 unchanged catalogue cases
+retain earlier passing evidence. [Current source/execution evidence](audits/restriction-setup-current-integration.json)
+records exact inputs and corrected failures. GUI acceptance and exact-head CI
+for this publication remain separate; the full feature goal remains active.
+
+
+The quantity comparison/copy bridge in this batch covers ordinary `CatalogDigest`
+steps. `CheckedDigest` already retains native setup assessment and protocol
+evidence, but its quantity-document bridge remains a concrete next integration
+item, using the same context and bounds. It is being prepared with the next
+PhytoBrick profile batch rather than adding another mid-build source change.
+Existing standard profiles were deliberately repinned to catalogue edition .3
+after all ten enzyme geometry bindings were checked unchanged; discovery and
+workflow fixtures cover that dependency. This is not a completion claim for F21
+or the full feature plan.

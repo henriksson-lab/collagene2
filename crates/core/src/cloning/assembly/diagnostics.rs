@@ -85,7 +85,7 @@ fn guard(
             "receipt context, engine or original-indexed outcome shape is invalid",
         ));
     }
-    verification::sources::validate_reference_steps(plan)?;
+    verification::sources::validate_retained_reference_steps(plan)?;
     assembly_recipe::validate_prepared_inputs(&plan.inputs, &plan.steps)?;
     let mut ids = BTreeSet::new();
     for input in &plan.inputs {

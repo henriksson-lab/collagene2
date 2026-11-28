@@ -18,7 +18,7 @@ pub struct SourceReport {
 impl SourceReport {
     fn context(source: &str, material: &str, report: &ConditionsReport) -> String {
         let mut h = blake3::Hasher::new();
-        h.update(b"plan-documentary-conditions-1\0");
+        h.update(b"plan-documentary-conditions-2\0");
         for value in [
             source,
             material,
@@ -96,13 +96,32 @@ impl SourceReport {
             format!("Catalogue edition {}; content {}; request {}; report {}.", self.report.catalog_edition, self.report.catalog_content_hash, self.report.request_revision, self.report.batch_revision),
             format!("Requested buffer {}; temperature {}.{:03} C; incubation {} minutes; minimum documentary activity {} percent; activity context {:?}; temperature context {:?}.", self.report.options.buffer, self.report.options.temperature_milli_c / 1000, self.report.options.temperature_milli_c % 1000, self.report.options.incubation_minutes, self.report.options.minimum_activity_percent, self.report.options.activity_context, self.report.options.temperature_context),
             format!("Explicit reaction choices: {}", serde_json::to_string(&self.report.options).map_err(|e| Error::Format(e.to_string()))?),
-            "Known satisfies only the exact requested documentary activity/temperature constraint. Star activity and incubation-duration compatibility remain unassessed; cleavage, PCR and experimental success are not established.".into(),
+            "Known satisfies only the exact requested documentary activity/temperature constraint. Star risk remains Unknown. Duration predicates apply only to the recorded exact formulation, buffer and temperature; cleavage, PCR, completion and experimental success are not established.".into(),
         ];
         for formulation in &self.report.formulations {
             lines.push(format!(
                 "Formulation documentary record: {}",
                 serde_json::to_string(formulation).map_err(|e| Error::Format(e.to_string()))?
             ));
+        }
+        if let Some(setup) = &self.report.setup {
+            lines.extend(setup.protocol_lines()?);
+        }
+        for formulation in &self.report.formulations {
+            lines.push(format!(
+                "Duration evidence for {}: {:?}. {}",
+                formulation.enzyme_id,
+                formulation.incubation_duration.status,
+                formulation.incubation_duration.explanation
+            ));
+            lines.extend(
+                formulation
+                    .incubation_duration
+                    .warnings
+                    .iter()
+                    .map(|warning| warning.message.clone()),
+            );
+            lines.extend(formulation.star_risk.reasons.iter().cloned());
         }
         for source in &self.report.sources {
             lines.push(format!(

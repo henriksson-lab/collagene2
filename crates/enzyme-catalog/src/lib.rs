@@ -3,12 +3,13 @@
 //! This crate neither matches DNA nor validates reactions. Documentary facts are
 //! formulation- and assay-context-specific; missing facts never imply compatibility.
 pub mod hosts;
+pub mod setup;
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 pub const MAX_JSON_BYTES: usize = 2 * 1024 * 1024;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error(pub String);
@@ -127,6 +128,9 @@ dto!(Formulation {
     formulation_scope: String,
     aliases: Vec<Alias>,
     evidence: Vec<Evidence>,
+    #[serde(deserialize_with = "setup::required_option")]
+    #[cfg_attr(feature = "json-schema", schemars(required))]
+    setup: Option<setup::Evidence>,
     citations: Vec<Citation>
 });
 dto!(Edition {
@@ -222,6 +226,9 @@ fn canonicalize(e: &mut Edition) {
             .sort_by_key(|c| (c.source.clone(), c.locator.clone()));
     }
     for f in &mut e.formulations {
+        if let Some(setup) = &mut f.setup {
+            setup.canonicalize();
+        }
         f.aliases.sort_by_key(|a| norm(&a.name));
         f.evidence
             .sort_by_key(|x| serde_json::to_string(x).unwrap_or_default());
@@ -248,6 +255,11 @@ fn source_facts(e: &Edition, source: &str) -> Result<String, Error> {
         for a in &f.aliases {
             if a.citations.iter().any(|c| c.source == source) {
                 assertions.push(serde_json::json!({"formulation":f.id,"alias":a}));
+            }
+        }
+        if let Some(setup) = &f.setup {
+            if setup.citations.iter().any(|c| c.source == source) {
+                assertions.push(serde_json::json!({"formulation":f.id,"setup":setup}));
             }
         }
         for v in &f.evidence {
@@ -602,6 +614,10 @@ fn validate(e: &Edition) -> Result<(), Error> {
             return fail("invalid formulation");
         };
         citations(&f.citations, &source_ids)?;
+        if let Some(setup) = &f.setup {
+            setup.validate()?;
+            citations(&setup.citations, &source_ids)?;
+        }
         for v in &f.evidence {
             if !bounded(&v.context, 256)
                 || v.qualifiers.len() > 16

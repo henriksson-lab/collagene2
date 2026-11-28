@@ -1,0 +1,378 @@
+{
+  "date": "2026-11-29",
+  "base_commit": "de89a58bcbb29db298febdc775cfd10b3065ba20",
+  "status": "verified",
+  "scope": "F21 exact declared reaction setup arithmetic, eight sourced formulation records, matched duration guidance, current quantity-document comparison/copy, native source/workspace association, web editor, MCP and HTML/PDF output.",
+  "compiler_runs": [
+    {
+      "target": "native",
+      "run": 2,
+      "success": true,
+      "diagnostics": []
+    },
+    {
+      "target": "native",
+      "run": 3,
+      "success": true,
+      "diagnostics": []
+    },
+    {
+      "target": "native",
+      "run": 4,
+      "success": true,
+      "diagnostics": []
+    },
+    {
+      "target": "native",
+      "run": 5,
+      "success": false,
+      "diagnostics": [
+        {
+          "message": "`collagene_library_sharing::Export` doesn't implement `Debug`",
+          "locations": [
+            {
+              "path": "crates/library-sharing/tests/protocol_quantities.rs",
+              "line": 79
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "native",
+      "run": 6,
+      "success": true,
+      "diagnostics": []
+    },
+    {
+      "target": "wasm",
+      "run": 1,
+      "success": true,
+      "diagnostics": []
+    },
+    {
+      "target": "wasm",
+      "run": 2,
+      "success": true,
+      "diagnostics": []
+    },
+    {
+      "target": "wasm",
+      "run": 3,
+      "success": true,
+      "diagnostics": []
+    },
+    {
+      "target": "wasm",
+      "run": 4,
+      "success": true,
+      "diagnostics": []
+    }
+  ],
+  "precompile_tooling_error": {
+    "command": "cargo test --no-run --keep-going",
+    "compiled": false,
+    "reason": "cargo test does not support --keep-going; removed before the native harness build."
+  },
+  "distinct_effective_passing_cases": 329,
+  "effective_failing_cases": 0,
+  "raw_executed_outcomes": 646,
+  "historical_failure_outcomes": [
+    {
+      "package": "collagene-enzyme-catalog",
+      "target": "catalog",
+      "test": "documentary_methylation_distinctions",
+      "result": "FAILED",
+      "stage": "early-catalogue",
+      "binary_sha256": "e86c51b97c790dbdd942ea0e9b11c9401cf853aadd1f237b576ff38ceba7674d"
+    },
+    {
+      "package": "collagene-core",
+      "target": "formats",
+      "test": "reports::restriction_setup_quantities::current_format_retained_catalogue_evidence_reopens_without_becoming_a_fresh_assessment",
+      "result": "FAILED",
+      "stage": "before-retained-reference-fix",
+      "binary_sha256": "52ed3b3f52c7b04e42c83bb97318edb8657d4e2224570ea41bfd79d9ebd93f25"
+    },
+    {
+      "package": "collagene-core",
+      "target": "restriction",
+      "test": "inspection::reaction_plan_conditions::declared_unknown_and_unmet_conditions_keep_products_and_independent_comparison",
+      "result": "FAILED",
+      "stage": "base-f21-before-profile-repin",
+      "binary_sha256": "9401a6fb2b859863a5efb21598559f94806fcc8c5bdef34c593a882d8666d1e9"
+    },
+    {
+      "package": "collagene-library-sharing",
+      "target": "protocol_quantities",
+      "test": "unknown_quantity_extension_kind_is_not_silently_omitted_as_a_generic_prefix",
+      "result": "FAILED",
+      "stage": "base-f21-before-profile-repin",
+      "binary_sha256": "eab45974af067a037d6bc5743ed0d5a0e9ff88893a594e9a60b640a19f983c54"
+    },
+    {
+      "package": "collagene-mcp",
+      "target": "cloning",
+      "test": "reaction_plan_tools::retained_recipe_conditions_change_evidence_without_changing_products_or_independent_target",
+      "result": "FAILED",
+      "stage": "base-f21-before-profile-repin",
+      "binary_sha256": "f8a62627985531154b6a6bdfcebd6a8a92686d04472970d082c777ec01fee9e2"
+    }
+  ],
+  "case_index": "docs/audits/restriction-setup-cases.tsv",
+  "case_index_sha256": "78eab10e74cd9ab39f675b630dff750ce7fc53f694c9a89005aea8f94034803e",
+  "current_input_files": {
+    "crates/assembly-standards/data/moclo-l0-2011/profile.json": {
+      "sha256": "ad2fbed06253b4584e093291cb8206c42e7fa42ac4dab80655f71961aa613123",
+      "bytes": 8576
+    },
+    "crates/assembly-standards/data/rfc10-2007/profile.json": {
+      "sha256": "f67bf7cc5fd5e147ae46c2dad8dc3908d39cdf8cadcbf4a7c41860ebfb8019e6",
+      "bytes": 6400
+    },
+    "crates/assembly-standards/data/rfc1000-l0-2026/profile.json": {
+      "sha256": "552c024b87d569fc70d0d280633d5eee1c0848ce178e5d5cb68e6df384377077",
+      "bytes": 5935
+    },
+    "crates/core/src/chemistry/source_host.rs": {
+      "sha256": "751f800325a2ece6f8e59b7bdb457016bc8236ad277439f686f81c21beeb7021",
+      "bytes": 10451
+    },
+    "crates/core/src/cloning/assembly/diagnostics.rs": {
+      "sha256": "f7ec4098144aba55ac76436bc4be5fbf1c18dd47e1420ebbb5fec459cbe62f39",
+      "bytes": 23573
+    },
+    "crates/core/src/cloning/assembly/library_history.rs": {
+      "sha256": "48b4e5d3caf161b4cc0025a3c4307a16f081e5e6b693e5552f81e8915225dfde",
+      "bytes": 19404
+    },
+    "crates/core/src/cloning/golden_gate/prepared.rs": {
+      "sha256": "28c24581b86205262626bd7007c8b090904708b359978737903f177fc092ed7e",
+      "bytes": 27719
+    },
+    "crates/core/src/cloning/restriction/conditions.rs": {
+      "sha256": "7ccb5cc9134f1f1cd1cf035617e35908fe8146a69a33bb0d933591bedb62e9b6",
+      "bytes": 25658
+    },
+    "crates/core/src/cloning/restriction/conditions/setup.rs": {
+      "sha256": "77c7dd17894aa8295150787e41d87d5c5314121b1320c28bbeacec26ae628d67",
+      "bytes": 23970
+    },
+    "crates/core/src/cloning/restriction/conditions/setup/tests.rs": {
+      "sha256": "8436a4f37687b502bcd1462b6e43f9fb6d800917f7f3404b9ffd9387ff910089",
+      "bytes": 8569
+    },
+    "crates/core/src/cloning/restriction/conditions/source.rs": {
+      "sha256": "8d057bb495bab9995bd98425d794e127e0784f7d750f0176b9ae3ad8fa7c375e",
+      "bytes": 6413
+    },
+    "crates/core/src/cloning/restriction/conditions/tests.rs": {
+      "sha256": "1003b0488fe363c4b6ab2409f3ebe4e18f9c43ee8a0bee8f392b37649d23cda9",
+      "bytes": 14978
+    },
+    "crates/core/src/cloning/restriction/ivt_linearization/tests.rs": {
+      "sha256": "7a644176b4a861a546e1029485b331bdd13b76a964445fe89646a02570677d20",
+      "bytes": 17919
+    },
+    "crates/core/src/documents/transfer.rs": {
+      "sha256": "623a54fdc73a695d236c52232743ada14e4cc5ff286a9049401879ccc692e8fa",
+      "bytes": 6201
+    },
+    "crates/core/src/documents/workspace.rs": {
+      "sha256": "e5249ab0b74520b37f8b1b8c7fb9daaf441bee94caf68f3565c294ab743a866f",
+      "bytes": 54931
+    },
+    "crates/core/src/material/derivation/reaction_conditions.rs": {
+      "sha256": "67ae535e271b5d50681614201ead703fce35355dd2e2652dc99b281a2c3ede86",
+      "bytes": 16843
+    },
+    "crates/core/src/material/lineage.rs": {
+      "sha256": "daaf6502cee81c2a27db615785d655298294d30d0ef26184d8efafe1c45dd5fb",
+      "bytes": 27473
+    },
+    "crates/core/src/output/quantities.rs": {
+      "sha256": "58a000ba290c2aea99eec6c21eec1fd9ec0028fc6387eaa931c2696553b7423c",
+      "bytes": 59183
+    },
+    "crates/core/src/output/quantities/restriction_setup.rs": {
+      "sha256": "b2fb7bfef7df3a70b800b30acb7c1b3f34f70791dc617dc669774803b598bb40",
+      "bytes": 13472
+    },
+    "crates/core/src/protocol/schema.rs": {
+      "sha256": "ba6fdeca6b22ef2e90c2b51d47238869c3fa88e494941a39ac3995b09cd727f7",
+      "bytes": 51270
+    },
+    "crates/core/src/verification/engine/execution.rs": {
+      "sha256": "761ce2717d0be051ee547835ca6c353d92f41eafae973c3e4edfa29e45bb64ef",
+      "bytes": 31325
+    },
+    "crates/core/src/verification/mod.rs": {
+      "sha256": "7cd2288640d02f02c59754589389b5e4ffacee7683aea2e8ea8dfd73a46adc32",
+      "bytes": 364
+    },
+    "crates/core/src/verification/sources.rs": {
+      "sha256": "be1eac8e74f95e6f36a848581883c896b13c0de3b82c32d619b88139e2488557",
+      "bytes": 23978
+    },
+    "crates/core/tests/formats/reports/mod.rs": {
+      "sha256": "1fb00e558b447d98202804f47b20220b2cab4b1955a70e47d97c7215b81cc2ac",
+      "bytes": 344
+    },
+    "crates/core/tests/formats/reports/restriction_setup_quantities.rs": {
+      "sha256": "1312e7597fb5be09703b286683f158601f890fdd0cd228b465d004db028ea434",
+      "bytes": 14719
+    },
+    "crates/core/tests/history/workspace/workspace.rs": {
+      "sha256": "ace511c976c12aee333bbe769ed47e741b22459e4f07ed8f88b9cdd5c47302d2",
+      "bytes": 38141
+    },
+    "crates/core/tests/materials/derivation/material_digest_export.rs": {
+      "sha256": "d61f6214e9e8fac0814966d3872ff34ae22ea01c178d1f6c56e62353e05025aa",
+      "bytes": 11745
+    },
+    "crates/core/tests/materials/derivation/material_reaction_conditions.rs": {
+      "sha256": "21c6e0a49c9fbdf047673b671b2fa7f85b82eeb6a5e1fb8bd5d809da7013ff05",
+      "bytes": 8261
+    },
+    "crates/core/tests/restriction/catalog/reaction_conditions_protocol.rs": {
+      "sha256": "c603f9bc83b6c19bcf98e1a598ac524a19e113fd649e591accb72d9098d4ce1c",
+      "bytes": 7855
+    },
+    "crates/core/tests/restriction/inspection/digest_setups.rs": {
+      "sha256": "6cbb19d31b40012fae098871f03a4b1a575e1e6427fa17d062e1b87932f7c2f9",
+      "bytes": 36436
+    },
+    "crates/core/tests/restriction/inspection/reaction_plan_conditions.rs": {
+      "sha256": "b4661a28193a4cdce3ab8cf60e43e1798801a72a424d8b1261aa9740aa906a3d",
+      "bytes": 11561
+    },
+    "crates/enzyme-catalog/data/catalog.json": {
+      "sha256": "e26ca42ca16db251b82520be29e9b9ce9f1bc781d9e6d69228015e2ef1a84a95",
+      "bytes": 97734
+    },
+    "crates/enzyme-catalog/src/lib.rs": {
+      "sha256": "3c3cd9982b9f67bed6f470640bba7b16f4faf993486042cdac7050bd237d5033",
+      "bytes": 24097
+    },
+    "crates/enzyme-catalog/src/setup.rs": {
+      "sha256": "78a635c00b472c5daab8f804e645ccd07d8e001b420acc123cb6e080abed92ff",
+      "bytes": 6556
+    },
+    "crates/enzyme-catalog/tests/catalog.rs": {
+      "sha256": "dde157c9d96eb3b4a70ba21325188407957e61d7fd1cf860c3ee1b5b7c8d778e",
+      "bytes": 14351
+    },
+    "crates/enzyme-catalog/tests/hosts_and_formulations.rs": {
+      "sha256": "4b76e03f8c96b699df72983842ab2736d77d469d4b73fbd1827382ff5b216966",
+      "bytes": 10269
+    },
+    "crates/enzyme-catalog/tests/setup.rs": {
+      "sha256": "8a42040216ff1edb0be5cdcfcc99d4b16361a195bfe682f0989e36111d4a2fd8",
+      "bytes": 8244
+    },
+    "crates/library-sharing/tests/protocol_quantities.rs": {
+      "sha256": "4b13877f53c935d6dbca4d7a59a683e2121296d3190310266a093c3fbc378dd7",
+      "bytes": 3134
+    },
+    "crates/mcp/src/tools/catalog/reaction_conditions.rs": {
+      "sha256": "e9f508a27d8dd815c4e1d1771f784eff9d3a3b2f5a1af19d4480ca8cd853135b",
+      "bytes": 2921
+    },
+    "crates/mcp/tests/analysis/ivt_linearization_tools.rs": {
+      "sha256": "d67f89dd40ba85875874b518f8739c459f2fe5b99d7824c63170913f28e92990",
+      "bytes": 15959
+    },
+    "crates/mcp/tests/cloning/catalog_digest_tools.rs": {
+      "sha256": "731cd5b7c02248da3b7c91e4fc55ac920abf99c5bd530fa75a739cb035b6cb21",
+      "bytes": 20893
+    },
+    "crates/mcp/tests/cloning/reaction_plan_tools.rs": {
+      "sha256": "cba65ac359cac15cec2a2ae1d8d155127c0edcc1ab730680cceaa908d0caff11",
+      "bytes": 16544
+    },
+    "crates/web/src/protocol/protocol_quantities_model.rs": {
+      "sha256": "9636d91e9abb4d7733a973f4f9dc5041ed86dcb837531840b13d25782f17538c",
+      "bytes": 50687
+    },
+    "crates/web/src/protocol/protocol_quantities_view.rs": {
+      "sha256": "73aa289e1f35275a86470042e3507f7d7320243f6ffeffef898d35bbc9bcc332",
+      "bytes": 47402
+    },
+    "crates/web/src/restriction/digest_fragment_model.rs": {
+      "sha256": "bbca18126043b3a44f94a2a79759342a168973d3c00e8282f6ad2d18dae125b4",
+      "bytes": 46910
+    },
+    "crates/web/src/restriction/mod.rs": {
+      "sha256": "2cf03fa011ac7149cfb5f23800c94b421b720050c97a8ec8b1a9bb0d67d07118",
+      "bytes": 989
+    },
+    "crates/web/src/restriction/reaction_conditions.rs": {
+      "sha256": "900a2225cadbd974f3a5b9d70ddd3ac6fdd3fd69680d0219e436e1fc4917b76d",
+      "bytes": 31186
+    },
+    "crates/web/src/restriction/reaction_conditions_model.rs": {
+      "sha256": "f2e0b38a4415af954d081cc5092797730a53db57b8c716024cf06ac402655e5e",
+      "bytes": 15333
+    },
+    "crates/web/src/restriction/reaction_setup/mod.rs": {
+      "sha256": "133e2a6e5804e6087b99e372ab35785278938f9e6b6821827401689e5cc94c4e",
+      "bytes": 212
+    },
+    "crates/web/src/restriction/reaction_setup/model.rs": {
+      "sha256": "eb772228558032660dc2543a351aec441a38cd0c7921797ef7878cecda8da7a7",
+      "bytes": 12384
+    },
+    "crates/web/src/restriction/reaction_setup/results.rs": {
+      "sha256": "b3f70d7891adb5aa5ba9033f512ddf11d71fa8519101b9fb8af9f240289da3fe",
+      "bytes": 4041
+    },
+    "crates/web/src/restriction/reaction_setup/view.rs": {
+      "sha256": "cd6b7f2ab667b0165ff86545c6cb2ad4a83117566256a9a06b7aff0710ad6868",
+      "bytes": 15492
+    }
+  },
+  "execution_scope": [
+    "The catalogue fixtures ran while the final shared native build was pending. An old fixture expected HindIII to have no formulation; the new sourced product makes that premise obsolete. Keep the unknown-formulation assertion using a genuinely unsupported HpaI formulation.",
+    "Only that corrected catalogue case was rerun; the other 30 passing catalogue cases retain their earlier exact unchanged production-source/binary evidence. Identical hosts/setup binaries were reused.",
+    "Independent integration review found the retained-document current-catalogue gate and standalone comparison-status trust; both are corrected directly. The maximum disjoint component/fill union now retains all257 comparisons.",
+    "A real retained-catalogue fixture then exposed the pre-existing current-catalogue gate in portable candidate validation. Retained reference declarations now use structural checks; fresh verifier checks retain exact installed-catalogue association. All callers were updated directly, without old-format decoders or fallback authority.",
+    "All ten existing assembly-standard enzyme bindings were checked literally against the updated catalogue before repinning the three curated profiles; existing standard/data/SDK/web fixtures were included to catch registry discovery failures.",
+    "Final native harnesses cover exact dose/glycerol arithmetic, unknown and underfill semantics, duration/source/stock bindings, quantity comparison and old-catalogue retention, tamper/resource limits, transport/SDK, archives, method callers and web draft/copy controls.",
+    "Final native and WASM compilation cover the completed production source. The HpaI fixture correction changes only tests. Revalidated profile data and retained/current catalogue lifecycle corrections are covered by the final WASM check."
+  ],
+  "stdio_smoke": {
+    "exit_code": 0,
+    "tool_count": 230,
+    "script_sha256": "69e732e6c0ecf61f4c821ea9d530c5adc1bf28488cc42aa69d4dc9b12fa36013",
+    "binary_sha256": "3063ed16fdcbdb22c5684eb0f017c782782cf2957a133f10b7cf7840cfeff098",
+    "scope": "Default memory-only executable stdio; no optional external storage or workspace modes."
+  },
+  "catalogue": {
+    "schema": 4,
+    "edition": "2026-11-28.3",
+    "formulations": 16,
+    "ordinary_observations": 128,
+    "new_setup_records": 8,
+    "data_sha256": "e26ca42ca16db251b82520be29e9b9ce9f1bc781d9e6d69228015e2ef1a84a95",
+    "source_sealing": "Existing offline Rust authoring tool; independently curated factual assertions and citations, not source authenticity."
+  },
+  "layout_check": {
+    "rust_files": 1481,
+    "directories": 263,
+    "violations": 0,
+    "size_warnings": 0
+  },
+  "format_check": {
+    "mode": "Targeted rustfmt with skip_children=true; source DTO inputs pretty-printed while retaining their macros.",
+    "status": "passed"
+  },
+  "limitations": [
+    "No browser, CDP, screenshots, application HTTP, live-provider, installation or GUI acceptance checks.",
+    "Declared stock strength, volumes, fractions and substrate mass are inputs, not measurements or inventory. Exact arithmetic and a matching volume list do not establish reaction compatibility or success.",
+    "Star activity remains Unknown. The one exact SapI duration predicate is guidance, not arbitrary-substrate completion, a universal time cutoff or a safe-dose threshold.",
+    "Retained catalogue evidence is historical. New assessment requires current catalogue membership; fresh molecular output uses the existing independent verifier.",
+    "Superseded internal schema/quantity/draft formats are explicitly rejected without migrations or adapters.",
+    "Quantity-document comparisons/copy cover ordinary CatalogDigest; the CheckedDigest bridge remains a named next-batch item, although native checked-digest setup assessment/protocol evidence already work.",
+    "Exact-head cross-platform and desktop packaging remain to be observed after publication. The full implementation goal remains active."
+  ]
+}

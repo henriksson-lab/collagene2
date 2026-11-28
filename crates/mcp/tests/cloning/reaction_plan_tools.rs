@@ -91,7 +91,8 @@ fn selection() -> CatalogSelection {
 }
 fn conditions(formulation: Option<&str>) -> ReactionConditions {
     serde_json::from_value(json!({
-        "schema_version":1,
+        "schema_version":2,
+        "setup":null,
         "formulations":[{"enzyme_id":"ecori","formulation_id":formulation}],
         "buffer":"rCutSmart",
         "temperature_milli_c":37000,
@@ -346,9 +347,10 @@ async fn retained_recipe_conditions_change_evidence_without_changing_products_or
                 assert!(content.contains("Documentary reaction-condition evidence"));
                 assert!(content.contains("rCutSmart"));
                 assert!(content.contains(&format!("{expected:?}")));
-                assert!(normalized(content).contains(
-                    "Star activity and incubation-duration compatibility remain unassessed"
-                ));
+                assert!(
+                    normalized(content)
+                        .contains("Star risk remains Unknown. Duration predicates apply only")
+                );
                 if let Some(id) = &setup.as_ref().unwrap().formulations[0].formulation_id {
                     assert!(
                         content.contains(id),

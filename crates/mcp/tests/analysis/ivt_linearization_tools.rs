@@ -274,7 +274,8 @@ async fn linearization_sdk_keeps_ordinary_hf_and_missing_formulation_documentary
         (Some("neb-r3101"), "EligibleUnderDeclarations", "Known"),
     ] {
         query.conditions = Some(conditions::ReactionConditions {
-            schema_version: 1,
+            schema_version: 2,
+            setup: None,
             formulations: vec![conditions::ChosenFormulation {
                 enzyme_id: "ecori".into(),
                 formulation_id: formulation.map(str::to_owned),

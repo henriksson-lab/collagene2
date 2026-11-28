@@ -1,6 +1,7 @@
 //! Exact formulation/unit-assay documentary assessment. This does not validate
 //! digestion, predict kinetics/products or assess methylation. `source_revision`
 //! binds catalogue source evidence, never a molecule or experimental sample.
+pub mod setup;
 pub mod source;
 
 use super::catalog::{CatalogSelection, catalog};
@@ -8,7 +9,7 @@ use collagene_model::Error;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, io::Write};
 
-pub const ENGINE_VERSION: &str = "restriction-conditions-1";
+pub const ENGINE_VERSION: &str = "restriction-conditions-2";
 pub const MAX_OPTIONS_BYTES: usize = 32 * 1024;
 pub const MAX_REPORT_BYTES: usize = 512 * 1024;
 const MAX_WITNESS_BYTES: usize = 64 * 1024;
@@ -18,18 +19,28 @@ macro_rules! dto { ($($item:tt)*) => {
     #[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]
     #[serde(deny_unknown_fields)] $($item)*
 }; }
-dto! {pub struct ChosenFormulation {pub enzyme_id:String,pub formulation_id:Option<String>}}
-dto! {pub struct ReactionConditions {
-    pub schema_version:u16,
-    #[serde(deserialize_with="collagene_model::decode::bounded_vec::<_, ChosenFormulation, 64>")]
-    pub formulations:Vec<ChosenFormulation>,
-    pub buffer:String,
-    pub temperature_milli_c:i32,
-    pub incubation_minutes:u32,
-    pub minimum_activity_percent:u8,
-    pub activity_context:Option<String>,
-    pub temperature_context:Option<String>,
-}}
+dto! {
+    pub struct ChosenFormulation {
+        pub enzyme_id: String,
+        pub formulation_id: Option<String>,
+    }
+}
+dto! {
+    pub struct ReactionConditions {
+        pub schema_version: u16,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, ChosenFormulation, 64>")]
+        pub formulations: Vec<ChosenFormulation>,
+        pub buffer: String,
+        pub temperature_milli_c: i32,
+        pub incubation_minutes: u32,
+        pub minimum_activity_percent: u8,
+        pub activity_context: Option<String>,
+        pub temperature_context: Option<String>,
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
+        pub setup: Option<setup::Context>,
+    }
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub enum EvidenceStatus {
@@ -40,55 +51,93 @@ pub enum EvidenceStatus {
     ContextRequired,
     TemperatureMismatch,
 }
-dto! {pub struct EvidenceAssessment {
-    pub status:EvidenceStatus,
-    /// Exact indices into `FormulationAssessment.formulation.evidence`.
-    #[serde(deserialize_with="collagene_model::decode::bounded_vec::<_, usize, 64>")]
-    pub evidence_indices:Vec<usize>,
-    #[serde(deserialize_with="collagene_model::decode::bounded_vec::<_, String, 64>")]
-    pub available_contexts:Vec<String>,
-}}
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
-pub enum Unassessed {
-    Unknown,
+dto! {
+    pub struct EvidenceAssessment {
+        pub status: EvidenceStatus,
+        /// Exact indices into `FormulationAssessment.formulation.evidence`.
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, usize, 64>")]
+        pub evidence_indices: Vec<usize>,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 64>")]
+        pub available_contexts: Vec<String>,
+    }
 }
-dto! {pub struct FormulationAssessment {
-    /// Full documentary record preserves qualifiers, citations, scope and
-    /// context, including star warnings. Unassessed evidence is not a prediction.
-    pub enzyme_id:String,
-    pub formulation:Option<catalog::Formulation>,
-    pub activity:EvidenceAssessment,
-    pub temperature:EvidenceAssessment,
-    pub star_risk:Unassessed,
-    pub incubation_duration:Unassessed,
-}}
-dto! {pub struct CommonCondition {
-    pub buffer:String,pub temperature_milli_c:i32,pub activity_context:String,
-    pub temperature_context:String,
-}}
-dto! {pub struct ConditionsReport {
-    pub engine_version:String,
-    pub catalog_edition:String,pub catalog_content_hash:String,
-    pub selection:CatalogSelection,pub options:ReactionConditions,
-    pub selection_revision:String,pub options_revision:String,
-    pub request_revision:String,
-    /// Hash of the included catalogue provenance records, not molecular input.
-    pub source_revision:String,
-    #[serde(deserialize_with="collagene_model::decode::bounded_vec::<_, catalog::Source, 128>")]
-    pub sources:Vec<catalog::Source>,
-    #[serde(deserialize_with="collagene_model::decode::bounded_vec::<_, FormulationAssessment, 64>")]
-    pub formulations:Vec<FormulationAssessment>,
-    /// Combined unit-assay/temperature evidence only. Even Known leaves star
-    /// risk and duration unknown and does not establish reaction compatibility.
-    pub documentary_status:EvidenceStatus,
-    #[serde(deserialize_with="collagene_model::decode::bounded_vec::<_, CommonCondition, 256>")]
-    pub common_conditions:Vec<CommonCondition>,
-    /// Completeness of the recorded candidate enumeration only. An empty list
-    /// does not establish that no real reaction conditions could work.
-    pub suggestions_complete:bool,
-    pub batch_revision:String,
-}}
+dto! {
+    pub struct StarRiskAssessment {
+        pub status: EvidenceStatus,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 8>")]
+        pub reasons: Vec<String>,
+    }
+}
+dto! {
+    pub struct DurationWarning {
+        pub guidance_index: usize,
+        pub minutes: u32,
+        pub message: String,
+    }
+}
+dto! {
+    pub struct DurationAssessment {
+        /// Known means only that an exact recorded duration predicate was evaluated.
+        pub status: EvidenceStatus,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, usize, 8>")]
+        pub matching_context_indices: Vec<usize>,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, DurationWarning, 8>")]
+        pub warnings: Vec<DurationWarning>,
+        pub explanation: String,
+    }
+}
+dto! {
+    pub struct FormulationAssessment {
+        /// Full documentary record preserves qualifiers, citations, scope and
+        /// context, including star warnings. Unassessed evidence is not a prediction.
+        pub enzyme_id: String,
+        pub formulation: Option<catalog::Formulation>,
+        pub activity: EvidenceAssessment,
+        pub temperature: EvidenceAssessment,
+        pub star_risk: StarRiskAssessment,
+        pub incubation_duration: DurationAssessment,
+    }
+}
+dto! {
+    pub struct CommonCondition {
+        pub buffer: String,
+        pub temperature_milli_c: i32,
+        pub activity_context: String,
+        pub temperature_context: String,
+    }
+}
+dto! {
+    pub struct ConditionsReport {
+        pub engine_version: String,
+        pub catalog_edition: String,
+        pub catalog_content_hash: String,
+        pub selection: CatalogSelection,
+        pub options: ReactionConditions,
+        pub selection_revision: String,
+        pub options_revision: String,
+        pub request_revision: String,
+        /// Hash of the included catalogue provenance records, not molecular input.
+        pub source_revision: String,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, catalog::Source, 128>")]
+        pub sources: Vec<catalog::Source>,
+        #[serde(
+            deserialize_with = "collagene_model::decode::bounded_vec::<_, FormulationAssessment, 64>"
+        )]
+        pub formulations: Vec<FormulationAssessment>,
+        /// Combined unit-assay/temperature evidence only. Even Known leaves star
+        /// risk and duration unknown and does not establish reaction compatibility.
+        pub documentary_status: EvidenceStatus,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, CommonCondition, 256>")]
+        pub common_conditions: Vec<CommonCondition>,
+        /// Completeness of the recorded candidate enumeration only. An empty list
+        /// does not establish that no real reaction conditions could work.
+        pub suggestions_complete: bool,
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
+        pub setup: Option<setup::Report>,
+        pub batch_revision: String,
+    }
+}
 fn bad(s: &str) -> Error {
     Error::Unsupported(format!("restriction conditions: {s}"))
 }
@@ -124,7 +173,7 @@ impl ReactionConditions {
         bounded(selection, super::catalog::MAX_SELECTION_BYTES)?;
         selection.validate()?;
         bounded(self, MAX_OPTIONS_BYTES)?;
-        if self.schema_version != 1
+        if self.schema_version != 2
             || self.formulations.is_empty()
             || self.formulations.len() > 64
             || self.formulations.len() != selection.enzymes.len()
@@ -152,6 +201,9 @@ impl ReactionConditions {
             {
                 return Err(bad("invalid/duplicate exact formulation choice"));
             }
+        }
+        if let Some(setup) = &self.setup {
+            setup.validate_for(&self.formulations)?;
         }
         Ok(())
     }
@@ -265,6 +317,7 @@ impl ConditionsReport {
             &self.documentary_status,
             &self.common_conditions,
             self.suggestions_complete,
+            &self.setup,
         ))
     }
     /// Historical/structural integrity only. Fresh catalogue authority requires
@@ -289,6 +342,13 @@ impl ConditionsReport {
         {
             return Err(bad("report shape/version/binding mismatch"));
         }
+        match (&self.options.setup, &self.setup) {
+            (Some(context), Some(report)) => {
+                report.validate_for(context, &self.options.formulations)?
+            }
+            (None, None) => {}
+            _ => return Err(bad("setup operands and arithmetic report must be paired")),
+        }
         for ((a, e), choice) in self
             .formulations
             .iter()
@@ -296,10 +356,29 @@ impl ConditionsReport {
             .zip(&self.options.formulations)
         {
             let evidence_len = a.formulation.as_ref().map_or(0, |f| f.evidence.len());
+            if let Some(setup) = a
+                .formulation
+                .as_ref()
+                .and_then(|formulation| formulation.setup.as_ref())
+            {
+                setup
+                    .validate()
+                    .map_err(|_| bad("invalid retained formulation setup evidence"))?;
+                if setup.citations.iter().any(|citation| {
+                    !self
+                        .sources
+                        .iter()
+                        .any(|source| source.id == citation.source)
+                }) {
+                    return Err(bad("formulation setup citation source is missing"));
+                }
+            }
             if a.enzyme_id != e.id
                 || choice.enzyme_id != e.id
                 || a.formulation.as_ref().map(|f| &f.id) != choice.formulation_id.as_ref()
                 || a.formulation.as_ref().is_some_and(|f| f.enzyme != e.id)
+                || a.star_risk != star_risk()
+                || a.incubation_duration != duration(a.formulation.as_ref(), &self.options)
                 || evidence_len > 64
                 || [&a.activity, &a.temperature].iter().any(|v| {
                     v.evidence_indices.len() > 64
@@ -341,6 +420,52 @@ fn unknown() -> EvidenceAssessment {
         status: EvidenceStatus::Unknown,
         evidence_indices: Vec::new(),
         available_contexts: Vec::new(),
+    }
+}
+fn star_risk() -> StarRiskAssessment {
+    StarRiskAssessment { status: EvidenceStatus::Unknown, reasons: vec![
+        "No admitted quantitative star-activity prediction model is applied. Missing warnings never imply absence of star activity.".into(),
+        "Exact glycerol/stock-unit arithmetic and recorded formulation qualifiers do not establish a safe dose, safe incubation duration or absence of star activity.".into(),
+    ] }
+}
+fn duration(
+    formulation: Option<&catalog::Formulation>,
+    options: &ReactionConditions,
+) -> DurationAssessment {
+    let recorded = formulation.and_then(|formulation| formulation.setup.as_ref());
+    let mut matching_context_indices = Vec::new();
+    let mut warnings = Vec::new();
+    if let Some(recorded) = recorded {
+        for (index, guidance) in recorded.duration.iter().enumerate() {
+            match guidance {
+                catalog::setup::DurationGuidance::NoAdditionalBenefitBeyond {
+                    minutes,
+                    buffer,
+                    temperature_milli_c,
+                } if buffer == &options.buffer
+                    && *temperature_milli_c == options.temperature_milli_c =>
+                {
+                    matching_context_indices.push(index);
+                    if options.incubation_minutes > *minutes {
+                        warnings.push(DurationWarning { guidance_index: index, minutes: *minutes,
+                            message: format!("Recorded exact-formulation guidance states no additional benefit beyond {minutes} minutes in {buffer} at {temperature_milli_c} milli-C. Requested incubation is {} minutes; this is not a kinetic or complete-digestion prediction.", options.incubation_minutes) });
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let status = if matching_context_indices.is_empty() {
+        EvidenceStatus::Unknown
+    } else {
+        EvidenceStatus::Known
+    };
+    DurationAssessment { status, matching_context_indices, warnings,
+        explanation: if status == EvidenceStatus::Unknown {
+            "No typed duration guidance matches the exact chosen formulation, buffer and temperature. Duration compatibility and digestion completion are unknown."
+        } else {
+            "Only the recorded exact-context duration predicate was evaluated. An absent warning does not imply optimal timing, complete digestion, safe incubation or absence of star activity."
+        }.into(),
     }
 }
 /// Deterministic historical request identity. This does not validate membership
@@ -393,6 +518,7 @@ pub fn assess(
             .iter()
             .chain(f.aliases.iter().flat_map(|a| &a.citations))
             .chain(f.evidence.iter().flat_map(|e| &e.citations))
+            .chain(f.setup.iter().flat_map(|e| &e.citations))
         {
             source_ids.insert(citation.source.as_str());
         }
@@ -428,8 +554,8 @@ pub fn assess(
                 )
             }),
             formulation: f.map(Clone::clone),
-            star_risk: Unassessed::Unknown,
-            incubation_duration: Unassessed::Unknown,
+            star_risk: star_risk(),
+            incubation_duration: duration(*f, o),
         })
         .collect::<Vec<_>>();
     let documentary_status = combined(
@@ -518,6 +644,11 @@ pub fn assess(
         documentary_status,
         common_conditions,
         suggestions_complete,
+        setup: o
+            .setup
+            .as_ref()
+            .map(|context| setup::Report::assess(context, &o.formulations))
+            .transpose()?,
         batch_revision: String::new(),
     };
     bounded(&report, MAX_REPORT_BYTES)?;

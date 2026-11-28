@@ -3,7 +3,7 @@ use crate::cloning::restriction::catalog::select;
 
 fn options(pairs: &[(&str, &str)]) -> ReactionConditions {
     ReactionConditions {
-        schema_version: 1,
+        schema_version: 2,
         formulations: pairs
             .iter()
             .map(|(e, f)| ChosenFormulation {
@@ -17,6 +17,7 @@ fn options(pairs: &[(&str, &str)]) -> ReactionConditions {
         minimum_activity_percent: 75,
         activity_context: Some("NEB unit-assay relative activity".into()),
         temperature_context: Some("vendor recommended incubation".into()),
+        setup: None,
     }
 }
 fn selected(c: &catalog::Catalog, o: &ReactionConditions) -> CatalogSelection {
@@ -54,9 +55,12 @@ fn ecori_and_hf_are_distinct_assay_facts_and_star_absence_is_never_inferred() {
             .iter()
             .any(|q| q.contains("possible star activity"))
     );
-    assert_eq!(f.star_risk, Unassessed::Unknown);
-    assert_eq!(b.formulations[0].star_risk, Unassessed::Unknown);
-    assert_eq!(b.formulations[0].incubation_duration, Unassessed::Unknown);
+    assert_eq!(f.star_risk.status, EvidenceStatus::Unknown);
+    assert_eq!(b.formulations[0].star_risk.status, EvidenceStatus::Unknown);
+    assert_eq!(
+        b.formulations[0].incubation_duration.status,
+        EvidenceStatus::Unknown
+    );
     assert_ne!(a.options_revision, b.options_revision);
     assert_ne!(a.batch_revision, b.batch_revision);
     assert!(!a.sources.is_empty());
@@ -117,8 +121,8 @@ fn changing_temperature_context_or_time_cannot_create_activity_evidence() {
     assert_eq!(short.formulations, long.formulations);
     assert_ne!(short.options_revision, long.options_revision);
     assert_eq!(
-        long.formulations[0].incubation_duration,
-        Unassessed::Unknown
+        long.formulations[0].incubation_duration.status,
+        EvidenceStatus::Unknown
     );
 }
 
@@ -251,4 +255,158 @@ fn exact_membership_bounds_and_fresh_validation_reject_tampered_reports() {
     });
     let s = selected(&c, &o);
     assert!(matches!(assess(&c, &s, &o), Err(Error::TooLarge)));
+}
+
+#[test]
+fn exact_sapi_duration_guidance_retains_unit_assay_and_never_extrapolates_context_or_star_risk() {
+    let c = super::super::catalog::builtin_catalog().unwrap();
+    let enzyme = c
+        .edition()
+        .enzymes
+        .iter()
+        .find(|enzyme| enzyme.name == "SapI")
+        .unwrap();
+    let formulation = c
+        .edition()
+        .formulations
+        .iter()
+        .find(|formulation| {
+            formulation.enzyme == enzyme.id
+                && formulation
+                    .setup
+                    .as_ref()
+                    .is_some_and(|setup| !setup.duration.is_empty())
+        })
+        .unwrap();
+    let mut o = options(&[(&enzyme.id, &formulation.id)]);
+    let s = selected(&c, &o);
+    let setup = formulation.setup.as_ref().unwrap();
+    assert_eq!(setup.storage_glycerol_percent, Some(50));
+    let assay = setup.unit_assay.as_ref().unwrap();
+    assert_eq!(
+        (
+            assay.enzyme_units,
+            assay.substrate_mass_ng,
+            assay.volume_nanoliters
+        ),
+        (1, 1000, 50000)
+    );
+    assert_eq!(
+        (
+            assay.temperature_milli_c,
+            assay.duration_minutes,
+            assay.buffer.as_str()
+        ),
+        (37000, 60, "rCutSmart")
+    );
+    let before = assess(&c, &s, &o).unwrap();
+    assert_eq!(
+        before.formulations[0].incubation_duration.status,
+        EvidenceStatus::Known
+    );
+    assert!(
+        before.formulations[0]
+            .incubation_duration
+            .warnings
+            .is_empty()
+    );
+    o.incubation_minutes = 61;
+    let after = assess(&c, &s, &o).unwrap();
+    assert_eq!(after.documentary_status, before.documentary_status);
+    assert_eq!(after.formulations[0].incubation_duration.warnings.len(), 1);
+    assert_eq!(
+        after.formulations[0].incubation_duration.warnings[0].minutes,
+        60
+    );
+    assert_eq!(
+        after.formulations[0].star_risk.status,
+        EvidenceStatus::Unknown
+    );
+    assert!(!after.formulations[0].star_risk.reasons.is_empty());
+    assert!(setup.citations.iter().all(|citation| {
+        after
+            .sources
+            .iter()
+            .any(|source| source.id == citation.source)
+    }));
+    o.buffer = "NEBuffer r2.1".into();
+    let wrong_buffer = assess(&c, &s, &o).unwrap();
+    assert_eq!(
+        wrong_buffer.formulations[0].incubation_duration.status,
+        EvidenceStatus::Unknown
+    );
+    assert!(
+        wrong_buffer.formulations[0]
+            .incubation_duration
+            .warnings
+            .is_empty()
+    );
+    o.buffer = "rCutSmart".into();
+    o.temperature_milli_c = 25000;
+    let wrong_temperature = assess(&c, &s, &o).unwrap();
+    assert_eq!(
+        wrong_temperature.formulations[0].incubation_duration.status,
+        EvidenceStatus::Unknown
+    );
+    assert!(
+        wrong_temperature.formulations[0]
+            .incubation_duration
+            .warnings
+            .is_empty()
+    );
+}
+
+#[test]
+fn declared_setup_arithmetic_is_bound_to_conditions_without_vendor_autofill_or_activity_promotion()
+{
+    use collagene_protocol_units::{Rational, Volume, VolumeUnit};
+    let c = super::super::catalog::builtin_catalog().unwrap();
+    let enzyme = c
+        .edition()
+        .enzymes
+        .iter()
+        .find(|enzyme| enzyme.name == "SapI")
+        .unwrap();
+    let formulation = c
+        .edition()
+        .formulations
+        .iter()
+        .find(|formulation| formulation.enzyme == enzyme.id && formulation.setup.is_some())
+        .unwrap();
+    let mut o = options(&[(&enzyme.id, &formulation.id)]);
+    let s = selected(&c, &o);
+    let original = assess(&c, &s, &o).unwrap();
+    let volume =
+        |value| Volume::from_unit(Rational::integer(value), VolumeUnit::Microliter).unwrap();
+    o.setup = Some(setup::Context {
+        final_volume: Some(volume(20)),
+        components_complete: true,
+        substrate: None,
+        components: vec![setup::Component {
+            id: "exact-declared-stock".into(),
+            label: "User stock, concentration and glycerol not supplied".into(),
+            volume: Some(volume(20)),
+            glycerol_fraction: None,
+            enzyme: Some(setup::EnzymeStock {
+                enzyme_id: enzyme.id.clone(),
+                formulation_id: formulation.id.clone(),
+                units_per_microliter: None,
+            }),
+        }],
+    });
+    let report = assess(&c, &s, &o).unwrap();
+    assert_eq!(report.documentary_status, original.documentary_status);
+    assert_eq!(report.formulations, original.formulations);
+    let arithmetic = report.setup.as_ref().unwrap();
+    assert_eq!(arithmetic.final_glycerol_fraction, None);
+    assert!(!arithmetic.enzymes[0].complete);
+    assert_eq!(arithmetic.enzymes[0].units_per_microgram, None);
+    assert_ne!(report.request_revision, original.request_revision);
+    assert!(report.validate_binding(&original.request_revision).is_err());
+    let mut unpaired = report.clone();
+    unpaired.setup = None;
+    assert!(unpaired.validate().is_err());
+    let mut tampered = report.clone();
+    tampered.setup.as_mut().unwrap().enzymes[0].known_units = Rational::integer(10);
+    assert!(tampered.validate().is_err());
 }

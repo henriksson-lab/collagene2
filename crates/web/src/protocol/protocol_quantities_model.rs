@@ -19,6 +19,28 @@ pub struct Binding {
     #[serde(skip)]
     pub operation_kinds: Vec<std::mem::Discriminant<collagene_core::planning::plan::Operation>>,
 }
+impl Binding {
+    pub fn setup_request(&self, step: usize) -> Result<native::Request, String> {
+        if step >= self.step_count {
+            return Err("Choose a retained operation.".into());
+        }
+        Ok(native::Request {
+            name: "Read declared reaction setup".into(),
+            plan_source: self.plan_source.clone(),
+            plan_revision: self.plan_revision.clone(),
+            target: self.target.clone(),
+            inputs: self.inputs.clone(),
+            reactions: vec![native::Reaction {
+                id: "setup-selection".into(),
+                step_index: step,
+                final_volume: None,
+                fill: native::FillPolicy::Unallocated,
+                components: vec![],
+            }],
+        })
+    }
+}
+
 fn key(value: &impl Serialize) -> Result<Vec<u8>, String> {
     struct Bytes(Vec<u8>);
     impl std::io::Write for Bytes {
@@ -128,7 +150,7 @@ impl Default for Form {
         }
     }
 }
-fn optional_number(text: &str) -> Result<Option<units::Rational>, String> {
+pub(crate) fn optional_number(text: &str) -> Result<Option<units::Rational>, String> {
     if text.len() > 64 {
         return Err("Decimal text exceeds64bytes.".into());
     }
@@ -149,7 +171,7 @@ fn optional_number(text: &str) -> Result<Option<units::Rational>, String> {
         Ok(Some(value))
     }
 }
-fn volume(text: &str, unit: &str) -> Result<Option<units::Volume>, String> {
+pub(crate) fn volume(text: &str, unit: &str) -> Result<Option<units::Volume>, String> {
     let unit = units::VolumeUnit::parse(unit).map_err(|e| e.to_string())?;
     optional_number(text)?
         .map(|v| units::Volume::from_unit(v, unit).map_err(|e| e.to_string()))
@@ -191,6 +213,54 @@ impl Form {
         self.reactions[index]
             .components
             .push(ComponentForm::blank(id));
+        Ok(())
+    }
+    pub fn copy_declared_setup(
+        &mut self,
+        reaction_id: &str,
+        setup: &collagene_core::cloning::restriction::conditions::setup::Context,
+    ) -> Result<(), String> {
+        setup.validate().map_err(|error| error.to_string())?;
+        let index = self
+            .reactions
+            .iter()
+            .position(|reaction| reaction.id == reaction_id)
+            .ok_or("Reaction no longer exists.")?;
+        let other_components = self
+            .reactions
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != index)
+            .try_fold(0usize, |total, (_, row)| {
+                total.checked_add(row.components.len())
+            })
+            .ok_or("Too many components.")?;
+        if other_components.saturating_add(setup.components.len()) > 4096 {
+            return Err("At most 4096 declared components.".into());
+        }
+        let row = &mut self.reactions[index];
+        row.total = setup
+            .final_volume
+            .map(|v| v.canonical().to_string())
+            .unwrap_or_default();
+        row.unit = "nL".into();
+        row.fill = false;
+        row.fill_id.clear();
+        row.fill_label.clear();
+        row.components = setup
+            .components
+            .iter()
+            .map(|component| {
+                let mut form = ComponentForm::blank(component.id.clone());
+                form.label = component.label.clone();
+                form.volume = component
+                    .volume
+                    .map(|v| v.canonical().to_string())
+                    .unwrap_or_default();
+                form.unit = "nL".into();
+                form
+            })
+            .collect();
         Ok(())
     }
     pub fn request(&self, binding: &Binding) -> Result<native::Request, String> {
@@ -1155,4 +1225,71 @@ pub fn request_matches(binding: &Binding, request: &native::Request) -> Result<b
 
 pub fn same_binding(a: &Binding, b: &Binding) -> Result<bool, String> {
     Ok(key(a)? == key(b)?)
+}
+
+#[cfg(test)]
+mod restriction_setup_copy_tests {
+    use super::*;
+    use collagene_core::cloning::restriction::conditions::setup;
+
+    #[test]
+    fn explicit_setup_copy_preserves_exact_ids_fractional_volumes_and_missing_fields() {
+        let exact = units::Volume::from_unit(
+            units::Rational::new(1, 3).unwrap(),
+            units::VolumeUnit::Microliter,
+        )
+        .unwrap();
+        let setup = setup::Context {
+            final_volume: Some(
+                units::Volume::from_unit(
+                    units::Rational::integer(20),
+                    units::VolumeUnit::Microliter,
+                )
+                .unwrap(),
+            ),
+            components_complete: false,
+            substrate: None,
+            components: vec![
+                setup::Component {
+                    id: "stable-enzyme".into(),
+                    label: "Explicit enzyme stock".into(),
+                    volume: Some(exact),
+                    glycerol_fraction: None,
+                    enzyme: None,
+                },
+                setup::Component {
+                    id: "unknown-other".into(),
+                    label: "Unknown volume".into(),
+                    volume: None,
+                    glycerol_fraction: None,
+                    enzyme: None,
+                },
+            ],
+        };
+        let mut form = Form::default();
+        form.add_reaction().unwrap();
+        let id = form.reactions[0].id.clone();
+        form.reactions[0].fill = true;
+        form.reactions[0].fill_id = "old-water".into();
+        form.copy_declared_setup(&id, &setup).unwrap();
+        let row = &form.reactions[0];
+        assert!(!row.fill);
+        assert!(row.fill_id.is_empty());
+        assert_eq!(row.components[0].id, "stable-enzyme");
+        assert_eq!(row.components[1].id, "unknown-other");
+        assert_eq!(
+            volume(&row.components[0].volume, &row.components[0].unit).unwrap(),
+            Some(exact)
+        );
+        assert_eq!(
+            volume(&row.components[1].volume, &row.components[1].unit).unwrap(),
+            None
+        );
+        assert!(
+            row.components
+                .iter()
+                .all(|component| component.source.is_empty())
+        );
+        assert_eq!(setup.components[0].glycerol_fraction, None);
+    }
 }

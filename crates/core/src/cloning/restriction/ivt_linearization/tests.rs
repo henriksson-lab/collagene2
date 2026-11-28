@@ -316,7 +316,8 @@ fn explicit_formulation_conditions_never_auto_select_hf_or_turn_geometry_into_su
         (Some("neb-r3101"), CandidateState::EligibleUnderDeclarations),
     ] {
         q.conditions = Some(conditions::ReactionConditions {
-            schema_version: 1,
+            schema_version: 2,
+            setup: None,
             formulations: vec![conditions::ChosenFormulation {
                 enzyme_id: "ecori".into(),
                 formulation_id: formulation.map(str::to_owned),

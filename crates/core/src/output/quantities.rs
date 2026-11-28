@@ -1,6 +1,8 @@
 //! Exact declared reaction quantities bound to retained plans and native events.
 //! Arithmetic documents confer no chemistry authority. Combined protocol exports
 //! freshly verify their retained graph; no measured stock or execution is inferred.
+pub mod restriction_setup;
+
 use crate::{
     documents::workspace::{Workspace, WorkspaceAttachment},
     material::lineage::{self as run_lineage, EventBinding, InputEventBinding, RunRecord},
@@ -14,8 +16,8 @@ use std::{
     collections::BTreeSet,
     io::{self, Write},
 };
-pub const KIND: &str = "protocol-quantities-v1";
-pub const ENGINE_VERSION: &str = "protocol-quantities-1";
+pub const KIND: &str = "protocol-quantities-v2";
+pub const ENGINE_VERSION: &str = "protocol-quantities-2";
 pub const MAX_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_EXPORT_BYTES: usize = 16 * 1024 * 1024;
 const MAX_EXPORT_ENVELOPE_BYTES: usize = 32 * 1024 * 1024 - 64 * 1024;
@@ -23,30 +25,183 @@ pub const MAX_RECORDS: usize = 128;
 pub const MAX_REACTIONS: usize = 128;
 pub const MAX_COMPONENTS: usize = 4096;
 macro_rules! dto{($($t:tt)*)=>{#[derive(Debug,Clone,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
-dto! {#[derive(PartialEq,Eq)]pub enum PlanSource{Candidate,SavedRun{run_id:String}}}
-dto! {pub struct Quantization{#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))]pub increment:units::Volume,#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))]pub mode:units::RoundingMode}}
-dto! {pub enum VolumeSpec{
- Direct{#[serde(deserialize_with="crate::encoding::required_option")]#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value",required))]volume:Option<units::Volume>},
- MassDilution{#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))]recipe:units::DilutionRecipe<units::MassConcentration>,#[serde(deserialize_with="crate::encoding::required_option")]#[cfg_attr(feature="json-schema",schemars(required))]quantization:Option<Quantization>},
- MolarDilution{#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))]recipe:units::DilutionRecipe<units::MolarConcentration>,#[serde(deserialize_with="crate::encoding::required_option")]#[cfg_attr(feature="json-schema",schemars(required))]quantization:Option<Quantization>},
-}}
-dto! {pub struct Component{pub id:String,pub label:String,#[serde(deserialize_with="crate::encoding::required_option")]#[cfg_attr(feature="json-schema",schemars(required))]pub source:Option<Source>,pub volume:VolumeSpec}}
-dto! {pub enum FillPolicy{Unallocated,ToFinal{component_id:String,label:String}}}
-dto! {pub struct Reaction{pub id:String,pub step_index:usize,#[serde(deserialize_with="crate::encoding::required_option")]#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value",required))]pub final_volume:Option<units::Volume>,pub fill:FillPolicy,#[serde(deserialize_with="components")]pub components:Vec<Component>}}
-dto! {pub struct Request{pub name:String,pub plan_source:PlanSource,pub plan_revision:String,pub target:EventBinding,#[serde(deserialize_with="inputs")]pub inputs:Vec<InputEventBinding>,#[serde(deserialize_with="reactions")]pub reactions:Vec<Reaction>}}
-dto! {#[derive(PartialEq,Eq)]pub struct Finding{pub path:String,pub message:String}}
-dto! {pub enum DilutionResult{
- Mass(#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))]units::DilutionPlan<units::MassConcentration>),
- Molar(#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))]units::DilutionPlan<units::MolarConcentration>),
- QuantizedMass(#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))]units::QuantizedDilution<units::MassConcentration>),
- QuantizedMolar(#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))]units::QuantizedDilution<units::MolarConcentration>),
-}}
-dto! {pub struct ComponentReport{pub component_id:String,#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))]pub volume:Option<units::Volume>,pub calculation:Option<DilutionResult>,pub findings:Vec<Finding>}}
-dto! {pub struct FillVolume{pub component_id:String,pub label:String,#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))]pub volume:units::Volume}}
-dto! {pub struct ReactionReport{pub id:String,pub step_index:usize,pub components:Vec<ComponentReport>,#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))]pub mixture:Option<units::MixturePlan>,pub fill:Option<FillVolume>,pub complete:bool,pub findings:Vec<Finding>}}
-dto! {pub struct Preview{pub schema_version:u16,pub engine_version:String,pub units_engine:String,pub context_revision:String,pub source_workspace_fingerprint:String,pub request:Request,pub plan_name:String,pub complete:bool,pub findings:Vec<Finding>,pub warnings:Vec<String>,pub reactions:Vec<ReactionReport>}}
-dto! {pub struct Capture{#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))]pub workspace:Workspace,pub context_revision:String,pub source_workspace_fingerprint:String,pub attachment_hash:String,pub preview:Preview}}
-dto! {pub struct Opened{pub context_revision:String,pub source_workspace_fingerprint:String,pub quantity_hash:String,pub preview:Preview}}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub enum PlanSource {
+        Candidate,
+        SavedRun { run_id: String },
+    }
+}
+dto! {
+    pub struct Quantization {
+        #[cfg_attr(feature = "json-schema", schemars(with = "serde_json::Value"))]
+        pub increment: units::Volume,
+        #[cfg_attr(feature = "json-schema", schemars(with = "serde_json::Value"))]
+        pub mode: units::RoundingMode,
+    }
+}
+dto! {
+    pub enum VolumeSpec {
+        Direct {
+            #[serde(deserialize_with = "crate::encoding::required_option")]
+            #[cfg_attr(
+                feature = "json-schema",
+                schemars(with = "serde_json::Value", required)
+            )]
+            volume: Option<units::Volume>,
+        },
+        MassDilution {
+            #[cfg_attr(feature = "json-schema", schemars(with = "serde_json::Value"))]
+            recipe: units::DilutionRecipe<units::MassConcentration>,
+            #[serde(deserialize_with = "crate::encoding::required_option")]
+            #[cfg_attr(feature = "json-schema", schemars(required))]
+            quantization: Option<Quantization>,
+        },
+        MolarDilution {
+            #[cfg_attr(feature = "json-schema", schemars(with = "serde_json::Value"))]
+            recipe: units::DilutionRecipe<units::MolarConcentration>,
+            #[serde(deserialize_with = "crate::encoding::required_option")]
+            #[cfg_attr(feature = "json-schema", schemars(required))]
+            quantization: Option<Quantization>,
+        },
+    }
+}
+dto! {
+    pub struct Component {
+        pub id: String,
+        pub label: String,
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
+        pub source: Option<Source>,
+        pub volume: VolumeSpec,
+    }
+}
+dto! {
+    pub enum FillPolicy {
+        Unallocated,
+        ToFinal { component_id: String, label: String },
+    }
+}
+dto! {
+    pub struct Reaction {
+        pub id: String,
+        pub step_index: usize,
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        #[cfg_attr(
+            feature = "json-schema",
+            schemars(with = "serde_json::Value", required)
+        )]
+        pub final_volume: Option<units::Volume>,
+        pub fill: FillPolicy,
+        #[serde(deserialize_with = "components")]
+        pub components: Vec<Component>,
+    }
+}
+dto! {
+    pub struct Request {
+        pub name: String,
+        pub plan_source: PlanSource,
+        pub plan_revision: String,
+        pub target: EventBinding,
+        #[serde(deserialize_with = "inputs")]
+        pub inputs: Vec<InputEventBinding>,
+        #[serde(deserialize_with = "reactions")]
+        pub reactions: Vec<Reaction>,
+    }
+}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub struct Finding {
+        pub path: String,
+        pub message: String,
+    }
+}
+dto! {
+    pub enum DilutionResult {
+        Mass(
+            #[cfg_attr(feature = "json-schema", schemars(with = "serde_json::Value"))]
+            units::DilutionPlan<units::MassConcentration>,
+        ),
+        Molar(
+            #[cfg_attr(feature = "json-schema", schemars(with = "serde_json::Value"))]
+            units::DilutionPlan<units::MolarConcentration>,
+        ),
+        QuantizedMass(
+            #[cfg_attr(feature = "json-schema", schemars(with = "serde_json::Value"))]
+            units::QuantizedDilution<units::MassConcentration>,
+        ),
+        QuantizedMolar(
+            #[cfg_attr(feature = "json-schema", schemars(with = "serde_json::Value"))]
+            units::QuantizedDilution<units::MolarConcentration>,
+        ),
+    }
+}
+dto! {
+    pub struct ComponentReport {
+        pub component_id: String,
+        #[cfg_attr(feature = "json-schema", schemars(with = "serde_json::Value"))]
+        pub volume: Option<units::Volume>,
+        pub calculation: Option<DilutionResult>,
+        pub findings: Vec<Finding>,
+    }
+}
+dto! {
+    pub struct FillVolume {
+        pub component_id: String,
+        pub label: String,
+        #[cfg_attr(feature = "json-schema", schemars(with = "serde_json::Value"))]
+        pub volume: units::Volume,
+    }
+}
+dto! {
+    pub struct ReactionReport {
+        pub id: String,
+        pub step_index: usize,
+        pub components: Vec<ComponentReport>,
+        #[cfg_attr(feature = "json-schema", schemars(with = "serde_json::Value"))]
+        pub mixture: Option<units::MixturePlan>,
+        pub fill: Option<FillVolume>,
+        pub complete: bool,
+        pub findings: Vec<Finding>,
+    }
+}
+dto! {
+    pub struct Preview {
+        pub schema_version: u16,
+        pub engine_version: String,
+        pub units_engine: String,
+        pub context_revision: String,
+        pub source_workspace_fingerprint: String,
+        pub request: Request,
+        pub plan_name: String,
+        pub complete: bool,
+        pub findings: Vec<Finding>,
+        pub warnings: Vec<String>,
+        pub reactions: Vec<ReactionReport>,
+        #[serde(
+            deserialize_with = "collagene_model::decode::bounded_vec::<_, restriction_setup::Review, 128>"
+        )]
+        pub restriction_setups: Vec<restriction_setup::Review>,
+    }
+}
+dto! {
+    pub struct Capture {
+        #[cfg_attr(feature = "json-schema", schemars(with = "serde_json::Value"))]
+        pub workspace: Workspace,
+        pub context_revision: String,
+        pub source_workspace_fingerprint: String,
+        pub attachment_hash: String,
+        pub preview: Preview,
+    }
+}
+dto! {
+    pub struct Opened {
+        pub context_revision: String,
+        pub source_workspace_fingerprint: String,
+        pub quantity_hash: String,
+        pub preview: Preview,
+    }
+}
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub enum ExportFormat {
@@ -56,10 +211,58 @@ pub enum ExportFormat {
     ProtocolHtml,
     ProtocolPdf,
 }
-dto! {pub struct MolecularVerification{pub engine_version:String,pub plan_revision:String,pub target_revision:String,pub status:verification::evidence::Status,pub report_revision:String,pub findings_total:usize,pub exhaustive_alternative_search:bool}}
-dto! {pub struct Exported{pub context_revision:String,#[serde(deserialize_with="crate::encoding::required_option")]pub source_workspace_fingerprint:Option<String>,pub quantity_hash:String,pub plan_revision:String,pub target:EventBinding,pub inputs:Vec<InputEventBinding>,pub arithmetic_complete:bool,#[serde(deserialize_with="crate::encoding::required_option")]pub molecular:Option<MolecularVerification>,pub format:ExportFormat,pub filename:String,pub media_type:String,pub bytes:Vec<u8>,pub content_hash:String,pub warnings:Vec<String>}}
-dto! {pub struct Summary{pub attachment_hash:String,pub name:String,pub plan_source:PlanSource,pub plan_revision:String,pub target:EventBinding,pub inputs:Vec<InputEventBinding>,pub complete:bool,pub reaction_count:usize,pub available:bool,pub findings:Vec<Finding>}}
-dto! {pub struct Listed{pub context_revision:String,pub source_workspace_fingerprint:String,pub entries:Vec<Summary>}}
+dto! {
+    pub struct MolecularVerification {
+        pub engine_version: String,
+        pub plan_revision: String,
+        pub target_revision: String,
+        pub status: verification::evidence::Status,
+        pub report_revision: String,
+        pub findings_total: usize,
+        pub exhaustive_alternative_search: bool,
+    }
+}
+dto! {
+    pub struct Exported {
+        pub context_revision: String,
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        pub source_workspace_fingerprint: Option<String>,
+        pub quantity_hash: String,
+        pub plan_revision: String,
+        pub target: EventBinding,
+        pub inputs: Vec<InputEventBinding>,
+        pub arithmetic_complete: bool,
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        pub molecular: Option<MolecularVerification>,
+        pub format: ExportFormat,
+        pub filename: String,
+        pub media_type: String,
+        pub bytes: Vec<u8>,
+        pub content_hash: String,
+        pub warnings: Vec<String>,
+    }
+}
+dto! {
+    pub struct Summary {
+        pub attachment_hash: String,
+        pub name: String,
+        pub plan_source: PlanSource,
+        pub plan_revision: String,
+        pub target: EventBinding,
+        pub inputs: Vec<InputEventBinding>,
+        pub complete: bool,
+        pub reaction_count: usize,
+        pub available: bool,
+        pub findings: Vec<Finding>,
+    }
+}
+dto! {
+    pub struct Listed {
+        pub context_revision: String,
+        pub source_workspace_fingerprint: String,
+        pub entries: Vec<Summary>,
+    }
+}
 #[derive(Debug, Clone)]
 pub struct Dependencies {
     pub events: Vec<EventBinding>,
@@ -347,14 +550,21 @@ pub fn preflight(w: &Workspace, r: &Request) -> Result<(), Error> {
     shape(r)?;
     Scope::new(w)?.resolve(r).map(|_| ())
 }
-fn context(fp: &str, r: &Request, name: &str) -> Result<String, Error> {
-    hash(&(ENGINE_VERSION, units::ENGINE_VERSION, fp, r, name))
+fn context(
+    fp: &str,
+    r: &Request,
+    name: &str,
+    setups: &[restriction_setup::Review],
+) -> Result<String, Error> {
+    hash(&(ENGINE_VERSION, units::ENGINE_VERSION, fp, r, name, setups))
 }
 pub fn preview_revision(w: &Workspace, r: &Request) -> Result<String, Error> {
     shape(r)?;
     let mut scope = Scope::new(w)?;
     let p = scope.resolve(r)?;
-    context(&run_lineage::workspace_fingerprint(w)?, r, &p.name)
+    let (reports, _, _) = calculations(r);
+    let setups = restriction_setup::assess(p, r, &reports)?;
+    context(&run_lineage::workspace_fingerprint(w)?, r, &p.name, &setups)
 }
 fn finding(path: &str, message: impl ToString) -> Finding {
     Finding {
@@ -481,7 +691,7 @@ fn calculations(r: &Request) -> (Vec<ReactionReport>, Vec<Finding>, bool) {
     (reports, all, complete)
 }
 fn warnings() -> Vec<String> {
-    vec!["Declared concentrations, volumes and dilution arithmetic are user inputs, not measured stock availability, inventory or chemical compatibility.".into(),"No molecular verifier, chemical replay, laboratory execution, material isolation, supplier conditions or reaction success is established by this document.".into(), "Arithmetic completeness covers only declared reactions and components. Unlisted operations and omitted reagents remain unspecified, even if an explicit fill alone balances the total.".into(), "Candidate event bindings are caller declarations checked against full retained snapshots, not proof of historical candidate ancestry. SavedRun bindings must match its native original target and input events exactly.".into(),"Dilution stock volumes use C1×V1=C2×V2 with additive volumes and zero-concentration diluent. Fill is included only when explicitly named. Quantization reports achieved concentration and deviation, not instrument accuracy. Explicit rounding can leave the requested concentration unmet even when arithmetic is complete; inspect achieved and target_reached.".into()]
+    vec!["Declared concentrations, volumes and dilution arithmetic are user inputs, not measured stock availability, inventory or chemical compatibility.".into(),"Quantities and restriction setup comparisons retain declared arithmetic and supplier documentary evidence separately; they do not establish molecular reconstruction, laboratory execution, material isolation or reaction success.".into(), "Arithmetic completeness covers only declared reactions and components. Unlisted operations and omitted reagents remain unspecified, even if an explicit fill alone balances the total.".into(), "Candidate event bindings are caller declarations checked against full retained snapshots, not proof of historical candidate ancestry. SavedRun bindings must match its native original target and input events exactly.".into(),"Dilution stock volumes use C1×V1=C2×V2 with additive volumes and zero-concentration diluent. Fill is included only when explicitly named. Quantization reports achieved concentration and deviation, not instrument accuracy. Explicit rounding can leave the requested concentration unmet even when arithmetic is complete; inspect achieved and target_reached.".into()]
 }
 pub fn preview(w: &Workspace, r: &Request) -> Result<Preview, Error> {
     shape(r)?;
@@ -490,11 +700,12 @@ pub fn preview(w: &Workspace, r: &Request) -> Result<Preview, Error> {
     let fp = run_lineage::workspace_fingerprint(w)?;
     let name = p.name.clone();
     let (reactions, findings, complete) = calculations(r);
+    let restriction_setups = restriction_setup::assess(p, r, &reactions)?;
     let result = Preview {
-        schema_version: 1,
+        schema_version: 2,
         engine_version: ENGINE_VERSION.into(),
         units_engine: units::ENGINE_VERSION.into(),
-        context_revision: context(&fp, r, &name)?,
+        context_revision: context(&fp, r, &name, &restriction_setups)?,
         source_workspace_fingerprint: fp,
         request: r.clone(),
         plan_name: name,
@@ -502,6 +713,7 @@ pub fn preview(w: &Workspace, r: &Request) -> Result<Preview, Error> {
         findings,
         warnings: warnings(),
         reactions,
+        restriction_setups,
     };
     result.validate_binding(&result.context_revision)?;
     Ok(result)
@@ -509,7 +721,7 @@ pub fn preview(w: &Workspace, r: &Request) -> Result<Preview, Error> {
 impl Preview {
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
         shape(&self.request)?;
-        if self.schema_version != 1
+        if self.schema_version != 2
             || self.engine_version != ENGINE_VERSION
             || self.units_engine != units::ENGINE_VERSION
         {
@@ -524,6 +736,7 @@ impl Preview {
                 &self.source_workspace_fingerprint,
                 &self.request,
                 &self.plan_name,
+                &self.restriction_setups,
             )? != expected
             || self.context_revision != expected
         {
@@ -539,6 +752,7 @@ impl Preview {
                 "quantity results differ from exact declared arithmetic",
             ));
         }
+        restriction_setup::validate(&self.request, &self.reactions, &self.restriction_setups)?;
         encode(self)?;
         Ok(())
     }
@@ -546,6 +760,7 @@ impl Preview {
         self.validate_binding(&self.context_revision)?;
         let mut scope = Scope::new(w)?;
         let p = scope.resolve(&self.request)?;
+        restriction_setup::validate_plan_binding(p, &self.request, &self.restriction_setups)?;
         if p.name != self.plan_name {
             return Err(bad("retained plan identity changed"));
         }
@@ -1068,6 +1283,9 @@ fn paragraph_lines(p: &Preview, h: &str) -> Result<Vec<String>, Error> {
                 volume(Some(fill.volume))
             ));
         }
+    }
+    for setup in &p.restriction_setups {
+        lines.extend(setup.protocol_lines()?);
     }
     lines.extend(
         p.findings

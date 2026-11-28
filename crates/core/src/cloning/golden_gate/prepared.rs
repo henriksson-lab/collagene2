@@ -556,7 +556,7 @@ impl SelectionReport {
                 .map(|i| &i.molecule)
                 .collect::<Vec<_>>(),
         )?;
-        verification::sources::validate_reference_steps(&self.plan)?;
+        verification::sources::validate_retained_reference_steps(&self.plan)?;
         assembly_recipe::validate_prepared_inputs(&self.plan.inputs, &self.plan.steps)?;
         let mut ids = BTreeSet::new();
         for i in &self.plan.inputs {

@@ -82,6 +82,7 @@ pub(crate) fn ReactionConditionsPanel(
     });
     let options = Memo::new(move |_| -> Result<Option<ReactionConditions>, String> {
         let d = draft.get();
+        d.validate_raw()?;
         if !d.enabled {
             return Ok(None);
         }
@@ -224,6 +225,9 @@ pub(crate) fn ReactionConditionsPanel(
             d.temperature_context = value.temperature_context;
         })
     });
+    let setup_value = Signal::derive(move || draft.get().setup);
+    let setup_change =
+        Callback::new(move |setup| update_draft(draft, on_change, |draft| draft.setup = setup));
     view! {
         <details class="digest-reaction-conditions">
             <summary>
@@ -366,6 +370,8 @@ pub(crate) fn ReactionConditionsPanel(
                 <p class="digest-warning">
                     {move || error.get().unwrap_or_default()}
                 </p>
+                <super::reaction_setup::view::SetupEditor
+                    value=setup_value change=setup_change conditions=draft selection catalog/>
                 <div class="digest-actions">
                     <button
                         class="button secondary"
@@ -445,6 +451,13 @@ fn status_label(value: EvidenceStatus) -> &'static str {
         EvidenceStatus::TemperatureMismatch => "Recorded temperature differs",
     }
 }
+fn duration_label(value: EvidenceStatus) -> &'static str {
+    match value {
+        EvidenceStatus::Known => "Recorded context predicate evaluated",
+        EvidenceStatus::Unknown => "No matching duration context",
+        other => status_label(other),
+    }
+}
 #[component]
 pub(super) fn ConditionsEvidence(
     report: Arc<ConditionsReport>,
@@ -469,8 +482,10 @@ pub(super) fn ConditionsEvidence(
                 }
             </p>
             <p class="helper">
-                "Recorded unit-assay activity is not percent cleavage or reaction success. Star activity and incubation-duration suitability remain unknown; methylation is assessed separately."
+                "Recorded unit-assay activity is not percent cleavage or reaction success.
+                Duration guidance is documentary; star risk remains unassessed. Methylation is checked separately."
             </p>
+            <super::reaction_setup::results::SetupEvidence report=report.clone()/>
             {
                 report.formulations.iter().map(|row| {
                     let name = report.selection.enzymes
@@ -496,6 +511,14 @@ pub(super) fn ConditionsEvidence(
                                     )
                                 }
                             </p>
+                            <p>{format!("Recorded duration guidance: {}",duration_label(row.incubation_duration.status))}</p>
+                            <p class="helper">{row.incubation_duration.explanation.clone()}</p>
+                            {row.incubation_duration.warnings.iter().map(|warning|view!{
+                                <p class="helper">{warning.message.clone()}</p>
+                            }).collect_view()}
+                            <details><summary>"Why star risk remains unassessed"</summary>
+                                {row.star_risk.reasons.iter().cloned().map(|reason|view!{<p>{reason}</p>}).collect_view()}
+                            </details>
                             <details>
                                 <summary>
                                     "Formulation qualifiers and citations"
@@ -526,13 +549,28 @@ pub(super) fn ConditionsEvidence(
                                                     {form.formulation_scope.clone()}
                                                 </p>
                                                 {facts}
+                                                {form.setup.as_ref().map(|setup|view!{
+                                                    <p>{setup.storage_glycerol_percent.map(|value|format!("Recorded storage glycerol: {value}% (not copied into reaction inputs)"))
+                                                        .unwrap_or_else(||"Storage glycerol not recorded".into())}</p>
+                                                    {setup.unit_assay.as_ref().map(|assay|view!{
+                                                        <p>{format!("Supplier unit assay: {} U with {} ng of {}; {} nL, {} °C, {} minutes, {}. This defines an assay context, not a dose recommendation.",
+                                                            assay.enzyme_units,assay.substrate_mass_ng,assay.substrate,
+                                                            assay.volume_nanoliters,celsius(assay.temperature_milli_c),assay.duration_minutes,assay.buffer)}</p>
+                                                    })}
+                                                    {setup.duration.iter().map(|guidance|match guidance{
+                                                        catalog::setup::DurationGuidance::NoAdditionalBenefitBeyond{minutes,buffer,temperature_milli_c}=>view!{
+                                                            <p>{format!("Recorded context: no additional benefit beyond {minutes} minutes in {buffer} at {} °C. This is not a star-safe time limit or a guarantee of completion.",celsius(*temperature_milli_c))}</p>
+                                                        },
+                                                    }).collect_view()}
+                                                    {citations(&report.sources,&setup.citations)}
+                                                })}
                                                 {citations(&report.sources, &form.citations)}
                                             </div>
                                         }
                                     })
                                 }
                                 <p class="helper">
-                                    "No selected record can establish star-activity risk or that the declared incubation duration is sufficient."
+                                    "A matching duration record cannot establish star safety or that this reaction will complete."
                                 </p>
                             </details>
                         </article>

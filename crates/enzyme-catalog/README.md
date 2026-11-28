@@ -5,9 +5,9 @@ This crate has no dependency on Collagene's core, browser, native process APIs,
 or matching algorithms. It performs no network requests, digestion simulation,
 site matching, methylation propagation, or reaction validation.
 
-The independently curated `2026-11-28.2` edition contains **40 enzyme identities**
-(including the original twelve starter geometries) and **eight explicitly scoped
-NEB formulations**, with 64 documentary condition observations and eight
+The independently curated `2026-11-28.3` edition contains **40 enzyme identities**
+(including the original twelve starter geometries) and **16 explicitly scoped
+NEB formulations**, with 128 documentary condition observations and eight
 product-scoped documentary source-host presets. Additional
 geometries do not imply that vendor conditions have been curated for them.
 Product formulations are separate records referencing an enzyme identity;
@@ -148,7 +148,7 @@ misrepresenting them as ordinary single-pair-cut IUPAC enzymes.
 
 `Catalog::from_json` refuses input beyond 2 MiB before deserialization. Serde's
 recursion limit and unknown-field rejection remain enabled. Schema version must
-be 3. Caps are 128 sources, 1,000 enzyme identities, 2,000 formulations, 16 aliases
+be 4. Caps are 128 sources, 1,000 enzyme identities, 2,000 formulations, 16 aliases
 per record, 64 observations per formulation, 16 citations per assertion, and
 bounded strings/recognition lengths. Cuts must be within -1,024..=1,024. Invalid
 IUPAC, duplicate identities, unresolved references, mismatched condition/value
@@ -172,8 +172,8 @@ The crate is a member of the Collagene workspace. Catalog-backed application
 selection exposes all 40 geometries with separate formulation evidence. The core
 reaction-condition owner compares exact selected formulations and assay contexts;
 it does not turn documentary activity into complete-digest success. Current schema
-3 uses externally tagged JSON enums and the same Rust variants in Postcard. The
-superseded schemas 1 and 2 are rejected. Optional `json-schema` exposes current typed DTOs.
+4 uses externally tagged JSON enums and the same Rust variants in Postcard. The
+superseded schemas 1, 2 and 3 are rejected. Optional `json-schema` exposes current typed DTOs.
 Verification:
 
 ```sh
@@ -195,3 +195,25 @@ uncurated buffer/temperature pair. Formulation qualifications retain narrowly
 specified star-assay observations without predicting star risk or declaring
 current-lot safe-dose thresholds. See [data notices](data/NOTICE.md) and
 [the current admission audit](../../docs/audits/restriction-next-data-current.md).
+
+## Formulation setup documentation
+
+The current schema4 requires nullable `Formulation.setup`; missing fields are
+refused. Eight newly admitted practical products (HindIII/HF, XbaI, XhoI,
+NotI-HF, BbsI-HF, Esp3I and SapI) retain product-specific storage glycerol and
+unit-assay quantities, with their exact substrate, buffer, temperature and time.
+The prior eight formulations retain `None` until their setup facts are separately
+admitted. Setup absence never supplies a standard-stock default.
+
+`setup::Evidence::validate` checks bounded structural facts; installed catalogue
+validation additionally checks source citations and their sealed assertions.
+`setup::UnitAssay` quantities describe the supplier assay, not a recommended
+arbitrary-plasmid dose. `setup::DurationGuidance::NoAdditionalBenefitBeyond` is
+currently admitted only for SapI's one-hour stability qualification under its
+recorded conditions, without additional enzyme. It is neither an enzyme death
+time nor a star-safe incubation limit. No quantitative star threshold or
+Time-Saver/overnight outcome model is admitted. Esp3I retains its documented BSA
+storage scope separately from BsmBI-v2 and from rCutSmart's recombinant albumin.
+
+These source changes and dedicated source fixtures require the parent integration
+batch's native/WASM checks; this section does not claim their execution.

@@ -148,7 +148,7 @@ fn resolve<'a>(w: &'a Workspace, b: &EventBinding) -> Result<&'a Molecule, Error
 }
 fn validate_plan(plan: &DesignPlan) -> Result<(), Error> {
     crate::material::capsule::plan_preflight(plan)?;
-    verification::sources::validate_reference_steps(plan)?;
+    verification::sources::validate_retained_reference_steps(plan)?;
     encoded(plan)?;
     Candidate::new(plan.clone()).validate()?;
     for (i, op) in plan.steps.iter().enumerate() {

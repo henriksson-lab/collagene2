@@ -29,7 +29,8 @@ fn event(w: &Workspace) -> EventBinding {
 }
 fn options(formulation: Option<&str>) -> ReactionConditions {
     ReactionConditions {
-        schema_version: 1,
+        schema_version: 2,
+        setup: None,
         formulations: vec![ChosenFormulation {
             enzyme_id: "ecori".into(),
             formulation_id: formulation.map(str::to_owned),

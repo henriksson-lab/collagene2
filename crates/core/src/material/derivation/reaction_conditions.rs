@@ -186,7 +186,8 @@ mod tests {
         let catalog = catalog::builtin_catalog().unwrap();
         let selection = catalog::select(&catalog, &["ecori".into()]).unwrap();
         let options = ReactionConditions {
-            schema_version: 1,
+            schema_version: 2,
+            setup: None,
             formulations: vec![ChosenFormulation {
                 enzyme_id: "ecori".into(),
                 formulation_id: Some("neb-r3101".into()),

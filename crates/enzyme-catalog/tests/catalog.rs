@@ -194,7 +194,7 @@ fn documentary_methylation_distinctions() {
     assert!(
         matches!(c.resolve("R0180",&missing,None).unwrap(),Resolution::Unknown(v)if v.is_empty())
     );
-    assert!(c.resolve("HindIII", &key, None).is_err());
+    assert!(c.resolve("HpaI", &key, None).is_err());
 }
 #[test]
 fn conflicts_and_contexts_are_not_silently_collapsed() {
@@ -308,7 +308,7 @@ fn immutable_checksums_canonical_order_and_tampering() {
 }
 #[test]
 fn bounded_strict_json_and_future_schema() {
-    for version in [1, 2, 4] {
+    for version in [1, 2, 3, 5] {
         let mut e = proposal();
         e.schema_version = version;
         assert!(seal(e).is_err());

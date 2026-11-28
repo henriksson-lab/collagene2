@@ -26,3 +26,6 @@ pub(crate) mod reusable_material_view;
 pub(crate) mod reaction_conditions;
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod reaction_conditions_model;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod reaction_setup;

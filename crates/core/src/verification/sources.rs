@@ -245,11 +245,44 @@ pub fn declared_source_termini_preflight(source: &Molecule) -> Result<(), Error>
 
 /// Current per-operation semantic validation. Global resource admission is
 /// separate so one rejected profile does not suppress independent branches.
+/// Lifecycle of the same current-format catalogue declarations. Retention checks
+/// syntax/integrity; fresh verification additionally requires installed facts.
+enum CatalogueCheck {
+    Retained,
+    Current(Option<crate::cloning::restriction::catalog::catalog::Catalog>),
+}
+impl CatalogueCheck {
+    fn selection(
+        &self,
+        selection: &crate::cloning::restriction::catalog::CatalogSelection,
+    ) -> Result<(), Error> {
+        match self {
+            Self::Retained => selection.validate(),
+            Self::Current(Some(catalogue)) => selection.validate_for(catalogue),
+            Self::Current(None) => Err(Error::Format(
+                "current reference catalogue is unavailable".into(),
+            )),
+        }
+    }
+    fn conditions(
+        &self,
+        selection: &crate::cloning::restriction::catalog::CatalogSelection,
+        conditions: &crate::cloning::restriction::conditions::ReactionConditions,
+    ) -> Result<(), Error> {
+        match self {
+            Self::Retained => conditions.validate(selection),
+            Self::Current(Some(catalogue)) => conditions.validate_for(catalogue, selection),
+            Self::Current(None) => Err(Error::Format(
+                "current reference catalogue is unavailable".into(),
+            )),
+        }
+    }
+}
 pub(super) struct ReferenceChecks {
-    pinned_catalog: Option<crate::cloning::restriction::catalog::catalog::Catalog>,
+    catalogue: CatalogueCheck,
 }
 impl ReferenceChecks {
-    pub(super) fn new(plan: &DesignPlan) -> Result<Self, Error> {
+    fn validate_work_bound(plan: &DesignPlan) -> Result<(), Error> {
         let count = plan
             .steps
             .iter()
@@ -270,6 +303,16 @@ impl ReferenceChecks {
         if count > 64 {
             return Err(Error::TooLarge);
         }
+        Ok(())
+    }
+    pub(super) fn retained(plan: &DesignPlan) -> Result<Self, Error> {
+        Self::validate_work_bound(plan)?;
+        Ok(Self {
+            catalogue: CatalogueCheck::Retained,
+        })
+    }
+    pub(super) fn current(plan: &DesignPlan) -> Result<Self, Error> {
+        Self::validate_work_bound(plan)?;
         let pinned_catalog = if plan.steps.iter().any(|step| {
             matches!(
                 step,
@@ -280,7 +323,9 @@ impl ReferenceChecks {
         } else {
             None
         };
-        Ok(Self { pinned_catalog })
+        Ok(Self {
+            catalogue: CatalogueCheck::Current(pinned_catalog),
+        })
     }
     pub(super) fn validate_step(&self, step: &Operation, rule: &Cell<RuleId>) -> Result<(), Error> {
         if let Operation::CatalogDigest {
@@ -295,10 +340,7 @@ impl ReferenceChecks {
         } = step
         {
             rule.set(RuleId::ReactionConditions);
-            conditions.validate_for(
-                self.pinned_catalog.as_ref().ok_or(Error::TooLarge)?,
-                selection,
-            )?;
+            self.catalogue.conditions(selection, conditions)?;
         }
         if let Operation::CheckedDigest {
             selection,
@@ -308,11 +350,7 @@ impl ReferenceChecks {
         } = step
         {
             rule.set(RuleId::RestrictionProfile);
-            selection.validate_for(
-                self.pinned_catalog
-                    .as_ref()
-                    .ok_or_else(|| Error::Format("missing checked catalog".into()))?,
-            )?;
+            self.catalogue.selection(selection)?;
             options.validate()?;
             if *fragment_index >= options.max_fragments {
                 return Err(Error::TooLarge);
@@ -411,8 +449,8 @@ impl ReferenceChecks {
         } = step
         {
             rule.set(RuleId::RestrictionProfile);
-            selection
-                .validate_for(self.pinned_catalog.as_ref().ok_or(Error::TooLarge)?)
+            self.catalogue
+                .selection(selection)
                 .map_err(|error| Error::Format(format!("Catalog digest pin rejected: {error}")))?;
             if *fragment_index > 100_000
                 || matches!(template,Source::Input(id) if id.is_empty()||id.len()>128)
@@ -524,7 +562,7 @@ impl ReferenceChecks {
     }
 }
 
-pub(crate) fn validate_reference_steps(plan: &DesignPlan) -> Result<(), Error> {
+pub(crate) fn validate_retained_reference_steps(plan: &DesignPlan) -> Result<(), Error> {
     crate::material::capsule::plan_preflight(plan)?;
     if plan.steps.len() > 1000
         || plan.inputs.len() > 1000
@@ -533,7 +571,7 @@ pub(crate) fn validate_reference_steps(plan: &DesignPlan) -> Result<(), Error> {
     {
         return Err(Error::TooLarge);
     }
-    let checks = ReferenceChecks::new(plan)?;
+    let checks = ReferenceChecks::retained(plan)?;
     let rule = Cell::new(RuleId::Admission);
     for step in &plan.steps {
         checks.validate_step(step, &rule)?;

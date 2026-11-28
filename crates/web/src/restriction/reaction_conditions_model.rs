@@ -21,6 +21,8 @@ pub(crate) struct Draft {
     pub minimum: String,
     pub activity_context: String,
     pub temperature_context: String,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub setup: Option<super::reaction_setup::model::SetupDraft>,
 }
 fn formulations<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
@@ -66,6 +68,7 @@ impl Default for Draft {
             minimum: "50".into(),
             activity_context: String::new(),
             temperature_context: String::new(),
+            setup: None,
         }
     }
 }
@@ -90,6 +93,9 @@ impl Draft {
         {
             return Err("Reaction-condition draft exceeds its editable field bounds.".into());
         }
+        if let Some(setup) = &self.setup {
+            setup.validate_raw()?;
+        }
         Ok(())
     }
     pub fn from_saved(value: Option<ReactionConditions>) -> Self {
@@ -109,6 +115,9 @@ impl Draft {
             minimum: value.minimum_activity_percent.to_string(),
             activity_context: value.activity_context.unwrap_or_default(),
             temperature_context: value.temperature_context.unwrap_or_default(),
+            setup: value
+                .setup
+                .map(super::reaction_setup::model::SetupDraft::from_saved),
         }
     }
     pub fn options(
@@ -128,7 +137,7 @@ impl Draft {
             }
         };
         let options = ReactionConditions {
-            schema_version: 1,
+            schema_version: 2,
             formulations: s
                 .enzymes
                 .iter()
@@ -151,7 +160,15 @@ impl Draft {
                 .map_err(|_| "Enter a whole activity threshold percent.".to_string())?,
             activity_context: context(&self.activity_context),
             temperature_context: context(&self.temperature_context),
+            setup: None,
         };
+        let mut options = options;
+        options.setup = self
+            .setup
+            .as_ref()
+            .map(|setup| setup.context(&options.formulations))
+            .transpose()?
+            .flatten();
         options.validate_for(c, s).map_err(|e| e.to_string())?;
         Ok(Some(options))
     }
@@ -393,8 +410,23 @@ mod tests {
         let mut changed = source.clone();
         changed.event_id = "event-2".into();
         assert!(!capture.current(&changed, 1, &s, &o));
-        let mut changed = o;
+        let mut changed = o.clone();
         changed.incubation_minutes += 1;
         assert!(!capture.current(&source, 1, &s, &changed));
+        let mut setup = super::super::reaction_setup::model::SetupDraft::default();
+        setup.enabled = true;
+        setup.final_volume = "12.5".into();
+        d.setup = Some(setup);
+        let with_setup = d.options(&c, &s).unwrap().unwrap();
+        assert!(!capture.current(&source, 1, &s, &with_setup));
+        assert_eq!(
+            Draft::from_saved(Some(with_setup.clone()))
+                .options(&c, &s)
+                .unwrap(),
+            Some(with_setup)
+        );
+        let mut missing_setup = serde_json::to_value(Draft::default()).unwrap();
+        missing_setup.as_object_mut().unwrap().remove("setup");
+        assert!(serde_json::from_value::<Draft>(missing_setup).is_err());
     }
 }

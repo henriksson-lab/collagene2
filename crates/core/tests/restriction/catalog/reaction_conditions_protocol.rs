@@ -17,7 +17,8 @@ fn request() -> Request {
     let catalog = catalog_digest::builtin_catalog().unwrap();
     let selection = catalog_digest::select(&catalog, &["ecori".into(), "bamhi".into()]).unwrap();
     let options = ReactionConditions {
-        schema_version: 1,
+        schema_version: 2,
+        setup: None,
         formulations: vec![
             ChosenFormulation {
                 enzyme_id: "ecori".into(),

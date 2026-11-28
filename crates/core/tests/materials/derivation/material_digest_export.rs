@@ -252,7 +252,8 @@ fn reaction_choices_bind_detached_provenance_without_changing_assumed_cleavage()
     let reference = req.materialize(molecule).unwrap();
     let scientific_revision = req.recipe.inspection_revision(molecule).unwrap();
     req.recipe.conditions = Some(ReactionConditions {
-        schema_version: 1,
+        schema_version: 2,
+        setup: None,
         formulations: vec![ChosenFormulation {
             enzyme_id: "ecori".into(),
             formulation_id: Some("neb-r3101".into()),

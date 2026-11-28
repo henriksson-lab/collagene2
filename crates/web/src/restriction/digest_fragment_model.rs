@@ -82,7 +82,8 @@ mod tests {
             cleavage_mode: CleavageMode::AssumedCompleteMethylationUnassessed,
             conditions: Some(
                 collagene_core::cloning::restriction::conditions::ReactionConditions {
-                    schema_version: 1,
+                    schema_version: 2,
+                    setup: None,
                     formulations: vec![
                         collagene_core::cloning::restriction::conditions::ChosenFormulation {
                             enzyme_id: enzyme.id.clone(),

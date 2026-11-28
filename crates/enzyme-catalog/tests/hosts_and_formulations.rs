@@ -87,8 +87,8 @@ fn current_host_membership_requires_full_unchanged_facts_not_claimed_identity_or
 #[test]
 fn catalogue_hashes_bind_host_assertions_and_require_current_schema_and_hosts_field() {
     let c = Catalog::builtin().unwrap();
-    assert_eq!(c.edition().schema_version, 3);
-    assert_eq!(c.edition().edition, "2026-11-28.2");
+    assert_eq!(c.edition().schema_version, 4);
+    assert_eq!(c.edition().edition, "2026-11-28.3");
     let mut edited = c.edition().clone();
     edited.hosts[0].dam = M::Active;
     assert!(Catalog::from_edition(edited.clone()).is_err());
@@ -98,7 +98,7 @@ fn catalogue_hashes_bind_host_assertions_and_require_current_schema_and_hosts_fi
         c.validate_host(resealed.host(&c.hosts()[0].id).unwrap())
             .is_err()
     );
-    for version in [1, 2, 4] {
+    for version in [1, 2, 3, 5] {
         let mut edited = c.edition().clone();
         edited.schema_version = version;
         assert!(seal(edited).is_err());
@@ -136,14 +136,14 @@ fn host_nested_decode_and_native_proposals_are_bounded_and_postcard_current() {
 fn practical_cloning_formulations_keep_product_specific_literal_activity_and_temperature() {
     let c = Catalog::builtin().unwrap();
     assert_eq!(c.edition().enzymes.len(), 40);
-    assert_eq!(c.edition().formulations.len(), 8);
+    assert_eq!(c.edition().formulations.len(), 16);
     assert_eq!(
         c.edition()
             .formulations
             .iter()
             .map(|f| f.evidence.len())
             .sum::<usize>(),
-        64
+        128
     );
     for (id, temp, activities) in [
         (

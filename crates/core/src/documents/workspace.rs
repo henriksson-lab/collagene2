@@ -31,7 +31,7 @@ const MAX_ENTRIES: usize = 50_000;
 const MAX_STACK: usize = 1000;
 const FORMAT: &str = "collagene-workspace";
 const VERSION: u32 = 2;
-pub const PLAN_SCHEMA_VERSION: u32 = 34;
+pub const PLAN_SCHEMA_VERSION: u32 = 35;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -425,11 +425,10 @@ impl Workspace {
                     "combinatorial-release-",
                     crate::planning::combinatorial::release::KIND,
                 ),
+                ("protocol-quantities-", crate::output::quantities::KIND),
             ] {
                 if attachment.kind.starts_with(prefix) && attachment.kind != current {
-                    return Err(bad(
-                        "unsupported internal assembly/library attachment version",
-                    ));
+                    return Err(bad("unsupported internal attachment version"));
                 }
             }
             if attachment.kind == crate::formats::alignment::WORKSPACE_ATTACHMENT_KIND {

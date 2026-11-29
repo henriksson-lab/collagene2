@@ -199,6 +199,8 @@ fn saved_origin_chain_replays_before_mismatch_digest_and_explicit_repair() {
             forward: Primer::new("OriginF", "AAA", "").unwrap(),
             reverse: Primer::new("OriginR", "GGG", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let w = Workspace::from_documents("Origin", vec![original, original_target], 1).unwrap();

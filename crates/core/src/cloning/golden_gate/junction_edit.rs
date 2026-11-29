@@ -160,7 +160,7 @@ pub(crate) fn retained_pin(
         } => selection,
         _ => return Err(bad("retained digest is not catalog pinned")),
     };
-    let enzymes = selection.resolved_enzymes(catalog)?;
+    let enzymes = selection.assumed_cleavage_enzymes(catalog)?;
     if enzymes.len() != 1
         || selection.enzymes[0].id != enzyme.profile().name.to_ascii_lowercase()
         || crate::encoding::bounded_json::hash(&enzymes[0])?
@@ -361,7 +361,7 @@ pub fn design(inputs: &[PlanInput], r: &Request) -> Result<Report, Error> {
     let catalog = catalog_digest::builtin_catalog()?;
     let selection =
         catalog_digest::select(&catalog, &[r.enzyme.profile().name.to_ascii_lowercase()])?;
-    let enzymes = selection.resolved_enzymes(&catalog)?;
+    let enzymes = selection.assumed_cleavage_enzymes(&catalog)?;
     if enzymes.len() != 1
         || crate::encoding::bounded_json::hash(&enzymes[0])?
             != crate::encoding::bounded_json::hash(&r.enzyme.profile())?

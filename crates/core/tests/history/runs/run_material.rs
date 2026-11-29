@@ -57,6 +57,8 @@ fn pcr() -> Commit {
             forward: Primer::new("Forward", "ACGACCCC", "").unwrap(),
             reverse: Primer::new("Reverse", "GTTACCCC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let workspace =
@@ -183,6 +185,8 @@ fn named_circular_pcr_ligation_retains_both_unsealed_origin_nicks() {
                 forward: Primer::new("Left forward", "TTGCAATC", "").unwrap(),
                 reverse: Primer::new("Left reverse", "GCTAGCAT", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::TreatEnds {
                 template: Source::Step(0),
@@ -193,6 +197,8 @@ fn named_circular_pcr_ligation_retains_both_unsealed_origin_nicks() {
                 forward: Primer::new("Right forward", "ATCGTCGA", "").unwrap(),
                 reverse: Primer::new("Right reverse", "GTACCGCT", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Ligate {
                 fragments: vec![

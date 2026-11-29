@@ -16,15 +16,22 @@ pub use collagene_enzyme_catalog as catalog;
 use collagene_model::{Error, Molecule};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, io::Write};
-pub const ENGINE_VERSION: &str = "catalog-digest-1";
-pub const SCHEMA_VERSION: u16 = 1;
+pub const ENGINE_VERSION: &str = "catalog-digest-2";
+pub const SCHEMA_VERSION: u16 = 2;
 pub const MAX_SELECTION_BYTES: usize = 32 * 1024;
 pub const RECIPE_KEY: &str = "restriction_catalog:selection";
 pub const IMPORTED_RECIPE_KEY: &str = "source:restriction_catalog:selection";
 pub const ENGINE_KEY: &str = "restriction_catalog:engine";
 pub const PRODUCT_REVISION_KEY: &str = "restriction_catalog:batch_revision";
 macro_rules! dto{($($x:tt)*)=>{#[derive(Debug,Clone,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($x)*};}
-dto! {#[derive(PartialEq,Eq)] pub struct SelectedEnzyme{pub id:String,pub enzyme:EnzymeSpec}}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub struct SelectedEnzyme {
+        pub id: String,
+        pub enzyme: EnzymeSpec,
+        pub requirement: catalog::CleavageRequirement,
+    }
+}
 dto! {#[derive(PartialEq,Eq)] pub struct CatalogSelection{pub schema_version:u16,pub catalog_edition:String,pub catalog_content_hash:String,#[serde(deserialize_with="collagene_model::decode::bounded_vec::<_, SelectedEnzyme, 64>")]pub enzymes:Vec<SelectedEnzyme>}}
 dto! {pub struct CatalogRestrictionInspection{pub engine_version:String,pub selection:CatalogSelection,pub batch_revision:String,pub inspection:RestrictionInspection}}
 dto! {pub struct CatalogDigestProduct{pub engine_version:String,pub selection:CatalogSelection,pub batch_revision:String,pub product:DigestProduct}}
@@ -91,6 +98,16 @@ impl CatalogSelection {
         let mut names = BTreeSet::new();
         for selected in &self.enzymes {
             let e = &selected.enzyme;
+            selected
+                .requirement
+                .validate_for(
+                    &selected.id,
+                    &e.name,
+                    &e.recognition,
+                    e.top_cut,
+                    e.bottom_cut,
+                )
+                .map_err(|error| Error::Format(format!("catalog digest: {error}")))?;
             if !text(&selected.id, 96)
                 || !ids.insert(selected.id.as_str())
                 || !text(&e.name, 64)
@@ -130,7 +147,7 @@ impl CatalogSelection {
                 .ok_or_else(|| {
                     Error::Format("catalog digest: selected exact enzyme ID is absent".into())
                 })?;
-            if selected.enzyme != spec(record) {
+            if selected.enzyme != spec(record) || selected.requirement != record.requirement {
                 return Err(Error::Format(
                     "catalog digest: selected identity/name/geometry differs from the pinned catalog".into(),
                 ));
@@ -138,7 +155,8 @@ impl CatalogSelection {
         }
         Ok(())
     }
-    pub fn resolved_enzymes(&self, c: &catalog::Catalog) -> Result<Vec<Enzyme>, Error> {
+    /// Exact installed recognition geometry only. This does not admit cleavage.
+    pub fn recognition_enzymes(&self, c: &catalog::Catalog) -> Result<Vec<Enzyme>, Error> {
         self.validate_for(c)?;
         Ok(self
             .enzymes
@@ -150,6 +168,81 @@ impl CatalogSelection {
                 bottom_cut: s.enzyme.bottom_cut,
             })
             .collect())
+    }
+    /// Ordinary assumed-complete geometry workflows cannot erase a positive
+    /// modification requirement. Use fresh positional checked science instead.
+    pub fn assumed_cleavage_enzymes(&self, c: &catalog::Catalog) -> Result<Vec<Enzyme>, Error> {
+        self.validate_for(c)?;
+        if self
+            .enzymes
+            .iter()
+            .any(|selected| selected.requirement != catalog::CleavageRequirement::None)
+        {
+            return Err(bad(
+                "selected enzyme requires an explicit modification-dependent checked source; ordinary assumed cleavage is unavailable",
+            ));
+        }
+        self.recognition_enzymes(c)
+    }
+}
+dto! {
+    #[derive(PartialEq,Eq)]
+    pub struct ProfileRef {
+        pub selection: CatalogSelection,
+        pub formulation_id: String,
+    }
+}
+impl ProfileRef {
+    pub fn dpni_current() -> Result<Self, Error> {
+        let catalog = builtin_catalog()?;
+        let profile = Self {
+            selection: select(&catalog, &["dpni".into()])?,
+            formulation_id: "neb-r0176".into(),
+        };
+        profile.validate_for(&catalog)?;
+        Ok(profile)
+    }
+    /// Documentary shape only; historical catalogue pins never supply fresh authority.
+    pub fn validate(&self) -> Result<(), Error> {
+        self.selection.validate()?;
+        if self.formulation_id != "neb-r0176"
+            || self.selection.enzymes.len() != 1
+            || self.selection.enzymes[0].id != "dpni"
+            || self.selection.enzymes[0].requirement != catalog::CleavageRequirement::DamN6A
+        {
+            return Err(Error::Format(
+                "catalog cleavage profile: exact installed DpnI/NEB R0176 reference required"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+    pub fn validate_for(&self, catalog: &catalog::Catalog) -> Result<(), Error> {
+        self.validate()?;
+        self.selection.validate_for(catalog)?;
+        if !catalog
+            .edition()
+            .formulations
+            .iter()
+            .any(|f| f.id == self.formulation_id && f.enzyme == "dpni")
+        {
+            return Err(Error::Format(
+                "catalog cleavage profile: installed formulation absent".into(),
+            ));
+        }
+        Ok(())
+    }
+    pub fn formulation<'a>(
+        &self,
+        catalog: &'a catalog::Catalog,
+    ) -> Result<&'a catalog::Formulation, Error> {
+        self.validate_for(catalog)?;
+        catalog
+            .edition()
+            .formulations
+            .iter()
+            .find(|f| f.id == self.formulation_id)
+            .ok_or_else(|| Error::Format("catalog cleavage profile formulation absent".into()))
     }
 }
 pub fn builtin_catalog() -> Result<catalog::Catalog, Error> {
@@ -174,6 +267,7 @@ pub fn select(c: &catalog::Catalog, ids: &[String]) -> Result<CatalogSelection, 
         enzymes.push(SelectedEnzyme {
             id: id.clone(),
             enzyme: spec(record),
+            requirement: record.requirement,
         });
     }
     let selected = CatalogSelection {
@@ -193,7 +287,7 @@ pub fn source_preflight(
     o: &InspectionOptions,
 ) -> Result<(), Error> {
     s.validate_for(c)?;
-    restriction_inspection::source_preflight(role, m, &s.resolved_enzymes(c)?, o)
+    restriction_inspection::source_preflight(role, m, &s.assumed_cleavage_enzymes(c)?, o)
 }
 fn inspection_hash(engine: &str, s: &CatalogSelection, base: &str) -> Result<String, Error> {
     hash(&("catalog-restriction-inspection-1", engine, s, base))
@@ -212,7 +306,7 @@ pub fn batch_revision(
     inspection_hash(
         ENGINE_VERSION,
         s,
-        &restriction_inspection::batch_revision(role, m, &s.resolved_enzymes(c)?, o)?,
+        &restriction_inspection::batch_revision(role, m, &s.assumed_cleavage_enzymes(c)?, o)?,
     )
 }
 pub fn product_revision(
@@ -227,7 +321,13 @@ pub fn product_revision(
     product_hash(
         ENGINE_VERSION,
         s,
-        &restriction_inspection::product_revision(role, m, &s.resolved_enzymes(c)?, o, index)?,
+        &restriction_inspection::product_revision(
+            role,
+            m,
+            &s.assumed_cleavage_enzymes(c)?,
+            o,
+            index,
+        )?,
     )
 }
 pub fn inspect(
@@ -238,7 +338,7 @@ pub fn inspect(
     o: &InspectionOptions,
 ) -> Result<CatalogRestrictionInspection, Error> {
     source_preflight(c, s, role, m, o)?;
-    let inspection = restriction_inspection::inspect(role, m, &s.resolved_enzymes(c)?, o)?;
+    let inspection = restriction_inspection::inspect(role, m, &s.assumed_cleavage_enzymes(c)?, o)?;
     let r = CatalogRestrictionInspection {
         engine_version: ENGINE_VERSION.into(),
         selection: s.clone(),
@@ -257,7 +357,8 @@ pub fn product(
     index: usize,
 ) -> Result<CatalogDigestProduct, Error> {
     source_preflight(c, s, role, m, o)?;
-    let mut product = restriction_inspection::product(role, m, &s.resolved_enzymes(c)?, o, index)?;
+    let mut product =
+        restriction_inspection::product(role, m, &s.assumed_cleavage_enzymes(c)?, o, index)?;
     let revision = product_hash(ENGINE_VERSION, s, &product.batch_revision)?;
     product.molecule.metadata.insert(
         RECIPE_KEY.into(),
@@ -349,7 +450,7 @@ impl CatalogRestrictionInspection {
             return Err(bad("stale inspection catalog/source/options"));
         }
         self.inspection
-            .validate_bindings_for(role, m, &s.resolved_enzymes(c)?, o)
+            .validate_bindings_for(role, m, &s.assumed_cleavage_enzymes(c)?, o)
     }
 }
 impl CatalogDigestProduct {
@@ -398,7 +499,7 @@ impl CatalogDigestProduct {
             return Err(bad("stale product catalog/source/options/index"));
         }
         self.product
-            .validate_bindings_for(role, m, &s.resolved_enzymes(c)?, o, index)
+            .validate_bindings_for(role, m, &s.assumed_cleavage_enzymes(c)?, o, index)
     }
 }
 pub fn installation_revision(
@@ -564,7 +665,7 @@ impl CatalogDigestInstalled {
             .ok_or_else(|| bad("decoded recipe absent"))?;
         let source = restriction_history::current_source(original, b)?;
         let role = restriction_history::source_role(b)?;
-        let es = s.resolved_enzymes(c)?;
+        let es = s.assumed_cleavage_enzymes(c)?;
         if recipe.engine_version != restriction_inspection::ENGINE_VERSION
             || recipe.options != *o
             || recipe.fragment_index != index

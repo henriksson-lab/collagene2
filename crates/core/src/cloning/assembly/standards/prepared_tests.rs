@@ -38,6 +38,8 @@ fn fixture() -> (DesignPlan, Molecule) {
             forward: Primer::new("Actual forward", "AGTC", PREFIX).unwrap(),
             reverse: Primer::new("Actual reverse", "ATGC", reverse_tail.as_str()).unwrap(),
             template_strand: Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     (plan, target)
@@ -153,7 +155,7 @@ fn literal_pcr_added_prefix_and_suffix_are_checked_in_actual_prepared_top_axis()
         baseline.product(0).unwrap().topology
     );
     assert_eq!(assessed(&reviewed).assessment.outcome, Outcome::Conforms);
-    reviewed.validate_standard_for_plan(&plan).unwrap();
+    reviewed.validate_for_plan(&plan).unwrap();
     let mut original = declaration(
         &plan,
         RFC10_ID,

@@ -44,6 +44,8 @@ fn current_encoding_roundtrips_scientific_and_documentary_receipts() {
             forward: Primer::new("Forward", "ACGATTCG", "").unwrap(),
             reverse: Primer::new("Reverse", "TAGCAGTT", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let request = Request {

@@ -154,6 +154,8 @@ mod tests {
                 template: Source::Input("original".into()),
                 forward: Primer::new("F", "ACGACCCC", "").unwrap(),
                 reverse: Primer::new("R", "GTTACCCC", "").unwrap(),
+
+                parental_template_treatment: None,
             }],
         };
         let report = verification::engine::verify(&plan, &target);

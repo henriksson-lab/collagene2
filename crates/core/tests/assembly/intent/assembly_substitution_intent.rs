@@ -259,6 +259,8 @@ fn physical_reconstruction_is_checked_against_predeclared_internal_changes() {
             forward: Primer::new("OriginalF", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("OriginalR", "TACAGGTC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     assert_eq!(

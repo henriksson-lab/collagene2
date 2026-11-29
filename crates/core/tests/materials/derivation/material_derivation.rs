@@ -334,6 +334,8 @@ fn full_ordered_tails_and_source_run_and_legacy_digest_origins_are_replayed_not_
             forward: f.clone(),
             reverse: r.clone(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let saved = cloning_outputs::finalize(
@@ -562,12 +564,16 @@ fn an_actual_reusable_incomplete_origin_stays_incomplete_after_new_unmodified_pc
                 forward: Primer::new("aF", "AGTC", "").unwrap(),
                 reverse: Primer::new("aR", "TAGC", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Pcr {
                 template: Source::Input("b".into()),
                 forward: Primer::new("bF", "GCTA", "").unwrap(),
                 reverse: Primer::new("bR", "GACT", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::HomologyAssembly {
                 fragments: vec![

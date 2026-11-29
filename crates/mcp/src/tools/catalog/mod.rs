@@ -22,7 +22,7 @@ impl CollageneServer {
         reaction_conditions::assess(self, args).await
     }
     #[tool(
-        description = "Search or exactly look up the embedded versioned restriction catalog. Returns edition/hash, stable enzyme geometry identities, separate formulation records, aliases and documentary source citations. Search/exact ambiguity pages are bounded to 100 records. Optional edition/hash pin rejects stale editions. Enzyme identity and formulation assay facts are distinct; lookup does not predict cleavage or transfer supplier conditions between related enzymes."
+        description = "Search or exactly look up the embedded versioned restriction catalog. Returns edition/hash, stable enzyme geometry identities, separate formulation records, aliases and documentary source citations. Returned DpnI search matches and unique DpnI/NEB R0176 lookups additionally expose ready validated parental_template_treatment_profiles for inverse-PCR options; unrelated or ambiguous exact matches return an empty profile list. A profile pin does not establish methylation, template removal or successful treatment. Search/exact ambiguity pages are bounded to 100 records. Optional edition/hash pin rejects stale editions. Enzyme identity and formulation assay facts are distinct; lookup does not predict cleavage or transfer supplier conditions between related enzymes."
     )]
     pub(crate) fn lookup_enzyme_catalog(
         &self,

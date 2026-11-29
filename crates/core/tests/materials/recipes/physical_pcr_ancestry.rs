@@ -54,6 +54,8 @@ fn pcr(template: Source, mismatches: bool, mutate: bool) -> Operation {
             forward,
             reverse,
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }
     }
 }

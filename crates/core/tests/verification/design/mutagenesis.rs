@@ -382,6 +382,7 @@ fn inverse_replacement_substitution_insertion_deletion_and_tail_splits_verify_in
                 &target,
                 None,
                 &InversePcrOptions {
+                    parental_template_treatment: None,
                     edit_start: start,
                     edit_end: end,
                     inserted: inserted.into(),
@@ -443,6 +444,7 @@ fn inverse_replacement_substitution_insertion_deletion_and_tail_splits_verify_in
 fn inverse_design_binds_the_separate_target_and_retains_failed_or_ambiguous_verification() {
     let source = source_circle();
     let options = InversePcrOptions {
+        parental_template_treatment: None,
         edit_start: 3,
         edit_end: 5,
         inserted: "GGA".into(),
@@ -471,6 +473,7 @@ fn unsupported_inputs_limits_and_replacement_geometry_fail_explicitly() {
     let source = source_circle();
     let target = desired(&source, 3, 5, "GGA");
     let options = InversePcrOptions {
+        parental_template_treatment: None,
         edit_start: 3,
         edit_end: 5,
         inserted: "GGA".into(),

@@ -41,6 +41,7 @@ pub(crate) fn operation_label(operation: &Operation) -> String {
             template,
             forward,
             reverse,
+            ..
         } => format!(
             "Exact PCR of {} · {} / {}",
             source_label(template),

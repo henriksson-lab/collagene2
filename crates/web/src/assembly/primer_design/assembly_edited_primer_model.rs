@@ -1149,6 +1149,8 @@ mod tests {
                 template: Source::Input("stock".into()),
                 forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("R", "TGACGATC", "").unwrap(),
+
+                parental_template_treatment: None,
             }],
         };
         let saved = collagene_core::material::outputs::finalize(

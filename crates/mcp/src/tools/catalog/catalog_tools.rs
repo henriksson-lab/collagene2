@@ -110,6 +110,7 @@ fn lookup_for(c: &Catalog, args: LookupQuery) -> Result<Value, ErrorData> {
         ));
     }
     let mut out = identity(c);
+    let mut treatment_match = false;
     let body = match args.mode {
         LookupMode::Search => {
             let records = c.search(&args.query, 1000).map_err(bad)?;
@@ -117,6 +118,9 @@ fn lookup_for(c: &Catalog, args: LookupQuery) -> Result<Value, ErrorData> {
                 return Err(bad("catalog search offset exceeds count"));
             }
             let end = args.offset.saturating_add(args.limit).min(records.len());
+            treatment_match = records[args.offset..end]
+                .iter()
+                .any(|enzyme| enzyme.id == "dpni");
             json!({"mode":"Search","query":args.query,"count":records.len(),"offset":args.offset,"next_offset":end,"done":end==records.len(),"enzymes":&records[args.offset..end]})
         }
         LookupMode::Enzyme => match c.lookup_enzyme(&args.query) {
@@ -127,6 +131,7 @@ fn lookup_for(c: &Catalog, args: LookupQuery) -> Result<Value, ErrorData> {
                 if args.offset != 0 {
                     return Err(bad("exact unique lookup requires offset 0"));
                 }
+                treatment_match = e.id == "dpni";
                 json!({"mode":"Enzyme","query":args.query,"status":"Unique","count":1,"enzymes":[e]})
             }
             Lookup::Ambiguous(es) => {
@@ -160,6 +165,7 @@ fn lookup_for(c: &Catalog, args: LookupQuery) -> Result<Value, ErrorData> {
                 if args.offset != 0 {
                     return Err(bad("exact unique lookup requires offset 0"));
                 }
+                treatment_match = f.id == "neb-r0176";
                 json!({"mode":"Formulation","query":args.query,"status":"Unique","count":1,"formulations":[f]})
             }
             Lookup::Ambiguous(fs) => {
@@ -174,6 +180,16 @@ fn lookup_for(c: &Catalog, args: LookupQuery) -> Result<Value, ErrorData> {
     out.as_object_mut()
         .unwrap()
         .extend(body.as_object().unwrap().clone());
+    // A ready native pin only advertises the actually returned supported
+    // enzyme/formulation. Ambiguous exact lookup never chooses a treatment.
+    let treatment_profiles = if treatment_match {
+        let profile = catalog_digest::ProfileRef::dpni_current().map_err(bad)?;
+        profile.validate_for(c).map_err(bad)?;
+        vec![profile]
+    } else {
+        Vec::new()
+    };
+    out["parental_template_treatment_profiles"] = json!(treatment_profiles);
     out["sources"] = json!(c.edition().sources);
     out["authority"] = json!(
         "Enzyme geometry and formulation documentary evidence are separate. Aliases, isoschizomers and neoschizomers do not transfer supplier conditions or guarantee cleavage."

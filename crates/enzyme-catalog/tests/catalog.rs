@@ -46,7 +46,7 @@ fn citation() -> Vec<Citation> {
 #[test]
 fn independently_written_geometry_expectations() {
     let c = Catalog::builtin().unwrap();
-    assert_eq!(c.edition().enzymes.len(), 40);
+    assert_eq!(c.edition().enzymes.len(), 41);
     for (name, motif, top, bottom) in [
         ("EcoRI", "GAATTC", 1, 5),
         ("BamHI", "GGATCC", 1, 5),
@@ -308,7 +308,7 @@ fn immutable_checksums_canonical_order_and_tampering() {
 }
 #[test]
 fn bounded_strict_json_and_future_schema() {
-    for version in [1, 2, 3, 5] {
+    for version in [1, 2, 3, 4, 6] {
         let mut e = proposal();
         e.schema_version = version;
         assert!(seal(e).is_err());

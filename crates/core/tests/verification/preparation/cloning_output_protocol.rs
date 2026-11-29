@@ -144,6 +144,8 @@ fn pcr() -> (DesignPlan, Molecule) {
             forward: Primer::new("=F", "AACCGGTT", "CG").unwrap(),
             reverse: Primer::new("R", "TTCCAAGG", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     (plan, target)

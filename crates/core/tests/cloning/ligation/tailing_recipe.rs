@@ -88,6 +88,8 @@ fn saved_tail(
                 forward: Primer::new("Historical F", f, "").unwrap(),
                 reverse: Primer::new("Historical R", r, "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Tail3Prime {
                 template: Source::Step(0),
@@ -542,12 +544,16 @@ fn keep_existing_replays_sticky_incomplete_origin_without_upgrading_material_ass
                 forward: Primer::new("LF", "AGTC", "").unwrap(),
                 reverse: Primer::new("LR", "TAGC", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Pcr {
                 template: Source::Input("right".into()),
                 forward: Primer::new("RF", "GCTA", "").unwrap(),
                 reverse: Primer::new("RR", "GGTT", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::HomologyAssembly {
                 fragments: vec![

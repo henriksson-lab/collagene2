@@ -87,12 +87,16 @@ fn fixture(incomplete: bool) -> Fixture {
                     forward: Primer::new("Historical LF", "AGTC", "").unwrap(),
                     reverse: Primer::new("Historical LR", "TAGC", "").unwrap(),
                     template_strand: collagene_core::chemistry::Strand::Top,
+
+                    parental_template_treatment: None,
                 },
                 Operation::Pcr {
                     template: Source::Input("right".into()),
                     forward: Primer::new("Historical RF", "GCTA", "").unwrap(),
                     reverse: Primer::new("Historical RR", "GACT", "").unwrap(),
                     template_strand: collagene_core::chemistry::Strand::Top,
+
+                    parental_template_treatment: None,
                 },
                 Operation::HomologyAssembly {
                     fragments: vec![
@@ -140,6 +144,8 @@ fn fixture(incomplete: bool) -> Fixture {
                 forward: Primer::new("Historical forward", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("Historical reverse", "TGACGATC", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             }],
         };
         (

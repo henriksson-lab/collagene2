@@ -376,7 +376,7 @@ fn directional_flap_withholds_product_but_preserves_full_new_typed_evidence() {
     let report = v::engine::verify(&plan, &target);
     assert_eq!(report.status, Status::Incomplete);
     assert!((report.reconstructed_count() == 0));
-    assert!(report.step_reports.iter().all(|s| s.topo.is_none()));
+    assert!(report.step_reports.iter().all(|s| s.topo().is_none()));
     let v::evidence::PhysicalProcessingEvidence::TopoActions(evidence) =
         &report.physical_processing_reports[0].evidence
     else {

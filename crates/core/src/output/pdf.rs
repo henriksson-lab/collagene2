@@ -1701,6 +1701,7 @@ fn export_protocol_pdf_checked_inner(
                 forward,
                 reverse,
                 template_strand,
+                ..
             } => format!(
                 "PCR of {} using the actual {:?} template frame. Primers 5′→3′:\n{}: {} (annealing {}; 5′ tail {})\n{}: {} (annealing {}; 5′ tail {}).\nThe molecular model does not specify reaction conditions, enzyme choice or quantities.",
                 source_name(template),
@@ -1844,13 +1845,23 @@ fn export_protocol_pdf_checked_inner(
                 .step_reports
                 .iter()
                 .find(|entry| entry.step_index == index)
-                .and_then(|entry| entry.reaction_conditions.as_ref())
+                .and_then(|entry| entry.reaction_conditions())
             {
                 for line in evidence.protocol_lines()? {
                     layout.paragraph(&line)?;
                 }
             } else {
                 layout.paragraph("Documentary reaction conditions unassessed: no explicit formulation/buffer/temperature/time choices were declared. Complete cleavage remains an explicit molecular assumption.")?;
+            }
+        }
+        if let Some(review) = report
+            .step_reports
+            .iter()
+            .find(|entry| entry.step_index == index)
+            .and_then(|entry| entry.parental_template_review())
+        {
+            for line in review.protocol_lines()? {
+                layout.paragraph(&line)?;
             }
         }
         if matches!(step, Operation::Digest { .. }) {
@@ -1867,7 +1878,7 @@ fn export_protocol_pdf_checked_inner(
             .step_reports
             .iter()
             .find(|entry| entry.step_index == index)
-            .and_then(|entry| entry.topo.as_ref())
+            .and_then(|entry| entry.topo())
         {
             layout.paragraph_size(&topo_evidence_text(topo)?, 9.0, INK)?;
         }
@@ -1995,7 +2006,7 @@ fn export_protocol_pdf_checked_inner(
             .step_reports
             .iter()
             .filter(|entry| entry.step_index == index)
-            .filter_map(|entry| entry.topo.as_ref())
+            .filter_map(|entry| entry.topo())
             .filter_map(|product| product.annotations.as_ref())
         {
             layout.paragraph_size("TOPO annotation correspondence follows actual top-reference source calls. It is not inherited chemical state or experimental validation.",9.0,INK)?;

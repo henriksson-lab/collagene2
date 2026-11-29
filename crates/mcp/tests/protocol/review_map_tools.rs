@@ -112,6 +112,8 @@ fn fixture() -> (Workspace, String, EventBinding, EventBinding, Molecule) {
             forward: Primer::new("F", "ACGA", "").unwrap(),
             reverse: Primer::new("R", "GTTA", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let saved = run_lineage::record_run(

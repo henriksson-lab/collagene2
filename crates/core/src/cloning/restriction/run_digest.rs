@@ -78,7 +78,7 @@ pub fn inspect(
     let origin_report = fresh.evidence.decode_report()?;
     let source_modifications = fresh.tracked.summary()?;
     let source_duplex = fresh.tracked.duplex.summary()?;
-    let enzymes = s.resolved_enzymes(c)?;
+    let enzymes = s.assumed_cleavage_enzymes(c)?;
     let mut fragment_modifications = vec![];
     let inner = restriction_inspection::inspect_with_digest(role, m, &enzymes, o, || {
         let fragments = modified_duplex::digest(&fresh.tracked, &enzymes)?;

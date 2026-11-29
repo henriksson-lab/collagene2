@@ -375,6 +375,8 @@ fn saved_source(run: bool) -> (Workspace, EventBinding, Origin) {
             forward: f,
             reverse: r,
             template_strand: Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let installed = cloning_outputs::finalize(

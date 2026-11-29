@@ -87,6 +87,8 @@ fn pcr(template: Source, forward: &str, reverse: &str) -> Operation {
         forward: Primer::new("F", forward, "").unwrap(),
         reverse: Primer::new("R", reverse, "").unwrap(),
         template_strand: collagene_core::chemistry::Strand::Top,
+
+        parental_template_treatment: None,
     }
 }
 fn fixture() -> (Molecule, Capsule, p::Request, Workspace) {

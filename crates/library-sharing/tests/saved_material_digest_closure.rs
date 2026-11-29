@@ -59,6 +59,8 @@ fn fixture() -> (Workspace, EventBinding, String, String, String) {
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let mut run = run_lineage::record_run(
@@ -455,6 +457,8 @@ fn later_pcr_run_closes_nested_saved_digest_recipe_and_replays_after_publication
                 forward,
                 reverse,
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
         ],
     };

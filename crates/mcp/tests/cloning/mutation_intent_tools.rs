@@ -196,7 +196,7 @@ async fn frozen_literal_intent_then_independent_inverse_pcr_and_wrong_target_che
         sequence(&c, &intent["target"], REPLACED.len()).await,
         REPLACED
     );
-    let options = json!({"edit_start":3,"edit_end":5,"inserted":"GGA","forward_length":8,"reverse_length":8,"reverse_tail_bases":0});
+    let options = json!({"edit_start":3,"edit_end":5,"inserted":"GGA","forward_length":8,"reverse_length":8,"reverse_tail_bases":0,"parental_template_treatment":null});
     let designed = call(
         &c,
         "design_inverse_pcr",
@@ -219,6 +219,194 @@ async fn frozen_literal_intent_then_independent_inverse_pcr_and_wrong_target_che
         full["inverse_pcr"]["plan"]["steps"][1]["TreatEnds"]["treatment"],
         "Phosphorylate"
     );
+    // A declared treatment is a separate assessment of the exact parent and
+    // synthesized amplicon, not a fourth kind of purified product.
+    // Exercise the same public discovery path available to an AI caller: no
+    // Rust-only factory or reconstructed catalogue/schema pin in the fixture.
+    let discovered = call(
+        &c,
+        "lookup_enzyme_catalog",
+        json!({
+            "query":"DpnI", "mode":"Enzyme", "catalog_pin":null
+        }),
+    )
+    .await;
+    let profiles = discovered["parental_template_treatment_profiles"]
+        .as_array()
+        .unwrap();
+    assert_eq!(profiles.len(), 1);
+    let profile = profiles[0].clone();
+    assert_eq!(
+        profile["selection"]["catalog_edition"],
+        discovered["catalog_edition"]
+    );
+    assert_eq!(
+        profile["selection"]["catalog_content_hash"],
+        discovered["catalog_content_hash"]
+    );
+    assert_eq!(profile["selection"]["enzymes"][0]["requirement"], "DamN6A");
+    assert_eq!(profile["formulation_id"], "neb-r0176");
+    let formulation = call(
+        &c,
+        "lookup_enzyme_catalog",
+        json!({
+            "query":"neb-r0176", "mode":"Formulation", "catalog_pin":null
+        }),
+    )
+    .await;
+    assert_eq!(
+        formulation["parental_template_treatment_profiles"],
+        discovered["parental_template_treatment_profiles"]
+    );
+    let other = call(
+        &c,
+        "lookup_enzyme_catalog",
+        json!({
+            "query":"EcoRI", "mode":"Enzyme", "catalog_pin":null
+        }),
+    )
+    .await;
+    assert!(
+        other["parental_template_treatment_profiles"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let mut treated_options = options.clone();
+    treated_options["parental_template_treatment"] = json!({
+        "treatment":{"profile":profile,"conditions":null},
+        "original_generation":{"host":null,"dam":"FullyModified",
+            "dcm":"Unmodified","cpg":"Unmodified"}
+    });
+    let treated = call(
+        &c,
+        "design_inverse_pcr",
+        json!({
+            "document":original,"target":intent["target"],"origin":null,
+            "origin_workspace":null,"options":treated_options
+        }),
+    )
+    .await;
+    assert_ne!(treated["plan_revision"], designed["plan_revision"]);
+    assert_eq!(
+        treated["parental_template_reviews"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let treated_full = artifact(&c, &treated["artifact_id"]).await;
+    let plain_native: collagene_core::cloning::pcr::mutagenesis::InversePcrDesign =
+        serde_json::from_value(full["inverse_pcr"].clone()).unwrap();
+    let treated_native: collagene_core::cloning::pcr::mutagenesis::InversePcrDesign =
+        serde_json::from_value(treated_full["inverse_pcr"].clone()).unwrap();
+    treated_native
+        .validate_binding(treated["context_revision"].as_str().unwrap())
+        .unwrap();
+    assert_eq!(treated_native.plan.steps.len(), 4);
+    assert!(matches!(
+        treated_native.plan.steps[0],
+        collagene_core::planning::plan::Operation::DeclareSourceModifications { .. }
+    ));
+    let parent_review = treated_native
+        .verification
+        .step_reports
+        .iter()
+        .find_map(|step| step.parental_template_review())
+        .unwrap();
+    assert_eq!(
+        parent_review.template_absence,
+        collagene_core::cloning::pcr::template_carryover::TemplateAbsence::NotEstablished
+    );
+    assert_eq!(parent_review.binding.pcr_step, 1);
+    assert_eq!(
+        parent_review.binding.plan_revision,
+        treated_native.plan.revision()
+    );
+    assert_eq!(
+        parent_review.binding.parent,
+        collagene_core::planning::plan::Source::Step(0)
+    );
+    let protocol = call(
+        &c,
+        "export_protocol",
+        json!({"plan_revision":treated["plan_revision"]}),
+    )
+    .await;
+    let mut html = String::new();
+    let mut offset = 0u64;
+    loop {
+        let chunk = call(
+            &c,
+            "read_artifact",
+            json!({"artifact_id":protocol["artifact_id"],
+            "start":offset,"max_bytes":16384}),
+        )
+        .await;
+        html.push_str(chunk["text"].as_str().unwrap());
+        assert!(html.len() <= 1024 * 1024);
+        if chunk["done"] == true {
+            break;
+        }
+        let next = chunk["next_start"].as_u64().unwrap();
+        assert!(next > offset);
+        offset = next;
+    }
+    assert!(html.contains("Template absence: NotEstablished"));
+    assert!(html.contains(&parent_review.binding.plan_revision));
+    let pdf = call(
+        &c,
+        "export_protocol_pdf",
+        json!({"plan_revision":treated["plan_revision"]}),
+    )
+    .await;
+    assert_eq!(pdf["mime_type"], "application/pdf");
+    assert_eq!(pdf["target_revision"], intent["target"]["revision"]);
+    let plain_product = plain_native.verification.final_product().unwrap();
+    let treated_product = treated_native.verification.final_product().unwrap();
+    assert_eq!(
+        (
+            &treated_product.sequence,
+            treated_product.topology,
+            &treated_product.features
+        ),
+        (
+            &plain_product.sequence,
+            plain_product.topology,
+            &plain_product.features
+        )
+    );
+    // Forward tail GGA precedes retained source [5..end)+[0..3).
+    // The closed product keeps that PCR origin; the independent target keeps
+    // the original document origin. Compare directed circular DNA explicitly.
+    const PHYSICAL_CIRCLE: &str = "GGAGATGCTACGTAGGACTTCAGACCTGTACGGATACCTTAGCGCAAGT";
+    assert_eq!(treated_product.sequence.as_str(), PHYSICAL_CIRCLE);
+    assert_eq!(PHYSICAL_CIRCLE.len(), REPLACED.len());
+    assert!(REPLACED.repeat(2).contains(PHYSICAL_CIRCLE));
+    assert_eq!(
+        treated_product.metadata.get("duplex_model"),
+        plain_product.metadata.get("duplex_model")
+    );
+    let mut missing_generation = treated_options.clone();
+    missing_generation["parental_template_treatment"]["original_generation"] = Value::Null;
+    reject(
+        &c,
+        "design_inverse_pcr",
+        json!({"document":original,"target":intent["target"],
+        "origin":null,"origin_workspace":null,"options":missing_generation}),
+    )
+    .await;
+    let mut stale_profile = treated_options.clone();
+    stale_profile["parental_template_treatment"]["treatment"]["profile"]["selection"]["catalog_content_hash"] =
+        json!("0".repeat(64));
+    reject(
+        &c,
+        "design_inverse_pcr",
+        json!({"document":original,"target":intent["target"],
+        "origin":null,"origin_workspace":null,"options":stale_profile}),
+    )
+    .await;
+    assert_eq!(sequence(&c, &original, SOURCE.len()).await, SOURCE);
     let changed=call(&c,"build_mutation_intent",json!({"document":original,"request":{"name":"Different edit","edit_start":3,"edit_end":5,"inserted":"TTA"}})).await;
     assert_ne!(changed["context_revision"], intent["context_revision"]);
     let wrong = call(

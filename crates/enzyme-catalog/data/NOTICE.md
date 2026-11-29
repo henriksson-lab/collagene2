@@ -39,3 +39,13 @@ pages timed out; no exact raw snapshot hash is claimed. Time-Saver labels and
 historical BamHI star-assay endpoints do not establish a general star-safe rule.
 MIT does not sublicense the underlying supplier publications. Existing Terms of
 Use qualifications above remain applicable; no new redistribution grant is claimed.
+
+The 2026-11-29.1 schema5 batch adds exact DpnI/GATC blunt geometry with a positive
+Dam-N6A requirement and the separately scoped NEB R0176 formulation. Current
+R0176 product/FAQ sources were reviewed2026-11-29; exact URLs and qualified
+snapshot absence are retained. Hemimethylation is slower-cleavage evidence, not
+a guaranteed refractory substrate or a kinetic completion model. NEB's CpG
+qualification is not silently reconciled with another supplier's statement.
+Only minimal independently authored facts and references are encoded; no supplier
+manual, webpage, figure, table layout, program code or bulk dataset is included.
+No template-removal probability or measured source occupancy is asserted.

@@ -66,9 +66,9 @@ def assert_geometry(artifact, sequence, circular, selected):
         observed = [(s['recognition_start'], s['top_cut'], s['bottom_cut']) for s in report['sites'] if s['enzyme'] == enzyme]
         assert observed == literal_sites(sequence, circular, enzyme), (enzyme, observed)
     selection = artifact['catalog_pin']
-    assert selection['schema_version'] == 1
+    assert selection['schema_version'] == 2
     assert re.fullmatch('[0-9a-f]{64}', selection['catalog_content_hash'])
-    assert artifact['catalog_engine_version'] == 'catalog-digest-1'
+    assert artifact['catalog_engine_version'] == 'catalog-digest-2'
     assert re.fullmatch('[0-9a-f]{64}', artifact['catalog_batch_revision'])
     assert [e['enzyme'] for e in selection['enzymes']] == report['enzymes']
     assert {e['enzyme']['name'] for e in selection['enzymes']} == set(selected)

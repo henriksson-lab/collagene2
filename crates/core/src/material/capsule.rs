@@ -186,6 +186,7 @@ struct Budget {
 }
 impl Budget {
     fn plan_resources(&mut self, plan: &DesignPlan) -> Result<(), Error> {
+        plan.parental_template_preflight()?;
         if let Some(declaration) = &plan.standard {
             declaration.validate()?;
         }
@@ -205,6 +206,13 @@ impl Budget {
         Ok(())
     }
     fn operation_resources(&self, operation: &Operation) -> Result<(), Error> {
+        if let Operation::Pcr {
+            parental_template_treatment: Some(treatment),
+            ..
+        } = operation
+        {
+            treatment.validate()?;
+        }
         if crate::planning::editing::reference_count(operation)
             > crate::planning::editing::MAX_SOURCES_PER_STEP
         {
@@ -818,6 +826,7 @@ pub(crate) fn operation_resource_preflight(operation: &Operation) -> Result<(), 
     crate::encoding::bounded_json::preflight(operation, MAX_AGGREGATE_ORIGIN_BYTES)
 }
 pub fn plan_preflight(plan: &DesignPlan) -> Result<(), Error> {
+    plan.parental_template_preflight()?;
     if let Some(declaration) = &plan.standard {
         declaration.validate()?;
     }
@@ -1550,7 +1559,7 @@ impl ReplayEvidence {
             product.validate()?;
         }
         let candidate = transfer::decode_candidate_shallow(&self.origin.candidate)?;
-        report.validate_standard_for_plan(&candidate.plan)?;
+        report.validate_for_plan(&candidate.plan)?;
         if report.plan_revision != candidate.plan_revision
             || report.target_revision != self.origin.target_event.revision
             || report.status == Status::Invalid
@@ -1688,7 +1697,7 @@ fn replay_native(
         }
     };
     report.validate_documentary()?;
-    report.validate_standard_for_plan(&candidate.plan)?;
+    report.validate_for_plan(&candidate.plan)?;
     if report.status == Status::Invalid
         || report.steps.len() != origin.products.len()
         || !report
@@ -1790,6 +1799,8 @@ mod scoped_replay_tests {
                 forward: Primer::new("forward", "ACGACCCC", "").unwrap(),
                 reverse: Primer::new("reverse", "GTTACCCC", "").unwrap(),
                 template_strand: Strand::Top,
+
+                parental_template_treatment: None,
             }],
         };
         let workspace =

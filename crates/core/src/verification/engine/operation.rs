@@ -8,6 +8,7 @@ pub(super) struct MaterialBudget {
     pub product_bases: usize,
     pub product_bytes: usize,
     pub step_evidence_bytes: usize,
+    pub parental_review_bytes: usize,
 }
 impl MaterialBudget {
     pub fn new() -> Self {
@@ -15,6 +16,7 @@ impl MaterialBudget {
             product_bases: 0,
             product_bytes: 0,
             step_evidence_bytes: 0,
+            parental_review_bytes: 0,
         }
     }
 }
@@ -1094,8 +1096,7 @@ impl StepAttempt {
                     let preview = fresh.reference.clone();
                     step_reports.push(StepReport {
                         step_index: index,
-                        reaction_conditions: None,
-                        topo: Some(fresh),
+                        evidence: crate::verification::evidence::StepEvidence::Topo(fresh),
                     });
                     findings.push(format!("Step {} retains its complete freshly reconstructed TOPO preparation, transfer graph, all physical components and paired-contour proof. A selected reference view does not seal nicks, remove flaps or establish experimental success.",index+1));
                     rule.set(RuleId::TopoTargetPolicy);
@@ -1174,6 +1175,7 @@ impl StepAttempt {
                     forward,
                     reverse,
                     template_strand,
+                    parental_template_treatment,
                 } => {
                     rule.set(RuleId::PcrBinding);
                     let substrate = resolve(template)?;
@@ -1239,7 +1241,26 @@ impl StepAttempt {
                         &[],
                         IntroductionKind::PrimerTail,
                     );
-                    next_physical = Some(TrackedDuplex::exact_pcr(&duplex.top)?);
+                    let actual_product = TrackedDuplex::exact_pcr(&duplex.top)?;
+                    if let Some(treatment) = parental_template_treatment {
+                        let parent = match template {
+                            Source::Step(producer) => {
+                                physical.get(*producer).and_then(Option::as_ref)
+                            }
+                            Source::Input(_) => None,
+                        };
+                        step_reports.push(super::parental_template::review(
+                            plan_hash,
+                            index,
+                            template,
+                            treatment,
+                            parent,
+                            &actual_product,
+                            budget,
+                            scientific,
+                        )?);
+                    }
+                    next_physical = Some(actual_product);
                     product
                 }
                 Operation::PcrWithMismatches {
@@ -1679,8 +1700,10 @@ impl StepAttempt {
                         }
                         step_reports.push(StepReport {
                             step_index: index,
-                            topo: None,
-                            reaction_conditions: Some(evidence),
+                            evidence:
+                                crate::verification::evidence::StepEvidence::ReactionConditions(
+                                    evidence,
+                                ),
                         });
                     }
                     rule.set(RuleId::RestrictionCleavage);
@@ -1788,14 +1811,10 @@ impl StepAttempt {
                                 }
                                 step_reports.push(StepReport {
                                     step_index: index,
-                                    topo: None,
-                                    reaction_conditions: Some(evidence),
+                                    evidence: crate::verification::evidence::StepEvidence::ReactionConditions(evidence),
                                 });
                             }
-                            let resolved =
-                                selection.resolved_enzymes(&catalog).map_err(|error| {
-                                    Error::Format(format!("Catalog digest pin rejected: {error}"))
-                                })?;
+                            let resolved = selection.assumed_cleavage_enzymes(&catalog)?;
                             findings.push(format!("Step {} uses explicit embedded catalog edition {} / content {} and exact ordered enzyme IDs {}. Selected identity/geometry is validated against the catalog; documentary supplier conditions do not establish complete cleavage.",index+1,selection.catalog_edition,selection.catalog_content_hash,selection.enzymes.iter().map(|e|e.id.as_str()).collect::<Vec<_>>().join(", ")));
                             resolved
                         }

@@ -782,6 +782,8 @@ mod tests {
                 template: Source::Input("template".into()),
                 forward: Primer::new("F", "AGTCC", "").unwrap(),
                 reverse: Primer::new("R", "TACGT", "").unwrap(),
+
+                parental_template_treatment: None,
             }],
         };
         let candidate = Candidate::new(plan.clone());

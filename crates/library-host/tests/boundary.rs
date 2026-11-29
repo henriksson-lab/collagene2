@@ -547,6 +547,8 @@ fn real_saved_run_archive_retains_ancestry_while_native_snapshot_never_restores_
             template: Source::Input("stock".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
+
+            parental_template_treatment: None,
         }],
     };
     let saved = collagene_core::material::outputs::finalize(

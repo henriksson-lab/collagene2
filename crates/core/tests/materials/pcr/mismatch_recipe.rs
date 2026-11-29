@@ -230,6 +230,8 @@ fn mismatch_preparation_reuses_a_fresh_saved_origin_and_preserves_the_replay_dep
             forward: Primer::new("OriginF", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("OriginR", "TACAGGTC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let w = Workspace::from_documents("Original inputs", vec![source, origin_target], 1).unwrap();

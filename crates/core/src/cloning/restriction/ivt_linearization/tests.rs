@@ -452,6 +452,8 @@ fn saved_material_replays_the_existing_origin_instead_of_redeclaring_its_generat
             forward: Primer::new("literal first8", "TAATACGA", "").unwrap(),
             reverse: Primer::new("literal reverse last8", "AACCCGGG", "").unwrap(),
             template_strand: crate::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let workspace =

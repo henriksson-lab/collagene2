@@ -84,6 +84,8 @@ mod tests {
                 template: Source::Input("original".into()),
                 forward: Primer::new("F", "ACGACCCC", "").unwrap(),
                 reverse: Primer::new("R", "GTTACCCC", "").unwrap(),
+
+                parental_template_treatment: None,
             }],
         };
         (plan, target)
@@ -241,6 +243,8 @@ mod tests {
             template: Source::Step(0),
             forward,
             reverse,
+
+            parental_template_treatment: None,
         });
         let cap = capability(&next, &target);
         assert_eq!((cap.distinct_oligos, cap.uses), (2, 2));

@@ -11,3 +11,5 @@ mod domestication_rounds;
 mod domestication_saved_material;
 mod fusion_protocol;
 mod review_map_protocol;
+
+mod parental_template;

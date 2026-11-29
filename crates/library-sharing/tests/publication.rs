@@ -31,6 +31,8 @@ fn pcr(template: Source) -> Operation {
         forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
         reverse: Primer::new("R", "TGACGATC", "").unwrap(),
         template_strand: collagene_core::chemistry::Strand::Top,
+
+        parental_template_treatment: None,
     }
 }
 fn add(w: &mut Workspace, id: &str, m: Molecule) {

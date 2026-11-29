@@ -5,9 +5,9 @@ This crate has no dependency on Collagene's core, browser, native process APIs,
 or matching algorithms. It performs no network requests, digestion simulation,
 site matching, methylation propagation, or reaction validation.
 
-The independently curated `2026-11-28.3` edition contains **40 enzyme identities**
-(including the original twelve starter geometries) and **16 explicitly scoped
-NEB formulations**, with 128 documentary condition observations and eight
+The independently curated `2026-11-29.1` edition contains **41 enzyme identities**
+(including the original twelve starter geometries) and **17 explicitly scoped
+NEB formulations**, with 136 documentary condition observations and eight
 product-scoped documentary source-host presets. Additional
 geometries do not imply that vendor conditions have been curated for them.
 Product formulations are separate records referencing an enzyme identity;
@@ -140,15 +140,15 @@ Primary documentation reviewed 2026-11-24:
 Code and independent fact selection are MIT. Vendor names and trademarks identify
 products and imply no endorsement. No cloning-app code or REBASE bulk database
 was reused. Future additions require source review and a new pinned edition.
-The initial geometry schema intentionally excludes nickases, multiple paired
-cut sites, and methylation-dependent recognition such as DpnI rather than
-misrepresenting them as ordinary single-pair-cut IUPAC enzymes.
+The current schema excludes nickases and multiple paired cut sites. DpnI has an
+explicit positive Dam-N6A requirement; ordinary assumed-cleavage routes must
+refuse it instead of reducing it to unmodified GATC geometry.
 
 ## Import, limits, and development
 
 `Catalog::from_json` refuses input beyond 2 MiB before deserialization. Serde's
 recursion limit and unknown-field rejection remain enabled. Schema version must
-be 4. Caps are 128 sources, 1,000 enzyme identities, 2,000 formulations, 16 aliases
+be 5. Caps are 128 sources, 1,000 enzyme identities, 2,000 formulations, 16 aliases
 per record, 64 observations per formulation, 16 citations per assertion, and
 bounded strings/recognition lengths. Cuts must be within -1,024..=1,024. Invalid
 IUPAC, duplicate identities, unresolved references, mismatched condition/value
@@ -169,11 +169,11 @@ registry or filesystem requirement. Only the optional authoring example uses
 filesystem I/O, reading at most the byte limit plus one byte before rejecting an oversized proposal.
 
 The crate is a member of the Collagene workspace. Catalog-backed application
-selection exposes all 40 geometries with separate formulation evidence. The core
+selection exposes all 41 geometries with separate formulation evidence. The core
 reaction-condition owner compares exact selected formulations and assay contexts;
 it does not turn documentary activity into complete-digest success. Current schema
-4 uses externally tagged JSON enums and the same Rust variants in Postcard. The
-superseded schemas 1, 2 and 3 are rejected. Optional `json-schema` exposes current typed DTOs.
+5 uses externally tagged JSON enums and the same Rust variants in Postcard. The
+superseded schemas 1, 2, 3 and 4 are rejected. Optional `json-schema` exposes current typed DTOs.
 Verification:
 
 ```sh
@@ -198,7 +198,7 @@ current-lot safe-dose thresholds. See [data notices](data/NOTICE.md) and
 
 ## Formulation setup documentation
 
-The current schema4 requires nullable `Formulation.setup`; missing fields are
+The current schema5 requires nullable `Formulation.setup`; missing fields are
 refused. Eight newly admitted practical products (HindIII/HF, XbaI, XhoI,
 NotI-HF, BbsI-HF, Esp3I and SapI) retain product-specific storage glycerol and
 unit-assay quantities, with their exact substrate, buffer, temperature and time.
@@ -217,3 +217,19 @@ storage scope separately from BsmBI-v2 and from rCutSmart's recombinant albumin.
 
 These source changes and dedicated source fixtures require the parent integration
 batch's native/WASM checks; this section does not claim their execution.
+
+## Positive modification-dependent cleavage
+
+Schema5 requires `Enzyme.requirement: CleavageRequirement` on every record.
+`None` preserves the current ordinary geometry model without claiming universal
+modification insensitivity; existing positional and inhibition rules still apply.
+`DamN6A` is admitted only for exact DpnI/GATC blunt2/2, and DpnI cannot be sealed
+with `None`. Source assertion hashes retain this positive requirement. DpnI's
+NEB R0176 formulation preserves its own lot/source scope and methylated-pBR322
+unit assay; another supplier's CpG category is not substituted. Hemi and competing
+modification chemistry require explicit native assessment; relative activity and
+Time-Saver labels do not establish completion or template absence.
+
+The core current selection retains the same requirement and distinguishes exact
+recognition-only geometry from assumed-cleavage admission. Catalogue code itself
+never digests DNA, measures modifications or establishes scientific authority.

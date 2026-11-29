@@ -528,6 +528,8 @@ fn same_executor_pcr_trace_preserves_report_and_literal_primer_tail_origins() {
             forward: Primer::new("forward", "AGTCCGAT", "GG").unwrap(),
             reverse: Primer::new("reverse", "TACAGGTC", "GG").unwrap(),
             template_strand: Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let ordinary = crate::verification::engine::verify(&plan, &target);

@@ -247,6 +247,8 @@ fn physical_pcr_and_ligation_steps_print_oligos_tails_chemistry_nicks_and_source
             forward: Primer::new("F", "ACGA", "TT").unwrap(),
             reverse: Primer::new("R", "GTTA", "CC").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let output = pdf::export_protocol_pdf(&plan, &target).unwrap();

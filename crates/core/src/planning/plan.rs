@@ -45,6 +45,11 @@ pub enum Operation {
         forward: Primer,
         reverse: Primer,
         template_strand: chemistry::Strand,
+        /// Advisory treatment of this exact template and freshly synthesized
+        /// product; it neither removes material nor changes the PCR product.
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
+        parental_template_treatment: Option<crate::cloning::pcr::template_carryover::Treatment>,
     },
     /// An explicit ordered candidate, not an exhaustive assembly search.
     Overlap {
@@ -361,6 +366,25 @@ impl Operation {
 }
 
 impl DesignPlan {
+    /// Bound optional PCR advice independently of physical material budgets.
+    pub(crate) fn parental_template_preflight(&self) -> Result<(), collagene_model::Error> {
+        let mut treatments = Vec::new();
+        for operation in &self.steps {
+            if let Operation::Pcr {
+                parental_template_treatment: Some(treatment),
+                ..
+            } = operation
+            {
+                if treatments.len() >= 32 {
+                    return Err(collagene_model::Error::TooLarge);
+                }
+                treatment.validate()?;
+                treatments.push(treatment);
+            }
+        }
+        crate::encoding::bounded_json::preflight(&treatments, 128 * 1024)
+    }
+
     pub fn revision(&self) -> String {
         blake3::hash(&serde_json::to_vec(self).expect("serializable plan"))
             .to_hex()

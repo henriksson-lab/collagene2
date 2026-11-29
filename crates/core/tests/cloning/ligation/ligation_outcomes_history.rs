@@ -41,6 +41,8 @@ fn fixture(target: &str) -> (Vec<Molecule>, DesignPlan) {
             forward: Primer::new("Vector F", "AGT", "").unwrap(),
             reverse: Primer::new("Vector R", "CGG", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         },
         Operation::TreatEnds {
             template: collagene_core::planning::plan::Source::Step(0),
@@ -51,6 +53,8 @@ fn fixture(target: &str) -> (Vec<Molecule>, DesignPlan) {
             forward: Primer::new("Insert F", "GAC", "").unwrap(),
             reverse: Primer::new("Insert R", "TCA", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         },
         Operation::TreatEnds {
             template: collagene_core::planning::plan::Source::Step(2),

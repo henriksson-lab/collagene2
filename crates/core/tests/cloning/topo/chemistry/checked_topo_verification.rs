@@ -139,8 +139,7 @@ fn explicit_nick_policy_accepts_graph_without_creating_repaired_duplex_authority
     );
     assert!(
         accepted.step_reports[0]
-            .topo
-            .as_ref()
+            .topo()
             .unwrap()
             .projection
             .physical
@@ -148,8 +147,7 @@ fn explicit_nick_policy_accepts_graph_without_creating_repaired_duplex_authority
     );
     assert!(
         accepted.step_reports[0]
-            .topo
-            .as_ref()
+            .topo()
             .unwrap()
             .annotations
             .is_some()
@@ -173,8 +171,7 @@ fn explicit_nick_policy_accepts_graph_without_creating_repaired_duplex_authority
     assert_eq!(rejected.step_reports.len(), 1);
     assert!(
         rejected.step_reports[0]
-            .topo
-            .as_ref()
+            .topo()
             .unwrap()
             .annotations
             .is_some()

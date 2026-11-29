@@ -126,6 +126,8 @@ async fn selected_saved_pcr_closure_replays_fromrun_without_private_documents_or
             template: Source::Input("stock".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
+
+            parental_template_treatment: None,
         }],
     };
     let saved = run_lineage::record_run(

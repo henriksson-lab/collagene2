@@ -77,14 +77,16 @@ pub(super) fn admit(plan: &DesignPlan, target: &Molecule) -> Result<(), Error> {
 /// Refusal is explicit; no overlong message is silently clipped into a verdict.
 struct FindingBudget {
     bytes: usize,
+    maximum_bytes: usize,
     reserved_count: usize,
     reserved_bytes: usize,
     exhausted: bool,
 }
 impl FindingBudget {
-    fn new(steps: usize) -> Self {
+    fn new(steps: usize, maximum_bytes: usize) -> Self {
         Self {
             bytes: 2,
+            maximum_bytes,
             reserved_count: steps + 4,
             reserved_bytes: (steps + 4) * 1024,
             exhausted: false,
@@ -102,9 +104,9 @@ impl FindingBudget {
             MAX_FINDINGS - self.reserved_count
         };
         let bytes_limit = if mandatory {
-            MAX_FINDING_BYTES
+            self.maximum_bytes
         } else {
-            MAX_FINDING_BYTES - self.reserved_bytes
+            self.maximum_bytes - self.reserved_bytes
         };
         let size = finding
             .validate()
@@ -139,6 +141,7 @@ pub(super) struct Execution<'a, 'scope> {
 }
 impl<'a, 'scope> Execution<'a, 'scope> {
     pub fn new(
+        plan: &DesignPlan,
         report: VerificationReport,
         final_golden_gate: &'a mut Option<crate::cloning::golden_gate::GoldenGateReport>,
         scientific: &'a mut ReplayBudget<'scope>,
@@ -146,6 +149,23 @@ impl<'a, 'scope> Execution<'a, 'scope> {
         ancestry_error: Option<Error>,
     ) -> Self {
         let count = report.planned_steps;
+        // Physical evidence has 60 MiB. Share the remaining 4 MiB between
+        // named diagnostics and optional parental advice, rather than admitting
+        // 66 MiB of independent payloads into a 64 MiB report.
+        let advice_reserve = if plan.steps.iter().any(|operation| {
+            matches!(
+                operation,
+                Operation::Pcr {
+                    parental_template_treatment: Some(_),
+                    ..
+                }
+            )
+        }) {
+            super::parental_template::MAX_ADVICE_BYTES
+        } else {
+            0
+        };
+        let finding_bytes = MAX_FINDING_BYTES - advice_reserve;
         let retained_bytes = evidence_bytes(&report, 60 * 1024 * 1024).unwrap_or(60 * 1024 * 1024);
         Self {
             report,
@@ -155,7 +175,7 @@ impl<'a, 'scope> Execution<'a, 'scope> {
             reference_only: vec![false; count],
             final_golden_gate,
             scientific,
-            finding_budget: FindingBudget::new(count),
+            finding_budget: FindingBudget::new(count, finding_bytes),
             material_budget: MaterialBudget::new(),
             limited: false,
             retained_bytes,
@@ -515,9 +535,15 @@ impl<'a, 'scope> Execution<'a, 'scope> {
         }
         // Useful failed/withheld native evidence remains explicitly step-scoped;
         // only successful material is committed to private slots below.
+        // Parental advice has its own bounded 2 MiB reserve. Optional evidence
+        // must not displace an otherwise admissible physical product.
+        let material_reports = step_reports
+            .iter()
+            .filter(|report| report.parental_template_review().is_none())
+            .collect::<Vec<_>>();
         let staged_bytes = evidence_bytes(
             &(
-                &step_reports,
+                &material_reports,
                 &physical_processing_reports,
                 &reference_step_reports,
             ),
@@ -725,5 +751,56 @@ fn error_verdict(error: &Error) -> CheckVerdict {
     match error {
         Error::Unsupported(_) | Error::TooLarge => CheckVerdict::Indeterminate,
         _ => CheckVerdict::Fail,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finding_capacity_reserves_mandatory_messages_inside_the_selected_envelope() {
+        let target = Molecule::dna("literal", "ACGT", Topology::Linear).unwrap();
+        let plan = DesignPlan {
+            standard: None,
+            name: "budget only".into(),
+            target_revision: target.revision(),
+            inputs: vec![],
+            steps: vec![],
+        };
+        let empty = crate::verification::engine::verify(&plan, &target);
+        let mut counts = Vec::new();
+        for maximum in [
+            MAX_FINDING_BYTES - super::super::parental_template::MAX_ADVICE_BYTES,
+            MAX_FINDING_BYTES,
+        ] {
+            let mut report = empty.clone();
+            report.findings.clear();
+            let mut budget = FindingBudget::new(1000, maximum);
+            let mut accepted = 0;
+            while budget.append(
+                &mut report,
+                CheckFinding::new(
+                    RuleId::ProductIntegrity,
+                    CheckVerdict::Informational,
+                    CheckScope::Plan,
+                    "x".repeat(2048),
+                ),
+                false,
+            ) {
+                accepted += 1;
+            }
+            assert!(accepted > 0);
+            assert!(budget.append(&mut report, CheckFinding::new(
+                RuleId::EvidenceBudget, CheckVerdict::Indeterminate, CheckScope::Plan,
+                "Explicit resource refusal remains representable after optional details fill their allowance.",
+            ), true));
+            assert!(serde_json::to_vec(&report.findings).unwrap().len() <= maximum);
+            counts.push(accepted);
+        }
+        assert!(
+            counts[0] < counts[1],
+            "Advice reserves bytes inside the existing report envelope"
+        );
     }
 }

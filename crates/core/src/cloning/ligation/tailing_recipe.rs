@@ -409,8 +409,7 @@ impl Preview {
     }
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
         self.verification.validate_documentary()?;
-        self.verification
-            .validate_standard_for_plan(&self.compiled.plan)?;
+        self.verification.validate_for_plan(&self.compiled.plan)?;
         if let Some(declaration) = &self.compiled.plan.standard {
             declaration.validate_prepared_rows(self.compiled.rows.iter().map(|row| {
                 (

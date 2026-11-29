@@ -355,6 +355,8 @@ async fn linearization_sdk_replays_saved_pcr_and_refuses_original_relabeling_or_
             forward: Primer::new("literal first8", "TAATACGA", "").unwrap(),
             reverse: Primer::new("literal reverse last8", "AACCCGGG", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let workspace =

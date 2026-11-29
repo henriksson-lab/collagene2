@@ -236,6 +236,8 @@ fn exact_saved_origin_precedes_all_seven_preparation_steps_without_retargeting()
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let w = Workspace::from_documents("Origin", vec![stock, target], 1).unwrap();

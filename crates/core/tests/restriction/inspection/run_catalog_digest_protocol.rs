@@ -49,6 +49,8 @@ fn original() -> Commit {
             forward: Primer::new("F", "ACGAGAAT", "").unwrap(),
             reverse: Primer::new("R", "GTTACGGA", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let w = Workspace::from_documents("Recorded PCR", vec![source, target], 1).unwrap();

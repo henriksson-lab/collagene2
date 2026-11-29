@@ -15,7 +15,7 @@
     "Only the exact selected source axis is inspected, including any genuinely retained primer-added DNA. No material origin, covalent state, conditions, success probability or experimental outcome is established."
   ],
   "curation_license": "MIT (independent factual encoding and derived graph; citations do not relicense source assets)",
-  "expected_catalog_edition": "2026-11-28.3",
+  "expected_catalog_edition": "2026-11-29.1",
   "sources": [
     {
       "id": "patron-2015-figures-2-3",

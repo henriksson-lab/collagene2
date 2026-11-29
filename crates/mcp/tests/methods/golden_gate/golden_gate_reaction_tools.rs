@@ -227,6 +227,8 @@ async fn saved_circular_whole_source_requires_exact_retained_workspace_and_canno
                 forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("R", "TGACGATC", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::TreatEnds {
                 template: Source::Step(0),

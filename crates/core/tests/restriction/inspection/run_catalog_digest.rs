@@ -132,6 +132,8 @@ fn pcr() -> (Molecule, Capsule) {
             forward: Primer::new("F", "AAA", "CCGAATTC").unwrap(),
             reverse: Primer::new("R", "GGG", "GGCTCGAG").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     )
 }
@@ -307,6 +309,8 @@ fn actual_retained_nicks_withhold_products_but_keep_recognition_scan() {
                 forward: Primer::new("LF", "AAA", "").unwrap(),
                 reverse: Primer::new("LR", "GGG", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             // Each junction needs at least one real seal. Only the left PCR
             // fragment is phosphorylated, leaving one genuine nick per junction.
@@ -319,6 +323,8 @@ fn actual_retained_nicks_withhold_products_but_keep_recognition_scan() {
                 forward: Primer::new("RF", "GGG", "").unwrap(),
                 reverse: Primer::new("RR", "AAA", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Ligate {
                 fragments: vec![

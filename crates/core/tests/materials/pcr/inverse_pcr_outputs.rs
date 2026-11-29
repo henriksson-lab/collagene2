@@ -40,6 +40,7 @@ fn fixture() -> (Workspace, DesignPlan, EventBinding, InputEventBinding) {
         &target,
         None,
         &InversePcrOptions {
+            parental_template_treatment: None,
             edit_start: 3,
             edit_end: 5,
             inserted: "GGA".into(),

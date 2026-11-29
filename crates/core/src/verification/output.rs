@@ -223,7 +223,9 @@ impl<'a> CheckedProtocol<'a> {
             Operation::GoldenGate{templates,options,candidate_index}=>body.push_str(&format!("<li>Golden Gate with {:?}, inputs {}. Explicit zero-based candidate {} under policy <code>{}</code>. Cleavage, orientation, cohesive ends and recognition-site removal are checked. Finite one-copy fragment search does not establish exhaustive mixture uniqueness; conditions and quantities are not specified by the molecular model.</li>",options.enzyme,templates.iter().map(source).collect::<Vec<_>>().join(", "),candidate_index,e(&serde_json::to_string(options).unwrap_or_default()))),
             Operation::SelectedGoldenGate{templates,options,candidate_index,directed_sequence_key,physical_sequence_key}=>body.push_str(&format!("<li>Key-bound Golden Gate with {:?}, inputs {}. Explicit zero-based candidate {} under policy <code>{}</code>. Cleavage, orientation, cohesive ends and recognition-site removal are checked. Finite one-copy fragment search does not establish exhaustive mixture uniqueness; conditions and quantities are not specified by the molecular model. Fresh enumeration must match directed key <code>{}</code> and physical key <code>{}</code>.</li>",options.enzyme,templates.iter().map(source).collect::<Vec<_>>().join(", "),candidate_index,e(&serde_json::to_string(options).unwrap_or_default()),e(directed_sequence_key),e(physical_sequence_key))),
             Operation::MultiSiteRecombineReference{sources,request,selection}=>body.push_str(&format!("<li>Declared multi-site {:?} reference exchange using sources {}. Profile <code>{}</code>; specificity order {:?}; select candidate {}, component {} from bound batch <code>{}</code>. Retain all reciprocal components. This is a reference design, not established chemical material, experimental selection or kit success.</li>",request.reaction.reaction,e(&sources.iter().map(|s|format!("{}: {}",s.role,source(&s.source))).collect::<Vec<_>>().join(", ")),e(&request.reaction.profile.id),request.reaction.specificities,selection.candidate_id,selection.component_id,e(&selection.batch_revision))),
-            Operation::Pcr { template, forward, reverse, template_strand } => body.push_str(&format!("<li>PCR of {} in {:?} strand coordinates with {}: <code>{}</code> and {}: <code>{}</code>. Primers shown 5′→3′. The molecular model does not specify reaction conditions or quantities.</li>",source(template),template_strand,e(&forward.name),e(&forward.ordered_sequence()),e(&reverse.name),e(&reverse.ordered_sequence()))),
+            Operation::Pcr { template, forward, reverse, template_strand ,
+..
+} => body.push_str(&format!("<li>PCR of {} in {:?} strand coordinates with {}: <code>{}</code> and {}: <code>{}</code>. Primers shown 5′→3′. The molecular model does not specify reaction conditions or quantities.</li>",source(template),template_strand,e(&forward.name),e(&forward.ordered_sequence()),e(&reverse.name),e(&reverse.ordered_sequence()))),
             Operation::DeclareSourceTermini{template,left,right}=>body.push_str(&format!("<li>Declare original intact linear duplex source termini for {}: left <code>{}</code>, right <code>{}</code>. Explicit operator hypothesis only; not measured chemistry, synthesis, repair, recovered imported physical state or experimental success. Original sequence/features/citations are retained; methylation remains unknown.</li>",source(template),e(&serde_json::to_string(left).unwrap_or_default()),e(&serde_json::to_string(right).unwrap_or_default()))),
             Operation::DeclareSourceModifications{template,assumptions}=>body.push_str(&format!("<li>Declare closed Dam/Dcm/CpG source generation for {} under explicit assumptions <code>{}</code>. Bind the original input revision; these are not measured modifications. Descendant strand states are propagated without resynthesizing methylation.</li>",source(template),e(&serde_json::to_string(assumptions).unwrap_or_default()))),
             Operation::CheckedDigest{template,selection,options,fragment_index,..}=>body.push_str(&format!("<li>Checked positional-modification digest of {} with {}. Profile <code>{}</code>; zero-based fragment {}. Analysis limits: {} comparisons, {} sites, {} fragments, {} report bytes. Blocked sites remain intact; unknown/impaired or incomplete evidence withholds fully determined products. Reaction conditions and experimental success remain unspecified.</li>",source(template),e(&selection.enzymes.iter().map(|e|e.enzyme.name.clone()).collect::<Vec<_>>().join(", ")),e(&modified_duplex::profile_revision()),fragment_index,options.max_comparisons,options.max_sites,options.max_fragments,options.max_report_bytes)),
@@ -245,7 +247,7 @@ impl<'a> CheckedProtocol<'a> {
                     .step_reports
                     .iter()
                     .find(|entry| entry.step_index == step_index)
-                    .and_then(|entry| entry.reaction_conditions.as_ref())
+                    .and_then(|entry| entry.reaction_conditions())
                 {
                     match evidence.protocol_lines() {
                         Ok(lines) => { body.push_str("<li><ul>"); for line in lines { body.push_str(&format!("<li>{}</li>", e(&line))); } body.push_str("</ul></li>"); }
@@ -316,10 +318,27 @@ impl<'a> CheckedProtocol<'a> {
             body.push_str("</ul></li>");
         }
         body.push_str("</ul>");
-        if report.step_reports.iter().any(|step| step.topo.is_some()) {
+        for entry in &report.step_reports {
+            if let Some(review) = entry.parental_template_review() {
+                body.push_str("<h2>Parental-template treatment</h2><ul>");
+                match review.protocol_lines() {
+                    Ok(lines) => {
+                        for line in lines {
+                            body.push_str(&format!("<li>{}</li>", e(&line)));
+                        }
+                    }
+                    Err(error) => body.push_str(&format!(
+                        "<li>Evidence unavailable: {}</li>",
+                        e(&error.to_string())
+                    )),
+                }
+                body.push_str("</ul>");
+            }
+        }
+        if report.step_reports.iter().any(|step| step.topo().is_some()) {
             body.push_str("<h2>TOPO physical step evidence</h2><ul>");
             for step in &report.step_reports {
-                if let Some(topo) = &step.topo {
+                if let Some(topo) = step.topo() {
                     let physical = &topo.projection.physical;
                     let graph = &physical.product;
                     let unpaired = graph
@@ -497,8 +516,7 @@ impl<'a> CheckedProtocol<'a> {
             .step_reports
             .iter()
             .filter_map(|step| {
-                step.topo
-                    .as_ref()
+                step.topo()
                     .and_then(|product| product.annotations.as_ref())
                     .map(|evidence| (step.step_index, evidence))
             })

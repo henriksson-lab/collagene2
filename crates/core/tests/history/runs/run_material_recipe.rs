@@ -79,6 +79,8 @@ fn pcr_saved() -> (Molecule, Capsule) {
             forward: Primer::new("F", "AAA", "").unwrap(),
             reverse: Primer::new("R", "GGG", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     )
 }

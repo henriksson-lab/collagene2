@@ -55,6 +55,7 @@ fn restart(w: &Workspace) -> Workspace {
 }
 fn options() -> InversePcrOptions {
     InversePcrOptions {
+        parental_template_treatment: None,
         edit_start: 3,
         edit_end: 5,
         inserted: "GGA".into(),
@@ -85,6 +86,8 @@ fn fixture(nicked: bool) -> (Workspace, MaterialOrigin) {
             forward: Primer::new("Original LF", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("Original LR", "TACGTAGC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         },
         Operation::TreatEnds {
             template: Source::Step(0),
@@ -95,6 +98,8 @@ fn fixture(nicked: bool) -> (Workspace, MaterialOrigin) {
             forward: Primer::new("Original RF", "GGACTTCA", "").unwrap(),
             reverse: Primer::new("Original RR", "TACAGGTC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         },
     ];
     let right_step = if nicked {
@@ -452,6 +457,8 @@ fn wrong_target_and_tampered_documentary_receipts_cannot_inherit_success() {
         forward: changed.forward.clone(),
         reverse: changed.reverse.clone(),
         template_strand: collagene_core::chemistry::Strand::Top,
+
+        parental_template_treatment: None,
     };
     assert!(changed.validate_binding(&context).is_err());
     let mut changed = design.clone();
@@ -528,12 +535,16 @@ fn reusable_capped_origin_keeps_incomplete_status_through_new_material() {
                 forward: Primer::new("LF", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("LR", "GTCCTACG", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Pcr {
                 template: Source::Input("right".into()),
                 forward: Primer::new("RF", "GGACTTCA", "").unwrap(),
                 reverse: Primer::new("RR", "GACTTACA", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::HomologyAssembly {
                 fragments: vec![

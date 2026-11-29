@@ -35,3 +35,5 @@ pub(crate) mod reaction_conditions_view;
 pub(crate) mod restriction_fields;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod review;
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod template_treatment;

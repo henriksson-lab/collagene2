@@ -45,12 +45,16 @@ fn fixture() -> (DesignPlan, Molecule) {
                 forward: Primer::new("Left outer", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("Left mutagenic", "TACGTAGC", "GGTCTGAAAA").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Pcr {
                 template: Source::Input("original".into()),
                 forward: Primer::new("Right mutagenic", "TTCAGACC", "GCTACGTATT").unwrap(),
                 reverse: Primer::new("Right outer", "TGACGATC", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::OverlapExtension {
                 left: OrientedSource {
@@ -72,6 +76,8 @@ fn fixture() -> (DesignPlan, Molecule) {
                 forward: Primer::new("Outer forward", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("Outer reverse", "TGACGATC", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
         ],
     };
@@ -440,6 +446,8 @@ fn competing_terminal_pairings_remain_incomplete_after_outer_pcr() {
                 forward: Primer::new("Outer forward", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("Outer reverse", "TGACGATC", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
         ],
     };

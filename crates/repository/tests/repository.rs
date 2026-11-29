@@ -509,6 +509,8 @@ fn saved_product_evidence_survives_queue_remote_clone_restart_and_fresh_replay()
             template: Source::Input("stock".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
+
+            parental_template_treatment: None,
         }],
     };
     let saved = run_lineage::record_run(

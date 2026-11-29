@@ -239,6 +239,8 @@ mod tests {
                 template: Source::Input("original rôle 1".into()),
                 forward: Primer::new("Forward", "ACGACCCC", "").unwrap(),
                 reverse: Primer::new("Reverse", "GTTACCCC", "").unwrap(),
+
+                parental_template_treatment: None,
             }],
         };
         let original = binding(&frame, 0);

@@ -63,12 +63,16 @@ fn stock(
                     forward: Primer::new("LF", "AGTC", "").unwrap(),
                     reverse: Primer::new("LR", "TAGC", "").unwrap(),
                     template_strand: collagene_core::chemistry::Strand::Top,
+
+                    parental_template_treatment: None,
                 },
                 Operation::Pcr {
                     template: Source::Input("right".into()),
                     forward: Primer::new("RF", "GCTA", "").unwrap(),
                     reverse: Primer::new("RR", "GACT", "").unwrap(),
                     template_strand: collagene_core::chemistry::Strand::Top,
+
+                    parental_template_treatment: None,
                 },
                 Operation::HomologyAssembly {
                     fragments: vec![
@@ -114,6 +118,8 @@ fn stock(
                 forward: Primer::new("Original F", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("Original R", "TGACGATC", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             }],
         };
         (vec![source, target], plan, 1)

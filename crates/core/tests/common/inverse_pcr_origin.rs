@@ -16,6 +16,7 @@ pub const STOCK: &str = "AGTCCGATGCTACGTAGGACTTCAGACCTGTA";
 pub const INTENDED: &str = "AGTGGAGATGCTACGTAGGACTTCAGACCTGTA";
 pub fn options() -> InversePcrOptions {
     InversePcrOptions {
+        parental_template_treatment: None,
         edit_start: 3,
         edit_end: 5,
         inserted: "GGA".into(),
@@ -57,6 +58,8 @@ pub fn fixture(derived: bool) -> (Workspace, MaterialOrigin, EventBinding, Molec
                 forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("R", "TACAGGTC", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::TreatEnds {
                 template: Source::Step(0),

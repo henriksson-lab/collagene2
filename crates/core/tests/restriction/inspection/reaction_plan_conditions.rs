@@ -92,7 +92,7 @@ fn declared_unknown_and_unmet_conditions_keep_products_and_independent_compariso
                 .iter()
                 .any(|f| f.message.contains("matches the separately bound target"))
         );
-        let evidence = report.step_reports[0].reaction_conditions.as_ref().unwrap();
+        let evidence = report.step_reports[0].reaction_conditions().unwrap();
         assert_eq!(evidence.source_revision, plan.inputs[0].revision);
         assert_eq!(evidence.report.documentary_status, status);
         report.step_reports[0].validate_documentary().unwrap();
@@ -225,7 +225,7 @@ fn pcr_digest_conditions_bind_fresh_amplicon_and_html_escapes_declared_context()
         .verification
         .step_reports
         .iter()
-        .find_map(|r| r.reaction_conditions.as_ref())
+        .find_map(|r| r.reaction_conditions())
         .unwrap();
     assert_eq!(
         evidence.source_revision,
@@ -291,7 +291,7 @@ fn checked_digest_preserves_documentary_failure_separately_from_positional_cleav
             .as_str(),
         "AATTCTT"
     );
-    let evidence = report.step_reports[0].reaction_conditions.as_ref().unwrap();
+    let evidence = report.step_reports[0].reaction_conditions().unwrap();
     assert_eq!(report.step_reports[0].step_index, 1);
     assert_eq!(
         evidence.report.documentary_status,

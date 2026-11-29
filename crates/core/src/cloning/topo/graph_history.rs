@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, io::Write};
 pub const ENGINE_VERSION: &str = "topo-ordered-graph-2";
 pub const WORKSPACE_ATTACHMENT_KIND: &str = "topo-graph-v2";
-pub const MEDIA_TYPE: &str = "application/vnd.collagene.topo-graph";
+pub const MEDIA_TYPE: &str = "application/vnd.collagene.topo()-graph";
 pub const MAX_RECORD_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_CAPSULE_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_RECORDS: usize = 128;

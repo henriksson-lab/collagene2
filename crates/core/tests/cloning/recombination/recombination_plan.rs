@@ -204,6 +204,8 @@ fn reference_ancestry_cannot_gain_physical_authority_directly_or_after_overlap()
                     forward: primer.clone(),
                     reverse: primer.clone(),
                     template_strand: collagene_core::chemistry::Strand::Top,
+
+                    parental_template_treatment: None,
                 },
                 1 => Operation::PcrWithMismatches {
                     template: source,

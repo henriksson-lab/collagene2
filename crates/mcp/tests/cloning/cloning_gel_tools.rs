@@ -406,6 +406,7 @@ async fn inverse_pcr_creates_an_explicit_reviewable_phosphorylation_and_ligation
     );
     s.import(vec![source.clone(), target.clone()]).await;
     let options = InversePcrOptions {
+        parental_template_treatment: None,
         edit_start: 3,
         edit_end: 5,
         inserted: "GGA".into(),

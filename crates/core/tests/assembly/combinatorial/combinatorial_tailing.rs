@@ -276,6 +276,8 @@ fn saved_tailed_vector(w: Workspace) -> (Workspace, LibraryMaterialBinding) {
                 forward: Primer::new("F", "AAA", "").unwrap(),
                 reverse: Primer::new("R", "GGG", "").unwrap(),
                 template_strand: Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Tail3Prime {
                 template: Source::Step(0),

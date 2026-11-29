@@ -256,12 +256,16 @@ fn saved_run(incomplete: bool) -> (Workspace, EventBinding, MaterialOrigin) {
                 forward: p.left.forward,
                 reverse: p.left.reverse,
                 template_strand: Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Pcr {
                 template: Source::Input("source".into()),
                 forward: p.right.forward,
                 reverse: p.right.reverse,
                 template_strand: Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::OverlapExtension {
                 left: collagene_core::planning::plan::OrientedSource {
@@ -279,6 +283,8 @@ fn saved_run(incomplete: bool) -> (Workspace, EventBinding, MaterialOrigin) {
                 forward: p.outer.forward,
                 reverse: p.outer.reverse,
                 template_strand: Strand::Top,
+
+                parental_template_treatment: None,
             },
         ];
         Molecule::dna("Independent source-run target", EDITED, Topology::Linear).unwrap()
@@ -288,6 +294,8 @@ fn saved_run(incomplete: bool) -> (Workspace, EventBinding, MaterialOrigin) {
             forward: Primer::new("Old F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("Old R", "TGACGATC", "").unwrap(),
             template_strand: Strand::Top,
+
+            parental_template_treatment: None,
         });
         Molecule::dna("Independent source-run target", ORIGINAL, Topology::Linear).unwrap()
     };

@@ -11,8 +11,8 @@ use crate::{
 use collagene_model::{Error, Molecule, Sequence, Topology};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
-pub const ENGINE_VERSION: &str = "modified-duplex-2";
-pub const PROFILE_VERSION: &str = "positional-catalog-1";
+pub const ENGINE_VERSION: &str = "modified-duplex-3";
+pub const PROFILE_VERSION: &str = "positional-catalog-2";
 const MAX_BASES: usize = 1_000_000;
 const MAX_SPANS: usize = 16_384;
 const MAX_BYTES: usize = 32 * 1024 * 1024;
@@ -1105,7 +1105,7 @@ pub fn homology_anneal(
 }
 
 pub fn profile_revision() -> String {
-    hash(&(PROFILE_VERSION,methylation::profile_revision(),"Exact canonical catalog identity/geometry; actual unmodified recognition permits arbitrary catalog cuts. NotI/SmaI full internal CpG and XbaI overlapping Dam rules; inherited unknown/modified positions require exact matching positional rules. Shared bounded recognition/context ledger; no formulation substitution.")).expect("fixed bounded profile")
+    hash(&(PROFILE_VERSION,methylation::profile_revision(),"Exact canonical catalog identity/geometry; positive DamN6A requirements are evaluated before unmodified-substrate shortcuts; canonical fully N6A-modified GATC permits nominal blunt cuts only with known-unmodified recognition/adjacent-flank C5C and intact paired recognition. Hemi is impaired; unknown and competing C5C are unresolved. Actual unmodified recognition permits only requirement-free catalog cuts. NotI/SmaI full internal CpG and XbaI overlapping Dam rules; inherited unknown/modified positions require exact matching positional rules. Shared bounded recognition/context ledger; no formulation substitution.")).expect("fixed bounded profile")
 }
 impl CheckedDigestOptions {
     pub fn validate(&self) -> Result<(), Error> {
@@ -1264,6 +1264,92 @@ fn site_outcome(
         (Outcome::PermittedUnderProfile,evidence,"All relevant eligible chemical positions are known unmodified or covered by a published insensitive methylase context; reaction conditions remain assumptions.".into())
     }
 }
+/// Canonical positive Dam requirement. Called only after exact catalogue
+/// membership, concrete recognition and paired substrate checks; never a generic
+/// methylation-sensitivity fallback.
+fn dam_n6a_outcome(
+    source: &TrackedDuplex,
+    start: usize,
+    evidence: &mut Vec<PositionEvidence>,
+    mut remaining: usize,
+    budget: &mut CleavageBudget,
+) -> Result<(Outcome, String), Error> {
+    let n = source.duplex.top.len();
+    for nick in &source.duplex.nicks {
+        if remaining == 0 {
+            return Err(Error::TooLarge);
+        }
+        budget.charge(1)?;
+        remaining -= 1;
+        let boundary = if source.duplex.topology == Topology::Circular {
+            nick.position.rem_euclid(n as i64) as usize
+        } else {
+            match usize::try_from(nick.position) {
+                Ok(position) => position,
+                Err(_) => continue, // An admitted bottom-overhang nick is outside top recognition.
+            }
+        };
+        if (1..4).any(|offset| (start + offset) % n == boundary) {
+            return Ok((Outcome::Unknown, "A nick interrupts the canonical paired GATC recognition substrate; this positive-dependency profile does not establish cleavage.".into()));
+        }
+    }
+    // CpG can overlap an edge of GATC. The modified C may be the outside
+    // flank while its recognition-paired C remains unmodified (a hemi context).
+    // Gather real stored-strand C calls through the canonical coordinate owner;
+    // neither flank coordinates nor the other strand's state are inferred.
+    let before = if start > 0 {
+        Some(start - 1)
+    } else if source.duplex.topology == Topology::Circular {
+        Some(n - 1)
+    } else {
+        None
+    };
+    let after = if start + 4 < n {
+        Some(start + 4)
+    } else if source.duplex.topology == Topology::Circular {
+        Some((start + 4) % n)
+    } else {
+        None
+    };
+    for position in [before, after].into_iter().flatten() {
+        for strand in [Strand::Top, Strand::Bottom] {
+            if remaining == 0 {
+                return Err(Error::TooLarge);
+            }
+            budget.charge(1)?;
+            remaining -= 1;
+            if let Some(actual) = evidence_at(source, strand, Chemical::C5C, position) {
+                if !evidence.contains(&actual) {
+                    evidence.push(actual);
+                }
+            }
+        }
+    }
+    if evidence
+        .iter()
+        .any(|e| e.chemical == Chemical::C5C && e.state != CallState::Unmodified)
+    {
+        return Ok((Outcome::Unknown, "Competing modified/unknown recognition or adjacent-flank C5C, including hemi overlapping CpG context, is outside the admitted NEB DpnI positive-dependency domain; supplier contexts are not substituted.".into()));
+    }
+    let top = evidence_at(source, Strand::Top, Chemical::N6A, (start + 1) % n);
+    let bottom = evidence_at(source, Strand::Bottom, Chemical::N6A, (start + 2) % n);
+    let states =
+        match (top, bottom) {
+            (Some(top), Some(bottom)) => (top.state, bottom.state),
+            _ => return Ok((
+                Outcome::Unknown,
+                "Both actual paired N6-adenines were not established at canonical GATC offsets1/2."
+                    .into(),
+            )),
+        };
+    Ok(match states {
+        (CallState::Modified, CallState::Modified) => (Outcome::PermittedUnderProfile, "Both actual paired GATC adenines are N6-methylated under the canonical DpnI profile; nominal blunt cleavage is eligible, not experimentally complete.".into()),
+        (CallState::Unmodified, CallState::Unmodified) => (Outcome::Blocked, "Both actual paired GATC adenines are unmodified: the positive N6-adenine requirement is unsatisfied. This does not establish absence of parental material.".into()),
+        (CallState::Unknown, _) | (_, CallState::Unknown) => (Outcome::Unknown, "At least one actual paired GATC N6-adenine state is unknown; host names and generation summaries do not fill the missing strand call.".into()),
+        _ => (Outcome::Impaired, "The actual canonical GATC site is hemimethylated. Published slower cleavage is retained as unresolved; no complete digest or categorical protection is inferred.".into()),
+    })
+}
+
 pub fn checked_digest(
     source: &TrackedDuplex,
     o: &CheckedDigestOptions,
@@ -1278,9 +1364,41 @@ pub fn checked_digest_with_budget(
     o: &CheckedDigestOptions,
     budget: &mut CleavageBudget,
 ) -> Result<CheckedDigestReport, Error> {
+    checked_kernel(source, o, budget, true)
+}
+/// Same recognition/positional kernel, retaining eligibility evidence only.
+/// No fragment molecules are constructed for documentary treatment review.
+pub fn checked_cleavage_with_budget(
+    source: &TrackedDuplex,
+    o: &CheckedDigestOptions,
+    budget: &mut CleavageBudget,
+) -> Result<CheckedCleavageEvidence, Error> {
+    let report = checked_kernel(source, o, budget, false)?;
+    let evidence = CheckedCleavageEvidence {
+        engine_version: report.engine_version,
+        profile_version: report.profile_version,
+        profile_revision: report.profile_revision,
+        source_revision: report.source_revision,
+        options: report.options,
+        complete: report.complete,
+        products_determined: report.products_determined,
+        comparisons: report.comparisons,
+        sites: report.sites,
+        warnings: report.warnings,
+        limits: report.limits,
+    };
+    evidence.validate()?;
+    Ok(evidence)
+}
+fn checked_kernel(
+    source: &TrackedDuplex,
+    o: &CheckedDigestOptions,
+    budget: &mut CleavageBudget,
+    retain_fragments: bool,
+) -> Result<CheckedDigestReport, Error> {
     source.checked_digest_preflight(o)?;
     let catalog = crate::cloning::restriction::catalog::builtin_catalog()?;
-    let enzymes = o.selection.resolved_enzymes(&catalog)?;
+    let enzymes = o.selection.recognition_enzymes(&catalog)?;
     let sequence = Molecule::dna(
         "checked source",
         source.duplex.top.as_str(),
@@ -1290,7 +1408,7 @@ pub fn checked_digest_with_budget(
     let allowed = o.max_comparisons.min(budget.remaining());
     let mut r=CheckedDigestReport{engine_version:ENGINE_VERSION.into(),profile_version:PROFILE_VERSION.into(),profile_revision:profile_revision(),source_revision:hash(source)?,options:o.clone(),complete:true,products_determined:true,comparisons:0,sites:vec![],fragments:vec![],warnings:vec![
         "Actual positional N6-methyladenine/5-methylcytosine under declared generation and standard-unmodified synthesis assumptions; not measured modifications or experimental cleavage.".into(),
-        "Exact catalog identity/geometry is retained. Unsupported identities do not inherit another enzyme/formulation's methylation rule; genuinely unmodified eligible positions need no sensitivity substitution.".into(),
+        "Exact catalog identity/geometry is retained. Unsupported identities do not inherit another enzyme/formulation's methylation rule; requirement-free unmodified eligible positions need no sensitivity substitution. Positive methylation-dependent requirements are evaluated first.".into(),
         "Unknown/impaired sites withhold all determined fragments; blocked sites survive. Conditions, other modifications, kinetics and star activity remain outside this model.".into()],limits:vec![]};
     if allowed == 0 {
         r.complete = false;
@@ -1338,7 +1456,14 @@ pub fn checked_digest_with_budget(
         .collect::<Vec<_>>();
     let published = methylation::profiles();
     for selected in &o.selection.enzymes {
-        let note = if supported.contains(&selected.enzyme.name) {
+        let note = if selected.requirement
+            == crate::cloning::restriction::catalog::catalog::CleavageRequirement::DamN6A
+        {
+            format!(
+                "Catalog {} requires actual positive N6-adenine modification at both canonical paired GATC adenines before nominal DpnI cleavage. Hemimethylation is impaired; unknown/competing C5C contexts remain unresolved. NEB R0176 source scope is not substituted with another supplier.",
+                selected.id
+            )
+        } else if supported.contains(&selected.enzyme.name) {
             let p = published
                 .iter()
                 .find(|p| p.enzyme == selected.enzyme.name)
@@ -1415,7 +1540,7 @@ pub fn checked_digest_with_budget(
         );
     }
     let mut cuts = vec![];
-    for site in &scan.sites {
+    'sites: for site in &scan.sites {
         let mut evidence = vec![];
         for j in 0..site.recognition_length {
             let at = (site.recognition_start + j) % source.duplex.top.len();
@@ -1439,6 +1564,26 @@ pub fn checked_digest_with_budget(
                 "Recognition is ambiguous or not an established complete paired-strand substrate."
                     .into(),
             )
+        } else if o.selection.enzymes[site.enzyme_index].requirement
+            == crate::cloning::restriction::catalog::catalog::CleavageRequirement::DamN6A
+        {
+            let remaining = allowed.saturating_sub(budget.used() - initial);
+            match dam_n6a_outcome(
+                source,
+                site.recognition_start,
+                &mut evidence,
+                remaining,
+                budget,
+            ) {
+                Ok(result) => result,
+                Err(Error::TooLarge) => {
+                    r.complete = false;
+                    r.products_determined = false;
+                    r.limits.push("Shared cleavage work exhausted during positive-modification substrate checks; unexamined sites are not absent.".into());
+                    break 'sites;
+                }
+                Err(error) => return Err(error),
+            }
         } else if let Some((c, known)) = contextual.as_ref().and_then(|c| {
             c.sites
                 .iter()
@@ -1497,7 +1642,7 @@ pub fn checked_digest_with_budget(
         });
     }
     r.comparisons = budget.used() - initial;
-    if r.products_determined {
+    if r.products_determined && retain_fragments {
         match chemistry::digest_sites(&source.duplex, &cuts) {
             Ok(fragments) => {
                 let mut bytes = serde_json::to_vec(&r).map_err(|_| Error::TooLarge)?.len();
@@ -1527,7 +1672,11 @@ pub fn checked_digest_with_budget(
             Err(e) => return Err(e),
         }
     }
-    r.validate()?;
+    if retain_fragments {
+        r.validate()?;
+    } else {
+        bounded(&r)?;
+    }
     Ok(r)
 }
 impl CheckedDigestReport {

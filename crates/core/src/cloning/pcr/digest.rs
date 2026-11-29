@@ -164,7 +164,7 @@ fn finish(
         // Construct only here, from this pass's unique native PCR result.
         let duplex = chemistry::Duplex::exact_pcr(&document.molecule.sequence)?;
         let catalog = catalog_digest::builtin_catalog()?;
-        let enzymes = request.selection.resolved_enzymes(&catalog)?;
+        let enzymes = request.selection.assumed_cleavage_enzymes(&catalog)?;
         let inspection = restriction_inspection::inspect_fresh_duplex(
             &request.source_role,
             &document.molecule,
@@ -232,7 +232,7 @@ impl Preview {
                     return Err(bad("amplicon source/primer binding differs"));
                 }
                 let catalog = catalog_digest::builtin_catalog()?;
-                let enzymes = self.request.selection.resolved_enzymes(&catalog)?;
+                let enzymes = self.request.selection.assumed_cleavage_enzymes(&catalog)?;
                 report.validate_bindings_for(
                     &self.request.source_role,
                     m,

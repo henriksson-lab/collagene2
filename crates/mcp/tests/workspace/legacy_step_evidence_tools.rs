@@ -142,7 +142,7 @@ async fn native_topo_zero_product_failure_retains_full_bound_step_graph_and_plai
     assert!((report.reconstructed_count() == 0));
     assert_eq!(report.step_reports.len(), 1);
     assert_eq!(report.step_reports[0].step_index, 0);
-    let graph = report.step_reports[0].topo.as_ref().unwrap();
+    let graph = report.step_reports[0].topo().unwrap();
     assert!(graph.reference.is_none());
     assert_eq!(graph.batch_revision, expected_product);
     assert_eq!(graph.selection.batch_revision, expected_batch);

@@ -40,6 +40,31 @@ The existing independent verifier reconstructs that plan against the separately 
 
 Back-to-back and overlapping primer architectures are distinct experimental methods, described in [NEB's site-directed mutagenesis guidance](https://www.neb.com/applications/cloning-and-synthetic-biology/site-directed-mutagenesis). Its [primary primer-design FAQ](https://www.neb.com/en-us/faqs/how-do-i-design-primers-to-use-with-the-q5-site-directed-mutagenesis-kit) distinguishes insertion tails and deletion-flanking designs. Those sources inform the method boundaries; no external design service or implementation is used. The phosphorylation/ligation sequence above is Collagene's explicit chemical model, not a claim to reproduce a proprietary reagent formulation.
 
+## Optional parental-template treatment
+
+Inverse-PCR options include required nullable `parental_template_treatment`.
+When enabled, it retains the exact DpnI catalogue/formulation profile, optional
+documentary reaction conditions and required nullable `original_generation`.
+Original sources require explicit independent Dam/Dcm/CpG assumptions and gain a
+native source-generation step before PCR. Saved sources require
+`original_generation: null` and use their freshly reconstructed material state.
+Host names do not fill chemical calls.
+
+The treatment belongs to the actual PCR operation. Its review compares that exact
+parental material with the all-new PCR strands from the same execution. Fully
+N6-adenine-modified canonical paired GATC sites are eligible under the admitted
+profile; unmodified sites fail the positive requirement. Hemi and unknown states,
+modified/unknown competing C5C including adjacent CpG contexts, nicks and capped
+scans remain explicit. The ordinary assumed-complete digest route refuses DpnI.
+
+The existing collapsed controls expose these choices in the mutagenesis drawer
+and inverse-PCR wizard. Native review and HTML/PDF retain the separate parent and
+product evidence, source/profile pins, site coordinates and remaining background.
+The PCR/phosphorylation/ligation path is unchanged. Eligibility does not establish
+complete consumption, physical template removal, purification or experimental
+success. No probability, incubation multiplier or proprietary cleanup simulation
+is supplied.
+
 ## Web and verification boundaries
 
 The **Mutagenesis** panel chooses an immutable source document and runs conditional mismatch-PCR previews in a binary WASM worker. Actual primer domains, tails, mismatch and 3′ policy are editable. Product references use the verifier's annotation projection helper; altered or uncertain CDS/feature coordinates require review and stale translation assertions are removed. Reference previews do not confer physical end chemistry or target verification.

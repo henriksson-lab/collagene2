@@ -205,6 +205,8 @@ fn freshly_replayed_unsealed_nicks_remain_unsupported_for_pcr_and_source_is_unch
                 forward: Primer::new("LF", "TTGCAATC", "").unwrap(),
                 reverse: Primer::new("LR", "GCTAGCAT", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::TreatEnds {
                 template: Source::Step(0),
@@ -215,6 +217,8 @@ fn freshly_replayed_unsealed_nicks_remain_unsupported_for_pcr_and_source_is_unch
                 forward: Primer::new("RF", "ATCGTCGA", "").unwrap(),
                 reverse: Primer::new("RR", "GTACCGCT", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Ligate {
                 fragments: vec![

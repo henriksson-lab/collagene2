@@ -214,6 +214,8 @@ fn actual_pcr_literal_additions_and_stored_bottom_axis_leave_cloning_unchanged()
             forward: Primer::new("Literal AC addition", "GCT", "AC").unwrap(),
             reverse: Primer::new("Reverse binding", "GT", "").unwrap(),
             template_strand: Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let (baseline, original_states) = engine::verify_with_tracked(&plan, &target);
@@ -275,6 +277,6 @@ fn actual_pcr_literal_additions_and_stored_bottom_axis_leave_cloning_unchanged()
                 reverse
             }]
         );
-        reviewed.validate_standard_for_plan(&plan).unwrap();
+        reviewed.validate_for_plan(&plan).unwrap();
     }
 }

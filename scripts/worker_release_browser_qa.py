@@ -197,7 +197,7 @@ def inspect_catalog(browser):
     assert report['scan_complete'] and report['products_determined']
     assert [(site['enzyme'], site['recognition_start'], site['top_cut'], site['bottom_cut']) for site in report['sites']] == [('EcoRI', 4, 5, 9)]
     assert report['ref_top_lengths'] == [11, 5]
-    assert artifact['catalog_engine_version'] == 'catalog-digest-1'
+    assert artifact['catalog_engine_version'] == 'catalog-digest-2'
     return artifact
 
 

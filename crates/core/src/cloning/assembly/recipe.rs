@@ -1179,7 +1179,7 @@ fn preparation_cost(
             let pcr_work = pcr_work
                 .checked_mul(comparison_bases.div_ceil(source_bases))
                 .ok_or(Error::TooLarge)?;
-            let enzymes = selection.resolved_enzymes(pinned_catalog.ok_or(Error::TooLarge)?)?;
+            let enzymes = selection.recognition_enzymes(pinned_catalog.ok_or(Error::TooLarge)?)?;
             let width = enzymes.iter().try_fold(0usize, |sum, e| {
                 sum.checked_add(e.recognition.len() * 2)
                     .ok_or(Error::TooLarge)
@@ -1302,7 +1302,7 @@ fn preparation_cost(
             if *fragment_index > 100_000 {
                 return Err(Error::TooLarge);
             }
-            let enzymes = selection.resolved_enzymes(pinned_catalog.ok_or(Error::TooLarge)?)?;
+            let enzymes = selection.recognition_enzymes(pinned_catalog.ok_or(Error::TooLarge)?)?;
             let width = enzymes.iter().try_fold(0usize, |sum, e| {
                 sum.checked_add(e.recognition.len() * 2)
                     .ok_or(Error::TooLarge)
@@ -1337,7 +1337,7 @@ fn preparation_cost(
             if *fragment_index > 100_000 {
                 return Err(Error::TooLarge);
             }
-            let enzymes = selection.resolved_enzymes(pinned_catalog.ok_or(Error::TooLarge)?)?;
+            let enzymes = selection.recognition_enzymes(pinned_catalog.ok_or(Error::TooLarge)?)?;
             let width = enzymes.iter().try_fold(0usize, |sum, e| {
                 sum.checked_add(e.recognition.len() * 2)
                     .ok_or(Error::TooLarge)
@@ -1629,6 +1629,8 @@ pub(crate) fn preparation_steps(
                 forward: forward.clone(),
                 reverse: reverse.clone(),
                 template_strand: *template_strand,
+
+                parental_template_treatment: None,
             }),
         };
         let preparation_step = first_step.or_else(|| operation.as_ref().map(|_| steps.len()));
@@ -2060,8 +2062,7 @@ impl Preview {
     /// Readonly shape/binding checks only. No reconstruction or authority restoration.
     pub fn validate(&self) -> Result<(), Error> {
         self.verification.validate_documentary()?;
-        self.verification
-            .validate_standard_for_plan(&self.compiled.plan)?;
+        self.verification.validate_for_plan(&self.compiled.plan)?;
         if let Some(declaration) = &self.compiled.plan.standard {
             declaration.validate_prepared_rows(self.compiled.rows.iter().map(|row| {
                 (

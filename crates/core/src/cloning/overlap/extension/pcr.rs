@@ -147,12 +147,16 @@ impl Request {
             forward: self.left.forward.clone(),
             reverse: self.left.reverse.clone(),
             template_strand: self.left.template_strand,
+
+            parental_template_treatment: None,
         });
         steps.push(Operation::Pcr {
             template: source,
             forward: self.right.forward.clone(),
             reverse: self.right.reverse.clone(),
             template_strand: self.right.template_strand,
+
+            parental_template_treatment: None,
         });
         steps.push(Operation::OverlapExtension {
             left: OrientedSource {
@@ -170,6 +174,8 @@ impl Request {
             forward: self.outer.forward.clone(),
             reverse: self.outer.reverse.clone(),
             template_strand: self.outer.template_strand,
+
+            parental_template_treatment: None,
         });
         Ok(Source::Step(outer))
     }

@@ -409,7 +409,7 @@ fn large_original_documentary_bytes_never_become_protocol_capsule_json() {
     let (plan, target) = checked(&partial.workspace, &request);
     let report = verification::engine::verify(&plan, &target);
     assert_eq!(report.status, Status::ConsistentUnderAssumptions);
-    let product = report.step_reports[0].topo.as_ref().unwrap();
+    let product = report.step_reports[0].topo().unwrap();
     assert!(
         product
             .annotations

@@ -50,7 +50,15 @@ pub struct CandidateOpen {
     pub target: EventBinding,
     pub epoch: u64,
 }
-type InverseForm = (String, String, String, String, String, String);
+type InverseForm = (
+    String,
+    String,
+    String,
+    String,
+    String,
+    String,
+    crate::cloning::preparation::template_treatment::model::Draft,
+);
 struct BoundInverse {
     report: InversePcrDesign,
     origin: Option<crate::history::run_origin_model::PinnedOrigin>,
@@ -195,6 +203,13 @@ pub fn MutagenesisPanel(
     let f_length = RwSignal::new("20".to_string());
     let r_length = RwSignal::new("20".to_string());
     let split = RwSignal::new("0".to_string());
+    let treatment =
+        RwSignal::new(crate::cloning::preparation::template_treatment::model::Draft::default());
+    let treatment_source = Memo::new(move |_| {
+        let _ = epoch.get();
+        source_info.run(template_index.get())
+    });
+    let treatment_origin = Memo::new(move |_| inverse_origin.get());
     let pcr = RwSignal::new(None::<Arc<PcrEvidence>>);
     let inverse = RwSignal::new(None::<Arc<BoundInverse>>);
     let inverse_form = Callback::new(move |()| {
@@ -205,6 +220,7 @@ pub fn MutagenesisPanel(
             f_length.get_untracked(),
             r_length.get_untracked(),
             split.get_untracked(),
+            treatment.get_untracked(),
         )
     });
     let status = RwSignal::new(String::new());
@@ -457,6 +473,7 @@ pub fn MutagenesisPanel(
             f_length.get(),
             r_length.get(),
             split.get(),
+            treatment.get(),
         );
         generation.update(|n| *n = n.wrapping_add(1));
         pcr.set(None);
@@ -694,6 +711,9 @@ pub fn MutagenesisPanel(
             let start: usize = number(edit_start.get_untracked(), "Edit start")?;
             let end: usize = number(edit_end.get_untracked(), "Edit end")?;
             let options = InversePcrOptions {
+                parental_template_treatment: treatment
+                    .get_untracked()
+                    .native(inverse_origin.get_untracked().is_some())?,
                 edit_start: start.checked_sub(1).ok_or("Edit start is one-based")?,
                 edit_end: end.checked_sub(1).ok_or("Edit end is one-based")?,
                 inserted: inserted.get_untracked(),
@@ -907,9 +927,11 @@ pub fn MutagenesisPanel(
             view!{<crate::primers::pcr::mismatch_pcr_outputs::MismatchPcrOutputsPanel review guard on_outputs on_overlay on_navigate/>}
         })}
 
+        <crate::cloning::preparation::template_treatment::view::ParentalTemplateControls
+            draft=treatment source=treatment_source origin=treatment_origin epoch/>
         <h3>"3. Design inverse-PCR preparation"</h3><p class="helper">{move||format!("Active document is the independently specified intended circular target: {}. Choose the original circular source above.",molecule.get().name)}</p>
         <div class="mutation-grid">{[("Forward annealing length","Mutation forward length",f_length),("Reverse annealing length","Mutation reverse length",r_length),("Inserted bases on reverse tail","Mutation tail split",split)].into_iter().map(|(label,aria,value)|view!{<label>{label}<input aria-label=aria type="number" prop:value=move||value.get() on:input=move|e|value.set(event_target_value(&e))/></label>}).collect_view()}</div><button class="button primary full" disabled=move||busy.get()||intent_busy.get()||source.get().is_none() on:click=design>"Design inverse-PCR candidate"</button>
-        {move||inverse.get().map(|bound|{let report=&bound.report;let action=bound.clone();let download=bound.clone();view!{<section class="inverse-pcr-result"><h3>{format!("Inverse-PCR check: {:?}",report.verification.status)}</h3><pre>{format!("F  {}\nR  {}",report.forward.ordered_sequence(),report.reverse.ordered_sequence())}</pre><p class="helper">{format!("Retained template {} bp · intended target {}…",report.retained_template_length,report.target_revision.chars().take(12).collect::<String>())}</p><ol><li>"Exact back-to-back PCR with explicit tails"</li><li>"Explicit terminal phosphorylation"</li><li>"Sealed blunt circular ligation"</li></ol>{crate::protocol::verification_view::findings(&report.verification.findings)}<ul>{report.warnings.iter().cloned().map(|w|view!{<li>{w}</li>}).collect_view()}</ul><button class="button primary full" on:click=move|_|review_inverse.run(action.clone())>"Review inverse-PCR candidate"</button><button class="button secondary full" on:click=move|_|match serde_json::to_vec_pretty(&download.report){Ok(bytes)=>crate::io::download::download_with_completion("inverse-pcr-design.json","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e)}}),Err(e)=>status.set(e.to_string())}>"Download inverse-PCR evidence"</button></section>}})}
+        {move||inverse.get().map(|bound|{let report=&bound.report;let action=bound.clone();let download=bound.clone();view!{<section class="inverse-pcr-result"><h3>{format!("Inverse-PCR check: {:?}",report.verification.status)}</h3><pre>{format!("F  {}\nR  {}",report.forward.ordered_sequence(),report.reverse.ordered_sequence())}</pre><p class="helper">{format!("Retained template {} bp · intended target {}…",report.retained_template_length,report.target_revision.chars().take(12).collect::<String>())}</p><ol><li>"Exact back-to-back PCR with explicit tails"</li><li>"Explicit terminal phosphorylation"</li><li>"Sealed blunt circular ligation"</li></ol>{crate::cloning::preparation::template_treatment::view::evidence(&report.verification)}{crate::protocol::verification_view::findings(&report.verification.findings)}<ul>{report.warnings.iter().cloned().map(|w|view!{<li>{w}</li>}).collect_view()}</ul><button class="button primary full" on:click=move|_|review_inverse.run(action.clone())>"Review inverse-PCR candidate"</button><button class="button secondary full" on:click=move|_|match serde_json::to_vec_pretty(&download.report){Ok(bytes)=>crate::io::download::download_with_completion("inverse-pcr-design.json","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e)}}),Err(e)=>status.set(e.to_string())}>"Download inverse-PCR evidence"</button></section>}})}
         </div>
     }
 }

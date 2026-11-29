@@ -1099,7 +1099,7 @@ fn fresh_template(
                         .chain(std::iter::once(&evidence)),
                 )?;
             }
-            let enzymes = selection.resolved_enzymes(&catalog)?;
+            let enzymes = selection.assumed_cleavage_enzymes(&catalog)?;
             let role = crate::cloning::restriction::history::source_role(&template.event)?;
             let mut selected = None;
             let inspection = restriction_inspection::inspect_with_digest_for_source(

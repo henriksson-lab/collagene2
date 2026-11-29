@@ -55,6 +55,8 @@ fn digest_fixture() -> (Workspace, digest::Capsule, EventBinding) {
             forward: Primer::new("Original F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("Original R", "TGACGATC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let saved = cloning_outputs::finalize(
@@ -142,6 +144,8 @@ fn prepared_plan(
                 forward: Primer::new("New F", "CCGTAGGA", "").unwrap(),
                 reverse: Primer::new("New R", "TGACGATC", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
         ],
     };

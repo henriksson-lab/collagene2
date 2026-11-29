@@ -470,8 +470,7 @@ fn modification_aware_checked_digest_setup_copies_and_compares_exact_retained_qu
         .iter()
         .find(|report| report.step_index == 1)
         .unwrap()
-        .reaction_conditions
-        .as_ref()
+        .reaction_conditions()
         .unwrap();
     assert_eq!(review.conditions, native.report);
     let opened = q::open(&captured.workspace, &captured.attachment_hash).unwrap();

@@ -387,6 +387,8 @@ fn saved_homology_replays_actual_material_for_pcr_and_digest_and_retains_histori
         forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
         reverse: Primer::new("R", "GAATTCGA", "").unwrap(),
         template_strand: collagene_core::chemistry::Strand::Top,
+
+        parental_template_treatment: None,
     });
     let report = verification::engine::verify(&plan, &linear);
     assert_ne!(report.status, Status::ConsistentUnderAssumptions);

@@ -324,6 +324,8 @@ async fn exact_saved_material_selector_replays_and_marked_reference_cannot_be_pl
             forward: forward.clone(),
             reverse: reverse.clone(),
             template_strand: Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let commit = outputs::finalize(

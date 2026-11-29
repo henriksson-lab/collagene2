@@ -21,6 +21,8 @@ fn pcr(template: Source) -> Operation {
         forward: Primer::new("literal first eight", "AGTCCGAT", "").unwrap(),
         reverse: Primer::new("literal reverse last eight", "TACAGGTC", "").unwrap(),
         template_strand: Strand::Top,
+
+        parental_template_treatment: None,
     }
 }
 fn plan(steps: Vec<Operation>) -> (DesignPlan, Molecule) {

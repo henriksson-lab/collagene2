@@ -48,7 +48,7 @@ pub fn editing_candidate(
 pub fn validate_report(p: &PreparedReview, r: &VerificationReport) -> Result<(), String> {
     r.validate_documentary()
         .map_err(|error| error.to_string())?;
-    r.validate_standard_for_plan(&p.candidate.plan)
+    r.validate_for_plan(&p.candidate.plan)
         .map_err(|error| error.to_string())?;
     if r.engine_version != verification::ENGINE_VERSION
         || r.plan_revision != p.candidate.plan_revision
@@ -106,6 +106,8 @@ mod tests {
                 template: Source::Input("stock".into()),
                 forward: Primer::new("F", "AGTCC", "").unwrap(),
                 reverse: Primer::new("R", "TACGT", "").unwrap(),
+
+                parental_template_treatment: None,
             }],
         };
         let saved = run_lineage::record_run(

@@ -466,7 +466,7 @@ pub fn record_run(
     }
     let mut report = verification::engine::verify(plan, target);
     report.validate_documentary()?;
-    report.validate_standard_for_plan(plan)?;
+    report.validate_for_plan(plan)?;
     let physical_graphs = std::mem::take(&mut report.physical_processing_reports);
     let reference_graphs = std::mem::take(&mut report.reference_step_reports);
     if report.steps.len() != plan.steps.len()
@@ -597,7 +597,7 @@ pub fn replay_run(w: &Workspace, id: &str) -> Result<ReplayReport, Error> {
     let r = load_run(w, id)?;
     let report = verification::engine::verify(&r.plan, resolve(w, &r.target)?);
     report.validate_documentary()?;
-    report.validate_standard_for_plan(&r.plan)?;
+    report.validate_for_plan(&r.plan)?;
     let products_match = report.steps.len() == r.products.len()
         && report.steps.iter().zip(&r.products).all(|(step, binding)| {
             step.state == crate::verification::evidence::StepState::Reconstructed
@@ -656,8 +656,7 @@ impl ReplayReport {
             return Err(bad("replay workspace changed"));
         }
         let record = load_run(workspace, &self.run_id)?;
-        self.current_report
-            .validate_standard_for_plan(&record.plan)?;
+        self.current_report.validate_for_plan(&record.plan)?;
         let products_match = self.current_report.steps.len() == record.products.len()
             && self
                 .current_report

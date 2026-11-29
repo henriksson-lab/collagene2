@@ -1049,6 +1049,8 @@ fn saved_product_native_history_crosses_dsq_queue_and_clone_without_becoming_met
             template: Source::Input("stock".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
+
+            parental_template_treatment: None,
         }],
     };
     let saved = run_lineage::record_run(

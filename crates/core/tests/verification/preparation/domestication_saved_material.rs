@@ -71,6 +71,8 @@ fn stock(dna: &str, topology: Topology) -> (Workspace, MaterialOrigin) {
         )
         .unwrap(),
         template_strand: Strand::Top,
+
+        parental_template_treatment: None,
     }];
     if topology == Topology::Circular {
         steps.push(Operation::TreatEnds {
@@ -511,6 +513,8 @@ fn actual_nicked_saved_circle_does_not_gain_a_fabricated_pcr_template() {
         )
         .unwrap(),
         template_strand: Strand::Top,
+
+        parental_template_treatment: None,
     };
     let plan = DesignPlan {
         standard: None,
@@ -682,6 +686,8 @@ fn genuine_incomplete_origin_stays_conditional_after_fresh_inverse_pcr() {
                 forward: Primer::new("Historical template F", "CACCATGA", "AGTCCGAATTC").unwrap(),
                 reverse: Primer::new("Historical template R", "GCAATTTT", "TGACGATCCGA").unwrap(),
                 template_strand: Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::TreatEnds {
                 template: Source::Step(3),

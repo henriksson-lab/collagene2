@@ -22,7 +22,14 @@ use std::{
 };
 use wasm_bindgen_futures::spawn_local;
 
-fn options(forward: &str, reverse: &str, split: &str) -> Result<model::Options, String> {
+fn options(
+    forward: &str,
+    reverse: &str,
+    split: &str,
+    parental_template_treatment: Option<
+        collagene_core::cloning::pcr::mutagenesis::ParentalTemplateTreatment,
+    >,
+) -> Result<model::Options, String> {
     fn number(text: &str) -> Result<usize, String> {
         if text.len() > 20 || text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
             return Err("Enter whole-number primer lengths and insertion-tail split.".into());
@@ -34,6 +41,7 @@ fn options(forward: &str, reverse: &str, split: &str) -> Result<model::Options, 
         forward_length: number(forward)?,
         reverse_length: number(reverse)?,
         reverse_tail_bases: number(split)?,
+        parental_template_treatment,
     })
 }
 
@@ -106,6 +114,26 @@ pub fn InversePcrPreparationView(
     let forward = RwSignal::new("20".to_owned());
     let reverse = RwSignal::new("20".to_owned());
     let split = RwSignal::new("0".to_owned());
+    let treatment =
+        RwSignal::new(crate::cloning::preparation::template_treatment::model::Draft::default());
+    let treatment_source = Memo::new(move |_| {
+        draft.with(|draft| {
+            draft
+                .slots
+                .first()
+                .and_then(|slot| slot.captured.as_ref())
+                .map(|source| source.source.clone())
+        })
+    });
+    let treatment_origin = Memo::new(move |_| {
+        draft.with(|draft| {
+            draft
+                .methods
+                .rows
+                .first()
+                .and_then(|row| row.run_origin.clone())
+        })
+    });
     let status = RwSignal::new(String::new());
     let pending = RwSignal::new(false);
     let proposal = RwSignal::new(None::<Arc<model::Proposal>>);
@@ -124,6 +152,7 @@ pub fn InversePcrPreparationView(
             forward.get(),
             reverse.get(),
             split.get(),
+            treatment.get(),
             epoch.get(),
             current.get(),
         )
@@ -144,6 +173,9 @@ pub fn InversePcrPreparationView(
             &forward.get_untracked(),
             &reverse.get_untracked(),
             &split.get_untracked(),
+            treatment
+                .get_untracked()
+                .native(treatment_origin.get_untracked().is_some())?,
         )
     };
     let prepare = move |_| {
@@ -303,6 +335,8 @@ pub fn InversePcrPreparationView(
             <label>"Reverse annealing length"<input type="number" min="8" max="80" prop:value=move||reverse.get() on:input=move|e|reverse.set(event_target_value(&e))/></label>
             <label>"Inserted bases on reverse primer"<input type="number" min="0" prop:value=move||split.get() on:input=move|e|split.set(event_target_value(&e))/></label>
         </div>
+        <crate::cloning::preparation::template_treatment::view::ParentalTemplateControls
+            draft=treatment source=treatment_source origin=treatment_origin epoch/>
         <button class="button secondary" disabled=move||pending.get()||!current.get()||!single_edit.get() on:click=prepare>"Propose inverse-PCR preparation"</button>
         <Show when=move||pending.get()><button class="text-tool" on:click=move|_|{
             generation.update(|g|*g=g.wrapping_add(1));
@@ -322,6 +356,7 @@ pub fn InversePcrPreparationView(
             let saved=StoredValue::new(saved);
             view!{<section class="assembly-inverse-pcr-proposal"><p>{text}</p>
                 <ol><li>"PCR from the exact pinned circular material (saved origins reconstructed first)"</li><li>"Phosphorylate both amplicon 5′ ends"</li><li>"Ligate the amplicon into a circle"</li></ol>
+                {saved.with_value(|proposal| crate::cloning::preparation::template_treatment::view::evidence(&proposal.verification))}
                 <table><thead><tr><th>"Primer"</th><th>"Ordered sequence · 5′→3′"</th></tr></thead><tbody>
                     <tr><td>"Forward"</td><td><pre>{saved.with_value(|p|p.preparation.forward.ordered_sequence())}</pre></td></tr>
                     <tr><td>"Reverse"</td><td><pre>{saved.with_value(|p|p.preparation.reverse.ordered_sequence())}</pre></td></tr>

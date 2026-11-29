@@ -94,6 +94,8 @@ fn saved() -> Commit {
             forward: Primer::new("F", "CACCA", "").unwrap(),
             reverse: Primer::new("R", "CGTCA", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let workspace = Workspace::from_documents("Saved PCR source", vec![source, target], 1).unwrap();

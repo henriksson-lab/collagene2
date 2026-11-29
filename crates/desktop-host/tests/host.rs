@@ -538,6 +538,8 @@ fn native_run_history_and_fromrun_material_survive_working_restart() {
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let recorded = run_lineage::record_run(

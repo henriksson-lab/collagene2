@@ -1264,6 +1264,25 @@ acceptance/export still require fresh ordinary verification.
 [Native scope](INVERSE_PCR_MATERIAL.md) · [Wire and SDK contract](INVERSE_PCR_ORIGIN_TRANSPORT.md).
 
 
+## Declared DpnI parental-template treatment
+
+`design_inverse_pcr` accepts required nullable
+`options.parental_template_treatment`. Its value contains `treatment` (the exact
+catalogue `ProfileRef` plus required nullable documentary `conditions`) and
+required nullable `original_generation`. Originals require explicit generation
+assumptions; saved native origins require null and retain actual inherited calls.
+
+`lookup_enzyme_catalog` exposes ready `parental_template_treatment_profiles` for
+returned DpnI search matches or unique DpnI/NEB R0176 lookups. Copy that complete
+pin into the declaration; unrelated or ambiguous exact results expose no profile.
+
+The design tool returns the declaration and compact `parental_template_reviews` with
+exact parent/PCR bindings, site-eligibility evidence and `template_absence`.
+The full immutable artifact and exported HTML/PDF retain the same native review.
+The PCR product is independently reconstructed, with no template-removal or
+reaction-success inference. Plain assumed-cleavage APIs refuse DpnI because it
+requires positive methylation evidence. See [method scope](MUTAGENESIS.md).
+
 ## Saved-source domestication and tailing libraries
 
 `prepare_domestication` accepts explicit `request.origin` and `origin_workspace`

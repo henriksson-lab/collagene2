@@ -712,7 +712,7 @@ async fn declared_standard_survives_session_workspace_and_candidate_with_fresh_a
     );
     let full: VerificationReport =
         serde_json::from_slice(&artifact(&client, &verified["artifact_id"]).await).unwrap();
-    full.validate_standard_for_plan(&plan).unwrap();
+    full.validate_for_plan(&plan).unwrap();
     let review = full.standard_review.as_ref().unwrap();
     assert_eq!(
         verified["standard_review"]["review_revision"],
@@ -844,6 +844,8 @@ async fn actual_prepared_pcr_standard_axes_survive_sdk_verification_without_chan
         forward: Primer::new("Forward", "AGTC", PREFIX).unwrap(),
         reverse: Primer::new("Reverse", "ATGC", reverse_tail.as_str()).unwrap(),
         template_strand: Strand::Top,
+
+        parental_template_treatment: None,
     }];
     let mut proposal = json!({"name":"Actual prepared SDK advice","target":reference(&target.name),"inputs":[{"id":"body","document":reference(&source.name)}],"steps":steps,"standard":null});
     let ordinary = call(&client, "propose_plan", proposal.clone()).await;
@@ -973,6 +975,8 @@ async fn phytobrick_advice_uses_actual_native_pcr_axes_through_generic_sdk_workf
         forward: Primer::new("Actual AC addition", "GCT", "AC").unwrap(),
         reverse: Primer::new("Reverse binding", "GT", "").unwrap(),
         template_strand: Strand::Top,
+
+        parental_template_treatment: None,
     }];
     let mut proposal = json!({"name":"PhytoBrick SDK actual prepared body","target":reference(&target.name),"inputs":[{"id":"body","document":reference(&source.name)}],"steps":steps,"standard":null});
     let ordinary = call(&client, "propose_plan", proposal.clone()).await;

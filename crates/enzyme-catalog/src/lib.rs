@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 
-pub const SCHEMA_VERSION: u32 = 4;
+pub const SCHEMA_VERSION: u32 = 5;
 pub const MAX_JSON_BYTES: usize = 2 * 1024 * 1024;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error(pub String);
@@ -62,10 +62,45 @@ dto!(Geometry {
     top_cut: i32,
     bottom_cut: i32
 });
+/// Positive substrate requirements are independent of inhibition/sensitivity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub enum CleavageRequirement {
+    None,
+    DamN6A,
+}
+impl CleavageRequirement {
+    /// Structural meaning of the one admitted positive-requirement identity.
+    /// Current catalogue membership/source authority is a separate validation.
+    pub fn validate_for(
+        &self,
+        id: &str,
+        name: &str,
+        recognition: &str,
+        top_cut: i32,
+        bottom_cut: i32,
+    ) -> Result<(), Error> {
+        let dpni = id == "dpni"
+            && name == "DpnI"
+            && recognition == "GATC"
+            && top_cut == 2
+            && bottom_cut == 2;
+        match self {
+            Self::DamN6A if dpni => Ok(()),
+            Self::None
+                if !id.eq_ignore_ascii_case("dpni") && !name.eq_ignore_ascii_case("dpni") =>
+            {
+                Ok(())
+            }
+            _ => fail("DpnI requires its exact positive Dam-N6A cleavage model"),
+        }
+    }
+}
 dto!(Enzyme {
     id: String,
     name: String,
     geometry: Geometry,
+    requirement: CleavageRequirement,
     aliases: Vec<Alias>,
     citations: Vec<Citation>
 });
@@ -240,7 +275,7 @@ fn source_facts(e: &Edition, source: &str) -> Result<String, Error> {
     let mut assertions = Vec::new();
     for en in &e.enzymes {
         if en.citations.iter().any(|c| c.source == source) {
-            assertions.push(serde_json::json!({"enzyme":en.id,"name":en.name,"geometry":en.geometry,"citations":en.citations.iter().filter(|c|c.source==source).collect::<Vec<_>>()}));
+            assertions.push(serde_json::json!({"enzyme":en.id,"name":en.name,"geometry":en.geometry,"requirement":en.requirement,"citations":en.citations.iter().filter(|c|c.source==source).collect::<Vec<_>>()}));
         }
         for a in &en.aliases {
             if a.citations.iter().any(|c| c.source == source) {
@@ -600,6 +635,16 @@ fn validate(e: &Edition) -> Result<(), Error> {
         {
             return fail("invalid recognition geometry");
         };
+        en.requirement
+            .validate_for(&en.id, &en.name, &g.recognition, g.top_cut, g.bottom_cut)?;
+        if en.requirement == CleavageRequirement::None
+            && en
+                .aliases
+                .iter()
+                .any(|a| a.name.eq_ignore_ascii_case("dpni"))
+        {
+            return fail("DpnI alias cannot bypass its positive cleavage requirement");
+        }
         citations(&en.citations, &source_ids)?;
     }
     let mut formids = BTreeSet::new();

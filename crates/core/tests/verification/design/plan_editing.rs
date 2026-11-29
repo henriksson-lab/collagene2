@@ -45,6 +45,8 @@ fn graph() -> Vec<Operation> {
             forward: Primer::new("A forward", "ACGT", "GG").unwrap(),
             reverse: Primer::new("A reverse", "TGCA", "CC").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         },
         Operation::Digest {
             template: input("original-b"),

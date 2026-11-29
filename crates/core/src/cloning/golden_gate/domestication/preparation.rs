@@ -313,6 +313,7 @@ fn options(input: &PlanInput, request: &Request) -> Result<InversePcrOptions, Er
         inserted[offset] = patch.replacement.as_bytes()[0];
     }
     Ok(InversePcrOptions {
+        parental_template_treatment: None,
         edit_start,
         edit_end,
         inserted: String::from_utf8(inserted).map_err(|_| bad("non-ASCII original DNA"))?,
@@ -580,7 +581,7 @@ impl Prepared {
     /// primer ranking, PCR simulation, native replay, or status adoption.
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
         self.verification.validate_documentary()?;
-        self.verification.validate_standard_for_plan(&self.plan)?;
+        self.verification.validate_for_plan(&self.plan)?;
         serde_json::to_writer(&mut Bytes(0), self).map_err(|_| Error::TooLarge)?;
         if self.context_revision != expected || !digest(expected) || self.plan.inputs.len() != 1 {
             return Err(bad("prepared context/input malformed"));

@@ -65,6 +65,7 @@ fn circular_wrap_has_explicit_new_origin_and_retained_source_path() {
     )
     .unwrap();
     let options = collagene_core::cloning::pcr::mutagenesis::InversePcrOptions {
+        parental_template_treatment: None,
         edit_start: 24,
         edit_end: 24,
         inserted: "GGA".into(),

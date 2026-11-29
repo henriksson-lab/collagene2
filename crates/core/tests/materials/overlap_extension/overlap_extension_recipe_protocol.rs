@@ -287,6 +287,8 @@ fn flat_saved_run_preparation_variant7_cannot_hide_under_old_from_run_envelope()
             forward: Primer::new("Original F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("Original R", "TGACGATC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let workspace =

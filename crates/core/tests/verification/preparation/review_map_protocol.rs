@@ -51,6 +51,8 @@ fn saved() -> (Workspace, String) {
             forward: Primer::new("F", "AGTCC", "").unwrap(),
             reverse: Primer::new("R", "TACGT", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let result = run_lineage::record_run(

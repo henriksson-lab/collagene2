@@ -448,21 +448,17 @@ fn verifier_advice_does_not_change_products_or_scientific_status_and_is_required
     assert_ne!(native(advisory).assessment.outcome, Outcome::Conforms);
     assert!(baseline.standard_review.is_none());
     result.validate_documentary().unwrap();
-    result.validate_standard_for_plan(&declared).unwrap();
-    assert!(result.validate_standard_for_plan(&ordinary).is_err());
+    result.validate_for_plan(&declared).unwrap();
+    assert!(result.validate_for_plan(&ordinary).is_err());
     let mut missing_advice = result.clone();
     missing_advice.standard_review = None;
-    assert!(
-        missing_advice
-            .validate_standard_for_plan(&declared)
-            .is_err()
-    );
+    assert!(missing_advice.validate_for_plan(&declared).is_err());
     let mut unadmitted = declared.clone();
     unadmitted.name = "x".repeat(1025);
     let refused = engine::verify(&unadmitted, &target);
     assert!(refused.plan_revision.is_empty());
     assert!(refused.standard_review.is_none());
-    refused.validate_standard_for_plan(&unadmitted).unwrap();
+    refused.validate_for_plan(&unadmitted).unwrap();
 
     let mut encoded = serde_json::to_value(&ordinary).unwrap();
     assert!(encoded.get("standard").unwrap().is_null());

@@ -609,12 +609,16 @@ fn end_repair_preserves_real_internal_nick_and_does_not_enable_unsupported_nicke
                 forward: Primer::new("AF", "AGT", "").unwrap(),
                 reverse: Primer::new("AR", "CGG", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Pcr {
                 template: Source::Input("b".into()),
                 forward: Primer::new("BF", "GAC", "").unwrap(),
                 reverse: Primer::new("BR", "TCA", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::TreatEnds {
                 template: Source::Step(1),

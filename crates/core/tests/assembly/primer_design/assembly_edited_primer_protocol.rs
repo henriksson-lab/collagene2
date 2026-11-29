@@ -351,6 +351,8 @@ fn per_role_saved_origin_is_retained_and_replayed_without_turning_its_metadata_i
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let w = Workspace::from_documents("Saved role source", vec![source, target], 1).unwrap();

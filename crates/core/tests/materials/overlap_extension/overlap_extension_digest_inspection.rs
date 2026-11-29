@@ -187,12 +187,16 @@ fn saved(incomplete: bool) -> (Molecule, MaterialOrigin, Workspace) {
                 forward: p.left.forward,
                 reverse: p.left.reverse,
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Pcr {
                 template: Source::Input("original".into()),
                 forward: p.right.forward,
                 reverse: p.right.reverse,
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::OverlapExtension {
                 left: collagene_core::planning::plan::OrientedSource {
@@ -210,6 +214,8 @@ fn saved(incomplete: bool) -> (Molecule, MaterialOrigin, Workspace) {
                 forward: p.outer.forward,
                 reverse: p.outer.reverse,
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
         ]);
         Molecule::dna("Independent originating edited38", EDITED, Topology::Linear).unwrap()
@@ -219,6 +225,8 @@ fn saved(incomplete: bool) -> (Molecule, MaterialOrigin, Workspace) {
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         });
         Molecule::dna(
             "Independent originating stock40",

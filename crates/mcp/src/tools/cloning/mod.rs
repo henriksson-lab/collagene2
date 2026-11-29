@@ -396,7 +396,7 @@ impl CollageneServer {
         }).await
     }
     #[tool(
-        description = "Design inverse-PCR replacement/insertion/deletion primers from an explicit circular source and independently supplied circular target. origin and origin_workspace are required nullable fields: null/null declares an original reference hypothesis; a saved Run/Derived selection requires its exact immutable native workspace and fresh source-event attestation. Reconstructs the origin when present, then actual PCR, phosphorylation and circular ligation. Nicked/unsupported templates refuse without repair or metadata authority. Atomically stores an unverified candidate and full source-bound artifact; inherited incomplete findings remain explicit. Verify the returned plan_revision before export/use; no persistent project writes or experimental success are implied."
+        description = "Design inverse-PCR replacement/insertion/deletion primers from an explicit circular source and independently supplied circular target. origin and origin_workspace are required nullable fields: null/null declares an original reference hypothesis; a saved Run/Derived selection requires its exact immutable native workspace and fresh source-event attestation. Reconstructs the origin when present, then actual PCR, phosphorylation and circular ligation. options.parental_template_treatment is required nullable; an explicit treatment includes the exact DpnI profile and nullable conditions. Original sources require explicit original_generation; saved origins require it null and use fresh inherited state. Treatment assesses parent and amplicon separately and never establishes template absence, cleanup or experimental success. Nicked/unsupported templates refuse without repair or metadata authority. Atomically stores an unverified candidate and full source-bound artifact; inherited incomplete findings remain explicit. Verify the returned plan_revision before export/use; no persistent project writes or experimental success are implied."
     )]
     pub(crate) async fn design_inverse_pcr(
         &self,
@@ -425,7 +425,18 @@ impl CollageneServer {
             let text=bounded_json_limit(&Evidence{document:&args.document,target:&args.target,origin:&args.origin,origin_workspace:&args.origin_workspace,source_event:origin.as_ref().map(|o|o.event()),engine_version:verification::ENGINE_VERSION,inverse_pcr:&design},32*1024*1024)?;
             let artifact_id=blake3::hash(text.as_bytes()).to_hex().to_string();let plan_revision=collagene_core::planning::plan::DesignPlan::revision(&design.plan);
             let plan_bytes=bounded_json_limit(&design.plan,32*1024*1024)?.len().checked_add(bounded_json_limit(&target,32*1024*1024)?.len()).ok_or_else(||bad("Inverse-PCR storage accounting overflow."))?;
-            let result=output(json!({"document":args.document,"target":args.target,"origin":args.origin,"origin_workspace":args.origin_workspace,"source_event":origin.as_ref().map(|o|o.event()),"context_revision":expected,"plan_revision":plan_revision,"verified":false,"forward":design.forward,"reverse":design.reverse,"source_revision":design.source_revision,"target_revision":design.target_revision,"computed_status":design.verification.status,"findings":design.verification.findings,"warnings":design.warnings,"artifact_id":artifact_id}))?;
+            let parental_template_reviews = design.verification.step_reports.iter()
+                .filter_map(|step| step.parental_template_review().map(|review| (step.step_index, review)))
+                .map(|(step_index, review)| {
+                    Ok(json!({"step_index":step_index,
+                        "template_absence":review.template_absence,
+                        "binding":review.binding,
+                        "protocol_lines":review.protocol_lines().map_err(bad)?}))
+                }).collect::<Result<Vec<_>,ErrorData>>()?;
+            let result=output(json!({"document":args.document,"target":args.target,"origin":args.origin,"origin_workspace":args.origin_workspace,"source_event":origin.as_ref().map(|o|o.event()),"context_revision":expected,"plan_revision":plan_revision,"verified":false,"forward":design.forward,"reverse":design.reverse,"source_revision":design.source_revision,"target_revision":design.target_revision,"computed_status":design.verification.status,"findings":design.verification.findings,
+                "parental_template_treatment":args.options.parental_template_treatment,
+                "parental_template_reviews":parental_template_reviews,
+                "warnings":design.warnings,"artifact_id":artifact_id}))?;
             let mut store=server.session.store.lock().unwrap();let new_plan=!store.plans.contains_key(&plan_revision);let new_artifact=!store.artifacts.contains_key(&artifact_id);
             if let Some(existing)=store.artifacts.get(&artifact_id){if !matches!(existing.data,ArtifactData::Text(_))||existing.filename!="sequence-analysis.json"||existing.mime_type!="application/json"{return Err(bad("Inverse-PCR artifact has another representation; no candidate was published."));}}
             if (new_plan&&store.plans.len()>=MAX_ITEMS)||(new_artifact&&store.artifacts.len()>=MAX_ITEMS){return Err(bad("Inverse-PCR candidate/artifact capacity reached; nothing was published."));}
@@ -641,7 +652,7 @@ impl CollageneServer {
                 return Err(bad("catalog pin and ordered enzyme selection differ"));
             }
         }
-        let enzymes = selection.resolved_enzymes(&catalog).map_err(bad)?;
+        let enzymes = selection.recognition_enzymes(&catalog).map_err(bad)?;
         let server = self.clone();
         self.compute(move|| {
             let molecule={

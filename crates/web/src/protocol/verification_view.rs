@@ -137,6 +137,7 @@ pub(crate) fn report(
 ) -> impl IntoView + use<> {
     view! {
         {standard_review(report.standard_review.as_ref())}
+        {crate::cloning::preparation::template_treatment::view::evidence(report)}
         {findings(&report.findings)}
     }
 }

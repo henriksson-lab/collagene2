@@ -167,6 +167,8 @@ fn fixture() -> Fixture {
                 forward: Primer::new("Vector F", "CACGTTCG", "").unwrap(),
                 reverse: Primer::new("Vector R", "ACGGAATT", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::ReconstructMaterial {
                 template: Source::Input("cut".into()),
@@ -177,6 +179,8 @@ fn fixture() -> Fixture {
                 forward: Primer::new("Insert F", "AATTCCGT", "").unwrap(),
                 reverse: Primer::new("Insert R", "TGACGATC", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::HomologyAssembly {
                 fragments: vec![

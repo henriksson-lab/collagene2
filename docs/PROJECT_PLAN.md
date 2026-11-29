@@ -5876,9 +5876,9 @@ remain separate. Exhaustive mathematical scoring does not establish a unique
 physical reaction product or experimental success. Hierarchical multi-reaction
 objectives remain separate unfinished scope.
 
-Inverse-PCR parental-template treatment remains a scientific-model gap. DpnI
+The current parental-template treatment implementation is recorded below. DpnI
 requires positive N6-adenine methylation recognition; appending GATC cut geometry
-to the ordinary catalogue would be incorrect. Fully methylated, hemimethylated,
+to the ordinary catalogue alone would be incorrect. Fully methylated, hemimethylated,
 unmodified and unknown sites require distinct evidence; actual parental template
 and newly synthesized PCR material must remain bound to their native source and
 operation. Cleavage cannot prove physical template removal. The [source-specific scientific admission notes](audits/parental-template-admission-current.md)
@@ -5899,3 +5899,32 @@ passing cases were retained, with only the failed fixture reexecuted. No
 production scientific rule was weakened. [Exact source and execution evidence](audits/fusion-best-current-integration.json)
 and [workflow boundary](audits/fusion-best-current.md) record the scope. Final
 GUI/installed-platform acceptance remains unperformed; the full goal is active.
+
+
+### Parental-template treatment implementation — 29 November 2026
+
+The current batch admits DpnI through an explicit positive Dam-N6A requirement,
+a source-scoped NEB formulation and the existing positional cleavage kernel.
+Recognition remains available; chemistry-blind assumed-complete product routes
+refuse the positive requirement. The catalogue schema5 / edition2026-11-29.1
+contains41 geometries,17 formulations and136 ordinary observations. All original
+40 geometry/alias records are unchanged.
+
+Inverse-PCR treatment is attached to its exact native PCR operation. Originals
+require explicit generation assumptions; saved origins retain actual native
+state. The same execution assesses parent and new PCR strands, including hemi,
+unknown, adjacent CpG/C5C, continuity and incomplete-scan cases. Typed step
+evidence and HTML/PDF retain the source/profile/site facts without asserting
+physical template removal. Existing intended molecular products remain separate
+from that advisory evidence. Current internal formats are plan37/candidate39/
+worker145/science43/active draft28, catalogue selection2; unsupported encodings
+are rejected directly. [Method workflow](MUTAGENESIS.md). Final native compilation across 11 affected
+packages, web/worker WASM compilation, 153 distinct effective focused native cases
+and default actual memory-only MCP stdio pass. The client fixture's independent
+circular-origin oracle was corrected; its next refusal check exposed and closed
+a real fresh-design catalogue-pin gap. Only the affected case was reexecuted;
+152 independent passing cases were retained. The native compiler now validates
+current profile/conditions membership, while documentary receipt validation
+retains current-format historical pins. [Exact source and execution ledger](audits/dpni-template-current-integration.json)
+and [scope summary](audits/dpni-template-current.md) record the boundary. Final
+GUI/platform acceptance remains unperformed and the broader goal stays active.

@@ -139,6 +139,8 @@ pub struct Options {
     pub forward_length: usize,
     pub reverse_length: usize,
     pub reverse_tail_bases: usize,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub parental_template_treatment: Option<mutagenesis::ParentalTemplateTreatment>,
 }
 impl Default for Options {
     fn default() -> Self {
@@ -146,6 +148,7 @@ impl Default for Options {
             forward_length: 20,
             reverse_length: 20,
             reverse_tail_bases: 0,
+            parental_template_treatment: None,
         }
     }
 }
@@ -320,6 +323,7 @@ pub fn request<I: IntendedEdit + ?Sized>(
     )?;
     let edit = literal_edit(draft)?;
     let native = InversePcrOptions {
+        parental_template_treatment: options.parental_template_treatment.clone(),
         edit_start: edit.start,
         edit_end: edit.end,
         inserted: edit.replacement.clone(),
@@ -433,7 +437,7 @@ pub fn from_design<I: IntendedEdit + ?Sized>(
         return Err("The native inverse-PCR input shape changed; inspect the adapter.".into());
     }
     match preparation.plan.steps.first_mut() {
-        Some(Operation::Pcr{template:Source::Input(id),..}) if captured.origin.is_none()&&id=="template" => *id=captured.input_id.clone(),
+        Some(Operation::Pcr{template:Source::Input(id),..}|Operation::DeclareSourceModifications{template:Source::Input(id),..}) if captured.origin.is_none()&&id=="template" => *id=captured.input_id.clone(),
         Some(Operation::ReconstructRunProduct{template:Source::Input(id),..}|Operation::ReconstructMaterial{template:Source::Input(id),..}) if captured.origin.is_some()&&id=="template"=>*id=captured.input_id.clone(),
         _=>return Err("The native inverse-PCR preparation no longer starts with the expected original-source PCR.".into()),
     }
@@ -628,6 +632,7 @@ mod tests {
                 forward_length: 8,
                 reverse_length: 8,
                 reverse_tail_bases: 0,
+                parental_template_treatment: None,
             },
         )
     }

@@ -1,0 +1,1827 @@
+{
+  "date": "2026-11-29T01:24:14.226886+00:00",
+  "base_commit": "793310a12b5f355da4be9ad53d4b2d072855575b",
+  "scope": "DpnI positive modification requirement; same-execution parent/PCR advice; current native schema, web/MCP and HTML/PDF",
+  "status": "Focused cases and final native/WASM compilation pass; full delivery goal remains active.",
+  "native_build": {
+    "exit_code": 0,
+    "seconds": 406.5646781921387
+  },
+  "fixture_rebuild": {
+    "exit_code": 0,
+    "seconds": 176.45203852653503
+  },
+  "historical_unique_case_failures": 1,
+  "historical_failed_case_executions": 2,
+  "effective_case_failures": 0,
+  "fixture_recheck": {
+    "package": "collagene-mcp",
+    "target": "cloning",
+    "test": "mutation_intent_tools::frozen_literal_intent_then_independent_inverse_pcr_and_wrong_target_check",
+    "result": "ok",
+    "exit_code": 0,
+    "binary_sha256": "9b965830232ceb961db8c835b1719a23af5f4a1f644611bd747096d7e11a4bce"
+  },
+  "delta_after_initial_cases": [
+    "crates/core/src/cloning/pcr/mutagenesis.rs",
+    "crates/mcp/tests/cloning/mutation_intent_tools.rs"
+  ],
+  "native_command": {
+    "command": [
+      "cargo",
+      "test",
+      "--offline",
+      "--locked",
+      "-j2",
+      "-p",
+      "collagene-assembly-standards",
+      "-p",
+      "collagene-core",
+      "-p",
+      "collagene-desktop-host",
+      "-p",
+      "collagene-desktop-mcp",
+      "-p",
+      "collagene-desktop-sync-host",
+      "-p",
+      "collagene-enzyme-catalog",
+      "-p",
+      "collagene-library-host",
+      "-p",
+      "collagene-library-sharing",
+      "-p",
+      "collagene-mcp",
+      "-p",
+      "collagene-repository",
+      "-p",
+      "collagene-web",
+      "--features",
+      "collagene-core/json-schema",
+      "--no-run",
+      "--message-format=json"
+    ],
+    "env": {
+      "TMPDIR": "/big/temp/collagene2-tmp",
+      "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+      "CARGO_INCREMENTAL": "0",
+      "CARGO_PROFILE_DEV_DEBUG": "0",
+      "CARGO_PROFILE_TEST_DEBUG": "0"
+    }
+  },
+  "wasm_command": "cargo check --offline --locked -j2 -p collagene-web -p analysis-worker --features collagene-core/json-schema --target wasm32-unknown-unknown --message-format=json",
+  "distinct_passing_native_cases": 153,
+  "case_index": "docs/audits/dpni-template-current-cases.tsv",
+  "case_index_sha256": "ae2d9f2396662fded53639fe854583b887a5fca729d78d1626ab45b720a7e9b5",
+  "current_input_files": {
+    "crates/assembly-standards/data/moclo-l0-2011/profile.json": {
+      "sha256": "f73292215b0cff8e0af4e6cf459b530d4703eeb12c5bf313f8dee5e35fe59c09",
+      "bytes": 8576
+    },
+    "crates/assembly-standards/data/phytobrick-2015/profile.json": {
+      "sha256": "777dc92da75706db7c810a1f158f72c8cecbd7285bfbc6443e975f24c948cb3e",
+      "bytes": 52858
+    },
+    "crates/assembly-standards/data/rfc10-2007/profile.json": {
+      "sha256": "ccfe40473c94e06cf3968473de93772c59004fe2fa5a50ba2f241b5c73d74e69",
+      "bytes": 6400
+    },
+    "crates/assembly-standards/data/rfc1000-l0-2026/profile.json": {
+      "sha256": "2169a8041f3e66977f63a4f3b1bd9b3df8c9d6518d35a626c71ced65e7b0caaa",
+      "bytes": 5935
+    },
+    "crates/core/src/chemistry/source_host.rs": {
+      "sha256": "bed1105b97c9606ffc85d02797e9a71c83115f1e97198a78c49a9159cea89b1d",
+      "bytes": 10451
+    },
+    "crates/core/src/chemistry/tracked_duplex.rs": {
+      "sha256": "1d87bf2c7839dff1dff8bc58ed71fa6280460080ebcc89cf3be810c6ecdefe0c",
+      "bytes": 73009
+    },
+    "crates/core/src/cloning/assembly/library_history.rs": {
+      "sha256": "452751d60a916fb4332523394af155c0bc3884d01e13fcbf994ebcdca70913d8",
+      "bytes": 19404
+    },
+    "crates/core/src/cloning/assembly/recipe.rs": {
+      "sha256": "788cbe894f0fa0c31fc186a476d6f983ac65bae2505b43b64baba65ca1360a02",
+      "bytes": 93586
+    },
+    "crates/core/src/cloning/assembly/standards/declared_tests.rs": {
+      "sha256": "5578c4c017aeafd39a199cee09abfb6a57c36bc6cc0b885e392aa76448319b9d",
+      "bytes": 19764
+    },
+    "crates/core/src/cloning/assembly/standards/phyto_tests.rs": {
+      "sha256": "6f7fec09f2ae659a52a48891c134f73b968757fc29722f50f9736cad205f3892",
+      "bytes": 10517
+    },
+    "crates/core/src/cloning/assembly/standards/prepared_tests.rs": {
+      "sha256": "9f2835528628932fe3d8c29b855cc23a98b4ab874e5538c94a80285a55854eea",
+      "bytes": 20297
+    },
+    "crates/core/src/cloning/golden_gate/domestication/preparation.rs": {
+      "sha256": "2edf7f72f6901103cc4003fd1ffd56acea88416802e384f7cc2bece516d20191",
+      "bytes": 34317
+    },
+    "crates/core/src/cloning/golden_gate/domestication/rounds.rs": {
+      "sha256": "20d27139602fcfd35e7eaf3b8bd5dec3767b5b037276635fb1580f3717ee8def",
+      "bytes": 7788
+    },
+    "crates/core/src/cloning/golden_gate/fusion_design.rs": {
+      "sha256": "849c1edb9f1e5bf4ad3f337a1260120ea2b96bc1dbb5e6a9dbed1acf255d5801",
+      "bytes": 49696
+    },
+    "crates/core/src/cloning/golden_gate/junction_edit.rs": {
+      "sha256": "423d9dddb12539ad3110a879ec957bb5fd64e3afe0d5e890e53eb70b2e99c782",
+      "bytes": 29689
+    },
+    "crates/core/src/cloning/golden_gate/primers.rs": {
+      "sha256": "e68368e325394ffe5a892e41ea108dc9ffb443521992af52505f84550cfb6efd",
+      "bytes": 24299
+    },
+    "crates/core/src/cloning/golden_gate/reaction.rs": {
+      "sha256": "8f09553fdf3e11c0e76630f4749f6c8655063fdd15ec7f62b8b3fb7773652d37",
+      "bytes": 23892
+    },
+    "crates/core/src/cloning/ligation/recipe.rs": {
+      "sha256": "015c4a36d18a3a74447e3b154e9ba701b9d29046d6a11e8b26f092b866c49c05",
+      "bytes": 24120
+    },
+    "crates/core/src/cloning/ligation/tailing_recipe.rs": {
+      "sha256": "5d91db61b233bf0f2c47d0711619ab36095826ddacb9ed53d729d68762abae01",
+      "bytes": 21343
+    },
+    "crates/core/src/cloning/overlap/extension/digest.rs": {
+      "sha256": "19b6df8fdd928d72f3a0f994f0e7137a769a3c220687f2a7f8c452e1d2d9e8d9",
+      "bytes": 14501
+    },
+    "crates/core/src/cloning/overlap/extension/pcr.rs": {
+      "sha256": "980e87a534b27fe556ab77bb52b6a182e7d49551ad6a67be8e0f5c6c70a17da9",
+      "bytes": 6904
+    },
+    "crates/core/src/cloning/overlap/extension/primers.rs": {
+      "sha256": "65a884fd0a7746bd08c82b77ec0b1a7b992a6145f1763ae18454193f64199ffb",
+      "bytes": 57831
+    },
+    "crates/core/src/cloning/pcr/digest.rs": {
+      "sha256": "f4855edce1f4348766dc2c9d5233cb47c3f4011fdc5730059f2dac762bbe81b9",
+      "bytes": 15280
+    },
+    "crates/core/src/cloning/pcr/mismatch_digest.rs": {
+      "sha256": "d57f1015a4f269dca67488de1531b45a158919b9eb04552ec84073aa6024df97",
+      "bytes": 18201
+    },
+    "crates/core/src/cloning/pcr/mod.rs": {
+      "sha256": "130b878a5bfc24f15a1176eb2f6496049b4bac9b5ca7b59207271a1b4ad253e7",
+      "bytes": 285
+    },
+    "crates/core/src/cloning/pcr/mutagenesis.rs": {
+      "sha256": "fbda4ad552d6570f880dac05ae1e42d5ebf4a5d18fa0315f55429deb42e6450c",
+      "bytes": 37941
+    },
+    "crates/core/src/cloning/pcr/template_carryover/mod.rs": {
+      "sha256": "c5d40bb0e7b15ff5b11ae924c6af2e91e6d8e056dd6811b703dd323cf78ab554",
+      "bytes": 16263
+    },
+    "crates/core/src/cloning/pcr/template_carryover/tests.rs": {
+      "sha256": "5f0f07e07daad07367ddef675031c8fc5f8bbf637ce229bf9f93aac60171b3f4",
+      "bytes": 10871
+    },
+    "crates/core/src/cloning/restriction/catalog.rs": {
+      "sha256": "6f88961395d0d37186096e041e9babd99952d30ff09e32301f93dd4dc395741d",
+      "bytes": 26230
+    },
+    "crates/core/src/cloning/restriction/ivt_linearization/tests.rs": {
+      "sha256": "f374b0fc11c4b4e4628bb89e2caca263faad819b9056f9e75be3fb5c6e937460",
+      "bytes": 17967
+    },
+    "crates/core/src/cloning/restriction/run_digest.rs": {
+      "sha256": "e9ad080b0c325f9a600b48b16c4e49f3b31c22ffcbd8d2ea66aa961a40b90d29",
+      "bytes": 9884
+    },
+    "crates/core/src/cloning/topo/graph_history.rs": {
+      "sha256": "719724518a0558b53b2f32a91ad31271aa9931318504c240bf9912eeb5aed1d5",
+      "bytes": 31980
+    },
+    "crates/core/src/documents/workspace.rs": {
+      "sha256": "0200e265ce17ac621f048acee59c1df0c072b6c435a13d90ce8b7b44267ddf61",
+      "bytes": 54931
+    },
+    "crates/core/src/material/capsule.rs": {
+      "sha256": "d5cf7c9835f3912056cada15a54fc30ab1290c184a70d2fd1e9d4927268db792",
+      "bytes": 72346
+    },
+    "crates/core/src/material/derivation/digest.rs": {
+      "sha256": "14ab9b477c4a71f7ae3ddd66ad01ea3eee1a7084212418348a23781566382156",
+      "bytes": 10050
+    },
+    "crates/core/src/material/derivation/mod.rs": {
+      "sha256": "84049450747d897214eb4fa6d1279f2afbbcf6cbd4bcc5cbaefbba9d8b2be46e",
+      "bytes": 81651
+    },
+    "crates/core/src/material/derivation/reaction_conditions.rs": {
+      "sha256": "3433c00ec99a81c66965ac1ceeef668c595d3923ef0a3e7bc9d09ed4c42a81a9",
+      "bytes": 16829
+    },
+    "crates/core/src/material/lineage.rs": {
+      "sha256": "edf470d45a4fe8adba80fc9bb1423175731e8762834e489028779dcf026704a3",
+      "bytes": 27433
+    },
+    "crates/core/src/material/run.rs": {
+      "sha256": "959dbdd66db471f302c833840d049a32b01041b6a2c14adddf745d2f209536b4",
+      "bytes": 29466
+    },
+    "crates/core/src/output/pdf.rs": {
+      "sha256": "54285d241b77dbc87e8e8c7e8c10ab33dc3aed310ad8bcc69a445e34d96faa5e",
+      "bytes": 104743
+    },
+    "crates/core/src/output/standard_review.rs": {
+      "sha256": "9240887a066e5feb3399b9d0ebed05c1f73edd5a241b1e4019932699de0ccd7a",
+      "bytes": 5342
+    },
+    "crates/core/src/planning/oligos.rs": {
+      "sha256": "fe736c1c0e7e949f2861e60d0d2f4b2ff8282478dc9b800b395109503c765244",
+      "bytes": 41189
+    },
+    "crates/core/src/planning/plan.rs": {
+      "sha256": "6f883b27af380b949d94c6178a1311d330c88482deedca125ea6e5c1006d80a6",
+      "bytes": 16843
+    },
+    "crates/core/src/protocol/execution/output.rs": {
+      "sha256": "595c36eb5c22d690332660a7c8e3745fe372afefa1974a9371210a44a11ad2d6",
+      "bytes": 17324
+    },
+    "crates/core/src/protocol/schema.rs": {
+      "sha256": "e4158ff9c49176a8ce4d5c30cc338a662cf8bbc236d17306caa7c27bea2e3cfe",
+      "bytes": 51270
+    },
+    "crates/core/src/verification/ancestry/tests.rs": {
+      "sha256": "e5ea77c7704c9be3e80c51b6d1ac06df63ec450016681ed2ba9f0a5a85c1ccca",
+      "bytes": 38608
+    },
+    "crates/core/src/verification/engine.rs": {
+      "sha256": "d05689454543121acd98400ac4fddad7ceec1b2f80321c405ca580c5b8e30489",
+      "bytes": 18801
+    },
+    "crates/core/src/verification/engine/execution.rs": {
+      "sha256": "0bc69fb633b53ab17ae451e6ecfc5b68d3e23dc1d922fe9bdec3400792de0ad5",
+      "bytes": 34273
+    },
+    "crates/core/src/verification/engine/operation.rs": {
+      "sha256": "3ddb196bebc793c8212145fbcdb24657400304014d2f9055819f5394858a7c6c",
+      "bytes": 137861
+    },
+    "crates/core/src/verification/engine/parental_template.rs": {
+      "sha256": "8868e745ae39baaa4737e2a760b66cf146c5015c0d5fca989b2c8c0f265856a4",
+      "bytes": 2782
+    },
+    "crates/core/src/verification/evidence.rs": {
+      "sha256": "a088c7c87134330073c7552ad1e43526fda52152b0fa9a4db4f34362bdabd1b3",
+      "bytes": 29017
+    },
+    "crates/core/src/verification/mod.rs": {
+      "sha256": "6c39e6e2b96a67b4df261ab95ed2ba2d19f20caf3b877973127fb89c42851010",
+      "bytes": 364
+    },
+    "crates/core/src/verification/output.rs": {
+      "sha256": "409ae48af965c9be9115edcf54992c618edaede80953d14a33a66685c146ac52",
+      "bytes": 51431
+    },
+    "crates/core/src/verification/replay_budget.rs": {
+      "sha256": "89d036ebb93afb95496e536806b89364cc8239526120c426a503d79047dfe175",
+      "bytes": 5468
+    },
+    "crates/core/tests/assembly/combinatorial/combinatorial_tailing.rs": {
+      "sha256": "d481bacd9013c6e5462cc2a30e392ff48748f3b6157ad2f46dd32099cfc135a9",
+      "bytes": 19620
+    },
+    "crates/core/tests/assembly/intent/assembly_substitution_intent.rs": {
+      "sha256": "124871bfae52a59b676743768c129c26f16f8b00fe4702865788ccea27dfe33e",
+      "bytes": 15374
+    },
+    "crates/core/tests/assembly/primer_design/assembly_edited_primer_design.rs": {
+      "sha256": "15876d6ea7ba00933213385acb5c2ffd83f2bbb84e72c9b040d12de7771004c7",
+      "bytes": 19754
+    },
+    "crates/core/tests/assembly/primer_design/assembly_edited_primer_protocol.rs": {
+      "sha256": "791f910e2bc5eae182ef271f14c1da57d398226265202860c00ec78070ea797b",
+      "bytes": 15104
+    },
+    "crates/core/tests/cloning/homology/homology_recipe.rs": {
+      "sha256": "1019051bd8f8b62fa339b6b9f3c1d466391bad8fc6c81cc24f83d8ffb6a913f9",
+      "bytes": 21487
+    },
+    "crates/core/tests/cloning/homology/homology_recipe_protocol.rs": {
+      "sha256": "4f9129923b2a72b96cc9d54a027944ecfb28a5d33943f02dbcaac3e0d8bff2e4",
+      "bytes": 13733
+    },
+    "crates/core/tests/cloning/homology/three_prime_recipe.rs": {
+      "sha256": "f569b57194e952ef8ef07232564a8ed1ae464db524dd252a5972db8165f10441",
+      "bytes": 29895
+    },
+    "crates/core/tests/cloning/ligation/ligation_outcomes_history.rs": {
+      "sha256": "05efb4c8be6350020d128705a116e50393ac36b50a593965ef3e1f4e5372025a",
+      "bytes": 14760
+    },
+    "crates/core/tests/cloning/ligation/ligation_outcomes_pdf.rs": {
+      "sha256": "92dc438f20fde780567e7abdf09b93c3648cf43c5d37f1cb615ed8f36e7c3af2",
+      "bytes": 8032
+    },
+    "crates/core/tests/cloning/ligation/tailing_recipe.rs": {
+      "sha256": "3b02b280ff5721034aec7159585522f57549862897c5449bf7f964d8c6dd9a02",
+      "bytes": 36940
+    },
+    "crates/core/tests/cloning/recombination/recombination_plan.rs": {
+      "sha256": "110f21ec58a7f34898a2add68009b8efd4686bb9d3dc460a0c7ece0ed50cc4f0",
+      "bytes": 21845
+    },
+    "crates/core/tests/cloning/topo/chemistry/checked_topo_verification.rs": {
+      "sha256": "4d90eef467b1dd0d2589646a1aeefe38f55bfa43ef6401e5093cef7137191bd8",
+      "bytes": 8584
+    },
+    "crates/core/tests/cloning/topo/chemistry/processed_topo_verification.rs": {
+      "sha256": "5847337f8b8e9615ac2756e8dccc3fa8f32bfbe2cb3e20d69bc41235eddca170",
+      "bytes": 19586
+    },
+    "crates/core/tests/cloning/topo/chemistry/topo_run_preparation.rs": {
+      "sha256": "01be8f793da5875ba3b584f7aec17ce34319b50645f68c215adc52487d453752",
+      "bytes": 48755
+    },
+    "crates/core/tests/cloning/topo/chemistry/topo_upstream_pcr.rs": {
+      "sha256": "4aeb19be48441d27342c55b7da9aeb36bb108cfdc6202a2fdf537d6b62c0ed23",
+      "bytes": 20623
+    },
+    "crates/core/tests/cloning/topo/chemistry/topo_verification.rs": {
+      "sha256": "6d1312801638d9592c491ba980cd60d88ae771f84a9abed14a44b34991280ef7",
+      "bytes": 11208
+    },
+    "crates/core/tests/cloning/topo/graph/topo_annotated.rs": {
+      "sha256": "cc51bab4b06fe965c597fe3b5c3d346de499e6c0427e6d0a04c088885f5b4f3d",
+      "bytes": 7729
+    },
+    "crates/core/tests/cloning/topo/graph/topo_graph_history.rs": {
+      "sha256": "707c38d6f6d6b3b46a05d3694e48f4db395ebf06664f45a7c99b68ea91385802",
+      "bytes": 23134
+    },
+    "crates/core/tests/common/inverse_pcr_origin.rs": {
+      "sha256": "e1c33467771dfaa29cefa4bd7f2d0eac1f7e31fa8fdfc6a143fbd2d15a4f2317",
+      "bytes": 5196
+    },
+    "crates/core/tests/common/protocol_quantities.rs": {
+      "sha256": "1e9e54a4b2fd701a84df74854b31e4235762d9d704fdbbec34b0bec61d6c9d4f",
+      "bytes": 5025
+    },
+    "crates/core/tests/formats/reports/pdf.rs": {
+      "sha256": "f62c32c9e149c63b65bfbec9ef031c6bc30ac2e725b60b0d3ade378152e4ca4e",
+      "bytes": 13154
+    },
+    "crates/core/tests/formats/reports/protocol_quantities.rs": {
+      "sha256": "78676e82ca4312d92426d25bb1c03afb1c342f8e42008a9c93ab34153a57c199",
+      "bytes": 14114
+    },
+    "crates/core/tests/formats/reports/protocol_quantities_composition.rs": {
+      "sha256": "fbce80d358b45c328a90a93f7dd3fd3340c88fc1186cf3a888045ecbe327488d",
+      "bytes": 16031
+    },
+    "crates/core/tests/formats/reports/restriction_setup_quantities.rs": {
+      "sha256": "3bedbdedbbb67b9e79289bde50905883421b9ff92f8da50a9b442e67f440378d",
+      "bytes": 19629
+    },
+    "crates/core/tests/history/runs/mixed_origins.rs": {
+      "sha256": "1ca9b863e03f486092f564f47e30ca0ebe653a5434a868a259e3be7acbcab6b3",
+      "bytes": 11522
+    },
+    "crates/core/tests/history/runs/run_material.rs": {
+      "sha256": "4773d2913cc147c98e0e9a7f3baedfda2758dd1d7e049190fb4371e9b8c04981",
+      "bytes": 24031
+    },
+    "crates/core/tests/history/runs/run_material_continuation.rs": {
+      "sha256": "666ec648fa322f382b04205fedf004eecb8fba9d0bb27c0fd269818e728c7997",
+      "bytes": 42311
+    },
+    "crates/core/tests/history/runs/run_material_inspection_protocol.rs": {
+      "sha256": "634b0dd5252f83f0cc850519eaa3392cbd3c12a33636730e6bfe55f7a859dd48",
+      "bytes": 11914
+    },
+    "crates/core/tests/history/runs/run_material_recipe.rs": {
+      "sha256": "db323b1012457790372acf6ce36a8243f099cdf4370e8caabd8ab82abfe2d9b9",
+      "bytes": 16866
+    },
+    "crates/core/tests/history/runs/run_review.rs": {
+      "sha256": "99238d99d61c097d000fbeae4c348b336967b720ef2a042f3206801d3a5f37b8",
+      "bytes": 15587
+    },
+    "crates/core/tests/materials/derivation/material_derivation.rs": {
+      "sha256": "8c506dda134e032bf29cb01b94c217b674d615e2312293d4b56f9b9d27b58f11",
+      "bytes": 25206
+    },
+    "crates/core/tests/materials/derivation/material_derivation_actions.rs": {
+      "sha256": "3ca4f33062c14031bd15dcf7ef407e75737f8b1d258dbc5b43a860239bb910d0",
+      "bytes": 25812
+    },
+    "crates/core/tests/materials/derivation/material_derivation_digest_history.rs": {
+      "sha256": "3f649246c91f3290e20662366b37a953eee43e4191327d9dbf09cd6ab17af070",
+      "bytes": 16982
+    },
+    "crates/core/tests/materials/derivation/material_derivation_preparation.rs": {
+      "sha256": "4570f8020677e9917968c66f07b374a56584e4d664c858c017cac747a09ed661",
+      "bytes": 19869
+    },
+    "crates/core/tests/materials/derivation/material_pcr.rs": {
+      "sha256": "df4c817e912501eac6f3e966cf55dfd9120cf97604a59e5685d09b9bde3a4df6",
+      "bytes": 14085
+    },
+    "crates/core/tests/materials/derivation/material_pcr_staggered.rs": {
+      "sha256": "856eed9a6cc79711774819b5771a92da055b6a56ed672ff1e13df7034cf0132e",
+      "bytes": 8817
+    },
+    "crates/core/tests/materials/derivation/material_terminal_processing.rs": {
+      "sha256": "7ce4360a1969cd368080020a46d11ddecdddeafd5423264c95f9337c11142c92",
+      "bytes": 26723
+    },
+    "crates/core/tests/materials/overlap_extension/overlap_extension_catalog_protocol.rs": {
+      "sha256": "c743a3121ba0dcdf15a65a12f80db9d0ad4a2e2301bf1828b30fa9e221f19e7f",
+      "bytes": 14896
+    },
+    "crates/core/tests/materials/overlap_extension/overlap_extension_catalog_recipe.rs": {
+      "sha256": "451c86a28bcd817d239ad243e1488985970d9955307b62294886843676349de8",
+      "bytes": 12281
+    },
+    "crates/core/tests/materials/overlap_extension/overlap_extension_digest_inspection.rs": {
+      "sha256": "680f9a527159a77f47af1dd6cdb0a767bcaa227a44376d4b7293ecc083b6c90e",
+      "bytes": 20628
+    },
+    "crates/core/tests/materials/overlap_extension/overlap_extension_material.rs": {
+      "sha256": "c0b7ae63b03a933f468cb6fd8c9d1b42a6a191977d1d611d9979ed742148e67b",
+      "bytes": 16313
+    },
+    "crates/core/tests/materials/overlap_extension/overlap_extension_protocol.rs": {
+      "sha256": "615bbd36bdcffd50c7db6708463777352c77b0761a5b26761105ff41d18b0872",
+      "bytes": 16341
+    },
+    "crates/core/tests/materials/overlap_extension/overlap_extension_recipe.rs": {
+      "sha256": "4e7f2aa9424cdbbff8463fe4d3862d70b1a1abf9f8a5a88130c2c8f3575689ed",
+      "bytes": 16767
+    },
+    "crates/core/tests/materials/overlap_extension/overlap_extension_recipe_protocol.rs": {
+      "sha256": "96d465d0bf0b75c041eb892188838283b06781794fe120f0cb44871d55173ea3",
+      "bytes": 12175
+    },
+    "crates/core/tests/materials/pcr/inverse_pcr_material.rs": {
+      "sha256": "024b69170b8fabeda1d7d56c0208164c073d89c55ce12d29221cfafd6fc7fd20",
+      "bytes": 25640
+    },
+    "crates/core/tests/materials/pcr/inverse_pcr_outputs.rs": {
+      "sha256": "cd03eb12ba6eed8b1e415b4dd74bd35e3a47b0a360cb5f9594806afc79d22479",
+      "bytes": 8827
+    },
+    "crates/core/tests/materials/pcr/mismatch_recipe.rs": {
+      "sha256": "d74481120ca65be3c5d9e5dc05dedb181b74d219f8b1bea0fe1627469b2ed2e9",
+      "bytes": 14159
+    },
+    "crates/core/tests/materials/pcr/mismatch_recipe_protocol.rs": {
+      "sha256": "1308200f91452caaa04bb4a4e722e1bd6191614a7fc91c7ef9a3eff90e7ea4fc",
+      "bytes": 11272
+    },
+    "crates/core/tests/materials/pcr_digest/mismatch_pcr_catalog_recipe.rs": {
+      "sha256": "32bf945ad22dbc66cebaf9cccadfc8a557216ee46cf1523bf53d9eafaaa7d90f",
+      "bytes": 21263
+    },
+    "crates/core/tests/materials/pcr_digest/mismatch_pcr_digest_inspection.rs": {
+      "sha256": "962116b8869ad27ab028efbaf59b7ff4178070be04856bb89a52aeb6925057c5",
+      "bytes": 14793
+    },
+    "crates/core/tests/materials/pcr_digest/pcr_digest_run_inspection.rs": {
+      "sha256": "98775aa01121ca25918c7eb03a6510fbd438ae57ddc09b831f8d715270edb0b0",
+      "bytes": 11287
+    },
+    "crates/core/tests/materials/recipes/chemistry_audit.rs": {
+      "sha256": "46233c7b437f1c249eb0e6af2ce8f67747737aa28ca27e171ce57f88a1968e36",
+      "bytes": 9571
+    },
+    "crates/core/tests/materials/recipes/material_origin_protocol.rs": {
+      "sha256": "fffe698d28511e886d245e11986921a79781fa2fc27f649f7e252ced0a74716c",
+      "bytes": 16971
+    },
+    "crates/core/tests/materials/recipes/native_pcr_frames.rs": {
+      "sha256": "4860251d01a53809f26bd3d4fce84936e796c72b4a502a3081613b923f0a285c",
+      "bytes": 15652
+    },
+    "crates/core/tests/materials/recipes/physical_pcr_ancestry.rs": {
+      "sha256": "fd4ae414e9471b4d3cfe1a77613a083614443d1b3f1f8620bcf5b8912a8ab0b0",
+      "bytes": 14593
+    },
+    "crates/core/tests/materials/recipes/physical_pcr_ancestry_protocol.rs": {
+      "sha256": "13776a624e85721f5c03055e8d5422adeb6253f614c6cbcc415366a99db9d256",
+      "bytes": 4666
+    },
+    "crates/core/tests/restriction/inspection/catalog_digest_preparation.rs": {
+      "sha256": "a602784a70cfeff79f1b72ddb5c8fb14ed4911ae924860210515c6ace9281732",
+      "bytes": 13251
+    },
+    "crates/core/tests/restriction/inspection/digest_setups.rs": {
+      "sha256": "c08195f386e3cd4ceeefeb0dd224a5675d89020c0a16c713a9daea7fe2d5e793",
+      "bytes": 36488
+    },
+    "crates/core/tests/restriction/inspection/dpni_catalog_admission.rs": {
+      "sha256": "08787d1c0cad78a96122003bef0bb25c19583589a71220bfa3ff69c31a62ee97",
+      "bytes": 3242
+    },
+    "crates/core/tests/restriction/inspection/mod.rs": {
+      "sha256": "593dc1b1a7e734bd72f619ff51fd9de56f68b685b6e5ae23dff51a314c1d6838",
+      "bytes": 507
+    },
+    "crates/core/tests/restriction/inspection/reaction_plan_conditions.rs": {
+      "sha256": "310843a5c7538f2fe11296783eced4c4236111f20227d3e9eaf6101573531b81",
+      "bytes": 11540
+    },
+    "crates/core/tests/restriction/inspection/run_catalog_digest.rs": {
+      "sha256": "5d40fd03b948f006ae227d0bb762f671891fdb090a7111264a9c91d44bf31e53",
+      "bytes": 17631
+    },
+    "crates/core/tests/restriction/inspection/run_catalog_digest_protocol.rs": {
+      "sha256": "bc7e34abfc24557dbfb778595bc7c294fb839e7a9d5af32a482301eb0d182302",
+      "bytes": 6072
+    },
+    "crates/core/tests/sequence/annotations/annotation_verification.rs": {
+      "sha256": "53e510f962dacf6d83d8cf9c872be98c861ab62e6ec4445aa14479d1ff634441",
+      "bytes": 12560
+    },
+    "crates/core/tests/verification/design/advanced_verification.rs": {
+      "sha256": "fc407b0b902586c368b1c3a8cacd15adb96dbe97dd90f0cf476b7e3895ab9dc8",
+      "bytes": 25023
+    },
+    "crates/core/tests/verification/design/independent_branches.rs": {
+      "sha256": "ab9f8b730b6e16569de6797ab48103cdad64a2c1adbf810e6949aebf6c3a9c6b",
+      "bytes": 13679
+    },
+    "crates/core/tests/verification/design/mutagenesis.rs": {
+      "sha256": "81509ba2d60e22ab170762188d189c1f4fe696126bf93c4f0906fceb6fd6c1cd",
+      "bytes": 19149
+    },
+    "crates/core/tests/verification/design/mutation_intent.rs": {
+      "sha256": "79981642f4a31450b8b6cede95a5bd7011fef27cfd15af67369c156ecb511627",
+      "bytes": 14181
+    },
+    "crates/core/tests/verification/design/plan_editing.rs": {
+      "sha256": "cd2ffc505650b9e8c47f53c7ad4e5d8b69a9514d380bab907f83e5f65d3f10a5",
+      "bytes": 21114
+    },
+    "crates/core/tests/verification/design/plan_oligos.rs": {
+      "sha256": "0b7662cf54e23a0f7e5439d3e550f809bd90ab3a26bb32130e79d598e1807b03",
+      "bytes": 8720
+    },
+    "crates/core/tests/verification/preparation/cloning_finalize_protocol.rs": {
+      "sha256": "1424750e19258cdb38b2ce566ab314aa207ed517647db606bf9cb04322fd84b5",
+      "bytes": 4250
+    },
+    "crates/core/tests/verification/preparation/cloning_output_protocol.rs": {
+      "sha256": "f3e393283e6e7b672ff73575d57cabcc6669ea658e6422f4f2eb219aa3fddb56",
+      "bytes": 6436
+    },
+    "crates/core/tests/verification/preparation/cloning_outputs.rs": {
+      "sha256": "36f4fd888d090fd5d471825169c0bb49670cde823d20fea39886db5eae7b05e4",
+      "bytes": 12454
+    },
+    "crates/core/tests/verification/preparation/domestication_saved_material.rs": {
+      "sha256": "6153ac4ebd3c671f9361a0d8037e53c82414c46316cf0dbd0a222c74b941e4cd",
+      "bytes": 27371
+    },
+    "crates/core/tests/verification/preparation/mod.rs": {
+      "sha256": "c3dd4b8736856649d07b080fd3e1324bca423affdd3f94a6e30a42112c3946c3",
+      "bytes": 416
+    },
+    "crates/core/tests/verification/preparation/parental_template.rs": {
+      "sha256": "98c14506dd4a093d52f715b507174d4d823070785620a2edc5d3db578f56615f",
+      "bytes": 6444
+    },
+    "crates/core/tests/verification/preparation/review_map_protocol.rs": {
+      "sha256": "65f46b2a3605ebdd7a3a6177ab2dbee990925aaef88a98a5ddb91a639f10f7f9",
+      "bytes": 9846
+    },
+    "crates/desktop-host/src/catalog_backup.rs": {
+      "sha256": "9e1e02eb0947cb9c85eb4b421005c3431c0566f64cb82c3bac68fac7089472a2",
+      "bytes": 80230
+    },
+    "crates/desktop-host/tests/host.rs": {
+      "sha256": "64c53e2c91a713f9fcfe2d5136b3808793fe2a56b6c8f82f9f3da3b7d113c455",
+      "bytes": 22925
+    },
+    "crates/desktop-mcp/tests/session.rs": {
+      "sha256": "361e99b02526bfa5a3ec376e7cf3d790b217cfcaba96c96e01cc59866d740884",
+      "bytes": 10690
+    },
+    "crates/desktop-sync-host/tests/service.rs": {
+      "sha256": "4d66d161e35876cdd38f8675d35d45c850283e107c163bebbba010af643bd742",
+      "bytes": 57444
+    },
+    "crates/enzyme-catalog/data/catalog.json": {
+      "sha256": "15b3800f9ddda8effbb34d27caa963fe62f6b982f070614ffdd275ade0d6e3ca",
+      "bytes": 105274
+    },
+    "crates/enzyme-catalog/src/lib.rs": {
+      "sha256": "5d2d93063ec0f0d1fc92d087f0fac1d772bbfbb4a09c068afff242868854b219",
+      "bytes": 25692
+    },
+    "crates/enzyme-catalog/tests/catalog.rs": {
+      "sha256": "27811a3e31291d976c39b847374e642b6a440f481fa171e37006cb545ca816c5",
+      "bytes": 14354
+    },
+    "crates/enzyme-catalog/tests/hosts_and_formulations.rs": {
+      "sha256": "c52f0b1716e3a29529d548f2997beec23bcac848d40e34334ff9394da58b6929",
+      "bytes": 10272
+    },
+    "crates/enzyme-catalog/tests/requirements.rs": {
+      "sha256": "6a83c7a9c6a4eb8b3887578f0cd4d4aea5ed5500222a93aa1e4d7228d61498ce",
+      "bytes": 4179
+    },
+    "crates/enzyme-catalog/tests/setup.rs": {
+      "sha256": "c003a303f72d4a3f6c476c76571e69c691501d46524c3dbedd16780e348720fe",
+      "bytes": 8244
+    },
+    "crates/library-host/tests/boundary.rs": {
+      "sha256": "9f2d760d1b0fe53c3d93d0bf312a22eb8aa71946b9ef67f8cfd162cbe4fc3afe",
+      "bytes": 21476
+    },
+    "crates/library-sharing/tests/import.rs": {
+      "sha256": "3b4742dcfeb4659946db102c514a640bb0ba7f68426aeac9a4346830a1e0186c",
+      "bytes": 16060
+    },
+    "crates/library-sharing/tests/material_derivation_closure.rs": {
+      "sha256": "65ceb2f05252ecb9ab6c4151a950c1c45653a2a1b1dd26dfba91b47e8c4720eb",
+      "bytes": 15840
+    },
+    "crates/library-sharing/tests/private_open.rs": {
+      "sha256": "e4d5d98ededc83b65d9171b8fdc9daca430b0dffd260f23a20b4c93c46429933",
+      "bytes": 11252
+    },
+    "crates/library-sharing/tests/publication.rs": {
+      "sha256": "ae6ed4132e10cce42a512b5d5b661c87a2b660a3bc5d964015116b6b22e5358c",
+      "bytes": 17072
+    },
+    "crates/library-sharing/tests/saved_material_digest_closure.rs": {
+      "sha256": "632d5061f417274d48b39c854c5bf409f2502afca6c40828f950682a7e20b4b9",
+      "bytes": 20527
+    },
+    "crates/library-sharing/tests/sbol_publication.rs": {
+      "sha256": "51aa6d713296309884c73a60c90c965adb3cd549a1ed15c2e9a0a3fc15fedd4e",
+      "bytes": 15348
+    },
+    "crates/library-sharing/tests/sbol_subsets.rs": {
+      "sha256": "8ec7ca57974ea3d12488438822a80b89d7168e90b6de2f5af9e1700292362778",
+      "bytes": 11410
+    },
+    "crates/mcp/src/tools/assembly/intents.rs": {
+      "sha256": "02c094f1e85c96c0d039ab00b19dc2daab31d42ee7fb8b85108c4a45cdb03499",
+      "bytes": 43904
+    },
+    "crates/mcp/src/tools/catalog/catalog_tools.rs": {
+      "sha256": "eef36308a7f3b24d5eb488af6021e84fd9c35ca366107cdc7dedc87cfff11d1e",
+      "bytes": 13705
+    },
+    "crates/mcp/src/tools/catalog/mod.rs": {
+      "sha256": "b7db512a70a3a084383840e0bf68923bd40673172ab6c655750b7346ced52697",
+      "bytes": 2946
+    },
+    "crates/mcp/src/tools/cloning/mod.rs": {
+      "sha256": "71fa7a4d9e88907681631160c79b1574854dd526040cc292ee78cc773f14bedf",
+      "bytes": 110013
+    },
+    "crates/mcp/tests/analysis/ivt_linearization_tools.rs": {
+      "sha256": "0db2b0b4977a432e0617eb43c1029ab89ab210ea2a6a2df6bbe39897bcc8cfff",
+      "bytes": 16007
+    },
+    "crates/mcp/tests/analysis/screening/mod.rs": {
+      "sha256": "9907e86a565ceec36037dadba287f96f75af44bc6726243aed130d5e11253fcd",
+      "bytes": 16342
+    },
+    "crates/mcp/tests/assembly/assembly_edited_primer_tools.rs": {
+      "sha256": "816ab8dcf368bae6ddcf91e27d212135cb747055a06a340720b8b2829085e155",
+      "bytes": 18488
+    },
+    "crates/mcp/tests/cloning/cloning_gel_tools.rs": {
+      "sha256": "d4b02579eaf26b70f001c55afb5339137bd68fe3c19ec1fad7c625c90f4976cd",
+      "bytes": 31624
+    },
+    "crates/mcp/tests/cloning/mismatch_pcr_digest_tools.rs": {
+      "sha256": "5f3351d25c7275473328c645915f4a887ad2c3f0b27bfd45b2f225bc9d15ef38",
+      "bytes": 11851
+    },
+    "crates/mcp/tests/cloning/mutation_intent_tools.rs": {
+      "sha256": "80e8bc8d02c36f6920441bb18d097891d08d1cb4665e3639c60aa81c68bcf01a",
+      "bytes": 20245
+    },
+    "crates/mcp/tests/cloning/overlap_extension_material_tools.rs": {
+      "sha256": "1346c33cce651445478e35a6adf6674c2987893205b842512686cc8635e91dde",
+      "bytes": 20095
+    },
+    "crates/mcp/tests/cloning/overlap_extension_tools.rs": {
+      "sha256": "85f26b4de78fe445a053df7a3023b998e02f0df7d6ef681b84f3c41e3c96a2bc",
+      "bytes": 8617
+    },
+    "crates/mcp/tests/cloning/reaction_plan_tools.rs": {
+      "sha256": "dda78516fb1367b36b634596ff38cb8182a0ebac37213c959f7f52330a3edcbd",
+      "bytes": 16537
+    },
+    "crates/mcp/tests/methods/golden_gate/golden_gate_reaction_tools.rs": {
+      "sha256": "5414b536581ae998e99b4f842e6e8ff17ffda7fb3e740d10d1acad928727673c",
+      "bytes": 14676
+    },
+    "crates/mcp/tests/methods/topo/saved_topo_tools.rs": {
+      "sha256": "0f443a981925c675bcfbda6aeeb1494d61c9e7bb683f0dbfdc681e21f77ece5f",
+      "bytes": 15478
+    },
+    "crates/mcp/tests/protocol/plan_oligo_tools.rs": {
+      "sha256": "7a4a923b669f6497e2b5bce89f6b970eec4cbe59a4cfd03cf7f18b673609af0b",
+      "bytes": 6868
+    },
+    "crates/mcp/tests/protocol/review_map_tools.rs": {
+      "sha256": "6a5fd45e93aba8efdf4d867ac50ad8762989f04d48aa1a49a18b34b33f667dbf",
+      "bytes": 12239
+    },
+    "crates/mcp/tests/workspace/legacy_step_evidence_tools.rs": {
+      "sha256": "422150d09aa9f7778ffa93583cba16fcc1de1096f75e59b9aa76893021fa36af",
+      "bytes": 7518
+    },
+    "crates/mcp/tests/workspace/materials/material_origin_tools.rs": {
+      "sha256": "00a1e5654480f561ad7e7a32fa36dc1129432a54fdb263b0f6c7b02462e0485a",
+      "bytes": 9153
+    },
+    "crates/mcp/tests/workspace/run_catalog_digest_tools.rs": {
+      "sha256": "51c58d5f59eb63d7af9261c739661991cb9d9aeab33033d532569b93ba62fdd6",
+      "bytes": 13455
+    },
+    "crates/mcp/tests/workspace/run_material_tools.rs": {
+      "sha256": "d31f94c777f3c6edd7af4cc98833a1dd68362658e28b5e31e469375f2a9688de",
+      "bytes": 13977
+    },
+    "crates/mcp/tests/workspace/workspace_read_tools.rs": {
+      "sha256": "f74ef38cf2ea5ea13bf1a8471ba9f95d7b83544c5e1c72dc61eea46ca4b23954",
+      "bytes": 38684
+    },
+    "crates/repository/tests/folders.rs": {
+      "sha256": "62ff9b467ee9fcbdeb3b1f09cb3d13a7faf306f78bba0caf5bbedbe1040e9d1a",
+      "bytes": 26251
+    },
+    "crates/repository/tests/publication_review.rs": {
+      "sha256": "9f2a12a14aa1a8c1e8d5165328f00b3df46efe1bd535859dbaba62ee13dfa081",
+      "bytes": 16379
+    },
+    "crates/repository/tests/repository.rs": {
+      "sha256": "44f85f22b77004471892210b18e2c075b679d2c4bccb7654c397d1daa4f7a0fa",
+      "bytes": 29623
+    },
+    "crates/web/src/app/mod.rs": {
+      "sha256": "80d2beae4caeb1311fb2188f917d9aa0b2893a4dd81b033b8d8a30cad9957b2e",
+      "bytes": 239816
+    },
+    "crates/web/src/assembly/draft/model/tests/run_origin_tests.rs": {
+      "sha256": "8bcef622a34480f974d546aa2b29eadd25d5f04c821f338682e3753536e75885",
+      "bytes": 18456
+    },
+    "crates/web/src/assembly/library/assembly_comparison_model.rs": {
+      "sha256": "c03194a629850b8765c3051afcadfd8decc164f669e3558ccb40674cb753f1a2",
+      "bytes": 12178
+    },
+    "crates/web/src/assembly/library/assembly_saved_designs_model.rs": {
+      "sha256": "7f7e2384be9cd821920dd6e1e84cd562709da1fafdbedbaf1840323e57a69d56",
+      "bytes": 52497
+    },
+    "crates/web/src/assembly/primer_design/assembly_edited_primer_model.rs": {
+      "sha256": "6fe962a11b11055f9a4086bb312608a1b4ebb93756131218017acf0ac3c51f4f",
+      "bytes": 48091
+    },
+    "crates/web/src/assembly/primer_design/assembly_extension_primer_model.rs": {
+      "sha256": "292ff548ed616b05c4d7f48971404ff5154149f140da954124d15310716432ec",
+      "bytes": 57630
+    },
+    "crates/web/src/assembly/primer_design/assembly_inverse_pcr_model.rs": {
+      "sha256": "16db3354bc2988436442a94ebbb3593adafc19d6541732ed9550ff48504729ac",
+      "bytes": 54069
+    },
+    "crates/web/src/assembly/primer_design/assembly_inverse_pcr_view.rs": {
+      "sha256": "b1a3e248b3b1016a61a051c1ee5ade557ef821c98603fb35f39e5ce841bd7497",
+      "bytes": 17273
+    },
+    "crates/web/src/assembly/review/assembly_output_model.rs": {
+      "sha256": "7509641db81dd4af31edfb3457d60a561deb87c7dd69be4b8d77bd30059ecdee",
+      "bytes": 10220
+    },
+    "crates/web/src/assembly/review/assembly_product_model.rs": {
+      "sha256": "06e5958ec6aac0fac94acad6a7ddde59b4a3ed2e6ed052e757a5abb03eea7492",
+      "bytes": 19383
+    },
+    "crates/web/src/assembly/review/assembly_review.rs": {
+      "sha256": "434ec2c61cdeef68a1214fe764a0d082cc2483dba6bfc4dcfd0b7d2a805df0f6",
+      "bytes": 87602
+    },
+    "crates/web/src/cloning/methods/mutagenesis.rs": {
+      "sha256": "56f264349078bb2c38ce70daf28769ae09527512ff16a217d036d48d91ec1237",
+      "bytes": 48890
+    },
+    "crates/web/src/cloning/preparation/cloning_preparations.rs": {
+      "sha256": "88cc8d086ea65be0601e5ee0adafe96861c1a6bbe187a1363ab64af166f3ff06",
+      "bytes": 55776
+    },
+    "crates/web/src/cloning/preparation/mod.rs": {
+      "sha256": "9ed512a4017af5c2b39896a5c83be4bb38f564215056f572cbe969c6de7b83d2",
+      "bytes": 1348
+    },
+    "crates/web/src/cloning/preparation/pcr_digest_model.rs": {
+      "sha256": "daf5e9f9e75b72dd19b0d68499915986d1c41716384206d8d920f841fc512d8c",
+      "bytes": 56727
+    },
+    "crates/web/src/cloning/preparation/template_treatment/mod.rs": {
+      "sha256": "1b65c10c76ba16cb7d3f831e2917b265b60726f997cad99c54c85e8e82ad0613",
+      "bytes": 158
+    },
+    "crates/web/src/cloning/preparation/template_treatment/model.rs": {
+      "sha256": "e0575dcec77cf95e5a943b863b08ba001f0b877c30639238c4854d4732f60638",
+      "bytes": 2909
+    },
+    "crates/web/src/cloning/preparation/template_treatment/view.rs": {
+      "sha256": "f8b38218bc9b4abddd4a50ebe809598a398e5cb57018a42675834d751dbda44a",
+      "bytes": 6565
+    },
+    "crates/web/src/history/run_event_model.rs": {
+      "sha256": "7c59f7d7c03ff1a77a18636de0476cf18893b0bce9c202c8a3e02e220478e876",
+      "bytes": 17658
+    },
+    "crates/web/src/history/saved_run_review_model.rs": {
+      "sha256": "425f3c6ed8d7352991f000329c05168aeb7bddccf5b2bb1ef05f78647e78a405",
+      "bytes": 8633
+    },
+    "crates/web/src/protocol/controller.rs": {
+      "sha256": "80382f793bd2310023b4fb0f12ba1ede02681ded408dab41803a681eb625873f",
+      "bytes": 13131
+    },
+    "crates/web/src/protocol/plan_editing_view.rs": {
+      "sha256": "3c4dc5cbd642881e135c09946e13f166f16b2cc5d5f469ab4326110ccff42e6b",
+      "bytes": 50247
+    },
+    "crates/web/src/protocol/plan_processing_model.rs": {
+      "sha256": "e501bef469b7a63451d9ac151040a95a6d9084bd3c0b6b2e133f0f9ea50eb5ce",
+      "bytes": 8787
+    },
+    "crates/web/src/protocol/protocol_quantities_model.rs": {
+      "sha256": "fb8da821f3f1521a57d5aafa08285e655536dc9446a246724e9c6d09b2dab3e3",
+      "bytes": 50739
+    },
+    "crates/web/src/protocol/step_description.rs": {
+      "sha256": "9e780c2f36910eeee70490a6e3c0cdac7c73c392fbfd905fdb53a954b783a912",
+      "bytes": 16892
+    },
+    "crates/web/src/protocol/verification_view.rs": {
+      "sha256": "54aade75c3659556ac382aab8d7c22ae16ac09bcf9558329c844b6a902db3f38",
+      "bytes": 9300
+    }
+  },
+  "pre_fixture_input_files": {
+    "crates/assembly-standards/data/moclo-l0-2011/profile.json": {
+      "sha256": "f73292215b0cff8e0af4e6cf459b530d4703eeb12c5bf313f8dee5e35fe59c09",
+      "bytes": 8576
+    },
+    "crates/assembly-standards/data/phytobrick-2015/profile.json": {
+      "sha256": "777dc92da75706db7c810a1f158f72c8cecbd7285bfbc6443e975f24c948cb3e",
+      "bytes": 52858
+    },
+    "crates/assembly-standards/data/rfc10-2007/profile.json": {
+      "sha256": "ccfe40473c94e06cf3968473de93772c59004fe2fa5a50ba2f241b5c73d74e69",
+      "bytes": 6400
+    },
+    "crates/assembly-standards/data/rfc1000-l0-2026/profile.json": {
+      "sha256": "2169a8041f3e66977f63a4f3b1bd9b3df8c9d6518d35a626c71ced65e7b0caaa",
+      "bytes": 5935
+    },
+    "crates/core/src/chemistry/source_host.rs": {
+      "sha256": "bed1105b97c9606ffc85d02797e9a71c83115f1e97198a78c49a9159cea89b1d",
+      "bytes": 10451
+    },
+    "crates/core/src/chemistry/tracked_duplex.rs": {
+      "sha256": "1d87bf2c7839dff1dff8bc58ed71fa6280460080ebcc89cf3be810c6ecdefe0c",
+      "bytes": 73009
+    },
+    "crates/core/src/cloning/assembly/library_history.rs": {
+      "sha256": "452751d60a916fb4332523394af155c0bc3884d01e13fcbf994ebcdca70913d8",
+      "bytes": 19404
+    },
+    "crates/core/src/cloning/assembly/recipe.rs": {
+      "sha256": "788cbe894f0fa0c31fc186a476d6f983ac65bae2505b43b64baba65ca1360a02",
+      "bytes": 93586
+    },
+    "crates/core/src/cloning/assembly/standards/declared_tests.rs": {
+      "sha256": "5578c4c017aeafd39a199cee09abfb6a57c36bc6cc0b885e392aa76448319b9d",
+      "bytes": 19764
+    },
+    "crates/core/src/cloning/assembly/standards/phyto_tests.rs": {
+      "sha256": "6f7fec09f2ae659a52a48891c134f73b968757fc29722f50f9736cad205f3892",
+      "bytes": 10517
+    },
+    "crates/core/src/cloning/assembly/standards/prepared_tests.rs": {
+      "sha256": "9f2835528628932fe3d8c29b855cc23a98b4ab874e5538c94a80285a55854eea",
+      "bytes": 20297
+    },
+    "crates/core/src/cloning/golden_gate/domestication/preparation.rs": {
+      "sha256": "2edf7f72f6901103cc4003fd1ffd56acea88416802e384f7cc2bece516d20191",
+      "bytes": 34317
+    },
+    "crates/core/src/cloning/golden_gate/domestication/rounds.rs": {
+      "sha256": "20d27139602fcfd35e7eaf3b8bd5dec3767b5b037276635fb1580f3717ee8def",
+      "bytes": 7788
+    },
+    "crates/core/src/cloning/golden_gate/fusion_design.rs": {
+      "sha256": "849c1edb9f1e5bf4ad3f337a1260120ea2b96bc1dbb5e6a9dbed1acf255d5801",
+      "bytes": 49696
+    },
+    "crates/core/src/cloning/golden_gate/junction_edit.rs": {
+      "sha256": "423d9dddb12539ad3110a879ec957bb5fd64e3afe0d5e890e53eb70b2e99c782",
+      "bytes": 29689
+    },
+    "crates/core/src/cloning/golden_gate/primers.rs": {
+      "sha256": "e68368e325394ffe5a892e41ea108dc9ffb443521992af52505f84550cfb6efd",
+      "bytes": 24299
+    },
+    "crates/core/src/cloning/golden_gate/reaction.rs": {
+      "sha256": "8f09553fdf3e11c0e76630f4749f6c8655063fdd15ec7f62b8b3fb7773652d37",
+      "bytes": 23892
+    },
+    "crates/core/src/cloning/ligation/recipe.rs": {
+      "sha256": "015c4a36d18a3a74447e3b154e9ba701b9d29046d6a11e8b26f092b866c49c05",
+      "bytes": 24120
+    },
+    "crates/core/src/cloning/ligation/tailing_recipe.rs": {
+      "sha256": "5d91db61b233bf0f2c47d0711619ab36095826ddacb9ed53d729d68762abae01",
+      "bytes": 21343
+    },
+    "crates/core/src/cloning/overlap/extension/digest.rs": {
+      "sha256": "19b6df8fdd928d72f3a0f994f0e7137a769a3c220687f2a7f8c452e1d2d9e8d9",
+      "bytes": 14501
+    },
+    "crates/core/src/cloning/overlap/extension/pcr.rs": {
+      "sha256": "980e87a534b27fe556ab77bb52b6a182e7d49551ad6a67be8e0f5c6c70a17da9",
+      "bytes": 6904
+    },
+    "crates/core/src/cloning/overlap/extension/primers.rs": {
+      "sha256": "65a884fd0a7746bd08c82b77ec0b1a7b992a6145f1763ae18454193f64199ffb",
+      "bytes": 57831
+    },
+    "crates/core/src/cloning/pcr/digest.rs": {
+      "sha256": "f4855edce1f4348766dc2c9d5233cb47c3f4011fdc5730059f2dac762bbe81b9",
+      "bytes": 15280
+    },
+    "crates/core/src/cloning/pcr/mismatch_digest.rs": {
+      "sha256": "d57f1015a4f269dca67488de1531b45a158919b9eb04552ec84073aa6024df97",
+      "bytes": 18201
+    },
+    "crates/core/src/cloning/pcr/mod.rs": {
+      "sha256": "130b878a5bfc24f15a1176eb2f6496049b4bac9b5ca7b59207271a1b4ad253e7",
+      "bytes": 285
+    },
+    "crates/core/src/cloning/pcr/mutagenesis.rs": {
+      "sha256": "06746db832c6473b09f2196223202a0c628b2c5588cb39663bff9e89e561980d",
+      "bytes": 37322
+    },
+    "crates/core/src/cloning/pcr/template_carryover/mod.rs": {
+      "sha256": "c5d40bb0e7b15ff5b11ae924c6af2e91e6d8e056dd6811b703dd323cf78ab554",
+      "bytes": 16263
+    },
+    "crates/core/src/cloning/pcr/template_carryover/tests.rs": {
+      "sha256": "5f0f07e07daad07367ddef675031c8fc5f8bbf637ce229bf9f93aac60171b3f4",
+      "bytes": 10871
+    },
+    "crates/core/src/cloning/restriction/catalog.rs": {
+      "sha256": "6f88961395d0d37186096e041e9babd99952d30ff09e32301f93dd4dc395741d",
+      "bytes": 26230
+    },
+    "crates/core/src/cloning/restriction/ivt_linearization/tests.rs": {
+      "sha256": "f374b0fc11c4b4e4628bb89e2caca263faad819b9056f9e75be3fb5c6e937460",
+      "bytes": 17967
+    },
+    "crates/core/src/cloning/restriction/run_digest.rs": {
+      "sha256": "e9ad080b0c325f9a600b48b16c4e49f3b31c22ffcbd8d2ea66aa961a40b90d29",
+      "bytes": 9884
+    },
+    "crates/core/src/cloning/topo/graph_history.rs": {
+      "sha256": "719724518a0558b53b2f32a91ad31271aa9931318504c240bf9912eeb5aed1d5",
+      "bytes": 31980
+    },
+    "crates/core/src/documents/workspace.rs": {
+      "sha256": "0200e265ce17ac621f048acee59c1df0c072b6c435a13d90ce8b7b44267ddf61",
+      "bytes": 54931
+    },
+    "crates/core/src/material/capsule.rs": {
+      "sha256": "d5cf7c9835f3912056cada15a54fc30ab1290c184a70d2fd1e9d4927268db792",
+      "bytes": 72346
+    },
+    "crates/core/src/material/derivation/digest.rs": {
+      "sha256": "14ab9b477c4a71f7ae3ddd66ad01ea3eee1a7084212418348a23781566382156",
+      "bytes": 10050
+    },
+    "crates/core/src/material/derivation/mod.rs": {
+      "sha256": "84049450747d897214eb4fa6d1279f2afbbcf6cbd4bcc5cbaefbba9d8b2be46e",
+      "bytes": 81651
+    },
+    "crates/core/src/material/derivation/reaction_conditions.rs": {
+      "sha256": "3433c00ec99a81c66965ac1ceeef668c595d3923ef0a3e7bc9d09ed4c42a81a9",
+      "bytes": 16829
+    },
+    "crates/core/src/material/lineage.rs": {
+      "sha256": "edf470d45a4fe8adba80fc9bb1423175731e8762834e489028779dcf026704a3",
+      "bytes": 27433
+    },
+    "crates/core/src/material/run.rs": {
+      "sha256": "959dbdd66db471f302c833840d049a32b01041b6a2c14adddf745d2f209536b4",
+      "bytes": 29466
+    },
+    "crates/core/src/output/pdf.rs": {
+      "sha256": "54285d241b77dbc87e8e8c7e8c10ab33dc3aed310ad8bcc69a445e34d96faa5e",
+      "bytes": 104743
+    },
+    "crates/core/src/output/standard_review.rs": {
+      "sha256": "9240887a066e5feb3399b9d0ebed05c1f73edd5a241b1e4019932699de0ccd7a",
+      "bytes": 5342
+    },
+    "crates/core/src/planning/oligos.rs": {
+      "sha256": "fe736c1c0e7e949f2861e60d0d2f4b2ff8282478dc9b800b395109503c765244",
+      "bytes": 41189
+    },
+    "crates/core/src/planning/plan.rs": {
+      "sha256": "6f883b27af380b949d94c6178a1311d330c88482deedca125ea6e5c1006d80a6",
+      "bytes": 16843
+    },
+    "crates/core/src/protocol/execution/output.rs": {
+      "sha256": "595c36eb5c22d690332660a7c8e3745fe372afefa1974a9371210a44a11ad2d6",
+      "bytes": 17324
+    },
+    "crates/core/src/protocol/schema.rs": {
+      "sha256": "e4158ff9c49176a8ce4d5c30cc338a662cf8bbc236d17306caa7c27bea2e3cfe",
+      "bytes": 51270
+    },
+    "crates/core/src/verification/ancestry/tests.rs": {
+      "sha256": "e5ea77c7704c9be3e80c51b6d1ac06df63ec450016681ed2ba9f0a5a85c1ccca",
+      "bytes": 38608
+    },
+    "crates/core/src/verification/engine.rs": {
+      "sha256": "d05689454543121acd98400ac4fddad7ceec1b2f80321c405ca580c5b8e30489",
+      "bytes": 18801
+    },
+    "crates/core/src/verification/engine/execution.rs": {
+      "sha256": "0bc69fb633b53ab17ae451e6ecfc5b68d3e23dc1d922fe9bdec3400792de0ad5",
+      "bytes": 34273
+    },
+    "crates/core/src/verification/engine/operation.rs": {
+      "sha256": "3ddb196bebc793c8212145fbcdb24657400304014d2f9055819f5394858a7c6c",
+      "bytes": 137861
+    },
+    "crates/core/src/verification/engine/parental_template.rs": {
+      "sha256": "8868e745ae39baaa4737e2a760b66cf146c5015c0d5fca989b2c8c0f265856a4",
+      "bytes": 2782
+    },
+    "crates/core/src/verification/evidence.rs": {
+      "sha256": "a088c7c87134330073c7552ad1e43526fda52152b0fa9a4db4f34362bdabd1b3",
+      "bytes": 29017
+    },
+    "crates/core/src/verification/mod.rs": {
+      "sha256": "6c39e6e2b96a67b4df261ab95ed2ba2d19f20caf3b877973127fb89c42851010",
+      "bytes": 364
+    },
+    "crates/core/src/verification/output.rs": {
+      "sha256": "409ae48af965c9be9115edcf54992c618edaede80953d14a33a66685c146ac52",
+      "bytes": 51431
+    },
+    "crates/core/src/verification/replay_budget.rs": {
+      "sha256": "89d036ebb93afb95496e536806b89364cc8239526120c426a503d79047dfe175",
+      "bytes": 5468
+    },
+    "crates/core/tests/assembly/combinatorial/combinatorial_tailing.rs": {
+      "sha256": "d481bacd9013c6e5462cc2a30e392ff48748f3b6157ad2f46dd32099cfc135a9",
+      "bytes": 19620
+    },
+    "crates/core/tests/assembly/intent/assembly_substitution_intent.rs": {
+      "sha256": "124871bfae52a59b676743768c129c26f16f8b00fe4702865788ccea27dfe33e",
+      "bytes": 15374
+    },
+    "crates/core/tests/assembly/primer_design/assembly_edited_primer_design.rs": {
+      "sha256": "15876d6ea7ba00933213385acb5c2ffd83f2bbb84e72c9b040d12de7771004c7",
+      "bytes": 19754
+    },
+    "crates/core/tests/assembly/primer_design/assembly_edited_primer_protocol.rs": {
+      "sha256": "791f910e2bc5eae182ef271f14c1da57d398226265202860c00ec78070ea797b",
+      "bytes": 15104
+    },
+    "crates/core/tests/cloning/homology/homology_recipe.rs": {
+      "sha256": "1019051bd8f8b62fa339b6b9f3c1d466391bad8fc6c81cc24f83d8ffb6a913f9",
+      "bytes": 21487
+    },
+    "crates/core/tests/cloning/homology/homology_recipe_protocol.rs": {
+      "sha256": "4f9129923b2a72b96cc9d54a027944ecfb28a5d33943f02dbcaac3e0d8bff2e4",
+      "bytes": 13733
+    },
+    "crates/core/tests/cloning/homology/three_prime_recipe.rs": {
+      "sha256": "f569b57194e952ef8ef07232564a8ed1ae464db524dd252a5972db8165f10441",
+      "bytes": 29895
+    },
+    "crates/core/tests/cloning/ligation/ligation_outcomes_history.rs": {
+      "sha256": "05efb4c8be6350020d128705a116e50393ac36b50a593965ef3e1f4e5372025a",
+      "bytes": 14760
+    },
+    "crates/core/tests/cloning/ligation/ligation_outcomes_pdf.rs": {
+      "sha256": "92dc438f20fde780567e7abdf09b93c3648cf43c5d37f1cb615ed8f36e7c3af2",
+      "bytes": 8032
+    },
+    "crates/core/tests/cloning/ligation/tailing_recipe.rs": {
+      "sha256": "3b02b280ff5721034aec7159585522f57549862897c5449bf7f964d8c6dd9a02",
+      "bytes": 36940
+    },
+    "crates/core/tests/cloning/recombination/recombination_plan.rs": {
+      "sha256": "110f21ec58a7f34898a2add68009b8efd4686bb9d3dc460a0c7ece0ed50cc4f0",
+      "bytes": 21845
+    },
+    "crates/core/tests/cloning/topo/chemistry/checked_topo_verification.rs": {
+      "sha256": "4d90eef467b1dd0d2589646a1aeefe38f55bfa43ef6401e5093cef7137191bd8",
+      "bytes": 8584
+    },
+    "crates/core/tests/cloning/topo/chemistry/processed_topo_verification.rs": {
+      "sha256": "5847337f8b8e9615ac2756e8dccc3fa8f32bfbe2cb3e20d69bc41235eddca170",
+      "bytes": 19586
+    },
+    "crates/core/tests/cloning/topo/chemistry/topo_run_preparation.rs": {
+      "sha256": "01be8f793da5875ba3b584f7aec17ce34319b50645f68c215adc52487d453752",
+      "bytes": 48755
+    },
+    "crates/core/tests/cloning/topo/chemistry/topo_upstream_pcr.rs": {
+      "sha256": "4aeb19be48441d27342c55b7da9aeb36bb108cfdc6202a2fdf537d6b62c0ed23",
+      "bytes": 20623
+    },
+    "crates/core/tests/cloning/topo/chemistry/topo_verification.rs": {
+      "sha256": "6d1312801638d9592c491ba980cd60d88ae771f84a9abed14a44b34991280ef7",
+      "bytes": 11208
+    },
+    "crates/core/tests/cloning/topo/graph/topo_annotated.rs": {
+      "sha256": "cc51bab4b06fe965c597fe3b5c3d346de499e6c0427e6d0a04c088885f5b4f3d",
+      "bytes": 7729
+    },
+    "crates/core/tests/cloning/topo/graph/topo_graph_history.rs": {
+      "sha256": "707c38d6f6d6b3b46a05d3694e48f4db395ebf06664f45a7c99b68ea91385802",
+      "bytes": 23134
+    },
+    "crates/core/tests/common/inverse_pcr_origin.rs": {
+      "sha256": "e1c33467771dfaa29cefa4bd7f2d0eac1f7e31fa8fdfc6a143fbd2d15a4f2317",
+      "bytes": 5196
+    },
+    "crates/core/tests/common/protocol_quantities.rs": {
+      "sha256": "1e9e54a4b2fd701a84df74854b31e4235762d9d704fdbbec34b0bec61d6c9d4f",
+      "bytes": 5025
+    },
+    "crates/core/tests/formats/reports/pdf.rs": {
+      "sha256": "f62c32c9e149c63b65bfbec9ef031c6bc30ac2e725b60b0d3ade378152e4ca4e",
+      "bytes": 13154
+    },
+    "crates/core/tests/formats/reports/protocol_quantities.rs": {
+      "sha256": "78676e82ca4312d92426d25bb1c03afb1c342f8e42008a9c93ab34153a57c199",
+      "bytes": 14114
+    },
+    "crates/core/tests/formats/reports/protocol_quantities_composition.rs": {
+      "sha256": "fbce80d358b45c328a90a93f7dd3fd3340c88fc1186cf3a888045ecbe327488d",
+      "bytes": 16031
+    },
+    "crates/core/tests/formats/reports/restriction_setup_quantities.rs": {
+      "sha256": "3bedbdedbbb67b9e79289bde50905883421b9ff92f8da50a9b442e67f440378d",
+      "bytes": 19629
+    },
+    "crates/core/tests/history/runs/mixed_origins.rs": {
+      "sha256": "1ca9b863e03f486092f564f47e30ca0ebe653a5434a868a259e3be7acbcab6b3",
+      "bytes": 11522
+    },
+    "crates/core/tests/history/runs/run_material.rs": {
+      "sha256": "4773d2913cc147c98e0e9a7f3baedfda2758dd1d7e049190fb4371e9b8c04981",
+      "bytes": 24031
+    },
+    "crates/core/tests/history/runs/run_material_continuation.rs": {
+      "sha256": "666ec648fa322f382b04205fedf004eecb8fba9d0bb27c0fd269818e728c7997",
+      "bytes": 42311
+    },
+    "crates/core/tests/history/runs/run_material_inspection_protocol.rs": {
+      "sha256": "634b0dd5252f83f0cc850519eaa3392cbd3c12a33636730e6bfe55f7a859dd48",
+      "bytes": 11914
+    },
+    "crates/core/tests/history/runs/run_material_recipe.rs": {
+      "sha256": "db323b1012457790372acf6ce36a8243f099cdf4370e8caabd8ab82abfe2d9b9",
+      "bytes": 16866
+    },
+    "crates/core/tests/history/runs/run_review.rs": {
+      "sha256": "99238d99d61c097d000fbeae4c348b336967b720ef2a042f3206801d3a5f37b8",
+      "bytes": 15587
+    },
+    "crates/core/tests/materials/derivation/material_derivation.rs": {
+      "sha256": "8c506dda134e032bf29cb01b94c217b674d615e2312293d4b56f9b9d27b58f11",
+      "bytes": 25206
+    },
+    "crates/core/tests/materials/derivation/material_derivation_actions.rs": {
+      "sha256": "3ca4f33062c14031bd15dcf7ef407e75737f8b1d258dbc5b43a860239bb910d0",
+      "bytes": 25812
+    },
+    "crates/core/tests/materials/derivation/material_derivation_digest_history.rs": {
+      "sha256": "3f649246c91f3290e20662366b37a953eee43e4191327d9dbf09cd6ab17af070",
+      "bytes": 16982
+    },
+    "crates/core/tests/materials/derivation/material_derivation_preparation.rs": {
+      "sha256": "4570f8020677e9917968c66f07b374a56584e4d664c858c017cac747a09ed661",
+      "bytes": 19869
+    },
+    "crates/core/tests/materials/derivation/material_pcr.rs": {
+      "sha256": "df4c817e912501eac6f3e966cf55dfd9120cf97604a59e5685d09b9bde3a4df6",
+      "bytes": 14085
+    },
+    "crates/core/tests/materials/derivation/material_pcr_staggered.rs": {
+      "sha256": "856eed9a6cc79711774819b5771a92da055b6a56ed672ff1e13df7034cf0132e",
+      "bytes": 8817
+    },
+    "crates/core/tests/materials/derivation/material_terminal_processing.rs": {
+      "sha256": "7ce4360a1969cd368080020a46d11ddecdddeafd5423264c95f9337c11142c92",
+      "bytes": 26723
+    },
+    "crates/core/tests/materials/overlap_extension/overlap_extension_catalog_protocol.rs": {
+      "sha256": "c743a3121ba0dcdf15a65a12f80db9d0ad4a2e2301bf1828b30fa9e221f19e7f",
+      "bytes": 14896
+    },
+    "crates/core/tests/materials/overlap_extension/overlap_extension_catalog_recipe.rs": {
+      "sha256": "451c86a28bcd817d239ad243e1488985970d9955307b62294886843676349de8",
+      "bytes": 12281
+    },
+    "crates/core/tests/materials/overlap_extension/overlap_extension_digest_inspection.rs": {
+      "sha256": "680f9a527159a77f47af1dd6cdb0a767bcaa227a44376d4b7293ecc083b6c90e",
+      "bytes": 20628
+    },
+    "crates/core/tests/materials/overlap_extension/overlap_extension_material.rs": {
+      "sha256": "c0b7ae63b03a933f468cb6fd8c9d1b42a6a191977d1d611d9979ed742148e67b",
+      "bytes": 16313
+    },
+    "crates/core/tests/materials/overlap_extension/overlap_extension_protocol.rs": {
+      "sha256": "615bbd36bdcffd50c7db6708463777352c77b0761a5b26761105ff41d18b0872",
+      "bytes": 16341
+    },
+    "crates/core/tests/materials/overlap_extension/overlap_extension_recipe.rs": {
+      "sha256": "4e7f2aa9424cdbbff8463fe4d3862d70b1a1abf9f8a5a88130c2c8f3575689ed",
+      "bytes": 16767
+    },
+    "crates/core/tests/materials/overlap_extension/overlap_extension_recipe_protocol.rs": {
+      "sha256": "96d465d0bf0b75c041eb892188838283b06781794fe120f0cb44871d55173ea3",
+      "bytes": 12175
+    },
+    "crates/core/tests/materials/pcr/inverse_pcr_material.rs": {
+      "sha256": "024b69170b8fabeda1d7d56c0208164c073d89c55ce12d29221cfafd6fc7fd20",
+      "bytes": 25640
+    },
+    "crates/core/tests/materials/pcr/inverse_pcr_outputs.rs": {
+      "sha256": "cd03eb12ba6eed8b1e415b4dd74bd35e3a47b0a360cb5f9594806afc79d22479",
+      "bytes": 8827
+    },
+    "crates/core/tests/materials/pcr/mismatch_recipe.rs": {
+      "sha256": "d74481120ca65be3c5d9e5dc05dedb181b74d219f8b1bea0fe1627469b2ed2e9",
+      "bytes": 14159
+    },
+    "crates/core/tests/materials/pcr/mismatch_recipe_protocol.rs": {
+      "sha256": "1308200f91452caaa04bb4a4e722e1bd6191614a7fc91c7ef9a3eff90e7ea4fc",
+      "bytes": 11272
+    },
+    "crates/core/tests/materials/pcr_digest/mismatch_pcr_catalog_recipe.rs": {
+      "sha256": "32bf945ad22dbc66cebaf9cccadfc8a557216ee46cf1523bf53d9eafaaa7d90f",
+      "bytes": 21263
+    },
+    "crates/core/tests/materials/pcr_digest/mismatch_pcr_digest_inspection.rs": {
+      "sha256": "962116b8869ad27ab028efbaf59b7ff4178070be04856bb89a52aeb6925057c5",
+      "bytes": 14793
+    },
+    "crates/core/tests/materials/pcr_digest/pcr_digest_run_inspection.rs": {
+      "sha256": "98775aa01121ca25918c7eb03a6510fbd438ae57ddc09b831f8d715270edb0b0",
+      "bytes": 11287
+    },
+    "crates/core/tests/materials/recipes/chemistry_audit.rs": {
+      "sha256": "46233c7b437f1c249eb0e6af2ce8f67747737aa28ca27e171ce57f88a1968e36",
+      "bytes": 9571
+    },
+    "crates/core/tests/materials/recipes/material_origin_protocol.rs": {
+      "sha256": "fffe698d28511e886d245e11986921a79781fa2fc27f649f7e252ced0a74716c",
+      "bytes": 16971
+    },
+    "crates/core/tests/materials/recipes/native_pcr_frames.rs": {
+      "sha256": "4860251d01a53809f26bd3d4fce84936e796c72b4a502a3081613b923f0a285c",
+      "bytes": 15652
+    },
+    "crates/core/tests/materials/recipes/physical_pcr_ancestry.rs": {
+      "sha256": "fd4ae414e9471b4d3cfe1a77613a083614443d1b3f1f8620bcf5b8912a8ab0b0",
+      "bytes": 14593
+    },
+    "crates/core/tests/materials/recipes/physical_pcr_ancestry_protocol.rs": {
+      "sha256": "13776a624e85721f5c03055e8d5422adeb6253f614c6cbcc415366a99db9d256",
+      "bytes": 4666
+    },
+    "crates/core/tests/restriction/inspection/catalog_digest_preparation.rs": {
+      "sha256": "a602784a70cfeff79f1b72ddb5c8fb14ed4911ae924860210515c6ace9281732",
+      "bytes": 13251
+    },
+    "crates/core/tests/restriction/inspection/digest_setups.rs": {
+      "sha256": "c08195f386e3cd4ceeefeb0dd224a5675d89020c0a16c713a9daea7fe2d5e793",
+      "bytes": 36488
+    },
+    "crates/core/tests/restriction/inspection/dpni_catalog_admission.rs": {
+      "sha256": "08787d1c0cad78a96122003bef0bb25c19583589a71220bfa3ff69c31a62ee97",
+      "bytes": 3242
+    },
+    "crates/core/tests/restriction/inspection/mod.rs": {
+      "sha256": "593dc1b1a7e734bd72f619ff51fd9de56f68b685b6e5ae23dff51a314c1d6838",
+      "bytes": 507
+    },
+    "crates/core/tests/restriction/inspection/reaction_plan_conditions.rs": {
+      "sha256": "310843a5c7538f2fe11296783eced4c4236111f20227d3e9eaf6101573531b81",
+      "bytes": 11540
+    },
+    "crates/core/tests/restriction/inspection/run_catalog_digest.rs": {
+      "sha256": "5d40fd03b948f006ae227d0bb762f671891fdb090a7111264a9c91d44bf31e53",
+      "bytes": 17631
+    },
+    "crates/core/tests/restriction/inspection/run_catalog_digest_protocol.rs": {
+      "sha256": "bc7e34abfc24557dbfb778595bc7c294fb839e7a9d5af32a482301eb0d182302",
+      "bytes": 6072
+    },
+    "crates/core/tests/sequence/annotations/annotation_verification.rs": {
+      "sha256": "53e510f962dacf6d83d8cf9c872be98c861ab62e6ec4445aa14479d1ff634441",
+      "bytes": 12560
+    },
+    "crates/core/tests/verification/design/advanced_verification.rs": {
+      "sha256": "fc407b0b902586c368b1c3a8cacd15adb96dbe97dd90f0cf476b7e3895ab9dc8",
+      "bytes": 25023
+    },
+    "crates/core/tests/verification/design/independent_branches.rs": {
+      "sha256": "ab9f8b730b6e16569de6797ab48103cdad64a2c1adbf810e6949aebf6c3a9c6b",
+      "bytes": 13679
+    },
+    "crates/core/tests/verification/design/mutagenesis.rs": {
+      "sha256": "81509ba2d60e22ab170762188d189c1f4fe696126bf93c4f0906fceb6fd6c1cd",
+      "bytes": 19149
+    },
+    "crates/core/tests/verification/design/mutation_intent.rs": {
+      "sha256": "79981642f4a31450b8b6cede95a5bd7011fef27cfd15af67369c156ecb511627",
+      "bytes": 14181
+    },
+    "crates/core/tests/verification/design/plan_editing.rs": {
+      "sha256": "cd2ffc505650b9e8c47f53c7ad4e5d8b69a9514d380bab907f83e5f65d3f10a5",
+      "bytes": 21114
+    },
+    "crates/core/tests/verification/design/plan_oligos.rs": {
+      "sha256": "0b7662cf54e23a0f7e5439d3e550f809bd90ab3a26bb32130e79d598e1807b03",
+      "bytes": 8720
+    },
+    "crates/core/tests/verification/preparation/cloning_finalize_protocol.rs": {
+      "sha256": "1424750e19258cdb38b2ce566ab314aa207ed517647db606bf9cb04322fd84b5",
+      "bytes": 4250
+    },
+    "crates/core/tests/verification/preparation/cloning_output_protocol.rs": {
+      "sha256": "f3e393283e6e7b672ff73575d57cabcc6669ea658e6422f4f2eb219aa3fddb56",
+      "bytes": 6436
+    },
+    "crates/core/tests/verification/preparation/cloning_outputs.rs": {
+      "sha256": "36f4fd888d090fd5d471825169c0bb49670cde823d20fea39886db5eae7b05e4",
+      "bytes": 12454
+    },
+    "crates/core/tests/verification/preparation/domestication_saved_material.rs": {
+      "sha256": "6153ac4ebd3c671f9361a0d8037e53c82414c46316cf0dbd0a222c74b941e4cd",
+      "bytes": 27371
+    },
+    "crates/core/tests/verification/preparation/mod.rs": {
+      "sha256": "c3dd4b8736856649d07b080fd3e1324bca423affdd3f94a6e30a42112c3946c3",
+      "bytes": 416
+    },
+    "crates/core/tests/verification/preparation/parental_template.rs": {
+      "sha256": "98c14506dd4a093d52f715b507174d4d823070785620a2edc5d3db578f56615f",
+      "bytes": 6444
+    },
+    "crates/core/tests/verification/preparation/review_map_protocol.rs": {
+      "sha256": "65f46b2a3605ebdd7a3a6177ab2dbee990925aaef88a98a5ddb91a639f10f7f9",
+      "bytes": 9846
+    },
+    "crates/desktop-host/src/catalog_backup.rs": {
+      "sha256": "9e1e02eb0947cb9c85eb4b421005c3431c0566f64cb82c3bac68fac7089472a2",
+      "bytes": 80230
+    },
+    "crates/desktop-host/tests/host.rs": {
+      "sha256": "64c53e2c91a713f9fcfe2d5136b3808793fe2a56b6c8f82f9f3da3b7d113c455",
+      "bytes": 22925
+    },
+    "crates/desktop-mcp/tests/session.rs": {
+      "sha256": "361e99b02526bfa5a3ec376e7cf3d790b217cfcaba96c96e01cc59866d740884",
+      "bytes": 10690
+    },
+    "crates/desktop-sync-host/tests/service.rs": {
+      "sha256": "4d66d161e35876cdd38f8675d35d45c850283e107c163bebbba010af643bd742",
+      "bytes": 57444
+    },
+    "crates/enzyme-catalog/data/catalog.json": {
+      "sha256": "15b3800f9ddda8effbb34d27caa963fe62f6b982f070614ffdd275ade0d6e3ca",
+      "bytes": 105274
+    },
+    "crates/enzyme-catalog/src/lib.rs": {
+      "sha256": "5d2d93063ec0f0d1fc92d087f0fac1d772bbfbb4a09c068afff242868854b219",
+      "bytes": 25692
+    },
+    "crates/enzyme-catalog/tests/catalog.rs": {
+      "sha256": "27811a3e31291d976c39b847374e642b6a440f481fa171e37006cb545ca816c5",
+      "bytes": 14354
+    },
+    "crates/enzyme-catalog/tests/hosts_and_formulations.rs": {
+      "sha256": "c52f0b1716e3a29529d548f2997beec23bcac848d40e34334ff9394da58b6929",
+      "bytes": 10272
+    },
+    "crates/enzyme-catalog/tests/requirements.rs": {
+      "sha256": "6a83c7a9c6a4eb8b3887578f0cd4d4aea5ed5500222a93aa1e4d7228d61498ce",
+      "bytes": 4179
+    },
+    "crates/enzyme-catalog/tests/setup.rs": {
+      "sha256": "c003a303f72d4a3f6c476c76571e69c691501d46524c3dbedd16780e348720fe",
+      "bytes": 8244
+    },
+    "crates/library-host/tests/boundary.rs": {
+      "sha256": "9f2d760d1b0fe53c3d93d0bf312a22eb8aa71946b9ef67f8cfd162cbe4fc3afe",
+      "bytes": 21476
+    },
+    "crates/library-sharing/tests/import.rs": {
+      "sha256": "3b4742dcfeb4659946db102c514a640bb0ba7f68426aeac9a4346830a1e0186c",
+      "bytes": 16060
+    },
+    "crates/library-sharing/tests/material_derivation_closure.rs": {
+      "sha256": "65ceb2f05252ecb9ab6c4151a950c1c45653a2a1b1dd26dfba91b47e8c4720eb",
+      "bytes": 15840
+    },
+    "crates/library-sharing/tests/private_open.rs": {
+      "sha256": "e4d5d98ededc83b65d9171b8fdc9daca430b0dffd260f23a20b4c93c46429933",
+      "bytes": 11252
+    },
+    "crates/library-sharing/tests/publication.rs": {
+      "sha256": "ae6ed4132e10cce42a512b5d5b661c87a2b660a3bc5d964015116b6b22e5358c",
+      "bytes": 17072
+    },
+    "crates/library-sharing/tests/saved_material_digest_closure.rs": {
+      "sha256": "632d5061f417274d48b39c854c5bf409f2502afca6c40828f950682a7e20b4b9",
+      "bytes": 20527
+    },
+    "crates/library-sharing/tests/sbol_publication.rs": {
+      "sha256": "51aa6d713296309884c73a60c90c965adb3cd549a1ed15c2e9a0a3fc15fedd4e",
+      "bytes": 15348
+    },
+    "crates/library-sharing/tests/sbol_subsets.rs": {
+      "sha256": "8ec7ca57974ea3d12488438822a80b89d7168e90b6de2f5af9e1700292362778",
+      "bytes": 11410
+    },
+    "crates/mcp/src/tools/assembly/intents.rs": {
+      "sha256": "02c094f1e85c96c0d039ab00b19dc2daab31d42ee7fb8b85108c4a45cdb03499",
+      "bytes": 43904
+    },
+    "crates/mcp/src/tools/catalog/catalog_tools.rs": {
+      "sha256": "eef36308a7f3b24d5eb488af6021e84fd9c35ca366107cdc7dedc87cfff11d1e",
+      "bytes": 13705
+    },
+    "crates/mcp/src/tools/catalog/mod.rs": {
+      "sha256": "b7db512a70a3a084383840e0bf68923bd40673172ab6c655750b7346ced52697",
+      "bytes": 2946
+    },
+    "crates/mcp/src/tools/cloning/mod.rs": {
+      "sha256": "71fa7a4d9e88907681631160c79b1574854dd526040cc292ee78cc773f14bedf",
+      "bytes": 110013
+    },
+    "crates/mcp/tests/analysis/ivt_linearization_tools.rs": {
+      "sha256": "0db2b0b4977a432e0617eb43c1029ab89ab210ea2a6a2df6bbe39897bcc8cfff",
+      "bytes": 16007
+    },
+    "crates/mcp/tests/analysis/screening/mod.rs": {
+      "sha256": "9907e86a565ceec36037dadba287f96f75af44bc6726243aed130d5e11253fcd",
+      "bytes": 16342
+    },
+    "crates/mcp/tests/assembly/assembly_edited_primer_tools.rs": {
+      "sha256": "816ab8dcf368bae6ddcf91e27d212135cb747055a06a340720b8b2829085e155",
+      "bytes": 18488
+    },
+    "crates/mcp/tests/cloning/cloning_gel_tools.rs": {
+      "sha256": "d4b02579eaf26b70f001c55afb5339137bd68fe3c19ec1fad7c625c90f4976cd",
+      "bytes": 31624
+    },
+    "crates/mcp/tests/cloning/mismatch_pcr_digest_tools.rs": {
+      "sha256": "5f3351d25c7275473328c645915f4a887ad2c3f0b27bfd45b2f225bc9d15ef38",
+      "bytes": 11851
+    },
+    "crates/mcp/tests/cloning/mutation_intent_tools.rs": {
+      "sha256": "0be1730e9f8c46d0da9f5213702a87e34344a4d30a2468f0acd91837d927e200",
+      "bytes": 19814
+    },
+    "crates/mcp/tests/cloning/overlap_extension_material_tools.rs": {
+      "sha256": "1346c33cce651445478e35a6adf6674c2987893205b842512686cc8635e91dde",
+      "bytes": 20095
+    },
+    "crates/mcp/tests/cloning/overlap_extension_tools.rs": {
+      "sha256": "85f26b4de78fe445a053df7a3023b998e02f0df7d6ef681b84f3c41e3c96a2bc",
+      "bytes": 8617
+    },
+    "crates/mcp/tests/cloning/reaction_plan_tools.rs": {
+      "sha256": "dda78516fb1367b36b634596ff38cb8182a0ebac37213c959f7f52330a3edcbd",
+      "bytes": 16537
+    },
+    "crates/mcp/tests/methods/golden_gate/golden_gate_reaction_tools.rs": {
+      "sha256": "5414b536581ae998e99b4f842e6e8ff17ffda7fb3e740d10d1acad928727673c",
+      "bytes": 14676
+    },
+    "crates/mcp/tests/methods/topo/saved_topo_tools.rs": {
+      "sha256": "0f443a981925c675bcfbda6aeeb1494d61c9e7bb683f0dbfdc681e21f77ece5f",
+      "bytes": 15478
+    },
+    "crates/mcp/tests/protocol/plan_oligo_tools.rs": {
+      "sha256": "7a4a923b669f6497e2b5bce89f6b970eec4cbe59a4cfd03cf7f18b673609af0b",
+      "bytes": 6868
+    },
+    "crates/mcp/tests/protocol/review_map_tools.rs": {
+      "sha256": "6a5fd45e93aba8efdf4d867ac50ad8762989f04d48aa1a49a18b34b33f667dbf",
+      "bytes": 12239
+    },
+    "crates/mcp/tests/workspace/legacy_step_evidence_tools.rs": {
+      "sha256": "422150d09aa9f7778ffa93583cba16fcc1de1096f75e59b9aa76893021fa36af",
+      "bytes": 7518
+    },
+    "crates/mcp/tests/workspace/materials/material_origin_tools.rs": {
+      "sha256": "00a1e5654480f561ad7e7a32fa36dc1129432a54fdb263b0f6c7b02462e0485a",
+      "bytes": 9153
+    },
+    "crates/mcp/tests/workspace/run_catalog_digest_tools.rs": {
+      "sha256": "51c58d5f59eb63d7af9261c739661991cb9d9aeab33033d532569b93ba62fdd6",
+      "bytes": 13455
+    },
+    "crates/mcp/tests/workspace/run_material_tools.rs": {
+      "sha256": "d31f94c777f3c6edd7af4cc98833a1dd68362658e28b5e31e469375f2a9688de",
+      "bytes": 13977
+    },
+    "crates/mcp/tests/workspace/workspace_read_tools.rs": {
+      "sha256": "f74ef38cf2ea5ea13bf1a8471ba9f95d7b83544c5e1c72dc61eea46ca4b23954",
+      "bytes": 38684
+    },
+    "crates/repository/tests/folders.rs": {
+      "sha256": "62ff9b467ee9fcbdeb3b1f09cb3d13a7faf306f78bba0caf5bbedbe1040e9d1a",
+      "bytes": 26251
+    },
+    "crates/repository/tests/publication_review.rs": {
+      "sha256": "9f2a12a14aa1a8c1e8d5165328f00b3df46efe1bd535859dbaba62ee13dfa081",
+      "bytes": 16379
+    },
+    "crates/repository/tests/repository.rs": {
+      "sha256": "44f85f22b77004471892210b18e2c075b679d2c4bccb7654c397d1daa4f7a0fa",
+      "bytes": 29623
+    },
+    "crates/web/src/app/mod.rs": {
+      "sha256": "80d2beae4caeb1311fb2188f917d9aa0b2893a4dd81b033b8d8a30cad9957b2e",
+      "bytes": 239816
+    },
+    "crates/web/src/assembly/draft/model/tests/run_origin_tests.rs": {
+      "sha256": "8bcef622a34480f974d546aa2b29eadd25d5f04c821f338682e3753536e75885",
+      "bytes": 18456
+    },
+    "crates/web/src/assembly/library/assembly_comparison_model.rs": {
+      "sha256": "c03194a629850b8765c3051afcadfd8decc164f669e3558ccb40674cb753f1a2",
+      "bytes": 12178
+    },
+    "crates/web/src/assembly/library/assembly_saved_designs_model.rs": {
+      "sha256": "7f7e2384be9cd821920dd6e1e84cd562709da1fafdbedbaf1840323e57a69d56",
+      "bytes": 52497
+    },
+    "crates/web/src/assembly/primer_design/assembly_edited_primer_model.rs": {
+      "sha256": "6fe962a11b11055f9a4086bb312608a1b4ebb93756131218017acf0ac3c51f4f",
+      "bytes": 48091
+    },
+    "crates/web/src/assembly/primer_design/assembly_extension_primer_model.rs": {
+      "sha256": "292ff548ed616b05c4d7f48971404ff5154149f140da954124d15310716432ec",
+      "bytes": 57630
+    },
+    "crates/web/src/assembly/primer_design/assembly_inverse_pcr_model.rs": {
+      "sha256": "16db3354bc2988436442a94ebbb3593adafc19d6541732ed9550ff48504729ac",
+      "bytes": 54069
+    },
+    "crates/web/src/assembly/primer_design/assembly_inverse_pcr_view.rs": {
+      "sha256": "b1a3e248b3b1016a61a051c1ee5ade557ef821c98603fb35f39e5ce841bd7497",
+      "bytes": 17273
+    },
+    "crates/web/src/assembly/review/assembly_output_model.rs": {
+      "sha256": "7509641db81dd4af31edfb3457d60a561deb87c7dd69be4b8d77bd30059ecdee",
+      "bytes": 10220
+    },
+    "crates/web/src/assembly/review/assembly_product_model.rs": {
+      "sha256": "06e5958ec6aac0fac94acad6a7ddde59b4a3ed2e6ed052e757a5abb03eea7492",
+      "bytes": 19383
+    },
+    "crates/web/src/assembly/review/assembly_review.rs": {
+      "sha256": "434ec2c61cdeef68a1214fe764a0d082cc2483dba6bfc4dcfd0b7d2a805df0f6",
+      "bytes": 87602
+    },
+    "crates/web/src/cloning/methods/mutagenesis.rs": {
+      "sha256": "56f264349078bb2c38ce70daf28769ae09527512ff16a217d036d48d91ec1237",
+      "bytes": 48890
+    },
+    "crates/web/src/cloning/preparation/cloning_preparations.rs": {
+      "sha256": "88cc8d086ea65be0601e5ee0adafe96861c1a6bbe187a1363ab64af166f3ff06",
+      "bytes": 55776
+    },
+    "crates/web/src/cloning/preparation/mod.rs": {
+      "sha256": "9ed512a4017af5c2b39896a5c83be4bb38f564215056f572cbe969c6de7b83d2",
+      "bytes": 1348
+    },
+    "crates/web/src/cloning/preparation/pcr_digest_model.rs": {
+      "sha256": "daf5e9f9e75b72dd19b0d68499915986d1c41716384206d8d920f841fc512d8c",
+      "bytes": 56727
+    },
+    "crates/web/src/cloning/preparation/template_treatment/mod.rs": {
+      "sha256": "1b65c10c76ba16cb7d3f831e2917b265b60726f997cad99c54c85e8e82ad0613",
+      "bytes": 158
+    },
+    "crates/web/src/cloning/preparation/template_treatment/model.rs": {
+      "sha256": "e0575dcec77cf95e5a943b863b08ba001f0b877c30639238c4854d4732f60638",
+      "bytes": 2909
+    },
+    "crates/web/src/cloning/preparation/template_treatment/view.rs": {
+      "sha256": "f8b38218bc9b4abddd4a50ebe809598a398e5cb57018a42675834d751dbda44a",
+      "bytes": 6565
+    },
+    "crates/web/src/history/run_event_model.rs": {
+      "sha256": "7c59f7d7c03ff1a77a18636de0476cf18893b0bce9c202c8a3e02e220478e876",
+      "bytes": 17658
+    },
+    "crates/web/src/history/saved_run_review_model.rs": {
+      "sha256": "425f3c6ed8d7352991f000329c05168aeb7bddccf5b2bb1ef05f78647e78a405",
+      "bytes": 8633
+    },
+    "crates/web/src/protocol/controller.rs": {
+      "sha256": "80382f793bd2310023b4fb0f12ba1ede02681ded408dab41803a681eb625873f",
+      "bytes": 13131
+    },
+    "crates/web/src/protocol/plan_editing_view.rs": {
+      "sha256": "3c4dc5cbd642881e135c09946e13f166f16b2cc5d5f469ab4326110ccff42e6b",
+      "bytes": 50247
+    },
+    "crates/web/src/protocol/plan_processing_model.rs": {
+      "sha256": "e501bef469b7a63451d9ac151040a95a6d9084bd3c0b6b2e133f0f9ea50eb5ce",
+      "bytes": 8787
+    },
+    "crates/web/src/protocol/protocol_quantities_model.rs": {
+      "sha256": "fb8da821f3f1521a57d5aafa08285e655536dc9446a246724e9c6d09b2dab3e3",
+      "bytes": 50739
+    },
+    "crates/web/src/protocol/step_description.rs": {
+      "sha256": "9e780c2f36910eeee70490a6e3c0cdac7c73c392fbfd905fdb53a954b783a912",
+      "bytes": 16892
+    },
+    "crates/web/src/protocol/verification_view.rs": {
+      "sha256": "54aade75c3659556ac382aab8d7c22ae16ac09bcf9558329c844b6a902db3f38",
+      "bytes": 9300
+    }
+  },
+  "compiler_log_sha256": {
+    "-native-1.jsonl": "d22d327352a45ed49bb35f67a8aca4c6f0a321df754eae29e189801829953be8",
+    "-native-2.jsonl": "4e50e9c1e7c295f569934b84196eab2207cfa0995fb953e26f5cd8f0cfc683e4",
+    "-native-3.jsonl": "00e6695adda2ceb48b67d42cf5ed328777f35d5f94a143c1834b38e4d24d1e83",
+    "-native-4.jsonl": "3dd6a1e5a9ae322eff028d20c20813145f1695052ef299d17bf881f8bbddbaf4",
+    "-wasm-1.jsonl": "5633f978e95f4339fef985b0273735003a6003978c8a111480a18de166256851",
+    "-wasm-2.jsonl": "ceb367c15f5d69ce1a3077cae181c3776f81749453e69b3554805bbbec7b7182",
+    "-wasm-3.jsonl": "5ae5f2dd8168c952ab08cd88be21e029cf2550dc9d039e9d12a84c3d66317db5"
+  },
+  "executions": [
+    {
+      "package": "collagene-assembly-standards",
+      "target": "moclo2011",
+      "cases": 6,
+      "binary_sha256": "90e2ba1965acc962803a57e9c7b06d9045e9b55ceec596d1785d5571934b92fb"
+    },
+    {
+      "package": "collagene-assembly-standards",
+      "target": "rfc10",
+      "cases": 7,
+      "binary_sha256": "6ed62c0ef9a599a2a0348fe47b0afdd0fa1fe2bd6f51e2ab858d5d23b2f8ad1b"
+    },
+    {
+      "package": "collagene-assembly-standards",
+      "target": "rfc1000",
+      "cases": 6,
+      "binary_sha256": "94ba5fb158dfaefe6b37c3692531f7d41d92fcd9adb8f43691e8673e3ae422f1"
+    },
+    {
+      "package": "collagene-core",
+      "target": "cloning",
+      "cases": 9,
+      "binary_sha256": "7d63352abbda03533c10647a3ec7a785e88f53bf6ca9a0dcc4f1a7e8b4338d45"
+    },
+    {
+      "package": "collagene-assembly-standards",
+      "target": "phytobrick2015",
+      "cases": 7,
+      "binary_sha256": "19b78cfac343489de9f4db18c8fd938b8fe85ec464fe9fcb07b3bb493cc215ee"
+    },
+    {
+      "package": "collagene-core",
+      "target": "formats",
+      "cases": 8,
+      "binary_sha256": "422e05e37db4d59089d7663d68b78dfbd9b13615597c8cf2ada26a648beaebab"
+    },
+    {
+      "package": "collagene-core",
+      "target": "restriction",
+      "cases": 7,
+      "binary_sha256": "eb53b8bc9ce467e95b0f7a654a1d7ac655f03158c4a9daba0e8759ffa86e570d"
+    },
+    {
+      "package": "collagene-core",
+      "target": "collagene_core",
+      "cases": 34,
+      "binary_sha256": "952987739f93ca566f0e12bb2eb18399dc904c26c592122e32da30f82ece7815"
+    },
+    {
+      "package": "collagene-enzyme-catalog",
+      "target": "catalog",
+      "cases": 19,
+      "binary_sha256": "ce0864a0c7e614efe4444e1b768428371747b47f24f825db64c496953129833a"
+    },
+    {
+      "package": "collagene-enzyme-catalog",
+      "target": "hosts_and_formulations",
+      "cases": 6,
+      "binary_sha256": "d17f2356d7fe2d0102ca7740e59113f9c4a490fcb645f8509d743494b7fbe346"
+    },
+    {
+      "package": "collagene-enzyme-catalog",
+      "target": "requirements",
+      "cases": 3,
+      "binary_sha256": "99f85a6bd879b5434aa517f5093d7c9fda81c14f35b5de87b89317b0e70bae82"
+    },
+    {
+      "package": "collagene-enzyme-catalog",
+      "target": "setup",
+      "cases": 6,
+      "binary_sha256": "cfd510af77eb9e918393a2d4912680e18b974432bb54de338fab656754f4c226"
+    },
+    {
+      "package": "collagene-core",
+      "target": "verification",
+      "cases": 19,
+      "binary_sha256": "dda2404a7ff07bb1f180e0c18132270f9ef827035834a4fad2533212b29328aa"
+    },
+    {
+      "package": "collagene-mcp",
+      "target": "workspace",
+      "cases": 1,
+      "binary_sha256": "2fd2bfcf686701337c571428020de41d6c812b74bd71d8e23f3a6052c435b074"
+    },
+    {
+      "package": "collagene-web",
+      "target": "collagene-web",
+      "cases": 9,
+      "binary_sha256": "1706e66618dbf6ea88b4b4dfc8f248448a40de354430ec493fc5935b42fc0067"
+    },
+    {
+      "package": "collagene-mcp",
+      "target": "cloning",
+      "cases": 6,
+      "binary_sha256": "670d95ac0aa52a1245cd7ab30f8acdd4d7bcd928b05cf6c9ba6bc4c3c2307681"
+    }
+  ],
+  "stdio": {
+    "scope": "actual default memory-only stdio; no provider/storage options",
+    "tools_listed": 230,
+    "exit_code": 0,
+    "log_sha256": "8641fef396b61e25207a7df87882da48226a08bc9e2b8c1974ba863fe5e10678"
+  },
+  "catalogue": {
+    "schema": 5,
+    "edition": "2026-11-29.1",
+    "enzymes": 41,
+    "formulations": 17,
+    "sources": 31,
+    "bytes": 105274,
+    "sha256": "15b3800f9ddda8effbb34d27caa963fe62f6b982f070614ffdd275ade0d6e3ca",
+    "old_geometry_and_alias_changes": 0,
+    "zero_source_assertion_hashes": 0
+  },
+  "versions": {
+    "plan": 37,
+    "candidate": 39,
+    "worker": 145,
+    "science": 43,
+    "active_draft": 28,
+    "catalogue_selection": 2,
+    "tracked_duplex": 3,
+    "positional_profile": 2
+  },
+  "layout": {
+    "files": 1492,
+    "directories": 265,
+    "violations": 0,
+    "warnings": 0
+  },
+  "limitations": [
+    "No browser, screenshot, application HTTP, provider API or installation checks.",
+    "Native fixtures are not WASM runtime or GUI acceptance.",
+    "Eligibility does not establish removal, reaction completion or template absence.",
+    "Hemi and unsupported C5C/CpG contexts remain unresolved.",
+    "All report payloads share the fixed envelope; an exceptionally verbose plan may reach explicit resource limits.",
+    "The rest of PROJECT_PLAN remains active."
+  ]
+}

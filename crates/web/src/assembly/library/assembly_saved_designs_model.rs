@@ -883,6 +883,8 @@ mod tests {
                 template: Source::Input("original".into()),
                 forward: Primer::new("Original forward", "ACGACCCC", "").unwrap(),
                 reverse: Primer::new("Original reverse", "GTTACCCC", "").unwrap(),
+
+                parental_template_treatment: None,
             }],
         };
         let committed = cloning_outputs::finalize(

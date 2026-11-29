@@ -89,12 +89,9 @@ impl VerificationReport {
             .count()
     }
     /// Bind advisory evidence to the actual current plan without running the
-    /// standards checker or reconstructing products. Standalone report decoding
+    /// advisory engines or reconstructing products. Standalone report decoding
     /// cannot establish whether a declaration was present in an external plan.
-    pub fn validate_standard_for_plan(
-        &self,
-        plan: &crate::planning::plan::DesignPlan,
-    ) -> Result<(), Error> {
+    pub fn validate_for_plan(&self, plan: &crate::planning::plan::DesignPlan) -> Result<(), Error> {
         self.validate_documentary()?;
         // A global resource refusal publishes no bound assessment of the plan.
         // Retain that negative artifact without trying again or treating missing
@@ -122,13 +119,56 @@ impl VerificationReport {
         }
         match (&plan.standard, &self.standard_review) {
             (Some(declaration), Some(review)) => {
-                review.validate_binding(&self.plan_revision, declaration)
+                review.validate_binding(&self.plan_revision, declaration)?;
             }
-            (None, None) => Ok(()),
-            _ => Err(Error::Format(
-                "declared standard and verification advice presence differ".into(),
-            )),
+            (None, None) => {}
+            _ => {
+                return Err(Error::Format(
+                    "declared standard and verification advice presence differ".into(),
+                ));
+            }
         }
+        for entry in &self.step_reports {
+            if let Some(review) = entry.parental_template_review() {
+                let Some(crate::planning::plan::Operation::Pcr {
+                    template,
+                    parental_template_treatment: Some(treatment),
+                    ..
+                }) = plan.steps.get(entry.step_index)
+                else {
+                    return Err(Error::Format(
+                        "parental review does not name a declared PCR treatment".into(),
+                    ));
+                };
+                review.validate_for_operation(
+                    &self.plan_revision,
+                    entry.step_index,
+                    template,
+                    treatment,
+                )?;
+            }
+        }
+        for (index, operation) in plan.steps.iter().enumerate() {
+            if matches!(
+                operation,
+                crate::planning::plan::Operation::Pcr {
+                    parental_template_treatment: Some(_),
+                    ..
+                }
+            ) && self
+                .steps
+                .get(index)
+                .is_some_and(|step| step.state == StepState::Reconstructed)
+                && !self.step_reports.iter().any(|entry| {
+                    entry.step_index == index && entry.parental_template_review().is_some()
+                })
+            {
+                return Err(Error::Format(
+                    "reconstructed PCR lacks its declared parental treatment evidence".into(),
+                ));
+            }
+        }
+        Ok(())
     }
     /// Current documentary shape and integrity only. This neither replays the
     /// plan nor grants private chemical/source authority to imported reports.
@@ -289,6 +329,15 @@ impl VerificationReport {
                 return Err(Error::Format("invalid retained step evidence index".into()));
             }
             step.validate_documentary()?;
+            if let Some(review) = step.parental_template_review() {
+                if review.binding.plan_revision != self.plan_revision
+                    || review.binding.pcr_step != step.step_index
+                {
+                    return Err(Error::Format(
+                        "parental review plan/step binding changed".into(),
+                    ));
+                }
+            }
         }
         if !self.reference_step_reports.is_empty() {
             if self.reference_step_reports.len() > 64 {
@@ -369,27 +418,54 @@ impl VerificationReport {
 #[serde(deny_unknown_fields)]
 pub struct StepReport {
     pub step_index: usize,
-    #[serde(deserialize_with = "crate::encoding::required_option")]
-    #[cfg_attr(feature = "json-schema", schemars(required))]
-    pub topo: Option<crate::cloning::topo::Product>,
-    #[serde(deserialize_with = "crate::encoding::required_option")]
-    #[cfg_attr(feature = "json-schema", schemars(required))]
-    pub reaction_conditions: Option<crate::cloning::restriction::conditions::source::SourceReport>,
+    pub evidence: StepEvidence,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub enum StepEvidence {
+    Topo(crate::cloning::topo::Product),
+    ReactionConditions(crate::cloning::restriction::conditions::source::SourceReport),
+    ParentalTemplate(crate::cloning::pcr::template_carryover::Review),
 }
 
 impl StepReport {
+    pub fn topo(&self) -> Option<&crate::cloning::topo::Product> {
+        match &self.evidence {
+            StepEvidence::Topo(product) => Some(product),
+            _ => None,
+        }
+    }
+    pub fn reaction_conditions(
+        &self,
+    ) -> Option<&crate::cloning::restriction::conditions::source::SourceReport> {
+        match &self.evidence {
+            StepEvidence::ReactionConditions(report) => Some(report),
+            _ => None,
+        }
+    }
+    pub fn parental_template_review(
+        &self,
+    ) -> Option<&crate::cloning::pcr::template_carryover::Review> {
+        match &self.evidence {
+            StepEvidence::ParentalTemplate(review) => Some(review),
+            _ => None,
+        }
+    }
     /// Retained evidence integrity only. Fresh plan reconstruction remains required.
     pub fn validate_documentary(&self) -> Result<(), Error> {
-        if self.step_index >= 1000 || self.topo.is_some() == self.reaction_conditions.is_some() {
-            return Err(Error::Format("invalid or ambiguous step evidence".into()));
+        if self.step_index >= 1000 {
+            return Err(Error::Format("invalid step evidence index".into()));
         }
-        if let Some(product) = &self.topo {
-            crate::cloning::topo::worker::validate_projection(product, &product.batch_revision)?;
+        match &self.evidence {
+            StepEvidence::Topo(product) => {
+                crate::cloning::topo::worker::validate_projection(product, &product.batch_revision)
+            }
+            StepEvidence::ReactionConditions(conditions) => conditions.validate_historical(),
+            StepEvidence::ParentalTemplate(review) => {
+                review.validate_binding(&review.context_revision)
+            }
         }
-        if let Some(conditions) = &self.reaction_conditions {
-            conditions.validate_historical()?;
-        }
-        Ok(())
     }
 }
 

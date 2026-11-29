@@ -599,12 +599,16 @@ fn tailing_keeps_a_real_internal_nick_and_treatment_refuses_to_seal_it() {
                 forward: Primer::new("AF", "AGT", "").unwrap(),
                 reverse: Primer::new("AR", "CGG", "").unwrap(),
                 template_strand: Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Pcr {
                 template: Source::Input("b".into()),
                 forward: Primer::new("BF", "GAC", "").unwrap(),
                 reverse: Primer::new("BR", "TCA", "").unwrap(),
                 template_strand: Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::TreatEnds {
                 template: Source::Step(1),

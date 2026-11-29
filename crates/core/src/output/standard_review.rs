@@ -9,7 +9,7 @@ pub(crate) fn lines(
     plan: &DesignPlan,
     verification: &VerificationReport,
 ) -> Result<Vec<String>, Error> {
-    verification.validate_standard_for_plan(plan)?;
+    verification.validate_for_plan(plan)?;
     let Some(review) = &verification.standard_review else {
         return Ok(vec![]);
     };

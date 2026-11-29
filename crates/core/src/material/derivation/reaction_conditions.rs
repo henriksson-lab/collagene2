@@ -77,7 +77,7 @@ pub fn from_origin_report(
         origin.validate_documentary()?;
         report.validate_documentary()?;
         let candidate = crate::documents::transfer::decode_candidate_shallow(&origin.candidate)?;
-        report.validate_standard_for_plan(&candidate.plan)?;
+        report.validate_for_plan(&candidate.plan)?;
         let selected = origin.selection.step_index;
         if report.engine_version != crate::verification::ENGINE_VERSION
             || report.plan_revision != candidate.plan_revision
@@ -137,7 +137,7 @@ pub fn from_origin_report(
                 .step_reports
                 .iter()
                 .filter(|step| reachable.contains(&step.step_index))
-                .filter_map(|step| step.reaction_conditions.as_ref()),
+                .filter_map(|step| step.reaction_conditions()),
         )?;
         for step in report
             .physical_processing_reports
@@ -356,7 +356,7 @@ mod tests {
             report
                 .step_reports
                 .iter()
-                .filter(|s| s.reaction_conditions.is_some())
+                .filter(|s| s.reaction_conditions().is_some())
                 .count(),
             2
         );

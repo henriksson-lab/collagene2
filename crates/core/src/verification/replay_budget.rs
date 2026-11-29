@@ -15,6 +15,8 @@ pub(crate) enum ReplayScope {
 pub(crate) struct ReplayBudget<'a> {
     pub(crate) standards: crate::cloning::assembly::standards::declaration::DeclarationBudget,
     pub(crate) pcr: ExactSearchBudget,
+    /// Shared optional advice cannot consume work reserved for physical operations.
+    pub(crate) parental_template: CleavageBudget,
     pub(crate) cleavage: &'a mut CleavageBudget,
     scope: ReplayScope,
 }
@@ -26,6 +28,7 @@ impl<'a> ReplayBudget<'a> {
             )
             .expect("fixed advisory comparison bound"),
             pcr: ExactSearchBudget::default(),
+            parental_template: CleavageBudget::new(4_000_000).expect("fixed parental advice bound"),
             cleavage,
             scope: ReplayScope::PlanLocal,
         }
@@ -37,6 +40,7 @@ impl<'a> ReplayBudget<'a> {
             )
             .expect("fixed advisory comparison bound"),
             pcr: ExactSearchBudget::default(),
+            parental_template: CleavageBudget::new(4_000_000).expect("fixed parental advice bound"),
             cleavage,
             scope: ReplayScope::SharedJob,
         }
@@ -93,6 +97,8 @@ mod tests {
                 forward: Primer::new("forward", "AGTCCGAT", "GG").unwrap(),
                 reverse: Primer::new("reverse", "TACAGGTC", "GG").unwrap(),
                 template_strand: Strand::Top,
+
+                parental_template_treatment: None,
             }],
         };
         (plan, target)

@@ -39,6 +39,8 @@ fn saved_pcr_workspace() -> (Draft, Workspace) {
             template: Source::Input("original".into()),
             forward: Primer::new("Original forward", "ACGACCCC", "").unwrap(),
             reverse: Primer::new("Original reverse", "GTTACCCC", "").unwrap(),
+
+            parental_template_treatment: None,
         }],
     };
     let commit = cloning_outputs::finalize(

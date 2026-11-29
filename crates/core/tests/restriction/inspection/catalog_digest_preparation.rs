@@ -61,7 +61,7 @@ fn nonstarter_circle_digest_has_literal_both_strands_and_cross_origin_annotation
     let original = serde_json::to_value(&source).unwrap();
     let sel = selection();
     let enzymes = sel
-        .resolved_enzymes(&c::builtin_catalog().unwrap())
+        .assumed_cleavage_enzymes(&c::builtin_catalog().unwrap())
         .unwrap();
     let tracked =
         TrackedDuplex::from_unknown_duplex(&Duplex::from_molecule(&source).unwrap()).unwrap();

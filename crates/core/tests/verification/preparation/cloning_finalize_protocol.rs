@@ -30,6 +30,8 @@ fn request() -> Request {
             forward: Primer::new("forward", "ACGACCCC", "").unwrap(),
             reverse: Primer::new("reverse", "GTTACCCC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let workspace = Workspace::from_documents("finalization", vec![source, target], 1).unwrap();

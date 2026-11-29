@@ -199,6 +199,8 @@ fn pcr_archive() -> (store::Payload, run_material::Selection) {
             template: Source::Input("stock".into()),
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
+
+            parental_template_treatment: None,
         }],
     };
     let saved = run_lineage::record_run(

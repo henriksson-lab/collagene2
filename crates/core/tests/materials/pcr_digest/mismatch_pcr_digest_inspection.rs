@@ -213,6 +213,8 @@ fn saved_origin_is_freshly_replayed_and_forged_origin_or_stale_source_is_not_aut
             forward: Primer::new("Origin F", "ACGACCCC", "").unwrap(),
             reverse: Primer::new("Origin R", "GTTACCCC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let committed = cloning_outputs::finalize(

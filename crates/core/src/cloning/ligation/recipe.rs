@@ -439,8 +439,7 @@ impl Preview {
     /// Readonly bounds/correspondence checks, never chemical replay or authority.
     pub fn validate(&self) -> Result<(), Error> {
         self.verification.validate_documentary()?;
-        self.verification
-            .validate_standard_for_plan(&self.compiled.plan)?;
+        self.verification.validate_for_plan(&self.compiled.plan)?;
         if let Some(declaration) = &self.compiled.plan.standard {
             declaration.validate_prepared_rows(self.compiled.rows.iter().map(|row| {
                 (

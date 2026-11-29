@@ -91,6 +91,8 @@ fn saved() -> cloning_outputs::Commit {
             forward: Primer::new("F", "ACGACCCC", "").unwrap(),
             reverse: Primer::new("R", "GTTACCCC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let w = Workspace::from_documents("Actual saved PCR", vec![source, target], 1).unwrap();

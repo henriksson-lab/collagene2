@@ -65,6 +65,8 @@ pub fn fixture() -> (Workspace, q::Request) {
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TACGTAGC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let inputs = vec![InputEventBinding {

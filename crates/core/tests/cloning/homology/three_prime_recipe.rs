@@ -260,6 +260,8 @@ fn saved_annealed_reference_cannot_supply_pcr_resection_or_saved_material_recove
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         },
         Operation::ResectThreePrime {
             source: Source::Step(2),

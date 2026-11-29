@@ -818,6 +818,8 @@ fn saved_material_recipe(derived: bool) -> (Workspace, digest_setups::Recipe) {
                 forward,
                 reverse,
                 template_strand: Strand::Top,
+
+                parental_template_treatment: None,
             }],
         };
         let frame = Workspace::from_documents("Run substrate", vec![source, target], 1).unwrap();

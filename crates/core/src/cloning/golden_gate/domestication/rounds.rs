@@ -134,6 +134,7 @@ pub(crate) fn compile(
             inserted[offset] = patch.replacement.as_bytes()[0];
         }
         let options = InversePcrOptions {
+            parental_template_treatment: None,
             edit_start,
             edit_end: edit_start + span,
             inserted: String::from_utf8(inserted)
@@ -149,6 +150,7 @@ pub(crate) fn compile(
         reverse.name = format!("Domestication round{} reverse", index + 1);
         let pcr = steps.len();
         steps.push(Operation::Pcr {
+            parental_template_treatment: None,
             template: template.clone(),
             forward: forward.clone(),
             reverse: reverse.clone(),

@@ -355,6 +355,8 @@ fn framed_step_pcr_orders_and_saved_collection_retain_bottom_declarations_after_
                 forward: Primer::new("Actual Bottom F", "GTAGGTAG", "").unwrap(),
                 reverse: Primer::new("Actual Bottom R", "AGTCCGAT", "").unwrap(),
                 template_strand: Strand::Bottom,
+
+                parental_template_treatment: None,
             },
         ],
     };

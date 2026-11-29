@@ -107,6 +107,8 @@ mod tests {
                     template: Source::Input("stock".into()),
                     forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
                     reverse: Primer::new("R", "TGAAGTCC", "").unwrap(),
+
+                    parental_template_treatment: None,
                 }],
             },
             target,
@@ -193,7 +195,8 @@ mod tests {
                 template_strand: collagene_core::chemistry::Strand::Top,
                 template: Source::Input("stock".into()),
                 forward: Primer::new("F", "ACGT", "").unwrap(),
-                reverse: Primer::new("R", "TGCA", "").unwrap()
+                reverse: Primer::new("R", "TGCA", "").unwrap(),
+                parental_template_treatment: None
             })
             .is_err()
         );

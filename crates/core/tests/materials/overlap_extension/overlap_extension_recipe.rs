@@ -276,6 +276,8 @@ fn saved_original_is_replayed_before_both_branches_without_changing_its_origin_t
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let w = Workspace::from_documents("Origin", vec![source.molecule, original_target], 1).unwrap();

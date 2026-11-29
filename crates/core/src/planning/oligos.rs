@@ -650,6 +650,7 @@ pub fn build(plan: &DesignPlan, target: &Molecule, options: &Options) -> Result<
                 forward,
                 reverse,
                 template_strand,
+                ..
             } => {
                 builder.pcr(
                     index,

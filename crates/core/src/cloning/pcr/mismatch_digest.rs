@@ -180,7 +180,7 @@ pub fn inspect(
         let molecule = pcr.documents[0].clone();
         let duplex = chemistry::Duplex::exact_pcr(&molecule.sequence)?;
         let catalog = catalog_digest::builtin_catalog()?;
-        let enzymes = request.base.selection.resolved_enzymes(&catalog)?;
+        let enzymes = request.base.selection.assumed_cleavage_enzymes(&catalog)?;
         let inspection = restriction_inspection::inspect_fresh_duplex(
             &request.base.source_role,
             &molecule,
@@ -376,7 +376,11 @@ impl Preview {
                     return Err(bad("selected amplicon differs"));
                 }
                 let catalog = catalog_digest::builtin_catalog()?;
-                let enzymes = self.request.base.selection.resolved_enzymes(&catalog)?;
+                let enzymes = self
+                    .request
+                    .base
+                    .selection
+                    .assumed_cleavage_enzymes(&catalog)?;
                 report.validate_bindings_for(
                     &self.request.base.source_role,
                     m,

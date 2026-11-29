@@ -331,6 +331,7 @@ pub(crate) fn describe_step(step: &Operation) -> String {
             template,
             forward,
             reverse,
+            ..
         } => format!(
             "Template: {} · {:?} strand frame\nForward primer {} (5′→3′): {}\nReverse primer {} (5′→3′): {}",
             source(template),

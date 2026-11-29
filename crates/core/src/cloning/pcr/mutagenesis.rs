@@ -334,8 +334,35 @@ fn simulate_pcr_checked(
     Ok(report)
 }
 
+/// Explicit treatment of the exact parental template, separately from the
+/// synthesized amplicon. Saved origins supply their freshly reconstructed state.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ParentalTemplateTreatment {
+    pub treatment: crate::cloning::pcr::template_carryover::Treatment,
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    #[cfg_attr(feature = "json-schema", schemars(required))]
+    pub original_generation: Option<chemistry::tracked_duplex::GenerationAssumptions>,
+}
+impl ParentalTemplateTreatment {
+    fn validate_source(&self, saved_origin: bool) -> Result<(), Error> {
+        self.treatment.validate()?;
+        match (&self.original_generation, saved_origin) {
+            (Some(generation), false) => generation.validate(),
+            (None, true) => Ok(()),
+            (None, false) => Err(unsupported(
+                "parental treatment requires explicit original-source generation assumptions",
+            )),
+            (Some(_), true) => Err(unsupported(
+                "saved parental material uses its actual reconstructed state; original generation must be null",
+            )),
+        }
+    }
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct InversePcrOptions {
     /// Half-open source interval to replace; end may pass the circular origin by at most one turn.
     pub edit_start: usize,
@@ -345,6 +372,9 @@ pub struct InversePcrOptions {
     pub reverse_length: usize,
     /// Initial inserted bases assigned to the reverse oligo as a reverse-complemented 5′ tail.
     pub reverse_tail_bases: usize,
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    #[cfg_attr(feature = "json-schema", schemars(required))]
+    pub parental_template_treatment: Option<ParentalTemplateTreatment>,
 }
 impl Default for InversePcrOptions {
     fn default() -> Self {
@@ -355,6 +385,7 @@ impl Default for InversePcrOptions {
             forward_length: 20,
             reverse_length: 20,
             reverse_tail_bases: 0,
+            parental_template_treatment: None,
         }
     }
 }
@@ -521,7 +552,7 @@ pub(crate) fn inverse_parts(
         retained,
     })
 }
-const INVERSE_ENGINE_VERSION: &str = "inverse-pcr-preparation-2";
+const INVERSE_ENGINE_VERSION: &str = "inverse-pcr-preparation-3";
 fn inverse_context(
     source: &Molecule,
     target_revision: &str,
@@ -550,6 +581,9 @@ pub fn inverse_pcr_revision(
     serde_json::to_writer(&mut SizeLimit(65536), &(source, target, origin, options))
         .map_err(|_| Error::TooLarge)?;
     inverse_source_preflight(source, origin)?;
+    if let Some(treatment) = &options.parental_template_treatment {
+        treatment.validate_source(origin.is_some())?;
+    }
     target.validate()?;
     if target.topology != Topology::Circular || target.sequence.alphabet() != Alphabet::Dna {
         return Err(unsupported(
@@ -569,6 +603,16 @@ pub fn compile_inverse_pcr(
     options: &InversePcrOptions,
 ) -> Result<InversePcrPreparation, Error> {
     let context_revision = inverse_pcr_revision(source, target, origin, options)?;
+    // Fresh design admission differs from documentary receipt validation:
+    // preserve historical pins when reading, but never silently design against
+    // a treatment profile or conditions from another installed catalogue.
+    if let Some(declaration) = &options.parental_template_treatment {
+        let catalog = crate::cloning::restriction::catalog::builtin_catalog()?;
+        declaration.treatment.profile.validate_for(&catalog)?;
+        if let Some(conditions) = &declaration.treatment.conditions {
+            conditions.validate_for(&catalog, &declaration.treatment.profile.selection)?;
+        }
+    }
     let InverseParts {
         forward,
         reverse,
@@ -589,13 +633,29 @@ pub fn compile_inverse_pcr(
             },
         });
     }
+    if origin.is_none() {
+        if let Some(declaration) = &options.parental_template_treatment {
+            steps.push(Operation::DeclareSourceModifications {
+                template: Source::Input("template".into()),
+                assumptions: declaration
+                    .original_generation
+                    .as_ref()
+                    .ok_or_else(|| unsupported("original parental generation is missing"))?
+                    .clone(),
+            });
+        }
+    }
     let pcr_step = steps.len();
     steps.push(Operation::Pcr {
-        template: if origin.is_some() {
-            Source::Step(0)
-        } else {
+        template: if pcr_step == 0 {
             Source::Input("template".into())
+        } else {
+            Source::Step(pcr_step - 1)
         },
+        parental_template_treatment: options
+            .parental_template_treatment
+            .as_ref()
+            .map(|declaration| declaration.treatment.clone()),
         forward: forward.clone(),
         reverse: reverse.clone(),
         template_strand: crate::chemistry::Strand::Top,
@@ -627,7 +687,7 @@ pub fn compile_inverse_pcr(
     crate::material::capsule::plan_preflight(&plan)?;
     let mut warnings=vec![
         "Tail-encoded back-to-back inverse-PCR design: the replaced reference interval is omitted and the declared insertion is supplied by primer tails. No altered reference bases are smuggled in as a claimed PCR product.".into(),
-        "The returned plan explicitly phosphorylates ideal newly synthesized unmodified PCR termini before intended sealed blunt circular ligation. This does not model a commercial reagent mixture, template digestion/removal, transformation, repair or empirical success.".into(),
+        "The returned plan explicitly phosphorylates ideal newly synthesized unmodified PCR termini before intended sealed blunt circular ligation. A declared parental-template treatment is separate bounded evidence, not template removal or purification. This does not model a commercial reagent mixture, transformation, repair or empirical success.".into(),
         "Inspect fresh verification and all exact-PCR alternatives. A matching target is conditional sequence/chemistry consistency, not experimental confirmation or isolation.".into(),
     ];
     if origin.is_some() {
@@ -716,6 +776,10 @@ fn validate_inverse_fields(
             template: Source::Input(id),
             origin,
         }) if id == "template" => Some(MaterialOrigin::Derived(origin.clone())),
+        Some(Operation::DeclareSourceModifications {
+            template: Source::Input(id),
+            ..
+        }) if id == "template" => None,
         Some(Operation::Pcr {
             template: Source::Input(id),
             template_strand: crate::chemistry::Strand::Top,
@@ -724,6 +788,9 @@ fn validate_inverse_fields(
         _ => return Err(bad()),
     };
     inverse_source_preflight(source, origin.as_ref())?;
+    if let Some(treatment) = &options.parental_template_treatment {
+        treatment.validate_source(origin.is_some())?;
+    }
     if inverse_context(source, target_revision, origin.as_ref(), options)? != context {
         return Err(bad());
     }
@@ -743,7 +810,22 @@ fn validate_inverse_fields(
     ))? {
         return Err(bad());
     }
-    let i = usize::from(origin.is_some());
+    let i = usize::from(origin.is_some() || options.parental_template_treatment.is_some());
+    if origin.is_none() {
+        if let Some(declaration) = &options.parental_template_treatment {
+            match &plan.steps[0] {
+                Operation::DeclareSourceModifications {
+                    template: Source::Input(id),
+                    assumptions,
+                } if id == "template"
+                    && Some(assumptions) == declaration.original_generation.as_ref() =>
+                {
+                    ()
+                }
+                _ => return Err(bad()),
+            }
+        }
+    }
     if plan.steps.len() != i + 3 {
         return Err(bad());
     }
@@ -758,9 +840,21 @@ fn validate_inverse_fields(
             forward: f,
             reverse: r,
             template_strand: crate::chemistry::Strand::Top,
-            ..
-        } if crate::encoding::bounded_json::hash(&(template, f, r))?
-            == crate::encoding::bounded_json::hash(&(expected_template, forward, reverse))? =>
+            parental_template_treatment,
+        } if crate::encoding::bounded_json::hash(&(
+            template,
+            f,
+            r,
+            parental_template_treatment,
+        ))? == crate::encoding::bounded_json::hash(&(
+            expected_template,
+            forward,
+            reverse,
+            options
+                .parental_template_treatment
+                .as_ref()
+                .map(|declaration| &declaration.treatment),
+        ))? =>
         {
             ()
         }
@@ -813,7 +907,7 @@ impl InversePcrDesign {
     /// Readonly receipt/shape check. Fresh verification still determines material.
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
         self.verification.validate_documentary()?;
-        self.verification.validate_standard_for_plan(&self.plan)?;
+        self.verification.validate_for_plan(&self.plan)?;
         serde_json::to_writer(&mut SizeLimit(0), self).map_err(|_| Error::TooLarge)?;
         validate_inverse_fields(
             expected,

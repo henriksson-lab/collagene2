@@ -1863,6 +1863,8 @@ mod tests {
                 template: Source::Input("original".into()),
                 forward: Primer::new("Original F", "ACGACCCC", "").unwrap(),
                 reverse: Primer::new("Original R", "GTTACCCC", "").unwrap(),
+
+                parental_template_treatment: None,
             }],
         });
         let checked = verification::engine::verify(&candidate.plan, &intent.target);
@@ -2057,6 +2059,7 @@ mod tests {
             &intent.target,
             None,
             &mutagenesis::InversePcrOptions {
+                parental_template_treatment: None,
                 edit_start: 10,
                 edit_end: 10,
                 inserted: "AACG".into(),

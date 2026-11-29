@@ -268,7 +268,7 @@ async fn retained_recipe_conditions_change_evidence_without_changing_products_or
             .verification
             .step_reports
             .iter()
-            .filter_map(|step| step.reaction_conditions.as_ref())
+            .filter_map(|step| step.reaction_conditions())
             .collect::<Vec<_>>();
         if let Some(expected) = expected_documentary_status {
             assert_eq!(documentary.len(), 1);

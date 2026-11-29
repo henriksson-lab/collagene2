@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 
 pub const SCHEMA_VERSION: u16 = 3;
 pub const KIND: &str = "assembly-library-history-v3";
-pub const ACTIVE_DRAFT_VERSION: u32 = 27;
+pub const ACTIVE_DRAFT_VERSION: u32 = 28;
 pub const ACTIVE_DRAFT_KIND: &str = "assembly-draft-v27";
 pub const MEDIA_TYPE: &str = "application/x-collagene-assembly-library-history+postcard";
 pub const MAX_RECORD_BYTES: usize = 32 << 20;

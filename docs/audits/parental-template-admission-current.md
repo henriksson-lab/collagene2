@@ -1,18 +1,20 @@
 # Parental-template treatment: scientific admission boundary
 
-Reviewed 29 November 2026. This is a research and implementation contract, not a
-claim that DpnI treatment is implemented. Existing inverse-PCR reconstruction
-produces PCR → phosphorylation → circular ligation, with an explicit warning
-that parental-template digestion/removal is outside its model.
+Reviewed 29 November 2026. The current implementation adds positive-dependent
+cleavage admission and same-execution parent/PCR advice. The physical inverse-PCR
+path remains PCR → phosphorylation → circular ligation. Cleavage eligibility is
+separate from physical template removal or purification. Validation evidence is
+recorded separately from this scientific admission.
 
 ## Why ordinary restriction geometry is insufficient
 
 DpnI has GATC recognition and nominal blunt cleavage between the middle bases.
 It requires N6-adenine methylation. The ordinary checked-digest implementation
 permits an otherwise unsupported identity on explicitly unmodified recognition
-positions. Applying that shortcut to DpnI would invert its biology. The current
-catalogue exclusion must remain until a positive modification requirement is
-implemented before that shortcut.
+positions. Applying that shortcut to DpnI would invert its biology. The current catalogue
+encodes an explicit positive requirement, evaluated before the unmodified shortcut.
+Ordinary assumed-complete cleavage refuses that requirement; source-aware checked
+cleavage uses the admitted actual-strand predicates.
 
 Actual stored-strand calls, rather than source-host labels, must distinguish:
 
@@ -54,9 +56,9 @@ transformability or absence of parental colonies. Parent carryover can remain
 an explicit named decoy in the existing screening owner; no concentration or
 probability is invented.
 
-The existing inverse-PCR controls already handle primer design and physical
-product reconstruction. Any treatment controls should extend that workflow,
-using one optional collapsed section backed by the admitted native model.
+The existing inverse-PCR controls handle primer design and physical product
+reconstruction. One optional collapsed treatment section extends that workflow,
+backed by the native model and reused in the general plan-result display.
 The inspected official Benchling/Geneious help did not establish a dedicated
 DpnI cleanup UI; that search limit is not evidence those products lack one.
 
@@ -70,4 +72,4 @@ profile/source pins, saved-material ancestry and HTML/PDF caveats. A literal
 geometry oracle is `AAGATCTT`: GATC starts at 2, both nominal cut boundaries are
 4, and the relevant aligned stored-strand adenines are each at index 3.
 
-No treatment operation or catalogue entry is admitted by this document alone.
+Runtime admission belongs to the current catalogue and positional predicate owners; this document alone grants no material authority.

@@ -32,6 +32,7 @@ use collagene_model::{Alphabet, Error, MAX_SEQUENCE_LEN, Molecule, Topology};
 use std::collections::{BTreeMap, BTreeSet};
 mod execution;
 mod operation;
+mod parental_template;
 use super::replay_budget::ReplayBudget;
 use execution::Execution;
 pub fn verify(plan: &DesignPlan, target: &Molecule) -> VerificationReport {
@@ -250,7 +251,14 @@ fn evaluate_native(
         Some(Err(error)) => (None, Some(error)),
         None => (None, None),
     };
-    let mut execution = Execution::new(report, final_golden_gate, scientific, trace, trace_error);
+    let mut execution = Execution::new(
+        plan,
+        report,
+        final_golden_gate,
+        scientific,
+        trace,
+        trace_error,
+    );
     execution.reconstruct(plan, target);
     if execution.assess_standard(plan).is_err() {
         return execution.refuse_evidence();

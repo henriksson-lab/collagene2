@@ -16,7 +16,7 @@ pub(super) fn verify(
         context.admit(molecule)?;
     }
     let report = crate::verification::engine::verify(&plan, &target);
-    report.validate_standard_for_plan(&plan)?;
+    report.validate_for_plan(&plan)?;
     Ok(AnalysisResult::Verification(report))
 }
 

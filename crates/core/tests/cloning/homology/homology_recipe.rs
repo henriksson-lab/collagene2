@@ -302,6 +302,8 @@ fn reference_only_and_imported_product_summaries_cannot_acquire_homology_materia
         forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
         reverse: Primer::new("R", "TGACGATC", "").unwrap(),
         template_strand: collagene_core::chemistry::Strand::Top,
+
+        parental_template_treatment: None,
     });
     let linear = Molecule::dna("Independent PCR40", CIRCLE, Topology::Linear).unwrap();
     plan.target_revision = linear.revision();
@@ -334,6 +336,8 @@ fn reference_only_and_imported_product_summaries_cannot_acquire_homology_materia
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let imported = verification::engine::verify(&forged, &linear);
@@ -572,6 +576,8 @@ fn unsealed_diagnostic_strands_are_retained_but_cannot_become_saved_material() {
             forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
             reverse: Primer::new("R", "TGACGATC", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         });
         let unavailable = verification::engine::verify(&downstream, &expected);
         assert_eq!(unavailable.status, Status::Incomplete);

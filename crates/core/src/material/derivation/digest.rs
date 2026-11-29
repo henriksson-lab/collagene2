@@ -84,7 +84,7 @@ pub fn inspect_digest(
 ) -> Result<DigestPreview, Error> {
     let context_revision = digest_inspection_revision(role, source, origin, selection, options)?;
     let catalog = catalog_digest::builtin_catalog()?;
-    let enzymes = selection.resolved_enzymes(&catalog)?;
+    let enzymes = selection.assumed_cleavage_enzymes(&catalog)?;
     let fresh = match fresh_source(source, origin) {
         Ok(fresh) => fresh,
         Err(Error::Unsupported(reason)) if matches!(origin, SourceOrigin::OriginalReference) => {

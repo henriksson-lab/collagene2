@@ -144,7 +144,7 @@ fn matching_contour_retains_full_graph_and_nicks_without_implicit_target_accepta
     assert!(collagene_core::chemistry::has_unmapped_physical_evidence(
         report.product(0).expect("selected step must reconstruct")
     ));
-    let evidence = report.step_reports[0].topo.as_ref().unwrap();
+    let evidence = report.step_reports[0].topo().unwrap();
     assert_eq!(report.step_reports[0].step_index, 0);
     assert_eq!(evidence.projection.physical.source_bases, 40);
     assert_eq!(evidence.projection.physical.product.components.len(), 1);
@@ -174,8 +174,7 @@ fn matching_contour_retains_full_graph_and_nicks_without_implicit_target_accepta
     assert_eq!(round.step_reports.len(), 1);
     assert_eq!(
         round.step_reports[0]
-            .topo
-            .as_ref()
+            .topo()
             .unwrap()
             .projection
             .physical
@@ -195,7 +194,7 @@ fn directional_flap_withholds_dna_but_retains_complete_physical_step_report() {
     let report = verify(&plan, &target);
     assert_eq!(report.status, Status::Incomplete, "{:?}", report.findings);
     assert!((report.reconstructed_count() == 0));
-    let evidence = report.step_reports[0].topo.as_ref().unwrap();
+    let evidence = report.step_reports[0].topo().unwrap();
     assert!(evidence.reference.is_none());
     assert!(matches!(
         evidence.projection.outcome,

@@ -31,6 +31,8 @@ fn fixture(options: Options, nicked: bool) -> (DesignPlan, Molecule) {
         forward: Primer::new("F", f, "").unwrap(),
         reverse: Primer::new("R", r, "").unwrap(),
         template_strand: collagene_core::chemistry::Strand::Top,
+
+        parental_template_treatment: None,
     };
     let treatment = if nicked {
         EndTreatment::Dephosphorylate

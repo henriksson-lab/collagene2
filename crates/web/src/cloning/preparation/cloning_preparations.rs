@@ -973,6 +973,8 @@ mod overlap_extension_tests {
                 template: Source::Input("stock".into()),
                 forward: Primer::new("F", "AGTCCGAT", "").unwrap(),
                 reverse: Primer::new("R", "TGACGATC", "").unwrap(),
+
+                parental_template_treatment: None,
             }],
         };
         let commit = cloning_outputs::finalize(

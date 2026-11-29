@@ -28,6 +28,8 @@ fn fixture() -> (DesignPlan, Molecule) {
                 forward: Primer::new("=forward", "ACGT", "GG").unwrap(),
                 reverse: Primer::new("same name", "TTAA", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::PcrWithMismatches {
                 template: Source::Step(0),

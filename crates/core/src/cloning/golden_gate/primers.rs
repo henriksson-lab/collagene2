@@ -260,7 +260,7 @@ pub fn design(inputs: &[PlanInput], target: &Molecule, r: &Request) -> Result<Re
     let catalog = catalog_digest::builtin_catalog()?;
     let profile = r.enzyme.profile();
     let selection = catalog_digest::select(&catalog, &[profile.name.to_ascii_lowercase()])?;
-    let enzymes = selection.resolved_enzymes(&catalog)?;
+    let enzymes = selection.assumed_cleavage_enzymes(&catalog)?;
     if enzymes.len() != 1
         || crate::encoding::bounded_json::hash(&enzymes[0])?
             != crate::encoding::bounded_json::hash(&profile)?

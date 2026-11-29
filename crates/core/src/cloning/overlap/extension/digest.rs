@@ -210,7 +210,7 @@ pub fn inspect(
         }
         let physical = TrackedDuplex::exact_pcr(&product.sequence)?;
         let catalog = catalog_digest::builtin_catalog()?;
-        let enzymes = request.selection.resolved_enzymes(&catalog)?;
+        let enzymes = request.selection.assumed_cleavage_enzymes(&catalog)?;
         let result = restriction_inspection::inspect_fresh_duplex(
             &request.source_role,
             product,
@@ -305,7 +305,7 @@ impl Preview {
                 ));
             }
             let catalog = catalog_digest::builtin_catalog()?;
-            let enzymes = self.request.selection.resolved_enzymes(&catalog)?;
+            let enzymes = self.request.selection.assumed_cleavage_enzymes(&catalog)?;
             report.validate_bindings_for(
                 &self.request.source_role,
                 self.amplicon

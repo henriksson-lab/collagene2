@@ -241,6 +241,8 @@ fn saved(
             forward: Primer::new("Saved F", "CACCA", "").unwrap(),
             reverse: Primer::new("Saved R", "CGTCA", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         }],
     };
     let expected = if staggered {
@@ -1410,12 +1412,16 @@ fn actual_nicked_saved_template_is_not_implicitly_repaired_for_topo_insert_pcr()
                 forward: Primer::new("AF", "AGT", "").unwrap(),
                 reverse: Primer::new("AR", "CGG", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Pcr {
                 template: Source::Input("b".into()),
                 forward: Primer::new("BF", "GAC", "").unwrap(),
                 reverse: Primer::new("BR", "TCA", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::TreatEnds {
                 template: Source::Step(1),

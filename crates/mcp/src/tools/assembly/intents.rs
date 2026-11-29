@@ -554,15 +554,13 @@ impl CollageneServer {
             .cloned()
             .ok_or_else(|| bad("unknown plan revision"))?;
         let report = verification::engine::verify(&saved.plan, &saved.target);
-        report
-            .validate_standard_for_plan(&saved.plan)
-            .map_err(bad)?;
+        report.validate_for_plan(&saved.plan).map_err(bad)?;
         let scientific_step_count = report.physical_processing_reports.len()
             + report.reference_step_reports.len()
             + report
                 .step_reports
                 .iter()
-                .filter(|step| step.topo.is_some())
+                .filter(|step| step.topo().is_some())
                 .count();
         let reference_step_count = report.reference_step_reports.len();
         report.validate_documentary().map_err(bad)?;

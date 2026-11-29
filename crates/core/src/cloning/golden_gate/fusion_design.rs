@@ -920,7 +920,7 @@ pub fn materialize(
         &catalog,
         &[r.base.enzyme.profile().name.to_ascii_lowercase()],
     )?;
-    let enzymes = selection.resolved_enzymes(&catalog)?;
+    let enzymes = selection.assumed_cleavage_enzymes(&catalog)?;
     let specs = placed
         .iter()
         .enumerate()

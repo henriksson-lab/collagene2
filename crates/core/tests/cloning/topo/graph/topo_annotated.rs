@@ -138,8 +138,7 @@ fn canonical_product_projects_annotations_and_retains_unmapped_source_evidence()
     );
     assert_eq!(
         report.step_reports[0]
-            .topo
-            .as_ref()
+            .topo()
             .unwrap()
             .annotations
             .as_ref()
@@ -150,8 +149,7 @@ fn canonical_product_projects_annotations_and_retains_unmapped_source_evidence()
     );
     assert_eq!(
         report.step_reports[0]
-            .topo
-            .as_ref()
+            .topo()
             .unwrap()
             .reference
             .as_ref()

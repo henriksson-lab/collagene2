@@ -84,6 +84,8 @@ fn pcr_step(template: Source) -> Operation {
         forward: Primer::new("Forward", "ACGACCCC", "").unwrap(),
         reverse: Primer::new("Reverse", "GTTACCCC", "").unwrap(),
         template_strand: collagene_core::chemistry::Strand::Top,
+
+        parental_template_treatment: None,
     }
 }
 fn pcr() -> Commit {
@@ -138,6 +140,8 @@ fn nicked_circle() -> Commit {
                 forward: Primer::new("Left forward", "TTGCAATC", "").unwrap(),
                 reverse: Primer::new("Left reverse", "GCTAGCAT", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::TreatEnds {
                 template: Source::Step(0),
@@ -148,6 +152,8 @@ fn nicked_circle() -> Commit {
                 forward: Primer::new("Right forward", "ATCGTCGA", "").unwrap(),
                 reverse: Primer::new("Right reverse", "GTACCGCT", "").unwrap(),
                 template_strand: collagene_core::chemistry::Strand::Top,
+
+                parental_template_treatment: None,
             },
             Operation::Ligate {
                 fragments: vec![
@@ -530,6 +536,8 @@ fn saved_nicked_circle_cannot_become_an_intact_pcr_template_or_lose_nicks() {
         forward: Primer::new("Forward", "TTGCAATC", "").unwrap(),
         reverse: Primer::new("Reverse", "GTACCGCT", "").unwrap(),
         template_strand: collagene_core::chemistry::Strand::Top,
+
+        parental_template_treatment: None,
     };
     let rejected = verification::engine::verify(&plan, w.head(&target.document_id).unwrap());
     assert!(matches!(
@@ -947,6 +955,8 @@ fn context_pinned_processed_topo_origin_replays_before_pcr_instead_of_trusting_i
             forward: Primer::new("TOPO forward", "AGGGGCAT", "").unwrap(),
             reverse: Primer::new("TOPO reverse", "TCATTCGA", "").unwrap(),
             template_strand: collagene_core::chemistry::Strand::Top,
+
+            parental_template_treatment: None,
         },
     );
     let before = run_lineage::workspace_fingerprint(&w).unwrap();
@@ -977,6 +987,8 @@ fn context_pinned_processed_topo_origin_replays_before_pcr_instead_of_trusting_i
         forward: Primer::new("TOPO forward", "AGGGGCAT", "").unwrap(),
         reverse: Primer::new("TOPO reverse", "TCATTCGA", "").unwrap(),
         template_strand: collagene_core::chemistry::Strand::Top,
+
+        parental_template_treatment: None,
     }];
     let detached_report =
         verification::engine::verify(&detached, w.head(&target.document_id).unwrap());

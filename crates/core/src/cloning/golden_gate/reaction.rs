@@ -395,8 +395,7 @@ pub fn inspect(inputs: &[PlanInput], target: &Molecule, r: &Request) -> Result<R
 impl Report {
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
         self.verification.validate_documentary()?;
-        self.verification
-            .validate_standard_for_plan(&self.probe_plan)?;
+        self.verification.validate_for_plan(&self.probe_plan)?;
         let actual = inspect_revision(&self.probe_plan.inputs, &self.target, &self.request)?;
         if expected != actual || self.context_revision != actual {
             return Err(bad("reaction context changed"));

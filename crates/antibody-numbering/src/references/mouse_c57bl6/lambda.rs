@@ -3,7 +3,7 @@
 use super::{Capture, Join, check, input, j_segment, joins, translate, v_reference};
 use crate::{
     Error, Result,
-    references::{Corpus, Excluded, JReference, Source, SourcePolicy, Species},
+    references::{Corpus, Excluded, JReference, Source, SourcePolicy, Taxonomy},
 };
 use serde::Serialize;
 pub const V_JSON_URL: &str =
@@ -176,6 +176,7 @@ impl Prepared {
                     allele_id: segment.allele_id,
                     label: segment.label,
                     release_version: segment.allele_release_version,
+                    source_header: None,
                     original_sequence: segment.original_sequence,
                     coding_nucleotides: segment.coding_nucleotides,
                     gene_start: segment.gene_start,
@@ -185,7 +186,9 @@ impl Prepared {
                     anchor_offset: segment.anchor_offset,
                     fr4_nucleotides: segment.fr4_nucleotides,
                     fr4_protein: segment.fr4_protein,
-                    fr4_positions: (118..118 + codons).map(|n| n.to_string()).collect(),
+                    fr4_positions: (118..118 + codons)
+                        .map(|n| crate::position(n as u16))
+                        .collect(),
                     trailing_nucleotides: segment.trailing_nucleotides,
                 });
             }
@@ -212,8 +215,11 @@ impl Prepared {
                 excluded,
             };
         let corpus = Corpus {
-            version: 4,
-            species: Species::MouseC57Bl6J,
+            version: crate::references::CORPUS_VERSION,
+            id: crate::references::MOUSE_IGL_ID.into(),
+            edition: "IGLV1-IGLJ1".into(),
+            taxonomy: Taxonomy { scientific_name: "Mus musculus".into(), taxonomy_id: "NCBITAXON:10090".into() },
+            cohort: "Exact C57BL/6J IGLV plus provider all-strain IGLJ; not one strain-matched J repertoire".into(),
             source_policy: SourcePolicy::MousePinnedColumns {
                 gapped_sha256: V_GAPPED_SHA.into(),
                 v_label_evidence: crate::references::MOUSE_V_COLUMN_POLICY.into(),

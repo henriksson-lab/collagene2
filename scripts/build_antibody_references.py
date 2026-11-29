@@ -77,12 +77,12 @@ def build(paths):
                 j_entries.append({
                     'source': index, 'allele_ref': a['allele_description_ref'],
                     'allele_id': a['allele_description_id'], 'label': a['label'],
-                    'release_version': a['release_version'],
+                    'release_version': a['release_version'], 'source_header': None,
                     'original_sequence': a['sequence'], 'coding_nucleotides': coding,
                     'gene_start': a['gene_start'], 'gene_end': a['gene_end'],
                     'provider_codon_frame': frame, 'provider_j_cdr3_end': a['j_cdr3_end'],
                     'anchor_offset': anchor, 'fr4_nucleotides': dna, 'fr4_protein': protein,
-                    'fr4_positions': [str(n) for n in range(118, 118+len(protein))],
+                    'fr4_positions': [{'number':n,'insertion':'None'} for n in range(118, 118+len(protein))],
                     'trailing_nucleotides': trailing,
                 })
                 continue
@@ -115,9 +115,9 @@ def build(paths):
             v_entries.append({
                 'source': index, 'allele_ref': a['allele_description_ref'],
                 'allele_id': a['allele_description_id'], 'label': a['label'],
-                'release_version': a['release_version'],
+                'release_version': a['release_version'], 'source_header': None,
                 'aligned_nucleotides': aligned, 'aligned_protein': protein,
-                'alignment_labels': d['alignment_labels'], 'cdrs': ranges,
+                'alignment_labels': [{'number':int(n),'insertion':'None'} for n in d['alignment_labels']], 'cdrs': ranges,
                 'non_cysteine_anchors': [n for n in [23, 104] if protein[n-1] != 'C'],
             })
             kept += 1
@@ -133,7 +133,11 @@ def build(paths):
         })
     v_entries.sort(key=lambda x: (x['source'], x['allele_ref']))
     j_entries.sort(key=lambda x: (x['source'], x['allele_ref']))
-    return {'version': 2, 'license': 'CC0-1.0',
+    return {'version': 5, 'id': 'ogrdb-human-ig-vj',
+            'edition': 'OGRDB-G00060.10-G00061.5-G00062.4',
+            'taxonomy': {'scientific_name':'Homo sapiens','taxonomy_id':'NCBITAXON:9606'},
+            'cohort': 'Provider human IGH/IGK/IGL germline sets; no individual or experimental identity',
+            'source_policy':'HumanProviderLabeled', 'license': 'CC0-1.0',
             'license_url': 'https://ogrdb.airr-community.org/render_page/licensing_statement.html',
             'scope': 'human-functional-V-prefix-and-J-FR4',
             'j_label_rule': 'IMGT-118-sequential-complete-J-codons',

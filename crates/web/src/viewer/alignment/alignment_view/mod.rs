@@ -1,5 +1,6 @@
 //! Existing alignments as retained evidence; no alignment engine is run.
 mod index;
+use crate::biology::antibody::alignment_tracks::AlignmentTracks;
 use crate::platform::worker;
 use crate::viewer::map::renderer::ResizeListener;
 use collagene_core::{
@@ -179,6 +180,7 @@ pub fn AlignmentPanel(
         )>,
     );
     let antibody_candidate = RwSignal::new(0usize);
+    let antibody_tracks = RwSignal::new(AlignmentTracks::default());
     let export_format = RwSignal::new(AlignmentFormat::AlignedFasta);
     let exported = RwSignal::new(None::<(String, AlignmentFormat, AlignmentExport)>);
     let active_worker = StoredValue::new_local(None::<Rc<worker::CachedWorker>>);
@@ -210,17 +212,48 @@ pub fn AlignmentPanel(
             true,
         )
     });
-    let antibody = Memo::new(move |_| {
-        let (e, r) = antibody_report.get()?;
-        let a = alignment.get()?;
-        let row = focused.get().0;
-        (e == epoch.get()
-            && r.source.alignment_revision == a.revision
-            && a.doc()
+    let alignment_pin = Memo::new(move |_| {
+        alignment.with(|a| a.as_ref().map(|a| a.revision.clone()).unwrap_or_default())
+    });
+    Effect::new(move |_| {
+        let current_epoch = epoch.get();
+        let revision = alignment_pin.get();
+        antibody_tracks.update(|t| t.reset(current_epoch, &revision));
+    });
+    Effect::new(move |_| {
+        let Some((report_epoch, report)) = antibody_report.get() else {
+            return;
+        };
+        let candidate = antibody_candidate.get();
+        let Some(current) = alignment.get_untracked() else {
+            return;
+        };
+        if report_epoch != epoch.get()
+            || !current
+                .doc()
                 .rows
-                .get(row)
-                .is_some_and(|row| row.id == r.source.row_id))
-        .then_some(r)
+                .get(focused.get_untracked().0)
+                .is_some_and(|row| row.id == report.source.row_id)
+        {
+            return;
+        }
+        // Store the immutable report once. Candidate-only changes avoid another
+        // source traversal; stale rows are still excluded by epoch and revision.
+        let mut result = Ok(());
+        antibody_tracks.update(|t| {
+            if t.row(&report.source.row_id)
+                .is_some_and(|row| Arc::ptr_eq(&row.report, &report))
+            {
+                if !report.analysis.tracks.is_empty() {
+                    result = t.select(&report.source.row_id, candidate);
+                }
+            } else {
+                result = t.retain(report_epoch, current.doc(), report.clone(), candidate);
+            }
+        });
+        if let Err(error) = result {
+            status.set(error);
+        }
     });
     Effect::new(move |_| {
         let _ = (current.get(), epoch.get());
@@ -530,11 +563,16 @@ pub fn AlignmentPanel(
             {move||alignment.get().map(|item|{let doc=item.doc();let title=format!("{} · {} rows × {} columns · {:?}",doc.name,doc.rows.len(),doc.column_count(),doc.alphabet);let snapshot=item.clone();let original=item.clone();view!{
                 <h3>{title}</h3><p class="helper">{format!("Source: {} · digest {}. Original bytes and imported annotations remain separate from derived sequence documents.",format_name(doc.source.format),&doc.source.blake3[..16])}</p>
                 <div class="alignment-actions"><button class="button secondary" on:click=move|_|{crate::io::download::download_with_completion("alignment.cg2aln","application/json",snapshot.bytes.as_ref(),move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e);}})}>"Save alignment file"</button><button class="button secondary" on:click=move|_|match original.doc().original_bytes(){Ok(bytes)=>{crate::io::download::download_with_completion(&format!("original-alignment.{}",extension(original.doc().source.format)),"text/plain",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e);}})},Err(e)=>status.set(e.to_string())}>"Original alignment source"</button></div>
-                <AlignmentCanvas alignment=item.clone() focused=focused antibody=antibody candidate=antibody_candidate/>
+                <AlignmentCanvas alignment=item.clone() focused=focused tracks=antibody_tracks epoch=epoch/>
                 <Show when=move||alignment.with(|a|a.as_ref().is_some_and(|a|a.doc().alphabet==Alphabet::Protein))>
                     <crate::biology::antibody::alignment_antibody_view::AlignmentAntibodyPanel alignment=alignment focused=focused epoch=epoch candidate=antibody_candidate on_report=Callback::new(move|r|antibody_report.set(r))/>
                 </Show>
-                <p class="helper" aria-live="polite">{move||antibody.get().map(|r|crate::biology::antibody::alignment_antibody_model::description(&r,antibody_candidate.get(),focused.get().1)).unwrap_or_default()}</p>
+                <crate::biology::antibody::alignment_tracks_view::AlignmentTrackControls tracks=antibody_tracks alignment=alignment focused=focused epoch=epoch/>
+                <p class="helper" aria-live="polite">{move || {
+                    alignment.with(|a| a.as_ref().and_then(|a| a.doc().rows.get(focused.get().0).map(|row| {
+                        antibody_tracks.with(|t| t.displayed(epoch.get(), &a.revision, &row.id).map(|r| crate::biology::antibody::alignment_antibody_model::description(&r.report, r.candidate, focused.get().1)).unwrap_or_default())
+                    }))).unwrap_or_default()
+                }}</p>
                 <div class="alignment-readout" aria-live="polite">{move||alignment.get().map(|a|{let(row,col)=focused.get();let doc=a.doc();let Some(r)=doc.rows.get(row)else{return String::new();};let mut counts=BTreeMap::new();for r in &doc.rows{if let Some(c)=r.aligned.as_bytes().get(col){*counts.entry(*c as char).or_insert(0usize)+=1;}}let position=match a.prepared.position(row,col){Ok(Some(n))=>format!("ungapped row position {}",n+1),Ok(None)=>"gap; no residue position".into(),Err(e)=>e.to_string()};let column_annotations=doc.metadata.annotations.iter().filter(|tag|tag.scope=="GC"||(tag.scope=="GR"&&tag.row_identifier.as_deref()==Some(r.identifier.as_str()))).take(100).filter_map(|tag|tag.value.as_bytes().get(col).map(|symbol|format!("{} {}={}",tag.scope,tag.tag,*symbol as char))).collect::<Vec<_>>().join(", ");let consensus=doc.metadata.clustal_consensus.as_ref().and_then(|value|value.as_bytes().get(col)).map(|c|format!("; imported CLUSTAL consensus: {}",*c as char)).unwrap_or_default();let low=col.saturating_sub(30);let high=(col+31).min(r.aligned.len());format!("Row {} · alignment column {} · {} · {}\nVisible row excerpt (columns {}–{}): {}\nObserved symbols in this column: {}. Counts are not alignment confidence.\nImported column annotations (up to100 tags): {}{}",r.identifier,col+1,r.aligned.as_bytes().get(col).copied().map(char::from).unwrap_or('?'),position,low+1,high,r.aligned.get(low..high).unwrap_or(""),counts.iter().map(|(s,n)|format!("{s}: {n}")).collect::<Vec<_>>().join(", "),column_annotations,consensus)}).unwrap_or_default()}</div>
                 <details class="alignment-rows"><summary>"Rows and ungapped sequence extraction"</summary><p class="helper">"Selected rows become new linear documents in their stored5′→3′ / N→C order. Gaps are removed. Features, alignment confidence and external coordinates are not invented. All-gap rows cannot become sequence documents."</p><div class="alignment-actions"><button class="text-tool" on:click=move|_|alignment.with_untracked(|a|if let Some(a)=a{selected.set(a.doc().rows.iter().map(|r|r.id.clone()).collect());})>"Select all alignment rows"</button><button class="text-tool" on:click=move|_|selected.set(BTreeSet::new())>"Clear row selection"</button><button class="button primary" disabled=move||busy.get()||selected.with(BTreeSet::is_empty) on:click=move|_|extract.run(())>"Open selected ungapped rows"</button></div>
                     <p>{move||format!("{} selected rows",selected.with(BTreeSet::len))}</p>
@@ -553,12 +591,18 @@ pub fn AlignmentPanel(
 fn AlignmentCanvas(
     alignment: AlignmentRevision,
     focused: RwSignal<(usize, usize)>,
-    antibody: Memo<Option<Arc<collagene_core::protein::antibody_alignment::Report>>>,
-    candidate: RwSignal<usize>,
+    tracks: RwSignal<AlignmentTracks>,
+    epoch: RwSignal<u64>,
 ) -> impl IntoView {
     const LABEL: f64 = 180.;
     const CELL: f64 = 10.;
-    const ROW: f64 = 26.;
+    let row_height = Memo::new(move |_| {
+        if tracks.with(|t| t.has_visible()) {
+            44.
+        } else {
+            26.
+        }
+    });
     const HEADER: f64 = 30.;
     let alignment = StoredValue::new(alignment);
     let container = NodeRef::<html::Div>::new();
@@ -581,8 +625,9 @@ fn AlignmentCanvas(
     Effect::new(move |_| {
         let (top, left) = scroll.get();
         let focus = focused.get();
-        let analysis = antibody.get();
-        let candidate = candidate.get();
+        let analyses = tracks.get();
+        let current_epoch = epoch.get();
+        let row_height = row_height.get();
         let Some(c) = container.get() else {
             return;
         };
@@ -620,20 +665,23 @@ fn AlignmentCanvas(
         alignment.with_value(|a| {
             let doc = a.doc();
             let left = index::logical_left(left, doc.column_count(), width);
-            let start_row = (top / ROW).floor() as usize;
-            let end_row = (start_row + (height / ROW).ceil() as usize + 1).min(doc.rows.len());
+            let start_row = (top / row_height).floor() as usize;
+            let end_row =
+                (start_row + (height / row_height).ceil() as usize + 1).min(doc.rows.len());
             let start_col = (left / CELL).floor() as usize;
             let end_col = (start_col + ((width - LABEL) / CELL).ceil().max(0.) as usize + 1)
                 .min(doc.column_count());
             let mut painted = 0;
             ctx.set_font("14px monospace");
             for row in start_row..end_row {
-                let y = HEADER + row as f64 * ROW - top;
+                let y = HEADER + row as f64 * row_height - top;
                 let data = &doc.rows[row];
+                let row_analysis = analyses.displayed(current_epoch, &a.revision, &data.id);
                 if row == focus.0 {
                     ctx.set_fill_style_str("#eff8f2");
-                    ctx.fill_rect(LABEL, y, width - LABEL, ROW);
+                    ctx.fill_rect(LABEL, y, width - LABEL, row_height);
                 }
+                let mut next_label = LABEL;
                 for col in start_col..end_col {
                     let x = LABEL + col as f64 * CELL - left;
                     if x < LABEL - 1. {
@@ -641,19 +689,27 @@ fn AlignmentCanvas(
                     }
                     if (row, col) == focus {
                         ctx.set_fill_style_str("#badfce");
-                        ctx.fill_rect(x, y, CELL, ROW);
+                        ctx.fill_rect(x, y, CELL, row_height);
                     }
-                    if let Some(r) = analysis.as_ref().filter(|r| {
-                        r.source.alignment_revision == a.revision && r.source.row_id == data.id
-                    }) {
-                        if let Some(residue) = r.at_column(candidate, col) {
+                    if let Some(r) = row_analysis {
+                        if let Some(residue) = r.report.at_column(r.candidate, col) {
                             if let Some(color) = residue
                                 .region
                                 .as_ref()
                                 .and_then(crate::biology::antibody::antibody_overlay::color)
                             {
                                 ctx.set_fill_style_str(color);
-                                ctx.fill_rect(x, y, CELL, ROW);
+                                ctx.fill_rect(x, y, CELL, 25.);
+                            }
+                            if let Some(assignment) = &residue.assignment {
+                                let label = assignment.position.to_string();
+                                if x >= next_label {
+                                    ctx.set_fill_style_str("#52635d");
+                                    ctx.set_font("9px monospace");
+                                    let _ = ctx.fill_text(&label, x + 1., y + 37.);
+                                    ctx.set_font("14px monospace");
+                                    next_label = x + label.len() as f64 * 6. + 4.;
+                                }
                             }
                             if residue.assignment.is_none() || residue.region.is_none() {
                                 ctx.set_fill_style_str("#808080");
@@ -674,7 +730,7 @@ fn AlignmentCanvas(
                     painted += 1;
                 }
                 ctx.set_fill_style_str("#f4f7f4");
-                ctx.fill_rect(0., y, LABEL, ROW);
+                ctx.fill_rect(0., y, LABEL, row_height);
                 ctx.set_fill_style_str("#3e5e50");
                 ctx.set_font("12px system-ui");
                 let _ = ctx.fill_text(
@@ -704,13 +760,14 @@ fn AlignmentCanvas(
     });
     Effect::new(move |_| {
         let (row, col) = focused.get();
+        let row_height = row_height.get();
         if let Some(c) = container.get() {
             let top = c.scroll_top() as f64;
             let cols = alignment.with_value(|a| a.doc().column_count());
             let left = index::logical_left(c.scroll_left() as f64, cols, c.client_width() as f64);
-            let y = row as f64 * ROW;
+            let y = row as f64 * row_height;
             let x = col as f64 * CELL;
-            if y < top || y + ROW > top + c.client_height() as f64 - HEADER {
+            if y < top || y + row_height > top + c.client_height() as f64 - HEADER {
                 c.set_scroll_top(y as i32);
             }
             if x < left || x + CELL > left + c.client_width() as f64 - LABEL {
@@ -719,5 +776,5 @@ fn AlignmentCanvas(
             scroll.set((c.scroll_top() as f64, c.scroll_left() as f64));
         }
     });
-    view! {<div class="alignment-viewport" node_ref=container on:scroll=move|_|if let Some(c)=container.get(){scroll.set((c.scroll_top()as f64,c.scroll_left()as f64));}><div class="alignment-spacer" style:height=move||alignment.with_value(|a|format!("{}px",HEADER+a.doc().rows.len()as f64*ROW)) style:width=move||alignment.with_value(|a|format!("{}px",index::spacer_width(a.doc().column_count())))><canvas class="alignment-canvas" node_ref=canvas tabindex="0" aria-label="Existing alignment. Arrow keys select a row and alignment column; Home and End select first and last columns. The selected cell is described below." on:keydown=move|e|{let(row,col)=focused.get_untracked();let(rows,cols)=alignment.with_value(|a|(a.doc().rows.len(),a.doc().column_count()));let next=match e.key().as_str(){"ArrowRight"=>Some((row,(col+1).min(cols-1))),"ArrowLeft"=>Some((row,col.saturating_sub(1))),"ArrowDown"=>Some(((row+1).min(rows-1),col)),"ArrowUp"=>Some((row.saturating_sub(1),col)),"Home"=>Some((row,0)),"End"=>Some((row,cols-1)),"PageDown"=>Some(((row+10).min(rows-1),col)),"PageUp"=>Some((row.saturating_sub(10),col)),_=>None};if let Some(next)=next{e.prevent_default();focused.set(next);}} on:click=move|e|{if let Some(c)=canvas.get(){let r=c.get_bounding_client_rect();let x=e.client_x()as f64-r.left();let y=e.client_y()as f64-r.top();if x>=LABEL&&y>=HEADER{let(top,native_left)=scroll.get_untracked();let cols=alignment.with_value(|a|a.doc().column_count());let viewport=container.get().map(|c|c.client_width()as f64).unwrap_or(220.);let left=index::logical_left(native_left,cols,viewport);let row=((y-HEADER+top)/ROW).floor()as usize;let col=((x-LABEL+left)/CELL).floor()as usize;if alignment.with_value(|a|row<a.doc().rows.len()&&col<a.doc().column_count()){focused.set((row,col));}}}}></canvas></div></div>}
+    view! {<div class="alignment-viewport" node_ref=container on:scroll=move|_|if let Some(c)=container.get(){scroll.set((c.scroll_top()as f64,c.scroll_left()as f64));}><div class="alignment-spacer" style:height=move||alignment.with_value(|a|format!("{}px",HEADER+a.doc().rows.len()as f64*row_height.get())) style:width=move||alignment.with_value(|a|format!("{}px",index::spacer_width(a.doc().column_count())))><canvas class="alignment-canvas" node_ref=canvas tabindex="0" aria-label="Existing alignment. Arrow keys select a row and alignment column; Home and End select first and last columns. The selected cell is described below." on:keydown=move|e|{let(row,col)=focused.get_untracked();let(rows,cols)=alignment.with_value(|a|(a.doc().rows.len(),a.doc().column_count()));let next=match e.key().as_str(){"ArrowRight"=>Some((row,(col+1).min(cols-1))),"ArrowLeft"=>Some((row,col.saturating_sub(1))),"ArrowDown"=>Some(((row+1).min(rows-1),col)),"ArrowUp"=>Some((row.saturating_sub(1),col)),"Home"=>Some((row,0)),"End"=>Some((row,cols-1)),"PageDown"=>Some(((row+10).min(rows-1),col)),"PageUp"=>Some((row.saturating_sub(10),col)),_=>None};if let Some(next)=next{e.prevent_default();focused.set(next);}} on:click=move|e|{if let Some(c)=canvas.get(){let r=c.get_bounding_client_rect();let x=e.client_x()as f64-r.left();let y=e.client_y()as f64-r.top();if x>=LABEL&&y>=HEADER{let(top,native_left)=scroll.get_untracked();let cols=alignment.with_value(|a|a.doc().column_count());let viewport=container.get().map(|c|c.client_width()as f64).unwrap_or(220.);let left=index::logical_left(native_left,cols,viewport);let row=((y-HEADER+top)/row_height.get_untracked()).floor()as usize;let col=((x-LABEL+left)/CELL).floor()as usize;if alignment.with_value(|a|row<a.doc().rows.len()&&col<a.doc().column_count()){focused.set((row,col));}}}}></canvas></div></div>}
 }

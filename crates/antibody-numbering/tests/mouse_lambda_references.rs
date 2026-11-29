@@ -1,13 +1,16 @@
 //! Literal source-bound routing and matched-end alternatives, not classifier calibration.
 use collagene_antibody_numbering::{
     domain_candidates as d, domain_tracks as t, profile,
-    references::{self, Corpus, Species},
+    references::{self, Corpus},
     v_mapping::{self, Locus, ReferenceSelection},
 };
 use collagene_model::{Alphabet, Molecule, Sequence, Topology};
 fn selection() -> ReferenceSelection {
     ReferenceSelection {
-        species: Species::MouseC57Bl6J,
+        corpus: collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::MOUSE_IGL_ID,
+        )
+        .unwrap(),
         loci: vec![Locus::Lambda],
     }
 }
@@ -40,7 +43,13 @@ fn limits() -> d::Limits {
 }
 #[test]
 fn mouse_lambda_routes_two_actual_source_sets_and_preserves_distinct_fr4_ends() {
-    let corpus = references::load(&Species::MouseC57Bl6J).unwrap();
+    let corpus = references::load(
+        &collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::MOUSE_IGL_ID,
+        )
+        .unwrap(),
+    )
+    .unwrap();
     let models = v_mapping::models(&selection(), &options().v_scoring, &mut || false).unwrap();
     assert_eq!(models.len(), 1);
     assert_eq!(models[0].locus, Locus::Lambda);
@@ -122,7 +131,10 @@ fn mouse_lambda_routes_two_actual_source_sets_and_preserves_distinct_fr4_ends() 
     assert!(unsupported.validate_for_references(&selection()).is_err());
     assert!(
         ReferenceSelection {
-            species: Species::MouseC57Bl6J,
+            corpus: collagene_antibody_numbering::references::pin(
+                collagene_antibody_numbering::references::MOUSE_IGL_ID
+            )
+            .unwrap(),
             loci: vec![Locus::Heavy]
         }
         .validate()
@@ -130,7 +142,10 @@ fn mouse_lambda_routes_two_actual_source_sets_and_preserves_distinct_fr4_ends() 
     );
     assert!(
         ReferenceSelection {
-            species: Species::MouseC57Bl6,
+            corpus: collagene_antibody_numbering::references::pin(
+                collagene_antibody_numbering::references::MOUSE_IGH_ID
+            )
+            .unwrap(),
             loci: vec![Locus::Lambda]
         }
         .validate()
@@ -139,7 +154,13 @@ fn mouse_lambda_routes_two_actual_source_sets_and_preserves_distinct_fr4_ends() 
 }
 #[test]
 fn current_mouse_lambda_corpus_refuses_old_gate_and_changed_omission_or_j_tail() {
-    let corpus = references::load(&Species::MouseC57Bl6J).unwrap();
+    let corpus = references::load(
+        &collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::MOUSE_IGL_ID,
+        )
+        .unwrap(),
+    )
+    .unwrap();
     for case in 0..4 {
         let mut value = serde_json::to_value(corpus).unwrap();
         match case {
@@ -151,14 +172,20 @@ fn current_mouse_lambda_corpus_refuses_old_gate_and_changed_omission_or_j_tail()
         let changed: Corpus = serde_json::from_value(value).unwrap();
         assert!(changed.revision().is_err());
     }
-    let heavy = references::load(&Species::MouseC57Bl6).unwrap();
+    let heavy = references::load(
+        &collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::MOUSE_IGH_ID,
+        )
+        .unwrap(),
+    )
+    .unwrap();
     assert_eq!((heavy.v_entries().len(), heavy.j_entries().len()), (95, 4));
     assert!(
         heavy
             .j_entries()
             .iter()
             .all(
-                |entry| entry.fr4_positions.last().map(String::as_str) == Some("128")
+                |entry| entry.fr4_positions.last().map(|p| p.number) == Some(128)
                     && entry.trailing_nucleotides == "G"
             )
     );

@@ -60,7 +60,7 @@ def main():
         if not allele["functional"] or allele["sequence_type"] == "D":
             excluded.append(dict(allele_ref=allele["allele_description_ref"], reason="provider-not-functional" if not allele["functional"] else "D-not-a-V-or-J-reference-model", sequence_type=allele["sequence_type"]))
             continue
-        common = dict(source=0, allele_ref=allele["allele_description_ref"], allele_id=allele["allele_description_id"], label=allele["label"], release_version=int(allele["release_version"]))
+        common = dict(source=0, allele_ref=allele["allele_description_ref"], allele_id=allele["allele_description_id"], label=allele["label"], release_version=int(allele["release_version"]), source_header=None)
         require(common["release_version"] == allele["release_version"], "nonintegral allele release")
         if allele["sequence_type"] == "V":
             aligned = by_dna[dna][0][1][:312]
@@ -79,7 +79,7 @@ def main():
                 require(delineation[f"cdr{kind}_start"] == start * 3 + 1 and delineation[f"cdr{kind}_end"] == end * 3, "CDR source coordinates")
                 cdrs.append(dict(kind=kind, start=start, end=end))
             require(delineation["fwr3_end"] == len(aligned.replace(".", "")), "V endpoint")
-            common.update(aligned_nucleotides=aligned, aligned_protein=protein, alignment_labels=list(map(str, range(1, 105))), cdrs=cdrs,
+            common.update(aligned_nucleotides=aligned, aligned_protein=protein, alignment_labels=[dict(number=n,insertion="None") for n in range(1,105)], cdrs=cdrs,
                           non_cysteine_anchors=[n for n in (23, 104) if protein[n-1] != "C"])
             v_entries.append(common)
             for column, canonical in [(23, "C"), (41, "W"), (104, "C")]:
@@ -96,7 +96,7 @@ def main():
             common.update(original_sequence=allele["sequence"], coding_nucleotides=dna, gene_start=allele["gene_start"], gene_end=allele["gene_end"],
                           provider_codon_frame=frame, provider_j_cdr3_end=allele["j_cdr3_end"], anchor_offset=anchor,
                           fr4_nucleotides=dna[anchor:end], fr4_protein=fr4,
-                          fr4_positions=list(map(str, range(118, 129))), trailing_nucleotides=dna[end:])
+                          fr4_positions=[dict(number=n,insertion="None") for n in range(118,129)], trailing_nucleotides=dna[end:])
             j_entries.append(common)
     for entries in [v_entries, j_entries, excluded]:
         entries.sort(key=lambda entry: entry["allele_ref"])
@@ -107,11 +107,11 @@ def main():
     require({e["label"]:e["fr4_protein"] for e in j_entries} == {e["label"]:e["fr4_protein"] for e in oracle["j_entries"]}, "independent J translation comparison")
     source = {key: raw[key] for key in ["release_date", "author", "locus"]}
     source.update(set_id=raw["germline_set_id"], set_ref=raw["germline_set_ref"], release_version=5, species="Mus musculus", taxonomy_id="NCBITAXON:10090", url=URL, sha256=JSON_SHA, original_records=114, v_records=95, j_records=4, excluded=excluded)
-    corpus = dict(version=4, species="MouseC57Bl6", source_policy={"MousePinnedColumns":dict(gapped_sha256=FASTA_SHA, v_label_evidence=V_POLICY, atypical_anchors=atypical, j_phase_policy=J_POLICY)},
+    corpus = dict(version=5, id="ogrdb-mouse-c57bl6-igh-v5", edition="5", taxonomy=dict(scientific_name="Mus musculus",taxonomy_id="NCBITAXON:10090"), cohort="Exact provider C57BL/6 IGH release5", source_policy={"MousePinnedColumns":dict(gapped_sha256=FASTA_SHA, v_label_evidence=V_POLICY, atypical_anchors=atypical, j_phase_policy=J_POLICY)},
                   license="CC0-1.0", license_url="https://ogrdb.airr-community.org/render_page/licensing_statement.html", scope="mouse-C57BL6-functional-IGH-V-prefix-and-observed-J-FR4",
                   j_label_rule="IMGT-118-sequential-complete-J-codons", sources=[source], v_entries=v_entries, j_entries=j_entries)
     output = (json.dumps(corpus, separators=(",", ":"), ensure_ascii=False) + "\n").encode()
-    require(len(output) < 1024*1024, "compact runtime bound")
+    require(len(output) < 2*1024*1024, "compact runtime bound")
     (ROOT / "references.json").write_bytes(output)
     provenance = dict(emitter_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(), runtime_sha256=hashlib.sha256(output).hexdigest(), source_sha256=JSON_SHA, gapped_sha256=FASTA_SHA,
                       emitter="Maintainer-only Python stdlib; Rust Prepared projection and independent translation oracle crosscheck separately", bytes=len(output), v_records=95, j_records=4,

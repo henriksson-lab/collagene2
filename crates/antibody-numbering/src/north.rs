@@ -2,7 +2,7 @@
 //! independently established framework correspondence, not displayed numbering.
 use crate::{
     Error, Insertion, MAX_SOURCE_RESIDUES, Position, Result,
-    alternate_tracks::{Issue, WindowIssue},
+    alternate_tracks::{Issue, IssueKind, Scope},
     domain_tracks::{
         AssignmentEvidence, CdrRegion, CdrStatus, NumberingScheme, Region, Residue, imgt_region,
     },
@@ -24,6 +24,9 @@ pub fn catalog_revision() -> String {
 /// Membership for an already established IMGT label. This checks syntax, not
 /// antibody identity or numbering evidence; a bare label grants no authority.
 pub fn region(locus: &Locus, label: &Position) -> Result<Region> {
+    if locus.is_tcr() {
+        return Err(Error::Invalid("TCR has no admitted North regions"));
+    }
     imgt_region(label)?;
     Ok(match label.number {
         1..=23 => Region::Fr1,
@@ -134,8 +137,8 @@ impl Projection {
                 if a + 1 == b {
                     out.issues.push(Issue {
                         numbering_scheme: NumberingScheme::Imgt,
-                        window,
-                        issue: WindowIssue::UnsupportedLength { residues: 0 },
+                        scope: Scope::Window(window),
+                        issue: IssueKind::UnsupportedLength { residues: 0 },
                     });
                     CdrStatus::Unresolved
                 } else {
@@ -157,8 +160,8 @@ impl Projection {
                 }
                 out.issues.push(Issue {
                     numbering_scheme: NumberingScheme::Imgt,
-                    window,
-                    issue: WindowIssue::MissingInvariantPositions { positions },
+                    scope: Scope::Window(window),
+                    issue: IssueKind::MissingInvariantPositions { positions },
                 });
                 CdrStatus::Unresolved
             };
@@ -284,7 +287,7 @@ mod tests {
             );
             assert_eq!(projection.regions[5], None);
             assert!(
-                matches!(&projection.issues[0].issue,WindowIssue::MissingInvariantPositions{positions} if positions==&[54])
+                matches!(&projection.issues[0].issue,IssueKind::MissingInvariantPositions{positions} if positions==&[54])
             );
         }
     }

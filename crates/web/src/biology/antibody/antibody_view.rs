@@ -35,10 +35,8 @@ pub fn AntibodyPanel(
     let references = RwSignal::new(
         collagene_core::antibody_numbering::v_mapping::ReferenceSelection::human_all(),
     );
-    let mouse = Memo::new(move |_| {
-        references
-            .with(|r| r.species != collagene_core::antibody_numbering::references::Species::Human)
-    });
+    let imgt_only =
+        Memo::new(move |_| references.with(|r| !antibody_model::alternate_rules_available(r)));
     let scheme = RwSignal::new(n::NumberingScheme::Imgt);
     let definition = RwSignal::new(n::RegionDefinition::Imgt);
     let choice = Memo::new(move |_| n::Selection {
@@ -260,10 +258,10 @@ pub fn AntibodyPanel(
         }
     };
     view! {
-            <section class="inspector-content" aria-label="Antibody reference analysis" style="overflow-wrap:anywhere">
+            <section class="inspector-content" aria-label="Antibody and TCR reference analysis" style="overflow-wrap:anywhere">
                 <details>
                     <summary>
-                        "Antibody numbering and CDRs"
+                        "Antibody / TCR numbering and CDRs"
                     </summary>
                     <p class="helper">
                         "Explicit V/J reference scope · up to 2,000 residues · conditional numbering and independently chosen regions. Unresolved residues remain unassigned. Published profile assignments remain conditional; this is not a calibrated classifier or independently certified numbering."
@@ -284,11 +282,14 @@ pub fn AntibodyPanel(
                                 <option value="Imgt">
                                     "IMGT"
                                 </option>
-                                <option value="Kabat1991" disabled=move || mouse.get()>
+                                <option value="Kabat1991" disabled=move || imgt_only.get()>
                                     "Kabat (1991 profiles)"
                                 </option>
-                                <option value="Chothia1997" disabled=move || mouse.get()>
+                                <option value="Chothia1997" disabled=move || imgt_only.get()>
                                     "Chothia (1997 profiles)"
+                                </option>
+                                <option value="Martin2008" disabled=move || imgt_only.get()>
+                                    "Martin (2008 profiles)"
                                 </option>
                             </select>
                         </label>
@@ -303,14 +304,17 @@ pub fn AntibodyPanel(
                                 <option value="Imgt">
                                     "IMGT"
                                 </option>
-                                <option value="Kabat1991" disabled=move || mouse.get()>
+                                <option value="Kabat1991" disabled=move || imgt_only.get()>
                                     "Kabat (1991)"
                                 </option>
-                                <option value="ChothiaCanonical" disabled=move || mouse.get()>
+                                <option value="ChothiaCanonical" disabled=move || imgt_only.get()>
                                     "Chothia (canonical charts)"
                                 </option>
-                                <option value="North2011" disabled=move || mouse.get()>
+                                <option value="North2011" disabled=move || imgt_only.get()>
                                     "North (2011)"
+                                </option>
+                                <option value="AbM" disabled=move || imgt_only.get()>
+                                    "AbM"
                                 </option>
                             </select>
                         </label>

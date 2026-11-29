@@ -16,7 +16,7 @@ numbering/classification model. Each source URL, exact original-response SHA-256
 release identity, retained count and excluded allele reference is in the manifest.
 The three API responses are the original inputs; unrelated source metadata and
 supporting genomic contigs are not embedded. Source responses are about 4.4 MB
-in total; the derived corpus is below 0.5 MB.
+in total; the current named-position corpus is approximately 1.5 MB.
 
 Provider-annotated functional V alleles are retained: 194 IGH, 74 IGK and 86 IGL.
 Functional J alleles are also retained: 7 IGH, 7 IGK and 9 IGL. All 44 other records
@@ -38,6 +38,8 @@ python3 scripts/build_antibody_references.py \
   G00060-v10.json G00061-v5.json G00062-v4.json \
   --output crates/antibody-numbering/data/ogrdb-human-vj/references.json
 ```
+
+The current Corpus v5 separates the exact installed corpus pin from taxonomy/cohort metadata. Existing source bytes, allele identities, aligned coding DNA, residues and source policies remain unchanged.
 
 The generator verifies all original hashes and source identities before producing
 output. It checks nucleotide prefix agreement, complete-codon gaps, explicit label

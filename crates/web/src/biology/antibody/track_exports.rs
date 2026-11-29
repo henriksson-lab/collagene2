@@ -8,6 +8,7 @@ pub(crate) fn TrackExports(
     status: RwSignal<String>,
     #[prop(into)] disabled: Signal<bool>,
     prepare: Callback<Request, Result<Exported, String>>,
+    #[prop(default = false)] multiple: bool,
 ) -> impl IntoView {
     let scope = RwSignal::new(Scope::SupportedInterval);
     let format = RwSignal::new(Format::ResiduesTsv);
@@ -39,7 +40,7 @@ pub(crate) fn TrackExports(
     };
     view! {
         <details>
-            <summary>"Export selected candidate"</summary>
+            <summary>{if multiple { "Export visible row tracks" } else { "Export selected candidate" }}</summary>
             <label>
                 "Region"
                 <select
@@ -84,7 +85,7 @@ pub(crate) fn TrackExports(
                 "Uses the selected numbering and region definition. Unresolved CDR boundaries cannot be exported as a complete region. Alignment exports retain actual column coordinates; FASTA contains ungapped protein calls."
             </p>
             <button class="button secondary full" disabled=move || disabled.get() on:click=download>
-                "Download selected region or track"
+                {if multiple { "Download visible row regions or tracks" } else { "Download selected region or track" }}
             </button>
         </details>
     }

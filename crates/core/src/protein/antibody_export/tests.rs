@@ -6,6 +6,109 @@ use crate::{
 use collagene_model::{Alphabet, Sequence, Topology};
 
 const SEQUENCE: &str = "EVQLLESGGGLVQPGGSLRLSCAASGFTFSSYAMSWVRQAPGKGLEWVSAISGSGGSTYYADSVKGRFTISRDNSKNTLYLQMNSLRAEDTAVYYCARDYGMDVWGQGTLVTVSS";
+
+#[test]
+fn multiple_row_exports_keep_distinct_sources_columns_headers_and_atomic_refusal() {
+    let doc = import_alignment(
+        format!(">left\n--{SEQUENCE}--\n>right\n{SEQUENCE}----\n").as_bytes(),
+        AlignmentFormat::AlignedFasta,
+        Alphabet::Protein,
+        "Two independently projected rows",
+    )
+    .unwrap();
+    let (o, l, s) = options();
+    let reports = doc
+        .rows
+        .iter()
+        .map(|row| {
+            let source = antibody_alignment::source(&doc, &row.id).unwrap();
+            antibody_alignment::analyze(&doc, &source, &o, &l, &s, &mut || false).unwrap()
+        })
+        .collect::<Vec<_>>();
+    let rows = [(&reports[0], 0), (&reports[1], 0)];
+    let tsv = alignment_rows(&doc, &rows, Scope::Cdr3, Format::ResiduesTsv).unwrap();
+    let mut reader = csv::ReaderBuilder::new()
+        .delimiter(b'\t')
+        .from_reader(tsv.bytes.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let label = headers.iter().position(|h| h == "Source label").unwrap();
+    let residue = headers
+        .iter()
+        .position(|h| h == "Source residue (1-based)")
+        .unwrap();
+    let column = headers
+        .iter()
+        .position(|h| h.starts_with("Alignment column"))
+        .unwrap();
+    let records = reader.records().collect::<Result<Vec<_>, _>>().unwrap();
+    assert_eq!(records.len(), 16);
+    for row in &records {
+        let shift = if &row[label] == "left" {
+            2
+        } else {
+            assert_eq!(&row[label], "right");
+            0
+        };
+        assert_eq!(
+            row[column].parse::<usize>().unwrap(),
+            row[residue].parse::<usize>().unwrap() + shift
+        );
+    }
+    let fasta = String::from_utf8(
+        alignment_rows(&doc, &rows, Scope::Cdr3, Format::RegionFasta)
+            .unwrap()
+            .bytes,
+    )
+    .unwrap();
+    let identifiers = fasta
+        .lines()
+        .filter(|line| line.starts_with('>'))
+        .map(|line| line.split_whitespace().next().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(identifiers.len(), 2);
+    assert_ne!(identifiers[0], identifiers[1]);
+    assert_eq!(fasta.lines().filter(|line| *line == "ARDYGMDV").count(), 2);
+    let html = String::from_utf8(
+        alignment_rows(&doc, &rows, Scope::Cdr3, Format::Html)
+            .unwrap()
+            .bytes,
+    )
+    .unwrap();
+    assert_eq!(html.matches("<!doctype html>").count(), 1);
+    assert_eq!(html.matches("<section>").count(), 2);
+    assert_eq!(html.matches("</html>").count(), 1);
+    assert!(alignment_rows(&doc, &[], Scope::Cdr3, Format::Html).is_err());
+    assert!(
+        alignment_rows(
+            &doc,
+            &[(&reports[0], 0), (&reports[0], 0)],
+            Scope::Cdr3,
+            Format::Html
+        )
+        .is_err()
+    );
+    let mut wrong = reports[1].clone();
+    wrong.residue_columns[0] += 1;
+    assert!(
+        alignment_rows(
+            &doc,
+            &[(&reports[0], 0), (&wrong, 0)],
+            Scope::Cdr3,
+            Format::RegionFasta
+        )
+        .is_err()
+    );
+    assert!(
+        alignment_rows(
+            &doc,
+            &[(&reports[0], 0), (&reports[1], usize::MAX)],
+            Scope::Cdr3,
+            Format::Html
+        )
+        .is_err()
+    );
+}
+
 fn options() -> (d::Options, d::Limits, t::Selection) {
     (
         d::Options {

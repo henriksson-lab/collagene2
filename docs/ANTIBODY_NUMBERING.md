@@ -2,75 +2,95 @@
 
 `collagene-antibody-numbering` is an independently implemented MIT Rust/WASM
 module for explicit position labels, bounded profile alignment and source-bound
-conditional antibody numbering. Explicit human IGH/IGK/IGL reference analysis produces
-conditional IMGT, Kabat1991 and Chothia1997 tracks in workers, the Biology
-inspector, protein/alignment viewers and native MCP, with separately selected
-IMGT, Kabat1991, canonical-chart Chothia or North2011 regions. A separately pinned
-mouse C57BL/6 IGH reference scope supports IMGT numbering and IMGT regions only;
-a distinct exact C57BL/6J lambda-V plus provider all-strain lambda-J scope also supports IMGT/IMGT. Other uninstalled chains/strains/species and alternate mouse scheme/region combinations are refused. Unresolved paths/positions remain explicit. This is not a
-calibrated universal antibody/domain classifier or independently certified
-biological numbering system.
+conditional antibody/TCR tracks. Numbering and region definitions are selected
+independently. Current source includes human IG IMGT, Kabat1991, Chothia1997 and
+Martin2008 numbering, with IMGT, Kabat, canonical-chart Chothia, North2011 or AbM
+regions. Installed nonhuman IG and human/mouse TCR scopes currently admit IMGT
+numbering and IMGT regions. AHo and further accepted species remain in progress.
+Unsupported choices refuse analysis; unresolved correspondences remain explicit.
 
-Native [published Kabat/Chothia window rules](NUMBERING_WINDOWS.md) now supply
-source-bound, explicitly versioned calculations for selected published profiles.
-Invariant reference frameworks and those window rules now assemble conditional
-full-domain tracks. North2011 structural regions are implemented in the current
-source; broader reference/species coverage and independent natural residue-level
-validation remain part of F34. The sections
-below describe the component contracts and the validation evidence for each stage.
+The current reference/track and multi-row batch passes native/WASM compilation,
+124 focused cases and the247-tool memory-only stdio check. See
+[execution evidence](audits/reference-tracks-current-integration.json) for exact
+source/binary identities and limits; this does not establish graphical acceptance.
+Conditional germline correspondence does not certify receptor identity, biological
+function, complete rearranged domains or independently calibrated numbering.
+
+## Reference selection and model identity
+
+`domain_candidates::Options.references` contains one current
+`v_mapping::ReferenceSelection { corpus: CorpusPin, loci }`. The exact pin includes
+an installed corpus ID, edition and content hash. The nonempty distinct locus list
+must belong to that corpus. Taxonomy, strain/cohort and source functionality remain
+descriptive metadata. Matching never predicts or silently changes those choices.
+
+| Installed scope | Retained V / J records | Data terms |
+| --- | --- | --- |
+| Human IG heavy/kappa/lambda, OGRDB G00060.10/G00061.5/G00062.4 | 354 / 23 | CC0 |
+| Mouse C57BL/6 IGH, OGRDB v5 | 95 / 4 | CC0 |
+| Mouse exact C57BL/6J lambda V plus provider all-strain lambda J | 3 / 6 | CC0 |
+| Human TCR alpha/beta/gamma/delta, IMGT 202643-4 | 330 / 87 | CC BY 4.0 |
+| Mouse TCR alpha/beta/gamma/delta, IMGT 202643-4, mixed strains | 356 / 65 | CC BY 4.0 |
+| Rhesus lambda, OGRDB v2 | 398 / 14 | CC0 |
+
+These are retained data counts, not counts of canonical model-training alleles.
+Atypical anchors and exact inclusion/exclusion reasons remain documentary facts.
+Provider ORF/function annotations are independent of coding/coordinate eligibility
+and are not expression/activity predictions. A mixed-strain mouse TCR corpus is
+not a C57BL/6J corpus; shared TRAV/DV sequences do not establish alpha versus delta.
+
+`references::installed()` exposes the finite registry. `references::load(&CorpusPin)`
+requires the exact installed identity; imported reports cannot register references.
+Immutable validated corpora, pins, summaries and diagnostics are cached. Imported
+owned corpus values still require structural validation. No executable or network
+lookup occurs at runtime.
+
+V references carry explicit ordered named IMGT positions, one codon and protein
+symbol per column. Mouse TRA/TRD positions 8A and 84A are not substituted with raw
+column ordinals. J references retain actual complete codons, including position129
+where supported; terminal partial codons remain unnumbered. Original source
+headers, source coordinates, hashes, omissions and J-phase interpretation stay
+attached. Data-specific attribution and terms remain separate from MIT code.
+
+Models and reports bind the selected corpus/loci, native rules, integer scoring,
+limits, exact source/event or alignment row, and workspace epoch. Current engines
+are reference corpus5, V mapping7, V/J candidates7, domain tracks9, numbering
+windows2 and alignment wrapper8. The worker wire schema is155. Superseded internal
+versions are rejected directly; there is one current representation.
+
+## Protein and alignment display
+
+Analysis/reference/numbering controls remain collapsed in the existing Biology
+and alignment inspectors. Supported intervals and alternative overlapping
+candidates retain exact source coordinates; they are not certified separate domains.
+The selected candidate controls detailed numbering, regions and diagnostics.
+
+The alignment viewer can retain analyses for multiple rows at once. Every row keeps
+its own reference scope, numbering, region definition, candidate and visibility.
+A global visibility control hides or shows the collection. Changing focus or
+analysis settings does not reinterpret other rows. Changing the actual alignment
+revision or workspace clears the collection. Retention is bounded to32 rows and
+128,000 track residues; source admission is atomic. Only visible cells are drawn,
+with distinct residue and numbering lines. Gaps receive no numbering labels; the
+focused-cell readout exposes exact labels when spacing hides some on the canvas.
 
 ## Region and track export
 
-The protein and focused alignment-row antibody inspectors now provide one collapsed
-export control for the selected candidate: supported interval or CDR1/2/3, as
-numbered-residue TSV, ungapped protein FASTA or colored HTML tracks. These source
-changes await the next coherent native/WASM check. Unresolved CDR boundaries refuse
-complete-region export; partial assignments remain blank in supported-interval
-tables. A supported interval is not asserted to be a complete biological domain.
+Protein and focused-row inspectors export supported intervals or CDR1/2/3 as
+rectangular numbered-residue TSV, ungapped protein FASTA or colored HTML. The
+alignment's retained-track inspector exports visible rows together in alignment
+order, retaining each row's selected candidate. TSV has one header; FASTA record
+IDs distinguish source bindings; HTML has one document with separate row sections.
+No failed row is silently skipped. Unresolved CDR boundaries refuse complete-region
+export, while partial supported-interval assignments remain blank.
 
-The shared core exporter binds the exact document event or alignment revision/row,
-analysis context, selected numbering and region definition, reference scope,
-corpus, rule revision and candidate. It checks actual source letters and the
-alignment gap map without rerunning alignment. TSV uses one rectangular table;
-alignment columns and protein residue coordinates remain separate. HTML escapes
-opaque identifiers and colors CDR tracks; FASTA headers encode arbitrary identifiers
-without permitting new records. Nucleotide sequences and coordinates are not
-invented from imported protein-only sources. This is a read-only projection of
-fresh local analysis, not independent calibration of biological numbering.
-
-## Explicit species, loci and model identity
-
-`domain_candidates::Options.references` contains one current
-`v_mapping::ReferenceSelection`: a declared species and a nonempty distinct locus
-list. Human selection may include heavy, kappa and/or lambda. Mouse selection is
-exactly `MouseC57Bl6` with `Heavy`; it is not a generic mouse reference model.
-Successful matching does not predict a query's species, strain or chain type.
-Unsupported combinations fail rather than borrowing a human model or converting
-the chosen numbering/region definition.
-
-`references::load(&Species)` returns the corresponding immutable compact corpus.
-Its identity includes captured source pins and the source-policy declaration.
-Mouse V-column evidence and the explicitly authored J/FR4 rule remain distinct
-from provider-supplied residue labels; raw provider J metadata is retained rather
-than silently reinterpreted. Model identities bind the selected species, locus,
-corpus, admitted reference facts and integer scoring configuration. Full analysis
-artifacts retain these identities, and the inspectors expose them in mapping
-diagnostics. Existing source/event, row, epoch and option guards also invalidate
-reports when reference scope changes.
-
-The Biology inspectors keep reference/numbering controls in a collapsed section,
-with human locus choices and an explicit C57BL/6 heavy-only choice. Retained
-supported intervals can be viewed together; overlapping candidates remain labeled
-alternative hypotheses, not certified separate domains. The selected candidate
-still controls the detailed sequence/alignment overlay. No permanent toolbar row,
-calibrated confidence score or new numbering conversion is introduced.
-
-Current references use corpus engine `antibody-reference-corpus-4`, V mapping
-`antibody-v-reference-mapping-6`, V/J candidates `antibody-vj-candidates-6`, domain
-tracks `antibody-domain-tracks-7`, and the core alignment wrapper
-`alignment-antibody-6`. Older internal encodings are rejected directly. The mouse
-routing fixture joins a captured canonical V prefix, an authored CDR3 and a captured
-FR4; it tests source/scope/projection plumbing, not independent biological accuracy.
+The shared core exporter checks the exact document event or alignment revision/row,
+source letters, actual gap map, scientific context, references and rules without
+rerunning alignment. It does not promote imported reports into fresh scientific
+proof. Alignment columns and protein coordinates remain distinct; nucleotide
+coordinates are not invented from protein-only sources. Exports enforce an8MiB
+ceiling while writing and escape markup, opaque FASTA metadata and spreadsheet
+fields. Row retention and exports are read-only projections of local analysis.
 
 ## Labels and conditional CDR3 allocation
 
@@ -125,7 +145,7 @@ will not be assumed to be Kabat, Chothia or IMGT numbering.
 
 The [wwPDB archive policy](https://www.rcsb.org/pages/policies) provides a CC0
 source for future structure-derived fixtures. That policy applies to archive
-data, not every integrated external annotation. No IMGT database dump, third-party code or trained model is bundled. The human
+data, not every integrated external annotation. Only the explicitly attributed selected reference data are bundled; no IMGT tool code or trained model is included. The human
 reference corpus below uses separately attributed CC0 OGRDB data; conditional
 anchor-rule fixtures remain entirely authored examples.
 
@@ -200,7 +220,7 @@ conserved-anchor references.
 
 The source API responses are pinned by SHA-256. An authored generator verifies
 source identity, frame, codon gaps, prefix agreement and label/CDR agreement.
-Runtime loading performs no network or executable calls. Corpus version 2 rejects
+Runtime loading performs no network or executable calls. Current corpus version5 rejects
 unsupported internal versions; its content revision binds the complete retained
 reference data and source/exclusion metadata. Native structural validation checks
 columns, identities, source ownership and region agreement. A separate integration
@@ -221,7 +241,7 @@ worker/MCP/protein/alignment tracks. The corpus does not complete those gates.
 
 ## Query-to-reference V-prefix mapping
 
-`v_mapping::models` constructs the explicitly selected species/locus models.
+`v_mapping::models` constructs models for the explicitly selected corpus and loci.
 The full human selection has heavy, kappa and lambda models from its pinned corpus. The six atypical Cys23/Cys104 alleles are
 excluded from this canonical-anchor modeling policy, with their identities
 retained. The other 348 alleles yield 140, 60 and 72 distinct aligned protein
@@ -255,8 +275,8 @@ The current model is not an independently calibrated domain detector.
 Model construction, corpus identity, explicit scoring, profile-engine semantics,
 source revision and limits bind the mapping report. Model validation reconstructs
 from the current embedded corpus; report validation reconstructs every alignment
-and projection. The cell budget covers all three model grids together, not three
-separate uses of the caller's budget. Cancellation never returns a partial
+and projection. The cell budget covers all selected model grids together, not a separate
+reuse of the caller's full budget per locus. Cancellation never returns a partial
 successful report. Source and per-model bounds remain those of the native kernel.
 
 Native fixtures check independent literal reference counts and missing columns,
@@ -269,7 +289,7 @@ alternative-domain handling, region derivation and application tracks remain ope
 
 ## J/FR4 reference facts
 
-The current corpus also retains all 23 provider-annotated functional human J
+The installed human IG corpus retains all23 provider-annotated functional human J
 alleles from the pinned releases (7 IGH, 7 IGK, 9 IGL). Original sequence, coding
 interval, coding DNA and raw provider frame/anchor values survive the transform.
 For these OGRDB responses, the conserved anchor is verified as a coding-sequence
@@ -286,8 +306,8 @@ not assigned an FR4 amino acid or combined with invented constant-region bases.
 [IMGT FR4 definition](https://www.imgt.org/IMGTeducation/Tutorials/3Dstructure/_UK/DOMAINs/fleches.html)
 · [Coding/splice boundary](https://imgt.org/IMGTScientificChart/Numbering/IMGTnumberingCR.html).
 
-The single current corpus representation is version 2 / engine
-`antibody-reference-corpus-4`. Old internal versions are rejected. V-reference
+The single current corpus representation is version5 / engine
+`antibody-reference-corpus-5`. Old internal versions are rejected. V-reference
 models and tests consume the updated corpus directly; there is no V-only adapter
 or fallback. Counts and source-exclusion ledgers cover V and J separately. Native
 fixtures check every J translation with the existing Rust engine, including the
@@ -318,7 +338,7 @@ they are not exhaustively enumerated. This mode also does not enumerate suboptim
 starts at a shared endpoint. Its counts describe score-qualified endpoints, not
 biologically confirmed domains or all possible numbering assignments.
 
-V mapping now uses engine `antibody-v-reference-mapping-6`. Its former single-best
+V mapping now uses engine `antibody-v-reference-mapping-7`. Its former single-best
 representation is replaced directly: one endpoint report per locus and explicitly
 end-bound projections. The caller supplies an aggregate grid-cell budget and a
 per-locus retention cap. Counts, truncation, thresholds and exact model/source
@@ -367,7 +387,7 @@ The algorithm does not enumerate suboptimal V paths or infer omitted endpoints.
 At most 64 candidate payloads and two million complete-FR4 scan windows are
 allowed; callers can choose smaller limits. Exceeding work bounds or cancellation
 returns an error, never a partial successful report. Native engine
-`antibody-vj-candidates-6` binds the exact source, current V/reference/endpoint and
+`antibody-vj-candidates-7` binds the exact source, current V/reference/endpoint and
 CDR3-rule engines, options and limits. Report reconstruction checks all candidates,
 coordinates, loop labels, FR4 residues, J alternatives, counts and truncation flags.
 
@@ -668,7 +688,7 @@ and broader natural residue-level validation remain open.
 
 ## Worker, Biology inspector and MCP
 
-The current track engine is `antibody-domain-tracks-4`. Its request context binds
+The current track engine is `antibody-domain-tracks-9`. Its request context binds
 source, corpus, explicit numbering/region selection, scoring/loop/FR4 options,
 work/retention limits and current engines
 and rules without running alignment. `validate_binding` checks current context and
@@ -691,7 +711,7 @@ Native MCP offers `list_antibody_profiles` and `analyze_antibody` against immuta
 protein documents, explicit options, limits and selection. At most 20 candidate summaries are
 returned inline; a full report artifact preserves all retained evidence. These
 read-only tools do not install documents or materials. The inspector and MCP expose
-the conditional selected-species/locus reference scope directly. Independent biological validation
+the conditional exact-corpus/locus reference scope directly. Independent biological validation
 and whole-product acceptance remain open.
 
 
@@ -742,7 +762,7 @@ reconstructs the native scientific analysis. UI replies use actual-source map
 validation, and independently supplied scientific evidence needs full reconstruction.
 
 Worker 124 carries job 196/result 186 with required selection under unchanged
-ordinary message limits. The alignment report engine is `alignment-antibody-6`. The
+ordinary message limits. The alignment report engine is `alignment-antibody-8`. The
 protein alignment inspector supplies explicit settings, cancellable row analysis,
 retained-candidate selection, CDR colors, unresolved underlines, exact focused-cell
 numbering/evidence readouts and full report download. Changing rows, alignment,

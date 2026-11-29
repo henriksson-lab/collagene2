@@ -162,7 +162,10 @@ mod tests {
         let mut reference_change = o.clone();
         reference_change.references =
             collagene_core::antibody_numbering::v_mapping::ReferenceSelection {
-                species: collagene_core::antibody_numbering::references::Species::MouseC57Bl6,
+                corpus: collagene_core::antibody_numbering::references::pin(
+                    collagene_core::antibody_numbering::references::MOUSE_IGH_ID,
+                )
+                .unwrap(),
                 loci: vec![collagene_core::antibody_numbering::v_mapping::Locus::Heavy],
             };
         assert!(

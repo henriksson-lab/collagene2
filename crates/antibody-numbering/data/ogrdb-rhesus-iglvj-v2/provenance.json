@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "corpus_id": "ogrdb-rhesus-iglvj-v2",
+  "edition": "2.2026-02-05",
+  "original_v": 423,
+  "original_j": 14,
+  "admitted_v": 398,
+  "admitted_j": 14,
+  "omitted": 25,
+  "web_f": 370,
+  "web_orf": 43,
+  "web_p": 24,
+  "admitted_orf_v": 37,
+  "admitted_orf_j": 5,
+  "data_license": "CC0-1.0",
+  "curation_license": "MIT",
+  "source_doi": "10.5281/zenodo.18494441",
+  "paper_doi": "10.1016/j.immuni.2025.12.002",
+  "files": {
+    "source.json": {
+      "bytes": 1723482,
+      "sha256": "99ddd02166818417790c3ab6d7162dc64af0b0643ac89df0f1f00e06e15e97e5"
+    },
+    "gapped.fasta": {
+      "bytes": 153386,
+      "sha256": "eda5754afd0a89ac781798354fccf97ed1f2895bd9728a3e8c1f363b1c605724"
+    },
+    "source-labels.json": {
+      "bytes": 169102,
+      "sha256": "8091563cd12afef67cd19e765d7f4e9763464a5e97c180e9f9ff2879268b88de"
+    },
+    "references.json": {
+      "bytes": 1675473,
+      "sha256": "95d49a6da43ac3770a901d1c141df573509470f2cd9ca5e2c6b5baed50ded48b"
+    },
+    "observations.json": {
+      "bytes": 171841,
+      "sha256": "93a289fec313fa712093ee0e01fd14ea8f338e5bea374636764763986884acf4"
+    },
+    "independent-oracle.json": {
+      "bytes": 853906,
+      "sha256": "6d277d81f91ce40b375d94863f12c70e7000a42ac684d807a3bfdee15082e2e4"
+    },
+    "curate.py": {
+      "bytes": 10171,
+      "sha256": "7e66d7a3b1c8d92d4f90fe0ed6b1fa1acc50fa3e1b2a5a8cabcb9a3ffb8b3f11"
+    },
+    "independent_oracle.py": {
+      "bytes": 6462,
+      "sha256": "32d5863eaaac32f5dc30dd2c728ef4edcbbb909d627036ae4809d69c059c5a6c"
+    }
+  },
+  "verification": "Independent pinned data generation/oracle only; native fixtures authored and unexecuted; no build or graphical acceptance claimed."
+}

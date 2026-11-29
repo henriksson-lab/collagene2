@@ -1412,43 +1412,95 @@ impl CollageneServer {
         }).await
     }
     #[tool(
-        description = "Describe the current explicit Human or Mouse C57BL/6 IGH reference scopes, IMGT numbering/region rules, dataset provenance and explicit resource limits. Human scope includes supported IMGT/Kabat/Chothia/North rules; mouse C57BL/6 is heavy-only IMGT/IMGT. Exact C57BL/6J lambda V plus provider all-strain lambda J is also available with source-pinned conditional FR4 extraction, raw-frame convention ambiguity and explicit omitted-allele reasons. Other uninstalled scopes and unsupported mouse schemes are refused. Not calibrated species/domain classification."
+        description = "Discover every installed exact germline corpus and ready CorpusPin/locus selection, including distinct human IG/TCR, mouse source cohorts and rhesus lambda release2. Returns taxonomy/cohort separately, source editions/data terms/omissions, conditional J extraction facts and native-supported numbering/region choices. TCR and nonhuman selections support admitted IMGT rules only. F/ORF reference categories are not activity verdicts. No source, history or material mutation; no inferred species, receptor identity or biological certification."
     )]
     pub(crate) async fn list_antibody_profiles(&self) -> Result<CallToolResult, ErrorData> {
-        use collagene_core::antibody_numbering as n;
-        let selections = [
-            n::v_mapping::ReferenceSelection::human_all(),
-            n::v_mapping::ReferenceSelection {
-                species: n::references::Species::MouseC57Bl6,
-                loci: vec![n::v_mapping::Locus::Heavy],
-            },
-            n::v_mapping::ReferenceSelection {
-                species: n::references::Species::MouseC57Bl6J,
-                loci: vec![n::v_mapping::Locus::Lambda],
-            },
-        ];
-        let mut profiles = Vec::new();
-        for references in selections {
-            let corpus = n::references::load(&references.species).map_err(bad)?;
-            let human = references.species == n::references::Species::Human;
+        use collagene_core::antibody_numbering::{self as n, domain_tracks as tracks};
+        let summaries = n::references::installed().map_err(bad)?;
+        let mut profiles = Vec::with_capacity(summaries.len());
+        for summary in summaries {
+            let references = n::v_mapping::ReferenceSelection {
+                corpus: summary.pin.clone(),
+                loci: summary.loci.clone(),
+            };
+            let corpus = n::references::load(&summary.pin).map_err(bad)?;
+            let numbering_schemes = [
+                tracks::NumberingScheme::Imgt,
+                tracks::NumberingScheme::Kabat1991,
+                tracks::NumberingScheme::Chothia1997,
+                tracks::NumberingScheme::Martin2008,
+            ]
+            .into_iter()
+            .filter(|scheme| {
+                tracks::Selection {
+                    numbering_scheme: scheme.clone(),
+                    region_definition: tracks::RegionDefinition::Imgt,
+                }
+                .validate_for_references(&references)
+                .is_ok()
+            })
+            .collect::<Vec<_>>();
+            let region_definitions = [
+                tracks::RegionDefinition::Imgt,
+                tracks::RegionDefinition::Kabat1991,
+                tracks::RegionDefinition::ChothiaCanonical,
+                tracks::RegionDefinition::North2011,
+                tracks::RegionDefinition::AbM,
+            ]
+            .into_iter()
+            .filter(|definition| {
+                tracks::Selection {
+                    numbering_scheme: tracks::NumberingScheme::Imgt,
+                    region_definition: definition.clone(),
+                }
+                .validate_for_references(&references)
+                .is_ok()
+            })
+            .collect::<Vec<_>>();
             profiles.push(json!({
-                "references":references,"corpus_revision":corpus.revision().map_err(bad)?,
-                "source_policy":corpus.source_policy(),"j_label_rule":corpus.j_label_rule(),"sources":corpus.sources(),"reference_diagnostics":corpus.diagnostics().map_err(bad)?,
-                "v_references":corpus.v_entries().len(),"j_references":corpus.j_entries().len(),
-                "j_reference_facts":corpus.j_entries().iter().map(|entry|json!({"allele_ref":entry.allele_ref,"source_index":entry.source,"raw_provider_frame":entry.provider_codon_frame,"raw_declared_anchor_one_based":entry.provider_j_cdr3_end,"conditional_fr4_protein":entry.fr4_protein,"conditional_positions":entry.fr4_positions,"terminal_partial_bases":entry.trailing_nucleotides})).collect::<Vec<_>>(),
-                "numbering_schemes":if human {vec!["Imgt","Kabat1991","Chothia1997"]}else{vec!["Imgt"]},
-                "region_definitions":if human {vec!["Imgt","Kabat1991","ChothiaCanonical","North2011"]}else{vec!["Imgt"]},
+                "references": references,
+                "corpus_revision": summary.pin.content_hash,
+                "taxonomy": summary.taxonomy,
+                "cohort": summary.cohort,
+                "scope": summary.scope,
+                "license": summary.license,
+                "license_url": summary.license_url,
+                "source_policy": corpus.source_policy(),
+                "j_label_rule": corpus.j_label_rule(),
+                "sources": corpus.sources(),
+                "reference_diagnostics": corpus.diagnostics().map_err(bad)?,
+                "v_references": summary.v_records,
+                "j_references": summary.j_records,
+                "j_reference_facts": corpus.j_entries().iter().map(|entry| json!({
+                    "allele_ref": entry.allele_ref,
+                    "source_index": entry.source,
+                    "source_header": entry.source_header,
+                    "raw_provider_frame": entry.provider_codon_frame,
+                    "raw_declared_anchor_one_based": entry.provider_j_cdr3_end,
+                    "conditional_fr4_protein": entry.fr4_protein,
+                    "conditional_positions": entry.fr4_positions,
+                    "terminal_partial_bases": entry.trailing_nucleotides,
+                })).collect::<Vec<_>>(),
+                "numbering_schemes": numbering_schemes,
+                "region_definitions": region_definitions,
             }));
         }
-        output(json!({
-            "engine":n::domain_tracks::TRACK_ENGINE,"rule_revision":n::domain_tracks::catalog_revision(),
-            "profile_count":profiles.len(),"profiles":profiles,
-            "model_identity_scope":"Actual model revisions depend on declared scoring and are returned with each analysis; these are explicit reference choices, not species predictions.",
-            "max_source_residues":n::MAX_SOURCE_RESIDUES,"max_candidates":n::domain_candidates::MAX_CANDIDATES,
-            "max_endpoints_per_locus":n::profile::MAX_ENDPOINTS,"max_cells":n::profile::MAX_CELLS,
-            "max_trace_states":n::profile::MAX_TRACE_STATES,"max_scan_windows":n::domain_candidates::MAX_SCAN_WINDOWS,
-            "authority":"Conditional selected-reference/rule evidence only. Alternatives and unresolved positions remain explicit. No calibrated classification, biological numbering certification or cloning/material authority."
-        }))
+        let result = json!({
+            "engine": n::domain_tracks::TRACK_ENGINE,
+            "rule_revision": n::domain_tracks::catalog_revision(),
+            "profile_count": profiles.len(),
+            "profiles": profiles,
+            "model_identity_scope": "Exact installed corpus pin and selected loci; scoring-dependent model revisions are returned by analysis. No inferred taxonomy or receptor identity.",
+            "max_source_residues": n::MAX_SOURCE_RESIDUES,
+            "max_candidates": n::domain_candidates::MAX_CANDIDATES,
+            "max_endpoints_per_locus": n::profile::MAX_ENDPOINTS,
+            "max_cells": n::profile::MAX_CELLS,
+            "max_trace_states": n::profile::MAX_TRACE_STATES,
+            "max_scan_windows": n::domain_candidates::MAX_SCAN_WINDOWS,
+            "authority": "Conditional selected-reference/rule evidence only. Alternatives and unresolved positions remain explicit. No calibrated classification, biological numbering certification or cloning/material authority."
+        });
+        collagene_core::encoding::bounded_json::preflight(&result, 512 * 1024).map_err(bad)?;
+        output(result)
     }
     #[tool(
         description = "Analyze an exact immutable protein document with explicit V scoring, CDR3/FR4 scope and work/retention limits. Returns conditional source-coordinate tracks under explicit numbering/region choices, all-optimal invariant framework evidence and explicit unresolved residues/CDRs. Per-endpoint optimal V paths only; truncation is not absence. Full source/options-bound report artifact plus at most 20 candidate summaries; no source/history/material edits. Not independent biological numbering certification or calibrated domain/species classification."

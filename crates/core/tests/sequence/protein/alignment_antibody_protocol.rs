@@ -24,7 +24,10 @@ fn inputs() -> (AlignmentDocument, a::Source, d::Options, d::Limits) {
     let pin = a::source(&doc, &doc.rows[0].id).unwrap();
     let o = d::Options {
         references: n::v_mapping::ReferenceSelection {
-            species: n::references::Species::Human,
+            corpus: collagene_antibody_numbering::references::pin(
+                collagene_antibody_numbering::references::HUMAN_IG_ID,
+            )
+            .unwrap(),
             loci: vec![
                 n::v_mapping::Locus::Heavy,
                 n::v_mapping::Locus::Kappa,
@@ -69,7 +72,10 @@ fn mouse_heavy_alignment_mapping_preserves_gaps_and_reference_scope() {
     .unwrap();
     let source = a::source(&document, &document.rows[0].id).unwrap();
     options.references = n::v_mapping::ReferenceSelection {
-        species: n::references::Species::MouseC57Bl6,
+        corpus: collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::MOUSE_IGH_ID,
+        )
+        .unwrap(),
         loci: vec![n::v_mapping::Locus::Heavy],
     };
     let report = a::analyze(

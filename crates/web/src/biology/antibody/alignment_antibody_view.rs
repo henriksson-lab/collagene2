@@ -30,10 +30,8 @@ pub fn AlignmentAntibodyPanel(
     let references = RwSignal::new(
         collagene_core::antibody_numbering::v_mapping::ReferenceSelection::human_all(),
     );
-    let mouse = Memo::new(move |_| {
-        references
-            .with(|r| r.species != collagene_core::antibody_numbering::references::Species::Human)
-    });
+    let imgt_only =
+        Memo::new(move |_| references.with(|r| !antibody_model::alternate_rules_available(r)));
     let scheme = RwSignal::new(t::NumberingScheme::Imgt);
     let definition = RwSignal::new(t::RegionDefinition::Imgt);
     let choice = Memo::new(move |_| t::Selection {
@@ -232,7 +230,7 @@ pub fn AlignmentAntibodyPanel(
     view! {
             <details class="alignment-rows">
                 <summary>
-                    "Antibody analysis of focused row"
+                    "Antibody / TCR reference analysis of focused row"
                 </summary>
                 <p class="helper">
                     "Explicit V/J reference scope · conditional numbering and independently selected regions · up to 2,000 ungapped residues. Alignment gaps never receive labels. Focus another row to change source; moving between columns keeps the current row analysis."
@@ -253,11 +251,14 @@ pub fn AlignmentAntibodyPanel(
                             <option value="Imgt">
                                 "IMGT"
                             </option>
-                            <option value="Kabat1991" disabled=move || mouse.get()>
+                            <option value="Kabat1991" disabled=move || imgt_only.get()>
                                 "Kabat (1991 profiles)"
                             </option>
-                            <option value="Chothia1997" disabled=move || mouse.get()>
+                            <option value="Chothia1997" disabled=move || imgt_only.get()>
                                 "Chothia (1997 profiles)"
+                            </option>
+                            <option value="Martin2008" disabled=move || imgt_only.get()>
+                                "Martin (2008 profiles)"
                             </option>
                         </select>
                     </label>
@@ -272,14 +273,17 @@ pub fn AlignmentAntibodyPanel(
                             <option value="Imgt">
                                 "IMGT"
                             </option>
-                            <option value="Kabat1991" disabled=move || mouse.get()>
+                            <option value="Kabat1991" disabled=move || imgt_only.get()>
                                 "Kabat (1991)"
                             </option>
-                            <option value="ChothiaCanonical" disabled=move || mouse.get()>
+                            <option value="ChothiaCanonical" disabled=move || imgt_only.get()>
                                 "Chothia (canonical charts)"
                             </option>
-                            <option value="North2011" disabled=move || mouse.get()>
+                            <option value="North2011" disabled=move || imgt_only.get()>
                                 "North (2011)"
+                            </option>
+                            <option value="AbM" disabled=move || imgt_only.get()>
+                                "AbM"
                             </option>
                         </select>
                     </label>

@@ -4,13 +4,16 @@ use super::*;
 use crate::{domain_candidates as d, v_mapping};
 use std::collections::BTreeSet;
 
-pub const TRACK_ENGINE: &str = "antibody-domain-tracks-7";
+pub const TRACK_ENGINE: &str = "antibody-domain-tracks-9";
+/// At most two requested label projections: 3+3 windows and 4 Martin frameworks.
+pub const MAX_TRACK_ISSUES: usize = 10;
 const CHART: &str = "https://www.imgt.org/IMGTScientificChart/Numbering/IMGTIGVLsuperfamily.html";
 data! {
     pub enum NumberingScheme {
         Imgt,
         Kabat1991,
-        Chothia1997
+        Chothia1997,
+        Martin2008
     }
 }
 data! {
@@ -18,7 +21,8 @@ data! {
         Imgt,
         Kabat1991,
         ChothiaCanonical,
-        North2011
+        North2011,
+        AbM
     }
 }
 data! {
@@ -33,12 +37,13 @@ impl Selection {
         references: &v_mapping::ReferenceSelection,
     ) -> Result<()> {
         references.validate()?;
-        if references.species != crate::references::Species::Human
+        if (references.corpus.id != crate::references::HUMAN_IG_ID
+            || references.loci.iter().any(v_mapping::Locus::is_tcr))
             && (self.numbering_scheme != NumberingScheme::Imgt
                 || self.region_definition != RegionDefinition::Imgt)
         {
             return Err(Error::Invalid(
-                "the selected exact mouse reference admission supports IMGT numbering and IMGT regions only",
+                "the exact selected corpus/locus scope supports IMGT numbering and IMGT regions only",
             ));
         }
         Ok(())
@@ -120,17 +125,26 @@ data! {
     }
 }
 pub fn catalog_revision() -> String {
-    hash(b"antibody-domain-track-rules-7\0", &(TRACK_ENGINE, CHART,crate::alternate_tracks::catalog_revision(),
-        "IMGT regions FR1 1..26 CDR1 27..38 FR2 39..55 CDR2 56..65 FR3 66..104 CDR3 105..117 FR4 118..128; decimal insertions at111/112 only; invariant reference framework assignments; conditional loop rules; complete J FR4; unresolved rows retained; no representative start or inferred insertion labels"),65536).expect("fixed track rules")
+    hash(
+        b"antibody-domain-track-rules-9\0",
+        &(
+            TRACK_ENGINE,
+            CHART,
+            crate::alternate_tracks::catalog_revision(),
+            "IMGT regions FR1 1..26 CDR1 27..38 FR2 39..55 CDR2 56..65 FR3 66..104 CDR3 105..117 FR4 118..129; source-admitted named V insertions 8A/84A; decimal CDR3 insertions at 111/112 only; invariant reference framework assignments; conditional loop rules; complete J FR4; unresolved rows retained; no representative start or inferred insertion labels",
+        ),
+        65536,
+    )
+    .expect("fixed track rules")
 }
 /// Current IMGT region boundaries, applied to established IMGT labels only.
 pub fn imgt_region(label: &Position) -> Result<Region> {
     label.validate_syntax()?;
     if !matches!(label.insertion, Insertion::None)
-        && !matches!(
+        && !(matches!(
             (&label.insertion, label.number),
             (Insertion::Decimal(_), 111 | 112)
-        )
+        ) || matches!((&label.insertion, label.number), (Insertion::Letters(s), 8 | 84) if s == "A"))
     {
         return Err(Error::Invalid("unsupported IMGT track insertion"));
     }
@@ -141,13 +155,16 @@ pub fn imgt_region(label: &Position) -> Result<Region> {
         56..=65 => Region::Cdr2,
         66..=104 => Region::Fr3,
         105..=117 => Region::Cdr3,
-        118..=128 => Region::Fr4,
+        118..=129 => Region::Fr4,
         _ => return Err(Error::Invalid("unsupported IMGT track position")),
     })
 }
 /// Kabat regions are derived through separately established Kabat labels, not
 /// numeric tests on a label expressed in another scheme.
 pub fn kabat_region(locus: &v_mapping::Locus, label: &Position) -> Result<Region> {
+    if locus.is_tcr() {
+        return Err(Error::Invalid("TCR supports IMGT regions only"));
+    }
     label.validate_syntax()?;
     if matches!(label.insertion, Insertion::Decimal(_)) {
         return Err(Error::Invalid("decimal Kabat insertion"));
@@ -192,6 +209,9 @@ pub fn kabat_region(locus: &v_mapping::Locus, label: &Position) -> Result<Region
 /// their later Chothia light-chain numbering. This is a specific definition,
 /// not a synonym for every later convention called "Chothia".
 pub fn chothia_canonical_region(locus: &v_mapping::Locus, label: &Position) -> Result<Region> {
+    if locus.is_tcr() {
+        return Err(Error::Invalid("TCR supports IMGT regions only"));
+    }
     label.validate_syntax()?;
     if matches!(label.insertion, Insertion::Decimal(_)) {
         return Err(Error::Invalid("decimal Chothia insertion"));
@@ -223,8 +243,36 @@ pub fn chothia_canonical_region(locus: &v_mapping::Locus, label: &Position) -> R
         _ => return Err(Error::Invalid("unsupported Chothia track position")),
     })
 }
+/// AbM membership on independently established post-1997 Chothia/Martin
+/// source labels. It is not a numeric conversion from a displayed other scheme.
+pub fn abm_region(locus: &v_mapping::Locus, label: &Position) -> Result<Region> {
+    if locus.is_tcr() {
+        return Err(Error::Invalid("TCR supports IMGT regions only"));
+    }
+    label.validate_syntax()?;
+    if matches!(label.insertion, Insertion::Decimal(_)) {
+        return Err(Error::Invalid("decimal AbM source label"));
+    }
+    let n = label.number;
+    if *locus == v_mapping::Locus::Heavy {
+        Ok(match n {
+            1..=25 => Region::Fr1,
+            26..=35 => Region::Cdr1,
+            36..=49 => Region::Fr2,
+            50..=58 => Region::Cdr2,
+            59..=94 => Region::Fr3,
+            95..=102 => Region::Cdr3,
+            103..=113 => Region::Fr4,
+            _ => return Err(Error::Invalid("unsupported AbM source label")),
+        })
+    } else {
+        kabat_region(locus, label)
+    }
+}
 fn is_framework(label: &Position) -> bool {
-    label.insertion == Insertion::None && matches!(label.number,1..=26|39..=55|66..=104)
+    (label.insertion == Insertion::None
+        || matches!((&label.insertion, label.number), (Insertion::Letters(s), 8 | 84) if s == "A"))
+        && matches!(label.number,1..=26|39..=55|66..=104)
 }
 fn assign(
     rows: &mut [Residue],
@@ -394,7 +442,7 @@ pub fn request_revision(
     selection.validate_for_references(&options.references)?;
     context_revision(
         &source_revision(source)?,
-        &references::load(&options.references.species)?.revision()?,
+        &options.references.corpus.content_hash,
         options,
         limits,
         selection,
@@ -454,18 +502,18 @@ impl Report {
         let e = &self.evidence;
         d::validate_inputs(&e.options, &e.limits)?;
         for mapping in &e.v_evidence.mappings {
-            mapping.validate_admission(&e.options.references.species)?;
+            mapping.validate_admission(&e.options.references.corpus)?;
         }
         self.selection
             .validate_for_references(&e.options.references)?;
-        if e.reference_diagnostics.len() > 64
-            || e.reference_diagnostics.iter().any(|note| note.len() > 1024)
+        if e.reference_diagnostics.len() > 256
+            || e.reference_diagnostics.iter().any(|note| note.len() > 2048)
         {
             return Err(Error::Limit("reference diagnostic bounds"));
         }
-        let installed = references::load(&e.options.references.species)?;
-        let diagnostics = installed.diagnostics()?;
-        let corpus = installed.revision()?;
+        references::load(&e.options.references.corpus)?;
+        let diagnostics = references::diagnostics(&e.options.references.corpus)?;
+        let corpus = e.options.references.corpus.content_hash.clone();
         if self.engine != TRACK_ENGINE
             || self.source_revision != e.source_revision
             || e.source_revision.len() != 64
@@ -479,7 +527,7 @@ impl Report {
                 &e.limits,
                 &self.selection,
             )? != expected
-            || e.reference_diagnostics != diagnostics
+            || e.reference_diagnostics.as_slice() != diagnostics
             || e.engine != d::CANDIDATE_ENGINE
             || e.v_evidence.engine != v_mapping::MAPPING_ENGINE
             || e.v_evidence.source_revision != e.source_revision
@@ -510,7 +558,7 @@ impl Report {
                     || m.projections.iter().any(|p| {
                         p.invariant_correspondences
                             .as_ref()
-                            .is_some_and(|i| i.len() > 104)
+                            .is_some_and(|i| i.len() > references::MAX_V_COLUMNS)
                     })
             })
         {
@@ -520,7 +568,7 @@ impl Report {
         for (candidate, track) in e.candidates.iter().zip(&self.tracks) {
             if !e.options.references.loci.contains(&candidate.locus)
                 || track.cdrs.len() != 3
-                || track.issues.len() > 6
+                || track.issues.len() > MAX_TRACK_ISSUES
                 || track.first_supported_source_index >= track.source_end
                 || track.source_end > MAX_SOURCE_RESIDUES
                 || track.residues.len() != track.source_end - track.first_supported_source_index
@@ -565,7 +613,9 @@ impl Report {
         if self.engine != TRACK_ENGINE
             || self.tracks.len() > d::MAX_CANDIDATES
             || self.tracks.iter().any(|t| {
-                t.residues.len() > MAX_SOURCE_RESIDUES || t.cdrs.len() != 3 || t.issues.len() > 6
+                t.residues.len() > MAX_SOURCE_RESIDUES
+                    || t.cdrs.len() != 3
+                    || t.issues.len() > MAX_TRACK_ISSUES
             })
             || *self != analyze(source, options, limits, selection, &mut || false)?
         {

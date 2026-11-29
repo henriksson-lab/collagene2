@@ -1,0 +1,3942 @@
+{
+  "source_url": "https://ogrdb.airr-community.org/germline_set/96",
+  "release_version": 2,
+  "html_sha256": "388e291b26d4945231aa7d91a493974f581fc81436b9070225e09998da4de04b",
+  "captured_utc": "2026-11-29",
+  "interpretation": "Independent factual extraction of exact release2 displayed allele functionality; no website code or markup retained.",
+  "records": [
+    {
+      "label": "IGLJ0-PIRL*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLJ0-PIRL*01.1",
+      "allele_release_version": 1,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "2d2795655e177082a5061190bc93ad798d285a10537e14809f6dca2cc27a3c81",
+      "gapped_sha256": "1a3c5bdac13dcb847eb14858f380bb6ccc60378405cdf6ac82bb5fa768c706a8"
+    },
+    {
+      "label": "IGLJ0-YXJH*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLJ0-YXJH*01.1",
+      "allele_release_version": 1,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "9a056a3ae6ed32fa677d75fbb845ca459a2a56e5ba8342342ad6d53e9d458c0d",
+      "gapped_sha256": "4a8e44b53c11fea1b7009fbf22cc17a370766875928e4fb37730addca22d9486"
+    },
+    {
+      "label": "IGLJ0-YXJH*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLJ0-YXJH*02.1",
+      "allele_release_version": 1,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "1bceeb11f2ee6adc6f28529636ede8c15b1883381b8b82882f191ce2b6536df6",
+      "gapped_sha256": "99f35b8bd2c7c10bd8b5592ab5774c66e098892186de57cbb68cc8072470cb3a"
+    },
+    {
+      "label": "IGLJ0-YXJH*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLJ0-YXJH*03.1",
+      "allele_release_version": 1,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "90f39180ef5e1a7c009f498571aaceee6b3b610e39af41fb0e68f7050c0d7a32",
+      "gapped_sha256": "95cc91043f975181bd546acb87239f29965ea71503d2d41e6d11757b161ecc90"
+    },
+    {
+      "label": "IGLJ2-4GA4*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLJ2-4GA4*01.1",
+      "allele_release_version": 1,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "bd7cc616c1c9549e7f271adea725615d93abb708f1486f7fe8c9817a68620d09",
+      "gapped_sha256": "0cd1e1f3e780ad777ea6fa46dcaaaadba0d11d1ec77d04393afbfc25d6c55fcd"
+    },
+    {
+      "label": "IGLJ2-4GA4*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLJ2-4GA4*04.1",
+      "allele_release_version": 1,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8de5c89a29328f4a444bd9b4d9a21a4fca54343fea9fceaf9b0f016037a8902e",
+      "gapped_sha256": "ab013fe5f78f393f0c92ecf00f394e14377b771ba30d10b150500905d071db4c"
+    },
+    {
+      "label": "IGLJ2-LMZW*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLJ2-LMZW*01.1",
+      "allele_release_version": 1,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "2f7642d4fb739ae90004d4c89309db0af9f6f7a547cca7f571849f700ef33deb",
+      "gapped_sha256": "329a3279cc86fdfadb7d2e66b6845b6be90f06820294a22fe250fe966d405145"
+    },
+    {
+      "label": "IGLJ2-XOP7*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLJ2-XOP7*01.1",
+      "allele_release_version": 1,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "97d842c8a81d25e4d1029d9e4fa93a00bf05c480092e3740596d85443fb846e6",
+      "gapped_sha256": "5b24041cbee2dde6ddf2d8d75a49ece693c6f5447b50feeedc1d3d40326c412e"
+    },
+    {
+      "label": "IGLJ2-XOP7*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLJ2-XOP7*02.1",
+      "allele_release_version": 1,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "d7577a31d0b53721c5571225310808f8c7a9ade9cf744374bc213fba61f74fa5",
+      "gapped_sha256": "96466eb0753757266637e967564723eb2b540af656bbf8998ff68558591afb19"
+    },
+    {
+      "label": "IGLJ2-XOP7*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLJ2-XOP7*03.1",
+      "allele_release_version": 1,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "d50469254fa00f5f65d80436e667a6bbf54b2111d40064ca7e7c0d5228a66709",
+      "gapped_sha256": "f28dcfeb43345ecdac4d258c334e1f4d26eb7f211e4d390bf917c9a5689f9f37"
+    },
+    {
+      "label": "IGLJ3-3R4H*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLJ3-3R4H*01.1",
+      "allele_release_version": 1,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "314be54d4ed266b285a0d96e44bb455c5bac7fd5af28a7806d14571d0ea9e1c6",
+      "gapped_sha256": "45dc4b017c84b046345b86a99eb09f42391bd8c3835811b715a4e59d59b7fd0a"
+    },
+    {
+      "label": "IGLJ3-3R4H*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLJ3-3R4H*02.1",
+      "allele_release_version": 1,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5eb3381adf2ea507728713111cc58c85c9fb93fde412c1444fbf596c6dcd3c09",
+      "gapped_sha256": "27720f82509cc74dd8269c013f9e7c9db8cad2bc3133376383d128b9793039f8"
+    },
+    {
+      "label": "IGLJ3-3R4H*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLJ3-3R4H*03.1",
+      "allele_release_version": 1,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "88dded05913110f2b3cbb5846aabc65275b1aa5bbdc775e0be4a313f925ef7e6",
+      "gapped_sha256": "def7fe3d06f8fd193db777511f5db61c57e8d5dbdfdd2b9108361b2c6c2eda94"
+    },
+    {
+      "label": "IGLJ3-JLWC*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLJ3-JLWC*01.1",
+      "allele_release_version": 1,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "bcb7c5c1b78e37a766cba2849486ee104f5847717404474e3eb545a4f73fc467",
+      "gapped_sha256": "267ff8a2179edcd2cf2f66fa70c80c8e130c12472308256f4d7c291238be30b9"
+    },
+    {
+      "label": "IGLV0-5QRY*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-5QRY*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "02d35e2d18907e63ecf80c1a814a6794e402982e410dd0239ecebca574b8eb79",
+      "gapped_sha256": "a54b6ed232f3aeb6f8686c50112c794a5622c97f57215e41d5e23aa223c9a85f"
+    },
+    {
+      "label": "IGLV0-5QRY*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-5QRY*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "0c0d5818de90d6b3a366bb39d2c6becc40a163097dc869ee0a0d494959ffd3b5",
+      "gapped_sha256": "2b08230ad1f0d7bc360f4d28716921015f369ed8e03d27d9614d0f0401c00626"
+    },
+    {
+      "label": "IGLV0-5QRY*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-5QRY*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "cd865e8e030753b3ec7858c7c13c469105330d9981e10bb8f62d0b17caf19622",
+      "gapped_sha256": "a1c13d30492502983f015ee52e24fff0db2423f240c8f4974d7aed3a2196a430"
+    },
+    {
+      "label": "IGLV0-5QRY*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-5QRY*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "e8fc57bc0a3859f4c4c4d15cfcd43c8117d4cdce7a9807dccfae79aacd06c90b",
+      "gapped_sha256": "dce27341bc380ddc94458103e3e94f65fb9f870e901dcfc2c503dcc6071169b5"
+    },
+    {
+      "label": "IGLV0-5QRY*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-5QRY*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "e58be41cbd6b7e04a7e8bcd694298cae9c81c28799cd4982fad61bd2f110d823",
+      "gapped_sha256": "49ad217906c7d15b243b65a0eb28a621a8a37c7fde52aefa6632ab03f8314f9f"
+    },
+    {
+      "label": "IGLV0-5QRY*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-5QRY*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "4b8665dd5d42f1d3a37c44c3ff7cd6b9ae53b198593b6344c0cc00ee08e69185",
+      "gapped_sha256": "ff8b6ee23aa3b8bfdbd8c926cc356c678d996394462cd876b6d8f33ad739fc02"
+    },
+    {
+      "label": "IGLV0-5QRY*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-5QRY*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "4a03540ef408b23b6ddcb3044edbba84d4b0f13f2059fbfb63af5473b24881ea",
+      "gapped_sha256": "fbc9a6b20be117e6854a2740ccf4c6f881d5d925594fd4ef60bdfdaccebfb89c"
+    },
+    {
+      "label": "IGLV0-5QRY*09",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-5QRY*09.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "fea37598b6ffadf221e9c2164b4278ed78f795af3a863efdfbf02133c4585d19",
+      "gapped_sha256": "5e2799af2b33069e43d061326f848c3cf1266008edc10be670cfcc945998362b"
+    },
+    {
+      "label": "IGLV0-5QRY*10",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-5QRY*10.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "0eaa2a3faaa27480c276be7b180b7cbb4fcf1cb4fad3e89321f888d14ab62d22",
+      "gapped_sha256": "3ff53ee1865b0a91214b46792bb0c0af42a44630b6970ace66a4a7b5f63889c0"
+    },
+    {
+      "label": "IGLV0-5QRY*11",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-5QRY*11.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "96f0e8553233c7693e18f496d969b0893f365893442328252bb49407daab0edb",
+      "gapped_sha256": "305e433a0ee02e76a16b919656dab68063fc8ba6dc93cb936454410fa1447ea4"
+    },
+    {
+      "label": "IGLV0-5QRY*12",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-5QRY*12.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "7e223a5869e9b49b054a1978fd3025a9b7235824b1e7628e05fadd82e56d2232",
+      "gapped_sha256": "76b9f125a404f7b2782d13a986ceb199a65409fb4c8b87ff5d53246136334715"
+    },
+    {
+      "label": "IGLV0-D2KF*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-D2KF*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "016700d4ad71b40e80c9751bb6870e85539053e695deca2f7e8093e80ce4fd1c",
+      "gapped_sha256": "ee7482c37abf3f3962f37b11a7cc1d42a3b68bd58b9ca79798695e0807c41b14"
+    },
+    {
+      "label": "IGLV0-D2KF*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-D2KF*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "b60983f979abb4d8911fbbc4936b70984152256a84be530f7933f25470be7121",
+      "gapped_sha256": "f648f3839b2de1ff48ca09de1fc19137bf4bbd79f0b0369b4947c354b998f57f"
+    },
+    {
+      "label": "IGLV0-D2KF*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-D2KF*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "cbed085ecbe7f69fd7c62df78c4fb4cdd412b5de57e49ccbe6ecd929104850fc",
+      "gapped_sha256": "8730d19def7f8c1ffe5e3d3450459e1dc22ad0e4c0265532558852b88da123f7"
+    },
+    {
+      "label": "IGLV0-JFFW*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-JFFW*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "3a504aad6c1e8a003c0e72f78485840c21a259c077559b02c12bdb0666e2ac3a",
+      "gapped_sha256": "7f35a1f326520abd762511c536d5be2d7f4f3b49a34a5f359f167b598711f423"
+    },
+    {
+      "label": "IGLV0-JFFW*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-JFFW*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "2c9632311c541bb91771b95625e3e628409b1067a2d5077c2c7235a278d816fe",
+      "gapped_sha256": "d23a68a767d9ee71d48b94327c879139c9bb535d20908c4846425b916e0d2a6c"
+    },
+    {
+      "label": "IGLV0-JFFW*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-JFFW*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "32aca58bfb9889565d40af2a61944ee385342a2724f95b5e03744ddf0214d500",
+      "gapped_sha256": "6e3f9544eff8b7bffe22a2e45c2f5d1f0bca88500eb2fbd304e1a9ac657e1a1b"
+    },
+    {
+      "label": "IGLV0-JFFW*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-JFFW*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "b94e5cda68f583b02d5ed408c962aa43898d133d74510a7db832578ba4600c55",
+      "gapped_sha256": "6708bc5906f2c1891ea773ede820767c05fd9ef51395881b239d17f1312c79b9"
+    },
+    {
+      "label": "IGLV0-JFFW*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-JFFW*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "1ff454184b1492571b077754004cfd52379d744d8680856bec107f30b115e34b",
+      "gapped_sha256": "f7c23d3c803c12f23a183f0989dae78e6a49d88a4a710cfb143c4255994ffca9"
+    },
+    {
+      "label": "IGLV0-JFFW*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV0-JFFW*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "aa2cc72843ae18ac84e20c1ffae7086ca3f53701581b9518cb5fd9338542cf4e",
+      "gapped_sha256": "a9161cce6f70cd4780d1c34097e76d5d3bdb9945702c065533b3a29e6078b703"
+    },
+    {
+      "label": "IGLV1-24UP*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-24UP*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e0fd86dc2949c074580fae8d7c0ca32a005bc39635ef4fe0859759aba6bc9d4b",
+      "gapped_sha256": "49c8643a792e90966d1423a316d58d0242c8b844e20f2b9557b810653a02bd6c"
+    },
+    {
+      "label": "IGLV1-24UP*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-24UP*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "2b63d2e3b69f72ab1cb35250c16336bcef13d9aa8515148c7b0d2c665d286577",
+      "gapped_sha256": "c0b5a3e7156148cbc370bae05d472ca4d02babd02dd7c61815e149fb77352898"
+    },
+    {
+      "label": "IGLV1-24UP*09",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-24UP*09.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "7991dcad763392e231478d6432129c55866d11ea1fdbc06918fa012e48003193",
+      "gapped_sha256": "76e8625f23f0a835009ff4175d7bf968abfe0461ef42a790449c48bab0ad042d"
+    },
+    {
+      "label": "IGLV1-24UP*10",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-24UP*10.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "06728997985fd2028b7a8abc033bb7d9b25793e29ea1977afbc3ed561b7edab7",
+      "gapped_sha256": "8117e1a17c83ed17976f1ee2dbb319e5e83527b6cb9ad0d995ac87761563711f"
+    },
+    {
+      "label": "IGLV1-24UP*11",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-24UP*11.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f69630d7cb18c32d1d6f24cef3141e63b0566ae82346d9e272b24f79cc05670c",
+      "gapped_sha256": "90bdbcd5a4f0795fe84ce32b518494570b97ecaf44c0d0ef8bfeb5d6f7576ba1"
+    },
+    {
+      "label": "IGLV1-24UP*12",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-24UP*12.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "a3fdb9899e19ce8c590ce4e89e5cc46e41c94de575b7714b213d8e95fe1a4e18",
+      "gapped_sha256": "71b338119a1c16766b6364218018e5465a58d373cc819da133e98f29c0799371"
+    },
+    {
+      "label": "IGLV1-24UP*13",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-24UP*13.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "767d85cf10c8a6d64f5011266e4453378e750ba3b073dfd7d73804c96cd5479f",
+      "gapped_sha256": "8be872fc1f70b8a0311bfd57fbfd84a5d7ea0db6fa90743807704f76102ff75f"
+    },
+    {
+      "label": "IGLV1-24UP*14",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-24UP*14.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "153e0142fd63c257bb1d91dbc747d4cf440deb0aee7be498f8eaddf5036c6d95",
+      "gapped_sha256": "57df858cebb705f19faeb78232aa277d78ebdd1110ad6025ff47e2347a78c56d"
+    },
+    {
+      "label": "IGLV1-24UP*15",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-24UP*15.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "a515f677907a447b212f5932960a8fca0fb514d95412d1276009bc443a331f17",
+      "gapped_sha256": "afc35ccffe4ead95eebb569d93145333ebee95394a2df2af8d22bc90d724fd2b"
+    },
+    {
+      "label": "IGLV1-24UP*16",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-24UP*16.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "764faef1b3e28c3acc7d6629a2e8ca5dccfcd94c59233413d2305ba04f114057",
+      "gapped_sha256": "de8ac29279b26d73955833d7aa9d7bd7d9447d762d80c3a05b5494ef457ece0f"
+    },
+    {
+      "label": "IGLV1-42NW*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-42NW*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "a46fb435cbfb26ccfa61d17d8fe3785ac5264da9ddad8fef8f87f5510aa471c9",
+      "gapped_sha256": "3e156d597d3ae8a1c5e584edb4849d10c59fa73b5a3c3dcfee881ad11a3f6ad4"
+    },
+    {
+      "label": "IGLV1-42NW*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-42NW*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "bf8ca90c89d3359245df2f3342a4537866a5d2b9a15aebb2cf877056c6f5d032",
+      "gapped_sha256": "cbf643a9f3c3dbcfe462a428feb142c8302cf7adb96bbdc50d8cd09fde3eaeb1"
+    },
+    {
+      "label": "IGLV1-6UWF*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-6UWF*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e07e28073d9c0af771de347d354f6d7502152610cacb37245e012593921a9a74",
+      "gapped_sha256": "94a94c732a4edc08402beb6e3ebce2437b53aeac776bdedab50389bdfe1bf235"
+    },
+    {
+      "label": "IGLV1-6UWF*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-6UWF*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "1f2ba315e92e0f954fe81c623f1988e2e2b7b2e0bf2d4e70cd7965f40dd2df4a",
+      "gapped_sha256": "508538f5c7ecf5cb88449e803b7aef9f1a3a3f91e3facf13b019cb987f383efe"
+    },
+    {
+      "label": "IGLV1-6UWF*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-6UWF*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "89fd6ac21311094cb8dfb1d4229827559eb1fffd90ddfe09da6eb21a7b1b90e4",
+      "gapped_sha256": "20c86d0b2c6b0f7cfd78aa1c2977a9bd3992b5393bc76fb7f13bd38fc2eca6a2"
+    },
+    {
+      "label": "IGLV1-6UWF*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-6UWF*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "36d5132d62e4230e69e7a9f13b1d6921a72c0180142406d7142310e0c7a287b1",
+      "gapped_sha256": "1ec325ba21fddbc1628ff532bc630cf7666ca918840738e517632a12cc5bf4a5"
+    },
+    {
+      "label": "IGLV1-6UWF*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-6UWF*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "ee58bb96d4459230ed79fcf4307f1b59e41fec31209e38ccb3b2b6d6f200140b",
+      "gapped_sha256": "11c9c62e805d754e5d8ec37f922b69d68fc16cfea0dea222fdbf4697c9e88a1c"
+    },
+    {
+      "label": "IGLV1-6UWF*09",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-6UWF*09.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f89c723e25ec23299eb7072c8faa024a1c1afa103bf1de2dbf0903466339a214",
+      "gapped_sha256": "55c89c23db9ed14c35ab5a453d2d2d0bf084e82a93aa8cd15bb493f6fd306031"
+    },
+    {
+      "label": "IGLV1-ANT2*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-ANT2*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "61f1baacd044859f4b175c6c8a2947c252cb626d44e7b5ec165d01d38f880c5d",
+      "gapped_sha256": "3ff2d950ece6338be064bf4856ce797e08deb0edd20ddddbaf306104b49fe9b8"
+    },
+    {
+      "label": "IGLV1-ANT2*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-ANT2*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d6cbbcc72db7b76c7d2d816c8acc63ad55e62575f8a265b0d335caf5599d9d41",
+      "gapped_sha256": "a40adcd28993516b36daf635264c566f4f0e08aad8d8f5f6e7044ed8add51cf5"
+    },
+    {
+      "label": "IGLV1-ANT2*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-ANT2*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "6390e4810f03794f1d4203e5f8bc8c4bd1b099c3e8f7aa963cb42a6c83ef78f3",
+      "gapped_sha256": "fb95616d9f24063fa1737ccd1293bbc25cd8929cb45b14f74ac6b66a42b487ef"
+    },
+    {
+      "label": "IGLV1-ANT2*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-ANT2*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "bd6e2f7d0771a5c17efff63da894cf3f59886f1e16cfd166f12b99e005a589f3",
+      "gapped_sha256": "6764713f1afb3d419e618d5f894e8a8204e747216bea338c6b913240b1746404"
+    },
+    {
+      "label": "IGLV1-HYAR*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-HYAR*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f770123d676293161d635173227e2ada0b3e07d7830b4cc978d8cc3df21b70e4",
+      "gapped_sha256": "7620a8bffe4acad9a8de950c8c11bceedaf45fcc1c79d8bfa699c94b6764e532"
+    },
+    {
+      "label": "IGLV1-OISC*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-OISC*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "ed7a286124855f718846fa7dd856a1b4a973869058ef238df9b69e9a575737d1",
+      "gapped_sha256": "77ba4e4b11d41dab34bbb9a5f6f056442f4d841228b6e3e9931014f7c6c6996d"
+    },
+    {
+      "label": "IGLV1-OISC*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-OISC*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "88c84b4f8a8c00d0b5797ada476d3167db8d10e30d7d937b100aef4b575f457f",
+      "gapped_sha256": "595d01a04cc98842a09996db99fee447887bb861b35b86bd298b13664996322b"
+    },
+    {
+      "label": "IGLV1-OISC*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-OISC*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0903cdf60da3e3be163cb466fd580064a828a089ec59985a588dcb0000756e57",
+      "gapped_sha256": "316b4e011339dcad468c08cf6de4a29c6052fc9e7b47a0ed44ee7b0de553ce4a"
+    },
+    {
+      "label": "IGLV1-OISC*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-OISC*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "442cbcebbe606376ad1e160ca7e3448e11aa97509c6d01711e28e8a48b291b9a",
+      "gapped_sha256": "210b856bc150d2368b93bd92b648a3cf3f53bd9862673c177c6eb24c37af15ce"
+    },
+    {
+      "label": "IGLV1-OISC*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-OISC*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0acb88fdb845aace0b56439c08cfc64e7b6149b7e35fb67e28e39754f1597b08",
+      "gapped_sha256": "8218ef618635a4720e76313aabc800a9635f27ed1c5cf2ec5cc3e19d048ecd2f"
+    },
+    {
+      "label": "IGLV1-OMXR*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-OMXR*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "187d965335391f1b0506de3db35b5cb7d25c053115e6a246900a3a1ff795336d",
+      "gapped_sha256": "795d9e906fcf7b3aeb8b37ae7800814a4ee969789bfa79ff15d2c66f1b63aa6b"
+    },
+    {
+      "label": "IGLV1-OMXR*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-OMXR*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "cfab2af4889e8248e7acb412c5482963caca34ccb3a1185c4f74329c49cdc674",
+      "gapped_sha256": "205bd652ce1f91665e2fe5649ede639d80112ddc7a13d357cca465a13fe62761"
+    },
+    {
+      "label": "IGLV1-OMXR*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-OMXR*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "95a40e2bea15e8a924139b286da2f1651af14baafe52938e5254b8a504e611f1",
+      "gapped_sha256": "a71957b421b3aad99de142553bfa8c0775f53c10688465e6f891396a0730afd3"
+    },
+    {
+      "label": "IGLV1-SCAH*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-SCAH*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "efeb03ecdd5814fe31d2a8fee5fe3653c6e527dab627d49c0e8bb2c54f8be783",
+      "gapped_sha256": "3aa36f362e4321f00594ff1d71464611851f0a99fa2d9c54d08c169d22330dfc"
+    },
+    {
+      "label": "IGLV1-SUCI*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-SUCI*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "dee29c1e024fcd85c237cdb092bec7c5380f7058d41a15599cced5ad8c286c07",
+      "gapped_sha256": "84af2a528c593d4c5319d90276ed5f418e15cd4ceca2a0a95945533a4674a887"
+    },
+    {
+      "label": "IGLV1-TV5K*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-TV5K*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "317a54e55302449a6611e07e6ac7ee1c6e4a2adabd16b3e6489fb5b26f24c327",
+      "gapped_sha256": "c50b336bb211a51f220f6392262fa9fa073e425688a105612db0065c00a1a5b3"
+    },
+    {
+      "label": "IGLV1-TV5K*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-TV5K*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "979929176593c067bbe0e3c748daf865848f97f2597320a53b5fe58713bfcb23",
+      "gapped_sha256": "7a9019fd0fb0c10c9ea600a58d285758518db54074689fea05c288b18c54eb42"
+    },
+    {
+      "label": "IGLV1-UABS*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-UABS*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "052031276672c8a4a6f4a58299f4c82cd31caf6110c6473c332b7cac1e1b332d",
+      "gapped_sha256": "a10b34d4dccf595ac8e11bb689fae71c47e327b1ed893c0ae8f831fb155e3e0b"
+    },
+    {
+      "label": "IGLV1-UABS*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-UABS*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "4e60e516f086616934c40d2abb27d06125dd82e349f766855e500480a480d493",
+      "gapped_sha256": "7b4f2ccf826ef4f15194d151cf6ff957e0c66d6a0f2433597a7bc7f565f2db6b"
+    },
+    {
+      "label": "IGLV1-UABS*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-UABS*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d7c26335a417dcbe682bac2f8f36a6ab58cf48bb7790a46ac7f0f66bb806b328",
+      "gapped_sha256": "6c32618e75de93b42060730a7f6986ff3f282d2981c6fefc0e386ede9cf6d89e"
+    },
+    {
+      "label": "IGLV1-UABS*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-UABS*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "99568cb705057d5eec94969dd5a1ca708c16f0b789fa5ef3995da0bbd17f13d9",
+      "gapped_sha256": "fbc69631a1ca23bcb9e107435f64ed3a69011aa8fb0d090de59cbe17627ef4a6"
+    },
+    {
+      "label": "IGLV1-UABS*10",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-UABS*10.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "654edb09e3ad4dee3d3e19abf55867a416ffee149a791bdad3e33664cea90ce4",
+      "gapped_sha256": "5a7d47d830b0476ce54f53249a55e644e8374723c3274188562a20e049b7b74d"
+    },
+    {
+      "label": "IGLV1-UABS*11",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-UABS*11.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5169e8c8b5e42062e5028564992b4374c382db387366ca4fe87296eabf1ab9e1",
+      "gapped_sha256": "ab64c2fdb9e4a0c42d1a0d099e7a1ec332b2b2bea94f413530a594b9708e89c4"
+    },
+    {
+      "label": "IGLV1-UABS*12",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-UABS*12.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "52f51e74be1b98fd20c405a72dad984e97c092eecd28ba97fd8079427fab26e4",
+      "gapped_sha256": "27cd8341d04a81a04ef41304cc52b96a15acd5fbe99047d08d78a504470fd578"
+    },
+    {
+      "label": "IGLV1-WZN2*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-WZN2*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8ec45d40e3f073bd158434ca2db6f5d7693479f2afcdfc5f8db9ed8a125ad902",
+      "gapped_sha256": "d7003a886d6d486bac71bd1dd9e10f48252ba05f7ba55384a6325b7de24cc64a"
+    },
+    {
+      "label": "IGLV1-YE7M*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-YE7M*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "1c25d4a2adc30ec783919d4d7ca296e046514b4bdfe619d57f0b4eb528346aa7",
+      "gapped_sha256": "5f9c49daffe8f5bc38987eabc353d2386515e2286fa96bcbd36a701eb9e07517"
+    },
+    {
+      "label": "IGLV1-YE7M*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-YE7M*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "03882622baee63c76fc3bb1f262b64712cbad3d57093af9c9891808b9a6de503",
+      "gapped_sha256": "a912241da4a7a01039f6c4a65f1df39f75ccc150f72e0113366b4fae0bc0f24a"
+    },
+    {
+      "label": "IGLV1-YE7M*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-YE7M*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5be7d217a8b30711491bc1801984655af64b88eb7daad68194854a2850182e7c",
+      "gapped_sha256": "1531c2b7ba12e65a37fa296226e686600071bfb1294988d98eddacacce191334"
+    },
+    {
+      "label": "IGLV1-YE7M*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-YE7M*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "84a71173753340644a4fe37844a69b75117f657c576db2bf3b31c4d7d0c2cc01",
+      "gapped_sha256": "cbb9d6e25e03976ea57c1612410f886b2af15958e0ad78ff1e2fc2a5ec214f3c"
+    },
+    {
+      "label": "IGLV1-YE7M*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-YE7M*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d7af4265cff5483032ce656acbf0b200c9d7205f91960b1702a887a5f898e55a",
+      "gapped_sha256": "ef3055ccc742cfc88961bb6d7469f56020a23a599c0fe714221711cdcaead955"
+    },
+    {
+      "label": "IGLV1-YE7M*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-YE7M*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d13beec672858802c482f9477297218cb36642c84af3660d33c9756a13de7fae",
+      "gapped_sha256": "45d01ca6fe4e81e5047254d3280342683bd9c22f5c768e8e700887c01261e4e6"
+    },
+    {
+      "label": "IGLV1-YE7M*09",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-YE7M*09.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e1acb10d72b734ac4693328b6cff0f40f33dbf63954ea1b07a853a0308c89388",
+      "gapped_sha256": "d7add467b040bc77537f15fc26831f75c366d71d942253b58e32789340b59089"
+    },
+    {
+      "label": "IGLV1-YE7M*10",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV1-YE7M*10.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e33fd3b2dfc47f3e7268a58f04f9b1d87ee18808ee26f2fc8d65ebf4253deddb",
+      "gapped_sha256": "f104199af7f0e9d54d613d3f3a61640a9dbf53c9e6edb31922b793f6fe2f73a1"
+    },
+    {
+      "label": "IGLV10-2LPI*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV10-2LPI*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "87b8a2c2b3d583f35dc7045f8464715b750a77baed53877209613b2ce79bb8fa",
+      "gapped_sha256": "e5c892b3cdef2f51423f346b9c96bf92c0b82c131a64c1111008f371396443c4"
+    },
+    {
+      "label": "IGLV11-WPZI*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV11-WPZI*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "193480f83239ab500746fc2b60bdd3cc41b43e611d9a79803eccda68add8c793",
+      "gapped_sha256": "90296c84f029de06b947c4fbc4025f4d3b299807894e3fa165520308defc3c4d"
+    },
+    {
+      "label": "IGLV11-WPZI*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV11-WPZI*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "60ce4c76170972e452d7652af6a6b55ea408f7e9e6d156de453e396319e13fb2",
+      "gapped_sha256": "1b200d5c2ee3d6df6608325a1c4b937fb1f627f66bb7ac3a41519bca96d0ce6e"
+    },
+    {
+      "label": "IGLV11-WPZI*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV11-WPZI*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "38bed3edab6b9b9a5cbf700bec276ce370520515dc8598119aaf17c2bd86819c",
+      "gapped_sha256": "315b572a2b436287a0b75bc3b5e04ed006c839dec90e9185cd0227a49941d9fb"
+    },
+    {
+      "label": "IGLV12-3L7Q*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV12-3L7Q*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "962a05c64af354ead082257df765bcab584cf87c7d9f461bdb7cf1252b9fe930",
+      "gapped_sha256": "16e7908aacc03f643fd27f94fb8e4dbe811c630db84dddc23750b679db8753a5"
+    },
+    {
+      "label": "IGLV12-3XEF*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV12-3XEF*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "b107c41ee4aae7f081dca74660c29703ec4c15623f3cb038f49479198a53b978",
+      "gapped_sha256": "bbac5ad6c1f8b50376fce0773e1eec8cf5643ad8ea74dc3dc2158a24ec09e919"
+    },
+    {
+      "label": "IGLV12-CWPJ*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV12-CWPJ*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "3f91e542e3c3059180268dc6abbc6f59b2f7556ccb9b0ec3c3d1753299c2b8fe",
+      "gapped_sha256": "539b1d8f95ba8d11763481d526fb7b3b9045c6463847c5b483f58f43d87a9a77"
+    },
+    {
+      "label": "IGLV12-CWPJ*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV12-CWPJ*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "1a6c5ce6272496f8a774bf1afb859f77b8e221930b575ba5b31eee3a0b6bab22",
+      "gapped_sha256": "2fa2e57e136c4abb63783889766bf7a1b89bf642229264e07bf47f961c052647"
+    },
+    {
+      "label": "IGLV12-CWPJ*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV12-CWPJ*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "4168aef3d3cfad1c8d759a565880359293e2770aeadf748b2746a37a90c38c52",
+      "gapped_sha256": "4ba51f7c9032e8c8156f073818618fe6d6af11fb54544cd12aa63ecdab3468f7"
+    },
+    {
+      "label": "IGLV12-CWPJ*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV12-CWPJ*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "25332fa1d63e1aa82fc09134b2931dbf885ccfcf4c00e71664cecddfb27b2f36",
+      "gapped_sha256": "3c11f821dabc66fcd14a0c1160a3071d6287ed0b1915c44015f84b6e2f02f57a"
+    },
+    {
+      "label": "IGLV12-CWPJ*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV12-CWPJ*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "7fb4e64b7aeeaf27125b3baaf85341862cad280138bf2e5fa100466e1f11b3b5",
+      "gapped_sha256": "b1ffc7d23016778541a364c16c077dd331e9e48810b6b3518abe945241a7a553"
+    },
+    {
+      "label": "IGLV12-CWPJ*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV12-CWPJ*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "44dc3a65fd990a36f1230fe6315d53f2dc82379f126977f4f97f883c03ff7135",
+      "gapped_sha256": "5c27cade4ce9631e22488c54adb64f6c27a5314a6746a1aedc3890aca4c158f2"
+    },
+    {
+      "label": "IGLV12-LWMG*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV12-LWMG*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "31fe04b5754ca96224e8c406c4d00d557dcd1c0bc30a8b072c14b2d1952f6cd0",
+      "gapped_sha256": "aa15824bae37b634be2cc34836dd83fad0b97bf71de12b148249c8dd60921997"
+    },
+    {
+      "label": "IGLV12-LWMG*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV12-LWMG*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "46c7500ee0caf373c545c7a6f4d41d22b96952b0c169ab3a772ccafde95cf65c",
+      "gapped_sha256": "fef8076da2922a1ac42f66926005d370308e4165e7b49e6e7902b6bceceb8fb4"
+    },
+    {
+      "label": "IGLV12-RLSR*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV12-RLSR*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0ce8982d0ca502d7cebbe07d24e7658be6c8e702c70af6b0e19d62af986a0081",
+      "gapped_sha256": "9ab824e25c06ce4eb4b72c9be0185fc1ffd95229da03b4a268c46d137c405356"
+    },
+    {
+      "label": "IGLV12-RLSR*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV12-RLSR*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e141c1f78acd6e73f86de957eee79742230f8497b6cc9fb30c900ef3efcb646f",
+      "gapped_sha256": "45c096c49d5c1688c12dc14dcbbb6624af2ecb498dc2ff46982e2bd1fa28bbc9"
+    },
+    {
+      "label": "IGLV12-TZW3*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV12-TZW3*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d131cbc660f220192aa424c075a262c9d7607d0d8b55ca945005c95171e9c50b",
+      "gapped_sha256": "882361107ad0b37ba9c1aec92bd5a75c1f6adc71caf72d57f22245aa4d4d9e63"
+    },
+    {
+      "label": "IGLV13-4CAZ*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-4CAZ*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f598320a12fd95928ca46e941bc28521395a1c576ca0e6c5afda97f0b3b5bac7",
+      "gapped_sha256": "8944af1b5ab65cd65fa8aff12e62069ee75e9300776c92c9ae57ac8be437fb28"
+    },
+    {
+      "label": "IGLV13-4CAZ*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-4CAZ*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "af7edc38288724d633896177f6167da3e08cc913a5eb106bbbf4ee243d82d5ce",
+      "gapped_sha256": "1e5c02ec90d47367ee4f19ef7e2f32c06a33f08880eef8ecaddb068849398ad3"
+    },
+    {
+      "label": "IGLV13-4CAZ*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-4CAZ*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "a20d25210f210cc717abe974c81d98c205b0511d3a3ce8d6b81c59b7d8648e45",
+      "gapped_sha256": "33332124af4fd244d2450bec8448aadddc9055ce1c91f1ad5ee1d385e61870ba"
+    },
+    {
+      "label": "IGLV13-4CAZ*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-4CAZ*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "c0b854dd3cb2a4ab20a76efa26e4235d773aa516b26aa87f537344774056d451",
+      "gapped_sha256": "8fb6bfed7a187e4b7e08b4c9de9a84f6690498e850317a5f4343612d8a91a3d7"
+    },
+    {
+      "label": "IGLV13-4CAZ*40",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-4CAZ*40.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "727cd6f89ddfce4f03e449234d596f060d00c77917dad00da274e7254db58843",
+      "gapped_sha256": "0dd61ec62d7c8d9e9f66ebe7de02d0ca07434ecd3cf2987cf5ae73db00f9f4e4"
+    },
+    {
+      "label": "IGLV13-7QAJ*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-7QAJ*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "215bdce57fc8de40b2e3636771794f184da8423b07f1e2ab4a5074c8c05ee345",
+      "gapped_sha256": "e6ce5d423c5013cfc0a2eb02c16cda2417c8061e5a3d983b6c102884bf7261ea"
+    },
+    {
+      "label": "IGLV13-7QAJ*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-7QAJ*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e2bed4c6597b855deb0dadaccf4ecd8e03867f6faee04b9643446577f956d4df",
+      "gapped_sha256": "0f1ca14e9181164493239cb9a96f573f24506a206569b17bbf8c8b0922bc55c0"
+    },
+    {
+      "label": "IGLV13-7QAJ*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-7QAJ*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "322f475b30ac712184d4337a83b635439939e2a11c4c0ebce7e66e25131e8ff5",
+      "gapped_sha256": "c2e807a13f66e24d52f13ce641d1a5d8d489524eb14c91c40cee00b5291955b0"
+    },
+    {
+      "label": "IGLV13-7QAJ*10",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-7QAJ*10.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "3f2b901607d8ee282648dc4bc33e1066c21f163982f2ad79d8104639327e6c36",
+      "gapped_sha256": "4500074455e40a7e11dc24f2a5656a90213ce8043de29543e25a97460159ed48"
+    },
+    {
+      "label": "IGLV13-7QAJ*11",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-7QAJ*11.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5e468a6861bb108f2e33d0e358567236af5b245e40de822e89d75bc3048afedc",
+      "gapped_sha256": "cf54177897b080139f7e76dff4abed76333377a38fb588acf06b9aac624bc3f7"
+    },
+    {
+      "label": "IGLV13-PG6A*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-PG6A*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "7a7b6547ef33a15e056198d970886e17c13638b389690aa6b9f36d44f304cb35",
+      "gapped_sha256": "30bf11a51c4b7d1af60797cd098142c7c2084757b6fb8c1822a368661de00183"
+    },
+    {
+      "label": "IGLV13-PG6A*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-PG6A*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "32b91993208a81f187174932f733335e18d80ec55001b1f52dc1aada459fcfed",
+      "gapped_sha256": "776a139de8175d3f8014380202440be74a0bdc4709696f38b3585e8585666b5f"
+    },
+    {
+      "label": "IGLV13-PG6A*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-PG6A*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "6ecc241be3cf8efc1e11de507ca5335b9db6a8ed713cb9f4f17f0ba4de99a386",
+      "gapped_sha256": "b616680eeb25fbe34ce6e05a3c7712e922464015da6053ade44dbfeaf1dc813b"
+    },
+    {
+      "label": "IGLV13-PG6A*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-PG6A*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f2c46c7353c6eac9c80c841b87e46d66903bc0d7ba22ce141de484f1a0363c13",
+      "gapped_sha256": "d0c9463bb578fdb34c7a90f67b79ae3741be61448ec371c1c9a8d6f734312a7b"
+    },
+    {
+      "label": "IGLV13-PG6A*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-PG6A*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e5da2b5ccb228ea94ddb767f8506511b829f94994b4987ae4351627eda6e48f7",
+      "gapped_sha256": "dcc9ee0f00884e3f0ad857feaff57d0341d479179a4cdff965a98c4daf5983f6"
+    },
+    {
+      "label": "IGLV13-PG6A*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-PG6A*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "eafaee873fdfa7a13a7c7b9f752fe2811b13a6ee1e0d961abb6f100fc1aad15e",
+      "gapped_sha256": "2cccc9ad0abddc0469fa11e41297fe3700c5c5e2bc36314647bfecaf784fc854"
+    },
+    {
+      "label": "IGLV13-PG6A*10",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-PG6A*10.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "082f3b2b1b73a62810d2b12b891c1212a23972e54fa17cd84e7ee6dd41ca583f",
+      "gapped_sha256": "4ee2689d4ed47263e822a0d3e46441668273b50b169d33e1a8ee5aaec8710d0d"
+    },
+    {
+      "label": "IGLV13-PG6A*11",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-PG6A*11.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5a62bd2c7bce5c2e9c2e88d5724ac74ce42e91f863ea00ccfd47f184d5327457",
+      "gapped_sha256": "48594e74352dd155ee3cb207aed7c7b62ac49019b123bfc7e271be346c1282af"
+    },
+    {
+      "label": "IGLV13-PG6A*12",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-PG6A*12.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "a1cfeab0e76ce770cb825c9b9faaab27fae32a79faf2936ebd1e50cac01e89ae",
+      "gapped_sha256": "4d45c7a4a145458d80447cdaefb14976b239fa029c202186fe1e7929192a1a00"
+    },
+    {
+      "label": "IGLV13-PG6A*13",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-PG6A*13.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f8ddafbd6fc8a6eab073eb7a438d2fe811e6d4b02e7dabfda04e1585b20182cf",
+      "gapped_sha256": "0042eeb7bda1d3b89c01a061ebce7e159e312215345fabd5717823a7ee222a31"
+    },
+    {
+      "label": "IGLV13-PG6A*14",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-PG6A*14.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "9fba4482cb341eb859d2bf48a1d26b79fa99ff7e82fc3f6de8b47a1b13cea0be",
+      "gapped_sha256": "1a95ccfb6e07bc3cd7e1fa89a68bb95c5346bc73956e771a6570e6ea70aed107"
+    },
+    {
+      "label": "IGLV13-PG6A*15",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-PG6A*15.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "b75fa867802e0e32247af1f8a071ccac9b9e1419b691ed6684bddcf45909f6de",
+      "gapped_sha256": "30e6ce5db0dc0aa13ddb37c6638fc3c14c460d39ba0e97ac96c014b544fb6ce6"
+    },
+    {
+      "label": "IGLV13-RLBV*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-RLBV*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "2e5a9f5d23fb4c2483a314eb85152fc37413a12f72a433c22a8b5fd65fa45a48",
+      "gapped_sha256": "f1d4eaea934847e497d7210291d9679bacb3e528ecc6edff7232869d0a5eb212"
+    },
+    {
+      "label": "IGLV13-RLBV*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-RLBV*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "61c0230b7124159b0eec826c35e2d3c3e626b4a6224890002721f188c9656035",
+      "gapped_sha256": "fe8e6bc8df97ddbe22304e7908c1ef0c88a2b10b9a7fd76f77614b892a0cb086"
+    },
+    {
+      "label": "IGLV13-RLBV*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-RLBV*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "85f5f5516c4b023372e639e7832caffe2bf7971b4af4f5cd5ceec3c3ae7985c6",
+      "gapped_sha256": "998106437fd574b0284bf6d843fcedf28793fa3a1c67c9b276c76f620e06b9c0"
+    },
+    {
+      "label": "IGLV13-RLBV*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-RLBV*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "6f5c17865df263c38a85c145239a4a2c3697a4f032d9f6e7f73bffa2cadc51b4",
+      "gapped_sha256": "a70daa15e669ebe5029187a68d4b3749b868d832ca0cff2fbe629f3ce80a6c76"
+    },
+    {
+      "label": "IGLV13-RLBV*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-RLBV*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "08b537217cac4788ce4cf7b283fe6049e93126e1315c955ab26b874634b1f590",
+      "gapped_sha256": "64911a08c1759a9bbfa812b7ec2e6abce254e2a8c417d0433d035b5a68c59ace"
+    },
+    {
+      "label": "IGLV13-RM6H*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-RM6H*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8619b27ea6282c13d436fdccb78c9688a740991f3bda1ee4e53b78a4575a5951",
+      "gapped_sha256": "f054b1b374405a3b685f40bddc5bb04f73584d44b8f4c12824b4863a9eb22873"
+    },
+    {
+      "label": "IGLV13-RM6H*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-RM6H*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d2b7c22e5f4b749c2bbd8f23a199c3923f2082b344746cb2049a5536f684a4ec",
+      "gapped_sha256": "db6659701d34ba5ee29b68b41414c37e52b0e95f2bd829cf5533aac93ccf1524"
+    },
+    {
+      "label": "IGLV13-RM6H*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-RM6H*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "4fa888023fa7c6aaf675742cdbc126749751aa724db3b5b0f37a74da2871d4c5",
+      "gapped_sha256": "3ff4f55c10360c87b01ce8f099fb950a035d5fb84bc58951fa24ba10aa623b57"
+    },
+    {
+      "label": "IGLV13-RM6H*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-RM6H*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f186fa269463021375c5f8bdfde9eff161f4d8fbb85424a4ae197cb5181fbfb1",
+      "gapped_sha256": "fcf8cb7b8ef61511c582cbeebadf215ac9d4494946ec4ec9998acc1d05e2b6e7"
+    },
+    {
+      "label": "IGLV13-RM6H*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-RM6H*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "47adcbd5d70bba1e557223e8142ac8ac4eb18bdcf07ab73f5def245d246f0f06",
+      "gapped_sha256": "e0f320b3517c4f1dab3a794d1c3fa805dfe769b1847dc25a3d8df83e5fb9832f"
+    },
+    {
+      "label": "IGLV13-V3WL*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-V3WL*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "08eea6a329df2a0d15d0b51251af67a20e00a72d2e065a1d8884d96d240cc630",
+      "gapped_sha256": "06ea117dec04ce342c64273178a0f512beff6161691d9bafe2aa6dc7a25dec19"
+    },
+    {
+      "label": "IGLV13-V3WL*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-V3WL*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "05702fae92c566810abbd60ec780cde8ad0b90c523dec9f2893a80382590421e",
+      "gapped_sha256": "5f87586e92ac6020756f0b97d2e3979f23888660987a272945e929509c3daa70"
+    },
+    {
+      "label": "IGLV13-V3WL*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV13-V3WL*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "726485109b0d4a66c4e0fc2cdb0b55b067d70f80e05f51ee508cbd9c4355d213",
+      "gapped_sha256": "c0dfb9ce4f0bb5ec6c782bfea8794352cda20afa5c1de3044874c4342caf87a8"
+    },
+    {
+      "label": "IGLV14-WNKU*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV14-WNKU*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "28942f97da44154575443b8d0991ca2fbeadbd06ed66d3f6eadbb0642de3f1d9",
+      "gapped_sha256": "d614ea50fac7a137ebf17997fb6b720317a1daa31c3c72adc8e7ca0a04e22cab"
+    },
+    {
+      "label": "IGLV14-WNKU*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV14-WNKU*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "32eeb5a8c66770c75eaca9e3e246de329c834a12dabcaa65ec8c4692d312cab1",
+      "gapped_sha256": "2670fc0f25cbe4acae908cc65a255d868039bb30f333a827e5bcf5c6fe0dd030"
+    },
+    {
+      "label": "IGLV14-WNKU*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV14-WNKU*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "02359f68091795dd4527278445903417bade30bba4271cae6a0d212c5c5a8624",
+      "gapped_sha256": "5ebcba16949a7019a8ec6c0953fd5951c65293f796e4c9c112e141c7c1df9393"
+    },
+    {
+      "label": "IGLV14-WNKU*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV14-WNKU*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "e1ee37a2fc9b48a7e80466f4f5511c1487b4dc5bafce5d561257650561f0e493",
+      "gapped_sha256": "227aac121ed29b5a1bbf930a8a9231f6c3298d455c8811d06b85e887e7189f1f"
+    },
+    {
+      "label": "IGLV15-BPJ2*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV15-BPJ2*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "7f06262bffb4b3f1e17763ed9186ac0286a8eb68de29aa30bf2bc63bf294a5ea",
+      "gapped_sha256": "9f2a03c0b17d6e20acd40b1306bb644470f7715e41a2a45e7703bb4b277ba43c"
+    },
+    {
+      "label": "IGLV15-BPJ2*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV15-BPJ2*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "1e935d9e2fbc87d28e014d9c2d8f268b879751622b222ee593ac4c3a8393f7b6",
+      "gapped_sha256": "8e0d4f58fef0f237653dc2a8af97c015c97c3f890bba4c2d78d23f47a938d623"
+    },
+    {
+      "label": "IGLV15-PCOE*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV15-PCOE*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "dfa8d991cbf2023c5b65253de9f1f1cc825d34a7fd1029d7ab798befbd600c9c",
+      "gapped_sha256": "948f9acac39a54956045d5eef42b69d624293dac9b1ce52bc467c16fd4a9307e"
+    },
+    {
+      "label": "IGLV15-PCOE*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV15-PCOE*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e68a5f0285f0a47c06030fc657c7ec2ab7b45b9891b9f4bb7a87a468d153b389",
+      "gapped_sha256": "095da6a69849654c5f9206e570cba66c0a0be54a85daf43589d37995ed4fc8dd"
+    },
+    {
+      "label": "IGLV15-UE3U*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV15-UE3U*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f7454fa051180ab1401d9305ac8b05aa39374e152a86e57677885543f2a3ca74",
+      "gapped_sha256": "997558bcb6bab9f119ddc2ab377f627c2d74fa4e1254f60c4fa7389e0201a04e"
+    },
+    {
+      "label": "IGLV16-G4WJ*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV16-G4WJ*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5be29af57e87c168c32ca73f83af21b24877de228021a7618b1288b0d041855c",
+      "gapped_sha256": "0ddf1d868f1203181667d14f4330e126d21dcd619fce0fd45b93ce2cf3d62b28"
+    },
+    {
+      "label": "IGLV16-G4WJ*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV16-G4WJ*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "b16b708950e7d1b0acb93b0d4e1c4fe52188ed49747de3c45da49e45f4debdb1",
+      "gapped_sha256": "748cd576b1255ef8cb91458f41a5afbe4d8e844c1ff73b336c1daec4d1814d61"
+    },
+    {
+      "label": "IGLV16-G4WJ*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV16-G4WJ*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "738c59484724c1bbcfd44003b6170f6fccf5c35ca4c02176a2cd7fba74cedb7c",
+      "gapped_sha256": "5b7eec2abb7403390a99e3a3770755fe760dc8583459fc2f18b8a122132df1f6"
+    },
+    {
+      "label": "IGLV16-LHAH*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV16-LHAH*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0e7212df31c380b8830b5d3075e3e1403c182ab32cb5ae5a7a7792e4c1b8506f",
+      "gapped_sha256": "1b92374a235bc0758a2903f511e06ca6a1950ec570a563acdb62d317e1f12b38"
+    },
+    {
+      "label": "IGLV16-LHAH*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV16-LHAH*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0b5411f6bf166cc6017b489427edcc7b2d11f2eff673bedbaf34b207083ea168",
+      "gapped_sha256": "c238dad7ad599fe732fa4edc4c1024ec88200578d9bf5aee10560a41cb62490f"
+    },
+    {
+      "label": "IGLV16-LHAH*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV16-LHAH*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f2bd21d9bc65d51438f9b05b5b741e8fb3a774eb845810ea017d7cc12b4ba83d",
+      "gapped_sha256": "3ed534c2641fd1f23759791e1f5e1e4447dd99652786ab30168d10b2aa467f9d"
+    },
+    {
+      "label": "IGLV17-2DBU*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-2DBU*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "6c9f13d5ebb0d282bca93831318fafb865391185ec6f6fc07a70d578672da0b8",
+      "gapped_sha256": "044db6240d8428f5117faf542d83de61c53e432afaceb9a00e07f0ede80f9460"
+    },
+    {
+      "label": "IGLV17-7C53*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-7C53*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "6ce4b81afa6537bf6b592eff864ee04a85402dc8038f8d902645665c7494b301",
+      "gapped_sha256": "b200672262b3352711823b3536dd4c81ebbc402fc1d7ae0e8692483c483a30b3"
+    },
+    {
+      "label": "IGLV17-7UWK*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-7UWK*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "77e296084394ebe5b5dddb801a54867f8f77571aa5fcc1ae0861c2baa2840fea",
+      "gapped_sha256": "06db5053a4bbe179933a2576e3f17cb845f353941f5a2f38fb409008dbfbecb0"
+    },
+    {
+      "label": "IGLV17-7UWK*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-7UWK*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "eb206a8eaf01961529e83649bfa8bd27975360bcbb20ea9bd52e7476517381c7",
+      "gapped_sha256": "96923e997b7b2dccef0fc8e1781714b7c7fee772ffbf21049ae85693de659881"
+    },
+    {
+      "label": "IGLV17-7UWK*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-7UWK*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0add94bbea6ef6181250b6ba9be1089cbfdc4bbbc36872bea693ad5b513234f6",
+      "gapped_sha256": "d08bdf9dbb8d24b8c79d4f5fc9b030ebefa6e814a32d43d0f8ebf3863d1e3c4e"
+    },
+    {
+      "label": "IGLV17-7UWK*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-7UWK*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "58470cd8c323d0ba7d899b89d1cc01e78b92fc9ccba585adf27053dae3434363",
+      "gapped_sha256": "2de1439830f9752ca5a9a3e0b6928e6985934160140c4e2371395b04ea1c8951"
+    },
+    {
+      "label": "IGLV17-7UWK*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-7UWK*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "b1e0ec8468880ed0e5f673c305379ac31ac6bd2c5386c217240f0223232ef5e7",
+      "gapped_sha256": "963e1c3570f544b1cf1cd15b355b27ef589dddbb1e96fe9d3ed42594a8fa3496"
+    },
+    {
+      "label": "IGLV17-7UWK*11",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-7UWK*11.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "82554d4af4e289698ed325901f50c23946f6e3643b9d568be40a9ae85bf42ec3",
+      "gapped_sha256": "cb42198f086f4979f59e9f7c22bf444794ba97a420dc267ece8e11f2081537db"
+    },
+    {
+      "label": "IGLV17-7UWK*12",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-7UWK*12.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "6518ba9b842c2002e13b3df512d1f99cfd2ea399015cdc424c06ec7879b852f9",
+      "gapped_sha256": "bec814d79b0c10f2e2a7c3671e66c9bd2288c969a8dff9365661d6025df95c4f"
+    },
+    {
+      "label": "IGLV17-BVHO*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-BVHO*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8a32799dd797ae4087c3b3d3c7f27eeb1e2ec74e8f714efd2c72307491a96d30",
+      "gapped_sha256": "625d2ef9afbdd84acbfe4c43b8ab9b2e14c000e5cfed709d784b5a36562ddeb5"
+    },
+    {
+      "label": "IGLV17-BVHO*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-BVHO*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f13565186c8da99de8c4a187856dcdb9f2fdefc3893dc2d0cdf3dd37df609c2e",
+      "gapped_sha256": "63c7e7d3e545608577558a39a1460a3c85f5f4a63b11d06117746b9aadffc381"
+    },
+    {
+      "label": "IGLV17-BVHO*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-BVHO*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "923f59390889fe4df1176ce1c660074b26cd042c1a7be9f57545505ae5483842",
+      "gapped_sha256": "115c76aa534d6762f0826a1d35baa4ef3d6a8c2aa3bfab1cc0a3bf4c99910015"
+    },
+    {
+      "label": "IGLV17-BVHO*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-BVHO*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "35a64f13d58737ae05c3f5848ce844a1c407ce0418c4e176d1373a70f5ec1ddf",
+      "gapped_sha256": "c8676efe02b68a2f614d331ab19294a81aba444eecefa1a63a8e5e51edaa6118"
+    },
+    {
+      "label": "IGLV17-BVHO*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-BVHO*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "fc9871c700c699afd4fa20e95817f57e1165c58310529b93bedac78fd7a10f95",
+      "gapped_sha256": "af34452e87e514fb97bdf66e1688de286a7eff45751aa810d15548ed4070862e"
+    },
+    {
+      "label": "IGLV17-BVHO*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-BVHO*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e4818545b4523c4d7bf949425ff5d575b4fa69ecb864e39e2242088b9c0ce573",
+      "gapped_sha256": "d00547bef5fa36fd61189d315ebb27846a11aa5efb9a28f183e03f6d109d6b2b"
+    },
+    {
+      "label": "IGLV17-BVHO*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-BVHO*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "2bace52ba63e42c09b5ece55fed164f972f7f20e759c3a6352f6ffdfec5accfb",
+      "gapped_sha256": "9585bf95cfe9fe8150f42a3f7d2fd861330705dd1518706bcd6945d6b59ac0a9"
+    },
+    {
+      "label": "IGLV17-BVHO*11",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-BVHO*11.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "a3e8d34d7d4fc4694cb6c139107c3fdd1a490c2a0f836075294d5b7e2f7ac711",
+      "gapped_sha256": "5034dc0bfd0dfd4333e61d8c25f617a2458dd38278e83d295a4fc8310331cc26"
+    },
+    {
+      "label": "IGLV17-BVHO*12",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-BVHO*12.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "48ff8e53c8cbb0164f2fc002f1fcd44a8c400f5903026434224f6b97f20e3a47",
+      "gapped_sha256": "59f68dc332e4de9bc9b84f55b4b1687adcdca8cdc661d8da004806cc33049486"
+    },
+    {
+      "label": "IGLV17-BVHO*13",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-BVHO*13.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "6cc91a40e2bdf4154bbb458f69f34c91520b77c29635f173c23610f7b8db95c2",
+      "gapped_sha256": "31f09bb7081f00438bee0efe433fe06418c7b1727c5d9039aaf6e7cb60f427ba"
+    },
+    {
+      "label": "IGLV17-BVHO*14",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-BVHO*14.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "b9d74a0fd79cb6b3e098e0c24a43e36088bf2ab3b61af2b711f611118ac320eb",
+      "gapped_sha256": "20afc677dd61958978ebbcb281df1ae5cb572c5bb29eb69635e3576c220440f8"
+    },
+    {
+      "label": "IGLV17-BVHO*15",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-BVHO*15.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "bfec36fb4875e52a49cebbe2c177ca08f710ce8cf1484c6abdd12ad890d0340f",
+      "gapped_sha256": "fc329d19483f056286e84db3beebb0d3d87a31e2f4e19b53cb81464bf6b95e69"
+    },
+    {
+      "label": "IGLV17-OL3F*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-OL3F*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "ab684f6616b73656a7972e5d8a8fb0fc4e1670f72d55bc9ab86d42d5441237d7",
+      "gapped_sha256": "285fbdae1d83345d660c680f29be6bb53d8bb22f9a462342fa4e32f2767b83bb"
+    },
+    {
+      "label": "IGLV17-OL3F*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-OL3F*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "98ce86f72da36690692c760eaf44a086e4a0e0cbc331500fdbbc02c5fa253ed3",
+      "gapped_sha256": "516f56c26460eb330bfd2ca0850c45a6a928892011566dd016c9d2ab696d8c58"
+    },
+    {
+      "label": "IGLV17-OL3F*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV17-OL3F*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "93f618b2050012b0a80318046a83c80dab6fd9dc4cfab88deb208fc60c23600d",
+      "gapped_sha256": "b53ead72f651b84e7756f9aeea444318b66715a0bb28090fdcad438cf2b00013"
+    },
+    {
+      "label": "IGLV18-63QE*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-63QE*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "90f7f8a023fdde321c373bdd3f5afb07de88198e7a92abca7f245075bdccee6b",
+      "gapped_sha256": "bd4da72dcadac4412f3d760c7ebf5a7b9f54f76c1ea12246c909a22df0d56994"
+    },
+    {
+      "label": "IGLV18-63QE*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-63QE*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "7037c081e228e281d420c7aa438d37859046ad78ec777baeca4fc925315bfed5",
+      "gapped_sha256": "48f33b556336b038eef6047e74316a03799ad255989ac6a403514e9539f9d6cd"
+    },
+    {
+      "label": "IGLV18-63QE*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-63QE*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "79b916f38ab9a9a17505969f6f2244a8d3e40c7b49844e41a29342349c0aaac6",
+      "gapped_sha256": "3d2b33b73c1dd3f79dcc1f0ab141765f43c699729acd0faecba6f4dad65eed86"
+    },
+    {
+      "label": "IGLV18-63QE*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-63QE*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "cba513526a57ddf974cb745a9a9d76b3bf75e88e91e49517d1a2c867458c8908",
+      "gapped_sha256": "788fa27a52e04e26fa2f79a195b8d54500cb5efef1aa66b375b7e9d276ebb14d"
+    },
+    {
+      "label": "IGLV18-63QE*10",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-63QE*10.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "c07cf35da48cd1e3de2e59cb77bdbf94e988968112d417550ccc2a7f8faf7cb6",
+      "gapped_sha256": "b2b64554f9a18e79499f16908319ceffdeae89c1801f4a75c054386033ce71a2"
+    },
+    {
+      "label": "IGLV18-HPQY*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-HPQY*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "9039ba0f07faaa5d8151e447af14c4b56f20edd37a6dd5eeb32af2fce30a03bf",
+      "gapped_sha256": "b819d12365e235ae496712bd558a5142afa5fb2340d5c7e4f1e20636250715e6"
+    },
+    {
+      "label": "IGLV18-HPQY*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-HPQY*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e33421c902880f0a261ebfe28e24c0984d0679dd6e2aaf67b0b98b47056b7146",
+      "gapped_sha256": "9dae28f3d0cb99eb024027d4bf5b2aede7863bcd4d784b7b86a5cce374ce8a2d"
+    },
+    {
+      "label": "IGLV18-JH2N*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-JH2N*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "37c3d95e54fb7dd23dc522645ccd32ebe5246aff16e5ba9dfc7f409365bcc97b",
+      "gapped_sha256": "cbcac069b04d01782195dc11b0ba830173e56e3806238fe4f21d983b7fa6c174"
+    },
+    {
+      "label": "IGLV18-JH2N*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-JH2N*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "fe28a337d8954b8c92596e3fe1b9c70ba12f90994f0803d61a426a8012b82658",
+      "gapped_sha256": "d8034ef265fa613d0ef31c8b88f95fd806a9a7f3bbab85f66872a8ddb7ed6897"
+    },
+    {
+      "label": "IGLV18-JH2N*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-JH2N*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f1b38e306200232cd21b571927591e5336b1188163706ba3194f0fec7e26d6ca",
+      "gapped_sha256": "f03145bd59c46c889f98e066db2599ed310509da9ec96de6071c11c17203c5d1"
+    },
+    {
+      "label": "IGLV18-JH2N*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-JH2N*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "b72eca1bbc26df8969c632ca7e31fc5bcae0fcf106a0a3ed7c77c1d1bbd104db",
+      "gapped_sha256": "5338979ab558df0ffb59b3bb67702386ba4bc7b7fc8b48ce3fa96bd483e65b33"
+    },
+    {
+      "label": "IGLV18-JH2N*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-JH2N*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "545a95f7f575acb1481bbc7094900cd49892c862c0cfa57db9a82516b7a5478c",
+      "gapped_sha256": "223ea1cbcda8fadff2c31825f22e23307e1dc2aaff327620b6d0a58ea5635e0e"
+    },
+    {
+      "label": "IGLV18-JH2N*09",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-JH2N*09.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d9c63b4213e2a5b39a7cbb635d21983c868b2a35095f935314f6653f8d30de15",
+      "gapped_sha256": "b5c4e98f1479e345236bd728b67e892a8cf8ac49636e211c8f0c8aa8a4d6a7f0"
+    },
+    {
+      "label": "IGLV18-JH2N*10",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-JH2N*10.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "846c3d440f2fce1629e18659dbaa656e275a3191d56f6ac8b0d01ccb064969a6",
+      "gapped_sha256": "8ab9615eed789f5e3b497ea7c002dffb5149d2696b24ba483237d44b4b6e3779"
+    },
+    {
+      "label": "IGLV18-LGGP*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-LGGP*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "a92fab38a8b5ad455322cb86030b7dfe689b41d2af3de75613dd19e69bf10cc7",
+      "gapped_sha256": "d79b179f9f695e6b99920247f2925faf3a91c957d6267a6ab66981d68a24896e"
+    },
+    {
+      "label": "IGLV18-LGGP*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-LGGP*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "ee2249b76d3d5aaf4cdcbde8a14cbea74f80dc3dafda0acfca2f2393f3819df2",
+      "gapped_sha256": "0208d799d7d7309152d7003013c186de947b675c1f4115786c902a37a72ef9dd"
+    },
+    {
+      "label": "IGLV18-N5HP*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-N5HP*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8b79ab8f823891ef4ed1ff225bbd3d1c5b264f89d8c2b9cff45869913e905d76",
+      "gapped_sha256": "b28cceec255592c14c7e36a102fb0e79e8a105bf810f25f018c94c717f395de6"
+    },
+    {
+      "label": "IGLV18-N5HP*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-N5HP*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "91bfe6740e39f49d7f4eea4a382cba3bd524f6693b6a49de216b6b1efffd5542",
+      "gapped_sha256": "6c9b57b9ae08bf1671bb953779a856ca02655fdf411266d7dae196f68c5a22c6"
+    },
+    {
+      "label": "IGLV18-N5HP*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-N5HP*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e8db282cc0b71be5efc43e39e640fe1d9bfc5c00bd4c2c79851c35b63c87a1d0",
+      "gapped_sha256": "2688dd7a45d5b11f6ee0d07cccf6bed6b989e73430de6eb5f1aba6323b3996aa"
+    },
+    {
+      "label": "IGLV18-N5HP*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-N5HP*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "a9de6e6496dc71c62b25b66fa47d7a89c1666f5fe2c6965ef98a3b817e2ef0ce",
+      "gapped_sha256": "5445ea97b379980c47cb15d0327ef84d3a9d850fd2b881c5085041591ba4e83e"
+    },
+    {
+      "label": "IGLV18-N5HP*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-N5HP*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "cd56f4caea0781a2fd8092f54dcb785c1a65e6562ca94d658df942aeaa6f017b",
+      "gapped_sha256": "ee573fde581a3957f5edd58201709956eade31510b707cabb519897e7d59a199"
+    },
+    {
+      "label": "IGLV18-N5HP*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-N5HP*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "52929e42d18413a7bb1edd3cf66b49b1eded59c106d323d1c4b777d945ae8ef6",
+      "gapped_sha256": "0238868f8362fad0f73373a51ed1c3452ced555fac25c9c4850635cef96025fd"
+    },
+    {
+      "label": "IGLV18-N5HP*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-N5HP*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "c86c348c7502a8d0df3c5328bfc5b6ed941725283c94679efa71984d97b878d4",
+      "gapped_sha256": "a24aa83b18ccbfc75022001083bd047e5f636284d405bf055542aae43db0133d"
+    },
+    {
+      "label": "IGLV18-UUQT*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-UUQT*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5568f7a2077969b63203035dddb5c06ac0518851a4752d235946219f92731814",
+      "gapped_sha256": "99d84a92d8487ec1343961289a79aae195e01434cd65140605154ce752d568b7"
+    },
+    {
+      "label": "IGLV18-UUQT*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-UUQT*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8892dd44b1e9be2561bed89d19601037d414ab7cde661f731eabd188956ac15c",
+      "gapped_sha256": "41a0ae07c185521bbd7a45a1c4d607c16a6b46193846b3fe5e99ffa0fdc959f8"
+    },
+    {
+      "label": "IGLV18-UUQT*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-UUQT*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "111aa1ca7e16ccc6c63c0ac6d7f18c176513400bffd6d172a54c34388c0c9710",
+      "gapped_sha256": "251d380655c1fd7cba3144ace78110e570ffbf739458382e9b95d048850291d2"
+    },
+    {
+      "label": "IGLV18-UUQT*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-UUQT*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "fa5f948bcb96fa51cb752cbb74aa3809f652f4b958362a1dc3bfa39c1c14a51e",
+      "gapped_sha256": "95567af8ad75c9f050b7cb219a061cb76516090be97ef1343d994fe46831e779"
+    },
+    {
+      "label": "IGLV18-UUQT*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-UUQT*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "1418f90aefb8afa0aee003600ee36f9f51c3c7a664891b9f9e6ec20fc7f99500",
+      "gapped_sha256": "9eea21c0fe2bb6617a158e72e1621f91968f83f9722b15d445a5cf5fa135f229"
+    },
+    {
+      "label": "IGLV18-UUQT*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-UUQT*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "ff94a085d494bdeeecb02fe9c42d8a2a4f4352f650dc6f82fa1966d4b60439a2",
+      "gapped_sha256": "e8081c0346b7b02a229696ebcf34dff4ad4b21ee91893af9167e0a3408807dfb"
+    },
+    {
+      "label": "IGLV18-UUQT*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-UUQT*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "7c40a1fd60f3cfc2943cfc5583067416bcf07ca249aabaa03fd0229e61090ee6",
+      "gapped_sha256": "92dc223b6804c2bb839a139b06f6da1968a2cd47500f2f05928c4076c4b886a4"
+    },
+    {
+      "label": "IGLV18-UUQT*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-UUQT*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "47e5795de696e453de2f11682381b8b3106ae53d4c407069608428f662124747",
+      "gapped_sha256": "38be3ec036a34c56a512d4cc5254238ea97b9a3e74611bc393d72c83fb045d1d"
+    },
+    {
+      "label": "IGLV18-WFLH*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-WFLH*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8493905e5fa7c0878ad3b65394d3e756548ed8f8ed02881df989c5c31d5b9613",
+      "gapped_sha256": "a9b18af14728dfed31a0b894e2f681dc4d851f89a447c1f86b62f36ee6201609"
+    },
+    {
+      "label": "IGLV18-WFLH*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-WFLH*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "4023085247f1e54b08b6d6ba2390627d671156a7245666c4a1916d532c0d00ba",
+      "gapped_sha256": "50de5ecd9e3e9dc777d2a545ce76541335a49cd17464fc437f79826510043c8c"
+    },
+    {
+      "label": "IGLV18-WFLH*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-WFLH*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "bb17593654b65b31e35b17507d468f7d8ac0ec35bce92402c2dc4f2cce49a9a2",
+      "gapped_sha256": "09ae960ac9bc1d1ca14e7dd637527036710cf458ab97566009cb6c7f2165ec90"
+    },
+    {
+      "label": "IGLV18-WFLH*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-WFLH*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f2ef940dc5b283f071421e860622bbd1fee32da725b3cf9eb2f8f76f851f2707",
+      "gapped_sha256": "ea359e88ee5a973fb189fc7b112d661098bfb7881da6eca077a10d7064ab442d"
+    },
+    {
+      "label": "IGLV18-WFLH*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-WFLH*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5800d86c98bec705b63ba3de34a55005207643de8452946f165e9e9272d95342",
+      "gapped_sha256": "2511afab3c54ce7860f6d389328b28dbfed1cdb5732bc4d333a9141aa85e3adc"
+    },
+    {
+      "label": "IGLV18-WFLH*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-WFLH*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f8b3df384708192cccc31d0e5f7fe9f193acc94cd57b7c6bf22d6198ff4fdddb",
+      "gapped_sha256": "67e09afbfc811edf1c491b3bb2456ea4a44d4eb81ab4598d28f3f23395d0062a"
+    },
+    {
+      "label": "IGLV18-WFLH*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-WFLH*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8b94efff34bde3e1023e1712cea84ee260d4e89ef26d7f1aeb02ce6f1bf9e15f",
+      "gapped_sha256": "5d8213eee01a9b601cfd1803ea6d0b1bf869faec319b173fa890c03d8a06a7d7"
+    },
+    {
+      "label": "IGLV18-WFLH*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-WFLH*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "86a113defbf1b5f49771159a6f99f29fd257ea5c8393dccef07889ffb2d27469",
+      "gapped_sha256": "515492ad86dc4df9415b677a632d6c40c1cfd5e67b4eb7ccda80b40974b09131"
+    },
+    {
+      "label": "IGLV18-ZJ6T*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-ZJ6T*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "fdeb629a3139b22d823cb2842d30d88569079edff71aa5913f696ba9d41f2ae2",
+      "gapped_sha256": "da1146b95e2b1a9aee1f60d5480612d80ba4058d14989293b7f2a54a5289ae96"
+    },
+    {
+      "label": "IGLV18-ZJ6T*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-ZJ6T*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "3099f0942c18de6e7fdc8e2b0bd01aa4953b60e311c04c7d0099ee2497f895d1",
+      "gapped_sha256": "e052cd8700ee9531027042a88ff9b948c71c7ac0d023b9154b817dc85740571e"
+    },
+    {
+      "label": "IGLV18-ZJ6T*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-ZJ6T*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "057c0bb5589bf8aa2a390d958a10fbc04e8ada3562d8551f06362cca8cd1e0ef",
+      "gapped_sha256": "a92bc09c254a3f2924cc9e8ef268b0cc6ac268dcbe249539017f6fa34ccf497c"
+    },
+    {
+      "label": "IGLV18-ZJ6T*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-ZJ6T*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "1f0a3c9bf45849d055a76e644cc948aea89e81ce799c9b288ce49b3da3571786",
+      "gapped_sha256": "7fc1091b1b03de7c2672d68ca9bb165f772d123747b7af00f7e4fb1144e7fa19"
+    },
+    {
+      "label": "IGLV18-ZJ6T*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-ZJ6T*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "7d491ea626d15f8b48ff674dc128854bfb388532c1ed2a9fb37958662868db9e",
+      "gapped_sha256": "bf9f267a384657e2f9826bf29ace86f00eb1324113227c17e6f1061e5887a27c"
+    },
+    {
+      "label": "IGLV18-ZJ6T*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-ZJ6T*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f5e6d4a6f1af6438c22c2bc847b28ba3113a8bae2329d3e80227f5a3c26bb3cb",
+      "gapped_sha256": "5efbe6eb3213e91011096b978a02ed74043621938d601dd9c13e60870a7b36d0"
+    },
+    {
+      "label": "IGLV18-ZJ6T*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-ZJ6T*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "6c3eb28b3185574af3730e2eaaddb27024509a69f87510937eeb581c013def26",
+      "gapped_sha256": "c2ce657590a65551d391424657da1765b24ecba4df9dbc425123c77815828333"
+    },
+    {
+      "label": "IGLV18-ZYXA*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-ZYXA*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "4896dceeb21ffc92ab2e74158348a6870e3400b59e6ccf6108630e5c76520e08",
+      "gapped_sha256": "8629cc8474cc9595cf09a78be08bdede289fb43b9616630c0d8fc4562052cf5b"
+    },
+    {
+      "label": "IGLV18-ZYXA*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV18-ZYXA*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8d8d931f4198ec7ba617357b64d8b805a894bb64d8b583f0aa89ba1ddede86b4",
+      "gapped_sha256": "67187d9fa5029f2595861d133ca6fec99bb960b49acf943960b8d3441b23fcb9"
+    },
+    {
+      "label": "IGLV19-53EQ*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV19-53EQ*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "7a32f0a30ea7042bd3e718949dd88c208aa2ae756ae907530a17b44eb4de471f",
+      "gapped_sha256": "195b8970bf41c3120f62cf3408a9b83651d05d7ce412964d3ca1bdf4129b0635"
+    },
+    {
+      "label": "IGLV19-53EQ*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV19-53EQ*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "6263253d3a9ada1ba1cd1bd61699bd46afca96b251347e055e4b9fcda5bfd311",
+      "gapped_sha256": "1c7a0fd8d9d3a441bba9b76647767e422c0798e9ed9ccba40bcb1034b8327e0d"
+    },
+    {
+      "label": "IGLV19-53EQ*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV19-53EQ*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "e0c4577da4a3769f13a8fb1f287eb111056b2a78e3344fc2bd3a4d01a1abc457",
+      "gapped_sha256": "157173a5ac36fd689d93497c83b9df9407f793d1af7b56defe379edef4f14e5d"
+    },
+    {
+      "label": "IGLV19-GNF7*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV19-GNF7*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "1b20ca07e997a14d8d5077a53d4b5a2637aadd71885ced9421d3ebfe03ee68f7",
+      "gapped_sha256": "614c9152081754ba6217e562effb1aa2ab94316ee17dd2604c574b94e63904f6"
+    },
+    {
+      "label": "IGLV19-GNF7*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV19-GNF7*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "fa230e449f4799789014251881655af97f7f2a33eada4897d74af78c2d3951bd",
+      "gapped_sha256": "017fd209f6353e4c36eda2798069a4054c7da35bd997d82d466068e8f85073fe"
+    },
+    {
+      "label": "IGLV19-GNF7*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV19-GNF7*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "f2f44c9e91c37f434c53be8a5389b46dae101a4aad9402b2d55c804c0e62bbed",
+      "gapped_sha256": "58dba87045ebafb8273cfe2aaf9928e146f65ec9b9d3b1a3f014bcc9ccc220a7"
+    },
+    {
+      "label": "IGLV2-3NOK*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-3NOK*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "74152c99491624692e5a78556760fd688bfa7335b3c79bb0682aaedf835955fa",
+      "gapped_sha256": "24ac51f456f98335ebdd0615b4d4df53e7d6457499cf6e61356cfbcb676d9ea0"
+    },
+    {
+      "label": "IGLV2-3NOK*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-3NOK*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "fb9ea7a8b248b65ea7de3cd1ec6bbf9c2f482c3c9c0e0580f1cb5124e1e0bd10",
+      "gapped_sha256": "11f5802aadd3ad15b8f82357d8f3195a233f2dcd776eb084f1b4a8ef5f48b90e"
+    },
+    {
+      "label": "IGLV2-3NOK*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-3NOK*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "3f254abf3efca7a2f97e25070580bf93a3b92f60e22b792fa0f6aa5e4fcf5c4f",
+      "gapped_sha256": "b1b9b73794ceafd86d0eda5f5f2d9dc4b8e77f286d2bcf0a132c51fdf8d1b71d"
+    },
+    {
+      "label": "IGLV2-4DY7*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-4DY7*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "381dfa0891057001a12e3854ec7920ff4a464bccff20311af30548509727e391",
+      "gapped_sha256": "06fec1dc015cbfb0af852ec41bebabc77533609fcc7310e302739cc0a35c4022"
+    },
+    {
+      "label": "IGLV2-4DY7*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-4DY7*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "dd4e0899ee0094c5b0627c828336acf00a3b6a6902b63b210adb7e08d9c2ade0",
+      "gapped_sha256": "31e8af9e51f9207dbfbe6609a723a544e2353b3bf165450fdda64d680a0040f4"
+    },
+    {
+      "label": "IGLV2-4DY7*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-4DY7*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "aebc418c38ab9a649b6461954149f69a0403e3f910a4cc79499d17916a392459",
+      "gapped_sha256": "75110312de7a0580e1671f733570de1049d7b6468417cba5774cd4b5b9766387"
+    },
+    {
+      "label": "IGLV2-CVPP*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-CVPP*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "213617145291bdbdd6afdf3af12bef1f4837b94a5a3665837ae220bb49bff7ff",
+      "gapped_sha256": "71dc863866735f4b38b12c6e2dbf449757ddcdc0eecdba22a9f1421c38e874fc"
+    },
+    {
+      "label": "IGLV2-CVPP*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-CVPP*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "ad1eefb2b96dbe20009b807fd01ef767836e4ca83d2b5c9a4625835c90246355",
+      "gapped_sha256": "841b1234c9d6b246bfa3b908c236d4a19b7c052101e082829867bba4346797ce"
+    },
+    {
+      "label": "IGLV2-FL67*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-FL67*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8aea4fcdc1f552176203e28bc1677ea29b8cfa2201aa2cbad727deaa12f88505",
+      "gapped_sha256": "ddd1ce66dede202d6a8ae3cc105d56a1deb8a24add1e0153e934a00345a42143"
+    },
+    {
+      "label": "IGLV2-FL67*09",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-FL67*09.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "a3ab44ddec77ff4a3d501599597ceb39f1b508ed044071e20f39337f02b0cc06",
+      "gapped_sha256": "1c69624c093f6adf92df8c65b5ff26bf72b2895bebc0bf432cbcd9d4845b95c2"
+    },
+    {
+      "label": "IGLV2-JOO7*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-JOO7*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "1e3b3898ed6aa78c60fbb821b37d050697d941571afd1906832d9b5e9d5aadb3",
+      "gapped_sha256": "c259339d0022347ad06645970223d626e91c7fee7d9b40f476c52983b9cbee1a"
+    },
+    {
+      "label": "IGLV2-JOO7*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-JOO7*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5e1852108e85adbdcb10509df1cb835fd8307dce570f90242ad1ff782c6e9ab0",
+      "gapped_sha256": "ad0dcc02a7954ffbe12bb096ca4dba2281fdec7d5af3592700f0497a2847b221"
+    },
+    {
+      "label": "IGLV2-JOO7*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-JOO7*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e5ac67fd2233c4acc0a16329642e1d45eb4d6864228588637b5a0202cdfd74e9",
+      "gapped_sha256": "87f815c408ecc3a8d95c7cb9d526d2793c56451cdd1adcc466cabd1ada1b6b4b"
+    },
+    {
+      "label": "IGLV2-LMLE*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-LMLE*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "7bc9e1e56f17aad7aa4561c53056ddd395fcd96795db108fca0a9900d0b75015",
+      "gapped_sha256": "7f5d18e5a2b828282b66270b674c95f7becbdcbde2c1692c894f316d854a77fc"
+    },
+    {
+      "label": "IGLV2-M5CD*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-M5CD*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8dcde9a9c88dfbf114dc0f244decbb4e4bdf18c478f3b9f2a0b0815dc3248477",
+      "gapped_sha256": "37202dddaff70956336616b53668c7ad67090c884ff480c3e8ac8ec11d619b6f"
+    },
+    {
+      "label": "IGLV2-M5CD*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-M5CD*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "f65dfbbcde983a020d81297c7168bb93ada99dbca687495414f099dcb01b4c2c",
+      "gapped_sha256": "84593351b803ac7270a065a9676e957ca3d777963e01a067596cfbb62fea6ce8"
+    },
+    {
+      "label": "IGLV2-M5CD*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-M5CD*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "ead6dc3069e34a4d291cf5e154bd162ee9621ee2fcdc0c3ef85b9ab63898942e",
+      "gapped_sha256": "9dbc39afc66d365fc02d6af0721ac6edc6d3ef154ea8c029b2e213d1c651c39a"
+    },
+    {
+      "label": "IGLV2-M5CD*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-M5CD*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "f0d18cdcd6ece524302987bc8910eefaf9e1203efe92036da17712f1cbfd7d13",
+      "gapped_sha256": "805d522da6bc5cb9870ac1e739abb77029de4a4224c2041a390f8788c833ef55"
+    },
+    {
+      "label": "IGLV2-M5CD*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-M5CD*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "49ccaaa976de25a9b3f97bc331bc09cfd1e83592821cda1c3a9e743086daf68b",
+      "gapped_sha256": "879f8ad23f0ab1d6d55530067f03703bdecd1a8adc3cd0b07e8dfb4399916aa0"
+    },
+    {
+      "label": "IGLV2-M5CD*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-M5CD*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "c9a0c3632acf1c616e84048d3f7e1c0a3e10747bbf7c6fa0ca6624268a772e4b",
+      "gapped_sha256": "241c0c491dda29edf962a60b7a4abd89c40e4aca334c9fba3de9a08572a648c9"
+    },
+    {
+      "label": "IGLV2-M5CD*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-M5CD*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "9dc73f49b5b00a7bba09e9a321eb61726cec73fdc65cba2ba338abfca0902b13",
+      "gapped_sha256": "078bdc474b2d07e52358e1ec77afbc12341d01f5a1e1473a22645206f4b8cea3"
+    },
+    {
+      "label": "IGLV2-M5CD*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-M5CD*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "6638ed9efcdf051e5712d2f09052b459fbf45389800db770232961b321888419",
+      "gapped_sha256": "893fe68b5f6b12da61f73669f6ccbcc12bdf0c0f4d699331606e4c4aaf7bd7ae"
+    },
+    {
+      "label": "IGLV2-OLTR*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-OLTR*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0f0113663d033de53a77e6b904d8967910f2b0d9698e60e1b8d08d8ccb70743c",
+      "gapped_sha256": "af5fd24b613d1d1b91218d77f2a0f0553203aea5bd0b449e50b6d7cff5d9800b"
+    },
+    {
+      "label": "IGLV2-UE2U*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-UE2U*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5b89f617b5604384c4d2d95a413266b4a80590e7e6d2072975ffb05cc53b22a4",
+      "gapped_sha256": "03ee182f2025b7a471db0b886444d8fb759b6b87f855759b34b02132cd559757"
+    },
+    {
+      "label": "IGLV2-UE2U*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-UE2U*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "200762ddd7eb925f4c7d95aa7b9eccacc47b66d7a14ac06b1f38a94617c6b84e",
+      "gapped_sha256": "bb234ed15149a1f1cdc9355d54b090aa03a6e03048b89e5090714290d24ae986"
+    },
+    {
+      "label": "IGLV2-UE2U*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-UE2U*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "7691331f3d91916f557b9dea007f9e3efffe74df46eba846d4a516db0b2c6821",
+      "gapped_sha256": "40de6935e9edab9f1a8420cea156dfaa73fdbc6ad6d2c396259d0c36a1f12023"
+    },
+    {
+      "label": "IGLV2-UE2U*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-UE2U*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "05a37cc72f64959d1b98812e9b1e57749c32cd2dd84673c1bed4d4cd0d120c00",
+      "gapped_sha256": "8e3a1e4812978393b921c7b80f73243c7557ed0ede0a78b3896abedf21e5e9e8"
+    },
+    {
+      "label": "IGLV2-UE2U*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-UE2U*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8f342516f7f3e276ec6f2c60a306ac1612123b41eaf027cf36a1a983f1eefc0e",
+      "gapped_sha256": "66cfa997acbaf0881545c2d41dd440b48c396148372c7c5201050657e52279da"
+    },
+    {
+      "label": "IGLV2-UE2U*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-UE2U*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "75002ecba6b150a99d94013bc5f60bc21ada623a816540e5471f9cd1141764c1",
+      "gapped_sha256": "6a9ce87f32c7546c81bf3373806c706d9dff905cdb14dcc4de2bca6e6e26cdec"
+    },
+    {
+      "label": "IGLV2-UE2U*09",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-UE2U*09.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0e6a258025844df9752d6ce32899b8dd03c31aae1ef72c5e11ccaa53f94502b2",
+      "gapped_sha256": "80caf4261e1cea73cba2bf0141c694b3bf261d4f867dae3ef83506817f5adf75"
+    },
+    {
+      "label": "IGLV2-UWKA*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-UWKA*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "c3f8b2c037ed7f0529b57af02ef760ed25db8ba2cc859dbe6ac65379429501d9",
+      "gapped_sha256": "607037eba03e36a505d543e3df1899390176ae1ae690617d56df3b2ecf560ead"
+    },
+    {
+      "label": "IGLV2-UWKA*14",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV2-UWKA*14.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "28f44a2da4c7e2e782725aa59f747a57017746942f75b5787618317c5f7ff1fa",
+      "gapped_sha256": "96701eb7d56e73a2a2d94ef78b1206e46c41f5339f0df36f9c335f43c04d4b8e"
+    },
+    {
+      "label": "IGLV20-ETZW*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV20-ETZW*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e8a7adca8238e5ca3d52ca27f64f16d089c1fac9c63df2eec62a94f5e2da80ac",
+      "gapped_sha256": "0108e8acd41426a0d086fe2aaed514a32c2697a166303bc700483d893508a46b"
+    },
+    {
+      "label": "IGLV20-R2TL*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV20-R2TL*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "b9a833d0de277d857f4b97ab5afa697533e8c6a9cd1b4cb13ad4f77c2c162734",
+      "gapped_sha256": "8cf75c388c434ad65d0c99cb82534af149d7d6877ca948b683319106e8c4f64a"
+    },
+    {
+      "label": "IGLV20-R2TL*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV20-R2TL*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "b5edef33b1288e99d1abd03d4308b87cf39c0940425139008f6f83fa8c7b7172",
+      "gapped_sha256": "6bb698668d0ddb622e11603f0e2bb87d1f067866c58024a9be2591dc8ed9ec6a"
+    },
+    {
+      "label": "IGLV21-GBBF*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV21-GBBF*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5f6b60604569c2fb07db22846f665a92c86dfa205de568b1ebd91e4e563b0498",
+      "gapped_sha256": "71f30332588448987885c56080ac723dcc42565ee11b55f69dbd1cf0d1251e26"
+    },
+    {
+      "label": "IGLV21-GBBF*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV21-GBBF*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "3f963a1e28b102bad8e61146961c67ea703c0ec94089be5e36d1b867d9167b3e",
+      "gapped_sha256": "613953007aa782d866a870d2429e379fc2feec4df74ffdfd1d386be3706531d5"
+    },
+    {
+      "label": "IGLV21-GBBF*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV21-GBBF*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "f0e9725b07d47d75ab0090a9e83c55e1c481b1d6a1949dd089ae6ad5d2644e01",
+      "gapped_sha256": "bf989a0ebe40e207494b239c53abca56647a70982581cd738c23b9d64e8cd0e5"
+    },
+    {
+      "label": "IGLV21-GBBF*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV21-GBBF*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "c91f502a30fce8e24656f5373ab93fe51a2a05f0519e0371204ae10443f04f2c",
+      "gapped_sha256": "c45fb79e006a6585e9fc557bdff531633c63e0b94084f185efd1f016355b019c"
+    },
+    {
+      "label": "IGLV21-GBBF*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV21-GBBF*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "1101f20a3001689132b1ae0c9e1fa4c4329e0af5efa1fce055a5ffe169352f34",
+      "gapped_sha256": "8d805c98e79cd361171c34786b0d01a2a38fd75f4f344f66a21317de68b756c7"
+    },
+    {
+      "label": "IGLV21-GBBF*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV21-GBBF*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "38dcca27d5d0339bd9d874bbc3fcb8fef408b20e1f5415bb2445385acf5ba584",
+      "gapped_sha256": "d340e213e59e3b0102b36ab5045010deb17321fe0de2f2e923093dd6749d515f"
+    },
+    {
+      "label": "IGLV21-GBBF*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV21-GBBF*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "7e0680f324adf15d45838fae0a5591c45e719448ccfc273fd4ff1f1d4e9a0719",
+      "gapped_sha256": "f0af30d3d3bf920d654f1c65ed96e180774bbd3ac61651ded307fb8d7c5e1389"
+    },
+    {
+      "label": "IGLV21-GBBF*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV21-GBBF*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "686b3d0a158c17af83ca12be9e9881f2996621e183e60ddb19e19ae1a633af57",
+      "gapped_sha256": "b7481f4b29f10ef347fbc3bc455a9c8cc87e6ee683e4370f763dd15657dac888"
+    },
+    {
+      "label": "IGLV21-GBBF*09",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV21-GBBF*09.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "055158e4213e4287de022dea72e8d51facf08f6e584083f29b5ea2682163804f",
+      "gapped_sha256": "20cf4f413aa11530c3a2f212e5dc487e8d0d2ccbd7fb1c9d8cbba3b023494853"
+    },
+    {
+      "label": "IGLV21-GBBF*10",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV21-GBBF*10.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "1a86c4dcf7d2dadefde51c5e652239972d6709bea367daa444407a511019df4b",
+      "gapped_sha256": "699c378b8dbb51a4a52c4bec0d1db00ddd83494a2b852b1cbb0d69a9ea999cd1"
+    },
+    {
+      "label": "IGLV21-GBBF*11",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV21-GBBF*11.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0ef4445c2675e33d983dbe8d483e2b0493ca882f370ce5d398b6ba59411df059",
+      "gapped_sha256": "49fb29bee0e21724f2fa23b1023e84be9aaf90a7a2ed5e4b99864999c373cdb3"
+    },
+    {
+      "label": "IGLV21-KXCY*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV21-KXCY*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "a9b8e45f52e56229f4288ad8b45f6fa0150135166e2b27d0cf7d6a1ee7c3046b",
+      "gapped_sha256": "4f64aed0c540b52e508efc5e50b0a38c9922f8898de6632741b250697baa66e6"
+    },
+    {
+      "label": "IGLV22-ACMF*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV22-ACMF*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "3887ad509800ee72f3eb2a2889a23c26e44538ee44f857cf8a1acb640aa4031e",
+      "gapped_sha256": "abacc02718761f3df8bd1559c5d073aa8d790a287b57fb8d5d956f9279412990"
+    },
+    {
+      "label": "IGLV22-ACMF*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV22-ACMF*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "f271c73af4a0c3bce2eeaee0e36c7e279d349bdbe6648a45cd6b9a2bce03b6f3",
+      "gapped_sha256": "28159c5a6a43a256c5cdd9c32a1bca57542bc9db288900c552fa22a852912634"
+    },
+    {
+      "label": "IGLV22-II36*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV22-II36*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "4ce021de4c4d3b738686c081f9301e186b5741b5beeb1b77f2f9d611e2a3203b",
+      "gapped_sha256": "d03eb833ff1bb993600b79a46317edb4d595b4eb1a7ef4db38daaaa346d5d41b"
+    },
+    {
+      "label": "IGLV23-CGIK*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV23-CGIK*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "17f145d97c0ea6014c3ec7e2f0c0028d6afb030a3cb806dabf63c77ce0e33e1e",
+      "gapped_sha256": "e3879e92ebbf27c0dc3a634eed58a6bc1aa38078e380aae024a15dc3e2519c75"
+    },
+    {
+      "label": "IGLV23-JKIO*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV23-JKIO*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "b9db8a6a512f52233853d2bd61eaf59c45200e990d6d8da6524ae61881ff756a",
+      "gapped_sha256": "a9884b1277f7cf8dee1d5b1d7f1e72e18021045244b086512d903e36e444e0dd"
+    },
+    {
+      "label": "IGLV23-JKIO*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV23-JKIO*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "193960211ce286290b17bd38c55cfe37bbf64113e43f94969f98637e326e67c5",
+      "gapped_sha256": "b35120c3b543b2916b87a94a04ebce2390fc1150cd6b0d6a7c927162dd3ce380"
+    },
+    {
+      "label": "IGLV23-JKIO*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV23-JKIO*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "76694d0d69b6b520570cf09bd01c9d389b629e0895dcac54a3f601a4c0130978",
+      "gapped_sha256": "9289844bca6e56918c1a874be6c608320142534cc0f05e2cfd5a57e39affc2cb"
+    },
+    {
+      "label": "IGLV23-JKIO*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV23-JKIO*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "1be4ffc0c9d48349fb0d386184b2b3ce1f9ee7d9ca4c4b5f873be90a598e41c6",
+      "gapped_sha256": "f3829c42e2160ae65a48438e310feb004985c29ad0eae1259ce4f8f402cca6a4"
+    },
+    {
+      "label": "IGLV23-JKIO*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV23-JKIO*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "aef0a9ff9280bb61b8783e3cf73e3ca37cdeeea605c65c68a6526191b8d81256",
+      "gapped_sha256": "c495aff17b9aa733bb2308796d2f12094308cc450bcfb2ca5af5c95ec5b1f0f4"
+    },
+    {
+      "label": "IGLV23-JKIO*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV23-JKIO*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "a84f29f8854617b302e42392f150c4a79fefe501b6002e9d547963e38a667b52",
+      "gapped_sha256": "f73649b79e884f1ccebde04e65e655e0cddbc70ef19ce2aefc45d17736a5952a"
+    },
+    {
+      "label": "IGLV23-JKIO*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV23-JKIO*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "c7f0b7f3f7ee4c0d5ea983728c3e9dc3d75e498111eb0b7fad665b0d74195b32",
+      "gapped_sha256": "066e5ae500519fe2dc6600f089646a1e954350c5918490dbd68d6d0be0f1495c"
+    },
+    {
+      "label": "IGLV23-JKIO*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV23-JKIO*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "574b947b62232698c7d8e67023f96d277b532872499016c38cf123b6a64dcc2f",
+      "gapped_sha256": "a6938abdf9d59ceafb349ff4272f7f81524174a7b162eb0a1df3a878447a6d87"
+    },
+    {
+      "label": "IGLV23-JKIO*09",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV23-JKIO*09.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "a22a4ac49f5bd26a77e568cf8d32207f8fbeb68e1d514eee9bf89e1b5363cf69",
+      "gapped_sha256": "170828b11d888105ad8a04f9961e601c58a0a8d108526883416706bd90e45026"
+    },
+    {
+      "label": "IGLV23-JKIO*10",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV23-JKIO*10.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "20844fc52a21d31199401d44a4aec842230fb2968c7d997305460aaa2bdb0319",
+      "gapped_sha256": "0497486da96a6468abc2b4b3732cf662f280c31113aebae9b9d029ea93e5ee5f"
+    },
+    {
+      "label": "IGLV23-JKIO*11",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV23-JKIO*11.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "b75247174bc86799cfb1abbfa43924e29cbf68e89824cceb2e1e79cceaa62c1f",
+      "gapped_sha256": "20be522d92359137b091547aa66d543428a56618df4527cd2027f73fb217ef0d"
+    },
+    {
+      "label": "IGLV24-HIDS*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV24-HIDS*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "e71f390b68d71ad1980465e32ca5f3519dcd86334a31cd2293db2b43fbd1b333",
+      "gapped_sha256": "ca0dd95569e067c86c5b6e480d028bb8d13efb4b8f46809a39c0a4d7d7853d04"
+    },
+    {
+      "label": "IGLV24-HIDS*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV24-HIDS*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "b80636525d4299144a39b376105b2fcf12d04bebf7024e951867fe50b68afdbb",
+      "gapped_sha256": "783e5689296829d4a5602e28ee9837f334934ceea42de1aee13cb539c408a272"
+    },
+    {
+      "label": "IGLV24-HIDS*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV24-HIDS*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "ORF",
+      "api_functional": true,
+      "sequence_sha256": "b2a3ab9a4200025a039ae4c3bfd8b2681caba1b20ec8d6f9e4625e9eb7c6e46c",
+      "gapped_sha256": "d363b5f2225f7ed7e23a46042dc7fd664e2c2d362c608c43dce23493a0e7337a"
+    },
+    {
+      "label": "IGLV24-PJEQ*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV24-PJEQ*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "82369c8e8e2e776525323b9c7766965e030f5591348119fdea5691aff3b3f766",
+      "gapped_sha256": "08f682d3bfea6f0f24e728ba33cfea1ef8b2e270bf681e1d743b751a983df7c8"
+    },
+    {
+      "label": "IGLV24-PJEQ*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV24-PJEQ*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "b5aa00bd46fc6fdb56fdea07f15d2fc8c6f727accae43d23e75d7b4d3507f47b",
+      "gapped_sha256": "265fd9855b5a5b54b9ca48bec515b75a0ce03b79a39e2c00434524060ee7a1db"
+    },
+    {
+      "label": "IGLV24-PJEQ*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV24-PJEQ*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "dafc6a1534b2bbcc72b69d1f102726e9c6abeb34b66e634a74e2001c217d7b37",
+      "gapped_sha256": "2059f6239780b9a1d3b28702591a450d32da2020fbfcc98541cd035c6db18fa5"
+    },
+    {
+      "label": "IGLV24-PJEQ*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV24-PJEQ*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d0f73617a30654ff98952603a362a8cb84a7239a8d714d6708f75c917cc67f66",
+      "gapped_sha256": "85aad0c5c5b44339e02152a9ddc791cc7f85763188dcfd8bf55d6d4ea004aac9"
+    },
+    {
+      "label": "IGLV24-PJEQ*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV24-PJEQ*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "21250b06cbac28c93e974533bf3a7ccc3f2a5a947c57d91c91abf2c93ec7c4cf",
+      "gapped_sha256": "d80b300280f3b83e1ee3e40de5d384079e3a124ec319a484d546170cc62f2589"
+    },
+    {
+      "label": "IGLV25-QYEU*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV25-QYEU*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "53cb311f60594e236e2670353ba5e701d61c7e94b41a4d22f885f25cec08a780",
+      "gapped_sha256": "60e6d168e09eb272e8f2299e7e7c1874caf16b617c5f630d49eedf4aa9834c72"
+    },
+    {
+      "label": "IGLV25-QYEU*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV25-QYEU*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "14a3ad6952df3bef9867d55883a603a3d06769a46a58b208e8862d8666195d52",
+      "gapped_sha256": "70232a264687a15eef42c8e02e5b5f647bd208992b9c999f1e832442172bd398"
+    },
+    {
+      "label": "IGLV26-AKX7*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV26-AKX7*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "14c0a80b36f48c06ed0a35febe1baa8ff4372045bc82aa92d494b5b1eb244f46",
+      "gapped_sha256": "f7b7ad68ab5cd07f81aa736fbd0303ad725c34f889a2923608b07ffeec845e17"
+    },
+    {
+      "label": "IGLV27-DLKC*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV27-DLKC*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "539fab3ec47702b13c5eb978fa4f0d550b597d74babdfa6a14aad1dedda3fd7e",
+      "gapped_sha256": "f77477e7351c673b283f568d4fd12555cb2194d11926a129d861bdd5c734be5a"
+    },
+    {
+      "label": "IGLV27-Z76Z*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV27-Z76Z*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "e6981c64013f4f11e319fdd087cd7b0c7d22c0fbd8c9e9ab2af0f52844a385ba",
+      "gapped_sha256": "d83b8dc6780b675de3c472e61509cddb71ff6ed38d962816e71cf49ae64ccb1b"
+    },
+    {
+      "label": "IGLV3-34KT*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-34KT*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e7db683f217140c3910eb13c2b6634bcea14ee92b6f1e3dc426ff705c84cea69",
+      "gapped_sha256": "44f1bcae366cc79fcc54b040b2c3f16cba353ea3d10bb5fedda5dc4bbe2dc1da"
+    },
+    {
+      "label": "IGLV3-7DQE*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-7DQE*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "59d790bf2af4456a464164550840ec8bd555b8f1a8fc90e661ae59c8bcedf16d",
+      "gapped_sha256": "ff9d8796bd9b5e45e13d758112889d3de07bb5f719f302682d6e23debd83333a"
+    },
+    {
+      "label": "IGLV3-7DQE*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-7DQE*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "9efff4993b5b6d9db43119a72146e09ec8e42421e462d48e1ef07eb0fbea13b0",
+      "gapped_sha256": "97e0303a88a34cb7779f9b0aa1979417d0aed24201e5056fbb0c9fc7d7321f67"
+    },
+    {
+      "label": "IGLV3-HTIG*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-HTIG*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "dd070a6d881732359dbc767b66371a38dd49fc75e2a77376295e8113e18325f6",
+      "gapped_sha256": "cd6b362689484734a20235139de896d0809b60b843d5577df85c89da48c76b19"
+    },
+    {
+      "label": "IGLV3-HTIG*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-HTIG*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "7c5dfaa8e854c608c2b8cbd0c689494c29716867831066085e73eee6f3207e3d",
+      "gapped_sha256": "1c94c2e28f65111d335c0d7df3c5f286e2a93d82c9e1abdacebf33cd75ecc891"
+    },
+    {
+      "label": "IGLV3-HTIG*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-HTIG*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "3d18d6ba0e415e0633fbe17d79fdbc5461ebc89db4b6af24a22665e7e699248a",
+      "gapped_sha256": "b86b3ec52223d8aabc1d2a5b74d549bb23f54acdb906f8da7bd2f994c9c39ac0"
+    },
+    {
+      "label": "IGLV3-HTIG*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-HTIG*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "cf0cd46eed3af040d80ebf7f221e6fa8d6bea11de1bc2af9d53b9dfe76928484",
+      "gapped_sha256": "9e7332833140d1ba611c5eaf8421710e256666069219dd22d4fda2223936e8c8"
+    },
+    {
+      "label": "IGLV3-HTIG*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-HTIG*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "480b17bc8f7b05c7ef296db1d49f2c690b51de742161970b5605310ca96286b8",
+      "gapped_sha256": "f7bd8735512564b6362bdc808298e0e9e6c211f8854d21d30bf7170f05535191"
+    },
+    {
+      "label": "IGLV3-HTIG*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-HTIG*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "580aab5b08aa4fca2925d0c923600bdb2a971acddf8b51c0b3ee08cc7c4117d6",
+      "gapped_sha256": "753aad9ba27a6449a1a6d1f8302faeb78844186ee218baae8f5325ee1dfa4b2b"
+    },
+    {
+      "label": "IGLV3-HTIG*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-HTIG*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8045fb831a5f489c00d29f220146f6223b5181b8a9650159badbb82107a52f39",
+      "gapped_sha256": "eac952b69847f1559948bf778b938fb7d1613a253d97d488d4c09eb79106f34c"
+    },
+    {
+      "label": "IGLV3-HTIG*09",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-HTIG*09.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0ca3ef6db64eb5d21de1b571c90fb37ecf366cbfc5202438cc21662d64518c49",
+      "gapped_sha256": "6f708e6d66c3aec7d29b612ee74149f97abe2df4de79368f7bf267f05519c37d"
+    },
+    {
+      "label": "IGLV3-HTIG*10",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-HTIG*10.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "776a81452e17e766756b511e8df57868f64cfd746cc53545c0fc7d0868dbda3a",
+      "gapped_sha256": "7a3db968649debad0d431c3d986e886fb9bb8404a1b75a901d3d4c21ee1024c0"
+    },
+    {
+      "label": "IGLV3-LFXG*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "9679967e020262f8ace0ee3d2894b7b84fca9102b05702d79d0f3fb02a792f50",
+      "gapped_sha256": "d96c1cadf7c70c1292d15ee212e578d84187194f164278528be91c4135aba751"
+    },
+    {
+      "label": "IGLV3-LFXG*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "338ac6deadae0be2c3c2ab5f03bcfe1331845fd9f217e15df5bdedabac5ae26c",
+      "gapped_sha256": "5d306288da19bf38f334e5e3ada0c10641ea67190d2ef0c9875d492abcafc5c9"
+    },
+    {
+      "label": "IGLV3-LFXG*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e27338438ab9d83dae833b83f2482d31bed9dad29210e3fafd3dedfdcfec941d",
+      "gapped_sha256": "e2b5981fa83876b2a1860623691a473ff2893b8f7190f3a480185d2b46ba7f4a"
+    },
+    {
+      "label": "IGLV3-LFXG*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "c425365b68ea3861fac47695727f1924d664689785c7807b14326e47ac9dfdef",
+      "gapped_sha256": "89c18aea9c3748b2e79fb2102dfa850ca15fbf01ca3ebc5e8c693178acb117a0"
+    },
+    {
+      "label": "IGLV3-LFXG*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5077b475ce4800766d4480538641146ec99301990c4eee4000f7ee35d00cffb5",
+      "gapped_sha256": "8734214627b40738d1827915ba012a46a457fbc3fb892bdf74d4c2725ce0ba26"
+    },
+    {
+      "label": "IGLV3-LFXG*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "fb4615e90ff21d0d55efe646bd7f5407e3b6d3962dcc6ccec88c69fc28feec04",
+      "gapped_sha256": "5ef8b50db7a32d52bf4aee26ddab200ce7b4dd9920b671828ea385d98a07ea55"
+    },
+    {
+      "label": "IGLV3-LFXG*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "2895196d5930b8bfc23fad57ba32c2ee7490982ad3d6de16e9b9f74b4bac91d4",
+      "gapped_sha256": "de7dc1f87354200682732227fd2d735378bbaf587b5db900cb53cbaf7a176ad5"
+    },
+    {
+      "label": "IGLV3-LFXG*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "41ab79aa3f7552d97ed6212e32e0ede16bbb04578b8020759a340235c5d0bce1",
+      "gapped_sha256": "5adcae6d2839bcff2b71cd742a1c14fc046adff01223c019975318e7d05ae0a3"
+    },
+    {
+      "label": "IGLV3-LFXG*10",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*10.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0f24e06107e9a59839a1e218b646d376003e2e165e1a19094d1c95665e429523",
+      "gapped_sha256": "2f2e78bc66002c9ac956474a936f0109f750d5b684dad96a4322ed65a6d89974"
+    },
+    {
+      "label": "IGLV3-LFXG*15",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*15.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "fdef7f0e6588b56a079f14c70549974471d88b7b929a7be46f7fb70884bbd22f",
+      "gapped_sha256": "e29fe0ae89e617f0f5c185a1a4b80656c3bd86697884793f410182a8ab5ec8d1"
+    },
+    {
+      "label": "IGLV3-LFXG*18",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*18.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d84cf8747510f6060a40784f98e3216ff198013975b029ca74b5d9c6b609fcd5",
+      "gapped_sha256": "1ee450a9c5f288c4c5ed911f06addf04f810ac47c244c2b36dfab41f849b6be7"
+    },
+    {
+      "label": "IGLV3-LFXG*21",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*21.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "727bef69c5afbe0706215c7b424f03ddd30065f5a2d1c216c1c0b12a713784f4",
+      "gapped_sha256": "f66dddbcb44f1e6ad103a0bd3e55982ac2b2f2933dc8c7888af748c2fc380fcd"
+    },
+    {
+      "label": "IGLV3-LFXG*23",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*23.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "85bf321ff6aedf11b0823a1729e8547a5764905fd1fd24ae692f603732627766",
+      "gapped_sha256": "169c52b005e21d05b347458bcfcd0ceb3fa2c37811db0b2cb1677a240ff5d994"
+    },
+    {
+      "label": "IGLV3-LFXG*24",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*24.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "7cff00bd48aac85e8f3b3d77201f3a573f3c03a8d548a55d76d2bc1d5f494fa0",
+      "gapped_sha256": "48fb1ffcec5e6ebdf2063b27b765ded137fe066b34a09c1b61d013d6b623dd59"
+    },
+    {
+      "label": "IGLV3-LFXG*25",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*25.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "1c62fbb52f40c99663ab0d6b366f8ea112a0b0f4705eb673e8d3e07829fd7e5c",
+      "gapped_sha256": "b1e99026cbae917a8d5c85aca2f491917685a8978a4d31ceee2ef7871d3237fb"
+    },
+    {
+      "label": "IGLV3-LFXG*26",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*26.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "56159d009be9cf62a809c6a5735f79048e9ef374227f5b03a76e90f484cb8a84",
+      "gapped_sha256": "3bb1f61b808fad0cf2e1660040b9b6466f17ab4d89720b0f9552f3f5a34a9130"
+    },
+    {
+      "label": "IGLV3-LFXG*27",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*27.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "6c0c23d82b4f235f96917a651e8c4a028540e924a9ef8b33990bb80e1bb65d3f",
+      "gapped_sha256": "d3686f3b1015b6d215a525ffccee69ff1a5b8ad2516585b11e2006ec345e0257"
+    },
+    {
+      "label": "IGLV3-LFXG*28",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV3-LFXG*28.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e33efb74345f0f69d43de4961ced8ffc654ed2e6d1f3595d74ade6bfb39bd304",
+      "gapped_sha256": "da741fb769351ba0f7d2996fb0d5bc535bc610715fd239a3a11bfe070d8da50f"
+    },
+    {
+      "label": "IGLV4-N3KI*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV4-N3KI*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "649012307f0917b66bafccd3d6f2f32ecd95f11e13d628f00f0e08546f4d8117",
+      "gapped_sha256": "97937dfe70eab93b3ed1fe84ad85add4c6420f271dca9177b6034dcf1063db12"
+    },
+    {
+      "label": "IGLV4-N3KI*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV4-N3KI*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e60ae3646539daf7d72701c599e8b60985b30c259c9ea5b0d83311858216a3a6",
+      "gapped_sha256": "9a77efd3aa634ef750f9d685efd7e14cbf0b864326c741054fae7c45eb7093fa"
+    },
+    {
+      "label": "IGLV4-N3KI*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV4-N3KI*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d1e3f964f043f7d71252d3a376538f5dcfd53c34141d30bebdcb4659af831e8f",
+      "gapped_sha256": "d09cea1e43ff7abdf5d31aaac8411a1d0724b670e47938cbb98acd8fba1f2fe7"
+    },
+    {
+      "label": "IGLV4-N3KI*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV4-N3KI*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f851f6aa8e70d668610ccc2a4ac4c5adeda3c0c81a6f108edb8f7adf4763faa1",
+      "gapped_sha256": "896d7792a2ede4ff85a606df00e7babb53fd33ef44e502e690aa8a187d8751fc"
+    },
+    {
+      "label": "IGLV4-N3KI*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV4-N3KI*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "67e374160166f4813aece94625c540d22754319866bb3e7aad63474cf14e05dc",
+      "gapped_sha256": "874cc960fb2d3dc2135ff149548f459de0c7e51199b8f521214bedbb737a01b7"
+    },
+    {
+      "label": "IGLV4-SFME*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV4-SFME*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "4d4a6675a1c51f2e101933970d396d925973e7fe8017434fca4bfee1b790baa8",
+      "gapped_sha256": "776ca8009a3610478c1926f5840035b8e8769f7677aac7f4146a839d7222f7ca"
+    },
+    {
+      "label": "IGLV4-SFME*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV4-SFME*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "94db74e4c633c47e8452318beb86c7e9ce24e0fa319c5e8dec29dd6bdff8cc66",
+      "gapped_sha256": "37ac345681a0fe92797dcf0ba294380fe59ffc3d84189c2180d269ca0bcfb47c"
+    },
+    {
+      "label": "IGLV4-SFME*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV4-SFME*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8332af0a0ffc5769c823828fea45d216cc98bcf8d7fc6f52a64d7146385957af",
+      "gapped_sha256": "b636f6b74a1b455560ff76e69a20099e1d25a354377282a67c99cf7f35e76b83"
+    },
+    {
+      "label": "IGLV4-SFME*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV4-SFME*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "c2d1b08199f1636ad264c63428a9b73627c80d6d3d202edb095857a1a6db80a7",
+      "gapped_sha256": "98bb2e004f9495518050381c31fb360f1854e925f069ec6683dcab5f34733b5f"
+    },
+    {
+      "label": "IGLV5-3RO5*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-3RO5*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f778609407e14b0e0891c9fcdb99f478c44d9041cbee29fc57b750d9acb61e15",
+      "gapped_sha256": "03862b7573e45c40835e2ad27dc5bb357b4ece35203801d9f42d7494195f381a"
+    },
+    {
+      "label": "IGLV5-3RO5*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-3RO5*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "c7d9885a068c4a7ab5f506b05b8019d43cf2ad1aa2de16f39427f4437f23ab74",
+      "gapped_sha256": "2f63087359935b413d615dff6d1dd5b9644e266516a18e6c749dae3ded2b19ce"
+    },
+    {
+      "label": "IGLV5-3RO5*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-3RO5*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "a217af9c714fb0dd94533677861fa4c8477ff26c5f83f2c90a5f7800d03c5a1f",
+      "gapped_sha256": "f5d4e6745b0fa68221cd140f36514de84e9938ade3072ff4b4335d82d932776f"
+    },
+    {
+      "label": "IGLV5-3RO5*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-3RO5*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d575a1a4baaa0caab4165d3402378ed4ce745449bc87e77b054300eb4f983118",
+      "gapped_sha256": "5d3f8671d0e5bd3e3831b39cb8113d823dcf69d7fb3ebae0c4e3292c68ec412f"
+    },
+    {
+      "label": "IGLV5-3RO5*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-3RO5*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "1d1ef6a8032bb40ff00e19fc9c0dafa21f51c929eeb6fa2be47990e554a52aae",
+      "gapped_sha256": "1a3859893027581fea798d4e8e8643216b76b9f1cdd6d3dd177fb50fd0508e51"
+    },
+    {
+      "label": "IGLV5-3RO5*09",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-3RO5*09.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "742eb37d98479b955e1b84f471c99b369418b42a97449c28761db80ed28ab3d3",
+      "gapped_sha256": "075aec1ba336e70bd33c8c33a4451d8f63554b24c3b7216c91b3f8dd3bcece80"
+    },
+    {
+      "label": "IGLV5-3XUA*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-3XUA*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "905e813ceacdac55eab0feac44bd121d069494c58d2b68f9faec2386309dc139",
+      "gapped_sha256": "2af3b11e9466d19e3ad4fc91c48c00c2088a76c94a8e1ffc6653595e093a9bbb"
+    },
+    {
+      "label": "IGLV5-3XUA*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-3XUA*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "95978ca3ff9e47f2a8cd254e3bef0dbc54d8781f335a9e4954d6fc6e92e8cee1",
+      "gapped_sha256": "b0c2c6753a69071d93fe4bcc00b66f62644028045349df6a5995a9c80a8da011"
+    },
+    {
+      "label": "IGLV5-3XUA*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-3XUA*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "b02b9689383d644416935f5ddd86fc76030360ca0239ad83bd2e39c5b57135c3",
+      "gapped_sha256": "a18590133a1ba13c2fd3df1a93795e66dc00452c7f3ba528dd757e479d7c2165"
+    },
+    {
+      "label": "IGLV5-3XUA*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-3XUA*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8316cd8b439e635ad807a6d1e94c9fddb1c48c493d9cf69fd046e977167d636b",
+      "gapped_sha256": "bae9dced8e21b6bab53dea733c92e3638f13870328d6415aa2c6aac6f06c2eff"
+    },
+    {
+      "label": "IGLV5-5FUK*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-5FUK*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "375004048ccd16155028bde03709020366167f12f151279f735e1225c320f52b",
+      "gapped_sha256": "13d9eb49e45934895eafa0245e6cad38f0605544b1e5596daf9e2c23cfb97de7"
+    },
+    {
+      "label": "IGLV5-5FUK*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-5FUK*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5d752daf7e30ac47997e90db54842bb5edfbb6a80f19c2b8072b0f9f755c3348",
+      "gapped_sha256": "63a6702ab11a2a4c965133b1135833c6e630ec90fe23d4da8dcf79d6141de3f1"
+    },
+    {
+      "label": "IGLV5-5FUK*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-5FUK*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "17a4c37e865709bc19dd61a219f85647300bbfdd3d5c8a73fa288e780bac62f9",
+      "gapped_sha256": "c00aa17b5b69e0a5241983b0fd124b620aed47c175558dd7734f85366639df68"
+    },
+    {
+      "label": "IGLV5-5FUK*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-5FUK*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5408ad8bf932eb63a293c3c282a357593fccb64ff4a245b61379c97af294510a",
+      "gapped_sha256": "237306cb03c3629baecae164b0dbad85e4d758500be28fa58b1558e82ffb099f"
+    },
+    {
+      "label": "IGLV5-BNOK*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-BNOK*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "14b900364616fd60633bfd006e6463c4ecba3ab6243b22a35b0d07b69425efc9",
+      "gapped_sha256": "b101f3026a1bcc4a5a4fb11c2978f9a23cd226f3fe6fd042893486cded72bbf7"
+    },
+    {
+      "label": "IGLV5-BNOK*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-BNOK*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "82eb4729c0e52c5647e8c4bbc704444b5640f2dc893835538912543b30a6342e",
+      "gapped_sha256": "edb2766033a615b39774951d97d085d5c134a53a104407d6ef61dab22abb3c17"
+    },
+    {
+      "label": "IGLV5-BNOK*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-BNOK*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "faaf2249aaf689ee1e5cb3c712dc8cbfcdf2f64ab8e477a387428083513d17ec",
+      "gapped_sha256": "3163a05a91d90502f2e89b9af5f147b3a0c0472644a517e0d6ea5b12e6a9ebea"
+    },
+    {
+      "label": "IGLV5-BNOK*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-BNOK*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "c2a0cc79f2088ef6afa09dba8dd5b0f65bf1a95238b82f6d3b1603e02a59f9dd",
+      "gapped_sha256": "da7cb52bd1ca9881e1d45f838d7ed27ac6963316020028240a752870fa9cfd23"
+    },
+    {
+      "label": "IGLV5-BNOK*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-BNOK*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "75b8911a129b000d7f1093b4252489612189c2a892b3c0b43de69dc92e38994c",
+      "gapped_sha256": "4021d850722ad0b889a51846f07000976826bb6952262d97d32c040fa6efe360"
+    },
+    {
+      "label": "IGLV5-CWGC*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-CWGC*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "fa0f548ba8752a09647e8c57395f2afbdda1752b99868349e90172e57ec3ee10",
+      "gapped_sha256": "14e66d4f5e7ecb99a6869f7de70641f3289185502de9bebc7bea5bc132458bb2"
+    },
+    {
+      "label": "IGLV5-KKTJ*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-KKTJ*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e3edb172d292f7b46a0f3a0173d7a2e7c6fec500ef1a2dbba174a7873a621b7a",
+      "gapped_sha256": "e8e6f40fbe49508ef9729c24f6a1583bff9df55cc301806e1023ff8122a10832"
+    },
+    {
+      "label": "IGLV5-KKTJ*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-KKTJ*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "3d25757df81b4b329d211a1652de17e6c66315fe4c5459300a6a89148ef2e26d",
+      "gapped_sha256": "32d403bcd053dd316acb84071e1f4a435fb1201f70d58323f6457c00a7961921"
+    },
+    {
+      "label": "IGLV5-KKTJ*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-KKTJ*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d89012bda0720120d78bd22080c1eb7fecf71166d948b51ccfd75fbc02e99ab9",
+      "gapped_sha256": "b7351d688a2a0e93dce091a47613975360c6a3b4e63c802605ea3c7e403edcb1"
+    },
+    {
+      "label": "IGLV5-KKTJ*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-KKTJ*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e010f698662d22c367c51b315a83f0091531284f9365d2811c43579fb6fd2eab",
+      "gapped_sha256": "6103738e359fb14f1f1fbd573d558ae66e67d04fdd07e0f39b84565428196754"
+    },
+    {
+      "label": "IGLV5-KKTJ*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-KKTJ*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "478dc03d395528ab9a873e9ce83cb3059e35432b5d9be4db424211794decbc8f",
+      "gapped_sha256": "97e52f186d38a8004166f2e73c056a9feacec819cbb774421f7fde60e6a62e05"
+    },
+    {
+      "label": "IGLV5-NWM6*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-NWM6*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "6b21bdd11418984b800a89b877c45654bfda64419540c3ffb72777402015e3be",
+      "gapped_sha256": "67967fcbc5904f49a0c725b4c451f43cf5117e70deeca439b840302797b6e198"
+    },
+    {
+      "label": "IGLV5-NWM6*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-NWM6*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e9b05e9f57a170c1837be0d523007527848c29d5eb53f452dc31a0df09c794a5",
+      "gapped_sha256": "48733f127f10c9982b4cd730f19a4d08e2c7563f814af5b2703202c8357875fb"
+    },
+    {
+      "label": "IGLV5-NWM6*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-NWM6*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "471f2a2ce6b40dd86c462c040a8f5e101e533ab33abddfe3eaf2f60ffd02d6c1",
+      "gapped_sha256": "2c2f8e8d68e7e86f79ba817d7b985481c83fc6e104098a0d8926c8e7bf7d6916"
+    },
+    {
+      "label": "IGLV5-NWM6*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-NWM6*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "06d351619b80cc26160e8ca5d075a481d9185aafdfa562435e2b640d48fd9fa4",
+      "gapped_sha256": "ba39e2bb8b41b2e26347bf355270042de459d9878e331e1bbcd5dcd425850881"
+    },
+    {
+      "label": "IGLV5-NWM6*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-NWM6*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "62913f935faf75ba6769bc353df3eb24fd843c8d9fc5ba141f3ef3bbba1deed2",
+      "gapped_sha256": "e4380dfea6b77347e5c961d408379ced815610e5adca756869a0cc8edd66d0db"
+    },
+    {
+      "label": "IGLV5-TW2C*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-TW2C*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "a69bf335f5748f79ac4d28933095b02eab9bc306c25910c1dca5df516384b978",
+      "gapped_sha256": "64c28619056269a993c335d7055c05f50f6180aa8bfac1014906e7e62f1a1245"
+    },
+    {
+      "label": "IGLV5-Y6D5*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV5-Y6D5*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "6f3ae3535b329577dbf093801b39c4c12e4b47b990f9898fb4360ddf85fdc8e8",
+      "gapped_sha256": "4d9d18bdaf6641b95a8a6e459078321dcb0901f478984d243e4b1b759813722b"
+    },
+    {
+      "label": "IGLV6-43U5*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-43U5*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8dd7b8001aec9a5b7143fbb6863cf633922ade72ce5eb4239c3d4d8bddba69fa",
+      "gapped_sha256": "32bf3e47413354f89a17db332dc88157b654707f61106535839da66558a0c9e8"
+    },
+    {
+      "label": "IGLV6-43U5*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-43U5*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5c8e994968d20634eb1fdf7900ce03baae47a2913bc9a9884fa4e16e2fe30292",
+      "gapped_sha256": "374a58cd3c838ec5c9e56497df5157aec58853efd1df7c2c8211a478521595b1"
+    },
+    {
+      "label": "IGLV6-43U5*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-43U5*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8ce267d80c7808482806c768e398c4ae74a90a52a5833c1e6cadb722e387535f",
+      "gapped_sha256": "ace64e44281fa220e22cf539d3ef6990f4ba2c20304a1a7c65ae039f4bd4c801"
+    },
+    {
+      "label": "IGLV6-43U5*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-43U5*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "b99794ad2940a636eb224bfe94e8d8c81ab6939fb1736df3be518cddc5547423",
+      "gapped_sha256": "d9c0655e631622c6a1172c13cb17c0fb4f480a4de04588ddcdc57c545f3606f8"
+    },
+    {
+      "label": "IGLV6-43U5*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-43U5*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d28ea763387962abd2185c88c1cdebdaf890e8552c8c220a4df5a0e609e6140b",
+      "gapped_sha256": "a160292afd52164e9252e9f965717f00299e6cedd57d25a066a410615239a6e8"
+    },
+    {
+      "label": "IGLV6-43U5*09",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-43U5*09.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "e6f4a47e9001bd1f966ec81d0da9c4968467fd7411fcfc61f20d0cbef451149e",
+      "gapped_sha256": "a3face895c6c048356d3fa174d084f37b7cb553db558c85809bd91aaf42657d0"
+    },
+    {
+      "label": "IGLV6-43U5*10",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-43U5*10.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0fa3eb62ea6c8eabd3e6302952efd01ff2269384146f57491a70b1f80db4c677",
+      "gapped_sha256": "ccda876e3f643abf273309fb7973c092ce1aefbfd6eac8866b6b7b22775c6aa8"
+    },
+    {
+      "label": "IGLV6-43U5*11",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-43U5*11.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "36068c792368d3c6017ccb62c3d85cde3d213bed460b7ee9c4807bd2b0aacafa",
+      "gapped_sha256": "dc6bbfc093f224e20893e496b98db88ffa1c11dc98cdaa99d509e8399ead27c7"
+    },
+    {
+      "label": "IGLV6-43U5*12",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-43U5*12.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "de579bf6b668a3f7dc6a7d11c79b1a9f9b63ce076b7abec6dde6b2a7a1e97f52",
+      "gapped_sha256": "8929d22d9c1ebd10624a36fc3fe34244ef6ae77390fdbbdda1a95f51abf826b5"
+    },
+    {
+      "label": "IGLV6-43U5*13",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-43U5*13.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "abccff7b992eacbb2b9c4c73f67ba6e68fa795304b4ae0e66ba638567f2f1f1b",
+      "gapped_sha256": "aa01947a4127e7d39ac919b211a8902b5ae0a04cb6d1ab5486f806fc914aa40d"
+    },
+    {
+      "label": "IGLV6-43U5*14",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-43U5*14.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "1ba396942071f63310224933164544779f452528968592af808f4e40e0a144bb",
+      "gapped_sha256": "6e40101ebb0be73055e90b456547612478851958e837d775a8d5f30562ac320a"
+    },
+    {
+      "label": "IGLV6-T6U4*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-T6U4*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f2746d1d6d175ff6de0b618117da46c547488db7d43e1d6884481902fc89dcee",
+      "gapped_sha256": "f3221df0ab47a30058bf81c68f15e8919dcbaf88c97a604be57038befca95849"
+    },
+    {
+      "label": "IGLV6-T6U4*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-T6U4*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "c36c7b70e8417cae1d7000f6d588a6d2c3e8648885e0ca6c3c6053855da214e9",
+      "gapped_sha256": "c3e591bae8fd0d64ab53c6b69a2bbc6328c639f159c9a4c42c2e2e90ffb8cbc6"
+    },
+    {
+      "label": "IGLV6-T6U4*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-T6U4*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "9c22195263212b82f2d6a6934e2508926fec7f94f8a494f8184dd63c891ea0e7",
+      "gapped_sha256": "21ee6b3f7d04d346b49bf8029c14400d0a8fde7310405d67d02908dbf79bd049"
+    },
+    {
+      "label": "IGLV6-T6U4*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-T6U4*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "a10963be5afc4b66523fdd67af2b259b7840292e9a0b75926857a7b1d4b609a5",
+      "gapped_sha256": "2b52b136b7d4b04d351a81f3a329fee54bd916cf779d806962b3c324c2bc6209"
+    },
+    {
+      "label": "IGLV6-T6U4*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-T6U4*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "3461314d19acf48b6fc5609caaf0369c3933545ce06a3bee0d628bbda54cdcb3",
+      "gapped_sha256": "8275a094b048ace20973092b6177acc8841f52b5343b4091de32ccd0170ba7cd"
+    },
+    {
+      "label": "IGLV6-T6U4*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-T6U4*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "c5dfc628bc58f1f5e3cf90b39bce03d7cf4d61105cdd3629776069210aae878b",
+      "gapped_sha256": "329dd58b4e6560a7db090003852a1faeb6942ac844a08310ad85e13af29a7c64"
+    },
+    {
+      "label": "IGLV6-T6U4*09",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-T6U4*09.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "032e96659bd5f17de7de772efeba43e8109da8187064e017c8bae8df61ab0336",
+      "gapped_sha256": "34fd91c94001960486dc19bf0bbb1f72f77947eab80ef05ceb5f75c84dde38c8"
+    },
+    {
+      "label": "IGLV6-T6U4*10",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-T6U4*10.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "ad0d1cddfacf39f3bccab66faff2d1b93523fea17df3f8676ac8c497a800620c",
+      "gapped_sha256": "1936e9e17b5d61f8e8755eeddce3529fb3f010bd814afa3d84b77199b03b484b"
+    },
+    {
+      "label": "IGLV6-U6JC*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV6-U6JC*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "3d091a31a4297c5e1ea0babe064705a77e62194c5de1f71e58fd39e8b32d0cb4",
+      "gapped_sha256": "459a35dcf3ff5f2351d84a4bd6bed1d7385e82470d86b3e26a2f3b805be2ad97"
+    },
+    {
+      "label": "IGLV7-63DH*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-63DH*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "cef515a306b496bf226f397e599662a43168927232f27229caa740c552ac9425",
+      "gapped_sha256": "42d6bde8b7d4b89760a56fa7fe9a766c0f35c59075aca6a3a73692e7579853c8"
+    },
+    {
+      "label": "IGLV7-63DH*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-63DH*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "5d375e018bd490d63d3ef4b9d75fbd798d8ae2470fa119c49899c0be02978063",
+      "gapped_sha256": "a3dde8ae84c59ca3e070987a516d732b8fa9201db8b030735cc04c1d0861648f"
+    },
+    {
+      "label": "IGLV7-BWVJ*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-BWVJ*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "aec4689d37b8dd33eeae6f2f40ffdf432e3f2dcc0da03eb974d83f0e5c83f619",
+      "gapped_sha256": "aaf6ce2da9b9ea7bbb6fc3c136a8782bba8c3dba5346fa1e7f833b86ead25135"
+    },
+    {
+      "label": "IGLV7-BWVJ*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-BWVJ*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "cfaa0942472aa1e27aa5d7a69bf355423961c924dc19ed0f5d957a4c15f8239a",
+      "gapped_sha256": "25209cf4e99a00b8543a9eaffa1430f26f84d7621b2845e6b3578a0f026472cf"
+    },
+    {
+      "label": "IGLV7-BWVJ*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-BWVJ*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "934ff19da566081fd0646fde0a80a77fcd444fb5eb25023491790c6f86a6d1c1",
+      "gapped_sha256": "4e259994ca0d533ff4e334ca5876224ac8e0bf64603c21e05ddee2152e1f59d3"
+    },
+    {
+      "label": "IGLV7-FF4F*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-FF4F*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "1be5d567c87f459955bc0a5f7b2cb9b784cb6e6bc96407f00dd1f20dd7b12dba",
+      "gapped_sha256": "2b576c87cb76576ffda841eced79436ef5cda79872f4e462709de5ef9870750a"
+    },
+    {
+      "label": "IGLV7-FF4F*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-FF4F*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0fd1c26b9f37483a16dee33824621086a892417a41713a41d90b4e6460ec8d34",
+      "gapped_sha256": "b6a8c594bc230022e80a10183527b05c4da98aa9e6adbfea96ee665fbc440511"
+    },
+    {
+      "label": "IGLV7-M5JX*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-M5JX*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0df7b53e3316213bad4b0c8657bc6a7a43d3004aecb8c4b6de957ad422d7d078",
+      "gapped_sha256": "effc75629a75463bcf64ac963d446d748ff432cc366c9d053ccdb64111df35bc"
+    },
+    {
+      "label": "IGLV7-NDLJ*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-NDLJ*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "677025b2d63aae8829f2c7c9f4f6c8d55dd12dc5e1bcfe153a4fa0d1a3dcc478",
+      "gapped_sha256": "667361b1956b72ee090258f29e7fafbfd8d53fd14416aba9ddd4c2c96574ebae"
+    },
+    {
+      "label": "IGLV7-NDLJ*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-NDLJ*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "8faa04488f22106a4a787ed2cbe296d854376096d73899ec08079b2b47a4d19d",
+      "gapped_sha256": "fc67650e78134b924f72e03f9000db415a0d89cd3934b7d1b6b4817d750962d9"
+    },
+    {
+      "label": "IGLV7-NDLJ*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-NDLJ*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "abc320c7ffc44b9e5e8f8273bac74a6fe1101be7cd43c8612a55d133ad723460",
+      "gapped_sha256": "995eaeb684fb0acf432e394763f30a1b12a4d354d1b2f4023b88160b14323899"
+    },
+    {
+      "label": "IGLV7-SWRX*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-SWRX*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "059572099e873cead379a74e0c94f585980723700f64b074cf0d6df5d19c9555",
+      "gapped_sha256": "1db56217f569067c0df38ac96e142fe0073709d06f570cd43765d757f47e9c86"
+    },
+    {
+      "label": "IGLV7-SWRX*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-SWRX*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "892b9b8a046f388725369d7feb2a7bf312d31daefc36959e3d6f6d22dea2ac39",
+      "gapped_sha256": "a5c62c8e3ba92a6a664b280a41b9d09e758c878b62a7d19323db37ecd5c9c601"
+    },
+    {
+      "label": "IGLV7-SWRX*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-SWRX*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "95ef671cb56ed5dac1d6944d015a9a2d529e6f2306f0d0f2c0a1195f555c4581",
+      "gapped_sha256": "702c08b3f335f58f942ca0e1ad5f8fc2843edc8ecbcf851dfc1585407d302837"
+    },
+    {
+      "label": "IGLV7-SWRX*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-SWRX*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "7ef267f14cf432c1ea48f61b13456d0c97f101cb3a3f05881fb714e7b2188769",
+      "gapped_sha256": "a549bf5fdf2065486ff00dce34f7abb19d91cd07c599694c497fbfcfd7b97593"
+    },
+    {
+      "label": "IGLV7-V4Q3*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-V4Q3*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f2c3a85af7b59058f846c2bddb4447a808000fc77e9707d07d81d8df8b2d801b",
+      "gapped_sha256": "2917b8dbae82bf23d91d68324c48120cbf7e5c1e353a483a8088dc408f7561f2"
+    },
+    {
+      "label": "IGLV7-V4Q3*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-V4Q3*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "cd63fe1bc87742d8698fa142da1dcfc812e2f8e41d2e8ca227f4cc2edcdcf0a9",
+      "gapped_sha256": "4cfadf13a5eef850198012cc8480f504e0db3b4ead6d6d3e95b51c1bde0b0430"
+    },
+    {
+      "label": "IGLV7-V4Q3*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-V4Q3*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "768726c3199326c8e0dcfefc01de79a12244222db33c310014e1a0074296de69",
+      "gapped_sha256": "367a6f3ca518a4978e0fb478126db4d912cb2eb33e213c9ae0bd16fe66761964"
+    },
+    {
+      "label": "IGLV7-V4Q3*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-V4Q3*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "2e925aa124f938914162a9cb3cc8f012cfe0ace44ca41e9081f17147954eac43",
+      "gapped_sha256": "809da7c90107acdeff622231bf1edb75642e57c89b7a6231d2cffcc79f33f283"
+    },
+    {
+      "label": "IGLV7-YFQ2*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-YFQ2*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "327f101288677967872536cb980e3463f94722951666900568e6d4b02156dd99",
+      "gapped_sha256": "2d9c3678e9dd07a4fd746f381abd0f57c0dd6cb36e2204bc8c0a98185ae7e974"
+    },
+    {
+      "label": "IGLV7-YFQ2*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-YFQ2*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "0ea32aa40b9fe19738f03a95277a79bf8ee48880c9f056157b8ea8b78a82f91f",
+      "gapped_sha256": "80d45a7cae40ce35d6b629ae6860b12eb82462f239427aa15ab92edd8d673f92"
+    },
+    {
+      "label": "IGLV7-YFQ2*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-YFQ2*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "2a87c9931a4cb7090b9e9ef651a24f638acf3a640f9783aed3593d05087f3879",
+      "gapped_sha256": "ed3c9ac1daaa7149083e3d3230856e1501f6c6abbdf70f16f0003f6cf8b39223"
+    },
+    {
+      "label": "IGLV7-YPNG*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-YPNG*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d6e9f9209bb8057059fbaa8aaaafc2aaaf9344699ada3ec756ef80f4b6fc3a19",
+      "gapped_sha256": "58064ad3af77b2b94a0b2cb655662cd519b66bbcc53886859de58eba0429df07"
+    },
+    {
+      "label": "IGLV7-YPNG*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-YPNG*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "1a3175d79be4e07daa0f1ed375e2be56613596f47b1c6528593941133810af3e",
+      "gapped_sha256": "7641f56bd6e726ef78041431f834d7a076ddcfc6e0657724ce2a58a99bdf6320"
+    },
+    {
+      "label": "IGLV7-YPNG*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-YPNG*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "9e8acc081c9236fa2ffed1ed41d31bc770e8fbbc602474a6af979904e6b470cf",
+      "gapped_sha256": "b4d944546bba80ba0ad1b1bdb4e8bbcbcc534acd9b23f85a960efa480d8f8df6"
+    },
+    {
+      "label": "IGLV7-YPNG*05",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-YPNG*05.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "c0528d269dc0071f152dc8b924dd57b0ce38029af8df776966ccec4a1abb7ecc",
+      "gapped_sha256": "02856d12fe7728fb8a0e618a482cc9bfa33942d46b1d0f9e1cf254893f6e34db"
+    },
+    {
+      "label": "IGLV7-YPNG*06",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-YPNG*06.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "772da30e15fd1e7194a39a3806d954ce415a3de58012809c0c23dc75e3ab79b0",
+      "gapped_sha256": "bbef7e46f7de1ab071cb7bfde07dfe997e5002b1a10aa00d65df4f0ae9373f3d"
+    },
+    {
+      "label": "IGLV7-YPNG*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-YPNG*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "d7f0db2c7d1bccd001ea0726b1055563bd646691fc3df5687aef16ae47128fea",
+      "gapped_sha256": "f625f03af64c74fd07b3ebe9b46e65acf9cd42c1dbfc116da9784b58cbd1371c"
+    },
+    {
+      "label": "IGLV7-YPNG*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-YPNG*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "51e2ec69e3c10a60a50188ff887dfe70b8f78a40bbe5fa5a85ee989ea8513e9e",
+      "gapped_sha256": "7c9d75279a5da7d24f68fca30e9591aee0ca27e96897367be1a7146151e59a15"
+    },
+    {
+      "label": "IGLV7-ZQKQ*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV7-ZQKQ*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "2735beecd561b04f75992649127637211841e93f43ed4602f05daba9ad2bfe6c",
+      "gapped_sha256": "733847f05e27e0fde09138633da5ac1e7032cb559dd1fbcf43c70b1a7e10b25a"
+    },
+    {
+      "label": "IGLV8-JHDX*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV8-JHDX*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "72cbe29ab11049473d6f9bb36747900047d1d1e4ec968ade0f953aea5cb1fd0b",
+      "gapped_sha256": "c5466b79ad196929123f32aa6338e3d37e22ae2c66b652cfee679840d6685854"
+    },
+    {
+      "label": "IGLV8-JHDX*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV8-JHDX*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "95b4061f6718a286b1b5864265c5fe3aafecdf1f8f11d62c0aab93c90e7137e9",
+      "gapped_sha256": "8d81484bee1b009e38df4f314c471095fa030d997f87de1760cce936d4808276"
+    },
+    {
+      "label": "IGLV8-QYQW*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV8-QYQW*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "24da9ecc87de3fa460898180c4d46d51e70b79a08491fdf233a2bdff1fa667c0",
+      "gapped_sha256": "066cc499dbdf5f5641d00a612275643a05cecc37c6f3ee61d7db2aeb3db84ddc"
+    },
+    {
+      "label": "IGLV8-QYQW*03",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV8-QYQW*03.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "c33d055444912f8fff218dd9610872e255a8e466f34b96c529ccc4f6a570cd7b",
+      "gapped_sha256": "8d0c2a1fba086376c3341bebda66d88ed37ae0bebb637dd3a83ea1c60fd35ecb"
+    },
+    {
+      "label": "IGLV8-QYQW*07",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV8-QYQW*07.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "f930629e83d648f42b2bc2a8ef702a01588a9bf19b994a5bd603195b0ad11cdb",
+      "gapped_sha256": "ac8ac6cbefb3d9448f5061d8b90b5c144e02e9ab4fe2feab103fafafe49472c0"
+    },
+    {
+      "label": "IGLV8-QYQW*08",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV8-QYQW*08.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "462e4e059a735ac691503c091d705bf63cd2b890e9a4fb2f8595ebce8e0ff977",
+      "gapped_sha256": "c524f1d38c73c698d7be66a093133f8a383cc389288072b1477e3dce9a940073"
+    },
+    {
+      "label": "IGLV8-QYQW*09",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV8-QYQW*09.2",
+      "allele_release_version": 2,
+      "web_functionality": "F",
+      "api_functional": true,
+      "sequence_sha256": "dc6f0d746564ee7aacf8cdfdca8bebdf60f6349a494f7ce42e281ac0fb40937e",
+      "gapped_sha256": "0df3e1161238c3554037ae14f2a0c7423f12d2fa836e51005ceb636686d930bf"
+    },
+    {
+      "label": "IGLV9-DGNA*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV9-DGNA*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "9128d252f1955892d054406ff0789f24843c586c4538fa780b246cd185e66e57",
+      "gapped_sha256": "79683af75585627d8b745b31bcc57fab2bea5984f682d9ed88159cdc814f8afb"
+    },
+    {
+      "label": "IGLV9-DGNA*02",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV9-DGNA*02.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "f933703e8184dcd18e0fcb008b5aa7dc8eabbfda20e5023507c4326e4bfdbb5f",
+      "gapped_sha256": "f87a3896d07d5a41482d717e38de74e29bd0d20f4d6ec55c6774a7bf7e1132b5"
+    },
+    {
+      "label": "IGLV9-DGNA*04",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV9-DGNA*04.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "024a7813f5309ca2b1eb13de7a21ed0b1293bb5dcfc6ca562670bbc9c7b8b9f0",
+      "gapped_sha256": "020136926c38aea892f7019ecc09ec58619afed31fa5c28413ce53e371f3a1f4"
+    },
+    {
+      "label": "IGLV9-NPLJ*01",
+      "allele_ref": "OGRDB:Macaca mulatta:IGLV9-NPLJ*01.2",
+      "allele_release_version": 2,
+      "web_functionality": "P",
+      "api_functional": false,
+      "sequence_sha256": "786f0c002d171e5dcaf289c2c84537bc1536d31aae1b3a819312ebc692e17677",
+      "gapped_sha256": "166573664f0cc73b1a07d6f65ea441882afa313f3743b24732f769ad9ca1bad7"
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 use super::*;
 use crate::{imgt_loops, references, v_mapping};
 use std::collections::BTreeMap;
-pub const CANDIDATE_ENGINE: &str = "antibody-vj-candidates-6";
+pub const CANDIDATE_ENGINE: &str = "antibody-vj-candidates-7";
 pub const MAX_CANDIDATES: usize = 64;
 pub const MAX_SCAN_WINDOWS: usize = 2_000_000;
 data! {
@@ -88,7 +88,7 @@ data! {
         pub options: Options,
         pub limits: Limits,
         pub v_evidence: v_mapping::Report,
-        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 64>")]
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 256>")]
         pub reference_diagnostics: Vec<String>,
         pub windows_examined: usize,
         /// Exact pair count within retained, invariant-terminal-anchor V endpoints only.
@@ -131,6 +131,10 @@ fn locus_bucket(locus: &v_mapping::Locus) -> usize {
         v_mapping::Locus::Heavy => 0,
         v_mapping::Locus::Kappa => 1,
         v_mapping::Locus::Lambda => 2,
+        v_mapping::Locus::TcrAlpha => 3,
+        v_mapping::Locus::TcrBeta => 4,
+        v_mapping::Locus::TcrGamma => 5,
+        v_mapping::Locus::TcrDelta => 6,
     }
 }
 fn assign_loop(
@@ -215,12 +219,12 @@ pub fn find_candidates(
         &limits.v_mapping,
         cancel,
     )?;
-    let corpus = references::load(&options.references.species)?;
-    if corpus.revision()? != v_evidence.corpus_revision {
+    let corpus = references::load(&options.references.corpus)?;
+    if options.references.corpus.content_hash != v_evidence.corpus_revision {
         return Err(Error::Binding);
     }
     let context_revision = hash(
-        b"antibody-vj-candidate-context-6\0",
+        b"antibody-vj-candidate-context-7\0",
         &(
             CANDIDATE_ENGINE,
             v_mapping::MAPPING_ENGINE,
@@ -237,13 +241,17 @@ pub fn find_candidates(
         ),
         65536,
     )?;
-    let mut templates: [BTreeMap<String, Vec<String>>; 3] =
+    let mut templates: [BTreeMap<String, Vec<String>>; 7] =
         std::array::from_fn(|_| BTreeMap::new());
     for entry in corpus.j_entries() {
         let bucket = match corpus.sources()[entry.source].locus.as_str() {
             "IGH" => 0,
             "IGK" => 1,
             "IGL" => 2,
+            "TRA" => 3,
+            "TRB" => 4,
+            "TRG" => 5,
+            "TRD" => 6,
             _ => return Err(Error::Invalid("unsupported actual J source locus")),
         };
         templates[bucket]
@@ -393,7 +401,7 @@ pub fn find_candidates(
                         })
                         .collect();
                     let id = hash(
-                        b"antibody-vj-candidate-id-6\0",
+                        b"antibody-vj-candidate-id-7\0",
                         &(
                             &context_revision,
                             &mapping.locus,
@@ -436,7 +444,7 @@ pub fn find_candidates(
         context_revision,
         options: options.clone(),
         limits: limits.clone(),
-        reference_diagnostics: corpus.diagnostics()?,
+        reference_diagnostics: references::diagnostics(&options.references.corpus)?.to_vec(),
         v_evidence,
         windows_examined,
         qualified_pairs_in_retained_v,
@@ -456,16 +464,16 @@ impl Report {
         limits: &Limits,
     ) -> Result<()> {
         if self.engine != CANDIDATE_ENGINE
-            || self.reference_diagnostics.len() > 64
+            || self.reference_diagnostics.len() > 256
             || self
                 .reference_diagnostics
                 .iter()
-                .any(|note| note.len() > 1024)
+                .any(|note| note.len() > 2048)
             || self.candidates.len() > MAX_CANDIDATES
             || self.candidates.iter().any(|c| {
                 !bounded_loop(&c.cdr1)
                     || !bounded_loop(&c.cdr2)
-                    || c.fr4.len() > 11
+                    || c.fr4.len() > 12
                     || c.cdr3.residues.len() > MAX_CDR3_RESIDUES
                     || c.j_matches.len() > 23
             })

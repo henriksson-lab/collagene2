@@ -1,0 +1,30 @@
+[
+  {
+    "file": "rhesus-iglvj-v2.json",
+    "url": "https://ogrdb.airr-community.org/api_v2/germline/set/9544.IGL_VJ/2",
+    "bytes": 1723482,
+    "sha256": "99ddd02166818417790c3ab6d7162dc64af0b0643ac89df0f1f00e06e15e97e5",
+    "captured_utc": "2026-11-29T11:52:52.846881+00:00"
+  },
+  {
+    "file": "rhesus-iglvj-v2-gapped.fasta",
+    "url": "https://ogrdb.airr-community.org/api_v2/germline/set/9544.IGL_VJ/2/gapped",
+    "bytes": 153386,
+    "sha256": "eda5754afd0a89ac781798354fccf97ed1f2895bd9728a3e8c1f363b1c605724",
+    "captured_utc": "2026-11-29T11:52:53.971122+00:00"
+  },
+  {
+    "file": "ogrdb-license.html",
+    "url": "https://ogrdb.airr-community.org/render_page/licensing_statement.html",
+    "bytes": 27040,
+    "sha256": "cad769771946f9dad2feb9632278ea4fa98b72c217b762c123c052032d8e9d49",
+    "captured_utc": "2026-11-29T11:52:56.400337+00:00"
+  },
+  {
+    "file": "rhesus-set96.html",
+    "url": "https://ogrdb.airr-community.org/germline_set/96",
+    "bytes": 698983,
+    "sha256": "388e291b26d4945231aa7d91a493974f581fc81436b9070225e09998da4de04b",
+    "captured_utc": "2026-11-29T11:55:15.248019+00:00"
+  }
+]

@@ -1,12 +1,14 @@
 {
-  "emitter_sha256": "0ac43e46506f1090b750de6c3934fb9a124c04875c7b00db020437db3fe975f5",
-  "runtime_sha256": "600cd73bdf696456b9474bb653398aa3705e149c2c87c3b7c7fa5d695ef3f04e",
+  "emitter_sha256": "e1afea3b95098bf2a11a5100f1e482a96eab1772d618a3c0db8801a5ff930c1a",
+  "runtime_sha256": "ae984481d25ec999cfbc12c75436cea1ff285e5b8a876e55a0ea3e4566059a37",
   "source_sha256": "a557dc47e4946b015fcb5414c29c275783c464848fd13b8f4a0386c4d6e686e8",
   "gapped_sha256": "27403baa82141e88a065ddedbc9fc6b4bc4594fc9ecf64d8c4056e98faf4d160",
   "emitter": "Maintainer-only Python stdlib; Rust Prepared projection and independent translation oracle crosscheck separately",
-  "bytes": 123204,
+  "bytes": 403303,
   "v_records": 95,
   "j_records": 4,
   "model_admission": "92 canonical C23/W41/C104 V references; three atypical functional alleles retained in source corpus and excluded from this mouse model",
-  "j_rule_origin": "Authored conditional IMGT 118..128 complete-codon FR4 labels; provider does not supply J numbering labels"
+  "j_rule_origin": "Authored conditional IMGT 118..128 complete-codon FR4 labels; provider does not supply J numbering labels",
+  "current_corpus_format": 5,
+  "representation_change": "Explicit ordered Position labels and exact corpus identity; source and scientific facts unchanged."
 }

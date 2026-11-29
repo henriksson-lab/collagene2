@@ -53,7 +53,7 @@ fn region_definition_has_literal_boundaries_and_preserves_exact_insertion_labels
         (56..=65, Region::Cdr2),
         (66..=104, Region::Fr3),
         (105..=117, Region::Cdr3),
-        (118..=128, Region::Fr4),
+        (118..=129, Region::Fr4),
     ] {
         for n in range {
             assert_eq!(imgt_region(&label(&n.to_string())).unwrap(), region);
@@ -64,7 +64,7 @@ fn region_definition_has_literal_boundaries_and_preserves_exact_insertion_labels
         assert_eq!(imgt_region(&p).unwrap(), Region::Cdr3);
         assert_eq!(p.to_string(), s);
     }
-    for s in ["129", "104.1", "111A", "112AA", "118.1"] {
+    for s in ["130", "104.1", "111A", "112AA", "118.1"] {
         assert!(imgt_region(&label(s)).is_err());
     }
     assert!(serde_json::from_str::<NumberingScheme>("\"Kabat\"").is_err());

@@ -1,7 +1,7 @@
 use collagene_antibody_numbering::{
     Insertion,
     imgt_loops::{self, Kind},
-    references::{Species, load},
+    references::load,
 };
 #[test]
 fn published_literal_short_and_full_loop_placements_are_not_cdr3_gap_reuse() {
@@ -49,7 +49,13 @@ fn published_literal_short_and_full_loop_placements_are_not_cdr3_gap_reuse() {
 }
 #[test]
 fn every_provider_v_reference_agrees_with_the_independent_loop_allocator() {
-    let corpus = load(&Species::Human).unwrap();
+    let corpus = load(
+        &collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::HUMAN_IG_ID,
+        )
+        .unwrap(),
+    )
+    .unwrap();
     for reference in corpus.v_entries() {
         for (kind, low, high) in [(Kind::Cdr1, 27, 38), (Kind::Cdr2, 56, 65)] {
             let observed = reference
@@ -57,7 +63,8 @@ fn every_provider_v_reference_agrees_with_the_independent_loop_allocator() {
                 .iter()
                 .zip(reference.aligned_protein.bytes())
                 .filter_map(|(label, aa)| {
-                    let n = label.parse::<u16>().unwrap();
+                    assert_eq!(label.insertion, Insertion::None);
+                    let n = label.number;
                     (aa != b'-' && (low..=high).contains(&n)).then_some(n)
                 })
                 .collect::<Vec<_>>();

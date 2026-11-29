@@ -303,7 +303,9 @@ fn every_retained_translation_agrees_with_independently_decoded_primary_code_one
 fn compact_runtime_is_exact_prepared_projection_not_a_dropdown_raw_parser() {
     let prepared = Prepared::new(JSON, GAPPED).unwrap();
     let expected = prepared.runtime_corpus().unwrap();
-    let compact = crate::references::load(&crate::references::Species::MouseC57Bl6).unwrap();
+    let compact =
+        crate::references::load(&crate::references::pin(crate::references::MOUSE_IGH_ID).unwrap())
+            .unwrap();
     assert_eq!(
         serde_json::to_value(&expected).unwrap(),
         serde_json::to_value(compact).unwrap()

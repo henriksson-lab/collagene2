@@ -128,6 +128,7 @@ pub fn document(
         serde_json::to_string(event).map_err(|_| Error::TooLarge)?,
         &source.name,
         None,
+        false,
     )
 }
 
@@ -136,6 +137,15 @@ pub fn alignment(
     source: &AlignmentDocument,
     report: &antibody_alignment::Report,
     request: Request,
+) -> Result<Exported, Error> {
+    alignment_render(source, report, request, false)
+}
+
+fn alignment_render(
+    source: &AlignmentDocument,
+    report: &antibody_alignment::Report,
+    request: Request,
+    fragment: bool,
 ) -> Result<Exported, Error> {
     bounded_json::preflight(report, MAX_BYTES)?;
     report.validate_source(
@@ -169,8 +179,80 @@ pub fn alignment(
         serde_json::to_string(&report.source).map_err(|_| Error::TooLarge)?,
         &row.identifier,
         Some(&report.residue_columns),
+        fragment,
     )
 }
+
+/// Atomic read-only export of distinct, locally analyzed rows in caller order.
+/// Every row retains its own selected candidate and scientific options. No failed
+/// row is silently skipped and no alignment/numbering computation is repeated.
+pub fn alignment_rows(
+    source: &AlignmentDocument,
+    rows: &[(&antibody_alignment::Report, usize)],
+    scope: Scope,
+    format: Format,
+) -> Result<Exported, Error> {
+    if rows.is_empty() || rows.len() > 32 {
+        return Err(bad("Choose between one and 32 retained row analyses"));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let mut bytes = TableBytes(Vec::new());
+    use std::io::Write as _;
+    if format == Format::Html {
+        bytes
+            .write_all(HTML_OPEN.as_bytes())
+            .map_err(|_| Error::TooLarge)?;
+    }
+    for (index, (report, candidate)) in rows.iter().enumerate() {
+        if !seen.insert(&report.source.row_id) {
+            return Err(bad("A row may occur only once in an antibody track export"));
+        }
+        let output = alignment_render(
+            source,
+            report,
+            Request {
+                candidate_index: *candidate,
+                scope,
+                format,
+            },
+            true,
+        )?;
+        let content = if format == Format::ResiduesTsv && index != 0 {
+            // The header is fixed literal text, so its first newline is a record
+            // boundary even when subsequent escaped metadata spans physical lines.
+            let start = output
+                .bytes
+                .iter()
+                .position(|b| *b == b'\n')
+                .ok_or_else(|| bad("Missing residue table header"))?
+                + 1;
+            &output.bytes[start..]
+        } else {
+            &output.bytes[..]
+        };
+        bytes.write_all(content).map_err(|_| Error::TooLarge)?;
+    }
+    let (filename, mime) = match format {
+        Format::ResiduesTsv => (
+            "alignment-antibody-residues.tsv",
+            "text/tab-separated-values",
+        ),
+        Format::RegionFasta => ("alignment-antibody-regions.fasta", "text/plain"),
+        Format::Html => {
+            bytes
+                .write_all(b"</body></html>")
+                .map_err(|_| Error::TooLarge)?;
+            ("alignment-antibody-tracks.html", "text/html")
+        }
+    };
+    Ok(Exported {
+        bytes: bytes.0,
+        filename,
+        mime,
+    })
+}
+
+const HTML_OPEN: &str = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Conditional antibody tracks</title><style>body{font:14px system-ui;margin:2rem}table{border-collapse:collapse}th,td{border:1px solid #bbb;padding:.3rem;text-align:left}dd{overflow-wrap:anywhere}.cdr1{background:#d2e7f1}.cdr2{background:#f0e4c3}.cdr3{background:#e4d9ee}</style><body><h1>Conditional antibody tracks</h1>";
 
 fn render(
     report: &t::Report,
@@ -178,6 +260,7 @@ fn render(
     binding: String,
     label: &str,
     columns: Option<&[usize]>,
+    fragment: bool,
 ) -> Result<Exported, Error> {
     let track = report
         .tracks
@@ -200,6 +283,7 @@ fn render(
         .zip(rows.last())
         .map(|(first, last)| format!("{}–{}", first.source_index + 1, last.source_index + 1))
         .unwrap_or_else(|| "empty".into());
+    let record_identity = blake3::hash(binding.as_bytes()).to_hex().to_string();
     let metadata = [
         ("Source label", label.into()),
         ("Source binding", binding),
@@ -265,7 +349,8 @@ fn render(
             let details =
                 serde_json::to_string(&(metadata, STATEMENT)).map_err(|_| Error::TooLarge)?;
             let mut text = format!(
-                ">conditional-antibody-candidate-{} {details}\n",
+                ">conditional-antibody-{}-candidate-{} {details}\n",
+                record_identity,
                 request.candidate_index + 1
             );
             for chunk in rows.chunks(80) {
@@ -302,9 +387,11 @@ fn render(
             (bytes, "antibody-residues.tsv", "text/tab-separated-values")
         }
         Format::Html => {
-            let mut text = HtmlText(String::from(
-                "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Conditional antibody tracks</title><style>body{font:14px system-ui;margin:2rem}table{border-collapse:collapse}th,td{border:1px solid #bbb;padding:.3rem;text-align:left}dd{overflow-wrap:anywhere}.cdr1{background:#d2e7f1}.cdr2{background:#f0e4c3}.cdr3{background:#e4d9ee}</style><body><h1>Conditional antibody tracks</h1>",
-            ));
+            let mut text = HtmlText(if fragment {
+                String::from("<section>")
+            } else {
+                HTML_OPEN.into()
+            });
             write!(&mut text, "<p>{STATEMENT}</p><dl>").map_err(|_| Error::TooLarge)?;
             for (key, value) in &metadata {
                 write!(&mut text, "<dt>{}</dt><dd>{}</dd>", html(key), html(value))
@@ -330,8 +417,12 @@ fn render(
                 }
                 text.write_str("</tr>").map_err(|_| Error::TooLarge)?;
             }
-            text.write_str("</tbody></table></body></html>")
-                .map_err(|_| Error::TooLarge)?;
+            text.write_str(if fragment {
+                "</tbody></table></section>"
+            } else {
+                "</tbody></table></body></html>"
+            })
+            .map_err(|_| Error::TooLarge)?;
             (text.0.into_bytes(), "antibody-tracks.html", "text/html")
         }
     };

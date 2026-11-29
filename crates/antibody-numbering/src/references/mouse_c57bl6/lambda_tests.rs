@@ -73,14 +73,9 @@ fn all_mouse_lambda_alleles_match_independent_literal_columns_boundaries_and_j_t
             assert_eq!(entry.fr4_protein, observation.complete_translation);
             assert_eq!(entry.trailing_nucleotides, observation.terminal_partial);
             assert_eq!(entry.fr4_positions.len(), entry.fr4_protein.len());
-            assert!(
-                entry
-                    .fr4_positions
-                    .iter()
-                    .all(|label| label.parse::<usize>().unwrap() <= 128)
-            );
+            assert!(entry.fr4_positions.iter().all(|label| label.number <= 128));
             assert_eq!(
-                entry.fr4_positions.last().unwrap(),
+                entry.fr4_positions.last().unwrap().to_string(),
                 if entry.label == "IGLJ-PG3G" {
                     "128"
                 } else {
@@ -110,7 +105,9 @@ fn all_mouse_lambda_alleles_match_independent_literal_columns_boundaries_and_j_t
         omission.reason,
         "provider-functional-without-canonical-J-FGxG-anchor"
     );
-    let installed = crate::references::load(&Species::MouseC57Bl6J).unwrap();
+    let installed =
+        crate::references::load(&crate::references::pin(crate::references::MOUSE_IGL_ID).unwrap())
+            .unwrap();
     assert_eq!(
         serde_json::to_value(&corpus).unwrap(),
         serde_json::to_value(installed).unwrap()

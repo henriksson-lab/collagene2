@@ -13,17 +13,20 @@ scientific operations use Rust libraries, without external scientific programs.
 
 | Item | Current version |
 | --- | --- |
-| Worker protocol | 153 |
+| Worker protocol | 155 |
 | Candidate / workspace plan | 43 / 41 |
 | Active assembly draft / combinatorial design | 32 / 9 |
 | Scientific engine | science-47 |
 | Physical recombination model / engine | lambda-int-completed-exchange-1 / physical-recombination-1 |
 | Native MCP tools | 247 |
 
-Current source passes native and WASM compilation, **90 focused cases** and the
-actual **247-tool memory-only MCP stdio check**. This includes the corrected array
-event binding and Golden Gate protocol fixture. Exact commands, binary identities,
-case inventory and scope are in the [current evidence](audits/formulations-lambda-current-integration.json).
+Current source passes native and WASM compilation, **124 focused cases** and the
+actual **247-tool memory-only MCP stdio check**. This batch covers the current
+reference/numbering representation and simultaneous alignment tracks/exports.
+Exact commands, binary identities, case inventory, corrected source-capture
+packaging and scope are in the [current evidence](audits/reference-tracks-current-integration.json).
+The preceding array, Golden Gate and formulation/lambda batch retains its
+[90-case evidence](audits/formulations-lambda-current-integration.json).
 Earlier cloning/codon/SDK runs retain their separately scoped passing evidence;
 overlapping counts must not be added as full coverage. No graphical, provider or
 installed-platform acceptance is claimed.
@@ -57,9 +60,13 @@ The exact mouse C57BL/6J lambda scope adds3 V and6 admitted J references, retain
 one omitted provider record and distinguishes actual10/11-residue FR4 alternatives.
 It supports IMGT numbering/regions only and is separate from C57BL/6 heavy scope.
 
-Martin/AbM, named-position TCR reference support and rhesus reference curation are
-separate scratch work, excluded from the checked source above. AHo and the remaining
-accepted species/chain coverage remain unfinished.
+Martin numbering and independent AbM regions, exact corpus/locus selection,
+human/mouse four-locus TCR references and rhesus lambda are now checked source.
+Named mouse8A/84A positions and actual J129 extents survive source-bound analysis;
+taxonomy/cohort is separate metadata. Alignment rows retain independent settings,
+candidates and global/per-row visibility, with atomic multi-row TSV/FASTA/HTML
+exports. AHo, further accepted species, genuine linked nucleotide details and
+the remaining18 restriction formulations are separate source-only work.
 
 Cloning methods, supported external format profiles and platforms are summarized
 in the [README](../README.md). Current workflows include target verification,
@@ -172,8 +179,8 @@ acceptance from that historical preview record.
 
 ## Remaining feature work
 
-- Extend the explicit antibody reference/numbering scope from the active Martin,
-  TCR and rhesus batches; finish AHo and remaining accepted species/chains.
+- Extend the checked reference/numbering scope with AHo and the remaining accepted
+  species/chains; finish genuine linked nucleotide detail and exports.
   Existing selected-reference mismatch/bulge analysis remains implemented. Broader
   reference-provider/index and supported profile scope remains in the plan.
 - Extend antibody analysis from the Benchling/Geneious GUI and feature comparison,
@@ -189,7 +196,7 @@ acceptance from that historical preview record.
   current implemented read assembly; do not reopen deferred BAM/BAI work.
 - Finish connected ownership follow-up with the next relevant feature changes,
   then current-source graphical/performance/platform review. The current official
-  layout inventory has1,690 Rust files in305 directories, zero violations and no
+  layout inventory has1,698 Rust files in307 directories, zero violations and no
   3,000-line warnings. The File menu is now a focused319-line component.
   [Refactor queue](audits/REFACTOR_PLAN.md).
 

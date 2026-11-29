@@ -2,14 +2,35 @@
 //! verified window contexts. CDR definitions are chosen independently.
 use super::*;
 use crate::{domain_candidates as d, domain_tracks::*, numbering_windows as w, v_mapping::Locus};
-data! {pub enum WindowIssue {
-    MissingInvariantPositions{positions:Vec<u16>},NonContiguousFlanks,
-    UnsupportedLength{residues:usize},NonCanonicalAnchors,
-}}
-data! {pub struct Issue {pub numbering_scheme:NumberingScheme,pub window:w::Window,pub issue:WindowIssue}}
+data! {
+    pub enum Scope {
+        Window(w::Window),
+        Framework(crate::martin::Framework)
+    }
+}
+data! {
+    pub enum IssueKind {
+        MissingInvariantPositions { positions: Vec<u16> },
+        NonContiguousFlanks,
+        UnsupportedLength { residues: usize },
+        NonCanonicalAnchors,
+        MissingFrameworkBoundaries,
+        ConflictingHeavyFr1Deletion,
+        InterruptedFramework
+    }
+}
+data! {
+    pub struct Issue {
+        pub numbering_scheme: NumberingScheme,
+        pub scope: Scope,
+        pub issue: IssueKind
+    }
+}
 pub fn catalog_revision() -> String {
-    hash(b"antibody-alternate-track-rules-3\0", &(
+    hash(b"antibody-alternate-track-rules-4\0", &(
         w::catalog_revision(),
+        crate::martin::catalog_revision(),
+        "http://www.bioinf.org.uk/abs/info.html#cdrid SHA256e7071542a5f77bf903d9ab913382f07a507aae7a9d57984eab0799b30b30d224; DOI10.1080/19420862.2024.2322533 Methods; primary author pre1989/post1997 Chothia; AbM light24..34/50..56/89..97 heavy26..35/50..58/95..102; insertions follow established source order; independent numbering/region projection",
         crate::north::catalog_revision(),
         "https://www.imgt.org/PDF/DCI/27_55-77_2003.pdf; Table2 framework correspondences",
         ["https://www.imgt.org/IMGTScientificChart/Numbering/CDR1-IMGTgaps.html", "https://www.imgt.org/IMGTScientificChart/Numbering/CDR2-IMGTgaps.html", "https://www.imgt.org/IMGTScientificChart/Numbering/CDR3-IMGTgaps.html"],
@@ -105,12 +126,12 @@ fn window(
     let issue = |reason| {
         Some(Issue {
             numbering_scheme: scheme.clone(),
-            window: kind.clone(),
+            scope: Scope::Window(kind.clone()),
             issue: reason,
         })
     };
     if !missing.is_empty() {
-        return Ok(issue(WindowIssue::MissingInvariantPositions {
+        return Ok(issue(IssueKind::MissingInvariantPositions {
             positions: missing,
         }));
     }
@@ -126,7 +147,7 @@ fn window(
                 || p[4] + 1 != p[5]
                 || p[5] + 1 != p[6]
             {
-                return Ok(issue(WindowIssue::NonContiguousFlanks));
+                return Ok(issue(IssueKind::NonContiguousFlanks));
             }
             (p[0], p[6])
         }
@@ -143,17 +164,18 @@ fn window(
         w::Window::CysToJ => bytes[left] == b'C' && bytes[right] == if heavy { b'W' } else { b'F' },
     };
     if !canonical || body.contains(&b'*') {
-        return Ok(issue(WindowIssue::NonCanonicalAnchors));
+        return Ok(issue(IssueKind::NonCanonicalAnchors));
     }
     let convention = match scheme {
         NumberingScheme::Kabat1991 => w::Convention::Kabat1991,
         NumberingScheme::Chothia1997 => w::Convention::Chothia1997,
+        NumberingScheme::Martin2008 => w::Convention::Martin2008,
         NumberingScheme::Imgt => return Err(Error::Binding),
     };
     let labels = match w::layout(&convention, &candidate.locus, &kind, length) {
         Ok(l) => l,
         Err(Error::Invalid(_) | Error::Limit(_)) => {
-            return Ok(issue(WindowIssue::UnsupportedLength { residues: length }));
+            return Ok(issue(IssueKind::UnsupportedLength { residues: length }));
         }
         Err(e) => return Err(e),
     };
@@ -191,6 +213,20 @@ fn converted(
             .filter(|a| a.evidence == AssignmentEvidence::InvariantVReference)
         {
             if let Some(p) = fixed(&candidate.locus, &a.position) {
+                // The middle-window excludes its fixed boundaries and trailing
+                // CDR2 calls. These invariant primary-chart correspondences are
+                // unchanged by Martin's framework indels. All actual Martin
+                // frameworks themselves are allocated as complete source spans.
+                if *scheme == NumberingScheme::Martin2008 {
+                    let unchanged = if candidate.locus == Locus::Heavy {
+                        p.number == 50 || (58..=65).contains(&p.number)
+                    } else {
+                        (53..=56).contains(&p.number)
+                    };
+                    if !unchanged {
+                        continue;
+                    }
+                }
                 put(
                     &mut rows,
                     start,
@@ -201,7 +237,12 @@ fn converted(
             }
         }
     }
-    for (i, r) in candidate.fr4.iter().enumerate() {
+    for (i, r) in candidate
+        .fr4
+        .iter()
+        .enumerate()
+        .filter(|_| *scheme != NumberingScheme::Martin2008)
+    {
         put(
             &mut rows,
             start,
@@ -226,6 +267,9 @@ fn converted(
             issues.push(issue);
         }
     }
+    if *scheme == NumberingScheme::Martin2008 {
+        issues.extend(crate::martin::project(raw, &mut rows, candidate)?);
+    }
     let mut labels = std::collections::BTreeSet::new();
     if rows
         .iter()
@@ -243,6 +287,7 @@ fn defined_region(
 ) -> Result<Region> {
     match definition {
         RegionDefinition::Kabat1991 => kabat_region(locus, label),
+        RegionDefinition::AbM => abm_region(locus, label),
         RegionDefinition::ChothiaCanonical => chothia_canonical_region(locus, label),
         RegionDefinition::North2011 => Err(Error::Invalid(
             "North requires invariant IMGT framework flanks",
@@ -269,6 +314,19 @@ fn defined_cdrs(
                 false,
             ),
             (50, if heavy { 65 } else { 56 }, false),
+            (
+                if heavy { 95 } else { 89 },
+                if heavy { 102 } else { 97 },
+                false,
+            ),
+        ],
+        RegionDefinition::AbM => [
+            (
+                if heavy { 26 } else { 24 },
+                if heavy { 35 } else { 34 },
+                false,
+            ),
+            (50, if heavy { 58 } else { 56 }, false),
             (
                 if heavy { 95 } else { 89 },
                 if heavy { 102 } else { 97 },
@@ -323,8 +381,10 @@ fn defined_cdrs(
                 .map(|r| r.source_index)
         };
         let complete_endpoints = endpoint(first).zip(endpoint(last));
-        let mut complete =
-            complete_endpoints.is_some() && !issues.iter().any(|i| i.window == window);
+        let mut complete = complete_endpoints.is_some()
+            && !issues
+                .iter()
+                .any(|i| i.scope == Scope::Window(window.clone()));
         let status = if let Some((&a, &b)) = members.first().zip(members.last()) {
             if exclude_first {
                 complete &= endpoint(first).is_some_and(|left| left + 1 == rows[a].source_index);
@@ -414,10 +474,23 @@ pub(crate) fn assemble(
     } else {
         None
     };
+    let martin = if selection.numbering_scheme == NumberingScheme::Martin2008
+        || selection.region_definition == RegionDefinition::AbM
+    {
+        Some(converted(
+            raw,
+            candidate,
+            &NumberingScheme::Martin2008,
+            bytes,
+        )?)
+    } else {
+        None
+    };
     let mut rows = match selection.numbering_scheme {
         NumberingScheme::Imgt => raw.to_vec(),
         NumberingScheme::Kabat1991 => kabat.as_ref().ok_or(Error::Binding)?.0.clone(),
         NumberingScheme::Chothia1997 => chothia.as_ref().ok_or(Error::Binding)?.0.clone(),
+        NumberingScheme::Martin2008 => martin.as_ref().ok_or(Error::Binding)?.0.clone(),
     };
     let north = if selection.region_definition == RegionDefinition::North2011 {
         Some(crate::north::Projection::build(
@@ -444,6 +517,11 @@ pub(crate) fn assemble(
                 .as_ref()
                 .map(|a| chothia_canonical_region(&candidate.locus, &a.position))
                 .transpose()?,
+            RegionDefinition::AbM => martin.as_ref().ok_or(Error::Binding)?.0[i]
+                .assignment
+                .as_ref()
+                .map(|a| abm_region(&candidate.locus, &a.position))
+                .transpose()?,
             RegionDefinition::North2011 => north.as_ref().ok_or(Error::Binding)?.regions[i].clone(),
         };
     }
@@ -457,6 +535,10 @@ pub(crate) fn assemble(
             let (rows, issues) = chothia.as_ref().ok_or(Error::Binding)?;
             defined_cdrs(rows, issues, &candidate.locus, &selection.region_definition)?
         }
+        RegionDefinition::AbM => {
+            let (rows, issues) = martin.as_ref().ok_or(Error::Binding)?;
+            defined_cdrs(rows, issues, &candidate.locus, &selection.region_definition)?
+        }
         RegionDefinition::North2011 => north.as_ref().ok_or(Error::Binding)?.cdrs.clone(),
     };
     let mut issues = vec![];
@@ -464,6 +546,9 @@ pub(crate) fn assemble(
         issues.extend(i);
     }
     if let Some((_, i)) = chothia {
+        issues.extend(i);
+    }
+    if let Some((_, i)) = martin {
         issues.extend(i);
     }
     if let Some(north) = north {

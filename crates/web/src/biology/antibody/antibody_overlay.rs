@@ -344,6 +344,7 @@ pub fn scheme_label(s: &n::NumberingScheme) -> &'static str {
         n::NumberingScheme::Imgt => "IMGT",
         n::NumberingScheme::Kabat1991 => "Kabat (1991)",
         n::NumberingScheme::Chothia1997 => "Chothia (1997 profiles)",
+        n::NumberingScheme::Martin2008 => "Martin (2008 profiles)",
     }
 }
 pub fn definition_label(d: &n::RegionDefinition) -> &'static str {
@@ -352,16 +353,23 @@ pub fn definition_label(d: &n::RegionDefinition) -> &'static str {
         n::RegionDefinition::Kabat1991 => "Kabat (1991)",
         n::RegionDefinition::ChothiaCanonical => "Chothia (canonical charts)",
         n::RegionDefinition::North2011 => "North (2011)",
+        n::RegionDefinition::AbM => "AbM",
     }
 }
 pub fn issue_text(i: &collagene_core::antibody_numbering::alternate_tracks::Issue) -> String {
     use collagene_core::antibody_numbering::{
-        alternate_tracks::WindowIssue as W, numbering_windows::Window,
+        alternate_tracks::{IssueKind as W, Scope},
+        martin::Framework,
+        numbering_windows::Window,
     };
-    let name = match i.window {
-        Window::CysToTrp => "first-loop window",
-        Window::MiddleLoop => "middle-loop window",
-        Window::CysToJ => "junction window",
+    let name = match &i.scope {
+        Scope::Window(Window::CysToTrp) => "first-loop window",
+        Scope::Window(Window::MiddleLoop) => "middle-loop window",
+        Scope::Window(Window::CysToJ) => "junction window",
+        Scope::Framework(Framework::Fr1) => "first framework",
+        Scope::Framework(Framework::Fr2) => "second framework",
+        Scope::Framework(Framework::Fr3) => "third framework",
+        Scope::Framework(Framework::Fr4) => "admitted J/FR4 extent",
     };
     let reason = match &i.issue {
         W::MissingInvariantPositions { positions } => format!(
@@ -374,9 +382,12 @@ pub fn issue_text(i: &collagene_core::antibody_numbering::alternate_tracks::Issu
         ),
         W::NonContiguousFlanks => "framework flank spacing is unresolved".into(),
         W::UnsupportedLength { residues } => {
-            format!("no supported published profile for {residues} interior residues")
+            format!("no supported published profile for {residues} residues")
         }
         W::NonCanonicalAnchors => "anchor residues differ from this profile".into(),
+        W::MissingFrameworkBoundaries => "exact source framework boundaries are unresolved".into(),
+        W::ConflictingHeavyFr1Deletion => "primary sources disagree on the short heavy first-framework deletion; labels remain unresolved".into(),
+        W::InterruptedFramework => "a stop interrupts this framework".into(),
     };
     format!("{} {name}: {reason}", scheme_label(&i.numbering_scheme))
 }

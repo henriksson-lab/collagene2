@@ -1,0 +1,130 @@
+[
+  {
+    "file": "raw/Homo_sapiens-TRAJ.fasta",
+    "bytes": 10689,
+    "sha256": "b48e8adbcb5c73b4f52ac5879575e82d6924d15c6f2aeb81d99163b2f95b20db",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Homo_sapiens/TR/TRAJ.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Homo_sapiens-TRAV.fasta",
+    "bytes": 56861,
+    "sha256": "948eaea3ad9723a1fa841416b27e04f6742877e633c0ecbeab8dd0a8a57fd95e",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Homo_sapiens/TR/TRAV.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Homo_sapiens-TRBJ.fasta",
+    "bytes": 2140,
+    "sha256": "7dd9f95f184952aca7fa50bf60770331f5d40ef68257d5caf51c4f5195c08edc",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Homo_sapiens/TR/TRBJ.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Homo_sapiens-TRBV.fasta",
+    "bytes": 87672,
+    "sha256": "2e5419c00898f403be31ad67d0c6ee17b3d9f259b49f57fee20efb78cc23a74a",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Homo_sapiens/TR/TRBV.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Homo_sapiens-TRDJ.fasta",
+    "bytes": 672,
+    "sha256": "528a60fff5902252c0502822fb84679e6be58577a04612e73f1ebb88a2198b05",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Homo_sapiens/TR/TRDJ.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Homo_sapiens-TRDV.fasta",
+    "bytes": 10131,
+    "sha256": "c0bcded1d267bb7b30b171e953232e535702c36c7b0a2c66047fefea7c7156a8",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Homo_sapiens/TR/TRDV.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Homo_sapiens-TRGJ.fasta",
+    "bytes": 969,
+    "sha256": "c5102996f27eecdbb3b706f048be3d3b34c0ff3c43713f795e9782bd8f37af5f",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Homo_sapiens/TR/TRGJ.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Homo_sapiens-TRGV.fasta",
+    "bytes": 11785,
+    "sha256": "e20c8d117d2b0ec01a032cd98b51ac0f3768617b2737f7f5ddefa2d49a3c4adf",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Homo_sapiens/TR/TRGV.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Mus_musculus-TRAJ.fasta",
+    "bytes": 11042,
+    "sha256": "039b58c75a693f5db2aa7fbfb4687400f27a7d66d5910b2dfe6e9db53809985a",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Mus_musculus/TR/TRAJ.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Mus_musculus-TRAV.fasta",
+    "bytes": 128885,
+    "sha256": "aa65e66c0e1fa764443ea7a8dd00033a8dd84b6e5c7e7d50d2288421da1b9324",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Mus_musculus/TR/TRAV.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Mus_musculus-TRBJ.fasta",
+    "bytes": 2668,
+    "sha256": "ce2cbf1bca98fd6c44bdc1c1fef6f9b4017af6deabe3f02751020217f9cea1e5",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Mus_musculus/TR/TRBJ.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Mus_musculus-TRBV.fasta",
+    "bytes": 22029,
+    "sha256": "593f742e79beff3d7db9bd80297a7c56a07a4291512dbf3bf73541db3c2c9c7d",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Mus_musculus/TR/TRBV.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Mus_musculus-TRDJ.fasta",
+    "bytes": 434,
+    "sha256": "6276c6ea88f4f248fa5c37886a6194a5d6b1b47f1f0927828b4b497e8401ca34",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Mus_musculus/TR/TRDJ.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Mus_musculus-TRDV.fasta",
+    "bytes": 23357,
+    "sha256": "41956333b48e440e2adeaf7b9546a2fe1f60ba7853b2027fb4e1b5067729c49c",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Mus_musculus/TR/TRDV.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Mus_musculus-TRGJ.fasta",
+    "bytes": 580,
+    "sha256": "f94fdc2e01408624ea68f6c805ebb0bb14e1fea7689bdf925c6a384289f68661",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Mus_musculus/TR/TRGJ.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  },
+  {
+    "file": "raw/Mus_musculus-TRGV.fasta",
+    "bytes": 11816,
+    "sha256": "842160d7eb875dbd036faeb013d94e595a7bf429a153be54ee400681b7fd6b53",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Mus_musculus/TR/TRGV.fasta",
+    "retrieved": "2026-11-29",
+    "license": "CC-BY-4.0"
+  }
+]

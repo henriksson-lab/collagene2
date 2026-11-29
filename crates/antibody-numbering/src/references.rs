@@ -4,14 +4,56 @@
 use super::*;
 use collagene_model::PROTEIN_RESIDUES;
 use std::collections::BTreeSet;
-pub const REFERENCE_ENGINE: &str = "antibody-reference-corpus-4";
+pub const REFERENCE_ENGINE: &str = "antibody-reference-corpus-5";
 #[cfg(any(test, feature = "reference-curation"))]
 pub mod mouse_c57bl6;
+pub const CORPUS_VERSION: u16 = 5;
+pub const MAX_CORPUS_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_V_COLUMNS: usize = 128;
+pub const HUMAN_IG_ID: &str = "ogrdb-human-ig-vj";
+pub const MOUSE_IGH_ID: &str = "ogrdb-mouse-c57bl6-igh-v5";
+pub const MOUSE_IGL_ID: &str = "ogrdb-mouse-c57bl6j-lambda-v1";
+pub const HUMAN_TCR_ID: &str = "imgt-human-tcr-202643-4";
+pub const MOUSE_TCR_ID: &str = "imgt-mouse-tcr-202643-4";
+mod registry;
+pub mod rhesus_lambda;
+fn required_header<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<Option<String>, D::Error> {
+    Option::<String>::deserialize(d)
+}
 data! {
-    pub enum Species {
-        Human,
-        MouseC57Bl6,
-        MouseC57Bl6J
+    pub struct CorpusPin {
+        pub id: String,
+        pub edition: String,
+        pub content_hash: String,
+    }
+}
+impl CorpusPin {
+    pub fn validate(&self) -> Result<()> {
+        if !text(&self.id, 96) || !text(&self.edition, 96) || !digest(&self.content_hash) {
+            return Err(Error::Invalid("reference corpus pin"));
+        }
+        Ok(())
+    }
+}
+data! {
+    pub struct Taxonomy {
+        pub scientific_name: String,
+        pub taxonomy_id: String,
+    }
+}
+data! {
+    pub struct CorpusSummary {
+        pub pin: CorpusPin,
+        pub taxonomy: Taxonomy,
+        pub cohort: String,
+        pub scope: String,
+        pub loci: Vec<crate::v_mapping::Locus>,
+        pub license: String,
+        pub license_url: String,
+        pub v_records: usize,
+        pub j_records: usize,
     }
 }
 data! {
@@ -25,6 +67,11 @@ data! {
 }
 data! {
     pub enum SourcePolicy {
+        PinnedColumns {
+            gapped_sha256: String,
+            column_policy: String,
+            j_phase_policy: String,
+        },
         HumanProviderLabeled,
         MousePinnedColumns {
             gapped_sha256: String,
@@ -35,11 +82,10 @@ data! {
         },
     }
 }
-const HUMAN_DATA: &str = include_str!("../data/ogrdb-human-vj/references.json");
+
 pub(crate) const MOUSE_V_COLUMN_POLICY: &str = "Ordinals 1..104 of the paired provider-declared IMGT-gapped triplet columns, crosschecked against exact source coding DNA and CDR nucleotide intervals; JSON labels are absent.";
 pub(crate) const LAMBDA_J_POLICY: &str = "Exact C57BL/6J IGLV.1 plus provider all-strain IGLJ.1: raw J frame 2 is opaque; declared Phe at source nucleotide 8 gives offset 7. Authored conditional IMGT labels 118 through at most 128 cover only actual complete codons; exact per-allele terminal partial bases remain unnumbered. AIRR1.4/2.0 frame prose is retained as convention ambiguity, not a claim that the provider field is wrong. UWMQ lacks the admitted FGxG anchor and remains omitted with its source reason.";
-const LAMBDA_DATA: &str = include_str!("../data/ogrdb-mouse-c57bl6j-lambda-v1/references.json");
-const MOUSE_DATA: &str = include_str!("../data/ogrdb-mouse-c57bl6-igh-v5/references.json");
+
 data! {
     pub struct Excluded {
         pub allele_ref: String,
@@ -62,7 +108,7 @@ data! {
         pub original_records: usize,
         pub v_records: usize,
         pub j_records: usize,
-        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Excluded, 64>")]
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Excluded, 128>")]
         pub excluded: Vec<Excluded>,
     }
 }
@@ -81,13 +127,17 @@ data! {
         pub allele_id: String,
         pub label: String,
         pub release_version: u32,
-        /// Exactly 104 codons. A whole gap codon is represented by three dots.
+        #[serde(deserialize_with = "required_header")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
+        pub source_header: Option<String>,
+        /// One codon per explicit ordered IMGT label. A gap codon is three dots.
         pub aligned_nucleotides: String,
-        /// Exactly 104 columns; a '-' denotes a missing position, never a residue.
+        /// One residue per named column; '-' is an absent position, never a residue.
         pub aligned_protein: String,
         /// Column labels with the origin declared by Corpus::source_policy.
         /// Mouse labels are authored IMGT-column ordinals, not JSON provider labels.
-        pub alignment_labels: Vec<String>,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Position, 128>")]
+        pub alignment_labels: Vec<Position>,
         pub cdrs: Vec<Cdr>,
         /// Retained atypical functional annotations. Do not silently repair these
         /// residues or accept this reference as a canonical conserved-anchor model.
@@ -101,6 +151,9 @@ data! {
         pub allele_id: String,
         pub label: String,
         pub release_version: u32,
+        #[serde(deserialize_with = "required_header")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
+        pub source_header: Option<String>,
         pub original_sequence: String,
         pub coding_nucleotides: String,
         /// Original provider gene interval: one-based inclusive, in original_sequence.
@@ -114,7 +167,8 @@ data! {
         pub fr4_nucleotides: String,
         pub fr4_protein: String,
         /// Authored IMGT-118 sequential rule, not provider-supplied position labels.
-        pub fr4_positions: Vec<String>,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Position, 12>")]
+        pub fr4_positions: Vec<Position>,
         /// Incomplete splice-junction codon; never translated or numbered as FR4.
         pub trailing_nucleotides: String,
     }
@@ -123,27 +177,55 @@ data! {
 #[serde(deny_unknown_fields)]
 pub struct Corpus {
     version: u16,
-    species: Species,
+    id: String,
+    edition: String,
+    taxonomy: Taxonomy,
+    cohort: String,
     source_policy: SourcePolicy,
     license: String,
     license_url: String,
     scope: String,
     j_label_rule: String,
-    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Source, 3>")]
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Source, 16>")]
     sources: Vec<Source>,
-    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, VReference, 354>")]
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, VReference, 1024>")]
     v_entries: Vec<VReference>,
-    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, JReference, 23>")]
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, JReference, 256>")]
     j_entries: Vec<JReference>,
 }
+impl VReference {
+    pub fn residue_at(&self, label: &Position) -> Option<u8> {
+        self.alignment_labels
+            .iter()
+            .position(|p| p == label)
+            .and_then(|i| self.aligned_protein.as_bytes().get(i).copied())
+    }
+}
+fn text(value: &str, maximum: usize) -> bool {
+    !value.trim().is_empty() && value.len() <= maximum && !value.chars().any(char::is_control)
+}
+fn digest(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
 impl Corpus {
-    pub fn species(&self) -> &Species {
-        &self.species
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+    pub fn edition(&self) -> &str {
+        &self.edition
+    }
+    pub fn taxonomy(&self) -> &Taxonomy {
+        &self.taxonomy
+    }
+    pub fn cohort(&self) -> &str {
+        &self.cohort
     }
     pub fn source_policy(&self) -> &SourcePolicy {
         &self.source_policy
     }
-    /// Authored conditional FR4 rule, not provider-supplied J position labels.
     pub fn j_label_rule(&self) -> &str {
         &self.j_label_rule
     }
@@ -156,43 +238,75 @@ impl Corpus {
     pub fn j_entries(&self) -> &[JReference] {
         &self.j_entries
     }
+    pub fn pin(&self) -> Result<CorpusPin> {
+        Ok(CorpusPin {
+            id: self.id.clone(),
+            edition: self.edition.clone(),
+            content_hash: self.revision()?,
+        })
+    }
+    pub fn loci(&self) -> Result<Vec<crate::v_mapping::Locus>> {
+        let mut loci = Vec::new();
+        for source in &self.sources {
+            let locus = crate::v_mapping::Locus::from_source_locus(&source.locus)?;
+            if !loci.contains(&locus) {
+                loci.push(locus);
+            }
+        }
+        Ok(loci)
+    }
+    pub fn summary(&self) -> Result<CorpusSummary> {
+        self.summary_for_pin(self.pin()?)
+    }
+    fn summary_for_pin(&self, pin: CorpusPin) -> Result<CorpusSummary> {
+        Ok(CorpusSummary {
+            pin,
+            taxonomy: self.taxonomy.clone(),
+            cohort: self.cohort.clone(),
+            scope: self.scope.clone(),
+            loci: self.loci()?,
+            license: self.license.clone(),
+            license_url: self.license_url.clone(),
+            v_records: self.v_entries.len(),
+            j_records: self.j_entries.len(),
+        })
+    }
     pub fn diagnostics(&self) -> Result<Vec<String>> {
         self.validate()?;
+        self.build_diagnostics()
+    }
+    fn build_diagnostics(&self) -> Result<Vec<String>> {
         let mut notes = vec![format!(
-            "Authored conditional J labeling rule: {}; incomplete terminal codons remain unnumbered.",
-            self.j_label_rule
+            "{}; cohort {}; {}; J policy {}. Correspondence is not receptor identity or biological activity.",
+            self.taxonomy.scientific_name, self.cohort, self.scope, self.j_label_rule
         )];
-        if let SourcePolicy::MousePinnedColumns { j_phase_policy, .. } = &self.source_policy {
-            notes.push(j_phase_policy.clone());
+        match &self.source_policy {
+            SourcePolicy::HumanProviderLabeled => notes.push("Exact OGRDB human provider labels; atypical functional reference anchors remain documentary facts.".into()),
+            SourcePolicy::MousePinnedColumns { v_label_evidence, j_phase_policy, .. } => { notes.push(v_label_evidence.clone()); notes.push(j_phase_policy.clone()); },
+            SourcePolicy::PinnedColumns { column_policy, j_phase_policy, .. } => { notes.push(column_policy.clone()); notes.push(j_phase_policy.clone()); },
         }
         for source in &self.sources {
             for omitted in &source.excluded {
-                if omitted.sequence_type == "J" {
-                    notes.push(format!(
-                        "{}: omitted {}: {}",
-                        source.set_ref, omitted.allele_ref, omitted.reason
-                    ));
-                }
+                notes.push(format!(
+                    "{}: omitted {} ({}): {}",
+                    source.set_ref, omitted.allele_ref, omitted.sequence_type, omitted.reason
+                ));
             }
         }
-        if self.species == Species::MouseC57Bl6J {
-            for entry in &self.j_entries {
-                notes.push(format!("{}: opaque raw frame {}; declared Phe starts at nucleotide {}; {} complete conditional J codons; labels {}; {} unnumbered terminal bases: {}.", entry.allele_ref, entry.provider_codon_frame, entry.provider_j_cdr3_end, entry.fr4_protein.len(), entry.fr4_positions.join(","), entry.trailing_nucleotides.len(), entry.trailing_nucleotides));
-            }
+        if notes.len() > 256 {
+            return Err(Error::Limit("reference diagnostic count"));
         }
         Ok(notes)
     }
     pub fn revision(&self) -> Result<String> {
         self.validate()?;
         hash(
-            b"antibody-reference-corpus-4\0",
+            b"antibody-reference-corpus-5\0",
             &(REFERENCE_ENGINE, self),
-            1 << 20,
+            MAX_CORPUS_BYTES,
         )
     }
     fn validate(&self) -> Result<()> {
-        // Native producers receive a serialized-byte bound before cloning any
-        // labels/ledger facts during semantic validation.
         struct Count(usize);
         impl std::io::Write for Count {
             fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
@@ -206,220 +320,141 @@ impl Corpus {
                 Ok(())
             }
         }
-        serde_json::to_writer(Count(1 << 20), self)
+        serde_json::to_writer(Count(MAX_CORPUS_BYTES), self)
             .map_err(|_| Error::Limit("embedded reference bytes"))?;
-        if self.version != 4
-            || self.sources.len() > 3
-            || self.v_entries.len() > 354
-            || self.j_entries.len() > 23
+        if self.version != CORPUS_VERSION
+            || !text(&self.id, 96)
+            || !text(&self.edition, 96)
+            || !text(&self.taxonomy.scientific_name, 128)
+            || !text(&self.taxonomy.taxonomy_id, 64)
+            || !text(&self.cohort, 512)
+            || !text(&self.scope, 2048)
+            || !text(&self.j_label_rule, 2048)
+            || self.sources.is_empty()
+            || self.sources.len() > 16
+            || self.v_entries.is_empty()
+            || self.v_entries.len() > 1024
+            || self.j_entries.len() > 256
         {
             return Err(Error::Invalid("bounded current reference inventory"));
         }
-        let (scope, expected, v_total, j_total) = match (&self.species, &self.source_policy) {
-            (Species::Human, SourcePolicy::HumanProviderLabeled) => (
-                "human-functional-V-prefix-and-J-FR4",
-                vec![
-                    ("OGRDB:G00060", 10, "IGH", 194, 7),
-                    ("OGRDB:G00061", 5, "IGK", 74, 7),
-                    ("OGRDB:G00062", 4, "IGL", 86, 9),
-                ],
-                354,
-                23,
-            ),
+        if !matches!(
+            (self.license.as_str(), self.license_url.as_str()),
             (
-                Species::MouseC57Bl6,
-                SourcePolicy::MousePinnedColumns {
-                    gapped_sha256,
-                    v_label_evidence,
-                    atypical_anchors,
-                    j_phase_policy,
-                },
-            ) => {
-                if gapped_sha256
-                    != "27403baa82141e88a065ddedbc9fc6b4bc4594fc9ecf64d8c4056e98faf4d160"
-                    || v_label_evidence
-                        != "Ordinals 1..104 of the paired provider-declared IMGT-gapped triplet columns, crosschecked against exact source coding DNA and CDR nucleotide intervals; JSON labels are absent."
-                    || j_phase_policy
-                        != "Pinned-source observation: j_cdr3_end-1 locates W and has phase frame-1. The AIRR textual frame interpretation (4-frame)%3 differs for these records; both are retained. No generic frame reinterpretation or J numbering labels are supplied."
-                    || atypical_anchors.len() != 4
+                "CC0-1.0",
+                "https://ogrdb.airr-community.org/render_page/licensing_statement.html"
+            ) | ("CC-BY-4.0", "https://creativecommons.org/licenses/by/4.0/")
+        ) {
+            return Err(Error::Invalid("reference data license and attribution"));
+        }
+        match &self.source_policy {
+            SourcePolicy::HumanProviderLabeled => (),
+            SourcePolicy::MousePinnedColumns {
+                gapped_sha256,
+                v_label_evidence,
+                atypical_anchors,
+                j_phase_policy,
+            } => {
+                if !digest(gapped_sha256)
+                    || !text(v_label_evidence, 2048)
+                    || !text(j_phase_policy, 2048)
+                    || atypical_anchors.len() > 4
                 {
-                    return Err(Error::Invalid("mouse column/anchor/frame provenance"));
+                    return Err(Error::Invalid("pinned mouse source-column policy"));
                 }
-                let mut observed = Vec::new();
-                for entry in &self.v_entries {
-                    if entry.aligned_protein.len() != 104
-                        || entry.aligned_nucleotides.len() != 312
-                        || !entry.aligned_protein.is_ascii()
-                        || !entry.aligned_nucleotides.is_ascii()
-                    {
-                        return Err(Error::Invalid("mouse reference columns"));
-                    }
-                    for (column, canonical) in [(23_u16, 'C'), (41, 'W'), (104, 'C')] {
-                        let index = usize::from(column) - 1;
-                        let residue = entry.aligned_protein.as_bytes()[index] as char;
-                        if residue != canonical {
-                            observed.push(AtypicalAnchor {
-                                allele_ref: entry.allele_ref.clone(),
-                                imgt_column: column,
-                                codon: entry.aligned_nucleotides[index * 3..index * 3 + 3].into(),
-                                residue,
-                                canonical_residue: canonical,
-                            });
-                        }
-                    }
-                }
-                observed.sort_by(|a, b| {
-                    (&a.allele_ref, a.imgt_column).cmp(&(&b.allele_ref, b.imgt_column))
-                });
-                if &observed != atypical_anchors {
-                    return Err(Error::Invalid("mouse functional atypical anchor ledger"));
-                }
-                (
-                    "mouse-C57BL6-functional-IGH-V-prefix-and-observed-J-FR4",
-                    vec![("OGRDB:G00004", 5, "IGH", 95, 4)],
-                    95,
-                    4,
-                )
             }
-            (
-                Species::MouseC57Bl6J,
-                SourcePolicy::MousePinnedColumns {
-                    gapped_sha256,
-                    v_label_evidence,
-                    atypical_anchors,
-                    j_phase_policy,
-                },
-            ) => {
-                if gapped_sha256
-                    != "487a1b335ffd369335059816a8b3d48b7eb01aefb6fcd618c8a223ebd8677e0a"
-                    || v_label_evidence != MOUSE_V_COLUMN_POLICY
-                    || !atypical_anchors.is_empty()
-                    || j_phase_policy != LAMBDA_J_POLICY
-                    || self.v_entries.iter().any(|entry| {
-                        entry.aligned_protein.as_bytes().get(22) != Some(&b'C')
-                            || entry.aligned_protein.as_bytes().get(40) != Some(&b'W')
-                            || entry.aligned_protein.as_bytes().get(103) != Some(&b'C')
-                    })
+            SourcePolicy::PinnedColumns {
+                gapped_sha256,
+                column_policy,
+                j_phase_policy,
+            } => {
+                if !digest(gapped_sha256)
+                    || !text(column_policy, 2048)
+                    || !text(j_phase_policy, 2048)
                 {
-                    return Err(Error::Invalid("mouse lambda pinned column/frame policy"));
+                    return Err(Error::Invalid("pinned source-column policy"));
                 }
-                (
-                    "mouse-C57BL6J-IGLV-and-provider-all-strain-IGLJ",
-                    vec![
-                        ("OGRDB:G00012", 1, "IGL", 3, 0),
-                        ("OGRDB:G00055", 1, "IGL", 0, 6),
-                    ],
-                    3,
-                    6,
-                )
             }
-            _ => return Err(Error::Invalid("species/reference-policy association")),
-        };
-        if self.version != 4
-            || self.license != "CC0-1.0"
-            || self.license_url
-                != "https://ogrdb.airr-community.org/render_page/licensing_statement.html"
-            || self.scope != scope
-            || self.j_label_rule != "IMGT-118-sequential-complete-J-codons"
-            || self.sources.len() != expected.len()
-            || self.v_entries.len() != v_total
-            || self.j_entries.len() != j_total
-        {
-            return Err(Error::Invalid("unsupported embedded reference corpus"));
+        }
+        let mut source_ids = BTreeSet::new();
+        for source in &self.sources {
+            crate::v_mapping::Locus::from_source_locus(&source.locus)?;
+            if !source_ids.insert(source.set_id.as_str())
+                || source.release_version == 0
+                || !digest(&source.sha256)
+                || source.taxonomy_id != self.taxonomy.taxonomy_id
+                || !text(&source.species, 128)
+                || !text(&source.set_ref, 256)
+                || !text(&source.author, 256)
+                || !text(&source.url, 2048)
+                || !text(&source.release_date, 64)
+                || source.excluded.len() > 128
+                || source
+                    .v_records
+                    .checked_add(source.j_records)
+                    .and_then(|n| n.checked_add(source.excluded.len()))
+                    != Some(source.original_records)
+            {
+                return Err(Error::Invalid("reference source facts"));
+            }
+            for omitted in &source.excluded {
+                if !text(&omitted.allele_ref, 256)
+                    || !text(&omitted.reason, 2048)
+                    || !text(&omitted.sequence_type, 16)
+                {
+                    return Err(Error::Invalid("reference omission facts"));
+                }
+            }
         }
         let mut identities = BTreeSet::new();
-        let mut counts = vec![0; expected.len()];
-        for (source, &(id, version, locus, retained, j_retained)) in
-            self.sources.iter().zip(&expected)
-        {
-            if source.set_id != id
-                || source.release_version != version
-                || source.locus != locus
-                || source.v_records != retained
-                || source.j_records != j_retained
-                || source.species
-                    != if self.species == Species::Human {
-                        "Homo sapiens"
-                    } else {
-                        "Mus musculus"
-                    }
-                || source.taxonomy_id
-                    != if self.species == Species::Human {
-                        "NCBITAXON:9606"
-                    } else {
-                        "NCBITAXON:10090"
-                    }
-                || self.species == Species::MouseC57Bl6
-                    && (source.sha256
-                        != "a557dc47e4946b015fcb5414c29c275783c464848fd13b8f4a0386c4d6e686e8"
-                        || source.set_ref != "OGRDB:C57BL/6 IGH.5")
-                || self.species == Species::MouseC57Bl6J
-                    && match source.set_id.as_str() {
-                        "OGRDB:G00012" => {
-                            source.original_records != 3
-                                || !source.excluded.is_empty()
-                                || source.sha256
-                                    != "6a669951a30c635beb84dc142e67222ad130d8bee4c4cad626ed87643ab8dd8d"
-                                || source.set_ref != "OGRDB:C57BL/6J IGLV.1"
-                        }
-                        "OGRDB:G00055" => {
-                            source.original_records != 7
-                                || source.excluded.len() != 1
-                                || source.sha256
-                                    != "75726a61815f14f10d9c8a7d1f2b172af5fcd4a61f873a8e9d52332a2064e652"
-                                || source.set_ref != "OGRDB:IGLJ (all strains).1"
-                        }
-                        _ => true,
-                    }
-                || source.author.trim().is_empty()
-                || source.sha256.len() != 64
-                || !source
-                    .sha256
-                    .bytes()
-                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-                || source.v_records + source.j_records + source.excluded.len()
-                    != source.original_records
-            {
-                return Err(Error::Invalid("reference source metadata"));
-            }
-            for excluded in &source.excluded {
-                if !(if self.species == Species::Human {
-                    excluded.reason == "not-functional-V-or-J"
-                } else if self.species == Species::MouseC57Bl6J {
-                    excluded.allele_ref == "OGRDB:Mus musculus:IGLJ-UWMQ.1"
-                        && excluded.sequence_type == "J"
-                        && excluded.reason == "provider-functional-without-canonical-J-FGxG-anchor"
-                } else {
-                    matches!(
-                        excluded.reason.as_str(),
-                        "provider-not-functional" | "D-not-a-V-or-J-reference-model"
-                    )
-                }) || !identities.insert(excluded.allele_ref.as_str())
-                {
-                    return Err(Error::Invalid("reference exclusion ledger"));
-                }
-            }
-        }
+        let mut counts = vec![0usize; self.sources.len()];
+        let mut grids = std::collections::BTreeMap::<&str, &[Position]>::new();
         for entry in &self.v_entries {
+            let columns = entry.alignment_labels.len();
             if entry.source >= self.sources.len()
                 || entry.release_version == 0
-                || entry.label.is_empty()
-                || entry.allele_id.is_empty()
-                || !identities.insert(entry.allele_ref.as_str())
-                || entry.aligned_nucleotides.len() != 312
-                || entry.aligned_protein.len() != 104
-                || entry.alignment_labels != (1..=104).map(|n| n.to_string()).collect::<Vec<_>>()
+                || !text(&entry.label, 128)
+                || !text(&entry.allele_id, 256)
+                || !text(&entry.allele_ref, 256)
+                || !identities.insert((entry.source, entry.allele_ref.as_str()))
+                || columns < 104
+                || columns > MAX_V_COLUMNS
+                || entry.aligned_nucleotides.len() != columns * 3
+                || entry.aligned_protein.len() != columns
+                || entry.source_header.as_ref().is_some_and(|h| !text(h, 4096))
             {
-                return Err(Error::Invalid("reference identity/columns"));
+                return Err(Error::Invalid("reference identity/named columns"));
+            }
+            let locus = self.sources[entry.source].locus.as_str();
+            if let Some(grid) = grids.insert(locus, &entry.alignment_labels) {
+                if grid != entry.alignment_labels {
+                    return Err(Error::Invalid("one explicit source grid per locus"));
+                }
+            }
+            let mut previous = (0u16, "");
+            for label in &entry.alignment_labels {
+                label.validate_syntax()?;
+                let suffix = match &label.insertion {
+                    Insertion::None => "",
+                    Insertion::Letters(s) if s.len() == 1 => s.as_str(),
+                    _ => return Err(Error::Invalid("V reference insertion labels")),
+                };
+                if label.number > 104 || (label.number, suffix) <= previous {
+                    return Err(Error::Invalid("ordered V reference labels"));
+                }
+                previous = (label.number, suffix);
+            }
+            if (1..=104).any(|n| !entry.alignment_labels.contains(&position(n))) {
+                return Err(Error::Invalid("complete named V grid"));
             }
             counts[entry.source] += 1;
-            let mut labels = vec![];
-            for (column, (&aa, dna)) in entry
+            let mut occupied = Vec::new();
+            for ((&aa, dna), label) in entry
                 .aligned_protein
                 .as_bytes()
                 .iter()
                 .zip(entry.aligned_nucleotides.as_bytes().chunks_exact(3))
-                .enumerate()
+                .zip(&entry.alignment_labels)
             {
                 if aa == b'-' {
                     if dna != b"..." {
@@ -429,13 +464,13 @@ impl Corpus {
                     if !PROTEIN_RESIDUES.contains(&aa) || !dna.iter().all(|b| b"ACGT".contains(b)) {
                         return Err(Error::Invalid("reference alphabet/codon"));
                     }
-                    labels.push(column + 1);
+                    occupied.push(label);
                 }
             }
             if entry.non_cysteine_anchors
-                != [23_u16, 104]
+                != [23u16, 104]
                     .into_iter()
-                    .filter(|&n| entry.aligned_protein.as_bytes()[usize::from(n) - 1] != b'C')
+                    .filter(|&n| entry.residue_at(&position(n)) != Some(b'C'))
                     .collect::<Vec<_>>()
             {
                 return Err(Error::Invalid("reference atypical anchor ledger"));
@@ -444,29 +479,30 @@ impl Corpus {
                 return Err(Error::Invalid("reference CDR delineations"));
             }
             for (cdr, &(kind, low, high)) in entry.cdrs.iter().zip(&[(1, 27, 38), (2, 56, 65)]) {
-                let selected = labels
+                let selected = occupied
                     .iter()
                     .enumerate()
-                    .filter_map(|(i, &n)| (low..=high).contains(&n).then_some(i))
+                    .filter_map(|(i, p)| (low..=high).contains(&p.number).then_some(i))
                     .collect::<Vec<_>>();
                 if cdr.kind != kind
                     || selected.first() != Some(&cdr.start)
-                    || selected.last().map(|n| n + 1) != Some(cdr.end)
+                    || selected.last().map(|i| i + 1) != Some(cdr.end)
                 {
                     return Err(Error::Invalid("reference CDR/label disagreement"));
                 }
             }
         }
-        let mut j_counts = vec![0; expected.len()];
+        let mut j_counts = vec![0usize; self.sources.len()];
         for entry in &self.j_entries {
             if entry.source >= self.sources.len()
                 || entry.release_version == 0
-                || entry.label.is_empty()
-                || entry.allele_id.is_empty()
-                || !identities.insert(entry.allele_ref.as_str())
+                || !text(&entry.label, 128)
+                || !text(&entry.allele_id, 256)
+                || !text(&entry.allele_ref, 256)
+                || !identities.insert((entry.source, entry.allele_ref.as_str()))
                 || entry.original_sequence.len() > 512
-                || entry.coding_nucleotides.len() > 256
                 || entry.coding_nucleotides.is_empty()
+                || entry.coding_nucleotides.len() > 256
                 || entry.gene_start == 0
                 || entry
                     .original_sequence
@@ -478,78 +514,71 @@ impl Corpus {
                     .all(|b| b"ACGT".contains(&b))
                 || !(1..=3).contains(&entry.provider_codon_frame)
                 || entry.anchor_offset >= entry.coding_nucleotides.len()
-                || entry.provider_j_cdr3_end != entry.anchor_offset + 1
-                || if self.species == Species::MouseC57Bl6J {
-                    entry.provider_codon_frame != 2
-                        || entry.provider_j_cdr3_end != 8
-                        || entry.anchor_offset != 7
-                } else {
-                    entry.anchor_offset % 3 != usize::from(entry.provider_codon_frame - 1)
-                }
+                || entry.anchor_offset.checked_add(1) != Some(entry.provider_j_cdr3_end)
+                || entry.source_header.as_ref().is_some_and(|h| !text(h, 4096))
             {
                 return Err(Error::Invalid("J source interval/anchor/frame"));
             }
-            let lambda_extended = self.species == Species::MouseC57Bl6J
-                && entry.allele_ref == "OGRDB:Mus musculus:IGLJ-PG3G.1";
-            let heavy = self.sources[entry.source].locus == "IGH";
-            let expected_length = if heavy || lambda_extended { 11 } else { 10 };
-            let expected_partial = if lambda_extended { 2 } else { 1 };
-            let end = entry.anchor_offset + entry.fr4_nucleotides.len();
-            if entry.fr4_protein.len() != expected_length
-                || entry.fr4_nucleotides.len() != expected_length * 3
-                || entry.fr4_positions
-                    != (118..118 + expected_length)
-                        .map(|n| n.to_string())
-                        .collect::<Vec<_>>()
+            // The exact historical lambda source uses an explicitly retained opaque AIRR frame convention.
+            if self.id == MOUSE_IGL_ID {
+                if entry.provider_codon_frame != 2 || entry.anchor_offset != 7 {
+                    return Err(Error::Invalid("pinned lambda source-frame policy"));
+                }
+            } else if entry.anchor_offset % 3 != usize::from(entry.provider_codon_frame - 1) {
+                return Err(Error::Invalid("J source-frame phase"));
+            }
+            let n = entry.fr4_protein.len();
+            let end = entry
+                .anchor_offset
+                .checked_add(entry.fr4_nucleotides.len())
+                .ok_or(Error::Binding)?;
+            if !(10..=12).contains(&n)
+                || entry.fr4_nucleotides.len() != n * 3
+                || entry.fr4_positions != (118..118 + n as u16).map(position).collect::<Vec<_>>()
                 || entry.coding_nucleotides.get(entry.anchor_offset..end)
                     != Some(entry.fr4_nucleotides.as_str())
                 || entry.coding_nucleotides.get(end..) != Some(entry.trailing_nucleotides.as_str())
-                || entry.trailing_nucleotides.len() != expected_partial
+                || entry.trailing_nucleotides.len() > 2
                 || !entry
                     .fr4_protein
                     .bytes()
                     .all(|b| PROTEIN_RESIDUES.contains(&b))
             {
-                return Err(Error::Invalid("J FR4 complete-codon extent/labels"));
+                return Err(Error::Invalid("J FR4 source-complete extent/labels"));
             }
             let aa = entry.fr4_protein.as_bytes();
+            let heavy = self.sources[entry.source].locus == "IGH";
             if aa[0] != if heavy { b'W' } else { b'F' } || aa[1] != b'G' || aa[3] != b'G' {
                 return Err(Error::Invalid("J FR4 anchor motif"));
             }
             j_counts[entry.source] += 1;
         }
-        if j_counts != expected.iter().map(|e| e.4).collect::<Vec<_>>() {
-            return Err(Error::Invalid("J reference source counts"));
-        }
-        if counts != expected.iter().map(|e| e.3).collect::<Vec<_>>() {
-            return Err(Error::Invalid("reference source counts"));
+        if counts
+            .iter()
+            .zip(&self.sources)
+            .any(|(&n, s)| n != s.v_records)
+            || j_counts
+                .iter()
+                .zip(&self.sources)
+                .any(|(&n, s)| n != s.j_records)
+        {
+            return Err(Error::Invalid("reference source record counts"));
         }
         Ok(())
     }
 }
-/// Load a finite species-scoped compact corpus once. Raw OGRDB parsing is
-/// maintainer/test-only, never a dropdown or application analysis operation.
-pub fn load(species: &Species) -> Result<&'static Corpus> {
-    static HUMAN: std::sync::OnceLock<Corpus> = std::sync::OnceLock::new();
-    static MOUSE: std::sync::OnceLock<Corpus> = std::sync::OnceLock::new();
-    static LAMBDA: std::sync::OnceLock<Corpus> = std::sync::OnceLock::new();
-    let (slot, data) = match species {
-        Species::Human => (&HUMAN, HUMAN_DATA),
-        Species::MouseC57Bl6 => (&MOUSE, MOUSE_DATA),
-        Species::MouseC57Bl6J => (&LAMBDA, LAMBDA_DATA),
-    };
-    if let Some(corpus) = slot.get() {
-        return Ok(corpus);
-    }
-    if data.len() > 1 << 20 {
-        return Err(Error::Limit("embedded reference bytes"));
-    }
-    let corpus: Corpus =
-        serde_json::from_str(data).map_err(|_| Error::Invalid("embedded reference JSON"))?;
-    corpus.validate()?;
-    if &corpus.species != species {
-        return Err(Error::Binding);
-    }
-    let _ = slot.set(corpus);
-    slot.get().ok_or(Error::Binding)
+/// Finite installed data registry; imported JSON never registers a new reference model.
+pub fn installed() -> Result<Vec<CorpusSummary>> {
+    registry::installed()
+}
+pub fn pin(id: &str) -> Result<CorpusPin> {
+    registry::pin(id)
+}
+pub fn load(pin: &CorpusPin) -> Result<&'static Corpus> {
+    registry::load(pin)
+}
+
+/// Cached documentary facts for one exact immutable installed corpus; no model work.
+pub fn diagnostics(pin: &CorpusPin) -> Result<&'static [String]> {
+    registry::diagnostics(pin)
 }

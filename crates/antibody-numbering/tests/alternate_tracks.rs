@@ -2,7 +2,7 @@ use collagene_antibody_numbering::{
     domain_candidates as d,
     domain_tracks::*,
     profile,
-    references::{Species, load},
+    references::load,
     v_mapping::{self as v, Locus},
 };
 use collagene_model::{Alphabet, Molecule, Sequence, Topology};
@@ -198,17 +198,21 @@ fn unsupported_first_window_does_not_discard_other_windows_or_make_a_partial_cdr
         sequence(&r.tracks[0], Region::Cdr3).as_deref(),
         Some(&LOOP[2..])
     );
-    assert!(
-        r.tracks[0]
-            .issues
-            .iter()
-            .any(|i| i.window == collagene_antibody_numbering::numbering_windows::Window::CysToTrp)
-    );
+    assert!(r.tracks[0].issues.iter().any(|i| i.scope
+        == collagene_antibody_numbering::alternate_tracks::Scope::Window(
+            collagene_antibody_numbering::numbering_windows::Window::CysToTrp
+        )));
     r.validate_for(&m, &options(), &limits(), &c).unwrap();
 }
 #[test]
 fn light_locus_boundaries_and_complete_definition_intervals_are_source_bound() {
-    let corpus = load(&Species::Human).unwrap();
+    let corpus = load(
+        &collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::HUMAN_IG_ID,
+        )
+        .unwrap(),
+    )
+    .unwrap();
     for (gene, tail, locus) in [
         ("IGKV1-39*01", "FGQGTKVEIK", Locus::Kappa),
         ("IGLV2-14*01", "FGGGTKLTVL", Locus::Lambda),
@@ -406,16 +410,20 @@ fn canonical_definition_changes_physical_loops_under_each_independent_numbering_
     );
     assert!(row(&r.tracks[0], V.len() + 3).assignment.is_some());
     assert!(row(&r.tracks[0], V.len() + 3).region.is_none());
-    assert!(
-        r.tracks[0]
-            .issues
-            .iter()
-            .any(|i| i.window == collagene_antibody_numbering::numbering_windows::Window::CysToJ)
-    );
+    assert!(r.tracks[0].issues.iter().any(|i| i.scope
+        == collagene_antibody_numbering::alternate_tracks::Scope::Window(
+            collagene_antibody_numbering::numbering_windows::Window::CysToJ
+        )));
 }
 #[test]
 fn canonical_light_cdrs_are_complete_source_intervals_with_distinct_locus_start_positions() {
-    let corpus = load(&Species::Human).unwrap();
+    let corpus = load(
+        &collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::HUMAN_IG_ID,
+        )
+        .unwrap(),
+    )
+    .unwrap();
     for (gene, tail, locus, start) in [
         ("IGKV1-39*01", "FGQGTKVEIK", Locus::Kappa, 26),
         ("IGLV2-14*01", "FGGGTKLTVL", Locus::Lambda, 25),

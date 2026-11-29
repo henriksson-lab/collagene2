@@ -146,11 +146,17 @@ impl Prepared {
     /// Projection into the one current compact Corpus schema. J positions are
     /// explicitly authored conditional IMGT 118..128 labels, never provider labels.
     pub fn runtime_corpus(&self) -> Result<crate::references::Corpus> {
-        use crate::references::{Corpus, JReference, SourcePolicy, Species};
+        use crate::references::{Corpus, JReference, SourcePolicy, Taxonomy};
         let d = &self.dataset;
         let corpus = Corpus {
-            version: 4,
-            species: Species::MouseC57Bl6,
+            version: crate::references::CORPUS_VERSION,
+            id: crate::references::MOUSE_IGH_ID.into(),
+            edition: "5".into(),
+            taxonomy: Taxonomy {
+                scientific_name: "Mus musculus".into(),
+                taxonomy_id: "NCBITAXON:10090".into(),
+            },
+            cohort: "Exact provider C57BL/6 IGH release5".into(),
             source_policy: SourcePolicy::MousePinnedColumns {
                 gapped_sha256: GAPPED_SHA256.into(),
                 v_label_evidence: d.v_label_evidence.clone(),
@@ -172,6 +178,7 @@ impl Prepared {
                     allele_id: j.allele_id.clone(),
                     label: j.label.clone(),
                     release_version: j.allele_release_version,
+                    source_header: None,
                     original_sequence: j.original_sequence.clone(),
                     coding_nucleotides: j.coding_nucleotides.clone(),
                     gene_start: j.gene_start,
@@ -181,7 +188,7 @@ impl Prepared {
                     anchor_offset: j.anchor_offset,
                     fr4_nucleotides: j.fr4_nucleotides.clone(),
                     fr4_protein: j.fr4_protein.clone(),
-                    fr4_positions: (118..=128).map(|n| n.to_string()).collect(),
+                    fr4_positions: (118..=128).map(crate::position).collect(),
                     trailing_nucleotides: j.trailing_nucleotides.clone(),
                 })
                 .collect(),
@@ -364,9 +371,10 @@ fn v_reference(
             allele_id: a.allele_description_id.clone(),
             label: a.label.clone(),
             release_version: input::version(&a.release_version)?,
+            source_header: None,
             aligned_nucleotides: prefix.into(),
             aligned_protein: protein.clone(),
-            alignment_labels: (1..=104).map(|n| n.to_string()).collect(),
+            alignment_labels: (1..=104).map(crate::position).collect(),
             cdrs,
             non_cysteine_anchors: [23_u16, 104]
                 .into_iter()

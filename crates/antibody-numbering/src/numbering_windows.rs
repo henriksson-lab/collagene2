@@ -1,10 +1,16 @@
-//! Conditional published Kabat/Chothia window rules. Window boundaries are
+//! Conditional published Kabat/Chothia/Martin window rules. Window boundaries are
 //! supplied assumptions, not inferred antibody identity or a CDR definition.
 use super::*;
 use crate::v_mapping::Locus;
-pub const WINDOW_ENGINE: &str = "antibody-numbering-windows-1";
+pub const WINDOW_ENGINE: &str = "antibody-numbering-windows-2";
 pub const MAX_WINDOW_RESIDUES: usize = 21;
-data! {pub enum Convention {Kabat1991,Chothia1997}}
+data! {
+    pub enum Convention {
+        Kabat1991,
+        Chothia1997,
+        Martin2008
+    }
+}
 data! {pub enum Window {CysToTrp,MiddleLoop,CysToJ}}
 data! {pub struct Layout {pub left:Position,pub residues:Vec<Position>,pub right:Position}}
 data! {pub struct Anchors {
@@ -16,8 +22,8 @@ data! {pub struct Report {
     pub start:usize,pub end:usize,pub left_position:Position,pub right_position:Position,
     pub residues:Vec<NumberedResidue>,
 }}
-pub fn reference(locus: &Locus) -> &'static str {
-    match locus {
+pub fn reference(locus: &Locus) -> Result<&'static str> {
+    Ok(match locus {
         Locus::Heavy => {
             "https://www.imgt.org/IMGTScientificChart/Numbering/IMGTnumberingCDR_VH.html"
         }
@@ -27,12 +33,13 @@ pub fn reference(locus: &Locus) -> &'static str {
         Locus::Lambda => {
             "https://www.imgt.org/IMGTScientificChart/Numbering/IMGTnumberingCDR_VL.html"
         }
-    }
+        _ => return Err(Error::Invalid("TCR has no admitted antibody window chart")),
+    })
 }
 pub fn catalog_revision() -> String {
-    hash(b"antibody-numbering-window-rules-1\0", &(
-        WINDOW_ENGINE,[reference(&Locus::Heavy),reference(&Locus::Kappa),reference(&Locus::Lambda),"https://www.imgt.org/IMGTScientificChart/Numbering/CDR1-IMGTgaps.html"],
-        "2008 correspondence charts and CDR1-IMGTgaps corrected Hil1997; Kabat1991 and Chothia1997 only; uppercase letter labels; CysToTrp has IMGT loop length plus five supplied flank residues; heavy CDR1 Kabat8..12 Chothia8..10; kappa Kabat5..12 Chothia5,6,7,10,11,12; lambda Kabat6..9 Chothia6,7,8,9; MiddleLoop heavy6..10 light3; CysToJ Kabat heavy9..21 kappa7..15 lambda9..15; Chothia heavy11,13,19,21 kappa9 lambda9,11; exact lambda6,7 and kappa11 Chothia patterns; no unsupported extrapolation or CDR definitions",
+    hash(b"antibody-numbering-window-rules-2\0", &(
+        WINDOW_ENGINE,[reference(&Locus::Heavy).expect("fixed IGH chart"),reference(&Locus::Kappa).expect("fixed IGK chart"),reference(&Locus::Lambda).expect("fixed IGL chart"),"https://www.imgt.org/IMGTScientificChart/Numbering/CDR1-IMGTgaps.html"],
+        "2008 correspondence charts and CDR1-IMGTgaps corrected Hil1997; Kabat1991 and Chothia1997 finite profiles; Martin2008 uses same explicitly admitted loop profiles except light MiddleLoop1..8: 50,51,52 plus52A..E, short deletions before52; source author-submitted numbering.pdf SHA25648ad146a5030511e588f9f5ee276b6939e0ac9e0d9edb3f73d0ddce3332efa5a TableIII/IV; uppercase letter labels; CysToTrp has IMGT loop length plus five supplied flank residues; heavy CDR1 Kabat8..12 Chothia8..10; kappa Kabat5..12 Chothia5,6,7,10,11,12; lambda Kabat6..9 Chothia6,7,8,9; MiddleLoop heavy6..10 light3; CysToJ Kabat heavy9..21 kappa7..15 lambda9..15; Chothia heavy11,13,19,21 kappa9 lambda9,11; exact lambda6,7 and kappa11 Chothia patterns; no unsupported extrapolation or CDR definitions",
     ),65536).expect("fixed published window catalog")
 }
 fn sequence(first: u16, last: u16) -> Vec<Position> {
@@ -64,6 +71,9 @@ pub fn layout(
     window: &Window,
     length: usize,
 ) -> Result<Layout> {
+    if locus.is_tcr() {
+        return Err(Error::Invalid("TCR supports IMGT only"));
+    }
     if length > MAX_WINDOW_RESIDUES {
         return Err(Error::Limit("published numbering window residues"));
     }
@@ -79,7 +89,7 @@ pub fn layout(
                     p.extend(insert(35, alphabet(n - 8)));
                     p
                 }
-                (Convention::Chothia1997, Locus::Heavy, 8..=10) => {
+                (Convention::Chothia1997 | Convention::Martin2008, Locus::Heavy, 8..=10) => {
                     let mut p = sequence(23, 31);
                     p.extend(insert(31, alphabet(n - 8)));
                     p.extend(sequence(32, 35));
@@ -96,12 +106,20 @@ pub fn layout(
                     p.extend(sequence(28, 34));
                     p
                 }
-                (Convention::Chothia1997, Locus::Kappa, 5) => sequence(24, 34)
-                    .into_iter()
-                    .filter(|p| p.number != 31)
-                    .collect(),
-                (Convention::Chothia1997, Locus::Kappa, 6) => sequence(24, 34),
-                (Convention::Chothia1997, Locus::Kappa, 7 | 10 | 11 | 12) => {
+                (Convention::Chothia1997 | Convention::Martin2008, Locus::Kappa, 5) => {
+                    sequence(24, 34)
+                        .into_iter()
+                        .filter(|p| p.number != 31)
+                        .collect()
+                }
+                (Convention::Chothia1997 | Convention::Martin2008, Locus::Kappa, 6) => {
+                    sequence(24, 34)
+                }
+                (
+                    Convention::Chothia1997 | Convention::Martin2008,
+                    Locus::Kappa,
+                    7 | 10 | 11 | 12,
+                ) => {
                     let letters = match n {
                         7 => "A",
                         10 => "ABCD",
@@ -114,14 +132,14 @@ pub fn layout(
                     p.extend(sequence(31, 34));
                     p
                 }
-                (Convention::Chothia1997, Locus::Lambda, 6 | 7) => {
+                (Convention::Chothia1997 | Convention::Martin2008, Locus::Lambda, 6 | 7) => {
                     let mut p = sequence(24, 27);
                     p.push(position(30));
                     p.extend(insert(30, alphabet(n - 4)));
                     p.extend(sequence(31, 34));
                     p
                 }
-                (Convention::Chothia1997, Locus::Lambda, 8 | 9) => {
+                (Convention::Chothia1997 | Convention::Martin2008, Locus::Lambda, 8 | 9) => {
                     let mut p = sequence(24, 30);
                     p.extend(insert(30, alphabet(n - 6)));
                     p.extend(sequence(31, 34));
@@ -147,6 +165,14 @@ pub fn layout(
                     }
                     _ => return unsupported(),
                 }
+            } else if *convention == Convention::Martin2008 && (1..=8).contains(&length) {
+                if length < 3 {
+                    sequence(50, 49 + length as u16)
+                } else {
+                    let mut labels = sequence(50, 52);
+                    labels.extend(insert(52, alphabet(length - 3)));
+                    labels
+                }
             } else if length == 3 {
                 sequence(50, 52)
             } else {
@@ -159,9 +185,14 @@ pub fn layout(
                 (Convention::Kabat1991, Locus::Heavy) => (9..=21).contains(&length),
                 (Convention::Kabat1991, Locus::Kappa) => (7..=15).contains(&length),
                 (Convention::Kabat1991, Locus::Lambda) => (9..=15).contains(&length),
-                (Convention::Chothia1997, Locus::Heavy) => matches!(length, 11 | 13 | 19 | 21),
-                (Convention::Chothia1997, Locus::Kappa) => length == 9,
-                (Convention::Chothia1997, Locus::Lambda) => matches!(length, 9 | 11),
+                (Convention::Chothia1997 | Convention::Martin2008, Locus::Heavy) => {
+                    matches!(length, 11 | 13 | 19 | 21)
+                }
+                (Convention::Chothia1997 | Convention::Martin2008, Locus::Kappa) => length == 9,
+                (Convention::Chothia1997 | Convention::Martin2008, Locus::Lambda) => {
+                    matches!(length, 9 | 11)
+                }
+                _ => false,
             };
             if !supported {
                 return unsupported();

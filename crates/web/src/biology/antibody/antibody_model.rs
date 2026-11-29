@@ -15,26 +15,42 @@ pub struct Capture {
     pub context_revision: String,
 }
 pub fn reference_label(references: &n::v_mapping::ReferenceSelection) -> String {
-    let species = match references.species {
-        n::references::Species::Human => "Human",
-        n::references::Species::MouseC57Bl6 => "Mouse C57BL/6",
-        n::references::Species::MouseC57Bl6J => {
-            "Mouse C57BL/6J lambda V + provider all-strain lambda J"
-        }
+    let corpus = match n::references::load(&references.corpus) {
+        Ok(corpus) => corpus,
+        Err(error) => return format!("Reference unavailable: {error}"),
     };
     let loci = references
         .loci
         .iter()
-        .map(|l| match l {
-            n::v_mapping::Locus::Heavy => "IGH",
-            n::v_mapping::Locus::Kappa => "IGK",
-            n::v_mapping::Locus::Lambda => "IGL",
-        })
+        .map(|l| l.source_locus())
         .collect::<Vec<_>>()
         .join(", ");
     format!(
-        "{species} reference scope: {loci}. This is an explicit reference choice, not a species or chain prediction."
+        "{} · {} · edition {}. {}. Explicit reference correspondence; no species, receptor identity or activity prediction.",
+        corpus.taxonomy().scientific_name,
+        loci,
+        corpus.edition(),
+        corpus.cohort()
     )
+}
+/// Ask the native rule owner rather than inferring scheme support from taxonomy.
+pub fn alternate_rules_available(references: &n::v_mapping::ReferenceSelection) -> bool {
+    domain_tracks::Selection {
+        numbering_scheme: domain_tracks::NumberingScheme::Kabat1991,
+        region_definition: domain_tracks::RegionDefinition::Kabat1991,
+    }
+    .validate_for_references(references)
+    .is_ok()
+}
+pub fn reference_choice(id: &str) -> Result<n::v_mapping::ReferenceSelection, String> {
+    let corpus = n::references::pin(id).map_err(|e| e.to_string())?;
+    let loci = n::references::load(&corpus)
+        .map_err(|e| e.to_string())?
+        .loci()
+        .map_err(|e| e.to_string())?;
+    let selection = n::v_mapping::ReferenceSelection { corpus, loci };
+    selection.validate().map_err(|e| e.to_string())?;
+    Ok(selection)
 }
 pub fn validate_display_scope(
     references: &n::v_mapping::ReferenceSelection,
@@ -49,6 +65,7 @@ pub fn numbering_scheme(value: &str) -> Result<domain_tracks::NumberingScheme, S
         "Imgt" => Ok(domain_tracks::NumberingScheme::Imgt),
         "Kabat1991" => Ok(domain_tracks::NumberingScheme::Kabat1991),
         "Chothia1997" => Ok(domain_tracks::NumberingScheme::Chothia1997),
+        "Martin2008" => Ok(domain_tracks::NumberingScheme::Martin2008),
         _ => Err("Unsupported antibody numbering scheme.".into()),
     }
 }
@@ -58,6 +75,7 @@ pub fn region_definition(value: &str) -> Result<domain_tracks::RegionDefinition,
         "Kabat1991" => Ok(domain_tracks::RegionDefinition::Kabat1991),
         "ChothiaCanonical" => Ok(domain_tracks::RegionDefinition::ChothiaCanonical),
         "North2011" => Ok(domain_tracks::RegionDefinition::North2011),
+        "AbM" => Ok(domain_tracks::RegionDefinition::AbM),
         _ => Err("Unsupported antibody region definition.".into()),
     }
 }
@@ -196,7 +214,7 @@ mod tests {
         c.guard(3, &a, &o, &l, &test_selection()).unwrap();
         let mut reference_change = o.clone();
         reference_change.references = n::v_mapping::ReferenceSelection {
-            species: n::references::Species::MouseC57Bl6,
+            corpus: n::references::pin(n::references::MOUSE_IGH_ID).unwrap(),
             loci: vec![n::v_mapping::Locus::Heavy],
         };
         assert!(
@@ -224,7 +242,7 @@ mod tests {
     #[test]
     fn mouse_display_does_not_silently_convert_unsupported_human_rules() {
         let mouse = n::v_mapping::ReferenceSelection {
-            species: n::references::Species::MouseC57Bl6,
+            corpus: n::references::pin(n::references::MOUSE_IGH_ID).unwrap(),
             loci: vec![n::v_mapping::Locus::Heavy],
         };
         validate_display_scope(&mouse, &test_selection()).unwrap();
@@ -234,17 +252,31 @@ mod tests {
         alternate = test_selection();
         alternate.region_definition = domain_tracks::RegionDefinition::North2011;
         assert!(validate_display_scope(&mouse, &alternate).is_err());
+        assert_eq!(
+            numbering_scheme("Martin2008").unwrap(),
+            domain_tracks::NumberingScheme::Martin2008
+        );
+        assert_eq!(
+            region_definition("AbM").unwrap(),
+            domain_tracks::RegionDefinition::AbM
+        );
+        let martin = domain_tracks::Selection {
+            numbering_scheme: domain_tracks::NumberingScheme::Martin2008,
+            region_definition: domain_tracks::RegionDefinition::AbM,
+        };
+        assert!(validate_display_scope(&mouse, &martin).is_err());
         assert!(numbering_scheme("unknown").is_err());
         assert!(region_definition("unknown").is_err());
     }
     #[test]
     fn exact_mouse_lambda_scope_stays_explicit_and_does_not_reuse_heavy_or_human_rules() {
         let lambda = n::v_mapping::ReferenceSelection {
-            species: n::references::Species::MouseC57Bl6J,
+            corpus: n::references::pin(n::references::MOUSE_IGL_ID).unwrap(),
             loci: vec![n::v_mapping::Locus::Lambda],
         };
         validate_display_scope(&lambda, &test_selection()).unwrap();
-        assert!(reference_label(&lambda).contains("C57BL/6J lambda"));
+        assert!(reference_label(&lambda).contains("IGL"));
+        assert!(reference_label(&lambda).contains("Mus musculus"));
         let mut unsupported = test_selection();
         unsupported.region_definition = domain_tracks::RegionDefinition::North2011;
         assert!(validate_display_scope(&lambda, &unsupported).is_err());
@@ -261,4 +293,25 @@ fn test_selection() -> domain_tracks::Selection {
         region_definition:
             collagene_core::antibody_numbering::domain_tracks::RegionDefinition::Imgt,
     }
+}
+
+#[cfg(test)]
+#[test]
+fn installed_reference_choices_keep_corpus_identity_taxonomy_loci_and_rule_scope_separate() {
+    let rhesus = reference_choice(n::references::rhesus_lambda::ID).unwrap();
+    assert_eq!(rhesus.loci, vec![n::v_mapping::Locus::Lambda]);
+    assert!(reference_label(&rhesus).contains("Macaca mulatta"));
+    assert!(!alternate_rules_available(&rhesus));
+    let tcr = reference_choice(n::references::HUMAN_TCR_ID).unwrap();
+    assert!(tcr.loci.iter().all(n::v_mapping::Locus::is_tcr));
+    assert!(!alternate_rules_available(&tcr));
+    let human_ig = reference_choice(n::references::HUMAN_IG_ID).unwrap();
+    assert!(alternate_rules_available(&human_ig));
+    assert_ne!(human_ig.corpus, tcr.corpus);
+    assert_ne!(human_ig.corpus, rhesus.corpus);
+    assert!(reference_choice("uninstalled-reference").is_err());
+    let mut changed = rhesus;
+    changed.corpus.content_hash = "0".repeat(64);
+    assert!(changed.validate().is_err());
+    assert!(reference_label(&changed).contains("unavailable"));
 }

@@ -2,7 +2,7 @@ use collagene_antibody_numbering::{
     Error, Insertion,
     domain_candidates::*,
     profile,
-    references::{Species, load},
+    references::load,
     v_mapping::{self, Locus, ProjectionIssue},
 };
 use collagene_model::{Alphabet, Molecule, Sequence, Topology};
@@ -100,7 +100,13 @@ fn heavy_pairing_preserves_all_identical_j_alleles_and_exact_conditional_loop_la
 }
 #[test]
 fn light_loci_and_tandem_constructs_keep_absolute_source_ownership() {
-    let corpus = load(&Species::Human).unwrap();
+    let corpus = load(
+        &collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::HUMAN_IG_ID,
+        )
+        .unwrap(),
+    )
+    .unwrap();
     for (gene, tail, locus) in [
         ("IGKV1-39*01", "FGQGTKVEIK", Locus::Kappa),
         ("IGLV2-14*01", "FGGGTKLTVL", Locus::Lambda),

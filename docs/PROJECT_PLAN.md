@@ -6325,3 +6325,38 @@ metadata stays separate from coding/coordinate eligibility and biological functi
 Martin's exceptional disputed framework lengths remain explicit unresolved cases;
 AHo cannot be supplied by a generic total-loop-length conversion. These are
 unfinished feature work, not proof of full-goal completion or GUI acceptance.
+
+### Exact reference scopes and simultaneous alignment tracks — current source batch
+
+Martin/AbM, the named-position/corpus-pin foundation, human/mouse four-locus TCR
+data and exact rhesus lambda data are now integrated with the existing worker,
+inspectors and MCP discovery. The current selection is an exact installed corpus
+pin plus explicit loci; taxonomy/cohort is descriptive metadata. No species-per-
+dataset enum, old decoder, compatibility alias or alternative matcher remains.
+Current reference5/mapping7/candidates7/tracks9/alignment8 and worker155 bind this
+representation. TCR uses only IMGT rules; actual J129 and mouse8A/84A coordinates
+are retained rather than inferred from raw column offsets.
+
+The alignment viewer now retains independently configured row analyses together,
+with global/per-row visibility, per-row candidate choice, visible-cell numbering
+and exact focused-cell descriptions. Source admission is bounded to32 rows and
+128,000 retained track residues. Visible rows export atomically in alignment order
+as one rectangular TSV, distinct-source protein FASTA or one HTML document with
+row sections. Every selected row checks its actual gap map and source; an
+unresolved complete-region request or stale row refuses the whole export.
+
+Native and WASM compilation,124 focused cases and the actual247-tool memory-only
+stdio check now pass. Constructor/caller migration errors and a raw source file's
+no-final-newline patch-packaging defect are corrected directly. The raw rhesus
+source is restored to its exact independently recorded capture hash, not parsed
+through a permissive decoder. The maintainer generator's named-position helper
+is fixed; human/mouse runtime data and the complete observation ledger reproduce
+byte-for-byte. [Current execution evidence](audits/reference-tracks-current-integration.json).
+No graphical/provider/platform acceptance was run.
+
+Parallel source-only work continues on AHo's actual structural anchor/gap rules,
+the accepted additional species and the remaining18 restriction formulations.
+These do not turn into automatic biology/activity claims or silently narrowed
+functionality-label filters. Nucleotide detail is still required where genuine
+translation ancestry can support it; protein-only imports do not supply that
+link. Preserve the remaining full feature scope and existing exclusions.

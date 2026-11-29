@@ -1,9 +1,6 @@
-//! Compact, explicit reference scope; species is never inferred from a score.
+//! Explicit installed corpus and locus selection; taxonomy is documentary only.
 use super::antibody_model;
-use collagene_core::antibody_numbering::{
-    references::Species,
-    v_mapping::{Locus, ReferenceSelection},
-};
+use collagene_core::antibody_numbering::{references, v_mapping::ReferenceSelection};
 use leptos::prelude::*;
 
 #[component]
@@ -11,70 +8,101 @@ pub(super) fn ReferenceControls(
     references: RwSignal<ReferenceSelection>,
     status: RwSignal<String>,
 ) -> impl IntoView {
-    let mouse = Memo::new(move |_| references.with(|r| r.species != Species::Human));
+    let catalogue = StoredValue::new(references::installed().map_err(|error| error.to_string()));
+    let available_loci = Memo::new(move |_| {
+        let pin = references.with(|r| r.corpus.clone());
+        catalogue.with_value(|result| {
+            result
+                .as_ref()
+                .ok()
+                .and_then(|items| items.iter().find(|item| item.pin == pin))
+                .map(|item| item.loci.clone())
+                .unwrap_or_default()
+        })
+    });
     view! {
         <label>
-            "Reference species / strain"
+            "Reference corpus"
             <select
-                prop:value=move || references.with(|r| format!("{:?}", r.species))
+                prop:value=move || references.with(|r| r.corpus.id.clone())
                 on:change=move |event| {
-                    match event_target_value(&event).as_str() {
-                        "Human" => references.update(|r| r.species = Species::Human),
-                        "MouseC57Bl6" => references.set(ReferenceSelection {
-                            species: Species::MouseC57Bl6,
-                            loci: vec![Locus::Heavy],
-                        }),
-                        "MouseC57Bl6J" => references.set(ReferenceSelection {
-                            species: Species::MouseC57Bl6J,
-                            loci: vec![Locus::Lambda],
-                        }),
-                        _ => status.set("Unsupported antibody reference species or strain.".into()),
+                    match antibody_model::reference_choice(&event_target_value(&event)) {
+                        Ok(selected) => references.set(selected),
+                        Err(error) => status.set(error),
                     }
                 }
             >
-                <option value="Human">"Human"</option>
-                <option value="MouseC57Bl6">"Mouse C57BL/6 · IGH only"</option>
-                <option value="MouseC57Bl6J">"Mouse C57BL/6J · lambda only"</option>
+                <For
+                    each=move || catalogue.get_value().unwrap_or_default()
+                    key=|item| item.pin.id.clone()
+                    children=|item| {
+                        let loci = item.loci.iter()
+                            .map(|locus| locus.source_locus())
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        let label = format!(
+                            "{} · {} · {}",
+                            item.taxonomy.scientific_name, loci, item.pin.edition
+                        );
+                        view! {
+                            <option value=item.pin.id title=item.cohort>{label}</option>
+                        }
+                    }
+                />
             </select>
         </label>
-        <Show when=move || !mouse.get()>
-            <fieldset>
-                <legend>"Selected human reference loci"</legend>
-                {[("IGH · heavy", Locus::Heavy), ("IGK · kappa", Locus::Kappa), ("IGL · lambda", Locus::Lambda)]
-                    .into_iter()
-                    .map(|(label, locus)| {
-                        let checked_locus = locus.clone();
-                        view! {
-                            <label class="check-row">
-                                <input
-                                    type="checkbox"
-                                    prop:checked=move || references.with(|r| r.loci.contains(&checked_locus))
-                                    on:change=move |event| {
-                                        let checked = event_target_checked(&event);
-                                        references.update(|r| {
-                                            r.loci.retain(|value| value != &locus);
-                                            if checked { r.loci.push(locus.clone()); }
-                                        });
-                                    }
-                                />
-                                {label}
-                            </label>
-                        }
-                    })
-                    .collect_view()}
-            </fieldset>
-        </Show>
+        <fieldset>
+            <legend>"Selected reference loci"</legend>
+            <For
+                each=move || available_loci.get()
+                key=|locus| locus.source_locus().to_string()
+                children=move |locus| {
+                    let checked_locus = locus.clone();
+                    let label = locus.source_locus();
+                    view! {
+                        <label class="check-row">
+                            <input
+                                type="checkbox"
+                                prop:checked=move || references.with(|r| r.loci.contains(&checked_locus))
+                                on:change=move |event| {
+                                    let checked = event_target_checked(&event);
+                                    references.update(|r| {
+                                        r.loci.retain(|value| value != &locus);
+                                        if checked {
+                                            r.loci.push(locus.clone());
+                                        }
+                                    });
+                                }
+                            />
+                            {label}
+                        </label>
+                    }
+                }
+            />
+        </fieldset>
         <p class="helper">{move || antibody_model::reference_label(&references.get())}</p>
-        <Show when=move || mouse.get()>
+        <details>
+            <summary>"Reference scope"</summary>
             <p class="helper">
-                {move || match references.get().species {
-                    Species::MouseC57Bl6J => "Exact C57BL/6J lambda V references with provider all-strain lambda J. Raw J frame convention remains ambiguous; conditional labels retain actual complete codons through128 and terminal partial bases stay unnumbered. One noncanonical J allele is omitted with its reason. IMGT/IMGT only.",
-                    _ => "Exact C57BL/6 heavy-chain references only. Other mouse chains/strains and non-IMGT rules are unsupported in this scope. Existing choices are not converted.",
-                }}
+                {move || catalogue.with_value(|result| {
+                    result.as_ref().ok()
+                        .and_then(|items| {
+                            references.with(|r| items.iter().find(|item| item.pin == r.corpus))
+                        })
+                        .map(|item| format!(
+                            "{} · {} V / {} J references · {}",
+                            item.scope, item.v_records, item.j_records, item.license
+                        ))
+                        .unwrap_or_default()
+                })}
             </p>
-        </Show>
+            <p class="helper">
+                "TCR and nonhuman corpora use admitted IMGT rules only. Complete codons, source omissions and unresolved positions remain explicit. Changing a corpus does not convert numbering or region choices."
+            </p>
+        </details>
         <p class="helper" role="alert">
-            {move || references.get().validate().err().map(|e| e.to_string()).unwrap_or_default()}
+            {move || catalogue.with_value(|result| result.as_ref().err().cloned().unwrap_or_default())}
+            {move || references.get().validate().err().map(|error| error.to_string()).unwrap_or_default()}
         </p>
     }
 }

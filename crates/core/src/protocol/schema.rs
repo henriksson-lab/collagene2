@@ -2,7 +2,7 @@
 use crate::sequence::analysis::{CutSite, Enzyme, Match};
 use collagene_model::{Alphabet, Molecule};
 use serde::{Deserialize, Serialize};
-pub const WORKER_SCHEMA_VERSION: u16 = 153;
+pub const WORKER_SCHEMA_VERSION: u16 = 155;
 pub const CANDIDATE_SCHEMA_VERSION: u16 = 43;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

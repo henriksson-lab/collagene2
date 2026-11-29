@@ -12,7 +12,10 @@ fn inputs() -> (Molecule, d::Options, d::Limits) {
     let m=Molecule {name:"Conditional track fixture".into(),sequence:Sequence::new(Alphabet::Protein,"EVQLLESGGGLVQPGGSLRLSCAASGFTFSSYAMSWVRQAPGKGLEWVSAISGSGGSTYYADSVKGRFTISRDNSKNTLYLQMNSLRAEDTAVYYCARDYGMDVWGQGTLVTVSS").unwrap(),topology:Topology::Linear,features:vec![],metadata:Default::default(),original_genbank:None};
     let o = d::Options {
         references: n::v_mapping::ReferenceSelection {
-            species: n::references::Species::Human,
+            corpus: collagene_antibody_numbering::references::pin(
+                collagene_antibody_numbering::references::HUMAN_IG_ID,
+            )
+            .unwrap(),
             loci: vec![
                 n::v_mapping::Locus::Heavy,
                 n::v_mapping::Locus::Kappa,
@@ -159,7 +162,10 @@ fn mouse_heavy_reference_context_routes_without_extending_species_or_scheme_scop
     molecule.sequence = Sequence::new(Alphabet::Protein,
         "QIQLQQSGPELVKPGASVKISCKASGYTFTDYYINWVKQRPGQGLEWIGWIYPGSGNTKYNEKFKGKATLTVDTSSSTAYMQLSSLTSEDSAVYFCARDYWGTGTTVTVSS").unwrap();
     options.references = n::v_mapping::ReferenceSelection {
-        species: n::references::Species::MouseC57Bl6,
+        corpus: collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::MOUSE_IGH_ID,
+        )
+        .unwrap(),
         loci: vec![n::v_mapping::Locus::Heavy],
     };
     let expected = t::request_revision(&molecule, &options, &limits, &selection()).unwrap();
@@ -359,4 +365,55 @@ fn north_regions_survive_worker_transport_without_requiring_the_display_numberin
     };
     selection.region_definition = t::RegionDefinition::Imgt;
     assert!(protocol::execution::process_request(&changed.encode().unwrap()).is_err());
+}
+
+#[test]
+fn martin_and_independent_abm_regions_roundtrip_the_actual_worker_source() {
+    let (mut molecule, options, limits) = inputs();
+    molecule.sequence = Sequence::new(Alphabet::Protein,
+        "EVQLLESGGGLVQPGGSLRLSCAASGFTFSSYAMSWVRQAPGKGLEWVSAISGSGGSTYYADSVKGRFTISRDNSKNTLYLQMNSLRAEDTAVYYCARDYGMDVAAADAWGQGTLVTVSS").unwrap();
+    let selection = t::Selection {
+        numbering_scheme: t::NumberingScheme::Martin2008,
+        region_definition: t::RegionDefinition::AbM,
+    };
+    let revision = t::request_revision(&molecule, &options, &limits, &selection).unwrap();
+    let request = Request {
+        id: 47,
+        revision: revision.clone(),
+        job: AnalysisJob::AnalyzeAntibody {
+            molecule: molecule.clone(),
+            options: options.clone(),
+            limits: limits.clone(),
+            selection: selection.clone(),
+        },
+    };
+    let wire = request.encode().unwrap();
+    let mut session = protocol::session::AnalysisSession::default();
+    let response = Response::decode(&session.process_request(&wire).unwrap()).unwrap();
+    let AnalysisResult::Antibody(report) = response.result else {
+        panic!("antibody result")
+    };
+    report
+        .validate_for(&molecule, &options, &limits, &selection)
+        .unwrap();
+    assert_eq!(report.selection, selection);
+    assert_eq!(
+        report.tracks[0].cdrs[0].status,
+        t::CdrStatus::Mapped { start: 25, end: 35 }
+    );
+    let actual = report.tracks[0]
+        .residues
+        .iter()
+        .find(|r| r.source_index == 83)
+        .unwrap();
+    assert_eq!(
+        actual.assignment.as_ref().unwrap().position.to_string(),
+        "80"
+    );
+    let mut stale = request;
+    let AnalysisJob::AnalyzeAntibody { selection, .. } = &mut stale.job else {
+        unreachable!()
+    };
+    selection.numbering_scheme = t::NumberingScheme::Chothia1997;
+    assert!(protocol::execution::process_request(&stale.encode().unwrap()).is_err());
 }

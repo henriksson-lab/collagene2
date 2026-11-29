@@ -1,7 +1,7 @@
 //! Synthetic conditional routing fixtures, not a species-classifier calibration.
 use collagene_antibody_numbering::{
     domain_candidates as d, domain_tracks as t, profile,
-    references::{self, Corpus, SourcePolicy, Species},
+    references::{self, Corpus, SourcePolicy},
     v_mapping::{self, Locus, ReferenceSelection},
 };
 use collagene_model::{Alphabet, Molecule, Sequence, Topology};
@@ -9,7 +9,10 @@ const V: &str = "QIQLQQSGPELVKPGASVKISCKASGYTFTDYYINWVKQRPGQGLEWIGWIYPGSGNTKYNEK
 const J: &str = "WGTGTTVTVSS";
 fn reference() -> ReferenceSelection {
     ReferenceSelection {
-        species: Species::MouseC57Bl6,
+        corpus: collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::MOUSE_IGH_ID,
+        )
+        .unwrap(),
         loci: vec![Locus::Heavy],
     }
 }
@@ -61,10 +64,22 @@ fn selection() -> t::Selection {
 }
 #[test]
 fn pinned_mouse_facts_keep_atypical_functional_alleles_and_explicit_j_label_origin() {
-    let corpus = references::load(&Species::MouseC57Bl6).unwrap();
+    let corpus = references::load(
+        &collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::MOUSE_IGH_ID,
+        )
+        .unwrap(),
+    )
+    .unwrap();
     assert!(std::ptr::eq(
         corpus,
-        references::load(&Species::MouseC57Bl6).unwrap()
+        references::load(
+            &collagene_antibody_numbering::references::pin(
+                collagene_antibody_numbering::references::MOUSE_IGH_ID
+            )
+            .unwrap()
+        )
+        .unwrap()
     ));
     assert_eq!(
         (
@@ -95,7 +110,12 @@ fn pinned_mouse_facts_keep_atypical_functional_alleles_and_explicit_j_label_orig
     for j in corpus.j_entries() {
         assert_eq!(
             j.fr4_positions,
-            (118..=128).map(|n| n.to_string()).collect::<Vec<_>>()
+            (118..=128)
+                .map(|n| n
+                    .to_string()
+                    .parse::<collagene_antibody_numbering::Position>()
+                    .unwrap())
+                .collect::<Vec<_>>()
         );
         assert_eq!(j.anchor_offset % 3, usize::from(j.provider_codon_frame - 1));
         assert_ne!(
@@ -115,19 +135,36 @@ fn pinned_mouse_facts_keep_atypical_functional_alleles_and_explicit_j_label_orig
     );
     assert_ne!(
         corpus.revision().unwrap(),
-        references::load(&Species::Human)
+        references::load(
+            &collagene_antibody_numbering::references::pin(
+                collagene_antibody_numbering::references::HUMAN_IG_ID
+            )
             .unwrap()
-            .revision()
-            .unwrap()
+        )
+        .unwrap()
+        .revision()
+        .unwrap()
     );
 }
 #[test]
 fn model_admits_92_canonical_mouse_references_without_repair_or_species_relabeling() {
-    let corpus = references::load(&Species::MouseC57Bl6).unwrap();
+    let corpus = references::load(
+        &collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::MOUSE_IGH_ID,
+        )
+        .unwrap(),
+    )
+    .unwrap();
     let models = v_mapping::models(&reference(), &scoring(), &mut || false).unwrap();
     assert_eq!(models.len(), 1);
     let model = &models[0];
-    assert_eq!(model.species, Species::MouseC57Bl6);
+    assert_eq!(
+        model.corpus,
+        collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::MOUSE_IGH_ID
+        )
+        .unwrap()
+    );
     assert_eq!(model.locus, Locus::Heavy);
     assert_eq!(
         (
@@ -154,7 +191,10 @@ fn model_admits_92_canonical_mouse_references_without_repair_or_species_relabeli
         v_mapping::models(&ReferenceSelection::human_all(), &scoring(), &mut || false).unwrap();
     let subset = v_mapping::models(
         &ReferenceSelection {
-            species: Species::Human,
+            corpus: collagene_antibody_numbering::references::pin(
+                collagene_antibody_numbering::references::HUMAN_IG_ID,
+            )
+            .unwrap(),
             loci: vec![Locus::Kappa],
         },
         &scoring(),
@@ -173,7 +213,10 @@ fn unsupported_mouse_loci_and_unadmitted_scheme_regions_are_explicit_errors() {
     ] {
         assert!(
             ReferenceSelection {
-                species: Species::MouseC57Bl6,
+                corpus: collagene_antibody_numbering::references::pin(
+                    collagene_antibody_numbering::references::MOUSE_IGH_ID
+                )
+                .unwrap(),
                 loci
             }
             .validate()
@@ -238,9 +281,15 @@ fn synthetic_mouse_heavy_route_and_current_bindings_do_not_certify_species_or_ot
 }
 #[test]
 fn corpus_species_policy_and_authored_fr4_labels_cannot_be_silently_rebound() {
-    let corpus = references::load(&Species::MouseC57Bl6).unwrap();
+    let corpus = references::load(
+        &collagene_antibody_numbering::references::pin(
+            collagene_antibody_numbering::references::MOUSE_IGH_ID,
+        )
+        .unwrap(),
+    )
+    .unwrap();
     let mut value = serde_json::to_value(corpus).unwrap();
-    value["species"] = "Human".into();
+    value["taxonomy"]["taxonomy_id"] = "NCBITAXON:9606".into();
     assert!(
         serde_json::from_value::<Corpus>(value)
             .unwrap()
@@ -248,7 +297,7 @@ fn corpus_species_policy_and_authored_fr4_labels_cannot_be_silently_rebound() {
             .is_err()
     );
     let mut value = serde_json::to_value(corpus).unwrap();
-    value["j_entries"][0]["fr4_positions"][0] = "119".into();
+    value["j_entries"][0]["fr4_positions"][0]["number"] = 119.into();
     assert!(
         serde_json::from_value::<Corpus>(value)
             .unwrap()

@@ -69,7 +69,7 @@ fn declaration(
             phase_id: "declared-parts".into(),
             views: vec![ViewDeclaration {
                 id: "view-0".into(),
-                role: "explicit-native-part".into(),
+                role: ViewRole::Part("explicit-native-part".into()),
                 roots: vec![InputAnchor {
                     input_id: plan.inputs[0].id.clone(),
                     source_revision: plan.inputs[0].revision.clone(),
@@ -101,7 +101,7 @@ fn declaration(
         limits: Default::default(),
     }
 }
-fn assessed(report: &VerificationReport) -> &standards::Report {
+fn assessed(report: &VerificationReport) -> &standards::AssessmentPayload {
     match &report.standard_review.as_ref().unwrap().reviews[0].state {
         DeclaredReviewState::Assessed(report) => report,
         other => panic!("expected actual prepared native sequence format: {other:?}"),

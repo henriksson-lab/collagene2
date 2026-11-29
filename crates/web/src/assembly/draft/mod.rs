@@ -29,3 +29,6 @@ pub(crate) mod assembly_standard_view;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod continuation;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod source_order;

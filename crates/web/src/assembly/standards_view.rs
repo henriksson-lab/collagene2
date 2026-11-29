@@ -156,17 +156,17 @@ pub fn AssemblyStandardsPanel(
                     AnalysisResult::AssemblyStandard(r) => {
                         r.validate_binding(&capture.revision)
                             .map_err(|e| e.to_string())?;
-                        if r.sources.len() != 1
-                            || r.sources[0].id != "active-source"
-                            || r.sources[0].revision != capture.source.binding.revision
-                            || r.sources[0].source_length != capture.source.length
-                            || r.sources[0].topology != capture.source.topology
+                        if r.evaluation.sources.len() != 1
+                            || r.evaluation.sources[0].id != "active-source"
+                            || r.evaluation.sources[0].revision != capture.source.binding.revision
+                            || r.evaluation.sources[0].source_length != capture.source.length
+                            || r.evaluation.sources[0].topology != capture.source.topology
                             || r.profile.profile_id != capture.draft.profile
                             || r.profile.profile_identity != capture.profile_identity
-                            || r.assessment.phase_id != capture.draft.phase
-                            || r.assessment.input.items != capture.items
-                            || r.assessment.input.contexts != capture.contexts
-                            || r.assessment.limits != capture.limits
+                            || r.evaluation.assessment.phase_id != capture.draft.phase
+                            || r.evaluation.assessment.input.items != capture.items
+                            || r.evaluation.assessment.input.contexts != capture.contexts
+                            || r.evaluation.assessment.limits != capture.limits
                         {
                             return Err(
                                 "Standard report belongs to another source or declaration.".into(),
@@ -220,11 +220,11 @@ pub fn AssemblyStandardsPanel(
                     }
                     });
                     view! {
-                    <p> {format!("{:?} · phase {} · complete {} · {} comparisons", r.assessment.outcome, r.assessment.phase_id, r.assessment.complete,
-                        r.assessment.comparisons)}</p>
-                    <p class = "helper"> {format!("Observed violations {} · unresolved {} · advisories {}", r.assessment.violations_observed,
-                        r.assessment.indeterminate_observed, r.assessment.advisories_observed)}</p>
-                    {r.assessment.findings.iter().enumerate().skip(page.get()*25).take(25)
+                    <p> {format!("{:?} · phase {} · complete {} · {} comparisons", r.evaluation.assessment.outcome, r.evaluation.assessment.phase_id, r.evaluation.assessment.complete,
+                        r.evaluation.assessment.comparisons)}</p>
+                    <p class = "helper"> {format!("Observed violations {} · unresolved {} · advisories {}", r.evaluation.assessment.violations_observed,
+                        r.evaluation.assessment.indeterminate_observed, r.evaluation.assessment.advisories_observed)}</p>
+                    {r.evaluation.assessment.findings.iter().enumerate().skip(page.get()*25).take(25)
                         .map(|(index, finding)| view! {
                         <details><summary> {format!("{:?} · part {:?}", finding.severity, finding.part_index
                             .map(|i| i + 1))}</summary>
@@ -232,9 +232,9 @@ pub fn AssemblyStandardsPanel(
                             <button class = "text-tool" on:click=move |_| select.run(index)>"Select source coordinates"</button>
                         </details>
                     }).collect_view()}
-                    <p class = "helper"> {format!("Allowed next slots: {} · may finish {} · {}", r.successors.allowed_slots.join(", "), r.successors.may_finish,
-                        r.successors.scope)}</p>
-                    <p class = "helper"> {format!("{} retained findings · limits {:?}", r.assessment.findings.len(), r.assessment.budgets_hit)}</p>
+                    <p class = "helper"> {format!("Allowed next slots: {} · may finish {} · {}", r.evaluation.successors.allowed_slots.join(", "), r.evaluation.successors.may_finish,
+                        r.evaluation.successors.scope)}</p>
+                    <p class = "helper"> {format!("{} retained findings · limits {:?}", r.evaluation.assessment.findings.len(), r.evaluation.assessment.budgets_hit)}</p>
                 }
                 }))
             }
@@ -242,7 +242,7 @@ pub fn AssemblyStandardsPanel(
                 <button class = "text-tool" disabled = move || page.get() == 0
                     on:click=move |_| page.update(|p| *p = p.saturating_sub(1))>"Previous findings"</button>
                 <button class = "text-tool" disabled = move || report.with(|r| r.as_ref()
-                    .is_none_or(|(_, r)|(page.get() + 1)*25 >= r.assessment.findings.len()))
+                    .is_none_or(|(_, r)|(page.get() + 1)*25 >= r.evaluation.assessment.findings.len()))
                     on:click=move |_| page.update(|p| *p += 1)>"Next findings"</button>
             </Show>
         </section>

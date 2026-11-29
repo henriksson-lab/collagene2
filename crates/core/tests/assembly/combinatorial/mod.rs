@@ -16,3 +16,5 @@ mod primer_proposals;
 
 mod combinatorial_physical;
 mod physical_protocol;
+
+mod large_assemblies;

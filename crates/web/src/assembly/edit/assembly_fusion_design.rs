@@ -1,7 +1,7 @@
 //! Editable fusion-position search settings. Parsing declares a bounded request;
 //! it neither searches DNA nor selects a scientifically preferred junction.
 
-pub const MAX_JUNCTIONS: usize = 12;
+use collagene_core::planning::combinatorial::MAX_BINS;
 const MAX_FIELD_BYTES: usize = 20;
 #[derive(Clone, PartialEq, Eq)]
 pub struct WindowForm {
@@ -76,7 +76,7 @@ impl SearchForm {
     }
     pub fn new(junctions: usize) -> Self {
         Self {
-            windows: vec![WindowForm::default(); junctions.min(MAX_JUNCTIONS)],
+            windows: vec![WindowForm::default(); junctions.min(MAX_BINS)],
             max_candidates: "64".into(),
             max_states: "10000".into(),
             reject_palindromes: true,
@@ -85,8 +85,8 @@ impl SearchForm {
         }
     }
     pub fn parse(&self, junctions: usize) -> Result<Parsed, String> {
-        if junctions == 0 || junctions > MAX_JUNCTIONS || self.windows.len() != junctions {
-            return Err("Choose 1–12 declared junctions for fusion-position search.".into());
+        if junctions == 0 || junctions > MAX_BINS || self.windows.len() != junctions {
+            return Err("Choose 1–32 declared junctions for fusion-position search.".into());
         }
         if self
             .windows
@@ -405,7 +405,7 @@ pub fn base_request(
         || regenerate.len() != before.slots.len()
         || before.methods.rows.len() != before.slots.len()
         || before.slots.is_empty()
-        || before.slots.len() > MAX_JUNCTIONS
+        || before.slots.len() > MAX_BINS
     {
         return Err(
             "Choose Golden Gate and an explicit preparation choice for every source.".into(),

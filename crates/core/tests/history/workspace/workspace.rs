@@ -928,7 +928,9 @@ fn current_archive_plan_records_preserve_declared_and_null_standard_and_require_
             phase_id: "declared-parts".into(),
             views: vec![ViewDeclaration {
                 id: "literal-view".into(),
-                role: "literal-part".into(),
+                role: collagene_core::cloning::assembly::standards::declaration::ViewRole::Part(
+                    "literal-part".into(),
+                ),
                 roots: vec![InputAnchor {
                     input_id: "source".into(),
                     source_revision: source.revision(),

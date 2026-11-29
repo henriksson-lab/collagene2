@@ -61,11 +61,11 @@ fn pictured_three_composites_and_exact_alternative_boundary_have_literal_success
         "ACGTTAC",
     );
     let full = standards::assess(&pictured).unwrap();
-    assert_eq!(full.assessment.outcome, Outcome::Conforms);
-    assert!(full.successors.may_finish);
-    assert!(full.successors.allowed_slots.is_empty());
+    assert_eq!(full.evaluation.assessment.outcome, Outcome::Conforms);
+    assert!(full.evaluation.successors.may_finish);
+    assert!(full.evaluation.successors.allowed_slots.is_empty());
     let prefix = standards::assess(&request(&["span-ggag-aatg"], "ACGTTAC")).unwrap();
-    let mut next = prefix.successors.allowed_slots.clone();
+    let mut next = prefix.evaluation.successors.allowed_slots.clone();
     next.sort();
     assert_eq!(
         next,
@@ -78,7 +78,7 @@ fn pictured_three_composites_and_exact_alternative_boundary_have_literal_success
             "span-aatg-ttcg"
         ]
     );
-    assert!(!prefix.successors.may_finish);
+    assert!(!prefix.evaluation.successors.may_finish);
     for (left, right) in [
         ("span-aatg-agcc", "span-agcc-gctt"),
         ("span-aatg-aggt", "span-aggt-gctt"),
@@ -88,7 +88,11 @@ fn pictured_three_composites_and_exact_alternative_boundary_have_literal_success
             "ACGTTAC",
         );
         assert_eq!(
-            standards::assess(&chain).unwrap().assessment.outcome,
+            standards::assess(&chain)
+                .unwrap()
+                .evaluation
+                .assessment
+                .outcome,
             Outcome::Conforms
         );
     }
@@ -102,7 +106,7 @@ fn pictured_three_composites_and_exact_alternative_boundary_have_literal_success
         "ACGTTAC",
     ))
     .unwrap();
-    assert!(wrong.assessment.findings.iter().any(|finding| {
+    assert!(wrong.evaluation.assessment.findings.iter().any(|finding| {
         matches!(
             &finding.kind,
             FindingKind::Grammar(GrammarIssue::InvalidTransition { from, to, .. })
@@ -153,9 +157,9 @@ fn baseline_bsai_sites_and_additional_compatibility_sites_have_distinct_authorit
         ("AACGAGACGTT", "bsmbi", Severity::Advisory, true),
     ] {
         let report = standards::assess(&request(&["span-ggag-cgct"], dna)).unwrap();
-        assert!(report.assessment.complete);
+        assert!(report.evaluation.assessment.complete);
         assert!(
-            report.assessment.findings.iter().any(|finding| {
+            report.evaluation.assessment.findings.iter().any(|finding| {
                 finding.severity == severity
                     && matches!(
                         &finding.kind,
@@ -172,10 +176,10 @@ fn baseline_bsai_sites_and_additional_compatibility_sites_have_distinct_authorit
                     )
             }),
             "{dna}: {:?}",
-            report.assessment.findings
+            report.evaluation.assessment.findings
         );
         assert_eq!(
-            report.assessment.outcome,
+            report.evaluation.assessment.outcome,
             if rule == "bsai" {
                 Outcome::Violations
             } else {
@@ -184,21 +188,34 @@ fn baseline_bsai_sites_and_additional_compatibility_sites_have_distinct_authorit
         );
     }
     let possible = standards::assess(&request(&["span-ggag-cgct"], "AACGGTNTCTT")).unwrap();
-    assert_eq!(possible.assessment.outcome, Outcome::Indeterminate);
-    assert!(possible.assessment.findings.iter().any(|finding| {
-        matches!(
-            &finding.kind,
-            FindingKind::Rule {
-                rule_id,
-                issue: RuleIssue::Site { certainty: Certainty::Possible, .. }
-            } if rule_id == "bsai"
-        )
-    }));
+    assert_eq!(
+        possible.evaluation.assessment.outcome,
+        Outcome::Indeterminate
+    );
+    assert!(
+        possible
+            .evaluation
+            .assessment
+            .findings
+            .iter()
+            .any(|finding| {
+                matches!(
+                    &finding.kind,
+                    FindingKind::Rule {
+                        rule_id,
+                        issue: RuleIssue::Site { certainty: Certainty::Possible, .. }
+                    } if rule_id == "bsai"
+                )
+            })
+    );
     let mut limited = request(&["span-ggag-cgct"], "ACGTTAC");
     limited.limits.max_comparisons = 1;
     let limited_report = standards::assess(&limited).unwrap();
-    assert!(!limited_report.assessment.complete);
-    assert_eq!(limited_report.assessment.outcome, Outcome::Indeterminate);
+    assert!(!limited_report.evaluation.assessment.complete);
+    assert_eq!(
+        limited_report.evaluation.assessment.outcome,
+        Outcome::Indeterminate
+    );
     let mut changed = limited.clone();
     changed.profile_identity = "0".repeat(64);
     assert!(standards::assess(&changed).is_err());
@@ -212,7 +229,7 @@ fn baseline_bsai_sites_and_additional_compatibility_sites_have_distinct_authorit
     tampered.profile.catalog_pin.content_hash = "0".repeat(64);
     assert!(
         tampered
-            .validate_binding(&tampered.context_revision)
+            .validate_binding(&tampered.evaluation.context_revision)
             .is_err()
     );
 }
@@ -235,10 +252,13 @@ fn original_reverse_and_origin_crossing_intervals_retain_actual_source_coordinat
         req.items[0].interval.start = start;
         req.items[0].reverse = reverse;
         let report = standards::assess(&req).unwrap();
-        assert_eq!(report.assessment.outcome, Outcome::Conforms);
+        assert_eq!(report.evaluation.assessment.outcome, Outcome::Conforms);
         assert_eq!(report.map_interval(0, 0, 7).unwrap(), expected);
-        assert_eq!(report.assessment.input.items[0].reverse, reverse);
-        assert_eq!(report.sources[0].revision, req.axes[0].molecule.revision());
+        assert_eq!(report.evaluation.assessment.input.items[0].reverse, reverse);
+        assert_eq!(
+            report.evaluation.sources[0].revision,
+            req.axes[0].molecule.revision()
+        );
     }
 }
 
@@ -285,7 +305,7 @@ fn actual_pcr_literal_additions_and_stored_bottom_axis_leave_cloning_unchanged()
                 phase_id: "declared-parts".into(),
                 views: vec![ViewDeclaration {
                     id: "prepared-body".into(),
-                    role: "explicit whole syntax body".into(),
+                    role: ViewRole::Part("explicit whole syntax body".into()),
                     roots: vec![InputAnchor {
                         input_id: "body".into(),
                         source_revision: plan.inputs[0].revision.clone(),

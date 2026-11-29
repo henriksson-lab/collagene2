@@ -1,0 +1,1 @@
+Independently authored minimal EMMA 2017 factual parameters and rules. Code/encoding MIT; source SI remains CC BY-NC 4.0. No source assets, full sequence collection or upstream software redistributed. See profile sources and [admission scope](../../../../docs/audits/emma-context-admission-current.md).

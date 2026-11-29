@@ -85,11 +85,10 @@ pub fn AssemblyFusionView(
         cancel.run(());
         if form.with_untracked(|value| value.windows.len() != count) {
             form.update(|value| {
-                value.windows =
-                    vec![
-                        WindowForm::default();
-                        count.min(crate::assembly::edit::assembly_fusion_design::MAX_JUNCTIONS)
-                    ]
+                value.windows = vec![
+                    WindowForm::default();
+                    count.min(collagene_core::planning::combinatorial::MAX_BINS)
+                ]
             });
         }
     });

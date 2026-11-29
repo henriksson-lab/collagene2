@@ -13,6 +13,7 @@ use crate::cloning::preparation::review::TargetContext;
 use crate::platform::worker::CachedWorker;
 use crate::primers::primer_picker::ResolveRequest;
 use crate::sources::identity::SourceInfo;
+use collagene_core::planning::combinatorial::MAX_BINS;
 use collagene_core::{
     cloning::{
         assembly::{
@@ -139,7 +140,10 @@ pub fn AssemblyWorkspace(
     sources: Memo<Vec<SourceInfo>>,
     active_source: Memo<SourceInfo>,
     selected_region: Callback<(), Option<(usize, usize)>>,
-    get_source: Callback<EventBinding, Result<Molecule, String>>,
+    capture_sources: Callback<
+        crate::assembly::draft::source_order::model::CaptureRequest,
+        Result<Vec<Arc<CapturedSource>>, String>,
+    >,
     on_navigate: Callback<SelectionNavigation>,
     on_review: Callback<ReviewRequest, Result<(), String>>,
     on_finalize: Callback<ReviewRequest, Result<(), String>>,
@@ -252,51 +256,34 @@ pub fn AssemblyWorkspace(
                 (a, b)
             }
         };
-        let molecule = match get_source.run(source.binding.clone()) {
-            Ok(v) => v,
-            Err(e) => {
-                status.set(e);
-                return;
-            }
-        };
-        if active_source.get_untracked().binding != source.binding {
-            status.set("The active source changed before capture. Select the region again.".into());
-            return;
-        }
-        let mut next = draft.get_untracked();
-        let index = next.active_slot;
-        if index >= next.slots.len() {
-            status.set("Choose an assembly slot first.".into());
-            return;
-        }
-        if let Err(error) = next.clear_slot_substitutions(index) {
-            status.set(error);
-            return;
-        }
-        next.slots[index].material_origin = None;
-        next.slots[index].captured = Some(Arc::new(CapturedSource { source, molecule }));
-        next.slots[index].anneal_bottom = None;
-        let orientation = next.methods.rows[index].reverse;
-        next.slots[index].selector = assembly_intent::Selector::ReferenceRange {
-            start,
-            end,
-            reverse: orientation,
-        };
-        next.slots[index].digest_geometry = None;
-        next.junction_edits.clear();
-        let orientation = next.methods.rows[index].reverse;
-        next.methods.rows[index] = OverlapInput {
-            preparation: OverlapPreparation::ExactPcr,
-            reverse: orientation,
-            ..Default::default()
-        };
-        next.sync_rows();
-        match next.validate() {
-            Ok(()) => {
+        let bound_epoch = epoch.get_untracked();
+        let expected = identity.get_untracked();
+        let index = draft.with_untracked(|draft| draft.active_slot);
+        let result = draft
+            .with_untracked(|draft| {
+                draft.source_capture_request(vec![source.clone()], Some((index, false)))
+            })
+            .and_then(|request| capture_sources.run(request))
+            .and_then(|mut captures| {
+                if captures.len() != 1
+                    || epoch.get_untracked() != bound_epoch
+                    || identity.get_untracked() != expected
+                    || active_source.get_untracked().binding != source.binding
+                {
+                    return Err(
+                        "The source or draft changed before capture; select it again.".into(),
+                    );
+                }
+                draft.with_untracked(|draft| {
+                    draft.with_reference_source(index, captures.remove(0), start, end)
+                })
+            });
+        match result {
+            Ok(next) => {
                 draft.set(next);
-                status.set("Source region pinned to this slot. Review the intended construct, then choose or design its PCR primers/preparation.".into());
+                status.set("Source region pinned. Review the intended construct and choose its PCR or other explicit preparation.".into());
             }
-            Err(e) => status.set(e),
+            Err(error) => status.set(error),
         }
     });
     let pin_bottom = Callback::new(move |()| {
@@ -312,28 +299,41 @@ pub fn AssemblyWorkspace(
             );
             return;
         }
-        let molecule = match get_source.run(source.binding.clone()) {
-            Ok(m) => m,
+        let bound_epoch = epoch.get_untracked();
+        let expected = identity.get_untracked();
+        let index = draft.with_untracked(|draft| draft.active_slot);
+        let captured = draft
+            .with_untracked(|draft| {
+                draft.source_capture_request(vec![source.clone()], Some((index, true)))
+            })
+            .and_then(|request| capture_sources.run(request));
+        let mut captured = match captured {
+            Ok(captured) => captured,
             Err(error) => {
                 status.set(error);
                 return;
             }
         };
-        if active_source.get_untracked().binding != source.binding {
-            status.set("The viewer source changed; capture the bottom oligo again.".into());
+        if captured.len() != 1
+            || epoch.get_untracked() != bound_epoch
+            || identity.get_untracked() != expected
+            || active_source.get_untracked().binding != source.binding
+        {
+            status.set("The source or draft changed; capture the bottom oligo again.".into());
             return;
         }
         let mut next = draft.get_untracked();
-        let index = next.active_slot;
         if next.methods.mode != Mode::Ligation
             || next.alternatives.is_some()
             || index >= next.slots.len()
             || next.slots[index].captured.is_none()
         {
-            status.set("Use ordered ligation and pin this fragment’s top oligo before capturing its bottom strand.".into());
+            status.set(
+                "Choose ordered ligation and pin the top oligo before its bottom strand.".into(),
+            );
             return;
         }
-        next.slots[index].anneal_bottom = Some(Arc::new(CapturedSource { source, molecule }));
+        next.slots[index].anneal_bottom = Some(captured.remove(0));
         next.methods.rows[index].preparation = OverlapPreparation::AnnealedOligos;
         next.methods.rows[index].anneal_candidate = None;
         next.methods.rows[index].repair = None;
@@ -898,17 +898,41 @@ pub fn AssemblyWorkspace(
         <Show when=move||draft.with(|d|d.methods.mode==Mode::Recombination)><crate::assembly::draft::assembly_multisite_view::MultisiteSettings draft epoch busy=workspace_busy/></Show>
         <p class="helper" aria-label="Current assembly method"><strong>"Current method: "</strong>{move||draft.with(|d|method_overview(&d.methods))}". Review the intended construct to edit preparation settings in step 3."</p>
         </details>
-        <nav class="assembly-slot-ribbon" aria-label="Assembly fragment order">
-        <crate::assembly::draft::assembly_standard_view::AssemblyStandardControls draft locked=Memo::new(move |_| workspace_busy.get() || busy.get())/>
-        <For each=move||draft.with(|d|(0..d.slots.len()).collect::<Vec<_>>()) key=|i|*i children=move|i|view!{
-            <button class="assembly-slot-tab" class:active=move||draft.with(|d|d.active_slot==i) aria-pressed=move||draft.with(|d|d.active_slot==i) on:click=move|_|draft.update(|d|d.active_slot=i)>
-                <strong>{move||draft.with(|d|format!("{}. {}",i+1,d.slots.get(i).map(|s|s.label.as_str()).unwrap_or("Fragment")))}</strong>
-                <span>{move||draft.with(|d|d.slots.get(i).map(|s|match s.captured.as_deref(){Some(c)=>format!("{} · {}",c.source.name,crate::assembly::draft::model::selector_label(&s.selector)),None=>"Choose source…".into()}).unwrap_or_default())}</span>
-            </button>
-        }/>
-        </nav>
-        <details class="assembly-source-edit" prop:open=move||frozen.with(|value|value.is_none())><summary>"Source region and orientation"</summary><div class="assembly-source-stage"><div class="assembly-slot-list" role="group" aria-label="Ordered assembly fragment slots">
-        <For each=move||draft.with(|d|(0..d.slots.len()).collect::<Vec<_>>()) key=|i|*i children=move|i|view!{<Show when=move||draft.with(|d|d.active_slot==i)><article class="assembly-slot"><h3>{move||draft.with(|d|d.slots.get(i).map(|s|s.label.clone()).unwrap_or_default())}</h3><details class="assembly-fragment-options"><summary>"Fragment options"</summary><label>"Slot label"<input maxlength="80" aria-label=format!("Assembly slot {} label",i+1) prop:value=move||draft.with(|d|d.slots.get(i).map(|s|s.label.clone()).unwrap_or_default()) on:input=move|e|draft.update(|d|if let Some(s)=d.slots.get_mut(i){s.label=event_target_value(&e)})/></label><div class="method-row-actions"><button class="text-tool" disabled=move||i==0||draft.with(|d|d.alternatives.is_some()) on:click=move|_|draft.update(|d|{if d.alternatives.is_none()&&i>0&&i<d.slots.len(){d.slots.swap(i,i-1);d.methods.swap_rows(i,i-1);d.junction_edits.clear();d.active_slot=i-1;d.sync_rows();}})>"Move earlier"</button><button class="text-tool" disabled=move||draft.with(|d|d.alternatives.is_some()||i+1>=d.slots.len()) on:click=move|_|draft.update(|d|{if d.alternatives.is_none()&&i+1<d.slots.len(){d.slots.swap(i,i+1);d.methods.swap_rows(i,i+1);d.junction_edits.clear();d.active_slot=i+1;d.sync_rows();}})>"Move later"</button><button class="text-tool" disabled=move||draft.with(|d|d.alternatives.is_some()||d.slots.len()<=if d.methods.mode==Mode::Tailing{2}else{1}) on:click=move|_|draft.update(|d|{if d.alternatives.is_none()&&d.slots.len()>if d.methods.mode==Mode::Tailing{2}else{1}&&i<d.slots.len(){if let Err(error)=d.clear_slot_substitutions(i){status.set(error);return;}d.slots.remove(i);d.methods.remove_row(i);d.junction_edits.clear();d.active_slot=d.active_slot.min(d.slots.len()-1);d.sync_rows();}})>"Remove slot"</button></div></details>
+        <crate::assembly::draft::assembly_standard_view::AssemblyStandardControls draft locked=Memo::new(move |_|workspace_busy.get()||busy.get())/>
+        <details class="assembly-source-edit" prop:open=move || frozen.with(|value|value.is_none())>
+            <summary>"Sources, order and regions"</summary>
+            <crate::assembly::draft::source_order::view::SourceOrderControls draft sources epoch
+                locked=Memo::new(move |_|workspace_busy.get()||busy.get()) capture_sources status/>
+            <div class="assembly-source-stage"><div class="assembly-slot-list" role="group" aria-label="Ordered assembly fragment slots">
+        <For each=move || draft.with(|draft|(0..draft.slots.len()).collect::<Vec<_>>())
+            key=|index| *index children=move |i| view! {
+            <Show when=move || draft.with(|draft|draft.active_slot==i)>
+                <article class="assembly-slot">
+                    <h3>{move || draft.with(|draft|draft.slots.get(i).map(|slot|slot.label.clone()).unwrap_or_default())}</h3>
+                    <details class="assembly-fragment-options"><summary>"Fragment options"</summary>
+                        <label>"Slot label"
+                            <input maxlength="80" aria-label=format!("Assembly slot {} label",i+1)
+                                prop:value=move || draft.with(|draft|draft.slots.get(i).map(|slot|slot.label.clone()).unwrap_or_default())
+                                on:input=move |event|draft.update(|draft| {
+                                    if let Some(slot)=draft.slots.get_mut(i) {slot.label=event_target_value(&event);}
+                                })/>
+                        </label>
+                        <div class="method-row-actions">
+                            <button class="text-tool" disabled=move ||draft.with(|draft|draft.alternatives.is_some()
+                                ||draft.slots.len()<=if draft.methods.mode==Mode::Tailing {2}else {1})
+                                on:click=move |_|draft.update(|draft| {
+                                    if draft.alternatives.is_none()&&i<draft.slots.len()
+                                        &&draft.slots.len()>if draft.methods.mode==Mode::Tailing {2}else {1} {
+                                        if let Err(error)=draft.clear_slot_substitutions(i) {status.set(error);return;}
+                                        draft.slots.remove(i);
+                                        draft.methods.remove_row(i);
+                                        draft.junction_edits.clear();
+                                        draft.active_slot=draft.active_slot.min(draft.slots.len()-1);
+                                        draft.sync_rows();
+                                    }
+                                })>"Remove slot"</button>
+                        </div>
+                    </details>
             <p>{move||draft.with(|d|d.slots.get(i).map(|s|match s.captured.as_deref(){Some(c)=>format!("{} · {}",c.source.name,crate::assembly::draft::model::selector_label(&s.selector)),None=>"No source fragment set".into()}).unwrap_or_default())}</p>
             <p class="helper"><strong>"Declared preparation: "</strong>{move||draft.with(|d|preparation_overview(&d.methods,i))}</p>
             <crate::history::run_origin_view::SourceOriginPicker source=Memo::new(move|_|draft.with(|d|d.slots.get(i).and_then(|s|s.captured.as_ref().map(|c|c.source.clone())))) epoch get_workspace=snapshot selected=Memo::new(move|_|draft.with(|d|d.slots.get(i).and_then(|s|s.material_origin.clone()))) on_select=Callback::new(move|pin|{let next=draft.get_untracked().set_material_origin(i,pin)?;draft.set(next);Ok(())})/>
@@ -922,11 +946,6 @@ pub fn AssemblyWorkspace(
             <Show when=move||draft.with(|d|d.slots.get(i).is_some_and(|slot|matches!(&slot.selector,assembly_intent::Selector::MaterialStrandRange{..})))><label class="checkbox-label"><input type="checkbox" aria-label=format!("Reverse prepared fragment {}",i+1) prop:checked=move||draft.with(|d|d.methods.rows.get(i).is_some_and(|row|row.reverse)) on:change=move|event|draft.update(|d|{if let Some(row)=d.methods.rows.get_mut(i){row.reverse=event_target_checked(&event);}})/>"Reverse prepared fragment"</label><p class="helper">"Preparation orientation is separate from the selected source strand. Primer proposals declare their own source frame."</p></Show>
             <div class="method-row-actions"><button class="text-tool" on:click=move|_|{let current=draft.get_untracked();let result=(||->Result<_,String>{let slot=current.slots.get(i).ok_or("Choose a source first")?;let capture=slot.captured.as_ref().ok_or("Pin a source first")?;let review=source_review.get_untracked();let length=slot.selector.length().map_err(|e|e.to_string())?;let regions=crate::assembly::edit::assembly_edit_model::top_regions(&current,i,0,length,review.as_deref())?;Ok(SelectionNavigation{source:capture.source.binding.clone(),regions,description:crate::assembly::draft::model::selector_label(&slot.selector)})})();match result{Ok(nav)=>on_navigate.run(nav),Err(error)=>status.set(error)}}>"View source region"</button></div>
         </article></Show>}/></div>
-        <button class="button secondary" disabled=move||draft.with(|d|d.alternatives.is_some()||d.slots.len()>=if d.methods.mode==Mode::Tailing{2}else{12}) on:click=move|_|{
-            let mut next=draft.get_untracked();
-            if next.alternatives.is_some()||next.slots.len()>=if next.methods.mode==Mode::Tailing{2}else{12}{return;}
-            match crate::assembly::edit::assembly_substitution_model::append_slot(&next) {Ok(next)=>draft.set(next),Err(error)=>status.set(error)}
-        }>"Add fragment slot"</button>
         <details class="assembly-library-options"><summary>"Source alternatives / library"</summary><crate::assembly::draft::assembly_alternatives_view::AssemblyAlternativesView draft epoch/></details>
         <Show when=move||draft.with(|d|d.methods.mode==Mode::Ligation&&d.alternatives.is_none())><details class="assembly-fragment-options"><summary>"Use an annealed oligo insert"</summary><p class="helper">"Pin the top oligo for this slot using Use whole source, then open the bottom oligo in the viewer and capture it below. Both ordered sequences are 5′→3′. The top source region declares your intended reference contribution; add any intended extra junction bases separately, before reaction simulation."</p><button class="button secondary" on:click=move|_|pin_bottom.run(())>"Capture viewer source as bottom oligo"</button><p class="helper">{move||draft.with(|d|d.slots.get(d.active_slot).and_then(|slot|slot.anneal_bottom.as_ref()).map(|capture|format!("Pinned bottom: {} · {} bases",capture.source.name,capture.molecule.sequence.len())).unwrap_or_else(||"No bottom oligo captured for this slot.".into()))}</p></details></Show>
         <section class="assembly-set-fragment"><p>{move||format!("Active viewer source: {} · set {}",active_source.get().name,draft.with(|d|d.slots.get(d.active_slot).map(|s|s.label.as_str()).unwrap_or("selected slot").to_owned()))}</p><button class="button primary" on:click=move|_|pin.run(1)>"Set from sequence selection"</button><button class="button secondary" on:click=move|_|pin.run(0)>"Use whole source"</button><button class="button secondary" on:click=move|_|pin.run(2)>"Keep outside selection"</button><p class="helper">"Keep outside selection retains the complementary path on circular DNA, including an origin crossing. This sets intended source coordinates; it does not digest, amplify or prove a physical fragment."</p></section></div></details>
@@ -1259,7 +1278,7 @@ fn FrozenWorkspace(
 
 fn default_regeneration(draft: &Draft, proposed: &[assembly_junction_edit::Edit]) -> Vec<bool> {
     let n = draft.slots.len();
-    if n == 0 || n > 12 {
+    if n == 0 || n > MAX_BINS {
         return Vec::new();
     }
     let mut selected = (0..n)

@@ -64,7 +64,7 @@ struct Seed<'a> {
     findings: &'a [crate::assessment::Finding],
     budgets_hit: &'a [crate::assessment::BudgetHit],
 }
-const AUTHORITY: &str = "Source-bound local phase format only; no native prior-product, stock, activity or experimental authority";
+pub(crate) const AUTHORITY: &str = "Source-bound local phase format only; no native prior-product, stock, activity or experimental authority";
 
 pub(crate) fn create(
     profile: &Profile,

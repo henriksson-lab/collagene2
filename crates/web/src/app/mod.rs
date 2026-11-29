@@ -2411,12 +2411,8 @@ pub fn App() -> impl IntoView {
                                             sources=Memo::new(move|_|documents.with(|docs|docs.iter().map(recombination_source_info).collect()))
                                             active_source=Memo::new(move|_|documents.with(|docs|recombination_source_info(&docs[active.get()])))
                                             selected_region=Callback::new(move|():()|{if inspected_feature.get_untracked().is_some_and(|f|f.location.spans().len()>1){return None;}selection.get_untracked()})
-                                            get_source=Callback::new(move|binding:collagene_core::material::lineage::EventBinding|documents.with_untracked(|docs|{
-                                                let doc=docs.iter().find(|d|d.id==binding.document_id).ok_or("The selected source document is unavailable.")?;
-                                                let exact=doc.revision_molecule(&binding.event_id).map_err(|e|e.to_string())?;
-                                                if exact.revision()!=binding.revision{return Err("The selected source event changed.".into());}
-                                                Ok(exact)
-                                            }))
+                                            capture_sources=Callback::new(move|request:crate::assembly::draft::source_order::model::CaptureRequest|
+                                                documents.with_untracked(|documents|request.capture(documents)))
                                             on_navigate=navigate_assembly on_review=review_assembly on_finalize=finalize_assembly
                                             on_products=Callback::new(move|products:Vec<Molecule>|session.add_documents(products))
                                             primer_sources=primer_sources list_primers=list_saved_primers resolve_primer=resolve_saved_primer/>

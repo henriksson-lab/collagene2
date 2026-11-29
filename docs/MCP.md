@@ -1398,7 +1398,7 @@ This brings the regular native tool inventory to190. [Scientific profile](SEQUEN
 
 `check_construct_qc {document, options, finding_start?, max_findings?}` resolves an exact immutable `DocumentRef` and invokes the core's current structural QC owner. `options` is `construct_qc::Options`: genetic code, exact source/annotation revision declarations, explicit reference pins, fusion register and junction declarations. It returns individual pass/fail/indeterminate/informational counts, paged feature indices and native locations, source/annotation/options/reference/context/report revisions and a complete `construct-qc.json` artifact (at most 2 MiB). Annotation-role declarations remain assumptions; a stale declaration does not become verified identity. There is no aggregate expression, packaging, titre or experimental-success verdict. See [construct QC model](audits/construct-qc-current.md).
 
-`list_assembly_standards {}` returns exact installed profile/catalogue pins, source evidence and full phase definitions. Select an explicit `phase_id` from the discovered profile; there is no implicit default. Definitions distinguish item bodies, whole items, contextual layout/site requirements and unresolved facts. Discovery is documentary scope, not full-toolkit, host or physical compliance.
+`list_assembly_standards {"query":{"Page":{"start":0,"count":8}}}` returns compact installed profile identities, scope, exact catalogue pins and phase IDs. Pages accept 1–32 entries and retain `profile_count`, `next_start` and `done`; no definitions are silently omitted. Request one full source-backed definition with `{"query":{"Profile":{"profile_id":"…","profile_identity":"…"}}}` using the advertised exact identity. Empty requests, floating identities and stale pins are refused. Every response retains the existing 512 KiB bound. Select an explicit `phase_id`; there is no default phase. Full definitions distinguish item bodies, whole items, contextual layout/site requirements and unresolved facts. Discovery is documentary scope, not full-toolkit, host or physical compliance.
 
 `check_assembly_standard {profile_id, profile_identity, phase_id, axes, items, contexts, limits, finding_start?, max_findings?}` resolves up to 128 `{id, document}` axes from immutable documents, retaining each declared axis once. Each item has `{id, slot, axis_id, interval:{start,length}, reverse, body_start, body_end}`. Contexts have `{class_id, axis_id, interval:{start,length}, reverse, members:[item_id,...]}`; membership and whole-circle scope are explicit. Coordinates are zero-based, body end is exclusive in the oriented item, and a circular interval may wrap once. Equal DNA does not merge distinct axis IDs. Inline molecules are refused.
 
@@ -1428,3 +1428,10 @@ Node/edge pages accompany a complete bounded JSON artifact; capped display expos
 frontier omissions. Original operands stop at their selected events. Recorded
 assessments remain historical; this tool does not replay material reconstruction,
 publish stock or establish current availability or per-base physical ancestry.
+
+
+Native declared-standard artifacts keep one exact profile table for all assessed
+phase rows; each row binds its profile ID and identity. Printable and compact
+reviews resolve those exact retained facts, including documentary custom facts,
+rather than substituting a current installed definition. A missing/conflicting
+entry is malformed evidence, not an unavailable-profile fallback.

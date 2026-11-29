@@ -627,7 +627,9 @@ async fn declared_standard_survives_session_workspace_and_candidate_with_fresh_a
             phase_id: "declared-parts".into(),
             views: vec![ViewDeclaration {
                 id: "view-0".into(),
-                role: "promoter-part".into(),
+                role: collagene_core::cloning::assembly::standards::declaration::ViewRole::Part(
+                    "promoter-part".into(),
+                ),
                 roots: vec![InputAnchor {
                     input_id: "source".into(),
                     source_revision: source.revision(),
@@ -708,7 +710,7 @@ async fn declared_standard_survives_session_workspace_and_candidate_with_fresh_a
     missing.as_object_mut().unwrap().remove("standard");
     reject(&client, "propose_plan", missing).await;
     let mut excessive = proposal.clone();
-    excessive["standard"]["reviews"][0]["views"][0]["role"] = json!("x".repeat(129));
+    excessive["standard"]["reviews"][0]["views"][0]["role"] = json!({"Part":"x".repeat(129)});
     reject(&client, "propose_plan", excessive).await;
     let proposed = call(&client, "propose_plan", proposal.clone()).await;
     assert_eq!(proposed["plan_revision"], plan.revision());
@@ -843,7 +845,9 @@ async fn actual_prepared_pcr_standard_axes_survive_sdk_verification_without_chan
             phase_id: "declared-parts".into(),
             views: vec![ViewDeclaration {
                 id: "view-0".into(),
-                role: "actual-PCR-prepared-format".into(),
+                role: collagene_core::cloning::assembly::standards::declaration::ViewRole::Part(
+                    "actual-PCR-prepared-format".into(),
+                ),
                 roots: vec![InputAnchor {
                     input_id: "body".into(),
                     source_revision: source.revision(),
@@ -906,6 +910,11 @@ async fn actual_prepared_pcr_standard_axes_survive_sdk_verification_without_chan
     let DeclaredReviewState::Assessed(report) = &review.reviews[0].state else {
         panic!("actual prepared view unavailable")
     };
+    assert_eq!(review.profiles.len(), 1);
+    assert_eq!(
+        review.profile_for(report).unwrap().profile_id,
+        report.assessment.profile_id
+    );
     assert_eq!(
         report.assessment.outcome,
         collagene_assembly_standards::assessment::Outcome::Conforms
@@ -947,6 +956,11 @@ async fn actual_prepared_pcr_standard_axes_survive_sdk_verification_without_chan
     let DeclaredReviewState::Assessed(report) = &review.reviews[0].state else {
         panic!("actual stored Bottom view unavailable")
     };
+    assert_eq!(review.profiles.len(), 1);
+    assert_eq!(
+        review.profile_for(report).unwrap().profile_id,
+        report.assessment.profile_id
+    );
     assert_eq!(
         report.assessment.outcome,
         collagene_assembly_standards::assessment::Outcome::Conforms
@@ -1034,7 +1048,9 @@ async fn phytobrick_advice_uses_actual_native_pcr_axes_through_generic_sdk_workf
             phase_id: "declared-parts".into(),
             views: vec![ViewDeclaration {
                 id: "view-0".into(),
-                role: "actual prepared syntax body".into(),
+                role: collagene_core::cloning::assembly::standards::declaration::ViewRole::Part(
+                    "actual prepared syntax body".into(),
+                ),
                 roots: vec![InputAnchor {
                     input_id: "body".into(),
                     source_revision: source.revision(),
@@ -1082,6 +1098,11 @@ async fn phytobrick_advice_uses_actual_native_pcr_axes_through_generic_sdk_workf
         let DeclaredReviewState::Assessed(report) = &review.reviews[0].state else {
             panic!("actual native axis unavailable")
         };
+        assert_eq!(review.profiles.len(), 1);
+        assert_eq!(
+            review.profile_for(report).unwrap().profile_id,
+            PHYTOBRICK_2015_ID
+        );
         assert_eq!(report.assessment.profile_id, PHYTOBRICK_2015_ID);
         assert_eq!(report.assessment.outcome, Outcome::Conforms);
         assert!(report.assessment.complete);

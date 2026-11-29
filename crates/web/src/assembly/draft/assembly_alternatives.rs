@@ -10,10 +10,10 @@ use crate::cloning::preparation::cloning_methods_model::MethodsState;
 use crate::cloning::preparation::cloning_methods_model::OverlapInput;
 use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
 use collagene_core::cloning::assembly::junction_edit as assembly_junction_edit;
+use collagene_core::planning::combinatorial::MAX_BINS;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-pub const MAX_BINS: usize = 12;
 pub const MAX_CHOICES_PER_BIN: usize = 64;
 pub const MAX_CHOICES: usize = 256;
 pub const MAX_ROWS: usize = 256;

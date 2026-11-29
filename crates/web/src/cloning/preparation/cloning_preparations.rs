@@ -1,6 +1,7 @@
 //! Shared conversion of editable preparation rows to existing typed recipes.
 use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
 use crate::cloning::preparation::cloning_methods_model::{MethodsState, Mode};
+use collagene_core::planning::combinatorial::{MAX_BINS, MAX_INPUTS};
 use collagene_core::{planning::plan::PlanInput, sequence::analysis::Primer};
 use collagene_model::Molecule;
 
@@ -15,8 +16,8 @@ pub(crate) fn prepared_rows(
     String,
 > {
     use collagene_core::cloning::assembly::recipe::{FragmentSpec, Preparation, RunPreparation};
-    if state.rows.is_empty() || state.rows.len() > 12 || input_count > 24 {
-        return Err("Choose 1–12 ordered preparation rows and their exact original sources".into());
+    if state.rows.is_empty() || state.rows.len() > MAX_BINS || input_count > MAX_INPUTS {
+        return Err("Choose 1–32 ordered preparation rows and their exact original sources".into());
     }
     let roles = state.role_ids(state.rows.len())?;
     let ids = state.all_input_ids()?;

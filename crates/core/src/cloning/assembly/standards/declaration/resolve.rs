@@ -169,12 +169,20 @@ impl Resolver {
                             "Prepared intent has no actual compiler-bound native producer.",
                         ));
                     };
-                    if view.role == FINAL_PRODUCT_ROLE
+                    if matches!(view.role, ViewRole::FinalProduct)
                         && index.checked_add(1) != Some(plan.steps.len())
                     {
                         return Err(fail(
                             UnavailableKind::UnrelatedPreparedSource,
                             "Reserved assembled-product role does not name the actual final native producer.",
+                        ));
+                    }
+                    if matches!(view.role, ViewRole::RetainedOrigin { .. })
+                        && !view.retained_source_matches(plan, *index)
+                    {
+                        return Err(fail(
+                            UnavailableKind::UnrelatedPreparedSource,
+                            "Selected saved-origin view does not match this actual reconstruction prefix, input or event.",
                         ));
                     }
                     let roots = self.dependencies.entry(*index).or_insert_with(|| {
@@ -387,11 +395,20 @@ impl Resolver {
             items,
             contexts,
         };
-        input.validate(limits).map_err(|_| ReviewUnavailable {
-            kind: UnavailableKind::InvalidInterval,
-            view_index: None,
-            message: "Declared intervals, bodies or contexts are outside the admitted actual axes."
-                .into(),
+        input.validate(limits).map_err(|error| match error {
+            collagene_assembly_standards::Error::Limit(_) => ReviewUnavailable {
+                kind: UnavailableKind::ResourceLimit,
+                view_index: None,
+                message: "Aggregate selected item geometry exceeds the admitted phase allowance."
+                    .into(),
+            },
+            _ => ReviewUnavailable {
+                kind: UnavailableKind::InvalidInterval,
+                view_index: None,
+                message:
+                    "Declared intervals, bodies or contexts are outside the admitted actual axes."
+                        .into(),
+            },
         })?;
         Ok((input, coordinates, sources))
     }

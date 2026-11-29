@@ -7,6 +7,7 @@ use crate::cloning::preparation::{
     review::TargetContext,
 };
 use crate::{io::download::ExportArtifact, platform::worker::CachedWorker};
+use collagene_core::planning::combinatorial::MAX_BINS;
 use collagene_core::{
     chemistry::EndTreatment,
     documents::transfer::Candidate,
@@ -50,7 +51,8 @@ pub(super) fn PreparedPoolSection(
         }
         let context = source_context.get()?;
         let revisions = source_revisions.get()?;
-        if state.rows.is_empty() || state.rows.len() > 12 || context.len() != state.rows.len() {
+        if state.rows.is_empty() || state.rows.len() > MAX_BINS || context.len() != state.rows.len()
+        {
             return None;
         }
         state.role_ids(state.rows.len()).ok()?;

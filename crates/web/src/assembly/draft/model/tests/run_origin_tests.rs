@@ -484,3 +484,149 @@ fn mismatched_persisted_origin_is_refused_while_explicit_source_edit_clears_it()
     assert_eq!(changed.circular, draft.circular);
     assert!(changed.junction_edits == draft.junction_edits);
 }
+
+#[test]
+fn retained_phase_picker_requires_active_exact_saved_event_and_roundtrips_intent() {
+    use crate::assembly::draft::assembly_standard_model::StandardDraft;
+    use collagene_core::cloning::assembly::standards::{
+        self,
+        declaration::{PriorBinding, ProducerBinding, ProfileRef, ViewRole},
+    };
+    let mut draft = saved_pcr();
+    let profile = standards::catalogue()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.profile_id == collagene_assembly_standards::profile::RFC1000_L0_ID)
+        .unwrap();
+    let mut standard = StandardDraft::capture(
+        &draft,
+        ProfileRef {
+            profile_id: profile.profile_id,
+            profile_identity: profile.profile_identity,
+        },
+        "declared-parts".into(),
+    )
+    .unwrap();
+    let choices = standard.retained_choices(&draft, 0).unwrap();
+    assert_eq!(choices.len(), 1);
+    let chosen = &choices[0];
+    let ViewRole::RetainedOrigin { event, .. } = &chosen.view.role else {
+        panic!("explicit retained role required")
+    };
+    assert_eq!(
+        event,
+        draft.slots[0].material_origin.as_ref().unwrap().event()
+    );
+    assert_eq!(chosen.view.roots.len(), 1);
+    assert!(
+        chosen.view.prepared_source.is_none(),
+        "native compiler alone resolves the actual prefix"
+    );
+    let profile = standard.reviews[0].profile.clone();
+    let consumer = standard.reviews[0].rows[0].id.clone();
+    standard.reviews[0]
+        .set_prior(
+            PriorBinding {
+                requirement_id: "explicit-retained-intent".into(),
+                consumer_item_id: consumer,
+                producer: ProducerBinding::Retained {
+                    view_id: chosen.view.id.clone(),
+                    profile,
+                    phase_id: "declared-parts".into(),
+                    output_context_id: "whole".into(),
+                },
+            },
+            Some(chosen.view.clone()),
+        )
+        .unwrap();
+    draft.methods.standard = Some(standard);
+    let reopened = decode(&encode_raw(&draft).unwrap()).unwrap();
+    assert!(reopened == draft);
+    reopened
+        .methods
+        .standard
+        .as_ref()
+        .unwrap()
+        .validate_sources(&reopened)
+        .unwrap();
+    let mut changed = reopened.clone();
+    let captured = Arc::make_mut(changed.slots[0].captured.as_mut().unwrap());
+    captured.source.binding.event_id = "0".repeat(64);
+    assert_eq!(
+        captured.molecule.sequence,
+        reopened.slots[0]
+            .captured
+            .as_ref()
+            .unwrap()
+            .molecule
+            .sequence
+    );
+    let standard = changed.methods.standard.as_ref().unwrap();
+    assert!(standard.retained_choices(&changed, 0).unwrap().is_empty());
+    assert!(
+        standard.validate_sources(&changed).is_err(),
+        "equal DNA cannot rebind another event"
+    );
+    let mut original = reopened;
+    original.slots[0].material_origin = None;
+    original.methods.rows[0].run_origin = None;
+    let standard = original.methods.standard.as_ref().unwrap();
+    assert!(standard.retained_choices(&original, 0).unwrap().is_empty());
+    assert!(
+        standard.validate_sources(&original).is_err(),
+        "history availability is not an active source choice"
+    );
+}
+
+#[test]
+fn retained_phase_choice_cannot_reuse_an_id_with_different_native_axis() {
+    use crate::assembly::draft::assembly_standard_model::StandardDraft;
+    use collagene_core::cloning::assembly::standards::{
+        self,
+        declaration::{PartAxis, PriorBinding, ProducerBinding, ProfileRef},
+    };
+    let draft = saved_pcr();
+    let profile = standards::catalogue()
+        .unwrap()
+        .into_iter()
+        .find(|profile| profile.profile_id == collagene_assembly_standards::profile::RFC1000_L0_ID)
+        .unwrap();
+    let mut standard = StandardDraft::capture(
+        &draft,
+        ProfileRef {
+            profile_id: profile.profile_id,
+            profile_identity: profile.profile_identity,
+        },
+        "declared-parts".into(),
+    )
+    .unwrap();
+    let top = standard.retained_choices(&draft, 0).unwrap().remove(0).view;
+    let mut bottom = top.clone();
+    bottom.axis = PartAxis::PreparedBottom;
+    let binding = PriorBinding {
+        requirement_id: "explicit-retained-intent".into(),
+        consumer_item_id: standard.reviews[0].rows[0].id.clone(),
+        producer: ProducerBinding::Retained {
+            view_id: top.id.clone(),
+            profile: standard.reviews[0].profile.clone(),
+            phase_id: "declared-parts".into(),
+            output_context_id: "whole".into(),
+        },
+    };
+    standard.reviews[0]
+        .set_prior(binding.clone(), Some(bottom.clone()))
+        .unwrap();
+    standard.validate_storage().unwrap();
+    let before = standard.clone();
+    assert!(
+        standard.reviews[0]
+            .set_prior(binding.clone(), Some(top))
+            .is_err(),
+        "a selected Top choice must not silently reuse an imported Bottom payload with the same ID"
+    );
+    assert_eq!(standard, before, "conflicting view reuse is atomic");
+    standard.reviews[0]
+        .set_prior(binding, Some(bottom))
+        .unwrap();
+    assert_eq!(standard, before, "exact same view remains idempotent");
+}

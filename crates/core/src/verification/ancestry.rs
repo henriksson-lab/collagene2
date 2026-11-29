@@ -1600,7 +1600,7 @@ impl ReconstructionTrace {
             }
             current = projection.source;
         }
-        Ok(false)
+        Err(Error::TooLarge)
     }
     pub(crate) fn phase_witnesses(&self) -> &[NativePhaseWitness] {
         &self.phase_witnesses

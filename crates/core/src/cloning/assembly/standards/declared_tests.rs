@@ -35,7 +35,7 @@ fn plan(profile_id: &str, sources: &[(&str, &str)]) -> DesignPlan {
         .enumerate()
         .map(|(index, input)| ViewDeclaration {
             id: format!("view-{index}"),
-            role: format!("role-{index}"),
+            role: ViewRole::Part(format!("role-{index}")),
             roots: vec![InputAnchor {
                 input_id: input.id.clone(),
                 source_revision: input.revision.clone(),
@@ -76,7 +76,7 @@ fn plan(profile_id: &str, sources: &[(&str, &str)]) -> DesignPlan {
                 contexts: vec![],
                 prior_bindings: vec![],
             }],
-            limits: Limits::default(),
+            limits: DeclarationLimits::default(),
         }),
     }
 }
@@ -90,7 +90,7 @@ fn review(plan: &DesignPlan) -> DeclaredReview {
     .review
     .unwrap()
 }
-fn native(review: &DeclaredReview) -> &standards::Report {
+fn native(review: &DeclaredReview) -> &standards::AssessmentPayload {
     match &review.reviews[0].state {
         DeclaredReviewState::Assessed(report) => report,
         other => panic!("expected native report: {other:?}"),
@@ -390,8 +390,8 @@ fn late_native_refusal_reservation_is_distinct_from_measured_comparisons() {
     let sources = vec![("promoter", "ACACAC"); 128];
     let mut source = plan(RFC1000_L0_ID, &sources);
     let limits = &mut source.standard.as_mut().unwrap().limits;
-    limits.max_parts = 128;
-    limits.max_report_bytes = 4096;
+    limits.max_items = 128;
+    limits.max_phase_report_bytes = 4096;
     limits.max_comparisons = 1000;
     let mut budget = DeclarationBudget::new(2000).unwrap();
     let result = assess_declared(

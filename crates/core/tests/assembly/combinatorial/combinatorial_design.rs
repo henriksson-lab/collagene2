@@ -289,7 +289,13 @@ fn checked_mixed_radix_pages_and_stable_operation_ids_keep_distinct_choices() {
         vec![vec![0, 2], vec![1, 0], vec![1, 1]]
     );
     assert!(design::cartesian_page(&[2, 3], 6, 1).unwrap().is_empty());
-    for counts in [vec![], vec![0], vec![65], vec![64; 5], vec![1; 13]] {
+    for counts in [
+        vec![],
+        vec![0],
+        vec![65],
+        vec![64; 5],
+        vec![1; design::MAX_BINS + 1],
+    ] {
         assert!(design::cartesian_size(&counts).is_err());
     }
     assert!(design::cartesian_page(&[2], u128::MAX, 1).is_err());

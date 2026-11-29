@@ -1,10 +1,5 @@
 //! Editing declarations only; primers and simulated products never supply intent.
-use crate::assembly::draft::assembly_role_ids::Role;
 use crate::assembly::draft::model::Draft;
-use crate::assembly::draft::model::Slot;
-use crate::cloning::preparation::cloning_methods_model::Mode;
-use crate::cloning::preparation::cloning_methods_model::OverlapInput;
-use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
 use collagene_core::cloning::assembly::substitution_intent::Substitution;
 
 /// Coordinate in the captured original, with its letter in construct orientation.
@@ -137,53 +132,6 @@ pub fn declare(
     Ok(next)
 }
 
-/// Extend ordinary named roles without renumbering existing edit bindings.
-pub fn append_slot(draft: &Draft) -> Result<Draft, String> {
-    if draft.alternatives.is_some()
-        || draft.slots.len() >= 12
-        || draft.methods.mode == Mode::Tailing
-    {
-        return Err("No additional source slot is available for this construct.".into());
-    }
-    let mut next = draft.clone();
-    let roles = next.methods.role_ids(next.slots.len())?;
-    if next.methods.source_roles.is_some() {
-        let suffix = (1..=1000)
-            .find(|n| {
-                !roles.iter().any(|r| {
-                    r.input_id == format!("source-{n}") || r.role == format!("fragment-{n}")
-                })
-            })
-            .ok_or("No unused fragment identity is available.")?;
-        let mut extended = roles;
-        extended.push(Role {
-            input_id: format!("source-{suffix}"),
-            role: format!("fragment-{suffix}"),
-        });
-        next.methods.rows.push(OverlapInput {
-            preparation: OverlapPreparation::ExactPcr,
-            ..Default::default()
-        });
-        next.methods.source_roles = Some(extended);
-        if let Some(form) = &mut next.methods.golden_gate_pool {
-            form.choices.resize(next.methods.rows.len(), 0);
-            form.candidate = None;
-        }
-    } else {
-        next.methods.push_row(OverlapInput {
-            preparation: OverlapPreparation::ExactPcr,
-            ..Default::default()
-        })?;
-    }
-    next.slots
-        .push(Slot::empty(&format!("Fragment {}", next.slots.len() + 1)));
-    next.active_slot = next.slots.len() - 1;
-    next.junction_edits.clear();
-    next.sync_rows();
-    next.validate()?;
-    Ok(next)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -296,7 +244,7 @@ mod tests {
         assert!(edited.slots == d.slots);
         assert!(edited.methods.rows == d.methods.rows);
         let role = edited.substitutions[0].role.clone();
-        edited = append_slot(&edited).unwrap();
+        edited = edited.appended_source_slots(1).unwrap();
         assert_eq!(edited.slots.len(), 3);
         assert_eq!(edited.substitutions[0].role, role);
         edited.slots.swap(0, 1);

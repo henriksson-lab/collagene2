@@ -284,7 +284,9 @@ impl DesignPlan {
     /// Source roots come from this plan, never from UI step arithmetic.
     pub(crate) fn bind_standard_contexts<'a>(
         &mut self,
-        rows: impl IntoIterator<Item = (&'a str, &'a Source)>,
+        rows: impl IntoIterator<
+            Item = crate::cloning::assembly::standards::declaration::CompiledRole<'a>,
+        >,
     ) -> Result<(), Error> {
         let Some(mut declaration) = self.standard.take() else {
             return Ok(());

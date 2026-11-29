@@ -169,6 +169,24 @@ pub struct Assessment {
     pub budgets_hit: Vec<BudgetHit>,
 }
 impl Assessment {
+    /// Validate retained profile facts without asserting fresh sequence or native evidence.
+    pub fn validate_profile_metadata(&self, profile: &Profile) -> Result<()> {
+        let phase = profile.phase(&self.phase_id)?;
+        require(
+            self.engine == crate::ENGINE_VERSION
+                && self.profile_identity == profile.identity()
+                && self.profile_id == profile.definition().id
+                && self.profile_revision == profile.definition().revision
+                && self.profile_kind == profile.kind()
+                && self.source_evidence == profile.definition().sources
+                && self.limitations == profile.definition().limitations
+                && self.catalog_edition == profile.catalog_pin().edition
+                && self.catalog_content_hash == profile.catalog_pin().content_hash
+                && self.scope == phase.scope
+                && self.authority == crate::assessment_seed::AUTHORITY,
+            "assessment profile metadata differs",
+        )
+    }
     /// Documentary content digest only; it does not authenticate a native source.
     pub fn identity(&self) -> Result<String> {
         Ok(blake3::hash(&bounded_json(
@@ -277,6 +295,16 @@ impl Examiner {
             );
         }
         for prior in &phase.prior_requirements {
+            if !this.charge(input.items.len()) {
+                break;
+            }
+            if !input
+                .items
+                .iter()
+                .any(|item| item.slot == prior.consumer_slot)
+            {
+                continue;
+            }
             this.issue(
                 None,
                 Severity::Indeterminate,
@@ -569,6 +597,84 @@ impl Examiner {
     }
     fn rule(&mut self, input: &Input, rule: &Rule, profile: &Profile) {
         match &rule.predicate {
+            Predicate::MemberOrientation {
+                context_id,
+                slot_id,
+                reverse,
+            } => {
+                let Some(context) = input.context(context_id) else {
+                    return;
+                };
+                for item in &input.items {
+                    if !self.charge(1) {
+                        return;
+                    }
+                    if item.slot != *slot_id {
+                        continue;
+                    }
+                    let severity = Self::severity(rule.requirement, false);
+                    let mut included = false;
+                    for id in &context.members {
+                        if !self.charge(1) {
+                            return;
+                        }
+                        if id == &item.id {
+                            included = true;
+                            break;
+                        }
+                    }
+                    if !included || input.placed(context, item, false).is_none() {
+                        self.issue(
+                            None,
+                            severity,
+                            &rule.id,
+                            RuleIssue::MemberNotPlaced {
+                                context_id: context_id.clone(),
+                                item_id: item.id.clone(),
+                            },
+                        );
+                    } else {
+                        let expected_reverse = context.reverse ^ *reverse;
+                        if item.reverse != expected_reverse {
+                            self.issue(
+                                None,
+                                severity,
+                                &rule.id,
+                                RuleIssue::MemberOrientation {
+                                    context_id: context_id.clone(),
+                                    item_id: item.id.clone(),
+                                    actual_reverse: item.reverse,
+                                    expected_reverse,
+                                },
+                            );
+                        }
+                    }
+                }
+            }
+            Predicate::SequenceAt {
+                subject,
+                position,
+                sequence,
+            } => {
+                self.subjects(input, subject, |this, view, index, context| {
+                    this.sequence_at(input, context, view, index, rule, position, sequence);
+                });
+            }
+            Predicate::ContextBounds {
+                context_id,
+                relative_to_context_id,
+                start,
+                end,
+                direction,
+            } => self.context_bounds(
+                input,
+                rule,
+                context_id,
+                relative_to_context_id,
+                start,
+                end,
+                direction,
+            ),
             Predicate::ExactSequence {
                 subject,
                 length,
@@ -657,6 +763,173 @@ impl Examiner {
                     self.layout(input, context, rule, *require_disjoint_bodies, coverage);
                 }
             }
+        }
+    }
+    fn sequence_at(
+        &mut self,
+        input: &Input,
+        context: Option<&Context>,
+        view: View<'_>,
+        index: Option<usize>,
+        rule: &Rule,
+        position: &Position,
+        expected: &str,
+    ) {
+        if !self.charge(1) {
+            return;
+        }
+        let start = match self.position(input, context, view, position, false) {
+            Ok(Some(start)) => start,
+            Ok(None) => {
+                self.issue(
+                    index,
+                    Severity::Indeterminate,
+                    &rule.id,
+                    RuleIssue::LandmarkUnavailable,
+                );
+                return;
+            }
+            Err(()) => {
+                self.issue(
+                    index,
+                    Self::severity(rule.requirement, false),
+                    &rule.id,
+                    RuleIssue::LandmarkOutOfBounds,
+                );
+                return;
+            }
+        };
+        let Some(end) = start.checked_add(expected.len()) else {
+            self.issue(
+                index,
+                Self::severity(rule.requirement, false),
+                &rule.id,
+                RuleIssue::LandmarkOutOfBounds,
+            );
+            return;
+        };
+        // A full-circle view may wrap once. A tiny circle never supplies a base twice.
+        if expected.len() > view.length || (!view.circular && end > view.length) {
+            self.issue(
+                index,
+                Self::severity(rule.requirement, false),
+                &rule.id,
+                RuleIssue::LandmarkOutOfBounds,
+            );
+            return;
+        }
+        let certainty = self.matched(view, start, expected.as_bytes(), false);
+        if self.report.complete && certainty != Some(Certainty::Certain) {
+            self.issue(
+                index,
+                Self::severity(rule.requirement, certainty.is_some()),
+                &rule.id,
+                RuleIssue::SequenceAt {
+                    start,
+                    end,
+                    expected: expected.into(),
+                    certainty,
+                    wraps: end > view.length,
+                },
+            );
+        }
+    }
+    fn context_bounds(
+        &mut self,
+        input: &Input,
+        rule: &Rule,
+        context_id: &str,
+        relative_to_context_id: &str,
+        start: &Position,
+        end: &Position,
+        direction: &Direction,
+    ) {
+        if !self.charge(1) {
+            return;
+        }
+        let (Some(context), Some(parent)) = (
+            input.context(context_id),
+            input.context(relative_to_context_id),
+        ) else {
+            // Context admission already retains each missing class. No relation is inferred.
+            return;
+        };
+        let severity = Self::severity(rule.requirement, false);
+        if context.axis_id != parent.axis_id {
+            self.issue(
+                None,
+                severity,
+                &rule.id,
+                RuleIssue::ContextAxisMismatch {
+                    context_id: context_id.into(),
+                    relative_to_context_id: relative_to_context_id.into(),
+                },
+            );
+            return;
+        }
+        let view = input.context_view(parent);
+        let anchors = (
+            self.position(input, Some(parent), view, start, true),
+            self.position(input, Some(parent), view, end, true),
+        );
+        let (a, b) = match anchors {
+            (Ok(Some(a)), Ok(Some(b))) => (a, b),
+            (Err(()), _) | (_, Err(())) => {
+                self.issue(None, severity, &rule.id, RuleIssue::LandmarkOutOfBounds);
+                return;
+            }
+            _ => {
+                self.issue(
+                    None,
+                    Severity::Indeterminate,
+                    &rule.id,
+                    RuleIssue::LandmarkUnavailable,
+                );
+                return;
+            }
+        };
+        let (low, high) = if *direction == Direction::Forward {
+            (a, b)
+        } else {
+            (b, a)
+        };
+        let length = if high >= low {
+            high - low
+        } else if view.circular {
+            view.length - low + high
+        } else {
+            0
+        };
+        // Equal source boundaries mean an empty interval, not an inferred full turn.
+        // An explicit 0 -> N (or N -> 0 reverse) retains its admitted terminal boundary.
+        if length == 0 || length > view.length {
+            self.issue(None, severity, &rule.id, RuleIssue::LandmarkOutOfBounds);
+            return;
+        }
+        let n = view.axis.sequence.len();
+        let local = if parent.reverse {
+            (view.length - (low + length) % view.length) % view.length
+        } else {
+            low % view.length
+        };
+        let expected = crate::input::Span {
+            start: (parent.interval.start + local) % n,
+            length,
+        };
+        let expected_reverse = parent.reverse ^ (*direction == Direction::Reverse);
+        if context.interval != expected || context.reverse != expected_reverse {
+            self.issue(
+                None,
+                severity,
+                &rule.id,
+                RuleIssue::ContextBounds {
+                    context_id: context_id.into(),
+                    actual: context.interval,
+                    actual_reverse: context.reverse,
+                    expected,
+                    expected_reverse,
+                },
+            );
         }
     }
     fn subjects<'a>(

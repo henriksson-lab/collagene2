@@ -348,6 +348,19 @@ dto! {
     }
 }
 dto! {pub struct PreparedRow {pub row_index:usize,pub role:String,pub input_id:String,pub input_revision:String,pub preparation_step:Option<usize>,pub repair_step:Option<usize>,pub prepared_source:Source,pub reverse:bool}}
+impl PreparedRow {
+    pub(crate) fn standard_binding<'a>(
+        &'a self,
+        prepared_source: &'a Source,
+    ) -> crate::cloning::assembly::standards::declaration::CompiledRole<'a> {
+        crate::cloning::assembly::standards::declaration::CompiledRole {
+            role: &self.role,
+            prepared_source,
+            first_step: self.preparation_step,
+        }
+    }
+}
+
 dto! {pub struct Compiled {pub plan:DesignPlan,pub rows:Vec<PreparedRow>,pub assembly_step:usize}}
 dto! {pub struct Preview {pub context_revision:String,pub compiled:Compiled,pub verification:VerificationReport,
 /// Original-row-indexed prepared documents, before optional orientation.
@@ -1750,7 +1763,7 @@ pub fn compile(
         compiled
             .rows
             .iter()
-            .map(|row| (row.role.as_str(), &row.prepared_source)),
+            .map(|row| row.standard_binding(&row.prepared_source)),
     )?;
     hash(&compiled)?;
     Ok(compiled)
@@ -2066,7 +2079,7 @@ impl Preview {
                 self.compiled
                     .rows
                     .iter()
-                    .map(|row| (row.role.as_str(), &row.prepared_source)),
+                    .map(|row| row.standard_binding(&row.prepared_source)),
             )?;
         }
         if !hex(&self.context_revision)

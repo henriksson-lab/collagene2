@@ -4,6 +4,7 @@ use crate::cloning::preparation::cloning_methods_model::Mode;
 use crate::cloning::preparation::cloning_methods_model::OverlapInput;
 use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
 use crate::sources::identity::SourceInfo;
+use collagene_core::planning::combinatorial::MAX_BINS;
 use collagene_core::{
     cloning::assembly::{
         edit_intent as assembly_edit_intent, intent as assembly_intent,
@@ -206,24 +207,24 @@ fn deserialize_junction_edits<'de, D: serde::Deserializer<'de>>(
     impl<'de> serde::de::Visitor<'de> for Visitor {
         type Value = Vec<assembly_junction_edit::Edit>;
         fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-            f.write_str("at most 12 explicit junction edits")
+            f.write_str("at most 32 explicit junction edits")
         }
         fn visit_seq<A: serde::de::SeqAccess<'de>>(
             self,
             mut seq: A,
         ) -> Result<Self::Value, A::Error> {
-            if seq.size_hint().is_some_and(|n| n > 12) {
-                return Err(serde::de::Error::custom("at most 12 junction edits"));
+            if seq.size_hint().is_some_and(|n| n > MAX_BINS) {
+                return Err(serde::de::Error::custom("at most 32 junction edits"));
             }
             let mut values = Vec::new();
-            while values.len() < 12 {
+            while values.len() < MAX_BINS {
                 match seq.next_element()? {
                     Some(value) => values.push(value),
                     None => return Ok(values),
                 }
             }
             if seq.next_element::<serde::de::IgnoredAny>()?.is_some() {
-                return Err(serde::de::Error::custom("at most 12 junction edits"));
+                return Err(serde::de::Error::custom("at most 32 junction edits"));
             }
             Ok(values)
         }
@@ -237,24 +238,24 @@ fn deserialize_slots<'de, D: serde::Deserializer<'de>>(
     impl<'de> serde::de::Visitor<'de> for Visitor {
         type Value = Vec<Slot>;
         fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-            f.write_str("at most12 assembly slots")
+            f.write_str("at most32 assembly slots")
         }
         fn visit_seq<A: serde::de::SeqAccess<'de>>(
             self,
             mut seq: A,
         ) -> Result<Self::Value, A::Error> {
-            if seq.size_hint().is_some_and(|n| n > 12) {
-                return Err(serde::de::Error::custom("at most12 assembly slots"));
+            if seq.size_hint().is_some_and(|n| n > MAX_BINS) {
+                return Err(serde::de::Error::custom("at most32 assembly slots"));
             }
             let mut slots = Vec::with_capacity(2);
-            while slots.len() < 12 {
+            while slots.len() < MAX_BINS {
                 match seq.next_element()? {
                     Some(slot) => slots.push(slot),
                     None => return Ok(slots),
                 }
             }
             if seq.next_element::<serde::de::IgnoredAny>()?.is_some() {
-                return Err(serde::de::Error::custom("at most12 assembly slots"));
+                return Err(serde::de::Error::custom("at most32 assembly slots"));
             }
             Ok(slots)
         }
@@ -407,7 +408,7 @@ pub(crate) fn validate_controls(
 
     if !token(&name, 256)
         || count == 0
-        || count > 12
+        || count > MAX_BINS
         || active_slot >= count
         || methods.rows.len() != count
         || methods.circular != circular
@@ -439,7 +440,7 @@ pub(crate) fn validate_controls(
         form.validate_shape()?;
     }
     let junction_count = count.saturating_sub(1) + usize::from(circular);
-    if junction_edits.len() > 12
+    if junction_edits.len() > MAX_BINS
         || (!junction_edits.is_empty()
             && !matches!(
                 methods.mode,
@@ -451,7 +452,7 @@ pub(crate) fn validate_controls(
             ))
     {
         return Err(
-            "Junction edits require declared reference intent, overlap, Golden Gate, TA/GC or ordered ligation and at most12 edits".into(),
+            "Junction edits require declared reference intent, overlap, Golden Gate, TA/GC or ordered ligation and at most32 edits".into(),
         );
     }
     let mut junctions = std::collections::BTreeSet::new();
@@ -1590,3 +1591,7 @@ mod tailing_tests;
 #[cfg(test)]
 #[path = "tests/standard_tests.rs"]
 mod standard_tests;
+
+#[cfg(test)]
+#[path = "tests/large_assembly_tests.rs"]
+mod large_assembly_tests;

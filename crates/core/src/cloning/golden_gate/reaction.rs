@@ -216,6 +216,7 @@ fn compile(
         (c.steps, c.rows)
     };
     let mut materials = Vec::with_capacity(r.rows.len());
+    let mut first_steps = Vec::with_capacity(r.rows.len());
     for (index, row) in r.rows.iter().enumerate() {
         let mut source = match &row.substrate {
             Substrate::WholeSource { origin } => {
@@ -255,6 +256,17 @@ fn compile(
                 .prepared_source
                 .clone(),
         };
+        let first_step = match &row.substrate {
+            Substrate::WholeSource { .. } => match &source {
+                Source::Step(index) => Some(*index),
+                Source::Input(_) => None,
+            },
+            Substrate::Prepared { .. } => prepared_rows
+                .iter()
+                .find(|prepared| prepared.role == row.role)
+                .and_then(|prepared| prepared.preparation_step),
+        };
+        first_steps.push(first_step);
         if let Substrate::Prepared {
             treatment: Some(treatment),
             ..
@@ -286,7 +298,13 @@ fn compile(
         target_revision: target.revision(),
         steps,
     };
-    plan.bind_standard_contexts(materials.iter().map(|row| (row.role.as_str(), &row.source)))?;
+    plan.bind_standard_contexts(materials.iter().zip(&first_steps).map(|(row, first_step)| {
+        crate::cloning::assembly::standards::declaration::CompiledRole {
+            role: &row.role,
+            prepared_source: &row.source,
+            first_step: *first_step,
+        }
+    }))?;
     Ok((plan, materials))
 }
 /// Compile explicit reaction intent without enumerating or accepting imported reports.

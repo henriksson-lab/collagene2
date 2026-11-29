@@ -4,6 +4,7 @@ use crate::assembly::draft::model::Draft;
 use crate::cloning::preparation::cloning_methods_model::Mode;
 use crate::cloning::preparation::cloning_methods_model::OverlapInput;
 use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
+use collagene_core::planning::combinatorial::MAX_BINS;
 
 fn exact(row: &OverlapInput) -> Result<(), String> {
     for (name, domain, tail) in [
@@ -41,7 +42,7 @@ pub(crate) fn validate(before: &Draft, after: &Draft, current: &Draft) -> Result
         );
     }
     let n = before.slots.len();
-    if before.methods.mode != Mode::Overlap || !(2..=12).contains(&n) {
+    if before.methods.mode != Mode::Overlap || !(2..=MAX_BINS).contains(&n) {
         return Err("Whole-assembly primer proposals require an overlap construct with two to twelve source contributions.".into());
     }
     let roles = before.methods.role_ids(n)?;

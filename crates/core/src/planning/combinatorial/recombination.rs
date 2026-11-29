@@ -85,7 +85,16 @@ impl PhysicalRecipe {
             inputs: resolved.inputs.clone(),
             steps,
         };
-        plan.bind_standard_contexts(rows.iter().map(|(role, source)| (role.as_str(), source)))?;
+        plan.bind_standard_contexts(rows.iter().map(|(role, source)| {
+            crate::cloning::assembly::standards::declaration::CompiledRole {
+                role,
+                prepared_source: source,
+                first_step: match source {
+                    crate::planning::plan::Source::Step(index) => Some(*index),
+                    _ => None,
+                },
+            }
+        }))?;
         Ok(plan)
     }
 }

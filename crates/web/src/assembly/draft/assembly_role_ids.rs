@@ -1,4 +1,5 @@
 //! Stable recipe identities; document order and display labels are not identity.
+use collagene_core::planning::combinatorial::MAX_BINS;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -15,8 +16,8 @@ fn token(value: &str) -> bool {
             .all(|v| v.is_ascii_alphanumeric() || matches!(v, b'-' | b'_' | b'.' | b':'))
 }
 pub fn resolve(value: &Option<Vec<Role>>, count: usize) -> Result<Vec<Role>, String> {
-    if count == 0 || count > 12 {
-        return Err("Choose 1–12 ordered assembly sources.".into());
+    if count == 0 || count > MAX_BINS {
+        return Err("Choose 1–32 ordered assembly sources.".into());
     }
     let Some(roles) = value else {
         return Ok((0..count)
@@ -86,6 +87,6 @@ mod tests {
         invalid.input_id = "source with spaces".into();
         assert!(resolve(&Some(vec![invalid]), 1).is_err());
         assert!(resolve(&None, 0).is_err());
-        assert!(resolve(&None, 13).is_err());
+        assert!(resolve(&None, MAX_BINS + 1).is_err());
     }
 }

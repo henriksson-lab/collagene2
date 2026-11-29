@@ -9,6 +9,7 @@ use crate::assembly::draft::model::Draft;
 use crate::assembly::draft::model::Slot;
 use crate::cloning::preparation::cloning_methods_model::Mode;
 use crate::cloning::preparation::cloning_methods_model::OverlapInput;
+use collagene_core::planning::combinatorial::MAX_BINS;
 use serde::Serialize;
 use std::{collections::BTreeSet, io, sync::Arc};
 
@@ -219,7 +220,7 @@ pub fn propose(current: &Draft, change: Change) -> Result<Proposal, String> {
             return Err("Topology addition exceeds source, construct or label bounds.".into());
         }
         Change::Reorder { bin_ids }
-            if bin_ids.len() > alternatives::MAX_BINS || bin_ids.iter().any(|id| id.len() > 48) =>
+            if bin_ids.len() > MAX_BINS || bin_ids.iter().any(|id| id.len() > 48) =>
         {
             return Err("Topology ordering exceeds stable bin identifier bounds.".into());
         }
@@ -253,7 +254,7 @@ pub fn propose(current: &Draft, change: Change) -> Result<Proposal, String> {
             choices,
             rows,
         } => {
-            if library.bins.len() >= alternatives::MAX_BINS || position > library.bins.len() {
+            if library.bins.len() >= MAX_BINS || position > library.bins.len() {
                 return Err("New bin position or bin count is out of bounds.".into());
             }
             if label.trim().is_empty() || label.len() > 80 || label.chars().any(char::is_control) {
@@ -1159,7 +1160,7 @@ mod tests {
         ordinary.methods.source_roles = None;
         ordinary.methods.golden_gate_pool = None;
         let slot = ordinary.slots[0].clone();
-        ordinary.slots.resize(alternatives::MAX_BINS, slot);
+        ordinary.slots.resize(MAX_BINS, slot);
         ordinary.sync_rows();
         let full = alternatives::enable(&ordinary, "full-bins").unwrap();
         let rows = full

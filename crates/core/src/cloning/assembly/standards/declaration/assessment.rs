@@ -51,6 +51,7 @@ fn assess_scoped(
         plan_revision: plan_revision.clone(),
         declaration_revision: declaration.revision()?,
         requested_limits: declaration.limits.clone(),
+        profiles: Vec::new(),
         shared_remaining_before: budget.remaining(),
         maximum_review_bytes: native.maximum_review_bytes,
         reviews: Vec::new(),
@@ -61,6 +62,8 @@ fn assess_scoped(
     let mut rows = BTreeMap::new();
     let mut witnesses = Vec::new();
     let mut retained = 0usize;
+    let mut profile_table = BTreeMap::new();
+    let mut profile_bytes = 0usize;
     let aggregate_items = declaration
         .reviews
         .iter()
@@ -71,12 +74,20 @@ fn assess_scoped(
     while rows.len() < declaration.reviews.len() {
         let before = rows.len();
         for declared in &declaration.reviews {
-            if rows.contains_key(&declared.id) || declared.prior_bindings.iter().any(|prior|
-                matches!(&prior.producer, ProducerBinding::Review { review_id } if !rows.contains_key(review_id))) { continue; }
+            if rows.contains_key(&declared.id)
+                || declared.prior_bindings.iter().any(|prior| {
+                    matches!(
+                        &prior.producer,
+                        ProducerBinding::Review { review_id } if !rows.contains_key(review_id)
+                    )
+                })
+            {
+                continue;
+            }
             let remaining_bytes = native
                 .maximum_review_bytes
-                .saturating_sub(OVERHEAD + retained);
-            let mut row = if aggregate_items > declaration.limits.max_parts {
+                .saturating_sub(OVERHEAD + retained + profile_bytes);
+            let mut row = if aggregate_items > declaration.limits.max_items {
                 PhaseReview::unavailable(
                     &declared.id,
                     budget.remaining(),
@@ -113,6 +124,8 @@ fn assess_scoped(
                     remaining_bytes,
                     findings,
                     prior_count,
+                    &mut profile_table,
+                    &mut profile_bytes,
                 ) {
                     Ok(row) => row,
                     Err(_) => {
@@ -127,7 +140,7 @@ fn assess_scoped(
                         );
                         row.projection_work = projection_work;
                         if native_charge != 0 {
-                            let mut limits = declaration.limits.clone();
+                            let mut limits = declaration.limits.phase_limits();
                             limits.max_comparisons = native_charge;
                             row.effective_limits = Some(limits);
                             row.charge = Charge::ReservedOnNativeRefusal {
@@ -152,8 +165,12 @@ fn assess_scoped(
             // phase can become private producer capabilities.
             if row.outcome == ReviewOutcome::Conforms {
                 if let DeclaredReviewState::Assessed(report) = &row.state {
-                    let phase = report
-                        .profile
+                    let phase = profile_table
+                        .get(&(
+                            report.assessment.profile_id.clone(),
+                            report.assessment.profile_identity.clone(),
+                        ))
+                        .ok_or_else(|| bad("assessed profile absent from table"))?
                         .definition
                         .phases
                         .iter()
@@ -189,6 +206,9 @@ fn assess_scoped(
                     }
                 }
             }
+            let remaining_bytes = native
+                .maximum_review_bytes
+                .saturating_sub(OVERHEAD + retained + profile_bytes);
             // Fixed envelope/descriptor allowance is retained separately. Payload
             // refusal preserves its spent/reserved native and projection work.
             let bytes = measured(&row, native.maximum_review_bytes);
@@ -223,6 +243,24 @@ fn assess_scoped(
         .iter()
         .map(|row| rows.remove(&row.id).unwrap())
         .collect();
+    let used_profiles = envelope
+        .reviews
+        .iter()
+        .filter_map(|row| {
+            if let DeclaredReviewState::Assessed(report) = &row.state {
+                Some((
+                    report.assessment.profile_id.clone(),
+                    report.assessment.profile_identity.clone(),
+                ))
+            } else {
+                None
+            }
+        })
+        .collect::<BTreeSet<_>>();
+    envelope.profiles = profile_table
+        .into_iter()
+        .filter_map(|(key, summary)| used_profiles.contains(&key).then_some(summary))
+        .collect();
     envelope.review_revision = envelope.identity()?;
     if envelope
         .validate_binding(&plan_revision, declaration)
@@ -245,6 +283,7 @@ fn assess_scoped(
             row.outcome = ReviewOutcome::Unavailable;
         }
         witnesses.clear();
+        envelope.profiles.clear();
         envelope.review_revision = envelope.identity()?;
         envelope.validate_binding(&plan_revision, declaration)?;
     }
@@ -253,7 +292,10 @@ fn assess_scoped(
         witnesses,
     })
 }
-pub(super) fn measured(value: &impl Serialize, maximum: usize) -> Result<usize, Error> {
+pub(in crate::cloning::assembly::standards) fn measured(
+    value: &impl Serialize,
+    maximum: usize,
+) -> Result<usize, Error> {
     struct Count {
         used: usize,
         maximum: usize,
@@ -289,6 +331,8 @@ fn evaluate(
     remaining_bytes: usize,
     retained_findings: usize,
     retained_priors: usize,
+    profile_table: &mut BTreeMap<(String, String), ProfileSummary>,
+    profile_bytes: &mut usize,
 ) -> Result<PhaseReview, Error> {
     let mut row = PhaseReview::unavailable(
         &declared.id,
@@ -354,14 +398,41 @@ fn evaluate(
                 .count()
         })
         .sum::<usize>();
-    if prior_pairs > 32usize.saturating_sub(retained_priors) {
+    if prior_pairs > 64usize.saturating_sub(retained_priors) {
         row.set_unavailable(
             UnavailableKind::ResourceLimit,
             "Aggregate native prior occurrence evidence exceeds its cap.",
         );
         return Ok(row);
     }
-    let mut limits = declaration.limits.clone();
+    let profile_key = (
+        declared.profile.profile_id.clone(),
+        declared.profile.profile_identity.clone(),
+    );
+    let newly_retained = if profile_table.contains_key(&profile_key) {
+        0
+    } else {
+        if profile_table.len() >= MAX_REVIEW_PROFILES {
+            row.set_unavailable(
+                UnavailableKind::ResourceLimit,
+                "Profile table entry allowance exhausted.",
+            );
+            return Ok(row);
+        }
+        let bytes = super::super::summary_bytes(&profile)?;
+        if bytes > remaining_bytes.saturating_sub(4096) {
+            row.set_unavailable(
+                UnavailableKind::ResourceLimit,
+                "Full profile facts do not fit the retained phase allowance.",
+            );
+            return Ok(row);
+        }
+        *profile_bytes = profile_bytes.checked_add(bytes).ok_or(Error::TooLarge)?;
+        profile_table.insert(profile_key, super::super::summary(&profile));
+        bytes
+    };
+    let remaining_bytes = remaining_bytes.saturating_sub(newly_retained);
+    let mut limits = declaration.limits.phase_limits();
     limits.max_comparisons = limits.max_comparisons.min(budget.remaining());
     limits.max_findings = limits.max_findings.saturating_sub(retained_findings);
     limits.max_report_bytes = limits
@@ -411,7 +482,7 @@ fn evaluate(
         }
     };
     // Retain a measured source-bound report before releasing its reservation.
-    report.validate_binding(&report.context_revision)?;
+    report.validate_profile(&report.context_revision, &profile)?;
     budget.settle(reserved, report.assessment.comparisons)?;
     row.charge = Charge::Observed {
         comparisons: report.assessment.comparisons,
@@ -451,6 +522,18 @@ fn evaluate(
                 row.priors.push(prior);
                 continue;
             };
+            if let ProducerBinding::Retained { view_id, .. } = &binding.producer {
+                let view = declared
+                    .views
+                    .iter()
+                    .find(|view| view.id == *view_id)
+                    .ok_or_else(|| bad("retained producer view disappeared"))?;
+                if view.axis == PartAxis::OriginalReference {
+                    prior.message = "An original-reference format view does not select a native producer occurrence.".into();
+                    row.priors.push(prior);
+                    continue;
+                }
+            }
             let (expected_profile, expected_phase) = match &requirement.producer {
                 ProducerPhase::ThisDefinition { phase_id } => {
                     (declared.profile.clone(), phase_id.as_str())
@@ -468,7 +551,11 @@ fn evaluate(
                 ),
             };
             let locator = match &binding.producer {
-                ProducerBinding::Retained { source, .. } => Some(source.clone()),
+                ProducerBinding::Retained { view_id, .. } => declared
+                    .views
+                    .iter()
+                    .find(|view| view.id == *view_id)
+                    .and_then(|view| view.prepared_source.clone()),
                 _ => None,
             };
             let coordinate = row
@@ -569,7 +656,7 @@ pub fn minimum_review_bytes(declaration: &Declaration) -> Result<usize, Error> {
             "Bounded phase evidence unavailable.",
         );
         row.execution_index = index;
-        row.effective_limits = Some(declaration.limits.clone());
+        row.effective_limits = Some(declaration.limits.phase_limits());
         row.charge = Charge::ReservedOnNativeRefusal {
             allowance: 64_000_000,
         };
@@ -581,6 +668,7 @@ pub fn minimum_review_bytes(declaration: &Declaration) -> Result<usize, Error> {
         plan_revision: "0".repeat(64),
         declaration_revision: "0".repeat(64),
         requested_limits: declaration.limits.clone(),
+        profiles: Vec::new(),
         shared_remaining_before: 64_000_000,
         maximum_review_bytes: MAX_DECLARED_REVIEW_BYTES,
         reviews,

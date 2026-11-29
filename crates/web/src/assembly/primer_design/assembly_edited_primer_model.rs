@@ -7,6 +7,7 @@ use crate::assembly::draft::model::Draft;
 use crate::assembly::review::assembly_review::IntendedReference;
 use crate::cloning::preparation::cloning_methods_model::Mode;
 use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
+use collagene_core::planning::combinatorial::MAX_BINS;
 use collagene_core::{
     cloning::{
         assembly::{edit_intent as assembly_edit_intent, edited_primers as native},
@@ -94,7 +95,7 @@ pub(crate) fn context_draft(mut draft: Draft) -> Draft {
 }
 pub fn eligible(draft: &Draft) -> bool {
     draft.methods.mode == Mode::Overlap
-        && (2..=12).contains(&draft.slots.len())
+        && (2..=MAX_BINS).contains(&draft.slots.len())
         && draft
             .slots
             .iter()
@@ -282,7 +283,7 @@ pub fn request(
 ) -> Result<(Capture, Vec<PlanInput>, native::Request), String> {
     draft.validate()?;
     if !eligible(draft) {
-        return Err("Whole-assembly proposals require 2–12 overlap contributions with plain PCR/whole-source preparations. Active digest, declared-chemistry and paired-oligo routes must be kept or changed explicitly.".into());
+        return Err("Whole-assembly proposals require 2–32 overlap contributions with plain PCR/whole-source preparations. Active digest, declared-chemistry and paired-oligo routes must be kept or changed explicitly.".into());
     }
     if current_sources.len() != draft.slots.len() {
         return Err("The exact original-source event roster changed.".into());

@@ -11,6 +11,7 @@ use crate::cloning::preparation::cloning_methods_model::Mode;
 use crate::cloning::preparation::cloning_methods_model::OverlapInput;
 use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
 use crate::cloning::preparation::cloning_preparations;
+use collagene_core::planning::combinatorial::MAX_BINS;
 use collagene_core::{
     cloning::assembly::junction_edit::Edit,
     material::lineage::EventBinding,
@@ -339,9 +340,9 @@ pub fn declaration_revision(stored: &Draft) -> Result<String, String> {
         .alternatives
         .as_ref()
         .ok_or("Enable source alternatives before preparing a construct batch.")?;
-    if stored.slots.len() > 12
+    if stored.slots.len() > MAX_BINS
         || library.bins.is_empty()
-        || library.bins.len() > alternatives::MAX_BINS
+        || library.bins.len() > MAX_BINS
         || library.rows.len() > alternatives::MAX_ROWS
         || library
             .bins
@@ -356,11 +357,11 @@ pub fn declaration_revision(stored: &Draft) -> Result<String, String> {
     {
         return Err("Library declaration exceeds bounded row/source counts".into());
     }
-    if stored.methods.rows.len() > 12
+    if stored.methods.rows.len() > MAX_BINS
         || library
             .rows
             .iter()
-            .any(|row| row.edits.methods.rows.len() > 12)
+            .any(|row| row.edits.methods.rows.len() > MAX_BINS)
     {
         return Err("Library method rows exceed the declaration bound".into());
     }

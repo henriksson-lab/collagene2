@@ -16,6 +16,18 @@ pub const MOCLO_2011_L0_ID: &str = "moclo-2011-level0-two-path-module-grammar";
 pub const PHYTOBRICK_2015_ID: &str = "phytobrick-2015-contiguous-span-body-syntax";
 pub const YTK_2015_ID: &str = "ytk-2015-bsai-named-part-interface-syntax";
 pub const SEVA_DEFAULT_CONTEXTS_ID: &str = "seva-default-reference-contexts-jx560321-2-jx560322-1";
+pub const EMMA_2017_ENTRY_BOUNDARIES_ID: &str = "emma-2017-entry-boundaries";
+pub const EMMA_2017_ENTRY_TU_A_UPSTREAM_ID: &str = "emma-2017-entry-tu-a-upstream";
+pub const EMMA_2017_ENTRY_TU_A_PROTEIN_ID: &str = "emma-2017-entry-tu-a-protein";
+pub const EMMA_2017_ENTRY_TU_A_OUTPUT_ID: &str = "emma-2017-entry-tu-a-output";
+pub const EMMA_2017_ENTRY_TU_B_ID: &str = "emma-2017-entry-tu-b";
+pub const EMMA_2017_ENTRY_TU_C_TERMINAL_ID: &str = "emma-2017-entry-tu-c-terminal";
+pub const EMMA_2017_EXPRESSION_RECEIVER_ID: &str = "emma-2017-expression-receiver";
+pub const EMMA_2017_ORDINARY_ID: &str = "emma-2017-ordinary-product";
+pub const EMMA_2017_FIRST_CASSETTE_ID: &str = "emma-2017-first-cassette";
+pub const EMMA_2017_SECOND_CASSETTE_ID: &str = "emma-2017-second-cassette";
+pub const EMMA_2017_TWO_CASSETTE_ID: &str = "emma-2017-two-cassette-product";
+
 pub const BUILTIN_IDS: &[&str] = &[
     RFC10_ID,
     RFC1000_L0_ID,
@@ -23,6 +35,17 @@ pub const BUILTIN_IDS: &[&str] = &[
     PHYTOBRICK_2015_ID,
     YTK_2015_ID,
     SEVA_DEFAULT_CONTEXTS_ID,
+    EMMA_2017_ENTRY_BOUNDARIES_ID,
+    EMMA_2017_ENTRY_TU_A_UPSTREAM_ID,
+    EMMA_2017_ENTRY_TU_A_PROTEIN_ID,
+    EMMA_2017_ENTRY_TU_A_OUTPUT_ID,
+    EMMA_2017_ENTRY_TU_B_ID,
+    EMMA_2017_ENTRY_TU_C_TERMINAL_ID,
+    EMMA_2017_EXPRESSION_RECEIVER_ID,
+    EMMA_2017_ORDINARY_ID,
+    EMMA_2017_FIRST_CASSETTE_ID,
+    EMMA_2017_SECOND_CASSETTE_ID,
+    EMMA_2017_TWO_CASSETTE_ID,
 ];
 
 fn builtin_bytes(id: &str) -> Result<&'static [u8]> {
@@ -35,6 +58,37 @@ fn builtin_bytes(id: &str) -> Result<&'static [u8]> {
         SEVA_DEFAULT_CONTEXTS_ID => {
             Ok(include_bytes!("../data/seva-default-contexts/profile.json"))
         }
+        EMMA_2017_ENTRY_BOUNDARIES_ID => Ok(include_bytes!(
+            "../data/emma-2017-entry-boundaries/profile.json"
+        )),
+        EMMA_2017_ENTRY_TU_A_UPSTREAM_ID => Ok(include_bytes!(
+            "../data/emma-2017-entry-tu-a-upstream/profile.json"
+        )),
+        EMMA_2017_ENTRY_TU_A_PROTEIN_ID => Ok(include_bytes!(
+            "../data/emma-2017-entry-tu-a-protein/profile.json"
+        )),
+        EMMA_2017_ENTRY_TU_A_OUTPUT_ID => Ok(include_bytes!(
+            "../data/emma-2017-entry-tu-a-output/profile.json"
+        )),
+        EMMA_2017_ENTRY_TU_B_ID => Ok(include_bytes!("../data/emma-2017-entry-tu-b/profile.json")),
+        EMMA_2017_ENTRY_TU_C_TERMINAL_ID => Ok(include_bytes!(
+            "../data/emma-2017-entry-tu-c-terminal/profile.json"
+        )),
+        EMMA_2017_EXPRESSION_RECEIVER_ID => Ok(include_bytes!(
+            "../data/emma-2017-expression-receiver/profile.json"
+        )),
+        EMMA_2017_ORDINARY_ID => Ok(include_bytes!(
+            "../data/emma-2017-ordinary-product/profile.json"
+        )),
+        EMMA_2017_FIRST_CASSETTE_ID => Ok(include_bytes!(
+            "../data/emma-2017-first-cassette/profile.json"
+        )),
+        EMMA_2017_SECOND_CASSETTE_ID => Ok(include_bytes!(
+            "../data/emma-2017-second-cassette/profile.json"
+        )),
+        EMMA_2017_TWO_CASSETTE_ID => Ok(include_bytes!(
+            "../data/emma-2017-two-cassette-product/profile.json"
+        )),
         _ => Err(Error::UnsupportedProfile),
     }
 }
@@ -134,7 +188,7 @@ impl Definition {
         // Native DTO proposals receive the same bounded serialization before
         // normalization, hashing or any installation clone.
         bounded_json(self, MAX_PROFILE_BYTES)?;
-        if self.schema_version != 2 {
+        if self.schema_version != 3 {
             return Err(Error::UnsupportedVersion);
         }
         require(
@@ -375,7 +429,7 @@ impl Profile {
         };
         let bytes = bounded_json(&(kind, &definition, &pin), MAX_PROFILE_BYTES)?;
         let mut h = blake3::Hasher::new();
-        h.update(b"assembly-standard-profile-2\0");
+        h.update(b"assembly-standard-profile-3\0");
         h.update(&bytes);
         Ok(Self {
             definition,
@@ -437,7 +491,7 @@ impl Profile {
                     MAX_PROFILE_BYTES,
                 )?;
                 let mut hash = blake3::Hasher::new();
-                hash.update(b"assembly-standard-profile-2\0");
+                hash.update(b"assembly-standard-profile-3\0");
                 hash.update(&bytes);
                 require(
                     hash.finalize().to_hex().as_str() == expected.as_str(),
@@ -483,7 +537,7 @@ impl Profile {
         }
         let version: Version =
             serde_json::from_slice(bytes).map_err(|_| Error::Invalid("profile JSON"))?;
-        if version.schema_version != 2 {
+        if version.schema_version != 3 {
             return Err(Error::UnsupportedVersion);
         }
         let definition =

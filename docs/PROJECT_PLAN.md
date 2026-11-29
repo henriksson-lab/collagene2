@@ -6060,64 +6060,117 @@ The consumer review found no actionable source/event/epoch, quota, injection or
 report-authority defect in this route path. Browser/platform acceptance remains
 deferred and the full product goal remains active.
 
-### Current batch: contextual standards and native phase prerequisites
-
-Replace the flat internal standard declaration with one explicit phase/context
-representation across the independent checker, canonical compiler, native
-verification, binary worker, web controls, MCP and HTML/PDF. Source axes are retained
-once; items and contexts refer to those exact axes. Linear/circular order,
-reserved-site counts/positions, directed spacing, complete partitions and fixed
-literal identities are distinct predicates. Fusion interfaces are required-nullable:
-structural vector modules must not invent Type IIS junctions or enzyme identities.
-All five installed part-profile facts and scientific fixtures migrate directly.
+### Native phase prerequisites and retained-source provenance
 
 Multi-review declarations bind original references or actual compiler-issued native
 row/final-product views. Full root rosters, stored Top/Bottom geometry and intended
-body/context extents stay explicit. Native phase prerequisite capabilities are
-private and travel only with the same reconstruction trace; opaque snapshot tokens
-and actual import occurrences distinguish identical data from another execution.
-Imported positive reports cannot mint them. Nested reconstruction shares the same
-advisory work and bounded witness-retention ledgers. Missing/limited receipts keep
-prerequisites indeterminate while base chemistry and target verification remain
-independent. No second replay, hierarchy executor or old-format decoder is added.
-The current wizard can bind another declared review; selecting a retained producer
-through an explicit source control remains a concrete GUI follow-up. Native/MCP
-declarations already support exact retained producer locators.
+body/context extents stay explicit. Private native phase capabilities travel only
+with the same reconstruction trace; opaque snapshot tokens and actual import
+occurrences distinguish identical data from another execution. Imported positive
+reports cannot mint capabilities. Nested reconstruction shares advisory work and
+witness-retention ledgers. Missing or limited receipts keep prerequisites
+indeterminate while chemistry and target verification remain independent.
 
-Version-pinned SEVA prototype contexts use admitted NCBI deposits, exact independent
-boundary oracles and fixed connector identity facts. Intentional default cargo sites
-remain allowed at their real positions. This does not establish universal gadget,
-module-function or all-SEVA compliance. Conflicting EMMA connector facts remain
-withheld. Full contextual toolkit/hierarchical delivery remains part of the goal.
+Retained-origin matching requires an actual whole-source presentation receipt
+path. Matching scope, event and state are guards, never provenance. An unused
+reviewed native origin in the same step and full-length PCR synthesis cannot
+qualify an equal-state output as unchanged source identity. Exact retained
+locators remain mandatory even on same-snapshot alias paths.
 
-Source review also identified a concrete retained-origin false positive: an unused
-reviewed native origin in the same TOPO step could qualify an equal-state product
-through the imported-source alias shortcut. Require an actual whole-source
-presentation receipt path; matching scope, event and state are guards, never
-provenance. The correction and actual unused-origin/full-length PCR regressions
-are now in the batch; both compiler checks have resumed after the web guard and
-option-ownership corrections. No standalone worker builds or browser checks ran.
+Version-pinned SEVA prototype contexts use admitted NCBI deposits, independent
+boundary oracles and fixed connector identity facts. Intentional default cargo
+sites remain allowed at their real positions. This does not establish universal
+gadget, module-function or all-SEVA compliance. The EMMA scope and its current
+integration state are described below; broader contextual toolkit and joint
+hierarchical design remain part of the goal.
 
-Current batch gates are worker149/candidate41/plan39/science45/active draft30 and
-combinatorial design7; unsupported internal formats reject directly. Native/WASM
-compilation, 154 distinct focused cases and the default 237-tool memory-only MCP
-stdio check pass. The initial compiler pass exposed direct caller, module guard
-and option-ownership errors. Nine fixture failures were corrected by declaring
-actual PCR flanks, admitting the stated item-work/part counts, removing stale
-wording assertions and binding the actual generated call/component. Unaffected
-passing cases were retained; affected shared-fixture callers were reexecuted.
-[Source and execution evidence](audits/contextual-standards-current-integration.json).
-No browser/application HTTP or installed-GUI acceptance has been performed. The
-full product goal remains active.
+The preceding published checkpoint has native/WASM compilation, 154 distinct
+focused cases, default 237-tool memory-only MCP stdio, and successful scientific,
+web and desktop CI. Its evidence is retained separately from the current batch:
+[checkpoint execution evidence](audits/contextual-standards-current-integration.json).
+That checkpoint does not verify the source changes below or constitute graphical
+acceptance. Builds use the existing shared Cargo cache under `/big/temp`.
 
-Next source batches remain separate: full-context EMMA rules and native two-stage
-fixtures; shared assessment payloads with one exact profile table and measured
-whole-workflow limits; explicit saved-producer views and paged MCP discovery.
-Large/staged GUI authoring and shared raw source bindings remain concrete feature
-work, not a claim established by a native byte-shape measurement.
+### Current batch: contextual EMMA, saved-producer choices and larger assemblies
 
-Temporary disk recovery removed three obsolete Collagene CI extraction copies
-and ten old reproducible temporary Cargo output directories (about 5.3 GiB in
-total). Source, active previews, databases, current evidence and the shared
-Collagene Cargo cache were preserved. The root filesystem has about 5.3 GiB free
-at this checkpoint; builds continue to use `/big/temp`.
+Integrate the independently authored full-context EMMA family with anchored
+literal checks, exact related-context bounds and explicit geometric member
+orientation. Native source/receiver/ready-cassette/Level-II reviews use the same
+private receipt owner; a genuine two-stage Golden Gate fixture has an independent
+265-base target, plus unrelated-source and shortened-output negatives. Broader
+unsequenced hierarchy, biological function and exact deposited stock identity
+remain unclaimed. [Scientific admission](audits/emma-context-admission-current.md).
+
+One assessment payload serves standalone and native reports. Native envelopes
+retain a sorted exact profile table once, preserving self-contained facts and
+Custom documentary support under the existing 2.25 MiB report cap. Native count
+allowances are 64 reviews / 256 items / 128 contexts / 64 priors; the profile table
+uses one 32-entry bound so all 17 installed profiles fit. Per-phase limits, shared
+work/base budgets and the 128 KiB declaration cap remain separate. Raw GUI
+source guards share one exact table; final views retain their explicit capture
+roster, including paired operands after original item rows are removed.
+
+Typed Part/RetainedOrigin/FinalProduct views replace magic role strings. The
+GUI chooses actual selected saved-origin prefixes and exact events; generic
+native/MCP views preserve deeper graph proofs through the same owner. An
+original-reference retained view stays unresolved without blocking chemistry.
+Matching retained IDs must have fully equal view declarations before reuse; a
+Bottom view cannot silently replace an explicit Top choice. MCP catalogue
+discovery is explicitly paged and full-profile retrieval requires an exact pin.
+
+The ordinary source editor, persistence, primer/fusion/pool controls and native
+combinatorial bounds move together to 32 source rows and 64 generic source inputs.
+A compact ordered source table opens the existing active editor. Reorder and bulk
+assignment live in the existing source drawer, with exact event/destination
+preview and atomic stale/capacity refusal. Only untouched default rows can be
+filled; occupied, paired, prepared and inactive primer intent survives. Single
+and bulk capture share borrowed history admission before copying sequence or
+annotation models. Linear wrapping remains invalid; circular outside-selection
+keeps the exact original one-turn interval.
+Method-specific Golden Gate and two-parent tailing bounds remain explicit. The
+existing product continuation and route panels provide staged reuse; a separate
+large stage planner is not introduced. Native 57-review size/work fixtures do not
+establish a 57-review GUI workflow or final visual acceptance.
+
+Current formats advance together to worker150/candidate42/plan40/science46, active
+draft31/combinatorial design8 and profile schema/assessment engine3. Unsupported
+older internal formats reject directly. The complete source/caller/fixture batch
+has passing native/WASM compilation, 266 distinct effective focused cases and the
+default 237-tool memory-only MCP stdio check. Sixty-nine unaffected assembly cases
+retain their initial passing evidence; changed native assessment consumers and
+corrected fixture callers were reexecuted. Exact profile-metadata association and
+actual-consumer-only prior obligations are checked without relaxing physical or
+provenance guards. Genuine two-stage EMMA uses full finite one-copy fragment pools
+and explicit source/fragment/orientation selections; candidate zero is not assumed
+to be the intended product. [Execution evidence](audits/emma-context-current-integration.json). No browser, application
+HTTP, installed-platform or graphical acceptance has run. The full goal remains
+active.
+
+### Concrete remaining workflow integration
+
+The current source audit distinguishes absent authoring behavior from final user
+visual review. Existing In-Fusion, screening, source ordering/bulk assignment,
+continuation and ancestor-route controls are implemented; they are not new gaps.
+The following workflow work remains within the full product goal:
+
+- Full contextual YTK receiver/cassette/multigene paths need actual multistage
+  native execution fixtures. A prepared-receiver cassette needs its own genuine
+  receiver-backbone prerequisite. Explicit bounded alternative producer references
+  represent direct versus prepared-receiver manufacture without relabeling proof.
+- Joint fusion optimization needs one actual live plan, shared mutable producers,
+  complete conditional reaction-end scopes and fresh verification before candidate
+  retention. Atomic multi-operation edits and exact declaration rebinding belong
+  to the existing plan/edit/receipt owners. Saved stocks remain immutable.
+- Saved TOPO graph components need ordinary PCR/digest/assembly reuse through the
+  existing derived-material path and canonical paired-contour conversion. Graph,
+  state, component and source events must be selected explicitly; reports and
+  equal DNA cannot hydrate native material or substitute for receipts.
+- The current one-method source editor and save/continue chain do not author
+  several live assembly stages together. Connected authoring must use the current
+  plan/recipe representation and explicit intended products; route display and
+  backend joint search alone do not establish this GUI capability.
+- Typed SBOL combinatorial derivation, Implementation and PROV export remains
+  separate from the implemented structural exchange and opaque graph retention.
+
+These items do not replace other requirements in this plan. Final graphical and
+installed-platform review remains distinct from compiler and fixture evidence.

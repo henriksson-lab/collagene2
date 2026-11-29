@@ -35,9 +35,87 @@ value! {
     }
 }
 value! {
+    pub enum ViewRole {
+        Part(String),
+        RetainedOrigin {
+            role: String,
+            event: crate::material::lineage::EventBinding,
+        },
+        FinalProduct,
+    }
+}
+/// Actual compiler receipts for one role; not a serialized alternate plan.
+pub(crate) struct CompiledRole<'a> {
+    pub role: &'a str,
+    pub prepared_source: &'a Source,
+    pub first_step: Option<usize>,
+}
+impl CompiledRole<'_> {
+    pub(super) fn retained_source(
+        &self,
+        plan: &DesignPlan,
+        view: &ViewDeclaration,
+    ) -> Option<Source> {
+        let index = self.first_step?;
+        if !view.retained_source_matches(plan, index) {
+            return None;
+        }
+        Some(Source::Step(index))
+    }
+}
+impl ViewDeclaration {
+    pub(super) fn retained_source_matches(&self, plan: &DesignPlan, index: usize) -> bool {
+        let ViewRole::RetainedOrigin { event, .. } = &self.role else {
+            return false;
+        };
+        let Some(anchor) = self.roots.first() else {
+            return false;
+        };
+        if self.roots.len() != 1 {
+            return false;
+        }
+        let Some(input) = plan.inputs.iter().find(|input| input.id == anchor.input_id) else {
+            return false;
+        };
+        if input.revision != anchor.source_revision || event.revision != anchor.source_revision {
+            return false;
+        }
+        let (template, actual_event) = match plan.steps.get(index) {
+            Some(crate::planning::plan::Operation::ReconstructRunProduct { template, origin }) => {
+                (template, &origin.selection.event)
+            }
+            Some(crate::planning::plan::Operation::ReconstructMaterial { template, origin }) => {
+                (template, &origin.product)
+            }
+            _ => return false,
+        };
+        template == &Source::Input(anchor.input_id.clone()) && actual_event == event
+    }
+}
+impl ViewRole {
+    fn validate(&self) -> Result<(), Error> {
+        match self {
+            Self::Part(role) => {
+                if text(role, 96) {
+                    Ok(())
+                } else {
+                    Err(bad("part role"))
+                }
+            }
+            Self::RetainedOrigin { role, event } => {
+                if !text(role, 96) {
+                    return Err(bad("retained origin role"));
+                }
+                crate::material::run::event_shape(event)
+            }
+            Self::FinalProduct => Ok(()),
+        }
+    }
+}
+value! {
     pub struct ViewDeclaration {
         pub id: String,
-        pub role: String,
+        pub role: ViewRole,
         #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, InputAnchor, 128>")]
         pub roots: Vec<InputAnchor>,
         pub axis: PartAxis,
@@ -73,7 +151,7 @@ value! {
             review_id: String,
         },
         Retained {
-            source: Source,
+            view_id: String,
             profile: ProfileRef,
             phase_id: String,
             output_context_id: String,
@@ -104,9 +182,9 @@ value! {
 }
 value! {
     pub struct Declaration {
-        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, ReviewDeclaration, 16>")]
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, ReviewDeclaration, 64>")]
         pub reviews: Vec<ReviewDeclaration>,
-        pub limits: Limits,
+        pub limits: DeclarationLimits,
     }
 }
 impl ProfileRef {
@@ -126,11 +204,11 @@ fn source_shape(source: &Source) -> Result<(), Error> {
 }
 impl Declaration {
     pub fn validate(&self) -> Result<(), Error> {
-        if self.reviews.is_empty() || self.reviews.len() > 16 {
+        if self.reviews.is_empty() || self.reviews.len() > 64 {
             return Err(Error::TooLarge);
         }
         bounded_json::preflight(self, MAX_DECLARATION_BYTES)?;
-        self.limits.validate().map_err(super::super::lib_error)?;
+        self.limits.validate()?;
         let mut ids = BTreeSet::new();
         let (mut views, mut items, mut contexts, mut priors, mut roots) =
             (0usize, 0usize, 0usize, 0usize, 0usize);
@@ -156,10 +234,11 @@ impl Declaration {
             for view in &review.views {
                 if !text(&view.id, 96)
                     || !axes.insert(&view.id)
-                    || !text(&view.role, 96)
+                    || view.role.validate().is_err()
                     || view.roots.is_empty()
                     || view.roots.len() > 128
-                    || (view.role == FINAL_PRODUCT_ROLE && view.axis == PartAxis::OriginalReference)
+                    || (matches!(view.role, ViewRole::FinalProduct)
+                        && view.axis == PartAxis::OriginalReference)
                 {
                     return Err(bad("view roster/roots"));
                 }
@@ -171,6 +250,16 @@ impl Declaration {
                         || !anchors.insert(&root.input_id)
                     {
                         return Err(bad("duplicate/invalid root anchor"));
+                    }
+                }
+                if let ViewRole::RetainedOrigin { event, .. } = &view.role {
+                    if view.roots.len() != 1
+                        || view.axis == PartAxis::OriginalReference
+                        || view.roots[0].source_revision != event.revision
+                    {
+                        return Err(bad(
+                            "retained origin requires its exact single input/event and native axis",
+                        ));
                     }
                 }
                 if view.axis == PartAxis::OriginalReference
@@ -223,21 +312,25 @@ impl Declaration {
                         }
                     }
                     ProducerBinding::Retained {
-                        source,
+                        view_id,
                         profile,
                         phase_id,
                         output_context_id,
                     } => {
-                        source_shape(source)?;
                         profile.validate()?;
                         if !text(phase_id, 96) || !text(output_context_id, 96) {
-                            return Err(bad("retained phase/context"));
+                            return Err(bad("retained producer phase"));
                         }
+                        review
+                            .views
+                            .iter()
+                            .find(|view| view.id == *view_id)
+                            .ok_or_else(|| bad("retained producer view missing"))?;
                     }
                 }
             }
         }
-        if views > 128 || items > 128 || contexts > 16 || priors > 32 || roots > 1024 {
+        if views > 128 || items > 256 || contexts > 128 || priors > 64 || roots > 1024 {
             return Err(Error::TooLarge);
         }
         // Declarative review dependencies are a finite DAG, not implicit execution order.
@@ -276,20 +369,6 @@ impl Declaration {
                     view.prepared_source = mapping.get(*index).copied().flatten().map(Source::Step);
                 }
             }
-            review.prior_bindings.retain_mut(|prior| {
-                if let ProducerBinding::Retained {
-                    source: Source::Step(index),
-                    ..
-                } = &mut prior.producer
-                {
-                    if let Some(next) = mapping.get(*index).copied().flatten() {
-                        *index = next;
-                    } else {
-                        return false;
-                    }
-                }
-                true
-            });
         }
     }
     pub fn bind_compiled_product(&mut self, plan: &DesignPlan) -> Result<(), Error> {
@@ -298,7 +377,7 @@ impl Declaration {
             review
                 .views
                 .iter()
-                .any(|view| view.role == FINAL_PRODUCT_ROLE)
+                .any(|view| matches!(view.role, ViewRole::FinalProduct))
         }) {
             return Ok(());
         }
@@ -309,7 +388,7 @@ impl Declaration {
         let roots = resolve::dependency_roots(plan, &source, &mut 0)?;
         for review in &self.reviews {
             for view in &review.views {
-                if view.role == FINAL_PRODUCT_ROLE
+                if matches!(view.role, ViewRole::FinalProduct)
                     && (view.axis == PartAxis::OriginalReference
                         || !same_roots(&view.roots, &roots)
                         || view
@@ -325,7 +404,7 @@ impl Declaration {
         }
         for review in &mut self.reviews {
             for view in &mut review.views {
-                if view.role == FINAL_PRODUCT_ROLE {
+                if matches!(view.role, ViewRole::FinalProduct) {
                     view.prepared_source = Some(source.clone());
                 }
             }
@@ -335,42 +414,49 @@ impl Declaration {
     pub(crate) fn bind_prepared_rows<'a>(
         &mut self,
         plan: &DesignPlan,
-        rows: impl IntoIterator<Item = (&'a str, &'a Source)>,
+        rows: impl IntoIterator<Item = CompiledRole<'a>>,
     ) -> Result<(), Error> {
         self.validate()?;
         let mut bindings = BTreeMap::new();
         let mut work = 0;
-        for (role, source) in rows {
-            let roots = resolve::dependency_roots(plan, source, &mut work)?;
-            if bindings.insert(role, (roots, source)).is_some() {
+        for row in rows {
+            let roots = resolve::dependency_roots(plan, row.prepared_source, &mut work)?;
+            if bindings.insert(row.role, (roots, row)).is_some() {
                 return Err(bad("duplicate compiled role"));
-            }
-        }
-        for review in &self.reviews {
-            for view in &review.views {
-                if view.axis == PartAxis::OriginalReference || view.role == FINAL_PRODUCT_ROLE {
-                    continue;
-                }
-                match bindings.get(view.role.as_str()) {
-                    Some((roots, source))
-                        if same_roots(&view.roots, roots)
-                            && view
-                                .prepared_source
-                                .as_ref()
-                                .is_none_or(|bound| bound == *source) => {}
-                    None if view.prepared_source.is_none() => {}
-                    _ => return Err(bad("prepared intent differs from exact compiler row/roots")),
-                }
             }
         }
         for review in &mut self.reviews {
             for view in &mut review.views {
-                if view.axis == PartAxis::OriginalReference || view.role == FINAL_PRODUCT_ROLE {
+                if view.axis == PartAxis::OriginalReference
+                    || matches!(view.role, ViewRole::FinalProduct)
+                {
                     continue;
                 }
-                view.prepared_source = bindings
-                    .get(view.role.as_str())
-                    .map(|(_, source)| (*source).clone());
+                let resolved = match &view.role {
+                    ViewRole::Part(role) => match bindings.get(role.as_str()) {
+                        Some((roots, row)) if same_roots(&view.roots, roots) => {
+                            Some(row.prepared_source.clone())
+                        }
+                        Some(_) => {
+                            return Err(bad("prepared intent differs from exact compiler roots"));
+                        }
+                        None => None,
+                    },
+                    ViewRole::RetainedOrigin { role, .. } => bindings
+                        .get(role.as_str())
+                        .and_then(|(_, row)| row.retained_source(plan, view)),
+                    ViewRole::FinalProduct => continue,
+                };
+                if view
+                    .prepared_source
+                    .as_ref()
+                    .is_some_and(|actual| Some(actual) != resolved.as_ref())
+                {
+                    return Err(bad(
+                        "declared source differs from actual canonical role stage",
+                    ));
+                }
+                view.prepared_source = resolved;
             }
         }
         Ok(())
@@ -378,13 +464,13 @@ impl Declaration {
     pub(crate) fn validate_prepared_rows<'a>(
         &self,
         plan: &DesignPlan,
-        rows: impl IntoIterator<Item = (&'a str, &'a Source)>,
+        rows: impl IntoIterator<Item = CompiledRole<'a>>,
     ) -> Result<(), Error> {
         self.validate()?;
         let mut expected = self.clone();
         expected.bind_prepared_rows(plan, rows)?;
         if expected != *self {
-            return Err(bad("compiled prepared locators differ from actual rows"));
+            return Err(bad("compiled locators differ from actual role stages"));
         }
         Ok(())
     }

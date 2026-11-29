@@ -161,9 +161,9 @@ fn standard_worker_pins_profile_source_crop_and_full_part_format_without_assembl
         panic!("standard report")
     };
     report.validate_for(&request).unwrap();
-    assert!(report.assessment.complete);
+    assert!(report.evaluation.assessment.complete);
     assert_eq!(
-        report.assessment.outcome,
+        report.evaluation.assessment.outcome,
         collagene_assembly_standards::assessment::Outcome::Conforms
     );
     assert_eq!(report.map_interval(0, 22, 30).unwrap(), vec![(22, 30)]);

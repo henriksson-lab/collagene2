@@ -1,0 +1,892 @@
+{
+  "recorded_at": "2026-11-29T06:48:28.656428+00:00",
+  "scope": "EMMA contextual predicates and two-stage native assembly; normalized shared assessments, exact retained-producer selection, shared source capture, paged MCP discovery, 32-row/64-input capacity and compact source-order/bulk capture controls.",
+  "source": {
+    "base_commit": "e79c9d65e8097ec1c0583957bfa5087bc802aadd",
+    "changed_files": {
+      "crates/assembly-standards/README.md": {
+        "sha256": "5b391488f9a2b92241baed870b780d86311cf6f9c3e8cdb3cde5db3322120b81",
+        "bytes": 14114
+      },
+      "crates/assembly-standards/data/emma-2017-entry-boundaries/NOTICE.md": {
+        "sha256": "2941a33f5a9c8f304a66d8e68c86db7cfda75a476fec0ece05fa6b24a5e38fcf",
+        "bytes": 303
+      },
+      "crates/assembly-standards/data/emma-2017-entry-boundaries/profile.json": {
+        "sha256": "850011e795c149aaaffe8110d6b884a2aae60103b6e39be315dde56bb20a8f08",
+        "bytes": 78221
+      },
+      "crates/assembly-standards/data/emma-2017-entry-tu-a-output/NOTICE.md": {
+        "sha256": "2941a33f5a9c8f304a66d8e68c86db7cfda75a476fec0ece05fa6b24a5e38fcf",
+        "bytes": 303
+      },
+      "crates/assembly-standards/data/emma-2017-entry-tu-a-output/profile.json": {
+        "sha256": "4bd6957aff291c934cecfc317f687005d0ac9ad5cba686fbf4a166de0976840d",
+        "bytes": 56845
+      },
+      "crates/assembly-standards/data/emma-2017-entry-tu-a-protein/NOTICE.md": {
+        "sha256": "2941a33f5a9c8f304a66d8e68c86db7cfda75a476fec0ece05fa6b24a5e38fcf",
+        "bytes": 303
+      },
+      "crates/assembly-standards/data/emma-2017-entry-tu-a-protein/profile.json": {
+        "sha256": "810bb485f5d03a2b89cbacde6d9c6c4e063d489b148f26e5d2076f8a9db3a164",
+        "bytes": 91668
+      },
+      "crates/assembly-standards/data/emma-2017-entry-tu-a-upstream/NOTICE.md": {
+        "sha256": "2941a33f5a9c8f304a66d8e68c86db7cfda75a476fec0ece05fa6b24a5e38fcf",
+        "bytes": 303
+      },
+      "crates/assembly-standards/data/emma-2017-entry-tu-a-upstream/profile.json": {
+        "sha256": "72ddb6ed6a698376ff55245ce8ba1ab1d7ffe0b513fb68dd7bc3af1b64b5e5cb",
+        "bytes": 91653
+      },
+      "crates/assembly-standards/data/emma-2017-entry-tu-b/NOTICE.md": {
+        "sha256": "2941a33f5a9c8f304a66d8e68c86db7cfda75a476fec0ece05fa6b24a5e38fcf",
+        "bytes": 303
+      },
+      "crates/assembly-standards/data/emma-2017-entry-tu-b/profile.json": {
+        "sha256": "a697eaded4d79da3929cf9220d3491191336289bf7ade2a1bd47af81ac27e16d",
+        "bytes": 91655
+      },
+      "crates/assembly-standards/data/emma-2017-entry-tu-c-terminal/NOTICE.md": {
+        "sha256": "2941a33f5a9c8f304a66d8e68c86db7cfda75a476fec0ece05fa6b24a5e38fcf",
+        "bytes": 303
+      },
+      "crates/assembly-standards/data/emma-2017-entry-tu-c-terminal/profile.json": {
+        "sha256": "d18e3055df39b62fdaf8940d047d07f3a67da70dbd7ab563dfff20d65f66cca3",
+        "bytes": 126501
+      },
+      "crates/assembly-standards/data/emma-2017-expression-receiver/NOTICE.md": {
+        "sha256": "2941a33f5a9c8f304a66d8e68c86db7cfda75a476fec0ece05fa6b24a5e38fcf",
+        "bytes": 303
+      },
+      "crates/assembly-standards/data/emma-2017-expression-receiver/profile.json": {
+        "sha256": "63dd738aa214b05855cc370d19690ada1705eb61bb994aeea2330c8bedb1114d",
+        "bytes": 12270
+      },
+      "crates/assembly-standards/data/emma-2017-first-cassette/NOTICE.md": {
+        "sha256": "2941a33f5a9c8f304a66d8e68c86db7cfda75a476fec0ece05fa6b24a5e38fcf",
+        "bytes": 303
+      },
+      "crates/assembly-standards/data/emma-2017-first-cassette/profile.json": {
+        "sha256": "c9f21a14204603ba116053b21be074db048a7bb8f4ddc71e8cb763ca203baaa5",
+        "bytes": 125878
+      },
+      "crates/assembly-standards/data/emma-2017-ordinary-product/NOTICE.md": {
+        "sha256": "2941a33f5a9c8f304a66d8e68c86db7cfda75a476fec0ece05fa6b24a5e38fcf",
+        "bytes": 303
+      },
+      "crates/assembly-standards/data/emma-2017-ordinary-product/profile.json": {
+        "sha256": "05a3f78a8f35db7c3c1c20346ae36e12b7d7b919a9bb3b750fcbf1603bb92ac7",
+        "bytes": 128269
+      },
+      "crates/assembly-standards/data/emma-2017-second-cassette/NOTICE.md": {
+        "sha256": "2941a33f5a9c8f304a66d8e68c86db7cfda75a476fec0ece05fa6b24a5e38fcf",
+        "bytes": 303
+      },
+      "crates/assembly-standards/data/emma-2017-second-cassette/profile.json": {
+        "sha256": "654f479c3f5012162bef1dd70ecce0567c701f2beac9cb653b8c55c7eab7fa5c",
+        "bytes": 125872
+      },
+      "crates/assembly-standards/data/emma-2017-two-cassette-product/NOTICE.md": {
+        "sha256": "2941a33f5a9c8f304a66d8e68c86db7cfda75a476fec0ece05fa6b24a5e38fcf",
+        "bytes": 303
+      },
+      "crates/assembly-standards/data/emma-2017-two-cassette-product/profile.json": {
+        "sha256": "ed4a5aeafdfdb8252e8f7542d1e0e330af5a1f053d78216a3b85a9e79adc5cfd",
+        "bytes": 16173
+      },
+      "crates/assembly-standards/data/moclo-l0-2011/profile.json": {
+        "sha256": "db218e9dd7c17786fe3dd5da092247d51636707d308916848f7f0e63040e716d",
+        "bytes": 10876
+      },
+      "crates/assembly-standards/data/phytobrick-2015/profile.json": {
+        "sha256": "2f6b2c9aec3bd5ef360204a3f4f38ea6e79d5b802f179453ff8c57d459e4d593",
+        "bytes": 63039
+      },
+      "crates/assembly-standards/data/rfc10-2007/profile.json": {
+        "sha256": "40d01ee5090e05d94ecb07929588824b87e362616f02911b2e2bb1b4651fcc38",
+        "bytes": 10247
+      },
+      "crates/assembly-standards/data/rfc1000-l0-2026/profile.json": {
+        "sha256": "8bbe5d2a11960801f3523cb1a83c4b4f712b63de39e0cd033a213ed3f2ca70be",
+        "bytes": 7586
+      },
+      "crates/assembly-standards/data/seva-default-contexts/profile.json": {
+        "sha256": "f3d6125cead9262685282352ed0f5aa58c7674c6da26ab3299e76bed772a0286",
+        "bytes": 88268
+      },
+      "crates/assembly-standards/data/ytk-2015/profile.json": {
+        "sha256": "085f1c7445612411a77528e2fdab7e8c9323c1db94a08bad1135c662f27911d5",
+        "bytes": 14548
+      },
+      "crates/assembly-standards/src/assessment.rs": {
+        "sha256": "f532e6eea35ae84e9fae7e20830e7476417740cda9920ad409ee463b7cbddc1c",
+        "bytes": 48746
+      },
+      "crates/assembly-standards/src/assessment_seed.rs": {
+        "sha256": "ae2b3207362744830488e804c91c2e276ef0770d7987959734ca082a1f3a10f4",
+        "bytes": 5432
+      },
+      "crates/assembly-standards/src/lib.rs": {
+        "sha256": "163647939d406ea0b9551ffc68535a8273712aa2e5f3694d472da830f4cc5c6b",
+        "bytes": 3193
+      },
+      "crates/assembly-standards/src/profile.rs": {
+        "sha256": "850195a51d0731d6bcc002f67f7e91582875991c8205c5cfa080f56a333e164a",
+        "bytes": 24720
+      },
+      "crates/assembly-standards/src/rules.rs": {
+        "sha256": "a111b9d4c6cb4c1eacd24075bc9388f6793fb4f524d2b64b78d371a15b5396bc",
+        "bytes": 12596
+      },
+      "crates/assembly-standards/tests/context_relations.rs": {
+        "sha256": "28a851d707f08db323de9a8151d91afb5d6869624c743c34092dd6de7313fcce",
+        "bytes": 13501
+      },
+      "crates/assembly-standards/tests/emma2017.rs": {
+        "sha256": "0d1bc8cfc0d39d9799664330cfc441c8a9f86ebe26ec68daae503cc98c757438",
+        "bytes": 19244
+      },
+      "crates/assembly-standards/tests/rfc1000.rs": {
+        "sha256": "0549461f748d72181aa3cfd44c7a9a3175250b930c73f54ff1f09b57a105b1a6",
+        "bytes": 10707
+      },
+      "crates/core/src/cloning/assembly/library_history.rs": {
+        "sha256": "7c98b027df541d02df97470fa9bdb89a9d3acff7451c9a6ef46d7b7101746f2b",
+        "bytes": 19404
+      },
+      "crates/core/src/cloning/assembly/recipe.rs": {
+        "sha256": "dfc977b815fbcfcde9e2adf253a1bb76f98544b95814e446ff2d93dd9d84977a",
+        "bytes": 93878
+      },
+      "crates/core/src/cloning/assembly/standards.rs": {
+        "sha256": "b7becb749c5c1faba9bed5e2c2c8baea7cea855d00bd68793704a75a95f3b25a",
+        "bytes": 14244
+      },
+      "crates/core/src/cloning/assembly/standards/declaration.rs": {
+        "sha256": "bcdfe992b8610ef8de5f6cf57fc6d5118c8515d8dba9aae19f31e7c6aa888378",
+        "bytes": 3475
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/assessment.rs": {
+        "sha256": "30c89cd204d5248b50d8d4b357805d6f656149d9b8255ecb42e104c37c091198",
+        "bytes": 27580
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/emma_tests.rs": {
+        "sha256": "e0bba79d3d47f512dbea9ef6e8328a732f60ad7ded2da4ee342b7dfb1c591e7e",
+        "bytes": 20549
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/limits.rs": {
+        "sha256": "fadca1b82bae21a74f69a33174d22cc5ec180bfb1e6cbad04a4ba1947895bdea",
+        "bytes": 1530
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/model.rs": {
+        "sha256": "4496e817f633a22460caff339a7a3c41c291826092080d7d3eee7fbbc2149563",
+        "bytes": 24443
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/phase_tests.rs": {
+        "sha256": "e6d592243881b1f98919a5a950e05a1f73fbdde6ad340a8225d12232cf08b808",
+        "bytes": 27491
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/phase_tests/normalization.rs": {
+        "sha256": "87a4902e0235e3bbce9d628dfc5429a9b285f7ffc71a559bf87b3e94a581d782",
+        "bytes": 7960
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/phase_tests/retained.rs": {
+        "sha256": "f31ccd19f9f91db37e3192e5dd52898f10228fcde60e737095dcb27bcbc3ae4c",
+        "bytes": 46040
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/resolve.rs": {
+        "sha256": "20e3c3aba1425dc8081955f4178ba58c05747032857b157ab258e351582346a7",
+        "bytes": 17969
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/review.rs": {
+        "sha256": "1260edb996627f6db2c3d0775d315d6c2c8ecd21172896fb38db42bd76db2f98",
+        "bytes": 33087
+      },
+      "crates/core/src/cloning/assembly/standards/declared_tests.rs": {
+        "sha256": "abf2a82d9f6d542077119a60f870ac19726bef534b4ded149dc814af2c653454",
+        "bytes": 21654
+      },
+      "crates/core/src/cloning/assembly/standards/mapping_tests.rs": {
+        "sha256": "7570dd6ac4210ded8044b333e0fccbdf8267056d14e43dd642b8fee1f6280581",
+        "bytes": 11577
+      },
+      "crates/core/src/cloning/assembly/standards/payload.rs": {
+        "sha256": "a52b96783a736130bff4abc0593e2d43d5deb3eae118c350e90477b52d72172b",
+        "bytes": 17507
+      },
+      "crates/core/src/cloning/assembly/standards/phyto_tests.rs": {
+        "sha256": "059aea749735f02988f5a57a071596c17bb9b5fc7749697218d015cc15857f51",
+        "bytes": 13294
+      },
+      "crates/core/src/cloning/assembly/standards/prepared_tests.rs": {
+        "sha256": "2b1a689c778d1b7513474bbae9ef133643053abd3ef06c59294e5016e410666a",
+        "bytes": 22339
+      },
+      "crates/core/src/cloning/golden_gate/reaction.rs": {
+        "sha256": "f114138b22ca137d1c923a17351d0db1ccad2bb3cb6457796a5a573d267031ce",
+        "bytes": 24525
+      },
+      "crates/core/src/cloning/ligation/recipe.rs": {
+        "sha256": "7ed88890dc678599af2d945fb25e02367b33d43dcf3ad469d961fa6b2e98b737",
+        "bytes": 24074
+      },
+      "crates/core/src/cloning/ligation/tailing_recipe.rs": {
+        "sha256": "9e6557ef9f97c1801e2e1b4ad4ce9e0ed130ac70de2dc0b048295592b45bb5ab",
+        "bytes": 21422
+      },
+      "crates/core/src/documents/workspace.rs": {
+        "sha256": "e09cf7d7334bab37c5e70c241d88d883e3c907dd20ff0c59fd695e72cce4ea40",
+        "bytes": 54931
+      },
+      "crates/core/src/output/standard_review.rs": {
+        "sha256": "d66046e4a508d3dfd5ee089d1a20dde27fec23ecaa914bca0f977584f1391e59",
+        "bytes": 7105
+      },
+      "crates/core/src/planning/combinatorial/mod.rs": {
+        "sha256": "d8bd4f1520b62485310f816021f08b381330d9cee800835a88b46a1084154861",
+        "bytes": 91769
+      },
+      "crates/core/src/planning/combinatorial/recombination.rs": {
+        "sha256": "a5060b341a68255990614f70a42ea529c1379fd9f4a3a4513a7b941329937be4",
+        "bytes": 5972
+      },
+      "crates/core/src/planning/editing.rs": {
+        "sha256": "f9069822e488b0b7779fe624c554855c6a756cf83d57f175e5086064f31ab528",
+        "bytes": 12923
+      },
+      "crates/core/src/protocol/schema.rs": {
+        "sha256": "7108b64a7d9859d4c976810c9443f691140a3a4e66f6e5d6912702401efe3b9f",
+        "bytes": 53331
+      },
+      "crates/core/src/verification/ancestry.rs": {
+        "sha256": "34b815fe38f11ec83bdc9513668ec3bb77cf18ea87938661ead02ea9857a8aca",
+        "bytes": 81188
+      },
+      "crates/core/src/verification/mod.rs": {
+        "sha256": "ef0660a6fb1c9694a9000c784967646bce7de4f232e6ed7b1534b8383f75370a",
+        "bytes": 364
+      },
+      "crates/core/tests/analysis/design_checks.rs": {
+        "sha256": "9c88128031ec3d530a4c4a70bcffcb424d4e35c73215835c262df2edf6c3273a",
+        "bytes": 10708
+      },
+      "crates/core/tests/assembly/combinatorial/combinatorial_design.rs": {
+        "sha256": "044925c9a67334efb6ef24a4a08c87df6fd6f704d97fd48c3718835073e5b631",
+        "bytes": 17542
+      },
+      "crates/core/tests/assembly/combinatorial/combinatorial_release.rs": {
+        "sha256": "6d779f35e92a3b155a99158929bb82f973a6e142cdc1ddd0860f5893d66d2db3",
+        "bytes": 22255
+      },
+      "crates/core/tests/assembly/combinatorial/large_assemblies.rs": {
+        "sha256": "17417b59fe1eeb613ee58530846101585701b76387ac150de424e7c413e14b78",
+        "bytes": 11025
+      },
+      "crates/core/tests/assembly/combinatorial/mod.rs": {
+        "sha256": "6f64c97e0b2ad9ec1e8b99acd401c92c8904b33bd8d9c536318246ed911d0ae6",
+        "bytes": 499
+      },
+      "crates/core/tests/history/workspace/workspace.rs": {
+        "sha256": "4af164c25446144604da5957537d5a38cba714f4efb31ec9e18893bd5cca6f2b",
+        "bytes": 38798
+      },
+      "crates/core/tests/verification/design/plan_editing.rs": {
+        "sha256": "02972d08486d5aac26476e774a9bccfd2aec235f1f944a093b11dd48a7e930bf",
+        "bytes": 22186
+      },
+      "crates/mcp/src/tools/analysis/design_checks.rs": {
+        "sha256": "703eba72d9d1f65bf1d226a283980563d2d2ef01ddd8e3b0479ef82a7e831844",
+        "bytes": 20398
+      },
+      "crates/mcp/src/tools/assembly/intents.rs": {
+        "sha256": "cfeadae81704756e8135ef09b15abc005d96e37f153c531f24e97e6c9fcfb708",
+        "bytes": 44367
+      },
+      "crates/mcp/tests/analysis/design_checks.rs": {
+        "sha256": "e4c470f61f4c4e11a004b52d11299f8e1e9c393ddc16cde7dba5d1edc5c6e966",
+        "bytes": 32723
+      },
+      "crates/mcp/tests/workspace/workspace_read_tools.rs": {
+        "sha256": "b28b2457d4c549b847a986c0e5eb14936e847382b31d5d7043998a917f31430d",
+        "bytes": 41570
+      },
+      "crates/web/src/app/mod.rs": {
+        "sha256": "59cd3a1bad88c8c9d0ed573584b75e68d4b8d46832675a7d52df5496ff86eeb5",
+        "bytes": 242092
+      },
+      "crates/web/src/assembly/draft/assembly_alternatives.rs": {
+        "sha256": "9aeb530fffa18383f266593a3f6d21f76d05b8b009f3447fea3631b273fe9b14",
+        "bytes": 40932
+      },
+      "crates/web/src/assembly/draft/assembly_role_ids.rs": {
+        "sha256": "b1f2e3f1aebc5bf5254190ef14d86cbad0fc26977ac23d3b2e13f65e89f6d0bd",
+        "bytes": 3203
+      },
+      "crates/web/src/assembly/draft/assembly_standard_context_view.rs": {
+        "sha256": "bd3d4ec36bfc64ac1564c57dcecd3cdb94909dcf6be7daab2196d72e1a8faf3d",
+        "bytes": 18974
+      },
+      "crates/web/src/assembly/draft/assembly_standard_model.rs": {
+        "sha256": "08d9308a0f2cfb27cd519ff069e7399f911ac71f22f477d7dc7975e6c14195fe",
+        "bytes": 46891
+      },
+      "crates/web/src/assembly/draft/assembly_standard_view.rs": {
+        "sha256": "7c00314cee6c049d58443c80e343ab6125adf2383e2c6bc33cb42b06e8737396",
+        "bytes": 30874
+      },
+      "crates/web/src/assembly/draft/assembly_workspace.rs": {
+        "sha256": "837525d2cbbe2cd55cad23a7b5f197bdf63ca2dda8461d93203302d1e9dac9ff",
+        "bytes": 114177
+      },
+      "crates/web/src/assembly/draft/mod.rs": {
+        "sha256": "4f8883aed2a76c328023faf3a3408fae7160066a731bdbd6346867c1417b6857",
+        "bytes": 1122
+      },
+      "crates/web/src/assembly/draft/model/mod.rs": {
+        "sha256": "c95f13bdaacdeda0ad95ccdb31c7306d0895300aab166ad1d170412a1be3a97c",
+        "bytes": 59983
+      },
+      "crates/web/src/assembly/draft/model/tests/large_assembly_tests.rs": {
+        "sha256": "c6b2d8031549d1ce53ac5089703477a29c6d4465cd3289d4c23d5e0575db0667",
+        "bytes": 4797
+      },
+      "crates/web/src/assembly/draft/model/tests/run_origin_tests.rs": {
+        "sha256": "101ae8417407fa9d2ff3219d05c15ac8df314d4c56dfe2febe34a3846d26164e",
+        "bytes": 23715
+      },
+      "crates/web/src/assembly/draft/model/tests/standard_tests.rs": {
+        "sha256": "370dfeb57253015392f9e9525dcfa785f7302235fc474546aa9b04d8798378c7",
+        "bytes": 32713
+      },
+      "crates/web/src/assembly/draft/source_order/mod.rs": {
+        "sha256": "800ba085d8e9ae27a843aad5e54f819e353811a3703f85df7f51caa13a795188",
+        "bytes": 141
+      },
+      "crates/web/src/assembly/draft/source_order/model.rs": {
+        "sha256": "e72d1cb268f35159740b2afb6e2bb401c8983a7b935d2a07d1a3cfbe4b6b6c21",
+        "bytes": 24441
+      },
+      "crates/web/src/assembly/draft/source_order/view.rs": {
+        "sha256": "4f6c31155cc904dbe504775874c0906de2588145382db76f3a4e5f1d00e1c859",
+        "bytes": 14503
+      },
+      "crates/web/src/assembly/edit/assembly_fusion_design.rs": {
+        "sha256": "e0a8b5e073170aad5f041d8600f1146f5e6bdace8f01d0643f07c2284078a66c",
+        "bytes": 18657
+      },
+      "crates/web/src/assembly/edit/assembly_fusion_view.rs": {
+        "sha256": "7609560fa5aa84af7e1e35d46a83b97b7bdb22d0862eceda3d34d2253770477a",
+        "bytes": 32251
+      },
+      "crates/web/src/assembly/edit/assembly_substitution_model.rs": {
+        "sha256": "6552a9aee2dae62ab514dea622bc9c3289a481626912b6448fdda37201d37666",
+        "bytes": 9713
+      },
+      "crates/web/src/assembly/library/assembly_batch_projection.rs": {
+        "sha256": "a8f1ec59aabdacaae61359a69034b84eccca8915da308d00b0632075220debd6",
+        "bytes": 66126
+      },
+      "crates/web/src/assembly/library/assembly_library_topology.rs": {
+        "sha256": "091569980f5ad5be74213d50e9d4ed5d5a7520d2785fa7f51811eea5cd9e2772",
+        "bytes": 50331
+      },
+      "crates/web/src/assembly/library/assembly_saved_designs_model.rs": {
+        "sha256": "bcad1855f775f7692310667d3e4e2e54f851be42132ea74c76f4a837deb7e02b",
+        "bytes": 52864
+      },
+      "crates/web/src/assembly/primer_design/assembly_edited_primer_commit.rs": {
+        "sha256": "041df9ef0459d2cfcba50fdcd5e75f05c53f951f361c5146d059788910525f5b",
+        "bytes": 9203
+      },
+      "crates/web/src/assembly/primer_design/assembly_edited_primer_model.rs": {
+        "sha256": "5533dddc5f91f77936fd67876b9203e9759a4a07dbfb3681f979cf5f15b8d96f",
+        "bytes": 41816
+      },
+      "crates/web/src/assembly/standards_view.rs": {
+        "sha256": "8b553037471ee5262eaefdd65a8f5478b12ec07970453d9d4a257ee4f5f11d72",
+        "bytes": 12096
+      },
+      "crates/web/src/cloning/preparation/cloning_methods.rs": {
+        "sha256": "5bfb0447134c7c8f192c5f12e4d2297d2bcdeac112aaa93207f0bd1a904c77ce",
+        "bytes": 51667
+      },
+      "crates/web/src/cloning/preparation/cloning_methods_model.rs": {
+        "sha256": "7740b746a5d99bce00e1b68d39d0584de3ff6a52f0a2ea842cd47a6ee5091dfe",
+        "bytes": 69231
+      },
+      "crates/web/src/cloning/preparation/cloning_preparations.rs": {
+        "sha256": "0cbd92a1543718613633fa2677ecf271afb54c8d1737bf2c78ec77241b019d33",
+        "bytes": 56031
+      },
+      "crates/web/src/cloning/preparation/golden_gate_pool_form.rs": {
+        "sha256": "4c32103e111846191e7dd72520c2176c3c02acc44dfba643497fd787f6930856",
+        "bytes": 17683
+      },
+      "crates/web/src/cloning/preparation/pool/mod.rs": {
+        "sha256": "46a0ad88dfaeeb6bdc6fb9f2a829f07ac40ae04c1786bb105157f4f3c9abccfa",
+        "bytes": 41072
+      },
+      "crates/web/src/cloning/preparation/review/mod.rs": {
+        "sha256": "641b7ed1b6d31fc1b1b2c0c37e975234c1d23adb499e82bcc5a72697ca0bb7e0",
+        "bytes": 79606
+      },
+      "crates/web/src/protocol/verification_view.rs": {
+        "sha256": "b3d38d2fa7857ed032fe18aa07879a1068b1d894eb019822557a97bb5601c259",
+        "bytes": 11940
+      },
+      "crates/web/workspace.css": {
+        "sha256": "8deb82a3c421af8041d057a396abc13dfade0c3f60768678cdd5d8f6563fe2d2",
+        "bytes": 48899
+      },
+      "docs/ASSEMBLY_STANDARDS.md": {
+        "sha256": "e919cb794577ef3e8ece724d422e0792ae0bfc96ba3497b8d4d13604676f05f4",
+        "bytes": 8986
+      },
+      "docs/MCP.md": {
+        "sha256": "4c361960c3866f1e2cc7a95bfabd3aa8e25ed7653309f43d8064ed96b37083cb",
+        "bytes": 170282
+      },
+      "docs/PROJECT_PLAN.md": {
+        "sha256": "9fc0d80a4ba88a5f275ad0c4113f40fe8e81c2b02a4f9e41e59ad935ff380bb7",
+        "bytes": 458684
+      },
+      "docs/audits/emma-context-admission-current.md": {
+        "sha256": "250f39dc1f201a7aaccee21b53d56f6e2de7a11407e9f4b9492f59376a2addf1",
+        "bytes": 3809
+      }
+    }
+  },
+  "compilation": {
+    "native": {
+      "exit_code": 0,
+      "seconds": 126.76761317253113,
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-core",
+        "-p",
+        "collagene-mcp",
+        "-p",
+        "collagene-web",
+        "-p",
+        "collagene-recombination",
+        "-p",
+        "collagene-assembly-standards",
+        "-p",
+        "collagene-desktop-host",
+        "-p",
+        "collagene-desktop-mcp",
+        "-p",
+        "collagene-desktop-sync-host",
+        "-p",
+        "collagene-library-host",
+        "-p",
+        "collagene-library-sharing",
+        "-p",
+        "collagene-repository",
+        "-p",
+        "collagene-design-exchange",
+        "--features",
+        "collagene-core/json-schema",
+        "--tests",
+        "--keep-going",
+        "--message-format=json"
+      ],
+      "env": {
+        "TMPDIR": "/big/temp/collagene2-tmp",
+        "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_TEST_DEBUG": "0"
+      }
+    },
+    "wasm": {
+      "exit_code": 0,
+      "seconds": 245.057142496109,
+      "command": [
+        "cargo",
+        "check",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-web",
+        "--bins",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--message-format=json"
+      ],
+      "env": {
+        "TMPDIR": "/big/temp/collagene2-tmp",
+        "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_TEST_DEBUG": "0"
+      }
+    }
+  },
+  "execution": {
+    "distinct_passed_cases": 266,
+    "cases_file": "docs/audits/emma-context-current-cases.tsv",
+    "executed_harnesses": [
+      {
+        "phase": "initial",
+        "package": "collagene-assembly-standards",
+        "target": "context_relations",
+        "binary_sha256": "fff34bd252a1eda4308c69234380800ac958a7bed1ca7a5bcf619abe54a7d1ea",
+        "case_count": 5,
+        "passed": 5,
+        "failed": 0
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-assembly-standards",
+        "target": "moclo2011",
+        "binary_sha256": "60d97d77f4a65a7b36bcc56a0f743c08f1e10d43b5e46358f9a559d4193b3523",
+        "case_count": 6,
+        "passed": 6,
+        "failed": 0
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-assembly-standards",
+        "target": "phase_contexts",
+        "binary_sha256": "b5a88f6f8e7f36977c5d133c35337a2ca5890305dd9754caa0a61e3998adb666",
+        "case_count": 10,
+        "passed": 10,
+        "failed": 0
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-assembly-standards",
+        "target": "emma2017",
+        "binary_sha256": "3e99b5d21f1b38c71761201a46f6af57f0194c1c21b2be322f955f071db795de",
+        "case_count": 8,
+        "passed": 8,
+        "failed": 0
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-assembly-standards",
+        "target": "rfc10",
+        "binary_sha256": "8f0f21c58589ed4cd6dded56f46879f5b4d9d625f82e987281652b8350e0a762",
+        "case_count": 7,
+        "passed": 7,
+        "failed": 0
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-assembly-standards",
+        "target": "phytobrick2015",
+        "binary_sha256": "e053bcfdc02e467ca195822e1f424827da0f3803ec357c5fcd981544c81bb1f9",
+        "case_count": 7,
+        "passed": 7,
+        "failed": 0
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-assembly-standards",
+        "target": "rfc1000",
+        "binary_sha256": "1552183686ba56517d2e11edbbb4a4f46cb2b52e081570f26173ad30bb98bc75",
+        "case_count": 6,
+        "passed": 6,
+        "failed": 0
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-assembly-standards",
+        "target": "ytk2015",
+        "binary_sha256": "c902147fcdaa1cfe65b93e4a505953e825154834793ac8896bb006752a96cb70",
+        "case_count": 4,
+        "passed": 4,
+        "failed": 0
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-assembly-standards",
+        "target": "seva_contexts",
+        "binary_sha256": "aae9fada877442c8e944d4bf2757c166043a9d1a2b6e2c34b5ef30ddb3c726d1",
+        "case_count": 5,
+        "passed": 5,
+        "failed": 0
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-core",
+        "target": "analysis",
+        "binary_sha256": "df5f613dcc84fa3a98015a4af15b70ff85e04286aac617514d4a1a4b6eb430ce",
+        "case_count": 1,
+        "passed": 1,
+        "failed": 0
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-core",
+        "target": "assembly",
+        "binary_sha256": "9590989e165729bbea54715d259a6476708ae1d59cc907bfe730b2b0483c96ab",
+        "case_count": 71,
+        "passed": 69,
+        "failed": 2
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-core",
+        "target": "history",
+        "binary_sha256": "afbe3b6b0e324c84c64890cae0879a55576850bda0646b4a72b0c42af6606869",
+        "case_count": 10,
+        "passed": 10,
+        "failed": 0
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-core",
+        "target": "verification",
+        "binary_sha256": "a093077d364e52a1120247f144b0ff609b3e4e4fbc8795141866e0463ccf9ff5",
+        "case_count": 11,
+        "passed": 11,
+        "failed": 0
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-mcp",
+        "target": "analysis",
+        "binary_sha256": "0bb58af409ed15ce94c94149b6a722e92f49678ca844b19fbebffe391ccc5290",
+        "case_count": 2,
+        "passed": 2,
+        "failed": 0
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-mcp",
+        "target": "workspace",
+        "binary_sha256": "a9edbf3957cc69f7d7a2fe64903a44fa72cb8a087b87d0842e34c929ce7ccc61",
+        "case_count": 3,
+        "passed": 3,
+        "failed": 0
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "binary_sha256": "f294d49dbbc4f1ba76fdeca2f229aa91e9a69b27dbcde03ff4c07ec9a96edd93",
+        "case_count": 78,
+        "passed": 75,
+        "failed": 3
+      },
+      {
+        "phase": "initial",
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "binary_sha256": "9385bf8d5c5d5c8e06f0a2aeb445ad3596f801f1389a93fa8cbc7fab97ffbedf",
+        "case_count": 23,
+        "passed": 23,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-assembly-standards",
+        "target": "context_relations",
+        "binary_sha256": "e1575fb81c3fc0d0db2292a5258dd51e7795083a20de751ea0d605db8bf1b4a4",
+        "case_count": 5,
+        "passed": 5,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-assembly-standards",
+        "target": "moclo2011",
+        "binary_sha256": "0ec5dfc63a465658cc5c492ac6a17ea083e3c1a7f3bc6ede356fe573815461e8",
+        "case_count": 6,
+        "passed": 6,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-assembly-standards",
+        "target": "phase_contexts",
+        "binary_sha256": "68ed1df7546fcbd486f050bb3f3bde7e58e7773de6e0ebb27a1b2cbee0f4f146",
+        "case_count": 10,
+        "passed": 10,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-assembly-standards",
+        "target": "emma2017",
+        "binary_sha256": "959d42bc63db89166ac42bcef75bc8e22ddf1b06023e248ea3b7861876c28c23",
+        "case_count": 9,
+        "passed": 8,
+        "failed": 1
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-assembly-standards",
+        "target": "rfc10",
+        "binary_sha256": "d84c5457bca05210905cdde95d8da8bd896037ae7e72776a47f64c104c2eb1f7",
+        "case_count": 7,
+        "passed": 7,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-assembly-standards",
+        "target": "rfc1000",
+        "binary_sha256": "1b1cd782c2bcbfed05c6835d76b30e40441423ae1a14cd22535aaa64d72743d2",
+        "case_count": 6,
+        "passed": 6,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-assembly-standards",
+        "target": "seva_contexts",
+        "binary_sha256": "e3b635301930eb19e718347444416d1837ee883780b5492f05f18eacc3e59416",
+        "case_count": 5,
+        "passed": 5,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-assembly-standards",
+        "target": "ytk2015",
+        "binary_sha256": "eef8a881093f9caeb07e8cb2a7e1d0b08e4277892988da81fb534112f312f861",
+        "case_count": 4,
+        "passed": 4,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-assembly-standards",
+        "target": "phytobrick2015",
+        "binary_sha256": "6622f9edf51dedebe13e27e572a3517ba802c56f5247bc7c94b1b5186d0c8d8e",
+        "case_count": 7,
+        "passed": 7,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-core",
+        "target": "analysis",
+        "binary_sha256": "d0afe8a940a9aa8059f1030e635243ceddcd8d926e6c853fc567295503745884",
+        "case_count": 1,
+        "passed": 1,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-core",
+        "target": "assembly",
+        "binary_sha256": "25fab31361b5852e9b428268b1114dbdb1fece1f41cba0f8cdc97ba87011b98f",
+        "case_count": 2,
+        "passed": 2,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-core",
+        "target": "history",
+        "binary_sha256": "5a3fdf2d4eaa9708e3c57ef903fbd059b1e548220c919971513293593636afad",
+        "case_count": 10,
+        "passed": 10,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-core",
+        "target": "verification",
+        "binary_sha256": "14e11ddd6566ea7e43cae86df26e9055e9945dd15e8fef5b02c1763b6b18f4fb",
+        "case_count": 11,
+        "passed": 11,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-mcp",
+        "target": "analysis",
+        "binary_sha256": "90e892f5bf6966ecee2323640a4154a02d9f72bd8ed67e95df112757d2481636",
+        "case_count": 2,
+        "passed": 2,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-mcp",
+        "target": "workspace",
+        "binary_sha256": "54680314bf200cf1ea55e8af4961e3d1790686372455a221d402a7416949c181",
+        "case_count": 3,
+        "passed": 3,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "binary_sha256": "15427b97eeeb8ea07a52d1fecf078fe0a7429798217d089eafd17c1305236323",
+        "case_count": 31,
+        "passed": 31,
+        "failed": 0
+      },
+      {
+        "phase": "follow-up",
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "binary_sha256": "6081c1ed7a209b7aae829952f86e6f54c0090a2b5fbe9279d877630670680e39",
+        "case_count": 78,
+        "passed": 77,
+        "failed": 1
+      },
+      {
+        "phase": "fixture oracle",
+        "package": "collagene-assembly-standards",
+        "target": "emma2017",
+        "binary_sha256": "9c724e8bf6895995293ed0d6ce3cc95c575e891f834f8224d971cfe60bdadf19",
+        "case_count": 1,
+        "passed": 1,
+        "failed": 0
+      },
+      {
+        "phase": "fixture oracle",
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "binary_sha256": "f5f5cf4826eb61b9299128df2997408ffd6aa3252cf1268fb2d833ee18ba7816",
+        "case_count": 2,
+        "passed": 0,
+        "failed": 2
+      },
+      {
+        "phase": "explicit native paths",
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "binary_sha256": "c6a4df43b5f21cce1c94fff2e494f15ba371b00743dca1acbb858fc5b508099d",
+        "case_count": 2,
+        "passed": 2,
+        "failed": 0
+      }
+    ],
+    "stdio": {
+      "exit_code": 0,
+      "seconds": 2.8539960384368896,
+      "command": [
+        "python3",
+        "scripts/mcp_smoke.py",
+        "/big/temp/collagene2-lean-target/debug/collagene-mcp"
+      ],
+      "binary_sha256": "ffde20d25157e5faf6a8d159729b0b1e6450a17441792795dd34e6d9ad1d78ff",
+      "tool_count": 237,
+      "configuration": "Default memory-only stdio; no external storage/provider flags."
+    },
+    "retained_unchanged_cases": 69,
+    "correction_reason": "Native profile facts and optional consumer prior evaluation changed; reassess their consumers. Two assembly fixture corrections reexecute only affected cases. Other assembly cases retain their initial passing outcomes. Final fixture corrections count the full unsplit module path and search the entire one-copy fragment pool instead of truncating at the intended path length. This changes candidate order: native previews resolve independently declared source/fragment/orientation paths to explicit SelectedGoldenGate keys; final verification reconstructs them afresh. Only affected fixture callers reexecute."
+  },
+  "limits": [
+    "Synthetic structural EMMA fixtures do not certify deposited stocks or biological function.",
+    "No browser, application HTTP, live provider or installed-platform graphical acceptance.",
+    "Joint hierarchical optimization and full contextual YTK remain separate unfinished work."
+  ]
+}

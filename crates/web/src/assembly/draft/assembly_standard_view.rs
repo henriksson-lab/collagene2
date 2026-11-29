@@ -54,9 +54,9 @@ pub(crate) fn AssemblyStandardControls(
                 .methods
                 .standard
                 .as_ref()
-                .is_some_and(|s| s.reviews.len() >= 16)
+                .is_some_and(|s| s.reviews.len() >= 64)
             {
-                return Err("At most 16 phase reviews.".into());
+                return Err("At most 64 phase reviews.".into());
             }
             let roles = current.methods.role_ids(current.slots.len())?;
             let standard = StandardDraft::capture(
@@ -72,29 +72,24 @@ pub(crate) fn AssemblyStandardControls(
         match result {
             Ok((standard, roles)) => {
                 draft.update(|d| {
-                    d.methods.source_roles = Some(roles);
-                    if let Some(existing) = &mut d.methods.standard {
-                        if existing.reviews.len() < 16 {
-                            let mut review = standard.reviews.into_iter().next().unwrap();
-                            let mut n = existing.reviews.len() + 1;
-                            while existing
-                                .reviews
-                                .iter()
-                                .any(|r| r.id == format!("review-{n}"))
-                            {
-                                n += 1;
-                            }
-                            review.id = format!("review-{n}");
-                            existing.reviews.push(review);
-                            review_index.set(existing.reviews.len() - 1);
-                        }
+                    let result = if let Some(existing) = &mut d.methods.standard {
+                        existing.install_review(standard, None)
                     } else {
                         d.methods.standard = Some(standard);
-                        review_index.set(0);
+                        Ok(0)
+                    };
+                    match result {
+                        Ok(index) => {
+                            d.methods.source_roles = Some(roles);
+                            review_index.set(index);
+                            row_page.set(0);
+                            status.set("Phase review captured.".into());
+                        }
+                        Err(error) => status.set(error),
                     }
                 });
-                status.set("Exact source roles bound. Declare a slot and both oriented body boundaries for every part before method review.".into());
             }
+
             Err(error) => status.set(error),
         }
     });
@@ -106,8 +101,8 @@ pub(crate) fn AssemblyStandardControls(
                 This is advisory; it does not verify physical compatibility or biological function."
             </p>
             <label>"Installed source-part profile"
-                <select disabled = move || locked.get() prop:value=move || choice.get()
-                    on:change=move |event| {
+                <select disabled = move || locked.get() prop:value = move || choice.get()
+                    on:change = move |event| {
                         choice.set(event_target_value(&event));
                         phase.set(String::new());
                     }>
@@ -131,8 +126,8 @@ pub(crate) fn AssemblyStandardControls(
                 })
             }))}
             <label>"Profile phase"
-                <select disabled = move || locked.get() prop:value=move || phase.get()
-                    on:change=move |event| phase.set(event_target_value(&event))>
+                <select disabled = move || locked.get() prop:value = move || phase.get()
+                    on:change = move |event| phase.set(event_target_value(&event))>
                     <option value = "">"Choose phase…"</option>
                     {move || catalogue.with_value(|value| value.as_ref().ok()
                         .and_then(|profiles| profiles.iter()
@@ -143,8 +138,8 @@ pub(crate) fn AssemblyStandardControls(
                 </select>
             </label>
             <label>"Editing phase review"
-                <select prop:value=move || review_index.get().to_string()
-                    on:change=move |event| {
+                <select prop:value = move || review_index.get().to_string()
+                    on:change = move |event| {
                         if let Ok(index) = event_target_value(&event).parse::<usize>() {
                             review_index.set(index);
                         }
@@ -156,32 +151,34 @@ pub(crate) fn AssemblyStandardControls(
                     }).collect_view()))}
                 </select>
             </label>
-            <button disabled = move || locked.get() on:click=move |_| bind.run(())>
+            <button disabled = move || locked.get() on:click = move |_| bind.run(())>
                 "Add phase review bound to current parts"
             </button>
-            <button disabled = move || locked.get() on:click=move |_| {
+            <button disabled = move || locked.get() on:click = move |_| {
                 let result = draft.with_untracked(|current| {
                     let review = current.methods.standard.as_ref()
                         .and_then(|s| s.reviews.get(review_index.get_untracked()))
                         .ok_or("Choose a phase review first.")?;
-                    let mut fresh = StandardDraft::capture(current, review.profile.clone(), review.phase_id.clone())?;
-                    fresh.reviews[0].id = review.id.clone();
-                    Ok::<_, String>(fresh.reviews.remove(0))
+                    StandardDraft::capture(current, review.profile.clone(), review.phase_id.clone())
                 });
                 match result {
-                    Ok(fresh) => draft.update(|d| {
-                        if let Some(review) = d.methods.standard.as_mut()
-                            .and_then(|s| s.reviews.get_mut(review_index.get_untracked())) {
-                            *review = fresh;
+                    Ok(fresh) => draft.update(|draft| {
+                        if let Some(standard) = &mut draft.methods.standard {
+                            if let Err(error) = standard.install_review(fresh, Some(review_index.get_untracked())) {
+                                status.set(error);
+                            }
                         }
-                    }), Err(error) => status.set(error)
+                    }),
+                    Err(error) => status.set(error),
                 }
             }>"Rebind selected phase (clears its boundaries)"</button>
-            <button disabled = move || locked.get() on:click=move |_| draft.update(|d| {
+            <button disabled = move || locked.get() on:click = move |_| draft.update(|d| {
                 if let Some(standard) = &mut d.methods.standard {
                     let index = review_index.get_untracked();
                     if index<standard.reviews.len() {
-                        standard.reviews.remove(index);
+                        if let Err(error) = standard.remove_review(index) {
+                            status.set(error);
+                        }
                     }
                     if standard.reviews.is_empty() {
                         d.methods.standard = None;
@@ -189,7 +186,7 @@ pub(crate) fn AssemblyStandardControls(
                 }
             })>"Remove selected phase"</button>
             <button disabled = move || locked.get() || draft.with(|d| d.methods.standard.is_none())
-                on:click=move |_| draft.update(|d| d.methods.standard = None)>"Clear declared standard"</button>
+                on:click = move |_| draft.update(|d| d.methods.standard = None)>"Clear declared standard"</button>
             <p role = "status"> {move || status.get()}</p>
             {
                 move || draft.with(|d| d.methods.standard.as_ref().map(|standard| {
@@ -207,65 +204,74 @@ pub(crate) fn AssemblyStandardControls(
                             <details class = "assembly-source-details">
                         <summary> {role.get_value()}</summary>
                         <label><input type = "checkbox" disabled = move || locked.get()
-                            prop:checked=move || draft.with(|d| d.methods.standard.as_ref()
+                            prop:checked = move || draft.with(|d| d.methods.standard.as_ref()
                                 .and_then(|s| s.reviews.get(review_index.get()))
                                 .and_then(|r| r.rows.iter().find(|r| r.id == role.get_value()))
                                     .is_some_and(|r| r.included))
-                            on:change=move |e| draft.update(|d| if let Some(r) = d.methods.standard.as_mut()
+                            on:change = move |e| draft.update(|d| if let Some(r) = d.methods.standard.as_mut()
                                 .and_then(|s| s.reviews.get_mut(review_index.get_untracked()))
                                 .and_then(|r| r.rows.iter_mut().find(|r| r.id == role.get_value())) {
                                     r.included = event_target_checked(&e);
                                 })/>
                             "Include this item in the phase"</label>
                         <details><summary>"Source binding"</summary>
-                            <p> {move || draft.with(|d| {
-                                d.methods.standard.as_ref().and_then(|s| s.reviews.get(review_index.get())
-                                    .and_then(|s| s.rows.iter().find(|r| r.id == role.get_value())))
-
-
-
-
-                                                    .map(|r| format!("Assembled product {} · event {} · root input {} · source interval {:?} · preparation {} · geometry {}", r.assembled_product,
-                                        r.event.event_id, r.input_id, r.selector, r.preparation_revision, r.geometry_revision))
-                                    .unwrap_or_else( || "Rebind this part to its current source.".into())
-                            })}</p>
-                            {move || draft.with(|d| d.methods.standard.as_ref()
-                                .and_then(|s| s.reviews.get(review_index.get()))
-                                .and_then(|r| r.rows.iter().find(|r| r.id == role.get_value()))
-                                    .map(|row| row.extra_sources.iter()
-                                    .map(|source| view! {
-                                    <p title = format!("Document {} · event {} · revision {}", source.event.document_id, source.event.event_id, source.event.revision)>
-                                        {format!("Additional operand {} · event {}", source.input_id, source.event.event_id.chars().take(12)
-                                            .collect::<String>())}
+                            <p> {
+                                move || draft.with(|draft| {
+                                    draft.methods.standard.as_ref().and_then(|standard| {
+                                        let row = standard.reviews.get(review_index.get())?.rows.iter()
+                                        .find(|row| row.id == role.get_value())?;
+                                        let source = standard.source(&row.source_id).ok()?;
+                                        Some(format!("Assembled product {} · event {} · root input {} · interval {:?} · preparation {} · geometry {}",
+                                        row.assembled_product, source.event.event_id, source.input_id,
+                                        source.selector, source.preparation_revision, source.geometry_revision))
+                                    }).unwrap_or_else( || "Rebind this item to its source.".into())
+                                })
+                            }</p>
+                            {
+                                move || draft.with(|draft| draft.methods.standard.as_ref().and_then(|standard| {
+                                    let row = standard.reviews.get(review_index.get())?.rows.iter()
+                                    .find(|row| row.id == role.get_value())?;
+                                    let source = standard.source(&row.source_id).ok()?;
+                                    Some(source.extra_sources.iter().map(|extra| view! {
+                                    <p title = format!("Document {} · event {} · revision {}", extra.event.document_id, extra.event.event_id, extra.event.revision)>
+                                        {format!("Additional operand {} · event {}", extra.input_id, extra.event.event_id.chars().take(12).collect::<String>())}
                                     </p>
-                                }).collect_view()))}
+                                }).collect_view())
+                                }))
+                            }
                         </details>
                         <label>"Body coordinate axis"
                             <select disabled = move || locked.get()
-                                prop:value=move || draft.with(|d| d.methods.standard.as_ref()
+                                prop:value = move || draft.with(|d| d.methods.standard.as_ref()
                                     .and_then(|s| s.reviews.get(review_index.get())
                                         .and_then(|s| s.rows.iter().find(|r| r.id == role.get_value())))
                                     .map(|r| match r.axis { PartAxis::OriginalReference => "reference", PartAxis::PreparedTop => "top", PartAxis::PreparedBottom => "bottom" })
                                     .unwrap_or("reference"))
-                                on:change=move |event| draft.update(|d| {
-                                    if let Some(row) = d.methods.standard.as_mut()
-                                        .and_then(|s| s.reviews.get_mut(review_index.get_untracked())
-                                        .and_then(|s| s.rows.iter_mut().find(|r| r.id == role.get_value()))) {
-                                            row.axis = match event_target_value(&event).as_str() { "top" => PartAxis::PreparedTop, "bottom" =>
-                                            PartAxis::PreparedBottom, _ => PartAxis::OriginalReference };
-                                            row.part_reverse = match (&row.axis, &row.selector) {
-                                            (PartAxis::OriginalReference, collagene_core::cloning::assembly::intent::Selector::ReferenceRange {
-                                                reverse,
-                                                ..
-                                            }) => *reverse,
-                                            _ => false,
-                                        };
-                                            row.whole_axis = true;
-                                            row.interval_start.clear();
-                                            row.interval_length.clear();
-                                            row.body_start.clear();
-                                            row.body_end.clear();
-                                        }
+                                on:change = move |event| draft.update(|draft| {
+                                    if let Some(standard) = &mut draft.methods.standard {
+                                        let selector = standard.reviews.get(review_index.get_untracked())
+                                            .and_then(|review| review.rows.iter().find(|row| row.id == role.get_value()))
+                                            .and_then(|row| standard.source(&row.source_id).ok())
+                                            .map(|source| source.selector.clone());
+                                        if let (Some(selector), Some(row)) = (selector, standard.reviews.get_mut(review_index.get_untracked())
+                                            .and_then(|review| review.rows.iter_mut().find(|row| row.id == role.get_value()))) {
+                                                row.axis = match event_target_value(&event).as_str() {
+                                                "top" => PartAxis::PreparedTop, "bottom" => PartAxis::PreparedBottom, _ => PartAxis::OriginalReference,
+                                            };
+                                                row.part_reverse = match (&row.axis, &selector) {
+                                                (PartAxis::OriginalReference, collagene_core::cloning::assembly::intent::Selector::ReferenceRange {
+                                                    reverse,
+                                                    ..
+                                                }) => *reverse,
+                                                _ => false,
+                                            };
+                                                row.whole_axis = true;
+                                                row.interval_start.clear();
+                                                row.interval_length.clear();
+                                                row.body_start.clear();
+                                                row.body_end.clear();
+                                            }
+                                    }
                                 })>
                                 <option value = "reference" disabled = move || draft.with(|d| d.methods.standard.as_ref()
                                     .and_then(|s| s.reviews.get(review_index.get()))
@@ -281,11 +287,11 @@ pub(crate) fn AssemblyStandardControls(
                                 .and_then(|s| s.rows.iter().find(|r| r.id == role.get_value())))
                             .is_some())>
                             <label><input type = "checkbox" disabled = move || locked.get()
-                                prop:checked=move || draft.with(|d| d.methods.standard.as_ref()
+                                prop:checked = move || draft.with(|d| d.methods.standard.as_ref()
                                     .and_then(|s| s.reviews.get(review_index.get())
                                     .and_then(|s| s.rows.iter().find(|r| r.id == role.get_value())))
                                         .is_some_and(|r| r.whole_axis))
-                                on:change=move |event| draft.update(|d| {
+                                on:change = move |event| draft.update(|d| {
                                     if let Some(row) = d.methods.standard.as_mut()
                                         .and_then(|s| s.reviews.get_mut(review_index.get_untracked())
                                         .and_then(|s| s.rows.iter_mut().find(|r| r.id == role.get_value()))) {
@@ -303,13 +309,13 @@ pub(crate) fn AssemblyStandardControls(
                                 {
                                     [("Interval start (zero-based)", true), ("Interval length", false)].into_iter()
                                         .map(move |(label, start)| view! {
-                                        <label> {label}<input inputmode = "numeric" maxlength = "20" disabled = move || locked.get()
-                                        prop:value=move || draft.with(|d| d.methods.standard.as_ref()
+                                            <label> {label}<input inputmode = "numeric" maxlength = "20" disabled = move || locked.get()
+                                        prop:value = move || draft.with(|d| d.methods.standard.as_ref()
                                             .and_then(|s| s.reviews.get(review_index.get())
                                             .and_then(|s| s.rows.iter().find(|r| r.id == role.get_value())))
                                             .map(|r| if start { r.interval_start.clone() } else { r.interval_length.clone() }).unwrap_or_default())
-                                        on:input=move |event| draft.update(|d| {
-                                            if let Some(row) = d.methods.standard.as_mut()
+                                        on:input = move |event| draft.update(|d| {
+                                                if let Some(row) = d.methods.standard.as_mut()
                                                 .and_then(|s| s.reviews.get_mut(review_index.get_untracked())
                                                 .and_then(|s| s.rows.iter_mut().find(|r| r.id == role.get_value()))) {
                                                     if start {
@@ -320,18 +326,18 @@ pub(crate) fn AssemblyStandardControls(
                                                 row.body_start.clear();
                                                     row.body_end.clear();
                                                 }
-                                        })/>
+                                            })/>
                                     </label>
-                                    }).collect_view()
+                                        }).collect_view()
                                 }
                             </Show>
                         </Show>
                         <label><input type = "checkbox" disabled = move || locked.get()
-                            prop:checked=move || draft.with(|d| d.methods.standard.as_ref()
+                            prop:checked = move || draft.with(|d| d.methods.standard.as_ref()
                                 .and_then(|s| s.reviews.get(review_index.get())
                                 .and_then(|s| s.rows.iter().find(|r| r.id == role.get_value())))
                                     .is_some_and(|r| r.part_reverse))
-                            on:change=move |event| draft.update(|d| {
+                            on:change = move |event| draft.update(|d| {
                                 if let Some(row) = d.methods.standard.as_mut()
                                     .and_then(|s| s.reviews.get_mut(review_index.get_untracked())
                                     .and_then(|s| s.rows.iter_mut().find(|r| r.id == role.get_value()))) {
@@ -342,11 +348,11 @@ pub(crate) fn AssemblyStandardControls(
                             })/>"Reverse complement this interval for format review"</label>
                         <label>"Declared grammar slot"
                             <select disabled = move || locked.get()
-                                prop:value=move || draft.with(|d| d.methods.standard.as_ref()
+                                prop:value = move || draft.with(|d| d.methods.standard.as_ref()
                                     .and_then(|s| s.reviews.get(review_index.get())
                                     .and_then(|s| s.rows.iter().find(|r| r.id == role.get_value())))
                                         .map(|r| r.slot.clone()).unwrap_or_default())
-                                on:change=move |event| draft.update(|d| {
+                                on:change = move |event| draft.update(|d| {
                                     if let Some(row) = d.methods.standard.as_mut()
                                         .and_then(|s| s.reviews.get_mut(review_index.get_untracked())
                                         .and_then(|s| s.rows.iter_mut().find(|r| r.id == role.get_value()))) {
@@ -381,14 +387,14 @@ pub(crate) fn AssemblyStandardControls(
                             .map(move |(label, start)| view! {
                                     <label> {label}
                                 <input inputmode = "numeric" maxlength = "20" disabled = move || locked.get()
-                                    prop:value=move || draft.with(|d| {
+                                    prop:value = move || draft.with(|d| {
                                         d.methods.standard.as_ref()
                                             .and_then(|s| s.reviews.get(review_index.get())
                                                 .and_then(|s| s.rows.iter().find(|r| r.id == role.get_value())))
                                             .map(|r| if start { r.body_start.clone() } else { r.body_end.clone() })
                                             .unwrap_or_default()
                                     })
-                                    on:input=move |event| draft.update(|d| {
+                                    on:input = move |event| draft.update(|d| {
                                         if let Some(row) = d.methods.standard.as_mut()
                                             .and_then(|s| s.reviews.get_mut(review_index.get_untracked())
                                             .and_then(|s| s.rows.iter_mut().find(|r| r.id == role.get_value()))) {
@@ -403,62 +409,62 @@ pub(crate) fn AssemblyStandardControls(
                                 }).collect_view()
                             }
                         <button class = "text-tool" disabled = move || locked.get()
-                            on:click=move |_| draft.update(|d| {
+                            on:click = move |_| draft.update(|d| {
                                 if let Some(review) = d.methods.standard.as_mut()
                                     .and_then(|s| s.reviews.get_mut(review_index.get_untracked())) {
-                                    if review.rows.len() >= 128 {
-                                        return;
-                                    }
-                                    if let Some(row) = review.rows.iter().find(|r| r.id == role.get_value()).cloned() {
-                                        let mut row = row;
-                                        let mut n = review.rows.len() + 1;
-                                        while review.rows.iter().any(|r| r.id == format!("item-{n}")) {
-                                            n += 1;
+                                        if review.rows.len() >= 128 {
+                                            return;
                                         }
+                                    if let Some(row) = review.rows.iter().find(|r| r.id == role.get_value()).cloned() {
+                                            let mut row = row;
+                                            let mut n = review.rows.len() + 1;
+                                            while review.rows.iter().any(|r| r.id == format!("item-{n}")) {
+                                                n += 1;
+                                            }
                                         row.id = format!("item-{n}");
-                                        row.slot.clear();
-                                        row.body_start.clear();
-                                        row.body_end.clear();
-                                        review.rows.push(row);
-                                        row_page.set((review.rows.len() - 1)/8);
+                                            row.slot.clear();
+                                            row.body_start.clear();
+                                            row.body_end.clear();
+                                            review.rows.push(row);
+                                            row_page.set((review.rows.len() - 1)/8);
+                                        }
                                     }
-                                }
                             })>"Add another item on this source"</button>
                     </details>
                         }
                     }/>
             <button class = "text-tool" disabled = move || row_page.get() == 0
-                on:click=move |_| row_page.update(|p| *p = p.saturating_sub(1))>"Previous items"</button>
+                on:click = move |_| row_page.update(|p| *p = p.saturating_sub(1))>"Previous items"</button>
             <button class = "text-tool" disabled = move || draft.with(|d| d.methods.standard.as_ref()
                 .and_then(|s| s.reviews.get(review_index.get())).is_none_or(|r|(row_page.get() + 1)*8 >= r.rows.len()))
-                on:click=move |_| row_page.update(|p| *p += 1)>"Next items"</button>
+                on:click = move |_| row_page.update(|p| *p += 1)>"Next items"</button>
             <button class = "text-tool" disabled = move || locked.get()
-                on:click=move |_| draft.update(|d| if let Some(review) = d.methods.standard.as_mut()
+                on:click = move |_| draft.update(|d| if let Some(review) = d.methods.standard.as_mut()
                     .and_then(|s| s.reviews.get_mut(review_index.get_untracked())) {
-                    if review.rows.len() >= 128 {
-                        return;
-                    }
-                    if let Some(row) = review.rows.iter().find(|r| !r.assembled_product).cloned() {
-                        let mut row = row;
-                        let mut n = review.rows.len() + 1;
-                        while review.rows.iter().any(|r| r.id == format!("product-item-{n}")) {
-                            n += 1;
+                        if review.rows.len() >= 128 {
+                            return;
                         }
+                    if let Some(row) = review.rows.iter().find(|r| !r.assembled_product).cloned() {
+                            let mut row = row;
+                            let mut n = review.rows.len() + 1;
+                            while review.rows.iter().any(|r| r.id == format!("product-item-{n}")) {
+                                n += 1;
+                            }
                         row.id = format!("product-item-{n}");
-                        row.assembled_product = true;
-                        row.included = true;
-                        row.axis = PartAxis::PreparedTop;
-                        row.part_reverse = false;
-                        row.whole_axis = true;
-                        row.interval_start.clear();
-                        row.interval_length.clear();
-                        row.slot.clear();
-                        row.body_start.clear();
-                        row.body_end.clear();
-                        review.rows.push(row);
-                        row_page.set((review.rows.len() - 1)/8);
-                    }
-                })>"Add item on final assembled product"</button>
+                            row.assembled_product = true;
+                            row.included = true;
+                            row.axis = PartAxis::PreparedTop;
+                            row.part_reverse = false;
+                            row.whole_axis = true;
+                            row.interval_start.clear();
+                            row.interval_length.clear();
+                            row.slot.clear();
+                            row.body_start.clear();
+                            row.body_end.clear();
+                            review.rows.push(row);
+                            row_page.set((review.rows.len() - 1)/8);
+                        }
+                    })>"Add item on final assembled product"</button>
             <p class = "helper">"Final-product views use the actual compiler-bound product and complete source roster. No native step number or product length is guessed."</p>
             <super::assembly_standard_context_view::Contexts draft = draft locked = locked review_index = review_index catalogue = catalogue/>
             <p class = "helper">

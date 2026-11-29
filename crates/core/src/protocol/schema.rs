@@ -2,8 +2,8 @@
 use crate::sequence::analysis::{CutSite, Enzyme, Match};
 use collagene_model::{Alphabet, Molecule};
 use serde::{Deserialize, Serialize};
-pub const WORKER_SCHEMA_VERSION: u16 = 149;
-pub const CANDIDATE_SCHEMA_VERSION: u16 = 41;
+pub const WORKER_SCHEMA_VERSION: u16 = 150;
+pub const CANDIDATE_SCHEMA_VERSION: u16 = 42;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AnalysisJob {

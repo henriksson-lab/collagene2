@@ -14,8 +14,8 @@ use collagene_core::{
     },
     planning::{
         combinatorial::{
-            Bin, Choice, ChoiceSelection, Design, Method, SelectedConstruct, TargetDeclaration,
-            batch,
+            Bin, Choice, ChoiceSelection, Design, MAX_INPUTS, Method, SelectedConstruct,
+            TargetDeclaration, batch,
             release::{self, ReleaseSession, Request, Selection},
         },
         plan::{DesignPlan, Operation, PlanInput, Source},
@@ -420,10 +420,10 @@ fn paired_oligo_release_keeps_primary_then_bottom_roles_in_fresh_runs_and_curren
         .kind = "combinatorial-release-v1".into();
     assert!(release::list(&unsupported).is_err());
     assert!(release::load(&unsupported, &released.manifest_hash).is_err());
-    // Wire capacity is 24 roles, independent of the 12 contribution limit.
+    // Wire capacity includes both explicit operands of every source row.
     // These synthetic rows are decode checks, never fresh release authority.
     let mut encoded = serde_json::to_value(&manifest.rows[0]).unwrap();
-    let inputs = (0..24)
+    let inputs = (0..MAX_INPUTS)
         .map(|index| {
             let mut input = encoded["inputs"][index % 4].clone();
             input["input_id"] = serde_json::json!(format!("role-{index}"));
@@ -436,7 +436,7 @@ fn paired_oligo_release_keeps_primary_then_bottom_roles_in_fresh_runs_and_curren
             .unwrap()
             .inputs
             .len(),
-        24
+        MAX_INPUTS
     );
     let extra = encoded["inputs"][0].clone();
     encoded["inputs"].as_array_mut().unwrap().push(extra);

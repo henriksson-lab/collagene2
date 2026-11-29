@@ -1,5 +1,5 @@
 //! Native phase/context advice. Documentary reports never construct private witnesses.
-use super::{Report, SourceBinding};
+use super::{AssessmentPayload, ProfileSummary, SourceBinding};
 use crate::{
     chemistry::{Strand, tracked_duplex::TrackedDuplex},
     encoding::bounded_json,
@@ -16,9 +16,9 @@ use collagene_model::{Alphabet, Error, Topology};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const FINAL_PRODUCT_ROLE: &str = "assembled-product";
-pub const DECLARED_ENGINE: &str = "declared-source-standard-review-3";
+pub const DECLARED_ENGINE: &str = "declared-source-standard-review-4";
 pub const MAX_DECLARATION_BYTES: usize = 128 * 1024;
+pub const MAX_REVIEW_PROFILES: usize = 32;
 pub(crate) const MIN_REVIEW_BYTES: usize = 4096;
 pub const MAX_DECLARED_REVIEW_BYTES: usize = super::MAX_REPORT_BYTES + 256 * 1024;
 const OVERHEAD: usize = 128 * 1024;
@@ -49,6 +49,9 @@ macro_rules! data {
 }
 mod assessment;
 mod budget;
+#[cfg(test)]
+mod emma_tests;
+mod limits;
 mod model;
 #[cfg(test)]
 mod phase_tests;
@@ -56,12 +59,14 @@ mod resolve;
 mod review;
 mod witness;
 pub(crate) use assessment::assess_declared;
+pub(super) use assessment::measured;
 pub use assessment::minimum_review_bytes;
 pub use budget::{Charge, DeclarationBudget};
+pub use limits::DeclarationLimits;
 pub use model::{
     CoordinateBinding, Declaration, DeclaredContext, DeclaredItem, DuplexGeometry, InputAnchor,
     MappedInterval, PartAxis, PartInterval, PriorBinding, ProducerBinding, ProfileRef,
-    ReviewDeclaration, ViewDeclaration,
+    ReviewDeclaration, ViewDeclaration, ViewRole,
 };
 pub use review::{
     DeclaredReview, DeclaredReviewState, PhaseReview, PriorFinding, PriorVerdict, ReviewOutcome,
@@ -84,3 +89,5 @@ fn hash(value: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
+
+pub(crate) use model::CompiledRole;

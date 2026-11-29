@@ -569,14 +569,16 @@ impl CollageneServer {
             "application/json",
             "verified-plan-evidence.json",
         )?;
-        let standard_review = report.standard_review.as_ref().map(|review| {
+        let standard_review = report.standard_review.as_ref().map(|review| -> Result<_, ErrorData> {
             use collagene_core::cloning::assembly::standards::declaration::DeclaredReviewState;
-            let phases=review.reviews.iter().map(|phase| {
+            let phases=review.reviews.iter().map(|phase| -> Result<_, ErrorData> {
                 let assessment=match &phase.state {
-                    DeclaredReviewState::Assessed(report)=>json!({
+                    DeclaredReviewState::Assessed(report)=> {
+                        let profile=review.profile_for(report).map_err(bad)?;
+                        json!({
                         "state":"assessed","profile":{
-                            "profile_id":report.profile.profile_id,"profile_identity":report.profile.profile_identity,
-                            "name":report.profile.name,"scope":report.profile.scope,"catalog_pin":report.profile.catalog_pin,
+                            "profile_id":profile.profile_id,"profile_identity":profile.profile_identity,
+                            "name":profile.name,"scope":profile.scope,"catalog_pin":profile.catalog_pin,
                         },
                         "phase_id":report.assessment.phase_id,
                         "outcome":report.assessment.outcome,"complete":report.assessment.complete,
@@ -586,14 +588,14 @@ impl CollageneServer {
                         "budgets_hit":report.assessment.budgets_hit,
                         "findings_retained":report.assessment.findings.len(),
                         "report_revision":report.report_revision,
-                    }),
+                    })},
                     DeclaredReviewState::Unavailable{reasons}=>json!({"state":"unavailable","reasons":reasons}),
                 };
-                json!({"id":phase.id,"outcome":phase.outcome,"assessment":assessment,
+                Ok(json!({"id":phase.id,"outcome":phase.outcome,"assessment":assessment,
                     "effective_limits":phase.effective_limits,"shared_remaining_before":phase.shared_remaining_before,
-                    "charge":phase.charge,"coordinate_count":phase.coordinates.len(),"priors":phase.priors})
-            }).collect::<Vec<_>>();
-            json!({
+                    "charge":phase.charge,"coordinate_count":phase.coordinates.len(),"priors":phase.priors}))
+            }).collect::<Result<Vec<_>,ErrorData>>()?;
+            Ok(json!({
                 "engine_version":review.engine_version,"plan_revision":review.plan_revision,
                 "declaration_revision":review.declaration_revision,"review_revision":review.review_revision,
                 "scope":review.scope,"requested_limits":review.requested_limits,
@@ -602,8 +604,8 @@ impl CollageneServer {
                 "observed_comparisons":review.observed_comparisons(),
                 "maximum_review_bytes":review.maximum_review_bytes,"reviews":phases,
                 "full_evidence_artifact":artifact,
-            })
-        });
+            }))
+        }).transpose()?;
         let steps: Vec<_> = report
             .steps
             .iter()

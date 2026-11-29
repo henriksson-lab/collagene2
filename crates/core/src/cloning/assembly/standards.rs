@@ -12,7 +12,7 @@ use collagene_model::{Alphabet, Error, Molecule, Topology};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-pub const ENGINE_VERSION: &str = "assembly-standard-review-2";
+pub const ENGINE_VERSION: &str = "assembly-standard-review-3";
 pub const MAX_REPORT_BYTES: usize = 2 * 1024 * 1024;
 const MAX_REQUEST_BYTES: usize = 16 * 1024 * 1024;
 
@@ -71,15 +71,12 @@ pub struct MappedSourceInterval {
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Report {
-    pub engine_version: String,
-    pub context_revision: String,
     pub profile: ProfileSummary,
-    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, SourceBinding, 128>")]
-    pub sources: Vec<SourceBinding>,
-    pub assessment: Assessment,
-    pub successors: Successors,
-    pub report_revision: String,
+    pub evaluation: AssessmentPayload,
 }
+mod payload;
+pub use payload::AssessmentPayload;
+
 fn bad(message: &str) -> Error {
     Error::Unsupported(format!("assembly standards: {message}"))
 }
@@ -107,6 +104,29 @@ fn summary(profile: &Profile) -> ProfileSummary {
         definition: profile.definition().clone(),
         catalog_pin: profile.catalog_pin().clone(),
     }
+}
+fn summary_bytes(profile: &Profile) -> Result<usize, Error> {
+    #[derive(Serialize)]
+    struct BorrowedSummary<'a> {
+        profile_id: &'a str,
+        profile_identity: &'a str,
+        name: &'a str,
+        scope: &'a str,
+        definition: &'a Definition,
+        catalog_pin: &'a CatalogPin,
+    }
+    let definition = profile.definition();
+    declaration::measured(
+        &BorrowedSummary {
+            profile_id: &definition.id,
+            profile_identity: profile.identity(),
+            name: &definition.name,
+            scope: &definition.scope,
+            definition,
+            catalog_pin: profile.catalog_pin(),
+        },
+        MAX_REPORT_BYTES,
+    )
 }
 pub fn catalogue() -> Result<Vec<ProfileSummary>, Error> {
     let catalog = builtin_catalog()?;
@@ -265,7 +285,13 @@ pub fn revision(request: &Request) -> Result<String, Error> {
 pub fn assess(request: &Request) -> Result<Report, Error> {
     let (profile, input, sources) = request.resolve()?;
     let context = bounded_json::hash(&(ENGINE_VERSION, request))?;
-    assess_resolved(&profile, input, sources, &request.limits, context)
+    let evaluation = assess_resolved(&profile, input, sources, &request.limits, context)?;
+    let report = Report {
+        profile: summary(&profile),
+        evaluation,
+    };
+    report.validate_binding(&report.evaluation.context_revision)?;
+    Ok(report)
 }
 /// One canonical assessment owner for original documents and actual private
 /// native strand views. Source bindings here are documentary, never stock.
@@ -275,7 +301,7 @@ pub(crate) fn assess_resolved(
     sources: Vec<SourceBinding>,
     limits: &Limits,
     context_revision: String,
-) -> Result<Report, Error> {
+) -> Result<AssessmentPayload, Error> {
     input.validate(limits).map_err(lib_error)?;
     if sources.len() != input.axes.len() || !digest(&context_revision) {
         return Err(bad("resolved axis context differs"));
@@ -300,362 +326,19 @@ pub(crate) fn assess_resolved(
                 .collect::<Vec<_>>(),
         )
         .map_err(lib_error)?;
-    let mut report = Report {
+    let mut report = AssessmentPayload {
         engine_version: ENGINE_VERSION.into(),
         context_revision,
-        profile: summary(profile),
         sources,
         assessment,
         successors,
         report_revision: String::new(),
     };
     report.report_revision = report.content_revision()?;
-    report.validate_binding(&report.context_revision)?;
+    // The actual Profile already passed canonical construction. Validate the
+    // payload against its borrowed facts without cloning a full summary here.
+    report.validate_profile(&report.context_revision, profile)?;
     Ok(report)
-}
-impl Report {
-    fn content_revision(&self) -> Result<String, Error> {
-        bounded_json::hash(&(
-            &self.engine_version,
-            &self.context_revision,
-            &self.profile,
-            &self.sources,
-            &self.assessment,
-            &self.successors,
-        ))
-    }
-    /// Current transport integrity, not authentication or physical authority.
-    pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
-        bounded_json::preflight(self, MAX_REPORT_BYTES)?;
-        if self.engine_version != ENGINE_VERSION
-            || self.context_revision != expected
-            || !digest(expected)
-            || self.assessment.engine != collagene_assembly_standards::ENGINE_VERSION
-            || self.report_revision != self.content_revision()?
-            || self.sources.len() > 128
-            || self.sources.len() != self.assessment.input.axes.len()
-            || self.profile.profile_identity != self.assessment.profile_identity
-            || self.profile.profile_id != self.assessment.profile_id
-            || self.assessment.phase_id != self.assessment.input.phase_id
-        {
-            return Err(bad("report context or identity differs"));
-        }
-        let profile = Profile::new(
-            self.profile.definition.clone(),
-            self.profile.catalog_pin.clone(),
-            &builtin_catalog()?,
-        )
-        .map_err(lib_error)?;
-        profile
-            .phase(&self.assessment.phase_id)
-            .map_err(lib_error)?;
-        if profile.identity() != self.profile.profile_identity
-            || profile.kind() != self.assessment.profile_kind
-            || bounded_json::hash(&self.profile)? != bounded_json::hash(&summary(&profile))?
-        {
-            return Err(bad(
-                "report profile differs from its current definition and catalogue",
-            ));
-        }
-        self.assessment.limits.validate().map_err(lib_error)?;
-        let mut ids = BTreeSet::new();
-        let mut bases = 0usize;
-        for (source, axis) in self.sources.iter().zip(&self.assessment.input.axes) {
-            source.validate()?;
-            if !ids.insert(source.id.as_str())
-                || source.id != axis.id
-                || source.source_length != axis.sequence_length
-                || source.topology != axis.topology
-                || !digest(&axis.sequence_blake3)
-            {
-                return Err(bad("report source-axis correspondence differs"));
-            }
-            bases = bases
-                .checked_add(source.source_length)
-                .ok_or(Error::TooLarge)?;
-        }
-        if bases > self.assessment.limits.max_bases
-            || self.assessment.input.items.len() > self.assessment.limits.max_parts
-            || self.assessment.input.contexts.len() > 16
-        {
-            return Err(Error::TooLarge);
-        }
-        ids.clear();
-        for item in &self.assessment.input.items {
-            if !text(&item.id, 96)
-                || !text(&item.slot, 96)
-                || !ids.insert(item.id.as_str())
-                || item.body_start >= item.body_end
-                || item.body_end > item.interval.length
-            {
-                return Err(bad("report item identity or body differs"));
-            }
-            self.axis(&item.axis_id)?.validate_span(item.interval)?;
-        }
-        let mut classes = BTreeSet::new();
-        for context in &self.assessment.input.contexts {
-            if !text(&context.class_id, 96)
-                || !classes.insert(context.class_id.as_str())
-                || context.members.len() > 128
-            {
-                return Err(bad("report context identity differs"));
-            }
-            self.axis(&context.axis_id)?
-                .validate_span(context.interval)?;
-            let mut members = BTreeSet::new();
-            for member in &context.members {
-                if !ids.contains(member.as_str()) || !members.insert(member.as_str()) {
-                    return Err(bad("report context members differ"));
-                }
-            }
-        }
-        Ok(())
-    }
-    pub fn validate_for(&self, request: &Request) -> Result<(), Error> {
-        let fresh = assess(request)?;
-        self.validate_binding(&fresh.context_revision)?;
-        if bounded_json::hash(self)? != bounded_json::hash(&fresh)? {
-            return Err(bad("fresh assessment differs"));
-        }
-        Ok(())
-    }
-    fn axis(&self, id: &str) -> Result<&SourceBinding, Error> {
-        self.sources
-            .iter()
-            .find(|axis| axis.id == id)
-            .ok_or_else(|| bad("finding source axis is unavailable"))
-    }
-    pub fn map_interval(
-        &self,
-        item_index: usize,
-        start: usize,
-        end: usize,
-    ) -> Result<Vec<(usize, usize)>, Error> {
-        let item = self
-            .assessment
-            .input
-            .items
-            .get(item_index)
-            .ok_or_else(|| bad("finding item is unavailable"))?;
-        self.axis(&item.axis_id)?
-            .project(item.interval, item.reverse, start, end, false)
-    }
-    pub fn map_context_interval(
-        &self,
-        context_index: usize,
-        start: usize,
-        end: usize,
-    ) -> Result<Vec<(usize, usize)>, Error> {
-        let context = self
-            .assessment
-            .input
-            .contexts
-            .get(context_index)
-            .ok_or_else(|| bad("finding context is unavailable"))?;
-        let axis = self.axis(&context.axis_id)?;
-        let circle =
-            axis.topology == Topology::Circular && context.interval.length == axis.source_length;
-        axis.project(context.interval, context.reverse, start, end, circle)
-    }
-    fn map_rule_subject(
-        &self,
-        rule_id: &str,
-        part_index: Option<usize>,
-        range: Option<(usize, usize, bool, bool)>,
-    ) -> Result<Vec<MappedSourceInterval>, Error> {
-        let phase = self
-            .profile
-            .definition
-            .phases
-            .iter()
-            .find(|phase| phase.id == self.assessment.phase_id)
-            .ok_or_else(|| bad("finding phase is unavailable"))?;
-        let rule = phase
-            .rules
-            .iter()
-            .find(|rule| rule.id == rule_id)
-            .ok_or_else(|| bad("finding rule is unavailable"))?;
-        let subject = match &rule.predicate {
-            Predicate::Sites { subject, .. } | Predicate::ExactSequence { subject, .. } => subject,
-            _ => return Err(bad("finding names a rule without a sequence subject")),
-        };
-        let (axis_id, span, reverse, offset, length, circle) = match subject {
-            Subject::AllSlotBodies | Subject::SlotBody { .. } | Subject::SlotWhole { .. } => {
-                let index = part_index.ok_or_else(|| bad("item rule has no actual item"))?;
-                let item = self
-                    .assessment
-                    .input
-                    .items
-                    .get(index)
-                    .ok_or_else(|| bad("rule item is unavailable"))?;
-                if matches!(subject, Subject::SlotBody { slot_id } | Subject::SlotWhole { slot_id } if slot_id != &item.slot)
-                {
-                    return Err(bad("rule item belongs to another declared slot"));
-                }
-                let body = !matches!(subject, Subject::SlotWhole { .. });
-                let length = if body {
-                    item.body_end
-                        .checked_sub(item.body_start)
-                        .filter(|length| *length > 0)
-                        .ok_or_else(|| bad("invalid finding body interval"))?
-                } else {
-                    item.interval.length
-                };
-                (
-                    &item.axis_id,
-                    item.interval,
-                    item.reverse,
-                    if body { item.body_start } else { 0 },
-                    length,
-                    false,
-                )
-            }
-            Subject::Context { context_id } => {
-                let context = self
-                    .assessment
-                    .input
-                    .contexts
-                    .iter()
-                    .find(|context| context.class_id == *context_id)
-                    .ok_or_else(|| bad("finding context is unavailable"))?;
-                let axis = self.axis(&context.axis_id)?;
-                let circle = axis.topology == Topology::Circular
-                    && context.interval.length == axis.source_length;
-                (
-                    &context.axis_id,
-                    context.interval,
-                    context.reverse,
-                    0,
-                    context.interval.length,
-                    circle,
-                )
-            }
-        };
-        let (start, end, hit_reverse, wraps) = range.unwrap_or((0, length, false, false));
-        if wraps != (end > length) || (!circle && wraps) || start >= length {
-            return Err(bad("finding wrap differs from its actual subject"));
-        }
-        let start = offset.checked_add(start).ok_or(Error::TooLarge)?;
-        let end = offset.checked_add(end).ok_or(Error::TooLarge)?;
-        Ok(self
-            .axis(axis_id)?
-            .project(span, reverse, start, end, circle)?
-            .into_iter()
-            .map(|(start, end)| MappedSourceInterval {
-                axis_id: axis_id.clone(),
-                start,
-                end,
-                reverse: reverse ^ hit_reverse,
-            })
-            .collect())
-    }
-    /// Resolve a finding's actual subject once in the native coordinate owner.
-    /// The enclosing report must first pass validate_binding/validate_for.
-    pub fn map_finding(&self, index: usize) -> Result<Vec<MappedSourceInterval>, Error> {
-        let finding = self
-            .assessment
-            .findings
-            .get(index)
-            .ok_or_else(|| bad("finding index is unavailable"))?;
-        let item = finding
-            .part_index
-            .map(|i| {
-                self.assessment
-                    .input
-                    .items
-                    .get(i)
-                    .ok_or_else(|| bad("finding item is unavailable"))
-            })
-            .transpose()?;
-        let (axis_id, spans, reverse) = match &finding.kind {
-            FindingKind::Rule { rule_id, issue } => {
-                return match issue {
-                    RuleIssue::Site {
-                        start,
-                        end,
-                        reverse,
-                        wraps,
-                        ..
-                    } => self.map_rule_subject(
-                        rule_id,
-                        finding.part_index,
-                        Some((*start, *end, *reverse, *wraps)),
-                    ),
-                    RuleIssue::SequenceLength { .. } | RuleIssue::SequenceDigest { .. } => {
-                        self.map_rule_subject(rule_id, finding.part_index, None)
-                    }
-                    _ => Ok(vec![]),
-                };
-            }
-            FindingKind::Addition { side, expected, .. } => {
-                let Some(item) = item else {
-                    return Ok(vec![]);
-                };
-                if expected.is_empty() || expected.len() > item.interval.length {
-                    return Ok(vec![]);
-                }
-                let a = if *side == Side::Left {
-                    0
-                } else {
-                    item.interval.length - expected.len()
-                };
-                (
-                    item.axis_id.clone(),
-                    self.axis(&item.axis_id)?.project(
-                        item.interval,
-                        item.reverse,
-                        a,
-                        a + expected.len(),
-                        false,
-                    )?,
-                    item.reverse,
-                )
-            }
-            FindingKind::BodyRule { rule, .. } => {
-                let Some(item) = item else {
-                    return Ok(vec![]);
-                };
-                let (length, suffix) = match rule {
-                    BodyRule::RequiredPrefix(value) => (value.len(), false),
-                    BodyRule::PreferredInFrameSuffix(value) => (value.len(), true),
-                };
-                let body_length = item
-                    .body_end
-                    .checked_sub(item.body_start)
-                    .filter(|length| *length > 0)
-                    .ok_or_else(|| bad("invalid finding body interval"))?;
-                if length == 0 || length > body_length {
-                    return Ok(vec![]);
-                }
-                let a = if suffix {
-                    item.body_end - length
-                } else {
-                    item.body_start
-                };
-                (
-                    item.axis_id.clone(),
-                    self.axis(&item.axis_id)?.project(
-                        item.interval,
-                        item.reverse,
-                        a,
-                        a + length,
-                        false,
-                    )?,
-                    item.reverse,
-                )
-            }
-            _ => return Ok(vec![]),
-        };
-        Ok(spans
-            .into_iter()
-            .map(|(start, end)| MappedSourceInterval {
-                axis_id: axis_id.clone(),
-                start,
-                end,
-                reverse,
-            })
-            .collect())
-    }
 }
 
 pub mod declaration;
@@ -668,3 +351,57 @@ mod prepared_tests;
 
 #[cfg(test)]
 mod mapping_tests;
+
+impl ProfileSummary {
+    pub(crate) fn resolve(&self) -> Result<Profile, Error> {
+        bounded_json::preflight(self, MAX_REPORT_BYTES)?;
+        let profile = Profile::new(
+            self.definition.clone(),
+            self.catalog_pin.clone(),
+            &builtin_catalog()?,
+        )
+        .map_err(lib_error)?;
+        if profile.identity() != self.profile_identity
+            || bounded_json::hash(self)? != bounded_json::hash(&summary(&profile))?
+        {
+            return Err(bad(
+                "report profile differs from its exact definition and catalogue",
+            ));
+        }
+        Ok(profile)
+    }
+}
+impl Report {
+    pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
+        bounded_json::preflight(self, MAX_REPORT_BYTES)?;
+        self.evaluation.validate_binding(expected, &self.profile)
+    }
+    pub fn validate_for(&self, request: &Request) -> Result<(), Error> {
+        let fresh = assess(request)?;
+        self.validate_binding(&fresh.evaluation.context_revision)?;
+        if bounded_json::hash(self)? != bounded_json::hash(&fresh)? {
+            return Err(bad("fresh assessment differs"));
+        }
+        Ok(())
+    }
+    pub fn map_interval(
+        &self,
+        item_index: usize,
+        start: usize,
+        end: usize,
+    ) -> Result<Vec<(usize, usize)>, Error> {
+        self.evaluation.map_interval(item_index, start, end)
+    }
+    pub fn map_context_interval(
+        &self,
+        context_index: usize,
+        start: usize,
+        end: usize,
+    ) -> Result<Vec<(usize, usize)>, Error> {
+        self.evaluation
+            .map_context_interval(context_index, start, end)
+    }
+    pub fn map_finding(&self, index: usize) -> Result<Vec<MappedSourceInterval>, Error> {
+        self.evaluation.map_finding(&self.profile, index)
+    }
+}

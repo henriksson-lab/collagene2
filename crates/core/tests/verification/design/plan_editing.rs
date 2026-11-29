@@ -547,7 +547,9 @@ fn declared_equal_producers() -> DesignPlan {
                 .enumerate()
                 .map(|(index, producer)| ViewDeclaration {
                     id: format!("view-{index}"),
-                    role: format!("declared-physical-occurrence-{index}"),
+                    role: collagene_core::cloning::assembly::standards::declaration::ViewRole::Part(
+                        format!("declared-physical-occurrence-{index}"),
+                    ),
                     roots: vec![InputAnchor {
                         input_id: "original-a".into(),
                         source_revision: result.inputs[0].revision.clone(),

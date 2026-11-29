@@ -4,11 +4,11 @@ Independent MIT Rust grammar and part-format checker. Dependencies are limited
 to the shared molecule model, enzyme catalog, serde and BLAKE3; there is no core,
 browser, network, filesystem or external scientific-tool dependency.
 
-The current schema 2 checker uses explicit phase IDs and one axis/item/context
-input. Native/WASM integration and 154 focused cases pass; see the
-[execution evidence](../../docs/audits/contextual-standards-current-integration.json).
-Public DTOs retain optional
-`json-schema` support and externally represented enums suitable for Postcard.
+The current schema 3 checker adds anchored sequence, related-context bounds and
+explicit member-orientation predicates to the existing axis/item/context model.
+The coherent EMMA/native/UI integration batch is awaiting its native and WASM
+checks. Public DTOs retain optional `json-schema` support and externally
+represented enums suitable for Postcard.
 
 One supported built-in is **BioBrick RFC10 part-sequence format (2007)**,
 sections 1–3 of Tom Knight's 3 May 2007 draft. It checks the exact non-coding and
@@ -80,7 +80,7 @@ paths with BsaI/BpiI body-site absence and advisory Esp3I screening for later
 hierarchy. It inserts no fusion-overlap bases and makes no frame, vector or
 functional claim. [Primary-source and rights notice](data/moclo-l0-2011/NOTICE.md).
 
-Other MoClo module/level variants, full YTK hierarchy, EMMA, broader SEVA/gadget families and higher RFC1000
+Other MoClo module/level variants, full YTK hierarchy, broader EMMA hierarchy, broader SEVA/gadget families and higher RFC1000
 levels remain unsupported. They require separate exact source/data-rights and
 scoped grammar curation; lookup refuses unreviewed built-in IDs.
 
@@ -130,11 +130,11 @@ See `data/ytk-2015/NOTICE.md` for exact primary-source and rights limits.
 
 Part-interface profiles explicitly name their existing scope `declared-parts`;
 contextual profiles expose their separately named phases.
-There is no implicit default phase or old-schema decoder. Profile schema 2 and
-assessment engine 2 use the same catalogue/source facts; old definitions are
+There is no implicit default phase or old-schema decoder. Profile schema 3 and
+assessment engine 3 use the same catalogue/source facts; old definitions are
 unsupported. The five existing profiles retain their factual scope and severity.
-Uncurated EMMA and broader hierarchy facts remain unsupported. The separately
-curated SEVA phases below have their own pinned scope.
+The EMMA family below has explicitly scoped source and hierarchy facts; broader
+unadmitted hierarchy remains unsupported. SEVA phases retain their own pinned scope.
 
 Grammar order is explicitly Linear or Circular. Circular syntax requires a real
 full-circle layout context; shared labels alone do not create a circle. Layout
@@ -191,3 +191,43 @@ transcription/function, downstream utility compatibility, gadget or submission
 endorsement is asserted. Exact receiver phases remain separately selectable.
 
 [Application controls and retained-plan phase review](../../docs/ASSEMBLY_STANDARDS.md).
+
+
+## EMMA 2017 contextual phase family
+
+Eleven pinned Definitions cover all 27 original entry-position alternatives, actual
+entry/receiver source structure, the deposited B-E bridge, whole circular
+ordinary/hierarchy-ready products, and the source-backed two-cassette Level-II
+GGAC/ATCC/TCCG path. Definitions separate coherent phase owners while preserving
+the existing per-definition byte, slot, edge, rule and prior caps. No flat body
+catalogue is substituted for context or actual native prerequisites.
+
+`SequenceAt` validates short functional interface literals at checked positions
+without declaring their uniqueness. `ContextBounds` ties selected released
+cassette intervals exactly to recognition/cut-defined endpoints on another
+actual context of the same axis. `MemberOrientation` explicitly constrains
+geometric direction relative to that context; ordinary layout remains neutral
+about module orientation and says nothing about transcription.
+
+Current source facts establish L=CGTC and Q=GCTC. A prior research note's apparent
+L conflict was our transcription error. Deposited B-E (#100644) agrees with the
+XLS disputed row's actual ATGG/TCCG ends; B-F is not installed. Four BsaI connector
+deposits and the p4 receiver support two-cassette hierarchy, not an invented DNA
+label for schematic junction 2 or arbitrary hierarchy closure.
+
+Receiver/product distinctions preserve intentional restriction sites. Level-I
+assembly removes its BsmBI sites. Hierarchy-ready products retain exactly the
+two release BsaI sites. Level-II replacement in the original p4 part-entry
+receiver removes its BsaI sites while retaining its outer BsmBI pair. Every
+whole circular product must partition the actual axis; arbitrary selected
+substrings cannot inherit a prior cassette claim. Local assessments keep native
+prerequisites Indeterminate until the scientific core supplies genuine same-job
+or retained-source witnesses. Exact named stock identity, physical chemistry,
+expression and experimental success are unclaimed.
+
+The current integration has passing native/WASM checks and 266 distinct effective
+focused cases, including genuine native two-stage selection and provenance
+negatives. The full one-copy fragment pool includes waste; independently declared
+source/fragment/orientation paths select fresh native candidate keys rather than
+assuming candidate zero. [Execution evidence](../../docs/audits/emma-context-current-integration.json).
+These scoped checks do not constitute final graphical or experimental acceptance.

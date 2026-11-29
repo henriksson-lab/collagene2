@@ -149,18 +149,92 @@ async fn standard_discovery_and_fragment_checks_preserve_profile_scope_and_origi
     .unwrap();
     let (client, service, document) = setup(&molecule).await;
     let before = call(&client, "list_documents", json!({})).await;
-    let catalogue = call(&client, "list_assembly_standards", json!({})).await;
+    let catalogue = call(
+        &client,
+        "list_assembly_standards",
+        json!({"query":{"Page":{"start":0,"count":32}}}),
+    )
+    .await;
     let installed = collagene_assembly_standards::profile::BUILTIN_IDS;
     assert_eq!(catalogue["profile_count"], installed.len());
-    let advertised = catalogue["profiles"]
-        .as_array()
+    let mut advertised = std::collections::BTreeSet::new();
+    let mut offset = 0;
+    loop {
+        let next = call(
+            &client,
+            "list_assembly_standards",
+            json!({"query":{"Page":{"start":offset,"count":3}}}),
+        )
+        .await;
+        assert_eq!(next["profile_count"], installed.len());
+        assert!(next["profiles"].as_array().unwrap().len() <= 3);
+        for summary in next["profiles"].as_array().unwrap() {
+            assert!(summary.get("definition").is_none());
+            assert!(!summary["phase_ids"].as_array().unwrap().is_empty());
+            assert!(advertised.insert(summary["profile_id"].as_str().unwrap().to_owned()));
+        }
+        let end = next["next_start"].as_u64().unwrap() as usize;
+        if next["done"] == true {
+            assert_eq!(end, installed.len());
+            break;
+        }
+        assert!(end > offset);
+        offset = end;
+    }
+    assert_eq!(
+        advertised,
+        installed.iter().map(|id| id.to_string()).collect()
+    );
+    let summary = &catalogue["profiles"][0];
+    let exact = call(
+        &client,
+        "list_assembly_standards",
+        json!({"query":{"Profile":{
+            "profile_id":summary["profile_id"],"profile_identity":summary["profile_identity"],
+        }}}),
+    )
+    .await;
+    let profile = &exact["profile"];
+    let native: standards::ProfileSummary = serde_json::from_value(profile.clone()).unwrap();
+    let expected = standards::catalogue()
         .unwrap()
-        .iter()
-        .map(|profile| profile["profile_id"].as_str().unwrap())
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!(advertised, installed.iter().copied().collect());
-    let profile = &catalogue["profiles"][0];
+        .into_iter()
+        .find(|p| p.profile_id == native.profile_id)
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(&native).unwrap(),
+        serde_json::to_value(&expected).unwrap()
+    );
     assert_eq!(profile["profile_id"], "biobrick-rfc10-part-sequence-2007");
+    reject(&client, "list_assembly_standards", json!({})).await;
+    reject(
+        &client,
+        "list_assembly_standards",
+        json!({"query":{"Page":{"start":0,"count":0}}}),
+    )
+    .await;
+    reject(
+        &client,
+        "list_assembly_standards",
+        json!({"query":{"Page":{"start":installed.len()+1,"count":1}}}),
+    )
+    .await;
+    reject(
+        &client,
+        "list_assembly_standards",
+        json!({"query":{"Profile":{
+            "profile_id":profile["profile_id"],"profile_identity":"0".repeat(64),
+        }}}),
+    )
+    .await;
+    reject(
+        &client,
+        "list_assembly_standards",
+        json!({"query":{"Profile":{
+            "profile_id":"unadvertised-profile","profile_identity":profile["profile_identity"],
+        }}}),
+    )
+    .await;
     let items = json!([{"id":"selected-part","axis_id":"source-axis","interval":{"start":4,"length":formatted.len()},"reverse":false,"slot":"noncoding","body_start":22,"body_end":34}]);
     let arguments = json!({"profile_id":profile["profile_id"],"profile_identity":profile["profile_identity"],
         "phase_id":"declared-parts","axes":[{"id":"source-axis","document":document}],"items":items,"contexts":[],
@@ -191,9 +265,15 @@ async fn standard_discovery_and_fragment_checks_preserve_profile_scope_and_origi
         limits: collagene_assembly_standards::assessment::Limits::default(),
     };
     report.validate_for(&request).unwrap();
-    assert_eq!(report.assessment.input.phase_id, "declared-parts");
-    assert_eq!(report.assessment.input.axes.len(), 1);
-    assert_eq!(report.assessment.input.items[0].axis_id, "source-axis");
+    assert_eq!(
+        report.evaluation.assessment.input.phase_id,
+        "declared-parts"
+    );
+    assert_eq!(report.evaluation.assessment.input.axes.len(), 1);
+    assert_eq!(
+        report.evaluation.assessment.input.items[0].axis_id,
+        "source-axis"
+    );
     let mut missing_phase = arguments.clone();
     missing_phase.as_object_mut().unwrap().remove("phase_id");
     reject(&client, "check_assembly_standard", missing_phase).await;
@@ -695,7 +775,12 @@ async fn contextual_standard_query_reuses_one_actual_axis_for_two_explicit_order
     .unwrap();
     let (client, service, document) = setup(&molecule).await;
     let before = call(&client, "list_documents", json!({})).await;
-    let catalogue = call(&client, "list_assembly_standards", json!({})).await;
+    let catalogue = call(
+        &client,
+        "list_assembly_standards",
+        json!({"query":{"Page":{"start":0,"count":32}}}),
+    )
+    .await;
     let profile = catalogue["profiles"]
         .as_array()
         .unwrap()
@@ -713,10 +798,10 @@ async fn contextual_standard_query_reuses_one_actual_axis_for_two_explicit_order
     assert_eq!(response["outcome"], "Conforms");
     let full: standards::Report =
         serde_json::from_value(artifact(&client, &response["artifact_id"]).await).unwrap();
-    assert_eq!(full.assessment.input.axes.len(), 1);
-    assert_eq!(full.assessment.input.items.len(), 2);
-    assert_eq!(full.sources.len(), 1);
-    assert_eq!(full.sources[0].revision, molecule.revision());
+    assert_eq!(full.evaluation.assessment.input.axes.len(), 1);
+    assert_eq!(full.evaluation.assessment.input.items.len(), 2);
+    assert_eq!(full.evaluation.sources.len(), 1);
+    assert_eq!(full.evaluation.sources[0].revision, molecule.revision());
     assert_eq!(full.map_interval(1, 0, 6).unwrap(), vec![(6, 12)]);
     let mut missing_contexts = request.clone();
     missing_contexts.as_object_mut().unwrap().remove("contexts");

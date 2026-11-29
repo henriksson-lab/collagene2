@@ -8,6 +8,7 @@ use crate::cloning::preparation::{
     pool::PreparedPoolSection,
 };
 use crate::platform::worker::CachedWorker;
+use collagene_core::planning::combinatorial::MAX_BINS;
 use collagene_core::{
     cloning::{
         ligation::tailing_recipe::{Action, ProfileStatus},
@@ -1098,10 +1099,10 @@ pub(super) fn MethodsReview(
                     focus_row.run(index);
                 }));
                 let roles=saved.config.role_ids(saved.config.rows.len()).unwrap_or_default();
-                let bounded=saved.report.rows.len()<=12;
+                let bounded=saved.report.rows.len()<=MAX_BINS;
                 let row_saved=saved.clone();
                 view!{<section class="golden-gate-primer-proposals compact-primer-review"><h4>"Proposed PCR/digest chains — not applied"</h4>
-                    <Show when=move||bounded fallback=||view!{<p role="alert">"Proposal exceeds the supported 12 preparation rows. No partial primer list is shown."</p>}>
+                    <Show when=move||bounded fallback=||view!{<p role="alert">"Proposal exceeds the supported 32 preparation rows. No partial primer list is shown."</p>}>
                         <div class="primer-review-table-wrap"><table class="primer-review-table"><caption>"Type IIS primer proposals · expand a row to inspect complete oligos"</caption><thead><tr><th scope="col">"Fragment"</th><th scope="col">"Oligos"</th><th scope="col">"Actual digested ends"</th><th scope="col">"Review"</th></tr></thead><tbody>
                         {row_saved.report.rows.iter().map(|row|{
                             let index=roles.iter().position(|role|role.role==row.role&&role.input_id==row.input_id);
@@ -1135,10 +1136,10 @@ pub(super) fn MethodsReview(
                 }
                 focus_row.run(index);
             }));
-            let bounded=proposal.report.designs.len()<=12;
+            let bounded=proposal.report.designs.len()<=MAX_BINS;
             let row_proposal=proposal.clone();
             view!{<div class="overlap-primer-suggestions compact-primer-review"><h4>"Proposed primer pairs — not yet applied"</h4>
-                <Show when=move||bounded fallback=||view!{<p role="alert">"Proposal exceeds the supported 12 preparation rows. No partial primer list is shown."</p>}>
+                <Show when=move||bounded fallback=||view!{<p role="alert">"Proposal exceeds the supported 32 preparation rows. No partial primer list is shown."</p>}>
                     <div class="primer-review-table-wrap"><table class="primer-review-table"><caption>"Overlap primer proposals · expand a row to inspect complete oligos"</caption><thead><tr><th scope="col">"Fragment"</th><th scope="col">"Annealing Tm"</th><th scope="col">"PCR product"</th><th scope="col">"Review"</th></tr></thead><tbody>
                     {row_proposal.report.designs.iter().enumerate().map(|(i,design)|{
                         let interval=row_proposal.report.request.fragments.get(i);
@@ -1272,9 +1273,9 @@ impl PlannerForm {
         if state.mode != Mode::Overlap
             || inputs.len() != state.rows.len()
             || inputs.is_empty()
-            || inputs.len() > 12
+            || inputs.len() > MAX_BINS
         {
-            return Err("Choose 1–12 ordered source regions for overlap assembly.".into());
+            return Err("Choose 1–32 ordered source regions for overlap assembly.".into());
         }
         if [&form.overlap, &form.minimum, &form.maximum, &form.tm]
             .iter()
@@ -1388,8 +1389,8 @@ fn golden_gate_request(
     String,
 > {
     use collagene_core::cloning::golden_gate::primers::{Fragment, Request};
-    if inputs.len() != state.rows.len() || inputs.is_empty() || inputs.len() > 12 {
-        return Err("Choose 1–12 ordered original sources.".into());
+    if inputs.len() != state.rows.len() || inputs.is_empty() || inputs.len() > MAX_BINS {
+        return Err("Choose 1–32 ordered original sources.".into());
     }
     let form = &state.golden_gate;
     if form.clamp.len() > 12

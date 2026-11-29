@@ -71,7 +71,7 @@ fn retained_builtin_receiver_caps_bind_exact_import_occurrence_after_archive_reo
                 phase_id: RECEIVER.into(),
                 views: vec![ViewDeclaration {
                     id: "receiver-axis".into(),
-                    role: FINAL_PRODUCT_ROLE.into(),
+                    role: ViewRole::FinalProduct,
                     roots: vec![InputAnchor {
                         input_id: "original".into(),
                         source_revision: original.revision(),
@@ -103,7 +103,7 @@ fn retained_builtin_receiver_caps_bind_exact_import_occurrence_after_archive_reo
                 }],
                 prior_bindings: vec![],
             }],
-            limits: Limits::default(),
+            limits: DeclarationLimits::default(),
         }),
     };
     let workspace = Workspace::from_documents(
@@ -138,6 +138,103 @@ fn retained_builtin_receiver_caps_bind_exact_import_occurrence_after_archive_reo
     let saved = reopened.head(&selection.event.document_id).unwrap().clone();
     let origin = capsule::capsule(&reopened, &selection).unwrap();
     assert_eq!(origin.selection, selection);
+
+    // Genuine canonical preparation emits saved reconstruction BEFORE PCR/digest.
+    // The declared producer must bind that actual prefix, never its prepared child.
+    for next in [
+        crate::cloning::assembly::recipe::RunPreparation::ExactPcr {
+            forward: Primer::new("Declared forward", "ATCGATCG", "").unwrap(),
+            reverse: Primer::new("Declared reverse", "CGATCGAT", "").unwrap(),
+            template_strand: Strand::Top,
+        },
+        crate::cloning::assembly::recipe::RunPreparation::Digest {
+            enzymes: vec!["EcoRI".into()],
+            fragment_index: 0,
+            repair: None,
+        },
+    ] {
+        use crate::cloning::assembly::recipe::{self, CleavagePolicy, FragmentSpec, Preparation};
+        let inputs = vec![PlanInput {
+            id: "saved".into(),
+            revision: saved.revision(),
+            molecule: saved.clone(),
+        }];
+        let fragments = vec![FragmentSpec {
+            role: "saved-parent".into(),
+            input_id: "saved".into(),
+            reverse: false,
+            generation: None,
+            preparation: Preparation::FromRun {
+                origin: origin.clone(),
+                preparation: next,
+            },
+        }];
+        let (steps, rows) =
+            recipe::preparation_steps(&inputs, &fragments, CleavagePolicy::AssumedComplete)
+                .unwrap();
+        assert!(
+            matches!(&steps[0],Operation::ReconstructRunProduct {template:Source::Input(id),origin:actual}
+            if id=="saved"&&actual.selection==selection)
+        );
+        assert!(matches!(
+            &steps[1],
+            Operation::Pcr {
+                template: Source::Step(0),
+                ..
+            } | Operation::Digest {
+                template: Source::Step(0),
+                ..
+            }
+        ));
+        let plan = DesignPlan {
+            name: "Actual prepared saved parent".into(),
+            target_revision: saved.revision(),
+            inputs,
+            steps,
+            standard: None,
+        };
+        let retained = ViewDeclaration {
+            id: "selected-before-preparation".into(),
+            role: ViewRole::RetainedOrigin {
+                role: "saved-parent".into(),
+                event: selection.event.clone(),
+            },
+            roots: vec![InputAnchor {
+                input_id: "saved".into(),
+                source_revision: saved.revision(),
+            }],
+            axis: PartAxis::PreparedTop,
+            prepared_source: None,
+        };
+        assert_eq!(
+            rows[0]
+                .standard_binding(&rows[0].prepared_source)
+                .retained_source(&plan, &retained),
+            Some(Source::Step(0))
+        );
+        assert_eq!(rows[0].prepared_source, Source::Step(1));
+        let mut wrong_event = retained.clone();
+        let ViewRole::RetainedOrigin { event, .. } = &mut wrong_event.role else {
+            unreachable!()
+        };
+        event.event_id = format!("event-{}", "0".repeat(64));
+        assert!(
+            rows[0]
+                .standard_binding(&rows[0].prepared_source)
+                .retained_source(&plan, &wrong_event)
+                .is_none()
+        );
+        let original = ViewDeclaration {
+            role: ViewRole::Part("saved-parent".into()),
+            ..retained
+        };
+        assert!(
+            rows[0]
+                .standard_binding(&rows[0].prepared_source)
+                .retained_source(&plan, &original)
+                .is_none()
+        );
+    }
 
     // The consumer is a private declared structural phase; its required producer
     // is the actual installed receiver/vector phase, never this custom profile.
@@ -180,16 +277,31 @@ fn retained_builtin_receiver_caps_bind_exact_import_occurrence_after_archive_reo
                     profile_identity: consumer_profile.identity().into(),
                 },
                 phase_id: "consumer".into(),
-                views: vec![ViewDeclaration {
-                    id: "actual-second".into(),
-                    role: "second-import".into(),
-                    roots: vec![InputAnchor {
-                        input_id: "saved".into(),
-                        source_revision: saved.revision(),
-                    }],
-                    axis: PartAxis::PreparedTop,
-                    prepared_source: Some(Source::Step(1)),
-                }],
+                views: vec![
+                    ViewDeclaration {
+                        id: "selected-saved-producer".into(),
+                        role: ViewRole::RetainedOrigin {
+                            role: "second-import".into(),
+                            event: selection.event.clone(),
+                        },
+                        roots: vec![InputAnchor {
+                            input_id: "saved".into(),
+                            source_revision: saved.revision(),
+                        }],
+                        axis: PartAxis::PreparedTop,
+                        prepared_source: Some(Source::Step(0)),
+                    },
+                    ViewDeclaration {
+                        id: "actual-second".into(),
+                        role: ViewRole::Part("second-import".into()),
+                        roots: vec![InputAnchor {
+                            input_id: "saved".into(),
+                            source_revision: saved.revision(),
+                        }],
+                        axis: PartAxis::PreparedTop,
+                        prepared_source: Some(Source::Step(1)),
+                    },
+                ],
                 items: vec![DeclaredItem {
                     id: "second-body".into(),
                     slot: "cargo".into(),
@@ -204,16 +316,44 @@ fn retained_builtin_receiver_caps_bind_exact_import_occurrence_after_archive_reo
                     requirement_id: "retained-cargo".into(),
                     consumer_item_id: "second-body".into(),
                     producer: ProducerBinding::Retained {
-                        source: Source::Step(0),
+                        view_id: "selected-saved-producer".into(),
                         profile: seva_ref.clone(),
                         phase_id: RECEIVER.into(),
                         output_context_id: "vector".into(),
                     },
                 }],
             }],
-            limits: Limits::default(),
+            limits: DeclarationLimits::default(),
         }),
     };
+    let mut missing = parent.standard.clone().unwrap();
+    missing.reviews[0].views.remove(0);
+    assert!(
+        missing.validate().is_err(),
+        "retained view references are closed, not searched by source or label"
+    );
+    let mut renamed = parent.standard.clone().unwrap();
+    renamed.reviews[0].views[0].id = "renamed-unbound-view".into();
+    assert!(
+        renamed.validate().is_err(),
+        "renaming a view without its explicit prior reference is invalid"
+    );
+    let reordered = parent.clone().moved(0, 1).unwrap();
+    let review = &reordered.standard.as_ref().unwrap().reviews[0];
+    assert_eq!(review.views[0].prepared_source, Some(Source::Step(1)));
+    assert!(
+        matches!(&review.prior_bindings[0].producer,ProducerBinding::Retained {view_id,..}
+        if view_id=="selected-saved-producer")
+    );
+    let removed = parent.clone().removed(0).unwrap();
+    let review = &removed.standard.as_ref().unwrap().reviews[0];
+    assert!(review.views[0].prepared_source.is_none());
+    assert!(
+        matches!(&review.prior_bindings[0].producer,ProducerBinding::Retained {view_id,..}
+        if view_id=="selected-saved-producer"),
+        "removing a producer must not silently drop its unmet requirement"
+    );
+
     let wrong = engine::verify_with_ancestry(&parent, &target);
     assert_eq!(wrong.report.product(0).unwrap().sequence.as_str(), SEVA111);
     assert_eq!(wrong.report.product(1).unwrap().sequence.as_str(), SEVA111);
@@ -268,11 +408,7 @@ fn retained_builtin_receiver_caps_bind_exact_import_occurrence_after_archive_reo
         "the other physical occurrence cannot qualify through equal DNA/state/event/plan pins"
     );
 
-    let prior = &mut parent.standard.as_mut().unwrap().reviews[0].prior_bindings[0];
-    let ProducerBinding::Retained { source, .. } = &mut prior.producer else {
-        unreachable!()
-    };
-    *source = Source::Step(1);
+    parent.standard.as_mut().unwrap().reviews[0].views[0].prepared_source = Some(Source::Step(1));
     let right = engine::verify_with_ancestry(&parent, &target);
     let evidence = assess_captured(
         &parent,
@@ -417,7 +553,7 @@ fn explicit_retained_locator_is_not_bypassed_by_same_snapshot_alias_fast_path() 
     consumer.items[0].body_start = 0;
     consumer.items[0].body_end = 8;
     consumer.prior_bindings[0].producer = ProducerBinding::Retained {
-        source: Source::Step(0),
+        view_id: consumer.views[0].id.clone(),
         profile,
         phase_id: "producer".into(),
         output_context_id: "cargo-output".into(),
@@ -433,12 +569,15 @@ fn explicit_retained_locator_is_not_bypassed_by_same_snapshot_alias_fast_path() 
         evidence.review.as_ref().unwrap().reviews[1].priors[0].verdict,
         PriorVerdict::Satisfied
     );
-    let ProducerBinding::Retained { source, .. } =
-        &mut plan.standard.as_mut().unwrap().reviews[1].prior_bindings[0].producer
-    else {
+    let consumer = &mut plan.standard.as_mut().unwrap().reviews[1];
+    let mut wrong_view = consumer.views[0].clone();
+    wrong_view.id = "other-explicit-native-view".into();
+    wrong_view.prepared_source = Some(Source::Step(1));
+    let ProducerBinding::Retained { view_id, .. } = &mut consumer.prior_bindings[0].producer else {
         unreachable!()
     };
-    *source = Source::Step(1);
+    *view_id = wrong_view.id.clone();
+    consumer.views.push(wrong_view);
     let wrong = engine::verify_with_ancestry(&plan, &target);
     let evidence = assess_captured(
         &plan,
@@ -458,6 +597,56 @@ fn explicit_retained_locator_is_not_bypassed_by_same_snapshot_alias_fast_path() 
     assert_eq!(
         wrong.report.product(1).unwrap().sequence,
         correct.report.product(1).unwrap().sequence
+    );
+}
+
+#[test]
+fn original_reference_retained_prior_is_unresolved_without_changing_native_products() {
+    let (mut plan, target, definition) = fixture();
+    let original = engine::verify_with_ancestry(&plan, &target);
+    let valid = assess_captured(
+        &plan,
+        &definition,
+        &original,
+        &mut DeclarationBudget::new(64_000_000).unwrap(),
+    );
+    assert_eq!(
+        valid.review.as_ref().unwrap().reviews[0].priors[0].verdict,
+        PriorVerdict::Satisfied
+    );
+    let declaration = plan.standard.as_mut().unwrap();
+    let profile = declaration.reviews[0].profile.clone();
+    let consumer = &mut declaration.reviews[0];
+    let mut reference = consumer.views[0].clone();
+    reference.id = "original-reference-without-native-proof".into();
+    reference.axis = PartAxis::OriginalReference;
+    reference.prepared_source = None;
+    consumer.prior_bindings[0].producer = ProducerBinding::Retained {
+        view_id: reference.id.clone(),
+        profile,
+        phase_id: "producer".into(),
+        output_context_id: "cargo-output".into(),
+    };
+    consumer.views.push(reference);
+    declaration.validate().unwrap();
+    let current = engine::verify_with_ancestry(&plan, &target);
+    assert_eq!(current.report.status, original.report.status);
+    for index in 0..plan.steps.len() {
+        assert_eq!(
+            current.report.product(index).map(|m| &m.sequence),
+            original.report.product(index).map(|m| &m.sequence)
+        );
+    }
+    let advice = assess_captured(
+        &plan,
+        &definition,
+        &current,
+        &mut DeclarationBudget::new(64_000_000).unwrap(),
+    );
+    assert_eq!(
+        advice.review.as_ref().unwrap().reviews[0].priors[0].verdict,
+        PriorVerdict::Indeterminate,
+        "a valid original-reference format view cannot establish native producer proof"
     );
 }
 
@@ -481,7 +670,7 @@ fn full_receiver_declaration(
             phase_id: RECEIVER.into(),
             views: vec![ViewDeclaration {
                 id: "vector".into(),
-                role: FINAL_PRODUCT_ROLE.into(),
+                role: ViewRole::FinalProduct,
                 roots: vec![InputAnchor {
                     input_id: input_id.into(),
                     source_revision: source.revision(),
@@ -510,7 +699,7 @@ fn full_receiver_declaration(
             }],
             prior_bindings: vec![],
         }],
-        limits: Limits::default(),
+        limits: DeclarationLimits::default(),
     }
 }
 fn native_circle_recipe(role: &str) -> crate::cloning::topo::Request {
@@ -523,83 +712,28 @@ fn native_circle_recipe(role: &str) -> crate::cloning::topo::Request {
     projection_options.limits.max_work_cells = 32_000_000;
     projection_options.limits.max_work_bytes = 128 * 1024 * 1024;
     t::Request {
-        recipe: t::GenerationRecipe {
-            schema_version: 1,
-            materials: vec![t::MaterialRecipe::Prepared {
-                declaration_id: "explicit-circularization".into(),
-                assumption: concat!(
-                    "Explicit activated top and OH/P bottom; only the stated ",
-                    "transfer and ligase hypothesis are modeled"
-                )
-                .into(),
-                strands: vec![
-                    t::PreparedStrand {
-                        id: "top".into(),
-                        segments: vec![t::SourceInterval {
-                            source_role: role.into(),
-                            start: 1325,
-                            length: 2094,
-                            reverse: false,
-                        }],
-                        five_prime: p::FivePrime::Hydroxyl,
-                        three_prime: p::ThreePrime::Phosphotyrosyl {
-                            enzyme: p::Enzyme::VacciniaTypeIBTyr274,
-                            activation_id: "declared-top-activation".into(),
-                        },
-                    },
-                    t::PreparedStrand {
-                        id: "bottom".into(),
-                        segments: vec![t::SourceInterval {
-                            source_role: role.into(),
-                            start: 1325,
-                            length: 2094,
-                            reverse: true,
-                        }],
-                        five_prime: p::FivePrime::Phosphate,
-                        three_prime: p::ThreePrime::Hydroxyl,
-                    },
-                ],
-                pairing: vec![p::PairSpan {
-                    strand_a: 0,
-                    start_a: 0,
-                    strand_b: 1,
-                    start_b: 0,
-                    length: 2094,
-                }],
-            }],
-        },
+        recipe: t::GenerationRecipe { schema_version: 1, materials: vec![t::MaterialRecipe::Prepared {
+            declaration_id: "explicit-circularization".into(),
+            assumption: "Explicit activated top and OH/P bottom; only the stated transfer and ligase hypothesis are modeled".into(),
+            strands: vec![
+                t::PreparedStrand { id: "top".into(), segments: vec![t::SourceInterval {
+                    source_role: role.into(), start: 1325, length: 2094, reverse: false,
+                }], five_prime: p::FivePrime::Hydroxyl, three_prime: p::ThreePrime::Phosphotyrosyl {
+                    enzyme: p::Enzyme::VacciniaTypeIBTyr274, activation_id: "declared-top-activation".into(),
+                } },
+                t::PreparedStrand { id: "bottom".into(), segments: vec![t::SourceInterval {
+                    source_role: role.into(), start: 1325, length: 2094, reverse: true,
+                }], five_prime: p::FivePrime::Phosphate, three_prime: p::ThreePrime::Hydroxyl },
+            ], pairing: vec![p::PairSpan { strand_a: 0, start_a: 0, strand_b: 1, start_b: 0, length: 2094 }],
+        }] },
         steps: vec![
-            p::Step::Transfer(p::Transfer {
-                donor: p::Call {
-                    strand: 0,
-                    index: 2093,
-                },
-                acceptor: p::Call {
-                    strand: 0,
-                    index: 0,
-                },
-                geometry: p::Geometry::Flush,
-            }),
+            p::Step::Transfer(p::Transfer { donor: p::Call { strand: 0, index: 2093 },
+                acceptor: p::Call { strand: 0, index: 0 }, geometry: p::Geometry::Flush }),
             p::Step::Process(p::processing::Action::SealNick {
-                selection: p::nick_sealing::NickSelection {
-                    three: p::Call {
-                        strand: 1,
-                        index: 2093,
-                    },
-                    five: p::Call {
-                        strand: 1,
-                        index: 0,
-                    },
-                },
-                ligase_assumption: concat!(
-                    "Declared complete sealing of this exact ",
-                    "duplex-templated OH/P nick"
-                )
-                .into(),
+                selection: p::nick_sealing::NickSelection { three: p::Call { strand: 1, index: 2093 }, five: p::Call { strand: 1, index: 0 } },
+                ligase_assumption: "Declared complete sealing of this exact duplex-templated OH/P nick".into(),
             }),
-        ],
-        engine_limits: Default::default(),
-        projection_options,
+        ], engine_limits: Default::default(), projection_options,
     }
 }
 fn native_circle_request(
@@ -843,7 +977,7 @@ fn unused_reviewed_topo_origin_is_not_an_exact_alias_of_equal_state_unreviewed_o
                 phase_id: "consumer".into(),
                 views: vec![ViewDeclaration {
                     id: "B-output".into(),
-                    role: FINAL_PRODUCT_ROLE.into(),
+                    role: ViewRole::FinalProduct,
                     roots: vec![InputAnchor {
                         input_id: "anchor".into(),
                         source_revision: anchor.revision(),
@@ -865,14 +999,14 @@ fn unused_reviewed_topo_origin_is_not_an_exact_alias_of_equal_state_unreviewed_o
                     requirement_id: "retained-cargo".into(),
                     consumer_item_id: "B-body".into(),
                     producer: ProducerBinding::Retained {
-                        source: Source::Step(0),
+                        view_id: "B-output".into(),
                         profile: reference.clone(),
                         phase_id: RECEIVER.into(),
                         output_context_id: "vector".into(),
                     },
                 }],
             }],
-            limits: Limits::default(),
+            limits: DeclarationLimits::default(),
         }),
     };
     let evaluation = engine::verify_with_ancestry(&parent, &target);

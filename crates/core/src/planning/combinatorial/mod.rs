@@ -21,9 +21,10 @@ use collagene_model::{Error, Molecule, Topology};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, io};
 
-const VERSION: &str = "combinatorial-source-design-7";
-pub const MAX_BINS: usize = 12;
-pub const MAX_INPUTS: usize = 24;
+const VERSION: &str = "combinatorial-source-design-8";
+pub const MAX_BINS: usize = 32;
+// One primary source and at most one explicitly ordered bottom oligo per bin.
+pub const MAX_INPUTS: usize = MAX_BINS * 2;
 pub const MAX_CHOICES: usize = 256;
 pub const MAX_SELECTED: usize = 256;
 pub const MAX_PAGE: usize = 64;
@@ -628,11 +629,13 @@ impl Resolved {
                         },
                     ],
                 };
-                plan.bind_standard_contexts(
-                    sources
-                        .iter()
-                        .map(|source| (source.role.as_str(), &source.source)),
-                )?;
+                plan.bind_standard_contexts(sources.iter().map(|source| {
+                    crate::cloning::assembly::standards::declaration::CompiledRole {
+                        role: &source.role,
+                        prepared_source: &source.source,
+                        first_step: None,
+                    }
+                }))?;
                 Ok(plan)
             }
             Recipe::GoldenGatePool {

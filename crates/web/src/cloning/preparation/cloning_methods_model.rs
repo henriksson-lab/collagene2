@@ -1,6 +1,7 @@
 //! Editable preparation fields and stable source identities, independent of UI.
 use crate::assembly::draft::assembly_role_ids::Role;
 use crate::cloning::preparation::golden_gate_pool_form::PoolForm;
+use collagene_core::planning::combinatorial::MAX_BINS;
 use collagene_core::{
     chemistry::{AnnealOptions, EndRepairMethod, EndTreatment, FivePrime, Terminus, ThreePrime},
     cloning::{
@@ -1058,19 +1059,19 @@ fn deserialize_method_rows<'de, D: serde::Deserializer<'de>>(
     impl<'de> serde::de::Visitor<'de> for Visitor {
         type Value = Vec<OverlapInput>;
         fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-            f.write_str("at most12 assembly preparation rows")
+            f.write_str("at most32 assembly preparation rows")
         }
         fn visit_seq<A: serde::de::SeqAccess<'de>>(
             self,
             mut seq: A,
         ) -> Result<Self::Value, A::Error> {
-            if seq.size_hint().is_some_and(|n| n > 12) {
+            if seq.size_hint().is_some_and(|n| n > MAX_BINS) {
                 return Err(serde::de::Error::custom(
-                    "at most12 assembly preparation rows",
+                    "at most32 assembly preparation rows",
                 ));
             }
             let mut rows = Vec::with_capacity(2);
-            while rows.len() < 12 {
+            while rows.len() < MAX_BINS {
                 match seq.next_element()? {
                     Some(row) => rows.push(row),
                     None => return Ok(rows),
@@ -1078,7 +1079,7 @@ fn deserialize_method_rows<'de, D: serde::Deserializer<'de>>(
             }
             if seq.next_element::<serde::de::IgnoredAny>()?.is_some() {
                 return Err(serde::de::Error::custom(
-                    "at most12 assembly preparation rows",
+                    "at most32 assembly preparation rows",
                 ));
             }
             Ok(rows)
@@ -1094,19 +1095,19 @@ fn deserialize_source_roles<'de, D: serde::Deserializer<'de>>(
     impl<'de> serde::de::Visitor<'de> for Roles {
         type Value = Vec<Role>;
         fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-            f.write_str("at most12 stable assembly identities")
+            f.write_str("at most32 stable assembly identities")
         }
         fn visit_seq<A: serde::de::SeqAccess<'de>>(
             self,
             mut seq: A,
         ) -> Result<Self::Value, A::Error> {
-            if seq.size_hint().is_some_and(|n| n > 12) {
+            if seq.size_hint().is_some_and(|n| n > MAX_BINS) {
                 return Err(serde::de::Error::custom(
-                    "at most12 stable assembly identities",
+                    "at most32 stable assembly identities",
                 ));
             }
             let mut roles = Vec::with_capacity(2);
-            while roles.len() < 12 {
+            while roles.len() < MAX_BINS {
                 match seq.next_element()? {
                     Some(role) => roles.push(role),
                     None => return Ok(roles),
@@ -1114,7 +1115,7 @@ fn deserialize_source_roles<'de, D: serde::Deserializer<'de>>(
             }
             if seq.next_element::<serde::de::IgnoredAny>()?.is_some() {
                 return Err(serde::de::Error::custom(
-                    "at most12 stable assembly identities",
+                    "at most32 stable assembly identities",
                 ));
             }
             Ok(roles)
@@ -1316,7 +1317,7 @@ impl MethodsState {
                 "Add an explicit source choice before adding a stable assembly role.".into(),
             );
         }
-        if self.rows.len() >= 12
+        if self.rows.len() >= MAX_BINS
             || self.golden_gate_pool.as_ref().is_some_and(|form| {
                 !form.choices.is_empty() && form.choices.len() != self.rows.len()
             })

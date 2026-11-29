@@ -1,9 +1,9 @@
 //! Portable editable pool settings and candidate intent, never verification evidence.
 use collagene_core::cloning::golden_gate::{GoldenGateEnzyme, GoldenGateOptions};
+use collagene_core::planning::combinatorial::MAX_BINS;
 use serde::{Deserialize, Deserializer, Serialize, de};
 use std::fmt;
 
-pub const MAX_CHOICES: usize = 12;
 pub const MAX_FIELD_BYTES: usize = 20;
 
 /// A user's explicit choice for a source/options-bound inspection. Restoring
@@ -106,8 +106,8 @@ impl PoolForm {
         if let Some(candidate) = &self.candidate {
             candidate.validate()?;
         }
-        if self.choices.len() > MAX_CHOICES || self.choices.iter().any(|&choice| choice > 2) {
-            return Err("Pool settings require at most 12 known substrate choices.".into());
+        if self.choices.len() > MAX_BINS || self.choices.iter().any(|&choice| choice > 2) {
+            return Err("Pool settings require at most 32 known substrate choices.".into());
         }
         if [&self.minimum, &self.maximum, &self.products, &self.states]
             .into_iter()
@@ -192,14 +192,14 @@ fn deserialize_choices<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec
     impl<'de> de::Visitor<'de> for ChoicesVisitor {
         type Value = Vec<u8>;
         fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-            f.write_str("at most 12 substrate choices from 0, 1, 2")
+            f.write_str("at most 32 substrate choices from 0, 1, 2")
         }
         fn visit_seq<A: de::SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-            if seq.size_hint().is_some_and(|len| len > MAX_CHOICES) {
+            if seq.size_hint().is_some_and(|len| len > MAX_BINS) {
                 return Err(de::Error::custom("too many pool substrate choices"));
             }
             let mut choices = Vec::with_capacity(2);
-            while choices.len() < MAX_CHOICES {
+            while choices.len() < MAX_BINS {
                 let Some(choice) = seq.next_element::<u8>()? else {
                     return Ok(choices);
                 };
@@ -343,9 +343,9 @@ mod tests {
     #[test]
     fn json_choice_sequences_are_bounded_without_a_size_hint() {
         let mut json = value();
-        json["choices"] = serde_json::json!(vec![2; MAX_CHOICES]);
-        assert_eq!(decode(json.clone()).unwrap().choices.len(), MAX_CHOICES);
-        json["choices"] = serde_json::json!(vec![0; MAX_CHOICES + 1]);
+        json["choices"] = serde_json::json!(vec![2; MAX_BINS]);
+        assert_eq!(decode(json.clone()).unwrap().choices.len(), MAX_BINS);
+        json["choices"] = serde_json::json!(vec![0; MAX_BINS + 1]);
         assert!(decode(json).is_err());
         for choices in [
             serde_json::json!([3]),

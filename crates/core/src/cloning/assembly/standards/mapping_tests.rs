@@ -87,23 +87,26 @@ fn report(profile: &Profile, sequence: &str, item: Item, contexts: Vec<Context>)
         source_length: sequence.len(),
         topology: molecule.topology,
     };
-    assess_resolved(
-        profile,
-        Input {
-            phase_id: "fixture".into(),
-            axes: vec![Axis {
-                id: "source".into(),
-                sequence: molecule.sequence,
-                topology: molecule.topology,
-            }],
-            items: vec![item],
-            contexts,
-        },
-        vec![source],
-        &Limits::default(),
-        "a".repeat(64),
-    )
-    .unwrap()
+    Report {
+        profile: summary(profile),
+        evaluation: assess_resolved(
+            profile,
+            Input {
+                phase_id: "fixture".into(),
+                axes: vec![Axis {
+                    id: "source".into(),
+                    sequence: molecule.sequence,
+                    topology: molecule.topology,
+                }],
+                items: vec![item],
+                contexts,
+            },
+            vec![source],
+            &Limits::default(),
+            "a".repeat(64),
+        )
+        .unwrap(),
+    }
 }
 #[test]
 fn literal_digest_mismatch_maps_only_the_reversed_body_across_original_origin() {
@@ -137,6 +140,7 @@ fn literal_digest_mismatch_maps_only_the_reversed_body_across_original_origin() 
         vec![],
     );
     let index = report
+        .evaluation
         .assessment
         .findings
         .iter()
@@ -201,6 +205,7 @@ fn rotated_reversed_full_circle_site_maps_to_exact_original_split_spans() {
         }],
     );
     let sites = report
+        .evaluation
         .assessment
         .findings
         .iter()
@@ -223,5 +228,149 @@ fn rotated_reversed_full_circle_site_maps_to_exact_original_split_spans() {
             .map(|span| (span.start, span.end, span.reverse))
             .collect::<Vec<_>>(),
         vec![(6, 12, true), (0, 2, true)]
+    );
+}
+
+#[test]
+fn fixed_sequence_landmarks_map_subject_wrap_and_actual_axis_wrap_separately() {
+    use collagene_assembly_standards::rules::{Landmark, Position};
+    // On source ACGTACGT, reverse context rooted at3 reads CGTACGTA.
+    // Its [1,5) is GTAC from actual [6,8)+[0,2); [6,9) wraps the
+    // selected subject but occupies the contiguous actual interval [2,5).
+    for (position, expected, actual_spans) in [
+        (1, "AAAA", vec![(6, 8, true), (0, 2, true)]),
+        (6, "AAA", vec![(2, 5, true)]),
+    ] {
+        let profile = profile(
+            Predicate::SequenceAt {
+                subject: Subject::Context {
+                    context_id: "circle".into(),
+                },
+                position: Position {
+                    landmark: Landmark::SubjectStart,
+                    offset: position,
+                },
+                sequence: expected.into(),
+            },
+            true,
+        );
+        let report = report(
+            &profile,
+            "ACGTACGT",
+            Item {
+                id: "piece".into(),
+                slot: "part".into(),
+                axis_id: "source".into(),
+                interval: Span {
+                    start: 0,
+                    length: 8,
+                },
+                reverse: false,
+                body_start: 0,
+                body_end: 8,
+            },
+            vec![Context {
+                class_id: "circle".into(),
+                axis_id: "source".into(),
+                interval: Span {
+                    start: 3,
+                    length: 8,
+                },
+                reverse: true,
+                members: vec!["piece".into()],
+            }],
+        );
+        report
+            .validate_binding(&report.evaluation.context_revision)
+            .unwrap();
+        let findings = report
+            .evaluation
+            .assessment
+            .findings
+            .iter()
+            .enumerate()
+            .filter(|(_, finding)| {
+                matches!(
+                    &finding.kind,
+                    FindingKind::Rule {
+                        issue: RuleIssue::SequenceAt { .. },
+                        ..
+                    }
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(findings.len(), 1);
+        let mapped = report.map_finding(findings[0].0).unwrap();
+        assert_eq!(
+            mapped
+                .iter()
+                .map(|span| (span.start, span.end, span.reverse))
+                .collect::<Vec<_>>(),
+            actual_spans
+        );
+        assert!(mapped.iter().all(|span| span.axis_id == "source"));
+    }
+}
+
+#[test]
+fn member_orientation_finding_uses_exact_item_identity_without_an_index_hint() {
+    let profile = profile(
+        Predicate::MemberOrientation {
+            context_id: "circle".into(),
+            slot_id: "part".into(),
+            reverse: false,
+        },
+        true,
+    );
+    let report = report(
+        &profile,
+        "ACGTACGT",
+        Item {
+            id: "explicit-reverse-member".into(),
+            slot: "part".into(),
+            axis_id: "source".into(),
+            interval: Span {
+                start: 6,
+                length: 8,
+            },
+            reverse: true,
+            body_start: 0,
+            body_end: 8,
+        },
+        vec![Context {
+            class_id: "circle".into(),
+            axis_id: "source".into(),
+            interval: Span {
+                start: 0,
+                length: 8,
+            },
+            reverse: false,
+            members: vec!["explicit-reverse-member".into()],
+        }],
+    );
+    let (index, finding) = report
+        .evaluation
+        .assessment
+        .findings
+        .iter()
+        .enumerate()
+        .find(|(_, finding)| {
+            matches!(
+                &finding.kind,
+                FindingKind::Rule {
+                    issue: RuleIssue::MemberOrientation { .. },
+                    ..
+                }
+            )
+        })
+        .unwrap();
+    assert_eq!(finding.part_index, None);
+    let mapped = report.map_finding(index).unwrap();
+    assert_eq!(
+        mapped
+            .iter()
+            .map(|span| (span.start, span.end, span.reverse))
+            .collect::<Vec<_>>(),
+        vec![(6, 8, true), (0, 6, true)]
     );
 }

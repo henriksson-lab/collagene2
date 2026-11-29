@@ -521,6 +521,10 @@ fn contextual_draft_retains_shared_axis_membership_and_distinct_phase_ids_withou
     use collagene_core::cloning::assembly::standards::declaration::PartInterval;
     let (_, mut draft, _) = fixture();
     let standard = draft.methods.standard.as_mut().unwrap();
+    let source = standard
+        .source(&standard.reviews[0].rows[0].source_id)
+        .unwrap()
+        .clone();
     let review = &mut standard.reviews[0];
     review.rows[1].included = false; // Keep its exact source/preparation stale pin.
     review.rows[0].whole_axis = false;
@@ -534,7 +538,7 @@ fn contextual_draft_retains_shared_axis_membership_and_distinct_phase_ids_withou
     review.rows.push(second);
     review.contexts.push(ContextRow {
         class_id: "declared-context".into(),
-        view_id: review.rows[0].view_id(),
+        view_id: review.rows[0].view_id(&source),
         whole_axis: true,
         start: String::new(),
         length: String::new(),
@@ -582,7 +586,7 @@ fn contextual_draft_retains_shared_axis_membership_and_distinct_phase_ids_withou
 
 #[test]
 fn final_product_format_view_binds_complete_captured_root_roster_in_actual_compiler() {
-    use collagene_core::cloning::assembly::standards::declaration::{FINAL_PRODUCT_ROLE, PartAxis};
+    use collagene_core::cloning::assembly::standards::declaration::PartAxis;
     let (_, mut draft, target) = fixture();
     let original = preview(&draft, &target);
     let review = &mut draft.methods.standard.as_mut().unwrap().reviews[0];
@@ -601,7 +605,10 @@ fn final_product_format_view_binds_complete_captured_root_roster_in_actual_compi
     review.rows.push(product);
     let intent = draft.methods.standard_declaration().unwrap().unwrap();
     let view = &intent.reviews[0].views[0];
-    assert_eq!(view.role, FINAL_PRODUCT_ROLE);
+    assert_eq!(
+        view.role,
+        collagene_core::cloning::assembly::standards::declaration::ViewRole::FinalProduct
+    );
     assert_eq!(view.roots.len(), 2);
     assert!(view.prepared_source.is_none());
     let prepared = preview(&draft, &target);
@@ -624,7 +631,7 @@ fn final_product_format_view_binds_complete_captured_root_roster_in_actual_compi
 
 #[test]
 fn paired_oligo_and_final_product_views_keep_both_actual_operands_and_equal_dna_event_guards() {
-    use collagene_core::cloning::assembly::standards::declaration::{FINAL_PRODUCT_ROLE, PartAxis};
+    use collagene_core::cloning::assembly::standards::declaration::PartAxis;
     let (_, mut draft, target) = fixture();
     let profile = draft.methods.standard.as_ref().unwrap().reviews[0]
         .profile
@@ -694,11 +701,19 @@ fn paired_oligo_and_final_product_views_keep_both_actual_operands_and_equal_dna_
         .binding
         .clone();
     assert_eq!(
-        standard.reviews[0].rows[1].extra_sources[0].input_id,
+        standard
+            .source(&standard.reviews[0].rows[1].source_id)
+            .unwrap()
+            .extra_sources[0]
+            .input_id,
         bottom_id
     );
     assert_eq!(
-        standard.reviews[0].rows[1].extra_sources[0].event,
+        standard
+            .source(&standard.reviews[0].rows[1].source_id)
+            .unwrap()
+            .extra_sources[0]
+            .event,
         bottom_event
     );
     let mut final_phase = standard.reviews[0].clone();
@@ -719,7 +734,10 @@ fn paired_oligo_and_final_product_views_keep_both_actual_operands_and_equal_dna_
     let intent = draft.methods.standard_declaration().unwrap().unwrap();
     assert_eq!(intent.reviews[0].views[1].roots.len(), 2);
     assert!(intent.reviews[0].views[1].roots.iter().any(|root|root.input_id==bottom_id &&root.source_revision==bottom_event.revision));
-    assert_eq!(intent.reviews[1].views[0].role, FINAL_PRODUCT_ROLE);
+    assert_eq!(
+        intent.reviews[1].views[0].role,
+        collagene_core::cloning::assembly::standards::declaration::ViewRole::FinalProduct
+    );
     assert_eq!(intent.reviews[1].views[0].roots.len(), 3);
     let fresh = preview(&draft, &target);
     fresh
@@ -782,4 +800,78 @@ fn paired_oligo_and_final_product_views_keep_both_actual_operands_and_equal_dna_
     changed.source.binding.event_id = history.head_event().to_string();
     assert_ne!(changed.source.binding.event_id, bottom_event.event_id);
     assert!(standard.validate_sources(&draft).is_err());
+}
+
+#[test]
+fn repeated_phase_capture_shares_exact_guards_and_keeps_inactive_epoch_rosters() {
+    use crate::assembly::draft::assembly_standard_model::StandardDraft;
+    let (_, mut draft, _) = fixture();
+    let mut standard = draft.methods.standard.take().unwrap();
+    let profile = standard.reviews[0].profile.clone();
+    for _ in 0..12 {
+        let fresh =
+            StandardDraft::capture(&draft, profile.clone(), "declared-parts".into()).unwrap();
+        standard.install_review(fresh, None).unwrap();
+    }
+    assert_eq!(
+        standard.sources.len(),
+        2,
+        "unchanged events/selectors/full preparations share one exact captured guard"
+    );
+    assert_eq!(standard.reviews.len(), 13);
+    let old_roster = standard.reviews[0].source_ids.clone();
+    let old_binding = standard.source(&old_roster[0]).unwrap().clone();
+    draft.slots[0].selector = assembly_intent::Selector::ReferenceRange {
+        start: 0,
+        end: 5,
+        reverse: false,
+    };
+    draft.sync_rows();
+    let fresh = StandardDraft::capture(&draft, profile.clone(), "declared-parts".into()).unwrap();
+    standard.install_review(fresh, None).unwrap();
+    assert_eq!(
+        standard.sources.len(),
+        3,
+        "equal event and role do not merge different selectors"
+    );
+    assert_eq!(standard.reviews[0].source_ids, old_roster);
+    assert_eq!(standard.source(&old_roster[0]).unwrap(), &old_binding);
+    assert!(
+        standard.validate_sources(&draft).is_err(),
+        "old inactive phase epochs are not silently retargeted"
+    );
+    // Remove every old review through the same owner. The changed epoch remains,
+    // and source GC preserves exactly its complete capture roster.
+    while standard.reviews.len() > 1 {
+        standard.remove_review(0).unwrap();
+    }
+    assert_eq!(standard.sources.len(), 2);
+    standard.validate_sources(&draft).unwrap();
+    let mut missing = standard.clone();
+    missing.sources.remove(0);
+    assert!(missing.validate_storage().is_err());
+    let mut foreign = standard.clone();
+    foreign.reviews[0].source_ids[0] = "unbound-source".into();
+    assert!(foreign.validate_storage().is_err());
+    let before = standard.clone();
+    let mut invalid =
+        StandardDraft::capture(&draft, profile.clone(), "declared-parts".into()).unwrap();
+    invalid.sources.clear();
+    assert!(standard.install_review(invalid, None).is_err());
+    assert_eq!(
+        standard, before,
+        "failed source-table installation is atomic"
+    );
+    draft.methods.rows[0].forward = "ACGT".into(); // Inactive here, still retained raw intent.
+    let fresh = StandardDraft::capture(&draft, profile, "declared-parts".into()).unwrap();
+    standard.install_review(fresh, None).unwrap();
+    assert_eq!(
+        standard.sources.len(),
+        3,
+        "full preparation intent, including inactive primer text, cannot be deduplicated away"
+    );
+    let bytes = serde_json::to_vec(&standard).unwrap();
+    let reopened: StandardDraft = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(reopened, standard);
+    reopened.validate_storage().unwrap();
 }

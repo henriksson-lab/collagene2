@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "id": "moclo-2011-level0-two-path-module-grammar",
   "revision": "Weber2011-Fig1-L0-2026-11-28.1-catalog-2026-11-29.1-schema2",
   "name": "MoClo 2011 Level-0 module paths (body and declared fusion syntax)",

@@ -1,0 +1,4664 @@
+{
+  "schema_version": 3,
+  "id": "emma-2017-entry-tu-c-terminal",
+  "revision": "Martella2017-contexts-2026-11-29.1",
+  "name": "EMMA 2017 TU-C and terminal entry contexts",
+  "scope": "Source-bound EMMA contextual phase facts, including actual full-circle structure and native prerequisite declarations. Not authenticated stock identity or experimental verification.",
+  "limitations": [
+    "Sequence-format advice only. No expression, viral function, biological identity, physical eligibility, reaction success or probability follows.",
+    "No exact named stock identity is established. Actual supplied axes/intervals are checked structurally; metadata, equal DNA and imported reports grant no native authority.",
+    "B-E is independently supported by deposited 100644 and actual ATGG/TCCG endpoints; a B-F connector is not installed. L is CGTC; Q is GCTC.",
+    "Only the source-backed two-cassette GGAC/ATCC/TCCG hierarchy is represented. Abstract Figure 38 junction 2 has no literal sequence in the checked original sheet.",
+    "Expected flank bases are factual short interfaces. Arbitrary spacer bases, primer clamps, CDS identities, stop/frame rules and unknown extra toolkit variants are never invented.",
+    "Full native prior requirements remain Indeterminate locally. A fresh native selected-context witness is required for those predicates; no decoded report is authority.",
+    "Overlap-based hierarchy remains a separately explicit native overlap workflow. No universal overlap length/sequence or arbitrary cassette closure is supplied."
+  ],
+  "curation_license": "MIT (independent minimal factual encoding; citations do not relicense source assets)",
+  "expected_catalog_edition": "2026-11-29.1",
+  "sources": [
+    {
+      "id": "martella-si",
+      "author": "Martella, Matjusaitis, Auxillos, Pollard and Cai",
+      "url": "https://doi.org/10.1021/acssynbio.7b00016.s001",
+      "revision": "Publisher version 1, 2017-04-18, file 8245094",
+      "reviewed_on": "2026-11-29",
+      "locator": "Figures 1-28, 32-34, 37-39; Texts 4-5. Figure 28 L is CGTC, Q is GCTC.",
+      "source_license": "CC BY-NC 4.0 source assets; no figures, prose or files redistributed",
+      "upstream_sha256": "9ba4efe3b7c59b5d2ad2ac34844f481516d00a5f46b0b89998eea48644227271",
+      "snapshot_note": "Independent short factual encoding. Actual upper-strand diagrams inspected. Earlier research L/Q conflict was our transcription error, not an upstream conflict."
+    },
+    {
+      "id": "martella-xls",
+      "author": "Martella et al.",
+      "url": "https://doi.org/10.1021/acssynbio.7b00016.s002",
+      "revision": "Publisher version 1, 2017-04-18, file 8245091",
+      "reviewed_on": "2026-11-29",
+      "locator": "Original connector/part sheet; four internal BsaI connectors, BsmBI cut-relative lengths and labels.",
+      "source_license": "CC BY-NC 4.0 source assets; no spreadsheet or complete sequences redistributed",
+      "upstream_sha256": "94c8da3505291a30fbb313856eb0c5f9d85abf8789c79023de6bb6444e6d1688",
+      "snapshot_note": "The row printed B-F / 2-5 emits ATGG/TCCG. B-F is withheld; separately deposited B-E is supported. Spacer n is not a prescribed nucleotide."
+    },
+    {
+      "id": "cai-deposits",
+      "author": "Yizhi Cai depositing laboratory",
+      "url": "https://www.addgene.org/kits/cai-emma-toolkit/",
+      "revision": "Kit 1000000119 primary depositor records, inspected 2026-11-29",
+      "reviewed_on": "2026-11-29",
+      "locator": "100644 B-E; 100637 expression receiver; 100668-100671 BsaI connectors GGAC/ATCC/ATCC/TCCG; 100612 position-4 receiver.",
+      "source_license": "Depositor records/material terms do not relicense source assets or stocks as MIT",
+      "upstream_sha256": null,
+      "snapshot_note": "Named stock sequence identity is not claimed. Sequence downloads require login and were not accessed. Only short depositor-documented interface/use facts encoded."
+    }
+  ],
+  "enzymes": [
+    {
+      "id": "bsai",
+      "geometry": {
+        "recognition": "GGTCTC",
+        "top_cut": 7,
+        "bottom_cut": 11
+      }
+    },
+    {
+      "id": "bsmbi",
+      "geometry": {
+        "recognition": "CGTCTC",
+        "top_cut": 7,
+        "bottom_cut": 11
+      }
+    }
+  ],
+  "motifs": [
+    {
+      "id": "bsai",
+      "recognition": "GGTCTC",
+      "enzyme_id": "bsai",
+      "source_ids": [
+        "martella-si",
+        "martella-xls"
+      ]
+    },
+    {
+      "id": "bsmbi",
+      "recognition": "CGTCTC",
+      "enzyme_id": "bsmbi",
+      "source_ids": [
+        "martella-si",
+        "martella-xls"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "part-18-receiver",
+      "name": "EMMA part-18-receiver",
+      "scope": "Actual declared source coordinates and full circular structural format; no stock, function or chemistry authority.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 32,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CGGT",
+              "right_overhang": "GTGC",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GTGC",
+              "right_overhang": "CGGT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "receiver-backbone-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsmbi-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "CGGT"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "GTGC"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsai-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 12
+                      },
+                      "orientation": "Reverse"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -18
+                      },
+                      "orientation": "Forward"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "receiver-backbone-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "receiver-backbone-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "martella-si",
+        "martella-xls",
+        "cai-deposits"
+      ]
+    },
+    {
+      "id": "part-18-source",
+      "name": "EMMA part-18-source",
+      "scope": "Actual declared source coordinates and full circular structural format; no stock, function or chemistry authority.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 32,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CGGT",
+              "right_overhang": "GTGC",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GTGC",
+              "right_overhang": "CGGT",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsmbi-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "CGGT"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "GTGC"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "martella-si",
+        "martella-xls",
+        "cai-deposits"
+      ]
+    },
+    {
+      "id": "part-19-receiver",
+      "name": "EMMA part-19-receiver",
+      "scope": "Actual declared source coordinates and full circular structural format; no stock, function or chemistry authority.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 32,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GTGC",
+              "right_overhang": "AGCG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "AGCG",
+              "right_overhang": "GTGC",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "receiver-backbone-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsmbi-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "GTGC"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "AGCG"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsai-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 12
+                      },
+                      "orientation": "Reverse"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -18
+                      },
+                      "orientation": "Forward"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "receiver-backbone-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "receiver-backbone-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "martella-si",
+        "martella-xls",
+        "cai-deposits"
+      ]
+    },
+    {
+      "id": "part-19-source",
+      "name": "EMMA part-19-source",
+      "scope": "Actual declared source coordinates and full circular structural format; no stock, function or chemistry authority.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 32,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GTGC",
+              "right_overhang": "AGCG",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "AGCG",
+              "right_overhang": "GTGC",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsmbi-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "GTGC"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "AGCG"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "martella-si",
+        "martella-xls",
+        "cai-deposits"
+      ]
+    },
+    {
+      "id": "part-20-receiver",
+      "name": "EMMA part-20-receiver",
+      "scope": "Actual declared source coordinates and full circular structural format; no stock, function or chemistry authority.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 32,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "AGCG",
+              "right_overhang": "TGGA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "TGGA",
+              "right_overhang": "AGCG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "receiver-backbone-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsmbi-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "AGCG"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "TGGA"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsai-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 12
+                      },
+                      "orientation": "Reverse"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -18
+                      },
+                      "orientation": "Forward"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "receiver-backbone-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "receiver-backbone-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "martella-si",
+        "martella-xls",
+        "cai-deposits"
+      ]
+    },
+    {
+      "id": "part-20-source",
+      "name": "EMMA part-20-source",
+      "scope": "Actual declared source coordinates and full circular structural format; no stock, function or chemistry authority.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 32,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "AGCG",
+              "right_overhang": "TGGA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "TGGA",
+              "right_overhang": "AGCG",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsmbi-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "AGCG"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "TGGA"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "martella-si",
+        "martella-xls",
+        "cai-deposits"
+      ]
+    },
+    {
+      "id": "part-21-receiver",
+      "name": "EMMA part-21-receiver",
+      "scope": "Actual declared source coordinates and full circular structural format; no stock, function or chemistry authority.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 32,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "TGGA",
+              "right_overhang": "GTTG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GTTG",
+              "right_overhang": "TGGA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "receiver-backbone-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsmbi-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "TGGA"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "GTTG"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsai-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 12
+                      },
+                      "orientation": "Reverse"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -18
+                      },
+                      "orientation": "Forward"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "receiver-backbone-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "receiver-backbone-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "martella-si",
+        "martella-xls",
+        "cai-deposits"
+      ]
+    },
+    {
+      "id": "part-21-source",
+      "name": "EMMA part-21-source",
+      "scope": "Actual declared source coordinates and full circular structural format; no stock, function or chemistry authority.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 32,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "TGGA",
+              "right_overhang": "GTTG",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GTTG",
+              "right_overhang": "TGGA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsmbi-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "TGGA"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "GTTG"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "martella-si",
+        "martella-xls",
+        "cai-deposits"
+      ]
+    },
+    {
+      "id": "part-22-receiver",
+      "name": "EMMA part-22-receiver",
+      "scope": "Actual declared source coordinates and full circular structural format; no stock, function or chemistry authority.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 32,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GTTG",
+              "right_overhang": "CGAA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CGAA",
+              "right_overhang": "GTTG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "receiver-backbone-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsmbi-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "GTTG"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "CGAA"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsai-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 12
+                      },
+                      "orientation": "Reverse"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -18
+                      },
+                      "orientation": "Forward"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "receiver-backbone-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "receiver-backbone-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "martella-si",
+        "martella-xls",
+        "cai-deposits"
+      ]
+    },
+    {
+      "id": "part-22-source",
+      "name": "EMMA part-22-source",
+      "scope": "Actual declared source coordinates and full circular structural format; no stock, function or chemistry authority.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 32,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GTTG",
+              "right_overhang": "CGAA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CGAA",
+              "right_overhang": "GTTG",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsmbi-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "GTTG"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "CGAA"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "martella-si",
+        "martella-xls",
+        "cai-deposits"
+      ]
+    },
+    {
+      "id": "part-23-receiver",
+      "name": "EMMA part-23-receiver",
+      "scope": "Actual declared source coordinates and full circular structural format; no stock, function or chemistry authority.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 32,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CGAA",
+              "right_overhang": "CACG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CACG",
+              "right_overhang": "CGAA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "receiver-backbone-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsmbi-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "CGAA"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "CACG"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsai-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 12
+                      },
+                      "orientation": "Reverse"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -18
+                      },
+                      "orientation": "Forward"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "receiver-backbone-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "receiver-backbone-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "martella-si",
+        "martella-xls",
+        "cai-deposits"
+      ]
+    },
+    {
+      "id": "part-23-source",
+      "name": "EMMA part-23-source",
+      "scope": "Actual declared source coordinates and full circular structural format; no stock, function or chemistry authority.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 32,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CGAA",
+              "right_overhang": "CACG",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CACG",
+              "right_overhang": "CGAA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsmbi-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "CGAA"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "CACG"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "martella-si",
+        "martella-xls",
+        "cai-deposits"
+      ]
+    },
+    {
+      "id": "part-24-receiver",
+      "name": "EMMA part-24-receiver",
+      "scope": "Actual declared source coordinates and full circular structural format; no stock, function or chemistry authority.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 32,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CACG",
+              "right_overhang": "ACTG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "ACTG",
+              "right_overhang": "CACG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "receiver-backbone-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsmbi-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "CACG"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "ACTG"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsai-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 12
+                      },
+                      "orientation": "Reverse"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -18
+                      },
+                      "orientation": "Forward"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "receiver-backbone-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "receiver-backbone-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "martella-si",
+        "martella-xls",
+        "cai-deposits"
+      ]
+    },
+    {
+      "id": "part-24-source",
+      "name": "EMMA part-24-source",
+      "scope": "Actual declared source coordinates and full circular structural format; no stock, function or chemistry authority.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 32,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CACG",
+              "right_overhang": "ACTG",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "ACTG",
+              "right_overhang": "CACG",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "martella-si",
+              "martella-xls",
+              "cai-deposits"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsmbi-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "CACG"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "ACTG"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "bsai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "martella-si",
+            "martella-xls",
+            "cai-deposits"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "martella-si",
+        "martella-xls",
+        "cai-deposits"
+      ]
+    }
+  ]
+}

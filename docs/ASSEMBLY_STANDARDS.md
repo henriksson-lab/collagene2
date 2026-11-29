@@ -5,8 +5,9 @@ molecular reconstruction, the independent target comparison and biological
 function. A scoped format pass is not full-toolkit compliance or experimental
 verification.
 
-Native/WASM compilation, 154 focused cases and the default memory-only MCP
-stdio check pass. [Execution evidence](audits/contextual-standards-current-integration.json)
+Native/WASM compilation, 266 distinct effective focused cases and the default
+237-tool memory-only MCP stdio check pass.
+[Execution evidence](audits/emma-context-current-integration.json)
 records the exact scope. Graphical acceptance has not been performed.
 
 ## Inspect an existing source
@@ -63,9 +64,11 @@ realized coordinates alongside the unchanged molecular plan.
 ## Prior phases and saved products
 
 A phase may require an earlier producer context. The wizard's prior controls
-explicitly name a requirement, consumer item and another review. The native/MCP
-contract also supports a retained producer selected by an actual plan source;
-there is currently no separate retained-producer picker in this wizard control.
+explicitly name a requirement, consumer item and producer. Choose another declared
+review or **Selected saved source**. For the latter, first select an actual saved
+source in its part controls, then choose **Saved source before preparation**.
+Its exact event and native source prefix are captured; an original reference or
+an unselected history record cannot qualify as a retained producer.
 
 A declaration alone cannot satisfy that requirement. The same fresh native
 execution must supply the exact producer occurrence and supported source/body
@@ -107,18 +110,41 @@ pins remain distinct. [Source and rights notice](../crates/assembly-standards/da
 
 ## MCP and bounds
 
-Use `list_assembly_standards` to discover current profile identities, phases and
-scope. `check_assembly_standard` accepts explicit immutable-document axes plus
+Use `list_assembly_standards` with an explicit `Page { start, count }` query to
+discover profile identities, phases and scope. Fetch one complete definition with
+`Profile { profile_id, profile_identity }`; the exact identity pin is required. `check_assembly_standard` accepts explicit immutable-document axes plus
 item/context descriptors; it makes no edits. `propose_plan` requires nullable
 `standard`, and `verify_plan.standard_review.reviews` preserves each native phase
 outcome, local findings, prior evidence, limits and pins. Full JSON artifacts
 retain complete evidence. [Exact MCP fields](MCP.md).
 
-Hard limits include 16 declared phase reviews, 128 views and 128 items across reviews, 16
-contexts, two million admitted axis bases, 64 million shared format/projection
-work units and 4,096 local findings. Declarations are bounded to 128 KiB; local
+Hard aggregate declaration limits are 64 reviews, 128 views, 256 items, 128
+contexts and 64 priors. Each phase admits at most 128 items, 16 contexts and 32
+prior bindings. The exact native profile table holds at most 32 definitions, each
+stored once. Local assessments retain two million admitted axis bases, 64 million
+shared format/projection work units and 4,096 local findings as hard bounds. Declarations are bounded to 128 KiB; local
 assessment JSON to 1 MiB, source-bound reports to 2 MiB and native declared review
 envelopes to 2 MiB + 256 KiB. Private native proof retention shares a 128-witness /
 1 MiB descriptor budget across nested replay. Caps remain explicit; phases do
 not multiply whole-job allowances. These are resource limits, not calibrated
 accuracy or experimental-success estimates.
+
+## Scoped EMMA choices
+
+Eleven definitions cover original entry-position alternatives, source and receiver
+structure, ordinary products, hierarchy-ready cassettes and the documented
+two-cassette assembly. Choose the appropriate lifecycle phase explicitly.
+Selected release contexts must match actual cut-defined endpoints; a convenient
+substring cannot acquire a whole-cassette prerequisite claim. Present consumer
+modules require native prior proofs; absent optional alternatives do not.
+[Exact scientific scope and provenance](audits/emma-context-admission-current.md).
+
+## Larger source collections
+
+The ordinary wizard supports 32 source rows and 64 generic input operands,
+including paired oligos. Select a row in the ordered source table to open its
+existing editor. **Arrange and add sources** offers movement and reviewed bulk
+assignment. Bulk assignment fills untouched default rows, then appends; existing
+sources, preparation settings and inactive primer intent are preserved. Review
+exact source events and destination rows before applying. Moving or assigning
+sources resets junction declarations, which must then be reviewed again.

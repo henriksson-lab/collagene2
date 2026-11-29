@@ -17,6 +17,8 @@ pub(crate) fn Contexts(
     let consumer = RwSignal::new(String::new());
     let producer = RwSignal::new(String::new());
     let status = RwSignal::new(String::new());
+    let retained = RwSignal::new(false);
+    let saved_choice = RwSignal::new(String::new());
     view! {
         <details class = "assembly-source-details">
             <summary>"Contexts and prior phases"</summary>
@@ -27,11 +29,11 @@ pub(crate) fn Contexts(
                         <details><summary> {format!("Context {}", index + 1)}</summary>
                     <label>"Context class"
                         <select disabled = move || locked.get()
-                            prop:value=move || draft.with(|d| d.methods.standard.as_ref()
+                            prop:value = move || draft.with(|d| d.methods.standard.as_ref()
                                 .and_then(|s| s.reviews.get(review_index.get()))
                                 .and_then(|r| r.contexts.get(index))
                                     .map(|c| c.class_id.clone()).unwrap_or_default())
-                            on:change=move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
+                            on:change = move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
                                 .and_then(|s| s.reviews.get_mut(review_index.get_untracked()))
                                 .and_then(|r| r.contexts.get_mut(index)) {
                                     c.class_id = event_target_value(&e);
@@ -51,11 +53,11 @@ pub(crate) fn Contexts(
                     </label>
                     <label>"Actual coordinate view"
                         <select disabled = move || locked.get()
-                            prop:value=move || draft.with(|d| d.methods.standard.as_ref()
+                            prop:value = move || draft.with(|d| d.methods.standard.as_ref()
                                 .and_then(|s| s.reviews.get(review_index.get()))
                                 .and_then(|r| r.contexts.get(index))
                                     .map(|c| c.view_id.clone()).unwrap_or_default())
-                            on:change=move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
+                            on:change = move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
                                 .and_then(|s| s.reviews.get_mut(review_index.get_untracked()))
                                 .and_then(|r| r.contexts.get_mut(index)) {
                                     c.view_id = event_target_value(&e);
@@ -65,24 +67,25 @@ pub(crate) fn Contexts(
                                 })>
                             <option value = "">"Choose view…"</option>
                             {
-                                move || draft.with(|d| d.methods.standard.as_ref()
-                                    .and_then(|s| s.reviews.get(review_index.get()))
-                                    .map(|r| {
-                                    let mut ids = r.rows.iter().filter(|r| r.included)
-                                        .map(|r| r.view_id())
+                                move || draft.with(|draft| draft.methods.standard.as_ref().and_then(|standard| {
+                                    let review = standard.reviews.get(review_index.get())?;
+                                    let mut ids = review.rows.iter().filter(|row| row.included)
+                                        .filter_map(|row| standard.source(&row.source_id).ok().map(|source| row.view_id(source)))
                                         .collect::<Vec<_>>();
                                     ids.sort();
                                     ids.dedup();
-                                    ids.into_iter().map(|id| view! {<option value = id.clone()> {id.clone()}</option>}).collect_view()
+                                    Some(ids.into_iter().map(|id| view! {
+                                        <option value = id.clone()> {id.clone()}</option>
+                                    }).collect_view())
                                 }))
                             }
                         </select>
                     </label>
                     <label><input type = "checkbox" disabled = move || locked.get()
-                        prop:checked=move || draft.with(|d| d.methods.standard.as_ref()
+                        prop:checked = move || draft.with(|d| d.methods.standard.as_ref()
                             .and_then(|s| s.reviews.get(review_index.get()))
                             .and_then(|r| r.contexts.get(index)).is_some_and(|c| c.whole_axis))
-                        on:change=move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
+                        on:change = move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
                             .and_then(|s| s.reviews.get_mut(review_index.get_untracked()))
                             .and_then(|r| r.contexts.get_mut(index)) {
                                 c.whole_axis = event_target_checked(&e);
@@ -96,30 +99,30 @@ pub(crate) fn Contexts(
                             disabled = move || locked.get() || draft.with(|d| d.methods.standard.as_ref()
                                 .and_then(|s| s.reviews.get(review_index.get()))
                                 .and_then(|r| r.contexts.get(index)).is_some_and(|c| c.whole_axis))
-                            prop:value=move || draft.with(|d| d.methods.standard.as_ref()
+                            prop:value = move || draft.with(|d| d.methods.standard.as_ref()
                                 .and_then(|s| s.reviews.get(review_index.get()))
                                 .and_then(|r| r.contexts.get(index))
                                     .map(|c| if start {c.start.clone()} else {c.length.clone()}).unwrap_or_default())
-                            on:input=move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
+                            on:input = move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
                                 .and_then(|s| s.reviews.get_mut(review_index.get_untracked()))
                                 .and_then(|r| r.contexts.get_mut(index)) {if start {c.start = event_target_value(&e)} else {c.length = event_target_value(&e)}})/>
                         </label>
                     }).collect_view()}
                     <label><input type = "checkbox" disabled = move || locked.get()
-                        prop:checked=move || draft.with(|d| d.methods.standard.as_ref()
+                        prop:checked = move || draft.with(|d| d.methods.standard.as_ref()
                             .and_then(|s| s.reviews.get(review_index.get()))
                             .and_then(|r| r.contexts.get(index)).is_some_and(|c| c.reverse))
-                        on:change=move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
+                        on:change = move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
                             .and_then(|s| s.reviews.get_mut(review_index.get_untracked()))
                             .and_then(|r| r.contexts.get_mut(index)) {
                                 c.reverse = event_target_checked(&e);
                             })/>"Reverse context orientation"</label>
                     <p class = "helper">"Member IDs, comma-separated in the declared order"</p>
                     <input maxlength = "16512" disabled = move || locked.get()
-                        prop:value=move || draft.with(|d| d.methods.standard.as_ref()
+                        prop:value = move || draft.with(|d| d.methods.standard.as_ref()
                             .and_then(|s| s.reviews.get(review_index.get()))
                             .and_then(|r| r.contexts.get(index)).map(|c| c.members.join(", ")).unwrap_or_default())
-                        on:input=move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
+                        on:input = move |e| draft.update(|d| if let Some(c) = d.methods.standard.as_mut()
                             .and_then(|s| s.reviews.get_mut(review_index.get_untracked()))
                             .and_then(|r| r.contexts.get_mut(index)) {
                                 c.members = event_target_value(&e).split(',')
@@ -128,17 +131,17 @@ pub(crate) fn Contexts(
                                     .map(str::to_owned)
                                     .collect();
                             })/>
-                    <button class = "text-tool" disabled = move || locked.get() on:click=move |_| draft.update(|d| {
+                    <button class = "text-tool" disabled = move || locked.get() on:click = move |_| draft.update(|d| {
                             if let Some(r) = d.methods.standard.as_mut()
                                 .and_then(|s| s.reviews.get_mut(review_index.get_untracked())) {
-                                if index<r.contexts.len() {
-                                    r.contexts.remove(index);
+                                    if index<r.contexts.len() {
+                                        r.contexts.remove(index);
+                                    }
                                 }
-                            }
                         })>"Remove context"</button>
                 </details>
                     }/>
-            <button class = "text-tool" disabled = move || locked.get() on:click=move |_| draft.update(|d| {
+            <button class = "text-tool" disabled = move || locked.get() on:click = move |_| draft.update(|d| {
                 if let Some(r) = d.methods.standard.as_mut().and_then(|s| s.reviews.get_mut(review_index.get_untracked())) {
                     if r.contexts.len() < 16 {
                         r.contexts.push(ContextRow {
@@ -155,7 +158,7 @@ pub(crate) fn Contexts(
             })>"Add context"</button>
             <details><summary>"Required prior phase"</summary>
                 <label>"Requirement"
-                    <select prop:value=move || requirement.get() on:change=move |e| requirement.set(event_target_value(&e))>
+                    <select prop:value = move || requirement.get() on:change = move |e| requirement.set(event_target_value(&e))>
                         <option value = "">"Choose requirement…"</option>
                         {move || draft.with(|d| d.methods.standard.as_ref()
                             .and_then(|s| s.reviews.get(review_index.get()))
@@ -170,7 +173,7 @@ pub(crate) fn Contexts(
                     </select>
                 </label>
                 <label>"Consumer item"
-                    <select prop:value=move || consumer.get() on:change=move |e| consumer.set(event_target_value(&e))>
+                    <select prop:value = move || consumer.get() on:change = move |e| consumer.set(event_target_value(&e))>
                         <option value = "">"Choose item…"</option>
                         {move || draft.with(|d| d.methods.standard.as_ref()
                             .and_then(|s| s.reviews.get(review_index.get()))
@@ -178,42 +181,103 @@ pub(crate) fn Contexts(
                             .filter(|r| r.included).map(|r| view! {<option value = r.id.clone()> {r.id.clone()}</option>}).collect_view()))}
                     </select>
                 </label>
-                <label>"Producer phase review"
-                    <select prop:value=move || producer.get() on:change=move |e| producer.set(event_target_value(&e))>
-                        <option value = "">"Choose review…"</option>
-                        {move || draft.with(|d| d.methods.standard.as_ref()
-                            .map(|s| s.reviews.iter()
-                            .map(|r| view! {
-                            <option value = r.id.clone()> {format!("{} · {}", r.id, r.phase_id)}</option>
-                        }).collect_view()))}
+                <label>"Producer"
+                    <select prop:value = move || if retained.get() { "saved" } else { "review" }
+                        on:change = move |event| retained.set(event_target_value(&event) == "saved")>
+                        <option value = "review">"Current phase review"</option>
+                        <option value = "saved">"Selected saved source"</option>
                     </select>
                 </label>
-                <button class = "text-tool" disabled = move || locked.get() on:click=move |_| {
-                    if requirement.get_untracked().is_empty() || consumer.get_untracked().is_empty() || producer.get_untracked().is_empty() {
-                        status.set("Choose a requirement, consumer item and producer review.".into());
-                        return;
-                    }
-                    draft.update(|d| if let Some(r) = d.methods.standard.as_mut()
-                        .and_then(|s| s.reviews.get_mut(review_index.get_untracked())) {
-                        if r.prior_bindings.len() < 32 {
-                            r.prior_bindings.push(PriorBinding {
+                <Show when = move || !retained.get()>
+                    <label>"Producer phase review"
+                        <select prop:value = move || producer.get()
+                            on:change = move |event| producer.set(event_target_value(&event))>
+                            <option value = "">"Choose review…"</option>
+                            {move || draft.with(|draft| {
+                                draft.methods.standard.as_ref().map(|standard| {
+                                    standard.reviews.iter().map(|review| view! {
+                                        <option value = review.id.clone()>
+                                            {format!("{} · {}", review.id, review.phase_id)}
+                                        </option>
+                                    }).collect_view()
+                                })
+                            })}
+                        </select>
+                    </label>
+                </Show>
+                <Show when = move || retained.get()>
+                    <label>"Saved source before preparation"
+                        <select prop:value = move || saved_choice.get()
+                            on:change = move |event| saved_choice.set(event_target_value(&event))>
+                            <option value = "">"Choose selected saved source…"</option>
+                            {move || draft.with(|draft| {
+                                draft.methods.standard.as_ref()
+                                    .and_then(|standard| {
+                                        standard.retained_choices(draft, review_index.get()).ok()
+                                    })
+                                    .map(|choices| choices.into_iter().map(|choice| view! {
+                                        <option value = choice.key> {choice.label}</option>
+                                    }).collect_view())
+                            })}
+                        </select>
+                    </label>
+                    <p class = "helper">"First select a saved source in its part controls. Original references and unselected history records do not qualify."</p>
+                </Show>
+                <button class = "text-tool" disabled = move || locked.get() on:click = move |_| {
+                    let result = draft.with_untracked(|draft| {
+                        let standard = draft.methods.standard.as_ref()
+                            .ok_or("Choose a standard review.")?;
+                        if retained.get_untracked() {
+                            catalogue.with_value(|profiles| {
+                                let profiles = profiles.as_ref().map_err(Clone::clone)?;
+                                standard.retained_prior(
+                                    draft,
+                                    review_index.get_untracked(),
+                                    profiles,
+                                    &requirement.get_untracked(),
+                                    &consumer.get_untracked(),
+                                    &saved_choice.get_untracked(),
+                                ).map(|(binding, view)|(binding, Some(view)))
+                            })
+                        } else {
+                            if requirement.get_untracked().is_empty()
+                                || consumer.get_untracked().is_empty()
+                                || producer.get_untracked().is_empty()
+                            {
+                                return Err("Choose a requirement, consumer item and producer review.".to_string());
+                            }
+                            Ok((PriorBinding {
                                 requirement_id: requirement.get_untracked(),
                                 consumer_item_id: consumer.get_untracked(),
                                 producer: ProducerBinding::Review {
-                                    review_id: producer.get_untracked()
-                                }
-                            });
+                                    review_id: producer.get_untracked(),
+                                },
+                            }, None))
                         }
                     });
+                    match result {
+                        Err(error) => status.set(error),
+                        Ok((binding, view)) => draft.update(|draft| {
+                            if let Some(review) = draft.methods.standard.as_mut()
+                                .and_then(|standard| standard.reviews.get_mut(review_index.get_untracked()))
+                            {
+                                match review.set_prior(binding, view) {
+                                    Ok(()) => status.set("Prior phase declared; verification must establish its evidence.".into()),
+                                    Err(error) => status.set(error),
+                                }
+                            }
+                        }),
+                    }
                 }>"Declare prior phase"</button>
                 <p class = "helper">"A declaration is not proof. Only the same native execution can establish an exact producer occurrence and body projection; missing evidence remains unresolved."</p>
                 {move || draft.with(|d| d.methods.standard.as_ref()
                     .and_then(|s| s.reviews.get(review_index.get()))
                     .map(|r|
                     r.prior_bindings.iter().map(|p| view! {<p> {format!("{} → {} · {:?}", p.requirement_id, p.consumer_item_id, p.producer)}</p>}).collect_view()))}
-                <button class = "text-tool" disabled = move || locked.get() on:click=move |_| draft.update(|d|
+                <button class = "text-tool" disabled = move || locked.get() on:click = move |_| draft.update(|d|
                     if let Some(r) = d.methods.standard.as_mut().and_then(|s| s.reviews.get_mut(review_index.get_untracked())) {
                         r.prior_bindings.clear();
+                        r.retained_views.clear();
                     }
                 )>"Clear prior bindings"</button>
                 <p role = "status"> {move || status.get()}</p>

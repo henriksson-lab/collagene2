@@ -1,7 +1,7 @@
 //! Immutable-source construct QC, assembly-standard and oligo-collection tools.
 use crate::{
     server::{
-        CollageneServer, EmptyRequest,
+        CollageneServer,
         response::{bad, bounded_json_limit, output},
     },
     session::references::DocumentRef,
@@ -29,6 +29,24 @@ fn page(total: usize, start: usize, count: usize) -> Result<usize, ErrorData> {
         ));
     }
     Ok(start.saturating_add(count).min(total))
+}
+/// Explicit bounded catalogue summaries or one exact full definition.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StandardDiscoveryQuery {
+    pub query: StandardDiscovery,
+}
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub enum StandardDiscovery {
+    Page {
+        start: usize,
+        count: usize,
+    },
+    Profile {
+        profile_id: String,
+        profile_identity: String,
+    },
 }
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -140,18 +158,77 @@ impl CollageneServer {
     }
 
     #[tool(
-        description = "List the exact installed assembly-standard catalogue, profile/catalog identities, explicit phases, contextual rules, supported sequence-format scope and source evidence. Each returned profile defines its exact supported body/part/role scope; catalogue membership does not establish complete vector, host or registry compliance. No document changes or assembly simulation."
+        description = "Discover installed assembly-standard profiles using an explicit query. Page{start,count} returns 1..32 compact identity/scope/phase summaries and exact catalogue pins; Profile{profile_id,profile_identity} returns the full exact definition and source evidence. Use an advertised identity, not a floating name. No default query or implicit phase. Documentary sequence-format scope only; no assembly simulation, physical eligibility, whole-toolkit or host compliance."
     )]
     pub(crate) async fn list_assembly_standards(
         &self,
-        Parameters(_args): Parameters<EmptyRequest>,
+        Parameters(args): Parameters<StandardDiscoveryQuery>,
     ) -> Result<CallToolResult, ErrorData> {
+        match &args.query {
+            StandardDiscovery::Page { count, .. } if !(1..=32).contains(count) => {
+                return Err(bad("catalogue page count must be 1..32"));
+            }
+            StandardDiscovery::Profile {
+                profile_id,
+                profile_identity,
+            } if profile_id.is_empty()
+                || profile_id.len() > 128
+                || profile_identity.len() != 64
+                || !profile_identity
+                    .bytes()
+                    .all(|byte| byte.is_ascii_hexdigit()) =>
+            {
+                return Err(bad("full discovery requires an exact advertised identity"));
+            }
+            _ => {}
+        }
         self.compute(move || {
-            let profiles = collagene_core::cloning::assembly::standards::catalogue().map_err(bad)?;
-            if profiles.len() > 32 { return Err(bad("assembly-standard catalogue exceeds the discovery bound")); }
-            bounded_json_limit(&profiles, 512 * 1024)?;
-            output(json!({"profile_count":profiles.len(),"profiles":profiles,
-                "authority":"Installed documentary part-sequence profiles only; no experimental success or complete-standard compliance"}))
+            let profiles = standards::catalogue().map_err(bad)?;
+            if profiles.len() > 32 {
+                return Err(bad("assembly-standard catalogue exceeds its discovery bound"));
+            }
+            let authority = "Installed documentary sequence-format profiles only; no experimental success or complete-standard compliance";
+            let response = match args.query {
+                StandardDiscovery::Page { start, count } => {
+                    if start > profiles.len() {
+                        return Err(bad("catalogue offset exceeds installed profile count"));
+                    }
+                    let end = start.saturating_add(count).min(profiles.len());
+                    let page = profiles[start..end].iter().map(|profile| {
+                        json!({
+                            "profile_id": profile.profile_id,
+                            "profile_identity": profile.profile_identity,
+                            "name": profile.name,
+                            "scope": profile.scope,
+                            "definition_revision": profile.definition.revision,
+                            "catalog_pin": profile.catalog_pin,
+                            "phase_ids": profile.definition.phases.iter()
+                                .map(|phase| phase.id.as_str()).collect::<Vec<_>>(),
+                        })
+                    }).collect::<Vec<_>>();
+                    json!({
+                        "profile_count": profiles.len(),
+                        "start": start,
+                        "next_start": end,
+                        "done": end == profiles.len(),
+                        "profiles": page,
+                        "authority": authority,
+                    })
+                }
+                StandardDiscovery::Profile { profile_id, profile_identity } => {
+                    let profile = profiles.iter().find(|profile| {
+                        profile.profile_id == profile_id
+                            && profile.profile_identity == profile_identity
+                    }).ok_or_else(|| bad("profile identity is not currently advertised"))?;
+                    json!({
+                        "profile_count": profiles.len(),
+                        "profile": profile,
+                        "authority": authority,
+                    })
+                }
+            };
+            bounded_json_limit(&response, 512 * 1024)?;
+            output(response)
         }).await
     }
 
@@ -196,9 +273,9 @@ impl CollageneServer {
                 limits: args.limits,
             };
             let report = standards::assess(&request).map_err(bad)?;
-            let end = page(report.assessment.findings.len(), args.finding_start, args.max_findings)?;
+            let end = page(report.evaluation.assessment.findings.len(), args.finding_start, args.max_findings)?;
             let mut findings = Vec::with_capacity(end - args.finding_start);
-            for (offset, finding) in report.assessment.findings[args.finding_start..end].iter().enumerate() {
+            for (offset, finding) in report.evaluation.assessment.findings[args.finding_start..end].iter().enumerate() {
                 let source_spans = report.map_finding(args.finding_start + offset).map_err(bad)?;
                 findings.push(json!({"finding":finding,"source_spans":source_spans}));
             }
@@ -206,19 +283,19 @@ impl CollageneServer {
                 bounded_json_limit(&report, standards::MAX_REPORT_BYTES)?,
                 "application/json", "assembly-standard.json",
             )?;
-            output(json!({"engine_version":report.engine_version,"context_revision":report.context_revision,
-                "profile":report.profile,"phase_id":report.assessment.phase_id,
-                "sources":report.sources,"axes":args.axes,"input":report.assessment.input,
-                "report_revision":report.report_revision,"assessment_revision":report.assessment.request_revision,
-                "outcome":report.assessment.outcome,"complete":report.assessment.complete,
-                "violations_observed":report.assessment.violations_observed,
-                "indeterminate_observed":report.assessment.indeterminate_observed,
-                "advisories_observed":report.assessment.advisories_observed,
-                "budgets_hit":report.assessment.budgets_hit,
-                "finding_count":report.assessment.findings.len(),"finding_start":args.finding_start,
-                "next_start":end,"done":end==report.assessment.findings.len(),"findings":findings,
-                "successors":report.successors,"artifact_id":artifact_id,"persistence":"session only",
-                "authority":report.assessment.authority}))
+            output(json!({"engine_version":report.evaluation.engine_version,"context_revision":report.evaluation.context_revision,
+                "profile":report.profile,"phase_id":report.evaluation.assessment.phase_id,
+                "sources":report.evaluation.sources,"axes":args.axes,"input":report.evaluation.assessment.input,
+                "report_revision":report.evaluation.report_revision,"assessment_revision":report.evaluation.assessment.request_revision,
+                "outcome":report.evaluation.assessment.outcome,"complete":report.evaluation.assessment.complete,
+                "violations_observed":report.evaluation.assessment.violations_observed,
+                "indeterminate_observed":report.evaluation.assessment.indeterminate_observed,
+                "advisories_observed":report.evaluation.assessment.advisories_observed,
+                "budgets_hit":report.evaluation.assessment.budgets_hit,
+                "finding_count":report.evaluation.assessment.findings.len(),"finding_start":args.finding_start,
+                "next_start":end,"done":end==report.evaluation.assessment.findings.len(),"findings":findings,
+                "successors":report.evaluation.successors,"artifact_id":artifact_id,"persistence":"session only",
+                "authority":report.evaluation.assessment.authority}))
         }).await
     }
 

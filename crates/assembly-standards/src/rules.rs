@@ -114,6 +114,26 @@ data! {
 }
 data! {
     pub enum Predicate {
+        /// Required geometric orientation relative to a declared context, never transcription.
+        MemberOrientation {
+            context_id: String,
+            slot_id: String,
+            reverse: bool,
+        },
+        /// A local literal constraint; repeated occurrences elsewhere are allowed.
+        SequenceAt {
+            subject: Subject,
+            position: Position,
+            sequence: String,
+        },
+        /// Exact context extent on another admitted, oriented context of the same axis.
+        ContextBounds {
+            context_id: String,
+            relative_to_context_id: String,
+            start: Position,
+            end: Position,
+            direction: Direction,
+        },
         ExactSequence {
             subject: Subject,
             length: usize,
@@ -214,6 +234,41 @@ impl Rule {
         require(text(&self.id, 96), "rule identity")?;
         let context_exists = |id: &str| phase.contexts.iter().any(|class| class.id == id);
         match &self.predicate {
+            Predicate::MemberOrientation {
+                context_id,
+                slot_id,
+                ..
+            } => {
+                require(
+                    context_exists(context_id) && phase.grammar.slot(slot_id).is_some(),
+                    "member orientation context/slot",
+                )?;
+            }
+            Predicate::SequenceAt {
+                subject,
+                position,
+                sequence,
+            } => {
+                let context = subject.validate(phase)?;
+                position.validate(phase, context)?;
+                require(crate::concrete(sequence, 64), "anchored literal")?;
+            }
+            Predicate::ContextBounds {
+                context_id,
+                relative_to_context_id,
+                start,
+                end,
+                ..
+            } => {
+                require(
+                    context_id != relative_to_context_id
+                        && context_exists(context_id)
+                        && context_exists(relative_to_context_id),
+                    "related context identities",
+                )?;
+                start.validate(phase, true)?;
+                end.validate(phase, true)?;
+            }
             Predicate::ExactSequence {
                 subject,
                 length,
@@ -293,6 +348,36 @@ impl Rule {
 
 data! {
     pub enum RuleIssue {
+        MemberNotPlaced {
+            context_id: String,
+            item_id: String,
+        },
+        MemberOrientation {
+            context_id: String,
+            item_id: String,
+            actual_reverse: bool,
+            expected_reverse: bool,
+        },
+        SequenceAt {
+            start: usize,
+            end: usize,
+            expected: String,
+            #[serde(deserialize_with = "crate::required_option")]
+            #[cfg_attr(feature = "json-schema", schemars(required))]
+            certainty: Option<crate::assessment::Certainty>,
+            wraps: bool,
+        },
+        ContextAxisMismatch {
+            context_id: String,
+            relative_to_context_id: String,
+        },
+        ContextBounds {
+            context_id: String,
+            actual: crate::input::Span,
+            actual_reverse: bool,
+            expected: crate::input::Span,
+            expected_reverse: bool,
+        },
         SequenceLength {
             actual: usize,
             expected: usize,

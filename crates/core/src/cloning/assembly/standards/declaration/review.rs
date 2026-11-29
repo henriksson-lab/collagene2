@@ -60,7 +60,7 @@ value! {
 }
 data! {
     pub enum DeclaredReviewState {
-        Assessed(Report),
+        Assessed(AssessmentPayload),
         Unavailable {
             #[serde(
                 deserialize_with = "collagene_model::decode::bounded_vec::<_, ReviewUnavailable, 128>"
@@ -98,10 +98,12 @@ data! {
         pub engine_version: String,
         pub plan_revision: String,
         pub declaration_revision: String,
-        pub requested_limits: Limits,
+        pub requested_limits: DeclarationLimits,
         pub shared_remaining_before: usize,
         pub maximum_review_bytes: usize,
-        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PhaseReview, 16>")]
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, ProfileSummary, MAX_REVIEW_PROFILES>")]
+        pub profiles: Vec<ProfileSummary>,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PhaseReview, 64>")]
         pub reviews: Vec<PhaseReview>,
         pub scope: String,
         pub review_revision: String,
@@ -184,6 +186,20 @@ impl PhaseReview {
     }
 }
 impl DeclaredReview {
+    /// Exact retained facts for this assessment; no installed-profile fallback.
+    pub fn profile_for<'a>(
+        &'a self,
+        payload: &AssessmentPayload,
+    ) -> Result<&'a ProfileSummary, Error> {
+        self.profiles
+            .iter()
+            .find(|summary| {
+                summary.profile_id == payload.assessment.profile_id
+                    && summary.profile_identity == payload.assessment.profile_identity
+            })
+            .ok_or_else(|| bad("assessed profile missing from envelope table"))
+    }
+
     pub(super) fn identity(&self) -> Result<String, Error> {
         bounded_json::preflight(self, self.maximum_review_bytes)?;
         bounded_json::hash(&(
@@ -191,6 +207,7 @@ impl DeclaredReview {
             &self.plan_revision,
             &self.declaration_revision,
             &self.requested_limits,
+            &self.profiles,
             self.shared_remaining_before,
             self.maximum_review_bytes,
             &self.reviews,
@@ -211,16 +228,15 @@ impl DeclaredReview {
         })
     }
     pub fn validate_documentary(&self) -> Result<(), Error> {
-        if self.reviews.is_empty()
-            || self.reviews.len() > 16
+        if self.profiles.len() > MAX_REVIEW_PROFILES
+            || self.reviews.is_empty()
+            || self.reviews.len() > 64
             || !(MIN_REVIEW_BYTES..=MAX_DECLARED_REVIEW_BYTES).contains(&self.maximum_review_bytes)
         {
             return Err(bad("review envelope roster/bounds"));
         }
         bounded_json::preflight(self, self.maximum_review_bytes)?;
-        self.requested_limits
-            .validate()
-            .map_err(super::super::lib_error)?;
+        self.requested_limits.validate()?;
         if self.engine_version != DECLARED_ENGINE
             || !hash(&self.plan_revision)
             || !hash(&self.declaration_revision)
@@ -230,10 +246,24 @@ impl DeclaredReview {
         {
             return Err(bad("review envelope identity"));
         }
+        let mut profiles = BTreeMap::new();
+        let mut previous = None;
+        for summary in &self.profiles {
+            let key = (
+                summary.profile_id.as_str(),
+                summary.profile_identity.as_str(),
+            );
+            if previous.is_some_and(|prior| prior >= key) {
+                return Err(bad("profile table must have sorted unique exact keys"));
+            }
+            profiles.insert(key, summary.resolve()?);
+            previous = Some(key);
+        }
+        let mut used_profiles = BTreeSet::new();
         let mut ids = BTreeSet::new();
         let mut remaining = self.shared_remaining_before;
         let mut source_axes = BTreeMap::new();
-        let (mut items, mut bases) = (0usize, 0usize);
+        let (mut items, mut bases, mut contexts) = (0usize, 0usize, 0usize);
         let (mut coordinates, mut findings, mut priors) = (0usize, 0usize, 0usize);
         // Execution order may be topological rather than declared order. Every
         // row nevertheless records its unique monotonically consumed allowance.
@@ -268,10 +298,13 @@ impl DeclaredReview {
                 .ok_or_else(|| bad("phase allowance overflow"))?;
             if let Some(limits) = &row.effective_limits {
                 limits.validate().map_err(super::super::lib_error)?;
-                if limits.max_comparisons > row.shared_remaining_before
+                if limits.max_parts > self.requested_limits.max_items.min(128)
+                    || limits.max_bases > self.requested_limits.max_bases
+                    || limits.max_findings > self.requested_limits.max_findings
+                    || limits.max_comparisons > row.shared_remaining_before
                     || limits.max_comparisons > self.requested_limits.max_comparisons
                     || row.charge.charged() > limits.max_comparisons
-                    || limits.max_report_bytes > self.requested_limits.max_report_bytes
+                    || limits.max_report_bytes > self.requested_limits.max_phase_report_bytes
                 {
                     return Err(bad("phase effective limits"));
                 }
@@ -307,7 +340,16 @@ impl DeclaredReview {
             }
             match &row.state {
                 DeclaredReviewState::Assessed(report) => {
-                    report.validate_binding(&report.context_revision)?;
+                    let summary = self.profile_for(report)?;
+                    let key = (
+                        summary.profile_id.as_str(),
+                        summary.profile_identity.as_str(),
+                    );
+                    used_profiles.insert(key);
+                    report.validate_resolved(&report.context_revision, summary, &profiles[&key])?;
+                    contexts = contexts
+                        .checked_add(report.assessment.input.contexts.len())
+                        .ok_or(Error::TooLarge)?;
                     items = items
                         .checked_add(report.assessment.input.items.len())
                         .ok_or(Error::TooLarge)?;
@@ -377,9 +419,13 @@ impl DeclaredReview {
                 return Err(bad("phase outcome disagrees with retained evidence"));
             }
         }
+        if used_profiles.len() != self.profiles.len() {
+            return Err(bad("profile table contains unused facts"));
+        }
         if coordinates > 128
-            || priors > 32
-            || items > self.requested_limits.max_parts
+            || priors > 64
+            || contexts > 128
+            || items > self.requested_limits.max_items
             || bases > self.requested_limits.max_bases
             || findings > self.requested_limits.max_findings
         {
@@ -417,8 +463,8 @@ impl DeclaredReview {
                 }
             }
             if let DeclaredReviewState::Assessed(report) = &row.state {
-                if report.profile.profile_id != declared.profile.profile_id
-                    || report.profile.profile_identity != declared.profile.profile_identity
+                if report.assessment.profile_id != declared.profile.profile_id
+                    || report.assessment.profile_identity != declared.profile.profile_identity
                     || report.assessment.phase_id != declared.phase_id
                 {
                     return Err(bad("phase/profile changed"));
@@ -482,8 +528,8 @@ impl DeclaredReview {
                 {
                     return Err(bad("declared contexts changed"));
                 }
-                let phase = report
-                    .profile
+                let phase = self
+                    .profile_for(report)?
                     .definition
                     .phases
                     .iter()
@@ -630,14 +676,33 @@ impl DeclaredReview {
             .findings
             .get(finding_index)
             .ok_or_else(|| bad("finding index"))?;
-        let view = if let Some(index) = finding.part_index {
+        let actual_item_index = finding.part_index.or_else(|| {
+            if let collagene_assembly_standards::assessment::FindingKind::Rule {
+                issue:
+                    collagene_assembly_standards::rules::RuleIssue::MemberOrientation {
+                        item_id, ..
+                    },
+                ..
+            } = &finding.kind
+            {
+                report
+                    .assessment
+                    .input
+                    .items
+                    .iter()
+                    .position(|item| item.id == *item_id)
+            } else {
+                None
+            }
+        });
+        let view = if let Some(index) = actual_item_index {
             row.item_views.get(index)
         } else if let collagene_assembly_standards::assessment::FindingKind::Rule {
             rule_id, ..
         } = &finding.kind
         {
-            let phase = report
-                .profile
+            let phase = self
+                .profile_for(report)?
                 .definition
                 .phases
                 .iter()
@@ -651,6 +716,20 @@ impl DeclaredReview {
                     collagene_assembly_standards::rules::Predicate::Sites {
                         subject:
                             collagene_assembly_standards::rules::Subject::Context { context_id },
+                        ..
+                    }
+                    | collagene_assembly_standards::rules::Predicate::ExactSequence {
+                        subject:
+                            collagene_assembly_standards::rules::Subject::Context { context_id },
+                        ..
+                    }
+                    | collagene_assembly_standards::rules::Predicate::SequenceAt {
+                        subject:
+                            collagene_assembly_standards::rules::Subject::Context { context_id },
+                        ..
+                    }
+                    | collagene_assembly_standards::rules::Predicate::ContextBounds {
+                        context_id,
                         ..
                     } => Some(context_id),
                     _ => None,
@@ -669,7 +748,7 @@ impl DeclaredReview {
             None
         };
         report
-            .map_finding(finding_index)?
+            .map_finding(self.profile_for(report)?, finding_index)?
             .into_iter()
             .map(|span| {
                 let coordinate = row
@@ -684,7 +763,7 @@ impl DeclaredReview {
                 check_source(report, coordinate)?;
                 Ok(MappedInterval {
                     review_index,
-                    item_index: finding.part_index,
+                    item_index: actual_item_index,
                     view_id: coordinate.view_id().into(),
                     axis: coordinate.axis(),
                     start: span.start,
@@ -741,7 +820,7 @@ impl DeclaredReview {
     }
 }
 
-fn check_source(report: &Report, coordinate: &CoordinateBinding) -> Result<(), Error> {
+fn check_source(report: &AssessmentPayload, coordinate: &CoordinateBinding) -> Result<(), Error> {
     let source = report
         .sources
         .iter()

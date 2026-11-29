@@ -243,7 +243,7 @@ fn compile_bound(
         result
             .rows
             .iter()
-            .map(|row| (row.preparation.role.as_str(), &row.prepared_source)),
+            .map(|row| row.preparation.standard_binding(&row.prepared_source)),
     )?;
     crate::encoding::bounded_json::hash(&result)?;
     Ok(result)
@@ -421,7 +421,7 @@ impl Preview {
                 self.compiled
                     .rows
                     .iter()
-                    .map(|row| (row.preparation.role.as_str(), &row.prepared_source)),
+                    .map(|row| row.preparation.standard_binding(&row.prepared_source)),
             )?;
         }
         let recipe = &self.recipe;

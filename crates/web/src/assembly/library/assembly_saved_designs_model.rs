@@ -13,6 +13,7 @@ use crate::sources::identity::SourceInfo;
 #[cfg(test)]
 use collagene_core::documents::reference_edit::Operation as ReferenceEdit;
 use collagene_core::documents::workspace::{Workspace, WorkspaceAttachment};
+use collagene_core::planning::combinatorial::MAX_BINS;
 use collagene_model::Molecule;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -138,7 +139,7 @@ fn snapshots(
         .get_mut("slots")
         .and_then(Value::as_array_mut)
         .ok_or_else(|| fail("missing source slots."))?;
-    if slots.len() > 12 {
+    if slots.len() > MAX_BINS {
         return Err(fail("too many source slots."));
     }
     for value in slots {
@@ -149,7 +150,7 @@ fn snapshots(
             .get_mut("bins")
             .and_then(Value::as_array_mut)
             .ok_or_else(|| fail("missing library bins."))?;
-        if bins.len() > 12 {
+        if bins.len() > MAX_BINS {
             return Err(fail("too many source-library bins."));
         }
         let mut count = 0usize;
@@ -268,7 +269,7 @@ fn source_values(value: &Value) -> Result<Vec<&Value>, String> {
         .get("slots")
         .and_then(Value::as_array)
         .ok_or_else(|| fail("missing source slots."))?;
-    if slots.len() > 12 {
+    if slots.len() > MAX_BINS {
         return Err(fail("too many source slots."));
     }
     let mut output = Vec::new();
@@ -280,7 +281,7 @@ fn source_values(value: &Value) -> Result<Vec<&Value>, String> {
             .get("bins")
             .and_then(Value::as_array)
             .ok_or_else(|| fail("missing library bins."))?;
-        if bins.len() > 12 {
+        if bins.len() > MAX_BINS {
             return Err(fail("too many source-library bins."));
         }
         let mut count = 0usize;
@@ -323,11 +324,15 @@ fn standard_events(
         }
         let standard: crate::assembly::draft::assembly_standard_model::StandardDraft =
             serde_json::from_value(value.clone()).map_err(|e| e.to_string())?;
-        output.extend(standard.reviews.into_iter().flat_map(|review| {
-            review.rows.into_iter().flat_map(|row| {
-                std::iter::once(row.event)
-                    .chain(row.extra_sources.into_iter().map(|source| source.event))
-            })
+        standard.validate_storage()?;
+        output.extend(standard.sources.into_iter().flat_map(|entry| {
+            std::iter::once(entry.binding.event).chain(
+                entry
+                    .binding
+                    .extra_sources
+                    .into_iter()
+                    .map(|source| source.event),
+            )
         }));
         Ok(())
     }

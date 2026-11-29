@@ -111,7 +111,7 @@ fn fixture() -> (DesignPlan, Molecule, Definition) {
     };
     let view = |id: &str, step| ViewDeclaration {
         id: id.into(),
-        role: id.into(),
+        role: ViewRole::Part(id.into()),
         roots: vec![root.clone()],
         axis: PartAxis::PreparedTop,
         prepared_source: Some(Source::Step(step)),
@@ -187,7 +187,7 @@ fn fixture() -> (DesignPlan, Molecule, Definition) {
             // Report order is author order; execution is a genuine dependency order.
             standard: Some(Declaration {
                 reviews: vec![consumer, producer],
-                limits: Limits::default(),
+                limits: DeclarationLimits::default(),
             }),
         },
         target,
@@ -273,7 +273,7 @@ fn alias_views_intern_exact_native_axis_but_equal_dna_under_another_source_does_
     let declared = &mut plan.standard.as_mut().unwrap().reviews[0];
     let mut alias = declared.views[0].clone();
     alias.id = "same-actual-axis".into();
-    alias.role = "another-declared-view".into();
+    alias.role = ViewRole::Part("another-declared-view".into());
     declared.views.push(alias);
     plan.standard.as_mut().unwrap().limits.max_bases = 8;
     let engine::Evaluation {
@@ -572,7 +572,7 @@ fn shared_trace_witness_descriptor_limit_is_distinct_from_count_and_keeps_local_
         assumptions: Default::default(),
     }];
     plan.standard.as_mut().unwrap().reviews.remove(0);
-    plan.standard.as_mut().unwrap().limits.max_parts = 128;
+    plan.standard.as_mut().unwrap().limits.max_items = 128;
     let source = Molecule::dna(
         "Literal long member roster",
         &"A".repeat(128),
@@ -729,3 +729,5 @@ fn actual_blunt_circle_cut_allows_one_context_rotation_without_dna_rotation_sear
 }
 
 mod retained;
+
+mod normalization;

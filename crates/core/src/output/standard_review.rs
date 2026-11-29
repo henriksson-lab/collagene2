@@ -58,15 +58,16 @@ pub(crate) fn lines(
                 }
             }
             DeclaredReviewState::Assessed(report) => {
+                let profile = review.profile_for(report)?;
                 lines.push(format!(
                     "Profile {} ({}) identity {}; phase {}; data revision {}; catalogue {} / {}.",
-                    report.profile.name,
-                    report.profile.profile_id,
-                    report.profile.profile_identity,
+                    profile.name,
+                    profile.profile_id,
+                    profile.profile_identity,
                     report.assessment.phase_id,
-                    report.profile.definition.revision,
-                    report.profile.catalog_pin.edition,
-                    report.profile.catalog_pin.content_hash
+                    profile.definition.revision,
+                    profile.catalog_pin.edition,
+                    profile.catalog_pin.content_hash
                 ));
                 lines.push(format!("Local sequence-format outcome {:?}; complete {}; observed violations {}, unknowns {}, advisories {}; budget hits {:?}. Native prerequisites are reported separately; this is not chemical or experimental acceptance.",
                     report.assessment.outcome, report.assessment.complete,
@@ -122,8 +123,8 @@ pub(crate) fn lines(
                     report.successors.may_finish,
                     report.successors.scope
                 ));
-                lines.extend(report.profile.definition.limitations.iter().cloned());
-                for source in &report.profile.definition.sources {
+                lines.extend(profile.definition.limitations.iter().cloned());
+                for source in &profile.definition.sources {
                     lines.push(format!("Source {}: {}; revision {}; locator {}; reviewed {}; rights {}; capture SHA256 {:?}; {}.",
                         source.id, source.url, source.revision, source.locator, source.reviewed_on,
                         source.source_license, source.upstream_sha256, source.snapshot_note));

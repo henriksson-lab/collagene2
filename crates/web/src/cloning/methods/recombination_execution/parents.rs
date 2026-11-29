@@ -100,6 +100,8 @@ pub(crate) fn PhysicalParents(
                     let source=StoredValue::new(source);
                     let info=Memo::new(move |_|Some(source.get_value()));
                     let selected=Memo::new(move |_|choices.with(|choices|choices.iter().find(|choice|choice.event==source.get_value().binding).and_then(|choice|choice.origin.clone())));
+                    let original_selected=Memo::new(move |_|choices.with(|choices|choices.iter().any(|choice|choice.event==source.get_value().binding && choice.epoch==epoch.get() && choice.origin.is_none())));
+                    let error=RwSignal::new(String::new());
                     let on_select=Callback::new(move |origin:Option<PinnedOrigin>| {
                         let event=source.get_value().binding;
                         if origin.as_ref().is_some_and(|origin|origin.event()!=&event){return Err("Selected material belongs to another source event.".into());}
@@ -108,6 +110,14 @@ pub(crate) fn PhysicalParents(
                     });
                     view! {
                         <section><strong>{source.with_value(|source|source.name.clone())}</strong>
+                            <button class="button secondary" disabled=move || original_selected.get()
+                                on:click=move |_| {
+                                    error.set(on_select.run(None).err().unwrap_or_default());
+                                }>"Use original-reference hypothesis"</button>
+                            <Show when=move || original_selected.get()>
+                                <p class="helper">"Original reference explicitly selected; chemical calls remain unknown."</p>
+                            </Show>
+                            <Show when=move || !error.get().is_empty()><p role="alert">{move || error.get()}</p></Show>
                             <SourceOriginPicker source=info selected epoch get_workspace on_select/>
                         </section>
                     }

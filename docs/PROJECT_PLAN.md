@@ -6024,3 +6024,10 @@ reexecuted. [Source and execution evidence](audits/physical-exchange-current-int
 A compact actual-ancestor route view and global hierarchical optimization remain
 separate unfinished work. Browser/platform acceptance remains deferred; the full
 product goal stays active.
+
+Static follow-up found that standalone physical parents required an explicit
+choice but offered no original-reference selection action. The shared parent
+control now provides that action through its existing exact-event/epoch owner,
+with visible selected status and unknown chemical calls retained. Final WASM
+compilation passes; native scientific code and the 107 focused cases are unchanged.
+[Correction evidence](audits/physical-parent-choice-current.json).

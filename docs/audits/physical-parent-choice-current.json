@@ -1,0 +1,45 @@
+{
+  "recorded_at": "2026-11-29T03:06:40.255141+00:00",
+  "base_commit": "1d2b0176b285fbf0dbeb0fac0590f5390126c011",
+  "problem": "PhysicalParents required an explicit Choice, but SourceOriginPicker only emitted None when removing an existing saved choice. A new original-reference parent had no reachable explicit selection action.",
+  "change": "Added an explicit original-reference hypothesis button using the same existing selection callback, current-epoch selected status and error display. It does not declare known chemical calls or restore source authority.",
+  "source": {
+    "path": "crates/web/src/cloning/methods/recombination_execution/parents.rs",
+    "before_sha256": "bce95c5162a7450d888f7c6533a80e14fbeca783028cdded29a7fba38e21f112",
+    "after_sha256": "161e30db5408036a6f476fc6f6dce025779f81f6708d643890f249c319fbc2c0"
+  },
+  "verification": {
+    "wasm": {
+      "exit_code": 0,
+      "seconds": 141.8123083114624,
+      "command": [
+        "cargo",
+        "check",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-web",
+        "--bins",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--message-format=json"
+      ],
+      "env": {
+        "TMPDIR": "/big/temp/collagene2-tmp",
+        "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_TEST_DEBUG": "0"
+      }
+    },
+    "static_review": "The None selection reaches the existing callback that records exact source event/current epoch; downstream Choice::prepare_sources remains unchanged. Switching to saved material uses the same owner.",
+    "layout": "1530 Rust files / 274 directories, no violations or size warnings."
+  },
+  "retained_evidence": "physical-exchange-current-integration.json: native scientific implementation, native test paths and 107 passing focused cases unchanged; default 236-tool MCP stdio binary unchanged.",
+  "not_performed": [
+    "Browser/application HTTP checks",
+    "Installed GUI acceptance",
+    "Unchanged native checks and scientific cases were not repeated"
+  ]
+}

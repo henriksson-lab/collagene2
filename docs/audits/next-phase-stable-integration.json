@@ -5927,5 +5927,19 @@
     "Unsupported restriction mechanisms and terminal-break carryover remain explicit refusals.",
     "No installed Windows/macOS/Linux package acceptance or authenticated live provider acceptance claimed.",
     "Context menu and unified cloning GUI are future redesign work."
-  ]
+  ],
+  "delivery": {
+    "checkpoint": "08c94bf",
+    "frontend_build": "pass",
+    "static_staging": "pass",
+    "files": 14,
+    "bytes": 221487286,
+    "worker": "8666ba288910e2ebf068c0e0ec4d571a07bc9162345be25eb179cf9429476cec",
+    "index_sha256": "c46d06bac279aef53e47b2c6bd77f2e1914a3f8c44df4b8ea352dcf2fb41cf63",
+    "preview": "http://beagle:8082",
+    "native_server_startup": "pass",
+    "listening_socket_metadata": "pass",
+    "storage": "new isolated restricted root; existing databases and credentials preserved",
+    "browser_or_http_checks": false
+  }
 }

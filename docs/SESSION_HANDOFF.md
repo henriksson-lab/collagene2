@@ -7,8 +7,8 @@ and external-format scope stays in PROJECT_PLAN for future work; closing this
 batch does not claim every future feature is delivered. All cloning workflows
 must later share one GUI; an inspectable workflow graph is a candidate.
 
-HEAD is d47a743d407849e3b08d7de12a35fbffaca89e2e; current next-phase edits are
-uncommitted. Preview8082 remains that checkpoint. No browser/application checks.
+Stable batch08c94bf is committed and pushed to main. Preview8082 now serves this checkpoint through the native server. No browser or
+application HTTP checks were performed.
 
 ## Current source
 
@@ -74,68 +74,27 @@ shared selection context menu and the unified cloning workspace are deferred.
 The final layout audit checks1821 Rust files in341 directories with zero
 violations or size warnings. No browser/application checks were run.
 
-The actual frontend delivery build remains with delivery_image_evidence,
-exec36111, /big/temp/collagene2-next-phase-public-20261129T211305Z-build.
-It uses the same shared cache and frontend profile; do not start a duplicate.
+## Delivery and goal completion
 
-## Delivery before closing
+The actual frontend build36111 and static staging completed successfully.
+8082 now serves08c94bf through native collagene-server, PID819102:
+http://beagle:8082 . Process metadata confirms the expected listening socket;
+no browser or HTTP check was performed. Staging validates references, integrity
+and WASM headers:14 files,221487286 bytes. The active worker is
+8666ba288910e2ebf068c0e0ec4d571a07bc9162345be25eb179cf9429476cec.
 
-User previously authorized updating8082 at a suitablepoint. It still serves old
-d47 Python PID4004493, root /big/temp/collagene2-d47a743-public-dist. Leave8791,
-8083/8084 and every old database/credential/asset directory untouched. Delivery
-worker is building/staging new frontend; do not restart its live handle.
-collagene-server is included in currentnative build and has scoped sourceauth
-fixtures. New realbackend preview should use a separate0700private previewroot
-with database/mcp-safe +0600memberregistry/key, exact authorizedorigin
-http://beagle:8082 and new immutableassets. Do not print/readsecret key contents.
-Replace only8082 afterstability; rollback is previous Pythoncommand/root.
-No liveprocess/storage/key/service modifications have been performed yet.
+Assets: /big/temp/collagene2-next-phase-public-20261129T211305Z-staged
+Manifest: /big/temp/collagene2-next-phase-public-20261129T211305Z-manifest.json
+Private operator configuration: /big/temp/collagene2-preview-08c94bf-private
+Database and MCP filesystem access use separate subdirectories in that0700 root;
+member registry and key are0600, outside static assets. Key contents were never
+read or printed. API requests require member credentials. Existing databases,
+credentials, ports8083/8084/8791 and old preview assets were left untouched.
 
-## Integrated UI and deferred work
+The previous Python preview root is retained at
+/big/temp/collagene2-d47a743-public-dist for rollback. Its previous command was
+python3 -u scripts/serve_preview.py --root /big/temp/collagene2-d47a743-public-dist
+--bind 0.0.0.0 --port 8082.
 
-- Annotations now have foldable table, selected details, sequence, qualifiers and
-  batch controls; source attribution summary shows selected name/counts. Folding
-  retains mounted controls/state. All4 secondary tool-menu groups are foldable
-  via native details; no larger shell/navigation redesign was implemented.
-- Removed catalogue-data dump entirely. Selected enzyme properties are a compact
-  table with actual activity, temperature, methylation and heat facts; unknowns
-  and conflicts remain explicit. No separate evidence workflow.
-- Removed requested oligo/digest convention/policy paragraphs and completed a
-  finite10file copy pass. User subsequently said stop further GUI cleanup.
-- MAYBEDESIGN records the broader alternatives, source/task persistence issue,
-  one cloning GUI/possible graph direction and shared selection context menu.
-  The context menu is PLANNED ONLY: /tmp/collagene2-selection-context-menu/HANDOFF.md.
-  Do not begin its10path refactor before this batch is stable/closed.
-- MA4 explicit-declaration import is SOURCE-FROZEN OUTSIDE MAIN at
-  /tmp/collagene2-next-native-format; patchSHA
-  c20663da4abd232038be69a122b834757f87e516cbd1debebc1e086bcde6b53c.
-  Do not integrate now. CM5/CX5/PA4/OA4 and larger native dialects stay queued.
-- Known safe TypeIIS carryover refusal: BsaI sourceAAAGGTCTCAAAACCCC leaves a
-  recognition-bearing free-ended fragment; later carried BsaI can be refused at
-  an existing terminal break. Required idempotent-boundary proof is documented
-  /tmp/collagene2-staged-digest/HANDOFF.md. Do not fake omission of carried enzyme.
-- Fullstate Product.state correction is already MAIN, with actual Duplex/position
-  validation+hash equality; callers use state.duplex.top/bottom. Do not reapply
-  scratch patches. SourceHost uses canonical current-membership validation;
-  no historical fallback was introduced.
-
-Next: collect current diagnostics once; fix concrete failures together. When
-native/WASM and focused affected cases pass, record the stable checkpoint and
-close this user-scoped goal. Broader features/redesign remain future queue.
-
-## Operating rules
-
-NEVER read, hash, search or stage docs/GATEWAY_STRAND_GEOMETRY.md. Exclude it
-before every scan/snapshot. A worker earlier ran one unexcluded docs-wide search;
-no protected content was returned or file modified. Root already disclosed that
-breach to the user and restricted workers to finite source paths.
-
-Use CARGO_TARGET_DIR=/big/temp/collagene2-lean-target,
-TMPDIR=/big/temp/collagene2-tmp,CARGO_INCREMENTAL=0,
-CARGO_PROFILE_DEV_DEBUG=0,CARGO_PROFILE_TEST_DEBUG=0.
-No new caches, automatic release checks, per-patch builds or interim browser/CDP/
-screenshot/applicationHTTP checks. Keep code readable after rustfmt,<=20direct
-Rust files/dir,<=5000lines/file, review at3000lines. Fix/delete obsolete code;
-no compatibility scaffolding. MIT; embeddedRust/WASM; no external scientific
-executables. User authorized parallel workers and pushes after verified coherent
-checkpoints. No vendor outreach or external messaging is authorized.
+The current goal is complete under the user's clarified stable-batch acceptance.
+Broader GUI redesign and remaining scientific/import scope stay in PROJECT_PLAN.

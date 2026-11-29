@@ -36,9 +36,11 @@ science50, material derivation8 (record/capsule7), MCP255 tools. Structure energ
 currently apply only to the explicit37°C/1MNaCl reference profile. Broader native
 format dialects and unsupported restriction mechanisms remain queued. Broad GUI
 cleanup and the unified cloning-workspace redesign are deferred by the user.
-The updated frontend delivery build is finishing;8082 still serves the previous
-published checkpoint until staging and cutover complete. No graphical acceptance
-is claimed.
+The frontend build and static staging pass;8082 now serves08c94bf through the
+native server with a separate restricted storage root. Startup and listening-socket
+metadata are verified; no browser or application HTTP checks were run. The current
+goal is complete under the user's clarified scope. Graphical acceptance remains
+with the user.
 
 ## Published checkpoint
 

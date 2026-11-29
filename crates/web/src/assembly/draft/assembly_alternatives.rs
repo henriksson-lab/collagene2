@@ -264,7 +264,7 @@ impl Library {
             .find(|r| r.id == self.active_row)
             .ok_or_else(|| "The active construct row is unavailable.".into())
     }
-    fn roles(&self, row: &Construct) -> Result<Vec<Role>, String> {
+    pub(crate) fn roles(&self, row: &Construct) -> Result<Vec<Role>, String> {
         chosen(&self.bins, &row.choices)?;
         self.bins
             .iter()

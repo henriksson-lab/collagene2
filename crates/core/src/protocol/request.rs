@@ -45,6 +45,48 @@ impl Request {
             crate::alignment::context::preflight(report, reference, query, *translate)?;
         }
         match &self.job {
+            AnalysisJob::BeginLibraryPrimerProposals { workspace, request }
+            | AnalysisJob::ApplyLibraryPrimerProposals {
+                workspace, request, ..
+            } => {
+                if crate::planning::combinatorial::primer_proposals::revision(workspace, request)?
+                    != self.revision
+                {
+                    return Err(Error::Format(
+                        "Library primer proposal source or request changed.".into(),
+                    ));
+                }
+                if let AnalysisJob::ApplyLibraryPrimerProposals {
+                    context_revision,
+                    decisions,
+                    ..
+                } = &self.job
+                {
+                    if context_revision != &self.revision
+                        || decisions.len() != request.matrix.rows.len()
+                    {
+                        return Err(Error::Format(
+                            "Library primer proposal decisions or context changed.".into(),
+                        ));
+                    }
+                }
+            }
+            AnalysisJob::AdvanceLibraryPrimerProposals {
+                context_revision,
+                index,
+            }
+            | AnalysisJob::InspectLibraryPrimerProposal {
+                context_revision,
+                index,
+            } => {
+                if context_revision != &self.revision
+                    || *index >= crate::planning::combinatorial::MAX_SELECTED
+                {
+                    return Err(Error::Format(
+                        "Library primer proposal row or context changed.".into(),
+                    ));
+                }
+            }
             AnalysisJob::PreviewAnnotationMerge { molecule, request }
             | AnalysisJob::ApplyAnnotationMerge { molecule, request } => {
                 if crate::sequence::annotations::merge::revision(molecule, request)?
@@ -795,6 +837,8 @@ impl Request {
                 | AnalysisJob::InstallDigestFragment { .. }
                 | AnalysisJob::InstallCatalogDigestFragment { .. }
                 | AnalysisJob::BeginCombinatorialBatch { .. }
+                | AnalysisJob::BeginLibraryPrimerProposals { .. }
+                | AnalysisJob::ApplyLibraryPrimerProposals { .. }
                 | AnalysisJob::CaptureCombinatorialBatch { .. }
                 | AnalysisJob::BeginCombinatorialRelease { .. }
                 | AnalysisJob::FinishCombinatorialRelease { .. }

@@ -95,6 +95,37 @@ pub struct LibraryRequest {
     pub rows: Vec<batch::RowRequest>,
 }
 impl LibraryRequest {
+    /// Return current MCP event selectors, never exported closed capsules as
+    /// input authority. Native reports retain the full read-only evidence.
+    pub(super) fn from_native(value: batch::Request) -> Self {
+        Self {
+            design: value.design.map(|value| {
+                let design::Design {
+                    id,
+                    name,
+                    circular,
+                    bins,
+                    method,
+                    material_bindings,
+                } = value;
+                LibraryDesign {
+                    id,
+                    name,
+                    circular,
+                    bins,
+                    method,
+                    material_bindings: material_bindings
+                        .into_iter()
+                        .map(|binding| LibraryMaterialBinding {
+                            event: binding.event,
+                            selection: binding.origin.selection(),
+                        })
+                        .collect(),
+                }
+            }),
+            rows: value.rows,
+        }
+    }
     fn bounds(&self) -> Result<(), ErrorData> {
         if self.rows.is_empty() || self.rows.len() > design::MAX_SELECTED {
             return Err(bad("select1–256 current library rows"));
@@ -102,7 +133,10 @@ impl LibraryRequest {
         bounded_json_limit(self, batch::MAX_RECORD_BYTES)?;
         Ok(())
     }
-    fn into_native(self, frame: &workspace::Workspace) -> Result<batch::Request, ErrorData> {
+    pub(super) fn into_native(
+        self,
+        frame: &workspace::Workspace,
+    ) -> Result<batch::Request, ErrorData> {
         self.bounds()?;
         let native = batch::Request {
             design: self.design.map(|d| d.into_native(frame)).transpose()?,

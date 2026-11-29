@@ -1,6 +1,7 @@
 pub(crate) mod genome;
 pub(crate) mod genome_store;
 pub(crate) mod presentation;
+pub(crate) mod primer_proposals;
 pub mod references;
 #[cfg(test)]
 mod tests;
@@ -197,6 +198,9 @@ pub(crate) struct Store {
         BTreeMap<String, Arc<collagene_core::review::variants::reference::exchange::Collection>>,
     pub(crate) contig_reports: BTreeMap<String, String>,
     pub(crate) sbol_sources: BTreeSet<String>,
+    pub(crate) primer_proposals: BTreeMap<String, Arc<Mutex<primer_proposals::Job>>>,
+    pub(crate) primer_proposal_serial: u64,
+    pub(crate) primer_proposal_pending: usize,
 }
 impl Store {
     pub(crate) fn variants(

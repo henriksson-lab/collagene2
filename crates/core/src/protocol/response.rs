@@ -16,7 +16,7 @@ pub struct Response {
 
 const LARGE_REPLY_SELECTORS: &[u32] = &[
     20, 21, 24, 40, 41, 62, 65, 92, 95, 98, 120, 124, 125, 157, 158, 159, 160, 161, 162, 163, 165,
-    166, 168, 169, 171, 174, 176, 178, 179, 180, 182, 187, 188, 204, 205,
+    166, 168, 169, 171, 174, 176, 178, 179, 180, 182, 187, 188, 204, 205, 207, 208,
 ];
 /// Bounded serialization of only the id/revision/selector prefix. Bulk fields
 /// are never serialized into a temporary full-size buffer to choose a budget.
@@ -356,6 +356,15 @@ impl Response {
                         "Combinatorial batch response context changed.".into(),
                     ));
                 }
+            }
+            AnalysisResult::LibraryPrimerProposalProgress(progress) => {
+                progress.validate_binding(&response.revision)?;
+            }
+            AnalysisResult::LibraryPrimerProposalInspection(inspection) => {
+                inspection.validate_binding(&response.revision)?;
+            }
+            AnalysisResult::LibraryPrimerProposalsApplied(applied) => {
+                applied.validate_binding(&response.revision)?;
             }
             AnalysisResult::CombinatorialBatchCaptured(commit) => {
                 commit.validate_binding(&response.revision)?;

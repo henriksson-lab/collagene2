@@ -23,3 +23,5 @@ pub(crate) mod assembly_saved_designs_commit;
 pub(crate) mod assembly_saved_designs_model;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod assembly_saved_designs_view;
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod primer_proposals;

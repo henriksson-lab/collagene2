@@ -12,3 +12,5 @@ mod assembly_substitution_tools;
 mod overlap_primer_design_tools;
 mod primer_reuse_tools;
 mod selective_junction_tools;
+
+mod library_primer_tools;

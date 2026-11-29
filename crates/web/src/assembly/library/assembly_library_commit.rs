@@ -89,28 +89,65 @@ pub fn stage(
         return Err("Workspace changed after the library edit was proposed.".into());
     }
     let applied = topology::apply(current, proposal, ack)?;
-    let before = raw_encode(&applied.recovery)?;
-    let after = raw_encode(&applied.draft)?;
-    let mut sources = captures(frame, &applied.recovery)?;
-    sources.extend(captures(frame, &applied.draft)?);
-    let sources = normalize(sources)?;
-    let record = history::create(
+    stage_replacement(
         frame,
-        before,
-        &after,
+        applied.recovery.as_ref(),
+        applied.draft,
         &applied.proposal_revision,
-        sources,
         applied.impacts.iter().map(impact).collect(),
+        fingerprint,
     )
-    .map_err(|e| e.to_string())?;
-    let commit = history::install(frame.clone(), record, after).map_err(|e| e.to_string())?;
+}
+/// Stage explicitly accepted construct-local primer changes using the same raw
+/// recovery, capture attestation and immutable installation owner as layout edits.
+pub(crate) fn stage_primer_proposals(
+    frame: &Workspace,
+    current: &Draft,
+    proposal: &super::primer_proposals::model::Proposal,
+    expected_source_fingerprint: &str,
+) -> Result<Staged, String> {
+    let fingerprint =
+        run_lineage::workspace_fingerprint(frame).map_err(|error| error.to_string())?;
+    if fingerprint != expected_source_fingerprint {
+        return Err("Workspace changed after primer review.".into());
+    }
+    let after = proposal.apply(current)?;
+    stage_replacement(
+        frame,
+        proposal.before(),
+        after,
+        proposal.revision(),
+        proposal.impacts().to_vec(),
+        fingerprint,
+    )
+}
+fn stage_replacement(
+    frame: &Workspace,
+    recovery: &Draft,
+    draft: Draft,
+    proposal_revision: &str,
+    impacts: Vec<Impact>,
+    fingerprint: String,
+) -> Result<Staged, String> {
+    let before = raw_encode(recovery)?;
+    let after = raw_encode(&draft)?;
+    let mut sources = captures(frame, recovery)?;
+    sources.extend(captures(frame, &draft)?);
+    let sources = normalize(sources)?;
+    let record = history::create(frame, before, &after, proposal_revision, sources, impacts)
+        .map_err(|error| error.to_string())?;
+    let commit =
+        history::install(frame.clone(), record, after).map_err(|error| error.to_string())?;
+    if commit.source_workspace_fingerprint != fingerprint {
+        return Err("Recovery source workspace changed.".into());
+    }
     Ok(Staged {
         workspace: commit.workspace,
         record_hash: commit.record_hash,
         after_hash: commit.after_hash,
         source_workspace_fingerprint: commit.source_workspace_fingerprint,
-        proposal_revision: applied.proposal_revision,
-        draft: applied.draft,
+        proposal_revision: proposal_revision.into(),
+        draft,
     })
 }
 /// Historical data only. Full typed decoding and all-capture source attestation

@@ -16,6 +16,7 @@ pub struct AnalysisSession {
     read_alignments: crate::review::reads::session::Session,
     variants: crate::review::variants::session::Session,
     combinatorial: Option<crate::planning::combinatorial::batch::Session>,
+    primer_proposals: Option<crate::planning::combinatorial::primer_proposals::Session>,
     release: Option<crate::planning::combinatorial::release::ReleaseSession>,
 }
 impl AnalysisSession {
@@ -26,12 +27,80 @@ impl AnalysisSession {
         // private worker state; all other jobs use ordinary stateless dispatch.
         let ((_, _, tag), _) = postcard::take_from_bytes::<(u32, &str, u32)>(&bytes[HEADER..])
             .map_err(|e| Error::Format(e.to_string()))?;
-        if !matches!(tag, 32 | 33 | 53..=66 | 77..=81 | 86..=91 | 126..=132) {
+        if !matches!(tag, 32 | 33 | 53..=66 | 77..=81 | 86..=91 | 126..=132 | 215..=218) {
             return process_request(bytes);
         }
 
         let r: Request = decode_with_limit(b"CGQ\0", bytes, maximum)?;
         let result = match r.job {
+            AnalysisJob::BeginLibraryPrimerProposals { workspace, request } => {
+                let pending = crate::planning::combinatorial::primer_proposals::Session::begin(
+                    workspace, request,
+                )?;
+                let progress = pending.summary();
+                progress.validate_binding(&r.revision)?;
+                self.primer_proposals = Some(pending);
+                AnalysisResult::LibraryPrimerProposalProgress(progress)
+            }
+            AnalysisJob::AdvanceLibraryPrimerProposals {
+                context_revision,
+                index,
+            } => {
+                if context_revision != r.revision {
+                    return Err(Error::Format(
+                        "Library primer proposal advance context changed.".into(),
+                    ));
+                }
+                let session = self.primer_proposals.as_mut().ok_or_else(|| {
+                    Error::Unsupported(
+                        "No private library primer proposal session has been started.".into(),
+                    )
+                })?;
+                AnalysisResult::LibraryPrimerProposalProgress(
+                    session.advance(&context_revision, index)?,
+                )
+            }
+            AnalysisJob::InspectLibraryPrimerProposal {
+                context_revision,
+                index,
+            } => {
+                if context_revision != r.revision {
+                    return Err(Error::Format(
+                        "Library primer proposal inspection context changed.".into(),
+                    ));
+                }
+                let session = self.primer_proposals.as_ref().ok_or_else(|| {
+                    Error::Unsupported(
+                        "No private library primer proposal session has been started.".into(),
+                    )
+                })?;
+                AnalysisResult::LibraryPrimerProposalInspection(
+                    session.inspect(&context_revision, index)?,
+                )
+            }
+            AnalysisJob::ApplyLibraryPrimerProposals {
+                workspace,
+                request,
+                context_revision,
+                decisions,
+            } => {
+                if context_revision != r.revision {
+                    return Err(Error::Format(
+                        "Library primer proposal application context changed.".into(),
+                    ));
+                }
+                let session = self.primer_proposals.as_ref().ok_or_else(|| {
+                    Error::Unsupported(
+                        "No private library primer proposal session has been started.".into(),
+                    )
+                })?;
+                AnalysisResult::LibraryPrimerProposalsApplied(session.apply(
+                    &workspace,
+                    &request,
+                    &context_revision,
+                    &decisions,
+                )?)
+            }
             AnalysisJob::BeginCombinatorialRelease { workspace, request } => {
                 let pending = crate::planning::combinatorial::release::ReleaseSession::begin(
                     workspace, request,

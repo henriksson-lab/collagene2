@@ -10,3 +10,6 @@ mod combinatorial_pool_protocol;
 mod combinatorial_protocol;
 mod combinatorial_release;
 mod combinatorial_tailing;
+
+mod primer_proposal_protocol;
+mod primer_proposals;

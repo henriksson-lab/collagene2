@@ -1354,6 +1354,27 @@ closure across archive restart and sharing. No new MCP tool or filesystem
 authority is added.
 
 
+## Library-wide overlap primer proposals
+
+Use `begin_library_primer_proposals` with the immutable workspace, selected library
+matrix, primer options and resource limits. Advance each original row with
+`advance_library_primer_proposals`, then inspect its complete read-only proposal
+artifact with `inspect_library_primer_proposals`. Indexed draft errors and
+unsupported constructs remain in the result roster.
+
+`apply_library_primer_proposals` requires the unchanged current workspace/request
+and an explicit accept or skip decision for every row. Accepting an incomplete
+preview requires acknowledgement; invalid previews cannot apply. The resulting
+matrix changes only accepted construct-local preparations. It is a declaration
+artifact, not a verified product or saved run. Compile and verify its constructs
+through the ordinary native workflow before product release. An exported report
+cannot restore the private session or authorize application.
+
+Call `close_library_primer_proposals` to release the session. At most four live or
+pending sessions share the existing memory quota. Primer comparisons, material
+reservations, retained reports and saved-source reconstruction admissions have
+distinct limits; the comparison counter does not measure all reconstruction work.
+
 ## Sequence collection discovery
 
 `search_sequence_library` takes an immutable `query` document reference, an explicit

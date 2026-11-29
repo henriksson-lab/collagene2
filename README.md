@@ -25,7 +25,7 @@ These tables summarize implemented capabilities; see the linked profiles for lim
 | --- | --- |
 | Restriction/ligation | Sticky/blunt ends, ordered fragments and alternative products |
 | PCR/mutagenesis | Added primer bases, mismatch/inverse PCR, sequential changes and optional DpnI template assessment |
-| Gibson/HiFi, In-Fusion | Overlap preparation and method-specific finishing assumptions |
+| Gibson/HiFi, In-Fusion | Overlap preparation, selected-library primer proposals and method-specific finishing assumptions |
 | Overlap-extension PCR | Source PCRs, reciprocal extension, outer PCR and reusable products |
 | Golden Gate | Type IIS preparation, fusion design and construct libraries |
 | Gateway, TOPO | BP/LR, selected MultiSite profiles and explicit strand-transfer chemistry |

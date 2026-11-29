@@ -3,6 +3,7 @@ pub mod combinatorial_tools;
 pub mod domestication_tools;
 pub mod fusion_design_tools;
 pub mod intents;
+pub mod library_primer_tools;
 pub mod multisite_recombination_tools;
 pub mod published_ligation_tools;
 pub mod recombination_tools;
@@ -404,6 +405,52 @@ impl CollageneServer {
 
 #[tool_router(router = assembly_router, vis = "pub(crate)")]
 impl CollageneServer {
+    #[tool(
+        description = "Begin a private source-bound library-wide overlap primer proposal session from an immutable workspace and explicit selected rows. No physical products or runs are created."
+    )]
+    pub(crate) async fn begin_library_primer_proposals(
+        &self,
+        Parameters(args): Parameters<library_primer_tools::ProposalQuery>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.library_primers_begin(args).await
+    }
+    #[tool(
+        description = "Advance exactly the next original row of a live library primer proposal session. Row failures retain their index; work remains charged on limits."
+    )]
+    pub(crate) async fn advance_library_primer_proposals(
+        &self,
+        Parameters(args): Parameters<library_primer_tools::RowQuery>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.library_primers_advance(args).await
+    }
+    #[tool(
+        description = "Inspect one live library primer proposal row and its full read-only evidence artifact. Imported artifacts cannot authorize application."
+    )]
+    pub(crate) async fn inspect_library_primer_proposals(
+        &self,
+        Parameters(args): Parameters<library_primer_tools::RowQuery>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.library_primers_inspect(args).await
+    }
+    #[tool(
+        description = "Apply an explicit complete ordered Accept/Skip decision roster from a live proposal session to the exact current workspace/request. Incomplete proposals need acknowledgement; invalid proposals cannot be accepted. Returns ordinary editable preparation declarations, never a run or product release."
+    )]
+    pub(crate) async fn apply_library_primer_proposals(
+        &self,
+        Parameters(args): Parameters<library_primer_tools::ApplyQuery>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.library_primers_apply(args).await
+    }
+    #[tool(
+        description = "Close one exact live library primer proposal session and release its retained private frame and memory quota. Closed sessions cannot be resumed from artifacts."
+    )]
+    pub(crate) async fn close_library_primer_proposals(
+        &self,
+        Parameters(args): Parameters<library_primer_tools::CloseQuery>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.library_primers_close(args).await
+    }
+
     #[tool(
         description = "Freshly reconstruct every explicitly selected saved combinatorial row against its independent target and atomically release named native constructs, retained preparation/run events and optional oligo collections in a NEW immutable workspace. Per-row output options are explicit. A late failure discards the entire private prefix and publishes no workspace/artifact. Returns full historical release manifest plus native archive; imported reports never authorize release, and experimental success is not asserted."
     )]

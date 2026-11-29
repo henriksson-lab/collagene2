@@ -2,7 +2,7 @@
 use crate::sequence::analysis::{CutSite, Enzyme, Match};
 use collagene_model::{Alphabet, Molecule};
 use serde::{Deserialize, Serialize};
-pub const WORKER_SCHEMA_VERSION: u16 = 145;
+pub const WORKER_SCHEMA_VERSION: u16 = 146;
 pub const CANDIDATE_SCHEMA_VERSION: u16 = 39;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1028,6 +1028,27 @@ pub enum AnalysisJob {
         workspace: crate::documents::workspace::Workspace,
         request: crate::alignment::design_consensus::Request,
     },
+    BeginLibraryPrimerProposals {
+        workspace: crate::documents::workspace::Workspace,
+        request: crate::planning::combinatorial::primer_proposals::Request,
+    },
+    AdvanceLibraryPrimerProposals {
+        context_revision: String,
+        index: usize,
+    },
+    InspectLibraryPrimerProposal {
+        context_revision: String,
+        index: usize,
+    },
+    ApplyLibraryPrimerProposals {
+        workspace: crate::documents::workspace::Workspace,
+        request: crate::planning::combinatorial::primer_proposals::Request,
+        context_revision: String,
+        #[serde(
+            deserialize_with = "collagene_model::decode::bounded_vec::<_, crate::planning::combinatorial::primer_proposals::Decision, 256>"
+        )]
+        decisions: Vec<crate::planning::combinatorial::primer_proposals::Decision>,
+    },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AnalysisResult {
@@ -1256,6 +1277,9 @@ pub enum AnalysisResult {
     ScreeningStrategy(crate::cloning::screening::Report),
     DesignConsensus(crate::alignment::design_consensus::Report),
     AnnotationMergePreview(crate::sequence::annotations::merge::Preview),
+    LibraryPrimerProposalProgress(crate::planning::combinatorial::primer_proposals::Progress),
+    LibraryPrimerProposalInspection(crate::planning::combinatorial::primer_proposals::Inspection),
+    LibraryPrimerProposalsApplied(crate::planning::combinatorial::primer_proposals::Applied),
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnnotationExportReport {

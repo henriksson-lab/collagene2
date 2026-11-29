@@ -672,10 +672,14 @@ pub(crate) struct Budget {
     pub(crate) used: usize,
     pub(crate) limit: usize,
     pub(crate) materialized: usize,
+    pub(crate) material_limit: usize,
+    pub(crate) work_refusals: usize,
+    pub(crate) material_refusals: usize,
 }
 impl Budget {
     pub(crate) fn reserve(&mut self, n: usize) -> bool {
         let Some(total) = self.used.checked_add(n).filter(|n| *n <= self.limit) else {
+            self.work_refusals = self.work_refusals.saturating_add(1);
             return false;
         };
         self.used = total;
@@ -685,8 +689,9 @@ impl Budget {
         let Some(total) = self
             .materialized
             .checked_add(n)
-            .filter(|n| *n <= 64 * 1024 * 1024)
+            .filter(|n| *n <= self.material_limit)
         else {
+            self.material_refusals = self.material_refusals.saturating_add(1);
             return false;
         };
         self.materialized = total;
@@ -902,6 +907,9 @@ pub fn design(
         used: 0,
         limit: MAX_WORK,
         materialized: 0,
+        material_limit: 64 * 1024 * 1024,
+        work_refusals: 0,
+        material_refusals: 0,
     };
     let compiled = compile_source_with_budget(template, request, &mut budget)?;
     let actual_plan = plan(template, request, &compiled.expected, &compiled.preparation)?;
@@ -960,6 +968,9 @@ pub fn compile(
             used: 0,
             limit: MAX_WORK,
             materialized: 0,
+            material_limit: 64 * 1024 * 1024,
+            work_refusals: 0,
+            material_refusals: 0,
         },
     )
 }

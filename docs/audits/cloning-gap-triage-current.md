@@ -1,6 +1,6 @@
 # Current cloning gap triage
 
-Reviewed 2026-11-29 against published source through `793310a` and the current DpnI batch. This replaces the
+Reviewed 2026-11-29 against published source through `eaf037f` and the current library primer batch. This replaces the
 superseded F21 audit; its earlier absence claims no longer describe the product.
 No browser, application HTTP or installation checks were performed.
 
@@ -32,8 +32,10 @@ remaining parental background; it does not establish removal, purification,
 kinetics, probabilities or experimental success.
 
 The [completed best-found search](fusion-best-current.md) retains scored Golden
-Gate placements throughout its work budget. Hierarchical reaction objectives,
-physical Gateway continuation and library-wide primer proposals remain open.
+Gate placements throughout its work budget. Hierarchical reaction objectives and
+physical Gateway continuation remain open. Selected library primer proposals
+are integrated through the existing whole-construct owner; their
+[scope and resource boundaries](library-primer-current.md) are recorded separately.
 These are current source gaps, alongside the rest of the project plan; the
 completed helpers do not redefine full delivery or replace final user acceptance.
 

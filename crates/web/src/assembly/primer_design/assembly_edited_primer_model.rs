@@ -1,13 +1,11 @@
 //! Atomic declaration adapter for all original-source overlap-assembly primers.
 //! Independent typed intent remains unchanged; native reports are diagnostic
 //! until the ordinary recipe is freshly reconstructed against that intent.
+#[cfg(test)]
 use crate::assembly::draft::model;
 use crate::assembly::draft::model::Draft;
 use crate::assembly::review::assembly_review::IntendedReference;
-use crate::cloning::preparation::cloning_methods_model::ExtensionPrimerInput;
-use crate::cloning::preparation::cloning_methods_model::ExtensionPrimerPairInput;
 use crate::cloning::preparation::cloning_methods_model::Mode;
-use crate::cloning::preparation::cloning_methods_model::OverlapExtensionPcrInput;
 use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
 use collagene_core::{
     cloning::{
@@ -413,22 +411,6 @@ pub fn from_design(
         public_receipt,
     })
 }
-fn raw_primer(primer: &Primer) -> ExtensionPrimerInput {
-    ExtensionPrimerInput {
-        name: primer.name.clone(),
-        annealing: primer.annealing.as_str().into(),
-        tail: primer.tail.clone(),
-    }
-}
-fn raw_pair(
-    pair: &collagene_core::cloning::overlap::extension::pcr::PrimerPair,
-) -> ExtensionPrimerPairInput {
-    ExtensionPrimerPairInput {
-        template_strand: pair.template_strand,
-        forward: raw_primer(&pair.forward),
-        reverse: raw_primer(&pair.reverse),
-    }
-}
 impl Proposal {
     pub fn validate_binding(
         &self,
@@ -469,7 +451,6 @@ impl Proposal {
         options: &Options,
         workspace: Option<&Workspace>,
     ) -> Result<Draft, String> {
-        use collagene_core::cloning::assembly::recipe::{Preparation, RunPreparation};
         self.validate_binding(draft, intent, current_sources, options, workspace)?;
         if self.verification.status == collagene_core::verification::evidence::Status::Invalid {
             return Err("The proposed full recipe is inconsistent with its declared reference. Review its findings before changing preparations.".into());
@@ -485,132 +466,14 @@ impl Proposal {
                     "The proposed row differs from its original source role or orientation.".into(),
                 );
             }
-            let prep = match &fragment.preparation {
-                Preparation::FromRun {
-                    origin,
-                    preparation,
-                } => {
-                    let saved = draft.methods.rows[index]
-                        .run_origin
-                        .as_ref()
-                        .ok_or("An unrequested saved origin appeared in the proposed recipe.")?;
-                    if receipt(
-                        &collagene_core::material::run::MaterialOrigin::Run(origin.clone()),
-                        MAX_CONTEXT,
-                    )? != receipt(saved.as_ref(), MAX_CONTEXT)?
-                    {
-                        return Err("The proposed recipe changed a saved material origin.".into());
-                    }
-                    match preparation {
-                        RunPreparation::ExactPcr {
-                            template_strand,
-                            forward,
-                            reverse,
-                        } => Preparation::ExactPcr {
-                            template_strand: *template_strand,
-                            forward: forward.clone(),
-                            reverse: reverse.clone(),
-                        },
-                        RunPreparation::OverlapExtensionPcr { request } => {
-                            Preparation::OverlapExtensionPcr {
-                                request: request.clone(),
-                            }
-                        }
-                        _ => {
-                            return Err(
-                                "The proposed preparation is outside the supported PCR vocabulary."
-                                    .into(),
-                            );
-                        }
-                    }
-                }
-                Preparation::FromDerived {
-                    origin,
-                    preparation,
-                } => {
-                    let saved = draft.methods.rows[index]
-                        .run_origin
-                        .as_ref()
-                        .ok_or("An unrequested saved origin appeared in the proposed recipe.")?;
-                    if receipt(
-                        &collagene_core::material::run::MaterialOrigin::Derived(origin.clone()),
-                        MAX_CONTEXT,
-                    )? != receipt(saved.as_ref(), MAX_CONTEXT)?
-                    {
-                        return Err("The proposed recipe changed a saved material origin.".into());
-                    }
-                    match preparation {
-                        RunPreparation::ExactPcr {
-                            template_strand,
-                            forward,
-                            reverse,
-                        } => Preparation::ExactPcr {
-                            template_strand: *template_strand,
-                            forward: forward.clone(),
-                            reverse: reverse.clone(),
-                        },
-                        RunPreparation::OverlapExtensionPcr { request } => {
-                            Preparation::OverlapExtensionPcr {
-                                request: request.clone(),
-                            }
-                        }
-                        _ => {
-                            return Err(
-                                "The proposed preparation is outside the supported PCR vocabulary."
-                                    .into(),
-                            );
-                        }
-                    }
-                }
-                other => {
-                    if draft.methods.rows[index].run_origin.is_some() {
-                        return Err(
-                            "The native whole-assembly recipe dropped a saved material origin."
-                                .into(),
-                        );
-                    }
-                    other.clone()
-                }
-            };
-            let edited = draft.edits.iter().any(|e| e.role == fragment.role)
-                || draft.substitutions.iter().any(|e| e.role == fragment.role);
+            let edited = draft.edits.iter().any(|edit| edit.role == fragment.role)
+                || draft
+                    .substitutions
+                    .iter()
+                    .any(|edit| edit.role == fragment.role);
             let row = &mut next.methods.rows[index];
+            row.apply_overlap_primer_preparation(&fragment.preparation, edited)?;
             row.reverse = fragment.reverse;
-            match prep {
-                Preparation::ExactPcr {
-                    template_strand,
-                    forward,
-                    reverse,
-                } if !edited => {
-                    row.template_strand = template_strand;
-                    row.preparation = OverlapPreparation::ExactPcr;
-                    row.forward_name = forward.name;
-                    row.forward = forward.annealing.as_str().into();
-                    row.forward_tail = forward.tail;
-                    row.reverse_name = reverse.name;
-                    row.reverse_primer = reverse.annealing.as_str().into();
-                    row.reverse_tail = reverse.tail;
-                }
-                Preparation::OverlapExtensionPcr { request } if edited => {
-                    let o = &request.extension;
-                    let raw = OverlapExtensionPcrInput {
-                        left: raw_pair(&request.left),
-                        right: raw_pair(&request.right),
-                        outer: raw_pair(&request.outer),
-                        overlap: o.overlap.to_string(),
-                        min_paired_bases: o.min_paired_bases.to_string(),
-                        max_comparisons: o.max_comparisons.to_string(),
-                        max_candidates: o.max_candidates.to_string(),
-                    };
-                    raw.request()?;
-                    row.preparation = OverlapPreparation::OverlapExtensionPcr;
-                    row.overlap_extension_pcr = Some(raw);
-                }
-                _ => return Err(
-                    "Edited roles need six-oligo OE preparation and unedited roles need exact PCR."
-                        .into(),
-                ),
-            }
         }
         next.methods.overlaps = std::iter::repeat_n(
             options.overlap.to_string(),

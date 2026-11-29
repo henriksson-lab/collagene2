@@ -1,16 +1,15 @@
 //! One explicit oligo proposal for the selected overlap construct.
+use super::overlap_options::view::oligos;
 use crate::assembly::draft::model::Draft;
 use crate::assembly::primer_design::assembly_edited_primer_model as model;
 use crate::assembly::review::assembly_review::IntendedReference;
 use crate::platform::worker::CachedWorker;
 use collagene_core::{
-    cloning::assembly::recipe::{Preparation, RunPreparation},
     documents::workspace::Workspace,
     protocol::{
         request::Request,
         schema::{AnalysisJob, AnalysisResult},
     },
-    sequence::analysis::Primer,
     verification::evidence::Status,
 };
 use leptos::prelude::*;
@@ -24,7 +23,7 @@ use std::{
 use wasm_bindgen_futures::spawn_local;
 #[derive(Clone, PartialEq, Eq)]
 struct Settings {
-    fields: [String; 10],
+    fields: (String, super::overlap_options::model::Form),
     epoch: u64,
     current: bool,
     draft: Draft,
@@ -42,56 +41,6 @@ fn integer(text: &str, name: &str) -> Result<usize, String> {
     }
     text.parse().map_err(|_| format!("{name} is too large."))
 }
-fn temperature(text: &str) -> Result<f64, String> {
-    if text.len() > 32 {
-        return Err("The target temperature field is too long.".into());
-    }
-    let value = text
-        .parse::<f64>()
-        .map_err(|_| "Enter a target annealing Tm.")?;
-    if !value.is_finite() {
-        return Err("The target annealing Tm must be finite.".into());
-    }
-    Ok(value)
-}
-fn oe_oligos(
-    prep: &collagene_core::cloning::overlap::extension::pcr::Request,
-) -> Vec<(&'static str, &Primer)> {
-    vec![
-        ("Left PCR forward", &prep.left.forward),
-        ("Left PCR reverse", &prep.left.reverse),
-        ("Right PCR forward", &prep.right.forward),
-        ("Right PCR reverse", &prep.right.reverse),
-        ("Outer PCR forward", &prep.outer.forward),
-        ("Outer PCR reverse", &prep.outer.reverse),
-    ]
-}
-fn oligos(prep: &Preparation) -> Vec<(&'static str, &Primer)> {
-    match prep {
-        Preparation::ExactPcr {
-            template_strand: _,
-            forward,
-            reverse,
-        } => {
-            vec![("Forward", forward), ("Reverse", reverse)]
-        }
-        Preparation::OverlapExtensionPcr { request } => oe_oligos(request),
-        Preparation::FromRun { preparation, .. } | Preparation::FromDerived { preparation, .. } => {
-            match preparation {
-                RunPreparation::ExactPcr {
-                    template_strand: _,
-                    forward,
-                    reverse,
-                } => {
-                    vec![("Forward", forward), ("Reverse", reverse)]
-                }
-                RunPreparation::OverlapExtensionPcr { request } => oe_oligos(request),
-                _ => vec![],
-            }
-        }
-        _ => vec![],
-    }
-}
 #[component]
 pub fn EditedAssemblyPrimerView(
     draft: RwSignal<Draft>,
@@ -104,15 +53,7 @@ pub fn EditedAssemblyPrimerView(
 ) -> impl IntoView {
     let defaults = model::Options::default();
     let overlap = RwSignal::new(defaults.overlap.to_string());
-    let minimum = RwSignal::new(defaults.preparation.primer_options.min_length.to_string());
-    let maximum = RwSignal::new(defaults.preparation.primer_options.max_length.to_string());
-    let tm = RwSignal::new(defaults.preparation.primer_options.target_tm_c.to_string());
-    let flank = RwSignal::new(defaults.preparation.homology_flank.to_string());
-    let max_oligo = RwSignal::new(defaults.preparation.max_oligo_length.to_string());
-    let min_paired = RwSignal::new(defaults.preparation.min_paired_bases.to_string());
-    let comparisons = RwSignal::new(defaults.preparation.max_comparisons.to_string());
-    let candidates = RwSignal::new(defaults.preparation.max_candidates.to_string());
-    let pairs = RwSignal::new(defaults.preparation.primer_options.max_pairs.to_string());
+    let primer_options = RwSignal::new(super::overlap_options::model::Form::default());
     let intent = StoredValue::new(intent);
     let pending = RwSignal::new(false);
     let status = RwSignal::new(String::new());
@@ -128,18 +69,7 @@ pub fn EditedAssemblyPrimerView(
         }
     });
     let settings = Memo::new(move |_| Settings {
-        fields: [
-            overlap.get(),
-            minimum.get(),
-            maximum.get(),
-            tm.get(),
-            flank.get(),
-            max_oligo.get(),
-            min_paired.get(),
-            comparisons.get(),
-            candidates.get(),
-            pairs.get(),
-        ],
+        fields: (overlap.get(), primer_options.get()),
         epoch: epoch.get(),
         current: current.get(),
         draft: model::context_draft(draft.get()),
@@ -159,18 +89,7 @@ pub fn EditedAssemblyPrimerView(
     let read_options = move || {
         let mut options = model::Options::default();
         options.overlap = integer(&overlap.get_untracked(), "uniform junction overlap")?;
-        let p = &mut options.preparation;
-        p.primer_options.min_length =
-            integer(&minimum.get_untracked(), "minimum annealing length")?;
-        p.primer_options.max_length =
-            integer(&maximum.get_untracked(), "maximum annealing length")?;
-        p.primer_options.target_tm_c = temperature(&tm.get_untracked())?;
-        p.primer_options.max_pairs = integer(&pairs.get_untracked(), "ranked primer pairs")?;
-        p.homology_flank = integer(&flank.get_untracked(), "unchanged OE flank")?;
-        p.max_oligo_length = integer(&max_oligo.get_untracked(), "maximum total oligo length")?;
-        p.min_paired_bases = integer(&min_paired.get_untracked(), "minimum terminal pairing")?;
-        p.max_comparisons = integer(&comparisons.get_untracked(), "terminal comparison budget")?;
-        p.max_candidates = integer(&candidates.get_untracked(), "retained terminal pairings")?;
+        options.preparation = primer_options.get_untracked().native()?;
         Ok::<_, String>(options)
     };
     let prepare = Callback::new(move |()| {
@@ -308,21 +227,8 @@ pub fn EditedAssemblyPrimerView(
         <Show when=move||!eligible.get()><p class="helper">"Use two to twelve overlap contributions. Keep active digest, paired-oligo and declared-chemistry preparations in their existing workflow, or explicitly choose plain PCR before using this proposal."</p></Show>
         <div class="primer-grid">
             <label>"Uniform junction homology (bp)"<input type="number" min="1" max="80" prop:value=move||overlap.get() on:input=move|e|overlap.set(event_target_value(&e))/></label>
-            <label>"Minimum annealing length"<input type="number" min="8" max="80" prop:value=move||minimum.get() on:input=move|e|minimum.set(event_target_value(&e))/></label>
-            <label>"Maximum annealing length"<input type="number" min="8" max="80" prop:value=move||maximum.get() on:input=move|e|maximum.set(event_target_value(&e))/></label>
-            <label>"Target annealing Tm (°C)"<input type="number" min="-50" max="100" step="0.1" prop:value=move||tm.get() on:input=move|e|tm.set(event_target_value(&e))/></label>
-            <label>"Unchanged OE flank on each side (bp)"<input type="number" min="1" max="200" prop:value=move||flank.get() on:input=move|e|flank.set(event_target_value(&e))/></label>
-            <label>"Maximum total oligo length"<input type="number" min="8" max="200" prop:value=move||max_oligo.get() on:input=move|e|max_oligo.set(event_target_value(&e))/></label>
         </div>
-        <details><summary>"Search limits and existing tails"</summary>
-            <p class="helper">"Nonempty active outer-PCR tails must already match the assembly-derived tails. Conflicts require an explicit change in that contribution’s editor; this proposal does not silently replace them."</p>
-            <div class="primer-grid">
-                <label>"Ranked pairs per primer call"<input type="number" min="1" max="20" prop:value=move||pairs.get() on:input=move|e|pairs.set(event_target_value(&e))/></label>
-                <label>"Minimum OE terminal pairing (bp)"<input type="number" min="1" prop:value=move||min_paired.get() on:input=move|e|min_paired.set(event_target_value(&e))/></label>
-                <label>"Terminal comparison budget"<input type="number" min="1" max="50000000" prop:value=move||comparisons.get() on:input=move|e|comparisons.set(event_target_value(&e))/></label>
-                <label>"Retained terminal pairings"<input type="number" min="1" max="1000" prop:value=move||candidates.get() on:input=move|e|candidates.set(event_target_value(&e))/></label>
-            </div>
-        </details>
+        <super::overlap_options::view::PrimerOptionsForm value=primer_options/>
         <button class="button secondary" disabled=move||pending.get()||!current.get()||!eligible.get() on:click=move|_|prepare.run(())>"Propose primers for all contributions"</button>
         <Show when=move||pending.get()><button class="text-tool" on:click=move|_|{generation.update(|g|*g=g.wrapping_add(1));if let Some(w)=worker.get_value(){w.close();}worker.set_value(None);pending.set(false);proposal.set(None);status.set("Whole-assembly primer proposal canceled.".into());}>"Cancel"</button></Show>
         <p role="status">{move||status.get()}</p>

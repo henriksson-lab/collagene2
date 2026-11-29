@@ -284,7 +284,11 @@ pub fn AssemblyLibraryView(
             }
         });
     };
-    view!{<details class="assembly-library-edit"><summary>"Edit source-bin layout and recover drafts"</summary>
+    view!{
+        <super::primer_proposals::view::LibraryPrimerProposals draft=draft epoch=epoch
+            snapshot=snapshot validate=validate on_restore=on_restore db=db workspace_busy=workspace_busy
+            loaded=loaded save_generation=save_generation message=message/>
+        <details class="assembly-library-edit"><summary>"Edit source-bin layout and recover drafts"</summary>
         <p class="helper">"Add, remove or reorder bins across the selected construct library. Source identities and literal preparations are retained. Changed neighbors require primer/junction review; exact previous raw work is saved before publication."</p>
         <fieldset disabled=move||edit_locked.get() style="border:0;margin:0;padding:0;min-width:0">
             {move||{

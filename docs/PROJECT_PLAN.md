@@ -5883,8 +5883,8 @@ unmodified and unknown sites require distinct evidence; actual parental template
 and newly synthesized PCR material must remain bound to their native source and
 operation. Cleavage cannot prove physical template removal. The [source-specific scientific admission notes](audits/parental-template-admission-current.md)
 must be reviewed before adding a treatment operation.
-Physical Gateway continuation and library-wide primer proposals remain open
-alongside the existing broader plan. No completed helper or passing focused test
+Physical Gateway continuation remains open; library-wide primer proposals are
+being integrated as described below. No completed helper or passing focused test
 redefines full delivery or final user acceptance.
 
 
@@ -5928,3 +5928,62 @@ current profile/conditions membership, while documentary receipt validation
 retains current-format historical pins. [Exact source and execution ledger](audits/dpni-template-current-integration.json)
 and [scope summary](audits/dpni-template-current.md) record the boundary. Final
 GUI/platform acceptance remains unperformed and the broader goal stays active.
+
+### Library-wide overlap primer review — current implementation batch
+
+Extend the existing whole-construct primer owner across explicitly selected
+library rows. Each row retains its original source events, contribution roles,
+literal edits and independent intended target. Shared source choices are never
+rewritten when one construct accepts different primers. The supported automatic
+route uses explicit overlap constructs with uniform overlaps; existing-target-only
+declarations, conflicting extra tails and unsupported preparation chemistry remain
+visible for manual work rather than being silently reinterpreted.
+
+A private native session computes rows in original order and retains bounded
+proposal evidence. Inspection is read-only. Application requires an explicit
+accept/skip decision for every selected row, an acknowledgement for an incomplete
+preview, and the unchanged workspace/request context. Invalid previews cannot be
+accepted. Accepted results edit only construct-local preparations; ordinary native
+compilation and verification are still required before recording or releasing
+products. The web workflow uses existing draft recovery and checks its resulting
+canonical library projection against the native matrix before committing edits.
+
+The session shares the existing primer comparison and material reservation ledger
+across rows. Saved-source reconstruction has separate admission limits and retains
+the native origin traversal limits; the primer counter is not an end-to-end runtime
+measurement. Failed work remains charged, indexed failures remain visible, and a
+row that cannot fit does not prevent a later smaller row from being considered.
+Worker schema146 adds private begin/advance/inspect/apply messages. MCP adds five
+matching lifecycle tools, including explicit close, with live-session retention
+charged to the existing memory quota. Native compilation across the three affected
+packages, web/worker WASM compilation, 44 distinct effective focused cases and the
+actual default 235-tool memory-only MCP stdio check pass. One shared web method
+needed crate-level visibility; two new fixture cases needed the normal draft
+synchronization and retained active draft before testing recovery. Only affected
+cases were reexecuted. [Source and execution evidence](audits/library-primer-current-integration.json)
+records the retained passing cases. Browser/platform acceptance remains unperformed,
+and the full product goal remains active.
+
+### Next assembly workflow batch: continue from an actual saved product
+
+The finalized native receipt already retains the construct event, run identity
+and original indexed product bindings. Preserve these through the web finalization
+callback, let the user explicitly select the next source, and obtain the existing
+fresh material-origin inspection before preparing a normal next assembly draft.
+Do not promote an intermediate viewer's molecule or matching sequence into stock.
+Circular products still require an explicit preparation choice, and the next
+intended construct remains independently declared.
+
+Preserve the previous raw draft with the existing named-design owner and persist
+that save plus the next draft in one guarded transaction. Current library recovery
+requires the same actual library identity and monotonic allocation highwater;
+it must not be repurposed by inventing a matching identity for an unrelated draft.
+Name collisions, storage bounds, cancellation and stale workspace/draft/selection
+must refuse the whole handoff without discarding previous work.
+
+Add a compact bounded route view rooted in the selected native origin. Follow
+actual reconstruction operands and keep repeated uses as separate contribution
+occurrences. Existing event-history nodes alone do not represent those occurrences.
+Reuse canonical origin traversal and its limits; distinguish documentary historical
+status from a fresh replay. This first delivery uses existing native plans and
+protocols, with no new persisted hierarchy representation or global optimizer.

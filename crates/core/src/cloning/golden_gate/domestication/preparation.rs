@@ -465,6 +465,9 @@ pub fn materialize(
                 used: extra,
                 limit: 100_000_000,
                 materialized: extra,
+                material_limit: 64 << 20,
+                work_refusals: 0,
+                material_refusals: 0,
             };
             let fresh = request
                 .origin

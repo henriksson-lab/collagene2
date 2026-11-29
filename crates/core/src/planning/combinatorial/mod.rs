@@ -2129,3 +2129,34 @@ impl Evaluation {
 pub mod batch;
 pub mod export;
 pub mod release;
+
+impl IndependentIntent {
+    /// Normalize only the existing literal declaration vocabulary, never target DNA.
+    pub(crate) fn edited_request(&self) -> assembly_edit_intent::Request {
+        match self {
+            Self::Edits(report) => report.request.clone(),
+            Self::Substitutions(report) => assembly_edit_intent::Request {
+                base: report.request.clone(),
+                edits: Vec::new(),
+            },
+            Self::Regions(report) => assembly_edit_intent::Request {
+                base: assembly_substitution_intent::Request {
+                    base: report.request.clone(),
+                    junction_edits: Vec::new(),
+                    substitutions: Vec::new(),
+                },
+                edits: Vec::new(),
+            },
+            Self::Junctions(report) => assembly_edit_intent::Request {
+                base: assembly_substitution_intent::Request {
+                    base: report.base_request.clone(),
+                    junction_edits: report.edits.clone(),
+                    substitutions: Vec::new(),
+                },
+                edits: Vec::new(),
+            },
+        }
+    }
+}
+
+pub mod primer_proposals;

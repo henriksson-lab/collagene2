@@ -873,6 +873,24 @@ pub fn design(
     r: &Request,
     workspace: Option<&Workspace>,
 ) -> Result<Report, Error> {
+    let mut budget = extension::Budget {
+        used: 0,
+        limit: MAX_WORK,
+        materialized: 0,
+        material_limit: 64 << 20,
+        work_refusals: 0,
+        material_refusals: 0,
+    };
+    design_with_budget(inputs, r, workspace, &mut budget, None)
+}
+/// Same proposal kernel with one caller-owned ledger across selected constructs.
+pub(crate) fn design_with_budget(
+    inputs: &[PlanInput],
+    r: &Request,
+    workspace: Option<&Workspace>,
+    budget: &mut extension::Budget,
+    declared: Option<&assembly_recipe::Recipe>,
+) -> Result<Report, Error> {
     let context_revision = design_revision(inputs, r, workspace)?;
     let borrowed = inputs
         .iter()
@@ -889,11 +907,9 @@ pub fn design(
         .map(|i| (i.id.as_str(), &i.molecule))
         .collect::<BTreeMap<_, _>>();
     let (work, material) = reserved_scope(&views, r, &geometry, &tails)?;
-    let mut budget = extension::Budget {
-        used: work,
-        limit: MAX_WORK,
-        materialized: material,
-    };
+    if !budget.reserve(work) || !budget.reserve_material(material) {
+        return Err(Error::TooLarge);
+    }
     // Intent is a separate source/literal construction before molecular proposals.
     let mut rows = Vec::with_capacity(geometry.len());
     let mut fragments = Vec::with_capacity(geometry.len());
@@ -917,12 +933,12 @@ pub fn design(
             crate::cloning::pcr::source::Template::reference(original)?
         };
         let (mut preparation, design) = if row.edits.is_empty() {
-            ordinary(source, r, row, tail, &mut budget)?
+            ordinary(source, r, row, tail, budget)?
         } else {
             let proposal = extension::compile_source_with_budget(
                 source,
                 &row_request(r, row, tail, source.strand),
-                &mut budget,
+                budget,
             )?;
             (
                 Preparation::OverlapExtensionPcr {
@@ -960,7 +976,7 @@ pub fn design(
         rows.push(design);
     }
     let base = &r.intent.base.base;
-    let recipe = assembly_recipe::Recipe {
+    let mut recipe = assembly_recipe::Recipe {
         standard: None,
         name: base.name.clone(),
         fragments,
@@ -968,13 +984,37 @@ pub fn design(
         circular: base.circular,
         options: r.profile_options.clone(),
     };
+    if let Some(declared) = declared {
+        if declared.fragments.len() != recipe.fragments.len() {
+            return Err(bad("declared preparation roster differs from proposal"));
+        }
+        recipe.fragments = declared
+            .fragments
+            .iter()
+            .zip(&recipe.fragments)
+            .map(|(old, proposed)| proposed_fragment(old, proposed))
+            .collect::<Result<_, _>>()?;
+        recipe.standard = declared.standard.clone();
+    }
     let preview = r.finishing.preview(inputs, &intent.target, &recipe)?;
-    let report=Report{engine_version:ENGINE_VERSION.into(),context_revision,source_revisions:inputs.iter().map(|i|i.revision.clone()).collect(),source_frames,request:r.clone(),intent,recipe,tails,rows,preview,warnings:vec![
+    let report = Report {
+        engine_version: ENGINE_VERSION.into(),
+        context_revision,
+        source_revisions: inputs.iter().map(|i| i.revision.clone()).collect(),
+        source_frames,
+        request: r.clone(),
+        intent,
+        recipe,
+        tails,
+        rows,
+        preview,
+        warnings: vec![
         "Every source contribution, junction trim/insert, SNP and internal edit is a literal declaration built independently of molecular reconstruction. Outgoing homology is taken from the next edited retained source core, never chosen from a successful reconstructed product or arbitrary target.".into(),
-        "Ordinary rows use source-bound ranked exact PCR; edited rows use two PCR branches, physical reciprocal extension and outer PCR. One shared100M comparison-work/material ledger covers native primer/PCR/junction searches and the declared final whole-recipe molecular search reservation; no role receives an independent100M allowance. Literal-reference/annotation construction and closed-origin replay retain their separate native aggregate/copy/replay bounds;100M is not an absolute end-to-end runtime bound.".into(),
+        "Ordinary rows use source-bound ranked exact PCR; edited rows use two PCR branches, physical reciprocal extension and outer PCR. One caller-owned comparison-work/material ledger covers native primer/PCR/junction searches and the declared final whole-recipe molecular search reservation; no role receives an independent allowance. Literal-reference/annotation construction and closed-origin replay retain their separate native aggregate/copy/replay bounds; this ledger is not an absolute end-to-end runtime bound.".into(),
         "Per-row ranked calls and search notes are proposal evidence, not a separate molecular assessment. The one final preview replays declared exact saved origins and retains originating/terminal/PCR uncertainty. Component selection and reference agreement do not establish isolation or experimental success.".into(),
-        format!("Shared charged comparison work{} of{}; materialized/reserved base units{} of64MiB. Native ranked lists and caps are retained per role; no global search optimality is asserted.",budget.used,MAX_WORK,budget.materialized),
-    ]};
+        format!("Shared charged comparison work{} of{}; materialized/reserved base units{} of{}. Native ranked lists and caps are retained per role; no global search optimality is asserted.",budget.used,budget.limit,budget.materialized,budget.material_limit),
+        ],
+    };
     report.validate_binding(&report.context_revision)?;
     Ok(report)
 }
@@ -1512,4 +1552,114 @@ impl Report {
         }
         self.validate()
     }
+}
+
+/// Apply only a supported primer replacement, preserving source-generation and
+/// saved-origin declarations. Nonempty active tails require exact agreement.
+pub(crate) fn proposed_fragment(
+    original: &FragmentSpec,
+    proposed: &FragmentSpec,
+) -> Result<FragmentSpec, Error> {
+    if original.role != proposed.role
+        || original.input_id != proposed.input_id
+        || original.reverse != proposed.reverse
+    {
+        return Err(bad(
+            "primer proposal cannot change source role or preparation orientation",
+        ));
+    }
+    fn child(p: &Preparation) -> Result<Preparation, Error> {
+        match p {
+            Preparation::FromRun { preparation, .. }
+            | Preparation::FromDerived { preparation, .. } => preparation.preparation(),
+            _ => Ok(p.clone()),
+        }
+    }
+    fn origin(p: &Preparation) -> Result<Option<String>, Error> {
+        match p {
+            Preparation::FromRun { origin, .. } => {
+                Ok(Some(crate::encoding::bounded_json::hash(&("run", origin))?))
+            }
+            Preparation::FromDerived { origin, .. } => Ok(Some(
+                crate::encoding::bounded_json::hash(&("derived", origin))?,
+            )),
+            _ => Ok(None),
+        }
+    }
+    if origin(&original.preparation)? != origin(&proposed.preparation)? {
+        return Err(bad("primer proposal cannot replace saved material origin"));
+    }
+    let old = child(&original.preparation)?;
+    let next = child(&proposed.preparation)?;
+    fn source_strands(
+        p: &Preparation,
+    ) -> Option<(crate::chemistry::Strand, crate::chemistry::Strand)> {
+        match p {
+            Preparation::ExactPcr {
+                template_strand, ..
+            } => Some((*template_strand, *template_strand)),
+            // The mismatch-PCR owner explicitly operates on the original Top frame.
+            Preparation::MismatchPcr { .. } => {
+                Some((crate::chemistry::Strand::Top, crate::chemistry::Strand::Top))
+            }
+            Preparation::OverlapExtensionPcr { request } => {
+                Some((request.left.template_strand, request.right.template_strand))
+            }
+            _ => None,
+        }
+    }
+    if let Some(declared) = source_strands(&old) {
+        if source_strands(&next) != Some(declared) {
+            return Err(bad(
+                "primer proposal cannot reinterpret explicit template strands",
+            ));
+        }
+    }
+    if let (
+        Preparation::OverlapExtensionPcr { request: old },
+        Preparation::OverlapExtensionPcr { request: next },
+    ) = (&old, &next)
+    {
+        if old.outer.template_strand != next.outer.template_strand {
+            return Err(bad(
+                "primer proposal cannot reinterpret the explicit outer-PCR template strand",
+            ));
+        }
+    }
+    let tails = |p: &Preparation| -> Result<(String, String), Error> {
+        match p {
+            Preparation::WholeLinear => Ok((String::new(), String::new())),
+            Preparation::ExactPcr {
+                forward, reverse, ..
+            }
+            | Preparation::MismatchPcr {
+                forward, reverse, ..
+            } => Ok((forward.tail.clone(), reverse.tail.clone())),
+            Preparation::OverlapExtensionPcr { request } => Ok((
+                request.outer.forward.tail.clone(),
+                request.outer.reverse.tail.clone(),
+            )),
+            _ => Err(bad(
+                "retain active digest, paired oligo or declared chemistry preparation explicitly",
+            )),
+        }
+    };
+    let (old_f, old_r) = tails(&old)?;
+    let (new_f, new_r) = tails(&next)?;
+    if (!old_f.is_empty() && old_f != new_f) || (!old_r.is_empty() && old_r != new_r) {
+        return Err(bad(
+            "nonempty active PCR tails conflict with assembly-derived tails",
+        ));
+    }
+    if !matches!(
+        next,
+        Preparation::ExactPcr { .. } | Preparation::OverlapExtensionPcr { .. }
+    ) {
+        return Err(bad(
+            "proposal must retain explicit native exact or overlap-extension PCR",
+        ));
+    }
+    let mut result = proposed.clone();
+    result.generation = original.generation.clone();
+    Ok(result)
 }

@@ -1,0 +1,2290 @@
+{
+  "recorded_at": "2026-11-29T02:11:59.689982+00:00",
+  "scope": "Selected library overlap primer proposal, review and construct-local application; private native, binary worker, web model and MCP lifecycle integration.",
+  "source": {
+    "captured_at": "2026-11-29T02:10:16.763096+00:00",
+    "base_commit": "eaf037f442d70f736fbf16c2e1c30c7c1356a7e2",
+    "changed_input_files": {
+      "crates/core/src/cloning/assembly/edited_primers.rs": {
+        "sha256": "9961298ec21332388485ce146e688ff88eae6e961b5c3cc4e835ef676394abe9",
+        "bytes": 62579
+      },
+      "crates/core/src/cloning/golden_gate/domestication/preparation.rs": {
+        "sha256": "8b6730c3f4c131eac584c5fc7ad19383db56bd6411a4252f664c7e75a5644174",
+        "bytes": 34431
+      },
+      "crates/core/src/cloning/overlap/extension/primers.rs": {
+        "sha256": "399ea88ba9827dc1260d56427e5d96be777ffe7d01fa5364710d303489092af8",
+        "bytes": 58308
+      },
+      "crates/core/src/planning/combinatorial/mod.rs": {
+        "sha256": "3f957425fc07e411aa0f2eaa5c69b4ca76af19f4b21ee9cef55aa54f50dfc5f6",
+        "bytes": 87458
+      },
+      "crates/core/src/planning/combinatorial/primer_proposals/mod.rs": {
+        "sha256": "53677868c987b0d1916c99fed84f286ee80c8234cde7d18073910f6d32d25b7c",
+        "bytes": 35830
+      },
+      "crates/core/src/planning/combinatorial/primer_proposals/tests.rs": {
+        "sha256": "773cd2e34c8f952e863cf4da85b12893aa6d044f886f23c736748494f7c1ad2e",
+        "bytes": 6379
+      },
+      "crates/core/src/protocol/envelope.rs": {
+        "sha256": "c6074aea9d6aa629176167e68668c7aeab30107bd8c0f7af5a5063a17acf50f7",
+        "bytes": 8984
+      },
+      "crates/core/src/protocol/execution/router.rs": {
+        "sha256": "c08683074291279e3ff22d49cb80b5289aefcb675a228ab9e6e1cee564836664",
+        "bytes": 39300
+      },
+      "crates/core/src/protocol/request.rs": {
+        "sha256": "1415799a76649cb3460d7b9f2d7d6516673b64da594e4c72ad9e25d72dcb4860",
+        "bytes": 35879
+      },
+      "crates/core/src/protocol/response.rs": {
+        "sha256": "f2fba9b96f2c473dd679b2ac24fa07760b0319b1abe0d80d3e7489abcf536dc2",
+        "bytes": 45053
+      },
+      "crates/core/src/protocol/schema.rs": {
+        "sha256": "c1dbe87d8d61b605533a8c70ff306fca77178d9a2a902c90451ddd0b12e7d311",
+        "bytes": 52393
+      },
+      "crates/core/src/protocol/session.rs": {
+        "sha256": "9567179471a57ad1373952d5137520e4988368be52daf177e544a86a8ff41a99",
+        "bytes": 13221
+      },
+      "crates/core/tests/assembly/combinatorial/mod.rs": {
+        "sha256": "6e22187b0f02e3993e385c8926b5a20d59bdc820dc77f443cf88137d2141db73",
+        "bytes": 424
+      },
+      "crates/core/tests/assembly/combinatorial/primer_proposal_protocol.rs": {
+        "sha256": "ab247b5dc0dea0d1c265dd6b3b613f978cc2fb317ee60f64b5d585061bc20e64",
+        "bytes": 5667
+      },
+      "crates/core/tests/assembly/combinatorial/primer_proposals.rs": {
+        "sha256": "1652b35f571401d19e94f003cb457f1a3c0c8275ccfecdec1bc59e2cd98a3c9d",
+        "bytes": 20318
+      },
+      "crates/mcp/src/lib.rs": {
+        "sha256": "8a3a4784e7de154e55809696e7ebce597b7f6be577e5ea0f49c36a675c3ac90f",
+        "bytes": 223
+      },
+      "crates/mcp/src/session/mod.rs": {
+        "sha256": "7021c15efbf0b16451ced2765e0d5fb4eed085002a958f4a874284bd9e4c958d",
+        "bytes": 54843
+      },
+      "crates/mcp/src/session/primer_proposals.rs": {
+        "sha256": "e81750fbf0e78b6a36fd20f6fe701973005b31730d18d9b5149c59af12277ff1",
+        "bytes": 4299
+      },
+      "crates/mcp/src/session/primer_proposals/tests.rs": {
+        "sha256": "984aea136e4e2d3a0febc71e0a0adfcedbc6167ea8527599fbae6d4bd6958fca",
+        "bytes": 3580
+      },
+      "crates/mcp/src/tools/assembly/combinatorial_tools.rs": {
+        "sha256": "6e71292abb34fdf7da6bacad405a6788a854d66ef76d79c2c09b8aceaed71ae5",
+        "bytes": 28921
+      },
+      "crates/mcp/src/tools/assembly/library_primer_tools.rs": {
+        "sha256": "90e4ab3aa705cd74efb0a3755cc500deec3ad98c3f3d18525a212b8cef7ee825",
+        "bytes": 7829
+      },
+      "crates/mcp/src/tools/assembly/mod.rs": {
+        "sha256": "b9e1ea8002621f7c989eedbf0954fef4ca377d913123e85854dfb994991ec2ba",
+        "bytes": 122747
+      },
+      "crates/mcp/tests/assembly/library_primer_tools.rs": {
+        "sha256": "47f8a49933f120caddd57eca63f91eb737a343df5961249b8777e6d1e0c9a0c1",
+        "bytes": 10663
+      },
+      "crates/mcp/tests/assembly/main.rs": {
+        "sha256": "02c6a4bef515d8324f744fb07c384e872cd9ddea50ed8f61d22494dea2b920da",
+        "bytes": 469
+      },
+      "crates/web/src/assembly/draft/assembly_alternatives.rs": {
+        "sha256": "cbf1f301429ee3cfef0ac6184e6b85233997ad9baed88648d8a49c1def4239e6",
+        "bytes": 40909
+      },
+      "crates/web/src/assembly/library/assembly_library_commit.rs": {
+        "sha256": "293b80a5634c75660cb424ce9d6b944afb16a4aaecd382bc59037f0c50c3bd61",
+        "bytes": 21908
+      },
+      "crates/web/src/assembly/library/assembly_library_view.rs": {
+        "sha256": "2a3d0e8d8c73f91c9c57913eca2eb60c62424dc5d4170851213f12c8b5764ec0",
+        "bytes": 20413
+      },
+      "crates/web/src/assembly/library/mod.rs": {
+        "sha256": "cdf6846b9aded263b170704358556df13b415b9bb891ef91a3c847c4b22e4743",
+        "bytes": 1060
+      },
+      "crates/web/src/assembly/library/primer_proposals/details.rs": {
+        "sha256": "feafe80ddb3d3bfb023b0b89eb07142cd1e2cb97241a93b7954bb4360050b3d5",
+        "bytes": 4110
+      },
+      "crates/web/src/assembly/library/primer_proposals/mod.rs": {
+        "sha256": "82007aa406dbc4a751e30a378e04a7cac00de849bfd50e2d309b31bde1193a97",
+        "bytes": 240
+      },
+      "crates/web/src/assembly/library/primer_proposals/model.rs": {
+        "sha256": "d07d84253421ee8d0e8c15422f0dce2dfa1157aa004efd3b66c609b2bde3753e",
+        "bytes": 11012
+      },
+      "crates/web/src/assembly/library/primer_proposals/tests.rs": {
+        "sha256": "f11cde7be1353ab9208438e9b2c2633926fde2bf9aea8c3b0648938c91341aff",
+        "bytes": 10057
+      },
+      "crates/web/src/assembly/library/primer_proposals/view.rs": {
+        "sha256": "c4262ec3c5e977e636d6eef1807f08746e8afd9e41fe2a52e88c26b611ee0020",
+        "bytes": 25451
+      },
+      "crates/web/src/assembly/primer_design/assembly_edited_primer_model.rs": {
+        "sha256": "ca2c20e767a18196fe54527cc9ce7763465e58079517c3dbc7380518cb6b6b7c",
+        "bytes": 41755
+      },
+      "crates/web/src/assembly/primer_design/assembly_edited_primer_view.rs": {
+        "sha256": "da3f1b532786f36b9ea98b1c83323d5e467a055664f24f75597873f9aef6db88",
+        "bytes": 14088
+      },
+      "crates/web/src/assembly/primer_design/mod.rs": {
+        "sha256": "0e9370d313d8ab815e079a9c82eda186b9248b3bfec96491dad5c0afe74d84a8",
+        "bytes": 790
+      },
+      "crates/web/src/assembly/primer_design/overlap_options/mod.rs": {
+        "sha256": "80348dd3f85243139fb2ab804466cecc5c16233e21e3af79deb59bea5442e009",
+        "bytes": 134
+      },
+      "crates/web/src/assembly/primer_design/overlap_options/model.rs": {
+        "sha256": "42a8851ba12fe63b910f72050f127ce9bd8ceb2eb49cce0fded2cecfe77bca51",
+        "bytes": 3965
+      },
+      "crates/web/src/assembly/primer_design/overlap_options/view.rs": {
+        "sha256": "cdd3bf43319c0a20d40aae0a41d357437fdb640b6ebbe51078a6d79230c5eea1",
+        "bytes": 3404
+      },
+      "crates/web/src/cloning/preparation/cloning_methods_model.rs": {
+        "sha256": "ba859fe517d1dc44d04d6db817ecd706936a2f2ac272a4807624ca630c1ae63a",
+        "bytes": 68997
+      }
+    }
+  },
+  "compilation": {
+    "native": {
+      "exit_code": 0,
+      "seconds": 26.467352867126465,
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-core",
+        "-p",
+        "collagene-mcp",
+        "-p",
+        "collagene-web",
+        "--features",
+        "collagene-core/json-schema",
+        "--no-run",
+        "--message-format=json"
+      ],
+      "env": {
+        "TMPDIR": "/big/temp/collagene2-tmp",
+        "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_TEST_DEBUG": "0"
+      }
+    },
+    "wasm": {
+      "exit_code": 0,
+      "seconds": 217.87093591690063,
+      "command": [
+        "cargo",
+        "check",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-web",
+        "--bins",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--message-format=json"
+      ],
+      "env": {
+        "TMPDIR": "/big/temp/collagene2-tmp",
+        "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_TEST_DEBUG": "0"
+      }
+    }
+  },
+  "initial_compilation_failures": {
+    "native": {
+      "exit_code": 101,
+      "seconds": 288.78836488723755
+    },
+    "wasm": {
+      "exit_code": 101,
+      "seconds": 485.7579333782196
+    },
+    "diagnostic": "E0624: library role-resolution method was private; fixed by sharing the existing method within the web crate."
+  },
+  "retained_passing_cases": 43,
+  "retained_execution_sources": [
+    {
+      "snapshot": 1,
+      "case_count": 8,
+      "source": {
+        "captured_at": "2026-11-29T01:48:48.939617+00:00",
+        "base_commit": "eaf037f442d70f736fbf16c2e1c30c7c1356a7e2",
+        "changed_input_files": {
+          "crates/core/src/cloning/assembly/edited_primers.rs": {
+            "sha256": "9961298ec21332388485ce146e688ff88eae6e961b5c3cc4e835ef676394abe9",
+            "bytes": 62579
+          },
+          "crates/core/src/cloning/golden_gate/domestication/preparation.rs": {
+            "sha256": "8b6730c3f4c131eac584c5fc7ad19383db56bd6411a4252f664c7e75a5644174",
+            "bytes": 34431
+          },
+          "crates/core/src/cloning/overlap/extension/primers.rs": {
+            "sha256": "399ea88ba9827dc1260d56427e5d96be777ffe7d01fa5364710d303489092af8",
+            "bytes": 58308
+          },
+          "crates/core/src/planning/combinatorial/mod.rs": {
+            "sha256": "3f957425fc07e411aa0f2eaa5c69b4ca76af19f4b21ee9cef55aa54f50dfc5f6",
+            "bytes": 87458
+          },
+          "crates/core/src/planning/combinatorial/primer_proposals/mod.rs": {
+            "sha256": "cd69fba1b82b4329a2545b38fabfac3758e1396ad1c5086e4c704341e8558171",
+            "bytes": 35849
+          },
+          "crates/core/src/planning/combinatorial/primer_proposals/tests.rs": {
+            "sha256": "773cd2e34c8f952e863cf4da85b12893aa6d044f886f23c736748494f7c1ad2e",
+            "bytes": 6379
+          },
+          "crates/core/src/protocol/envelope.rs": {
+            "sha256": "c6074aea9d6aa629176167e68668c7aeab30107bd8c0f7af5a5063a17acf50f7",
+            "bytes": 8984
+          },
+          "crates/core/src/protocol/execution/router.rs": {
+            "sha256": "c08683074291279e3ff22d49cb80b5289aefcb675a228ab9e6e1cee564836664",
+            "bytes": 39300
+          },
+          "crates/core/src/protocol/request.rs": {
+            "sha256": "1415799a76649cb3460d7b9f2d7d6516673b64da594e4c72ad9e25d72dcb4860",
+            "bytes": 35879
+          },
+          "crates/core/src/protocol/response.rs": {
+            "sha256": "f2fba9b96f2c473dd679b2ac24fa07760b0319b1abe0d80d3e7489abcf536dc2",
+            "bytes": 45053
+          },
+          "crates/core/src/protocol/schema.rs": {
+            "sha256": "c1dbe87d8d61b605533a8c70ff306fca77178d9a2a902c90451ddd0b12e7d311",
+            "bytes": 52393
+          },
+          "crates/core/src/protocol/session.rs": {
+            "sha256": "9567179471a57ad1373952d5137520e4988368be52daf177e544a86a8ff41a99",
+            "bytes": 13221
+          },
+          "crates/core/tests/assembly/combinatorial/mod.rs": {
+            "sha256": "6e22187b0f02e3993e385c8926b5a20d59bdc820dc77f443cf88137d2141db73",
+            "bytes": 424
+          },
+          "crates/core/tests/assembly/combinatorial/primer_proposal_protocol.rs": {
+            "sha256": "ab247b5dc0dea0d1c265dd6b3b613f978cc2fb317ee60f64b5d585061bc20e64",
+            "bytes": 5667
+          },
+          "crates/core/tests/assembly/combinatorial/primer_proposals.rs": {
+            "sha256": "1652b35f571401d19e94f003cb457f1a3c0c8275ccfecdec1bc59e2cd98a3c9d",
+            "bytes": 20318
+          },
+          "crates/mcp/src/lib.rs": {
+            "sha256": "8a3a4784e7de154e55809696e7ebce597b7f6be577e5ea0f49c36a675c3ac90f",
+            "bytes": 223
+          },
+          "crates/mcp/src/session/mod.rs": {
+            "sha256": "7021c15efbf0b16451ced2765e0d5fb4eed085002a958f4a874284bd9e4c958d",
+            "bytes": 54843
+          },
+          "crates/mcp/src/session/primer_proposals.rs": {
+            "sha256": "e81750fbf0e78b6a36fd20f6fe701973005b31730d18d9b5149c59af12277ff1",
+            "bytes": 4299
+          },
+          "crates/mcp/src/session/primer_proposals/tests.rs": {
+            "sha256": "984aea136e4e2d3a0febc71e0a0adfcedbc6167ea8527599fbae6d4bd6958fca",
+            "bytes": 3580
+          },
+          "crates/mcp/src/tools/assembly/combinatorial_tools.rs": {
+            "sha256": "6e71292abb34fdf7da6bacad405a6788a854d66ef76d79c2c09b8aceaed71ae5",
+            "bytes": 28921
+          },
+          "crates/mcp/src/tools/assembly/library_primer_tools.rs": {
+            "sha256": "90e4ab3aa705cd74efb0a3755cc500deec3ad98c3f3d18525a212b8cef7ee825",
+            "bytes": 7829
+          },
+          "crates/mcp/src/tools/assembly/mod.rs": {
+            "sha256": "b9e1ea8002621f7c989eedbf0954fef4ca377d913123e85854dfb994991ec2ba",
+            "bytes": 122747
+          },
+          "crates/mcp/tests/assembly/library_primer_tools.rs": {
+            "sha256": "47f8a49933f120caddd57eca63f91eb737a343df5961249b8777e6d1e0c9a0c1",
+            "bytes": 10663
+          },
+          "crates/mcp/tests/assembly/main.rs": {
+            "sha256": "02c6a4bef515d8324f744fb07c384e872cd9ddea50ed8f61d22494dea2b920da",
+            "bytes": 469
+          },
+          "crates/web/src/assembly/library/assembly_library_commit.rs": {
+            "sha256": "293b80a5634c75660cb424ce9d6b944afb16a4aaecd382bc59037f0c50c3bd61",
+            "bytes": 21908
+          },
+          "crates/web/src/assembly/library/assembly_library_view.rs": {
+            "sha256": "2a3d0e8d8c73f91c9c57913eca2eb60c62424dc5d4170851213f12c8b5764ec0",
+            "bytes": 20413
+          },
+          "crates/web/src/assembly/library/mod.rs": {
+            "sha256": "cdf6846b9aded263b170704358556df13b415b9bb891ef91a3c847c4b22e4743",
+            "bytes": 1060
+          },
+          "crates/web/src/assembly/library/primer_proposals/details.rs": {
+            "sha256": "feafe80ddb3d3bfb023b0b89eb07142cd1e2cb97241a93b7954bb4360050b3d5",
+            "bytes": 4110
+          },
+          "crates/web/src/assembly/library/primer_proposals/mod.rs": {
+            "sha256": "82007aa406dbc4a751e30a378e04a7cac00de849bfd50e2d309b31bde1193a97",
+            "bytes": 240
+          },
+          "crates/web/src/assembly/library/primer_proposals/model.rs": {
+            "sha256": "d07d84253421ee8d0e8c15422f0dce2dfa1157aa004efd3b66c609b2bde3753e",
+            "bytes": 11012
+          },
+          "crates/web/src/assembly/library/primer_proposals/tests.rs": {
+            "sha256": "c5405cbde38fd47112ba77a45a4e925b5d47831521e2c567d7ecfd218b7eaa59",
+            "bytes": 9596
+          },
+          "crates/web/src/assembly/library/primer_proposals/view.rs": {
+            "sha256": "c4262ec3c5e977e636d6eef1807f08746e8afd9e41fe2a52e88c26b611ee0020",
+            "bytes": 25451
+          },
+          "crates/web/src/assembly/primer_design/assembly_edited_primer_model.rs": {
+            "sha256": "ef482d6165f3fe9bf1d09ac1db6c37b4db08d1da101847a5b19402f076acf946",
+            "bytes": 41742
+          },
+          "crates/web/src/assembly/primer_design/assembly_edited_primer_view.rs": {
+            "sha256": "da3f1b532786f36b9ea98b1c83323d5e467a055664f24f75597873f9aef6db88",
+            "bytes": 14088
+          },
+          "crates/web/src/assembly/primer_design/mod.rs": {
+            "sha256": "0e9370d313d8ab815e079a9c82eda186b9248b3bfec96491dad5c0afe74d84a8",
+            "bytes": 790
+          },
+          "crates/web/src/assembly/primer_design/overlap_options/mod.rs": {
+            "sha256": "80348dd3f85243139fb2ab804466cecc5c16233e21e3af79deb59bea5442e009",
+            "bytes": 134
+          },
+          "crates/web/src/assembly/primer_design/overlap_options/model.rs": {
+            "sha256": "42a8851ba12fe63b910f72050f127ce9bd8ceb2eb49cce0fded2cecfe77bca51",
+            "bytes": 3965
+          },
+          "crates/web/src/assembly/primer_design/overlap_options/view.rs": {
+            "sha256": "cdd3bf43319c0a20d40aae0a41d357437fdb640b6ebbe51078a6d79230c5eea1",
+            "bytes": 3404
+          },
+          "crates/web/src/cloning/preparation/cloning_methods_model.rs": {
+            "sha256": "ba859fe517d1dc44d04d6db817ecd706936a2f2ac272a4807624ca630c1ae63a",
+            "bytes": 68997
+          }
+        }
+      }
+    },
+    {
+      "snapshot": 2,
+      "case_count": 34,
+      "source": {
+        "captured_at": "2026-11-29T01:57:29.779039+00:00",
+        "base_commit": "eaf037f442d70f736fbf16c2e1c30c7c1356a7e2",
+        "changed_input_files": {
+          "crates/core/src/cloning/assembly/edited_primers.rs": {
+            "sha256": "9961298ec21332388485ce146e688ff88eae6e961b5c3cc4e835ef676394abe9",
+            "bytes": 62579
+          },
+          "crates/core/src/cloning/golden_gate/domestication/preparation.rs": {
+            "sha256": "8b6730c3f4c131eac584c5fc7ad19383db56bd6411a4252f664c7e75a5644174",
+            "bytes": 34431
+          },
+          "crates/core/src/cloning/overlap/extension/primers.rs": {
+            "sha256": "399ea88ba9827dc1260d56427e5d96be777ffe7d01fa5364710d303489092af8",
+            "bytes": 58308
+          },
+          "crates/core/src/planning/combinatorial/mod.rs": {
+            "sha256": "3f957425fc07e411aa0f2eaa5c69b4ca76af19f4b21ee9cef55aa54f50dfc5f6",
+            "bytes": 87458
+          },
+          "crates/core/src/planning/combinatorial/primer_proposals/mod.rs": {
+            "sha256": "53677868c987b0d1916c99fed84f286ee80c8234cde7d18073910f6d32d25b7c",
+            "bytes": 35830
+          },
+          "crates/core/src/planning/combinatorial/primer_proposals/tests.rs": {
+            "sha256": "773cd2e34c8f952e863cf4da85b12893aa6d044f886f23c736748494f7c1ad2e",
+            "bytes": 6379
+          },
+          "crates/core/src/protocol/envelope.rs": {
+            "sha256": "c6074aea9d6aa629176167e68668c7aeab30107bd8c0f7af5a5063a17acf50f7",
+            "bytes": 8984
+          },
+          "crates/core/src/protocol/execution/router.rs": {
+            "sha256": "c08683074291279e3ff22d49cb80b5289aefcb675a228ab9e6e1cee564836664",
+            "bytes": 39300
+          },
+          "crates/core/src/protocol/request.rs": {
+            "sha256": "1415799a76649cb3460d7b9f2d7d6516673b64da594e4c72ad9e25d72dcb4860",
+            "bytes": 35879
+          },
+          "crates/core/src/protocol/response.rs": {
+            "sha256": "f2fba9b96f2c473dd679b2ac24fa07760b0319b1abe0d80d3e7489abcf536dc2",
+            "bytes": 45053
+          },
+          "crates/core/src/protocol/schema.rs": {
+            "sha256": "c1dbe87d8d61b605533a8c70ff306fca77178d9a2a902c90451ddd0b12e7d311",
+            "bytes": 52393
+          },
+          "crates/core/src/protocol/session.rs": {
+            "sha256": "9567179471a57ad1373952d5137520e4988368be52daf177e544a86a8ff41a99",
+            "bytes": 13221
+          },
+          "crates/core/tests/assembly/combinatorial/mod.rs": {
+            "sha256": "6e22187b0f02e3993e385c8926b5a20d59bdc820dc77f443cf88137d2141db73",
+            "bytes": 424
+          },
+          "crates/core/tests/assembly/combinatorial/primer_proposal_protocol.rs": {
+            "sha256": "ab247b5dc0dea0d1c265dd6b3b613f978cc2fb317ee60f64b5d585061bc20e64",
+            "bytes": 5667
+          },
+          "crates/core/tests/assembly/combinatorial/primer_proposals.rs": {
+            "sha256": "1652b35f571401d19e94f003cb457f1a3c0c8275ccfecdec1bc59e2cd98a3c9d",
+            "bytes": 20318
+          },
+          "crates/mcp/src/lib.rs": {
+            "sha256": "8a3a4784e7de154e55809696e7ebce597b7f6be577e5ea0f49c36a675c3ac90f",
+            "bytes": 223
+          },
+          "crates/mcp/src/session/mod.rs": {
+            "sha256": "7021c15efbf0b16451ced2765e0d5fb4eed085002a958f4a874284bd9e4c958d",
+            "bytes": 54843
+          },
+          "crates/mcp/src/session/primer_proposals.rs": {
+            "sha256": "e81750fbf0e78b6a36fd20f6fe701973005b31730d18d9b5149c59af12277ff1",
+            "bytes": 4299
+          },
+          "crates/mcp/src/session/primer_proposals/tests.rs": {
+            "sha256": "984aea136e4e2d3a0febc71e0a0adfcedbc6167ea8527599fbae6d4bd6958fca",
+            "bytes": 3580
+          },
+          "crates/mcp/src/tools/assembly/combinatorial_tools.rs": {
+            "sha256": "6e71292abb34fdf7da6bacad405a6788a854d66ef76d79c2c09b8aceaed71ae5",
+            "bytes": 28921
+          },
+          "crates/mcp/src/tools/assembly/library_primer_tools.rs": {
+            "sha256": "90e4ab3aa705cd74efb0a3755cc500deec3ad98c3f3d18525a212b8cef7ee825",
+            "bytes": 7829
+          },
+          "crates/mcp/src/tools/assembly/mod.rs": {
+            "sha256": "b9e1ea8002621f7c989eedbf0954fef4ca377d913123e85854dfb994991ec2ba",
+            "bytes": 122747
+          },
+          "crates/mcp/tests/assembly/library_primer_tools.rs": {
+            "sha256": "47f8a49933f120caddd57eca63f91eb737a343df5961249b8777e6d1e0c9a0c1",
+            "bytes": 10663
+          },
+          "crates/mcp/tests/assembly/main.rs": {
+            "sha256": "02c6a4bef515d8324f744fb07c384e872cd9ddea50ed8f61d22494dea2b920da",
+            "bytes": 469
+          },
+          "crates/web/src/assembly/draft/assembly_alternatives.rs": {
+            "sha256": "cbf1f301429ee3cfef0ac6184e6b85233997ad9baed88648d8a49c1def4239e6",
+            "bytes": 40909
+          },
+          "crates/web/src/assembly/library/assembly_library_commit.rs": {
+            "sha256": "293b80a5634c75660cb424ce9d6b944afb16a4aaecd382bc59037f0c50c3bd61",
+            "bytes": 21908
+          },
+          "crates/web/src/assembly/library/assembly_library_view.rs": {
+            "sha256": "2a3d0e8d8c73f91c9c57913eca2eb60c62424dc5d4170851213f12c8b5764ec0",
+            "bytes": 20413
+          },
+          "crates/web/src/assembly/library/mod.rs": {
+            "sha256": "cdf6846b9aded263b170704358556df13b415b9bb891ef91a3c847c4b22e4743",
+            "bytes": 1060
+          },
+          "crates/web/src/assembly/library/primer_proposals/details.rs": {
+            "sha256": "feafe80ddb3d3bfb023b0b89eb07142cd1e2cb97241a93b7954bb4360050b3d5",
+            "bytes": 4110
+          },
+          "crates/web/src/assembly/library/primer_proposals/mod.rs": {
+            "sha256": "82007aa406dbc4a751e30a378e04a7cac00de849bfd50e2d309b31bde1193a97",
+            "bytes": 240
+          },
+          "crates/web/src/assembly/library/primer_proposals/model.rs": {
+            "sha256": "d07d84253421ee8d0e8c15422f0dce2dfa1157aa004efd3b66c609b2bde3753e",
+            "bytes": 11012
+          },
+          "crates/web/src/assembly/library/primer_proposals/tests.rs": {
+            "sha256": "c5405cbde38fd47112ba77a45a4e925b5d47831521e2c567d7ecfd218b7eaa59",
+            "bytes": 9596
+          },
+          "crates/web/src/assembly/library/primer_proposals/view.rs": {
+            "sha256": "c4262ec3c5e977e636d6eef1807f08746e8afd9e41fe2a52e88c26b611ee0020",
+            "bytes": 25451
+          },
+          "crates/web/src/assembly/primer_design/assembly_edited_primer_model.rs": {
+            "sha256": "ca2c20e767a18196fe54527cc9ce7763465e58079517c3dbc7380518cb6b6b7c",
+            "bytes": 41755
+          },
+          "crates/web/src/assembly/primer_design/assembly_edited_primer_view.rs": {
+            "sha256": "da3f1b532786f36b9ea98b1c83323d5e467a055664f24f75597873f9aef6db88",
+            "bytes": 14088
+          },
+          "crates/web/src/assembly/primer_design/mod.rs": {
+            "sha256": "0e9370d313d8ab815e079a9c82eda186b9248b3bfec96491dad5c0afe74d84a8",
+            "bytes": 790
+          },
+          "crates/web/src/assembly/primer_design/overlap_options/mod.rs": {
+            "sha256": "80348dd3f85243139fb2ab804466cecc5c16233e21e3af79deb59bea5442e009",
+            "bytes": 134
+          },
+          "crates/web/src/assembly/primer_design/overlap_options/model.rs": {
+            "sha256": "42a8851ba12fe63b910f72050f127ce9bd8ceb2eb49cce0fded2cecfe77bca51",
+            "bytes": 3965
+          },
+          "crates/web/src/assembly/primer_design/overlap_options/view.rs": {
+            "sha256": "cdd3bf43319c0a20d40aae0a41d357437fdb640b6ebbe51078a6d79230c5eea1",
+            "bytes": 3404
+          },
+          "crates/web/src/cloning/preparation/cloning_methods_model.rs": {
+            "sha256": "ba859fe517d1dc44d04d6db817ecd706936a2f2ac272a4807624ca630c1ae63a",
+            "bytes": 68997
+          }
+        }
+      }
+    },
+    {
+      "snapshot": 4,
+      "case_count": 1,
+      "source": {
+        "captured_at": "2026-11-29T02:08:48.252206+00:00",
+        "base_commit": "eaf037f442d70f736fbf16c2e1c30c7c1356a7e2",
+        "changed_input_files": {
+          "crates/core/src/cloning/assembly/edited_primers.rs": {
+            "sha256": "9961298ec21332388485ce146e688ff88eae6e961b5c3cc4e835ef676394abe9",
+            "bytes": 62579
+          },
+          "crates/core/src/cloning/golden_gate/domestication/preparation.rs": {
+            "sha256": "8b6730c3f4c131eac584c5fc7ad19383db56bd6411a4252f664c7e75a5644174",
+            "bytes": 34431
+          },
+          "crates/core/src/cloning/overlap/extension/primers.rs": {
+            "sha256": "399ea88ba9827dc1260d56427e5d96be777ffe7d01fa5364710d303489092af8",
+            "bytes": 58308
+          },
+          "crates/core/src/planning/combinatorial/mod.rs": {
+            "sha256": "3f957425fc07e411aa0f2eaa5c69b4ca76af19f4b21ee9cef55aa54f50dfc5f6",
+            "bytes": 87458
+          },
+          "crates/core/src/planning/combinatorial/primer_proposals/mod.rs": {
+            "sha256": "53677868c987b0d1916c99fed84f286ee80c8234cde7d18073910f6d32d25b7c",
+            "bytes": 35830
+          },
+          "crates/core/src/planning/combinatorial/primer_proposals/tests.rs": {
+            "sha256": "773cd2e34c8f952e863cf4da85b12893aa6d044f886f23c736748494f7c1ad2e",
+            "bytes": 6379
+          },
+          "crates/core/src/protocol/envelope.rs": {
+            "sha256": "c6074aea9d6aa629176167e68668c7aeab30107bd8c0f7af5a5063a17acf50f7",
+            "bytes": 8984
+          },
+          "crates/core/src/protocol/execution/router.rs": {
+            "sha256": "c08683074291279e3ff22d49cb80b5289aefcb675a228ab9e6e1cee564836664",
+            "bytes": 39300
+          },
+          "crates/core/src/protocol/request.rs": {
+            "sha256": "1415799a76649cb3460d7b9f2d7d6516673b64da594e4c72ad9e25d72dcb4860",
+            "bytes": 35879
+          },
+          "crates/core/src/protocol/response.rs": {
+            "sha256": "f2fba9b96f2c473dd679b2ac24fa07760b0319b1abe0d80d3e7489abcf536dc2",
+            "bytes": 45053
+          },
+          "crates/core/src/protocol/schema.rs": {
+            "sha256": "c1dbe87d8d61b605533a8c70ff306fca77178d9a2a902c90451ddd0b12e7d311",
+            "bytes": 52393
+          },
+          "crates/core/src/protocol/session.rs": {
+            "sha256": "9567179471a57ad1373952d5137520e4988368be52daf177e544a86a8ff41a99",
+            "bytes": 13221
+          },
+          "crates/core/tests/assembly/combinatorial/mod.rs": {
+            "sha256": "6e22187b0f02e3993e385c8926b5a20d59bdc820dc77f443cf88137d2141db73",
+            "bytes": 424
+          },
+          "crates/core/tests/assembly/combinatorial/primer_proposal_protocol.rs": {
+            "sha256": "ab247b5dc0dea0d1c265dd6b3b613f978cc2fb317ee60f64b5d585061bc20e64",
+            "bytes": 5667
+          },
+          "crates/core/tests/assembly/combinatorial/primer_proposals.rs": {
+            "sha256": "1652b35f571401d19e94f003cb457f1a3c0c8275ccfecdec1bc59e2cd98a3c9d",
+            "bytes": 20318
+          },
+          "crates/mcp/src/lib.rs": {
+            "sha256": "8a3a4784e7de154e55809696e7ebce597b7f6be577e5ea0f49c36a675c3ac90f",
+            "bytes": 223
+          },
+          "crates/mcp/src/session/mod.rs": {
+            "sha256": "7021c15efbf0b16451ced2765e0d5fb4eed085002a958f4a874284bd9e4c958d",
+            "bytes": 54843
+          },
+          "crates/mcp/src/session/primer_proposals.rs": {
+            "sha256": "e81750fbf0e78b6a36fd20f6fe701973005b31730d18d9b5149c59af12277ff1",
+            "bytes": 4299
+          },
+          "crates/mcp/src/session/primer_proposals/tests.rs": {
+            "sha256": "984aea136e4e2d3a0febc71e0a0adfcedbc6167ea8527599fbae6d4bd6958fca",
+            "bytes": 3580
+          },
+          "crates/mcp/src/tools/assembly/combinatorial_tools.rs": {
+            "sha256": "6e71292abb34fdf7da6bacad405a6788a854d66ef76d79c2c09b8aceaed71ae5",
+            "bytes": 28921
+          },
+          "crates/mcp/src/tools/assembly/library_primer_tools.rs": {
+            "sha256": "90e4ab3aa705cd74efb0a3755cc500deec3ad98c3f3d18525a212b8cef7ee825",
+            "bytes": 7829
+          },
+          "crates/mcp/src/tools/assembly/mod.rs": {
+            "sha256": "b9e1ea8002621f7c989eedbf0954fef4ca377d913123e85854dfb994991ec2ba",
+            "bytes": 122747
+          },
+          "crates/mcp/tests/assembly/library_primer_tools.rs": {
+            "sha256": "47f8a49933f120caddd57eca63f91eb737a343df5961249b8777e6d1e0c9a0c1",
+            "bytes": 10663
+          },
+          "crates/mcp/tests/assembly/main.rs": {
+            "sha256": "02c6a4bef515d8324f744fb07c384e872cd9ddea50ed8f61d22494dea2b920da",
+            "bytes": 469
+          },
+          "crates/web/src/assembly/draft/assembly_alternatives.rs": {
+            "sha256": "cbf1f301429ee3cfef0ac6184e6b85233997ad9baed88648d8a49c1def4239e6",
+            "bytes": 40909
+          },
+          "crates/web/src/assembly/library/assembly_library_commit.rs": {
+            "sha256": "293b80a5634c75660cb424ce9d6b944afb16a4aaecd382bc59037f0c50c3bd61",
+            "bytes": 21908
+          },
+          "crates/web/src/assembly/library/assembly_library_view.rs": {
+            "sha256": "2a3d0e8d8c73f91c9c57913eca2eb60c62424dc5d4170851213f12c8b5764ec0",
+            "bytes": 20413
+          },
+          "crates/web/src/assembly/library/mod.rs": {
+            "sha256": "cdf6846b9aded263b170704358556df13b415b9bb891ef91a3c847c4b22e4743",
+            "bytes": 1060
+          },
+          "crates/web/src/assembly/library/primer_proposals/details.rs": {
+            "sha256": "feafe80ddb3d3bfb023b0b89eb07142cd1e2cb97241a93b7954bb4360050b3d5",
+            "bytes": 4110
+          },
+          "crates/web/src/assembly/library/primer_proposals/mod.rs": {
+            "sha256": "82007aa406dbc4a751e30a378e04a7cac00de849bfd50e2d309b31bde1193a97",
+            "bytes": 240
+          },
+          "crates/web/src/assembly/library/primer_proposals/model.rs": {
+            "sha256": "d07d84253421ee8d0e8c15422f0dce2dfa1157aa004efd3b66c609b2bde3753e",
+            "bytes": 11012
+          },
+          "crates/web/src/assembly/library/primer_proposals/tests.rs": {
+            "sha256": "059ebf391701b4ed9b25628f0a1b1562fcfbf17cfa2ed9b7aebb8491dc867848",
+            "bytes": 9619
+          },
+          "crates/web/src/assembly/library/primer_proposals/view.rs": {
+            "sha256": "c4262ec3c5e977e636d6eef1807f08746e8afd9e41fe2a52e88c26b611ee0020",
+            "bytes": 25451
+          },
+          "crates/web/src/assembly/primer_design/assembly_edited_primer_model.rs": {
+            "sha256": "ca2c20e767a18196fe54527cc9ce7763465e58079517c3dbc7380518cb6b6b7c",
+            "bytes": 41755
+          },
+          "crates/web/src/assembly/primer_design/assembly_edited_primer_view.rs": {
+            "sha256": "da3f1b532786f36b9ea98b1c83323d5e467a055664f24f75597873f9aef6db88",
+            "bytes": 14088
+          },
+          "crates/web/src/assembly/primer_design/mod.rs": {
+            "sha256": "0e9370d313d8ab815e079a9c82eda186b9248b3bfec96491dad5c0afe74d84a8",
+            "bytes": 790
+          },
+          "crates/web/src/assembly/primer_design/overlap_options/mod.rs": {
+            "sha256": "80348dd3f85243139fb2ab804466cecc5c16233e21e3af79deb59bea5442e009",
+            "bytes": 134
+          },
+          "crates/web/src/assembly/primer_design/overlap_options/model.rs": {
+            "sha256": "42a8851ba12fe63b910f72050f127ce9bd8ceb2eb49cce0fded2cecfe77bca51",
+            "bytes": 3965
+          },
+          "crates/web/src/assembly/primer_design/overlap_options/view.rs": {
+            "sha256": "cdd3bf43319c0a20d40aae0a41d357437fdb640b6ebbe51078a6d79230c5eea1",
+            "bytes": 3404
+          },
+          "crates/web/src/cloning/preparation/cloning_methods_model.rs": {
+            "sha256": "ba859fe517d1dc44d04d6db817ecd706936a2f2ac272a4807624ca630c1ae63a",
+            "bytes": 68997
+          }
+        }
+      }
+    }
+  ],
+  "fixture_recheck": {
+    "original_results": [
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_core-8a49b6b733afcee8",
+        "binary_sha256": "090efbdbadcf9b3b2410c9091891d941f2a0e35e5a81b15a8946fb3a3fa9b13d",
+        "selected": [
+          "planning::combinatorial::primer_proposals::tests::explicit_all_skip_retains_indexed_failures_and_late_bad_decision_is_atomic",
+          "planning::combinatorial::primer_proposals::tests::explicit_bottom_template_strands_cannot_be_reinterpreted_by_primer_application",
+          "planning::combinatorial::primer_proposals::tests::native_application_whitelist_preserves_nonempty_tail_and_rejects_role_reinterpretation",
+          "planning::combinatorial::primer_proposals::tests::shared_reservation_refusal_preserves_spent_work_and_allows_a_later_smaller_row",
+          "protocol::envelope::tests::library_primer_workspace_frames_do_not_expand_row_only_requests"
+        ],
+        "cases": [
+          {
+            "test": "planning::combinatorial::primer_proposals::tests::explicit_bottom_template_strands_cannot_be_reinterpreted_by_primer_application",
+            "result": "ok"
+          },
+          {
+            "test": "planning::combinatorial::primer_proposals::tests::native_application_whitelist_preserves_nonempty_tail_and_rejects_role_reinterpretation",
+            "result": "ok"
+          },
+          {
+            "test": "planning::combinatorial::primer_proposals::tests::shared_reservation_refusal_preserves_spent_work_and_allows_a_later_smaller_row",
+            "result": "ok"
+          },
+          {
+            "test": "protocol::envelope::tests::library_primer_workspace_frames_do_not_expand_row_only_requests",
+            "result": "ok"
+          },
+          {
+            "test": "planning::combinatorial::primer_proposals::tests::explicit_all_skip_retains_indexed_failures_and_late_bad_decision_is_atomic",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-library-primers-test-collagene-core-collagene_core.log"
+      },
+      {
+        "package": "collagene-mcp",
+        "target": "collagene_mcp",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_mcp-e4f184a96c525f8d",
+        "binary_sha256": "3a01a672913c5f1dd4764e443c836bb2bd0083953b5a0c9e808b628963ca35de",
+        "selected": [
+          "session::primer_proposals::tests::close_cannot_reuse_quota_until_the_current_native_borrow_is_released",
+          "session::primer_proposals::tests::failed_start_and_exact_close_release_reservations_without_restoring_old_handles"
+        ],
+        "cases": [
+          {
+            "test": "session::primer_proposals::tests::close_cannot_reuse_quota_until_the_current_native_borrow_is_released",
+            "result": "ok"
+          },
+          {
+            "test": "session::primer_proposals::tests::failed_start_and_exact_close_release_reservations_without_restoring_old_handles",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-library-primers-test-collagene-mcp-collagene_mcp.log"
+      },
+      {
+        "package": "collagene-mcp",
+        "target": "assembly",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/assembly-10248420d87e0f2e",
+        "binary_sha256": "c07b7d1975aa6f1f690f60f55362dcf401f2291f5ce6a32dbcfcf384a452391c",
+        "selected": [
+          "library_primer_tools::sdk_live_library_session_requires_complete_current_decisions_and_only_returns_matrix_edits"
+        ],
+        "cases": [
+          {
+            "test": "library_primer_tools::sdk_live_library_session_requires_complete_current_decisions_and_only_returns_matrix_edits",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-library-primers-test-collagene-mcp-assembly.log"
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-7cae755816d01cee",
+        "binary_sha256": "8d399ec1a824187605dcb7fe663ddec06ab0ce9ded578375742270a302d11b7f",
+        "selected": [
+          "assembly::library::assembly_library_commit::tests::changed_frame_draft_or_acknowledgement_never_mutates_live_inputs",
+          "assembly::library::assembly_library_commit::tests::exact_native_membership_includes_inactive_choices_and_cached_snapshot",
+          "assembly::library::assembly_library_commit::tests::historical_heads_remain_loadable_and_restore_is_a_new_monotonic_record",
+          "assembly::library::assembly_library_commit::tests::raw_unsaved_fields_and_inactive_captures_survive_crosslayer_commit",
+          "assembly::library::assembly_library_commit::tests::removed_and_retained_internal_edit_counts_survive_native_history_archive",
+          "assembly::library::primer_proposals::tests::explicit_template_strand_is_preserved_by_shared_raw_application",
+          "assembly::library::primer_proposals::tests::native_accept_skip_roundtrips_raw_overrides_and_shared_choices_with_atomic_recovery",
+          "assembly::library::primer_proposals::tests::stale_raw_options_epoch_and_source_events_cannot_apply_reviewed_library_primers",
+          "assembly::primer_design::assembly_edited_primer_model::tests::contribution_navigation_preserves_whole_proposal_but_scientific_changes_stale_it",
+          "assembly::primer_design::assembly_edited_primer_model::tests::explicit_library_construct_proposal_changes_only_its_overrides_and_survives_native_archive",
+          "assembly::primer_design::assembly_edited_primer_model::tests::guards_preserve_explicit_tails_source_events_and_sealed_public_receipts",
+          "assembly::primer_design::assembly_edited_primer_model::tests::saved_origin_is_kept_and_replayed_in_complete_assembly_check",
+          "assembly::primer_design::assembly_edited_primer_model::tests::substitution_reference_keeps_original_metadata_receipt_while_canonical_check_is_separate",
+          "assembly::primer_design::assembly_edited_primer_model::tests::whole_proposal_uses_edited_downstream_homology_and_applies_only_active_fields"
+        ],
+        "cases": [
+          {
+            "test": "assembly::library::assembly_library_commit::tests::changed_frame_draft_or_acknowledgement_never_mutates_live_inputs",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::library::assembly_library_commit::tests::exact_native_membership_includes_inactive_choices_and_cached_snapshot",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::library::assembly_library_commit::tests::historical_heads_remain_loadable_and_restore_is_a_new_monotonic_record",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::library::assembly_library_commit::tests::raw_unsaved_fields_and_inactive_captures_survive_crosslayer_commit",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::library::primer_proposals::tests::explicit_template_strand_is_preserved_by_shared_raw_application",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::library::primer_proposals::tests::native_accept_skip_roundtrips_raw_overrides_and_shared_choices_with_atomic_recovery",
+            "result": "FAILED"
+          },
+          {
+            "test": "assembly::library::primer_proposals::tests::stale_raw_options_epoch_and_source_events_cannot_apply_reviewed_library_primers",
+            "result": "FAILED"
+          },
+          {
+            "test": "assembly::library::assembly_library_commit::tests::removed_and_retained_internal_edit_counts_survive_native_history_archive",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::primer_design::assembly_edited_primer_model::tests::contribution_navigation_preserves_whole_proposal_but_scientific_changes_stale_it",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::primer_design::assembly_edited_primer_model::tests::explicit_library_construct_proposal_changes_only_its_overrides_and_survives_native_archive",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::primer_design::assembly_edited_primer_model::tests::guards_preserve_explicit_tails_source_events_and_sealed_public_receipts",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::primer_design::assembly_edited_primer_model::tests::substitution_reference_keeps_original_metadata_receipt_while_canonical_check_is_separate",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::primer_design::assembly_edited_primer_model::tests::whole_proposal_uses_edited_downstream_homology_and_applies_only_active_fields",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::primer_design::assembly_edited_primer_model::tests::saved_origin_is_kept_and_replayed_in_complete_assembly_check",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 101,
+        "log": "/tmp/collagene2-library-primers-test-collagene-web-collagene-web.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "assembly",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/assembly-f028fd819d078af5",
+        "binary_sha256": "9cf26056637107467c6430a2d183da1858c71852f1c57f2ebbf15af15250b1b7",
+        "selected": [
+          "combinatorial::primer_proposal_protocol::private_worker_proposals_preserve_rows_and_apply_only_explicit_decisions",
+          "combinatorial::primer_proposal_protocol::rejected_begin_and_out_of_order_requests_leave_original_private_session_intact",
+          "combinatorial::primer_proposals::actual_unsealed_annealing_proposal_requires_explicit_incomplete_acknowledgement",
+          "combinatorial::primer_proposals::aggregate_search_and_retention_limits_stay_explicit_without_accepted_partial_rows",
+          "combinatorial::primer_proposals::changed_sources_targets_order_and_treatment_refuse_without_partial_application",
+          "combinatorial::primer_proposals::draft_error_unsupported_and_no_pair_rows_keep_indices_and_do_not_erase_later_rows",
+          "combinatorial::primer_proposals::retained_pcr_bottom_axis_is_preserved_in_proposed_preparation_and_normal_compilation",
+          "combinatorial::primer_proposals::shared_sources_get_distinct_junction_tails_and_accept_skip_preserves_other_construct",
+          "primer_design::assembly_edited_primer_design::aggregate_work_explicit_tail_policy_stale_literals_and_receipt_tampering_are_guarded",
+          "primer_design::assembly_edited_primer_design::ambiguous_source_exact_pcr_cannot_be_selected_using_the_independent_whole_target",
+          "primer_design::assembly_edited_primer_design::circular_closure_and_its_literal_insert_keep_first_retained_origin_and_uncertainty",
+          "primer_design::assembly_edited_primer_design::incoming_trims_junction_insert_and_snp_are_normalized_to_retained_core_coordinates",
+          "primer_design::assembly_edited_primer_design::mixed_exact_and_edited_rows_prepare_actual_branches_before_whole_independent_target_check",
+          "primer_design::assembly_edited_primer_design::outgoing_homology_prefix_is_taken_after_the_downstream_literal_indel",
+          "primer_design::assembly_edited_primer_design::per_role_closed_origin_replays_only_in_whole_scope_and_never_retargets_original_run",
+          "primer_design::assembly_edited_primer_design::source_orientation_is_preserved_for_reverse_ordinary_and_reverse_edited_contributions",
+          "primer_design::assembly_edited_primer_design::whole_primer_proposal_keeps_actual_infusion_finishing_and_independent_intent",
+          "primer_design::assembly_edited_primer_protocol::appended166_158_whole_design_preserves_literal_junction_and_internal_edit_against_independent_target",
+          "primer_design::assembly_edited_primer_protocol::per_role_saved_origin_is_retained_and_replayed_without_turning_its_metadata_into_stock_authority",
+          "primer_design::assembly_edited_primer_protocol::whole_context_binds_options_sources_and_intent_and_reverse_preparation_stays_in_original_orientation",
+          "primer_design::saved_overlap_extension_primers::derived_source_remains_a_native_recipe_and_never_becomes_an_original_bottom_stock",
+          "primer_design::saved_overlap_extension_primers::exact_run_source_uses_actual_bottom_extension_and_retains_unsealed_origin_findings"
+        ],
+        "cases": [
+          {
+            "test": "combinatorial::primer_proposal_protocol::rejected_begin_and_out_of_order_requests_leave_original_private_session_intact",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::primer_proposal_protocol::private_worker_proposals_preserve_rows_and_apply_only_explicit_decisions",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::primer_proposals::actual_unsealed_annealing_proposal_requires_explicit_incomplete_acknowledgement",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::primer_proposals::aggregate_search_and_retention_limits_stay_explicit_without_accepted_partial_rows",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::primer_proposals::draft_error_unsupported_and_no_pair_rows_keep_indices_and_do_not_erase_later_rows",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::primer_proposals::changed_sources_targets_order_and_treatment_refuse_without_partial_application",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::primer_proposals::shared_sources_get_distinct_junction_tails_and_accept_skip_preserves_other_construct",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::primer_proposals::retained_pcr_bottom_axis_is_preserved_in_proposed_preparation_and_normal_compilation",
+            "result": "ok"
+          },
+          {
+            "test": "primer_design::assembly_edited_primer_design::aggregate_work_explicit_tail_policy_stale_literals_and_receipt_tampering_are_guarded",
+            "result": "ok"
+          },
+          {
+            "test": "primer_design::assembly_edited_primer_design::ambiguous_source_exact_pcr_cannot_be_selected_using_the_independent_whole_target",
+            "result": "ok"
+          },
+          {
+            "test": "primer_design::assembly_edited_primer_design::circular_closure_and_its_literal_insert_keep_first_retained_origin_and_uncertainty",
+            "result": "ok"
+          },
+          {
+            "test": "primer_design::assembly_edited_primer_design::incoming_trims_junction_insert_and_snp_are_normalized_to_retained_core_coordinates",
+            "result": "ok"
+          },
+          {
+            "test": "primer_design::assembly_edited_primer_design::mixed_exact_and_edited_rows_prepare_actual_branches_before_whole_independent_target_check",
+            "result": "ok"
+          },
+          {
+            "test": "primer_design::assembly_edited_primer_design::outgoing_homology_prefix_is_taken_after_the_downstream_literal_indel",
+            "result": "ok"
+          },
+          {
+            "test": "primer_design::assembly_edited_primer_design::source_orientation_is_preserved_for_reverse_ordinary_and_reverse_edited_contributions",
+            "result": "ok"
+          },
+          {
+            "test": "primer_design::assembly_edited_primer_design::per_role_closed_origin_replays_only_in_whole_scope_and_never_retargets_original_run",
+            "result": "ok"
+          },
+          {
+            "test": "primer_design::assembly_edited_primer_protocol::appended166_158_whole_design_preserves_literal_junction_and_internal_edit_against_independent_target",
+            "result": "ok"
+          },
+          {
+            "test": "primer_design::assembly_edited_primer_design::whole_primer_proposal_keeps_actual_infusion_finishing_and_independent_intent",
+            "result": "ok"
+          },
+          {
+            "test": "primer_design::assembly_edited_primer_protocol::whole_context_binds_options_sources_and_intent_and_reverse_preparation_stays_in_original_orientation",
+            "result": "ok"
+          },
+          {
+            "test": "primer_design::assembly_edited_primer_protocol::per_role_saved_origin_is_retained_and_replayed_without_turning_its_metadata_into_stock_authority",
+            "result": "ok"
+          },
+          {
+            "test": "primer_design::saved_overlap_extension_primers::exact_run_source_uses_actual_bottom_extension_and_retains_unsealed_origin_findings",
+            "result": "ok"
+          },
+          {
+            "test": "primer_design::saved_overlap_extension_primers::derived_source_remains_a_native_recipe_and_never_becomes_an_original_bottom_stock",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-library-primers-test-collagene-core-assembly.log"
+      }
+    ],
+    "intermediate_results": [
+      [
+        {
+          "package": "collagene-core",
+          "target": "collagene_core",
+          "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_core-8a49b6b733afcee8",
+          "binary_sha256": "090efbdbadcf9b3b2410c9091891d941f2a0e35e5a81b15a8946fb3a3fa9b13d",
+          "selected": [
+            "planning::combinatorial::primer_proposals::tests::explicit_all_skip_retains_indexed_failures_and_late_bad_decision_is_atomic",
+            "planning::combinatorial::primer_proposals::tests::explicit_bottom_template_strands_cannot_be_reinterpreted_by_primer_application",
+            "planning::combinatorial::primer_proposals::tests::native_application_whitelist_preserves_nonempty_tail_and_rejects_role_reinterpretation",
+            "planning::combinatorial::primer_proposals::tests::shared_reservation_refusal_preserves_spent_work_and_allows_a_later_smaller_row",
+            "protocol::envelope::tests::library_primer_workspace_frames_do_not_expand_row_only_requests"
+          ],
+          "cases": [
+            {
+              "test": "planning::combinatorial::primer_proposals::tests::explicit_bottom_template_strands_cannot_be_reinterpreted_by_primer_application",
+              "result": "ok"
+            },
+            {
+              "test": "planning::combinatorial::primer_proposals::tests::native_application_whitelist_preserves_nonempty_tail_and_rejects_role_reinterpretation",
+              "result": "ok"
+            },
+            {
+              "test": "planning::combinatorial::primer_proposals::tests::shared_reservation_refusal_preserves_spent_work_and_allows_a_later_smaller_row",
+              "result": "ok"
+            },
+            {
+              "test": "protocol::envelope::tests::library_primer_workspace_frames_do_not_expand_row_only_requests",
+              "result": "ok"
+            },
+            {
+              "test": "planning::combinatorial::primer_proposals::tests::explicit_all_skip_retains_indexed_failures_and_late_bad_decision_is_atomic",
+              "result": "ok"
+            }
+          ],
+          "exit_code": 0,
+          "log": "/tmp/collagene2-library-primers-test-collagene-core-collagene_core.log"
+        },
+        {
+          "package": "collagene-mcp",
+          "target": "collagene_mcp",
+          "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_mcp-e4f184a96c525f8d",
+          "binary_sha256": "3a01a672913c5f1dd4764e443c836bb2bd0083953b5a0c9e808b628963ca35de",
+          "selected": [
+            "session::primer_proposals::tests::close_cannot_reuse_quota_until_the_current_native_borrow_is_released",
+            "session::primer_proposals::tests::failed_start_and_exact_close_release_reservations_without_restoring_old_handles"
+          ],
+          "cases": [
+            {
+              "test": "session::primer_proposals::tests::close_cannot_reuse_quota_until_the_current_native_borrow_is_released",
+              "result": "ok"
+            },
+            {
+              "test": "session::primer_proposals::tests::failed_start_and_exact_close_release_reservations_without_restoring_old_handles",
+              "result": "ok"
+            }
+          ],
+          "exit_code": 0,
+          "log": "/tmp/collagene2-library-primers-test-collagene-mcp-collagene_mcp.log"
+        },
+        {
+          "package": "collagene-mcp",
+          "target": "assembly",
+          "executable": "/big/temp/collagene2-lean-target/debug/deps/assembly-10248420d87e0f2e",
+          "binary_sha256": "c07b7d1975aa6f1f690f60f55362dcf401f2291f5ce6a32dbcfcf384a452391c",
+          "selected": [
+            "library_primer_tools::sdk_live_library_session_requires_complete_current_decisions_and_only_returns_matrix_edits"
+          ],
+          "cases": [
+            {
+              "test": "library_primer_tools::sdk_live_library_session_requires_complete_current_decisions_and_only_returns_matrix_edits",
+              "result": "ok"
+            }
+          ],
+          "exit_code": 0,
+          "log": "/tmp/collagene2-library-primers-test-collagene-mcp-assembly.log"
+        },
+        {
+          "package": "collagene-web",
+          "target": "collagene-web",
+          "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-7cae755816d01cee",
+          "binary_sha256": "8d399ec1a824187605dcb7fe663ddec06ab0ce9ded578375742270a302d11b7f",
+          "selected": [
+            "assembly::library::assembly_library_commit::tests::changed_frame_draft_or_acknowledgement_never_mutates_live_inputs",
+            "assembly::library::assembly_library_commit::tests::exact_native_membership_includes_inactive_choices_and_cached_snapshot",
+            "assembly::library::assembly_library_commit::tests::historical_heads_remain_loadable_and_restore_is_a_new_monotonic_record",
+            "assembly::library::assembly_library_commit::tests::raw_unsaved_fields_and_inactive_captures_survive_crosslayer_commit",
+            "assembly::library::primer_proposals::tests::explicit_template_strand_is_preserved_by_shared_raw_application",
+            "assembly::library::assembly_library_commit::tests::removed_and_retained_internal_edit_counts_survive_native_history_archive",
+            "assembly::primer_design::assembly_edited_primer_model::tests::contribution_navigation_preserves_whole_proposal_but_scientific_changes_stale_it",
+            "assembly::primer_design::assembly_edited_primer_model::tests::explicit_library_construct_proposal_changes_only_its_overrides_and_survives_native_archive",
+            "assembly::primer_design::assembly_edited_primer_model::tests::guards_preserve_explicit_tails_source_events_and_sealed_public_receipts",
+            "assembly::primer_design::assembly_edited_primer_model::tests::substitution_reference_keeps_original_metadata_receipt_while_canonical_check_is_separate",
+            "assembly::primer_design::assembly_edited_primer_model::tests::whole_proposal_uses_edited_downstream_homology_and_applies_only_active_fields",
+            "assembly::primer_design::assembly_edited_primer_model::tests::saved_origin_is_kept_and_replayed_in_complete_assembly_check"
+          ],
+          "cases": [
+            {
+              "test": "assembly::library::assembly_library_commit::tests::changed_frame_draft_or_acknowledgement_never_mutates_live_inputs",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::library::assembly_library_commit::tests::exact_native_membership_includes_inactive_choices_and_cached_snapshot",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::library::assembly_library_commit::tests::historical_heads_remain_loadable_and_restore_is_a_new_monotonic_record",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::library::assembly_library_commit::tests::raw_unsaved_fields_and_inactive_captures_survive_crosslayer_commit",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::library::primer_proposals::tests::explicit_template_strand_is_preserved_by_shared_raw_application",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::library::assembly_library_commit::tests::removed_and_retained_internal_edit_counts_survive_native_history_archive",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::primer_design::assembly_edited_primer_model::tests::contribution_navigation_preserves_whole_proposal_but_scientific_changes_stale_it",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::primer_design::assembly_edited_primer_model::tests::explicit_library_construct_proposal_changes_only_its_overrides_and_survives_native_archive",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::primer_design::assembly_edited_primer_model::tests::guards_preserve_explicit_tails_source_events_and_sealed_public_receipts",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::primer_design::assembly_edited_primer_model::tests::substitution_reference_keeps_original_metadata_receipt_while_canonical_check_is_separate",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::primer_design::assembly_edited_primer_model::tests::whole_proposal_uses_edited_downstream_homology_and_applies_only_active_fields",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::primer_design::assembly_edited_primer_model::tests::saved_origin_is_kept_and_replayed_in_complete_assembly_check",
+              "result": "ok"
+            }
+          ],
+          "exit_code": 101,
+          "log": "/tmp/collagene2-library-primers-test-collagene-web-collagene-web.log",
+          "retained_passing_subset": true
+        },
+        {
+          "package": "collagene-core",
+          "target": "assembly",
+          "executable": "/big/temp/collagene2-lean-target/debug/deps/assembly-f028fd819d078af5",
+          "binary_sha256": "9cf26056637107467c6430a2d183da1858c71852f1c57f2ebbf15af15250b1b7",
+          "selected": [
+            "combinatorial::primer_proposal_protocol::private_worker_proposals_preserve_rows_and_apply_only_explicit_decisions",
+            "combinatorial::primer_proposal_protocol::rejected_begin_and_out_of_order_requests_leave_original_private_session_intact",
+            "combinatorial::primer_proposals::actual_unsealed_annealing_proposal_requires_explicit_incomplete_acknowledgement",
+            "combinatorial::primer_proposals::aggregate_search_and_retention_limits_stay_explicit_without_accepted_partial_rows",
+            "combinatorial::primer_proposals::changed_sources_targets_order_and_treatment_refuse_without_partial_application",
+            "combinatorial::primer_proposals::draft_error_unsupported_and_no_pair_rows_keep_indices_and_do_not_erase_later_rows",
+            "combinatorial::primer_proposals::retained_pcr_bottom_axis_is_preserved_in_proposed_preparation_and_normal_compilation",
+            "combinatorial::primer_proposals::shared_sources_get_distinct_junction_tails_and_accept_skip_preserves_other_construct",
+            "primer_design::assembly_edited_primer_design::aggregate_work_explicit_tail_policy_stale_literals_and_receipt_tampering_are_guarded",
+            "primer_design::assembly_edited_primer_design::ambiguous_source_exact_pcr_cannot_be_selected_using_the_independent_whole_target",
+            "primer_design::assembly_edited_primer_design::circular_closure_and_its_literal_insert_keep_first_retained_origin_and_uncertainty",
+            "primer_design::assembly_edited_primer_design::incoming_trims_junction_insert_and_snp_are_normalized_to_retained_core_coordinates",
+            "primer_design::assembly_edited_primer_design::mixed_exact_and_edited_rows_prepare_actual_branches_before_whole_independent_target_check",
+            "primer_design::assembly_edited_primer_design::outgoing_homology_prefix_is_taken_after_the_downstream_literal_indel",
+            "primer_design::assembly_edited_primer_design::per_role_closed_origin_replays_only_in_whole_scope_and_never_retargets_original_run",
+            "primer_design::assembly_edited_primer_design::source_orientation_is_preserved_for_reverse_ordinary_and_reverse_edited_contributions",
+            "primer_design::assembly_edited_primer_design::whole_primer_proposal_keeps_actual_infusion_finishing_and_independent_intent",
+            "primer_design::assembly_edited_primer_protocol::appended166_158_whole_design_preserves_literal_junction_and_internal_edit_against_independent_target",
+            "primer_design::assembly_edited_primer_protocol::per_role_saved_origin_is_retained_and_replayed_without_turning_its_metadata_into_stock_authority",
+            "primer_design::assembly_edited_primer_protocol::whole_context_binds_options_sources_and_intent_and_reverse_preparation_stays_in_original_orientation",
+            "primer_design::saved_overlap_extension_primers::derived_source_remains_a_native_recipe_and_never_becomes_an_original_bottom_stock",
+            "primer_design::saved_overlap_extension_primers::exact_run_source_uses_actual_bottom_extension_and_retains_unsealed_origin_findings"
+          ],
+          "cases": [
+            {
+              "test": "combinatorial::primer_proposal_protocol::rejected_begin_and_out_of_order_requests_leave_original_private_session_intact",
+              "result": "ok"
+            },
+            {
+              "test": "combinatorial::primer_proposal_protocol::private_worker_proposals_preserve_rows_and_apply_only_explicit_decisions",
+              "result": "ok"
+            },
+            {
+              "test": "combinatorial::primer_proposals::actual_unsealed_annealing_proposal_requires_explicit_incomplete_acknowledgement",
+              "result": "ok"
+            },
+            {
+              "test": "combinatorial::primer_proposals::aggregate_search_and_retention_limits_stay_explicit_without_accepted_partial_rows",
+              "result": "ok"
+            },
+            {
+              "test": "combinatorial::primer_proposals::draft_error_unsupported_and_no_pair_rows_keep_indices_and_do_not_erase_later_rows",
+              "result": "ok"
+            },
+            {
+              "test": "combinatorial::primer_proposals::changed_sources_targets_order_and_treatment_refuse_without_partial_application",
+              "result": "ok"
+            },
+            {
+              "test": "combinatorial::primer_proposals::shared_sources_get_distinct_junction_tails_and_accept_skip_preserves_other_construct",
+              "result": "ok"
+            },
+            {
+              "test": "combinatorial::primer_proposals::retained_pcr_bottom_axis_is_preserved_in_proposed_preparation_and_normal_compilation",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::aggregate_work_explicit_tail_policy_stale_literals_and_receipt_tampering_are_guarded",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::ambiguous_source_exact_pcr_cannot_be_selected_using_the_independent_whole_target",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::circular_closure_and_its_literal_insert_keep_first_retained_origin_and_uncertainty",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::incoming_trims_junction_insert_and_snp_are_normalized_to_retained_core_coordinates",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::mixed_exact_and_edited_rows_prepare_actual_branches_before_whole_independent_target_check",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::outgoing_homology_prefix_is_taken_after_the_downstream_literal_indel",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::source_orientation_is_preserved_for_reverse_ordinary_and_reverse_edited_contributions",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::per_role_closed_origin_replays_only_in_whole_scope_and_never_retargets_original_run",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_protocol::appended166_158_whole_design_preserves_literal_junction_and_internal_edit_against_independent_target",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::whole_primer_proposal_keeps_actual_infusion_finishing_and_independent_intent",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_protocol::whole_context_binds_options_sources_and_intent_and_reverse_preparation_stays_in_original_orientation",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_protocol::per_role_saved_origin_is_retained_and_replayed_without_turning_its_metadata_into_stock_authority",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::saved_overlap_extension_primers::exact_run_source_uses_actual_bottom_extension_and_retains_unsealed_origin_findings",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::saved_overlap_extension_primers::derived_source_remains_a_native_recipe_and_never_becomes_an_original_bottom_stock",
+              "result": "ok"
+            }
+          ],
+          "exit_code": 0,
+          "log": "/tmp/collagene2-library-primers-test-collagene-core-assembly.log"
+        },
+        {
+          "package": "collagene-web",
+          "target": "collagene-web",
+          "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-7cae755816d01cee",
+          "binary_sha256": "9fae5f523214fd9e344493f4feae30ef265f0a2bfe57a76ebae55125005a4750",
+          "selected": [
+            "assembly::library::primer_proposals::tests::native_accept_skip_roundtrips_raw_overrides_and_shared_choices_with_atomic_recovery",
+            "assembly::library::primer_proposals::tests::stale_raw_options_epoch_and_source_events_cannot_apply_reviewed_library_primers"
+          ],
+          "cases": [
+            {
+              "test": "assembly::library::primer_proposals::tests::native_accept_skip_roundtrips_raw_overrides_and_shared_choices_with_atomic_recovery",
+              "result": "FAILED"
+            },
+            {
+              "test": "assembly::library::primer_proposals::tests::stale_raw_options_epoch_and_source_events_cannot_apply_reviewed_library_primers",
+              "result": "FAILED"
+            }
+          ],
+          "exit_code": 101,
+          "log": "/tmp/collagene2-library-primers-test-collagene-web-collagene-web.log"
+        }
+      ],
+      [
+        {
+          "package": "collagene-core",
+          "target": "collagene_core",
+          "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_core-8a49b6b733afcee8",
+          "binary_sha256": "090efbdbadcf9b3b2410c9091891d941f2a0e35e5a81b15a8946fb3a3fa9b13d",
+          "selected": [
+            "planning::combinatorial::primer_proposals::tests::explicit_all_skip_retains_indexed_failures_and_late_bad_decision_is_atomic",
+            "planning::combinatorial::primer_proposals::tests::explicit_bottom_template_strands_cannot_be_reinterpreted_by_primer_application",
+            "planning::combinatorial::primer_proposals::tests::native_application_whitelist_preserves_nonempty_tail_and_rejects_role_reinterpretation",
+            "planning::combinatorial::primer_proposals::tests::shared_reservation_refusal_preserves_spent_work_and_allows_a_later_smaller_row",
+            "protocol::envelope::tests::library_primer_workspace_frames_do_not_expand_row_only_requests"
+          ],
+          "cases": [
+            {
+              "test": "planning::combinatorial::primer_proposals::tests::explicit_bottom_template_strands_cannot_be_reinterpreted_by_primer_application",
+              "result": "ok"
+            },
+            {
+              "test": "planning::combinatorial::primer_proposals::tests::native_application_whitelist_preserves_nonempty_tail_and_rejects_role_reinterpretation",
+              "result": "ok"
+            },
+            {
+              "test": "planning::combinatorial::primer_proposals::tests::shared_reservation_refusal_preserves_spent_work_and_allows_a_later_smaller_row",
+              "result": "ok"
+            },
+            {
+              "test": "protocol::envelope::tests::library_primer_workspace_frames_do_not_expand_row_only_requests",
+              "result": "ok"
+            },
+            {
+              "test": "planning::combinatorial::primer_proposals::tests::explicit_all_skip_retains_indexed_failures_and_late_bad_decision_is_atomic",
+              "result": "ok"
+            }
+          ],
+          "exit_code": 0,
+          "log": "/tmp/collagene2-library-primers-test-collagene-core-collagene_core.log"
+        },
+        {
+          "package": "collagene-mcp",
+          "target": "collagene_mcp",
+          "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_mcp-e4f184a96c525f8d",
+          "binary_sha256": "3a01a672913c5f1dd4764e443c836bb2bd0083953b5a0c9e808b628963ca35de",
+          "selected": [
+            "session::primer_proposals::tests::close_cannot_reuse_quota_until_the_current_native_borrow_is_released",
+            "session::primer_proposals::tests::failed_start_and_exact_close_release_reservations_without_restoring_old_handles"
+          ],
+          "cases": [
+            {
+              "test": "session::primer_proposals::tests::close_cannot_reuse_quota_until_the_current_native_borrow_is_released",
+              "result": "ok"
+            },
+            {
+              "test": "session::primer_proposals::tests::failed_start_and_exact_close_release_reservations_without_restoring_old_handles",
+              "result": "ok"
+            }
+          ],
+          "exit_code": 0,
+          "log": "/tmp/collagene2-library-primers-test-collagene-mcp-collagene_mcp.log"
+        },
+        {
+          "package": "collagene-mcp",
+          "target": "assembly",
+          "executable": "/big/temp/collagene2-lean-target/debug/deps/assembly-10248420d87e0f2e",
+          "binary_sha256": "c07b7d1975aa6f1f690f60f55362dcf401f2291f5ce6a32dbcfcf384a452391c",
+          "selected": [
+            "library_primer_tools::sdk_live_library_session_requires_complete_current_decisions_and_only_returns_matrix_edits"
+          ],
+          "cases": [
+            {
+              "test": "library_primer_tools::sdk_live_library_session_requires_complete_current_decisions_and_only_returns_matrix_edits",
+              "result": "ok"
+            }
+          ],
+          "exit_code": 0,
+          "log": "/tmp/collagene2-library-primers-test-collagene-mcp-assembly.log"
+        },
+        {
+          "package": "collagene-web",
+          "target": "collagene-web",
+          "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-7cae755816d01cee",
+          "binary_sha256": "8d399ec1a824187605dcb7fe663ddec06ab0ce9ded578375742270a302d11b7f",
+          "selected": [
+            "assembly::library::assembly_library_commit::tests::changed_frame_draft_or_acknowledgement_never_mutates_live_inputs",
+            "assembly::library::assembly_library_commit::tests::exact_native_membership_includes_inactive_choices_and_cached_snapshot",
+            "assembly::library::assembly_library_commit::tests::historical_heads_remain_loadable_and_restore_is_a_new_monotonic_record",
+            "assembly::library::assembly_library_commit::tests::raw_unsaved_fields_and_inactive_captures_survive_crosslayer_commit",
+            "assembly::library::primer_proposals::tests::explicit_template_strand_is_preserved_by_shared_raw_application",
+            "assembly::library::assembly_library_commit::tests::removed_and_retained_internal_edit_counts_survive_native_history_archive",
+            "assembly::primer_design::assembly_edited_primer_model::tests::contribution_navigation_preserves_whole_proposal_but_scientific_changes_stale_it",
+            "assembly::primer_design::assembly_edited_primer_model::tests::explicit_library_construct_proposal_changes_only_its_overrides_and_survives_native_archive",
+            "assembly::primer_design::assembly_edited_primer_model::tests::guards_preserve_explicit_tails_source_events_and_sealed_public_receipts",
+            "assembly::primer_design::assembly_edited_primer_model::tests::substitution_reference_keeps_original_metadata_receipt_while_canonical_check_is_separate",
+            "assembly::primer_design::assembly_edited_primer_model::tests::whole_proposal_uses_edited_downstream_homology_and_applies_only_active_fields",
+            "assembly::primer_design::assembly_edited_primer_model::tests::saved_origin_is_kept_and_replayed_in_complete_assembly_check"
+          ],
+          "cases": [
+            {
+              "test": "assembly::library::assembly_library_commit::tests::changed_frame_draft_or_acknowledgement_never_mutates_live_inputs",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::library::assembly_library_commit::tests::exact_native_membership_includes_inactive_choices_and_cached_snapshot",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::library::assembly_library_commit::tests::historical_heads_remain_loadable_and_restore_is_a_new_monotonic_record",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::library::assembly_library_commit::tests::raw_unsaved_fields_and_inactive_captures_survive_crosslayer_commit",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::library::primer_proposals::tests::explicit_template_strand_is_preserved_by_shared_raw_application",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::library::assembly_library_commit::tests::removed_and_retained_internal_edit_counts_survive_native_history_archive",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::primer_design::assembly_edited_primer_model::tests::contribution_navigation_preserves_whole_proposal_but_scientific_changes_stale_it",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::primer_design::assembly_edited_primer_model::tests::explicit_library_construct_proposal_changes_only_its_overrides_and_survives_native_archive",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::primer_design::assembly_edited_primer_model::tests::guards_preserve_explicit_tails_source_events_and_sealed_public_receipts",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::primer_design::assembly_edited_primer_model::tests::substitution_reference_keeps_original_metadata_receipt_while_canonical_check_is_separate",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::primer_design::assembly_edited_primer_model::tests::whole_proposal_uses_edited_downstream_homology_and_applies_only_active_fields",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::primer_design::assembly_edited_primer_model::tests::saved_origin_is_kept_and_replayed_in_complete_assembly_check",
+              "result": "ok"
+            }
+          ],
+          "exit_code": 101,
+          "log": "/tmp/collagene2-library-primers-test-collagene-web-collagene-web.log",
+          "retained_passing_subset": true
+        },
+        {
+          "package": "collagene-core",
+          "target": "assembly",
+          "executable": "/big/temp/collagene2-lean-target/debug/deps/assembly-f028fd819d078af5",
+          "binary_sha256": "9cf26056637107467c6430a2d183da1858c71852f1c57f2ebbf15af15250b1b7",
+          "selected": [
+            "combinatorial::primer_proposal_protocol::private_worker_proposals_preserve_rows_and_apply_only_explicit_decisions",
+            "combinatorial::primer_proposal_protocol::rejected_begin_and_out_of_order_requests_leave_original_private_session_intact",
+            "combinatorial::primer_proposals::actual_unsealed_annealing_proposal_requires_explicit_incomplete_acknowledgement",
+            "combinatorial::primer_proposals::aggregate_search_and_retention_limits_stay_explicit_without_accepted_partial_rows",
+            "combinatorial::primer_proposals::changed_sources_targets_order_and_treatment_refuse_without_partial_application",
+            "combinatorial::primer_proposals::draft_error_unsupported_and_no_pair_rows_keep_indices_and_do_not_erase_later_rows",
+            "combinatorial::primer_proposals::retained_pcr_bottom_axis_is_preserved_in_proposed_preparation_and_normal_compilation",
+            "combinatorial::primer_proposals::shared_sources_get_distinct_junction_tails_and_accept_skip_preserves_other_construct",
+            "primer_design::assembly_edited_primer_design::aggregate_work_explicit_tail_policy_stale_literals_and_receipt_tampering_are_guarded",
+            "primer_design::assembly_edited_primer_design::ambiguous_source_exact_pcr_cannot_be_selected_using_the_independent_whole_target",
+            "primer_design::assembly_edited_primer_design::circular_closure_and_its_literal_insert_keep_first_retained_origin_and_uncertainty",
+            "primer_design::assembly_edited_primer_design::incoming_trims_junction_insert_and_snp_are_normalized_to_retained_core_coordinates",
+            "primer_design::assembly_edited_primer_design::mixed_exact_and_edited_rows_prepare_actual_branches_before_whole_independent_target_check",
+            "primer_design::assembly_edited_primer_design::outgoing_homology_prefix_is_taken_after_the_downstream_literal_indel",
+            "primer_design::assembly_edited_primer_design::per_role_closed_origin_replays_only_in_whole_scope_and_never_retargets_original_run",
+            "primer_design::assembly_edited_primer_design::source_orientation_is_preserved_for_reverse_ordinary_and_reverse_edited_contributions",
+            "primer_design::assembly_edited_primer_design::whole_primer_proposal_keeps_actual_infusion_finishing_and_independent_intent",
+            "primer_design::assembly_edited_primer_protocol::appended166_158_whole_design_preserves_literal_junction_and_internal_edit_against_independent_target",
+            "primer_design::assembly_edited_primer_protocol::per_role_saved_origin_is_retained_and_replayed_without_turning_its_metadata_into_stock_authority",
+            "primer_design::assembly_edited_primer_protocol::whole_context_binds_options_sources_and_intent_and_reverse_preparation_stays_in_original_orientation",
+            "primer_design::saved_overlap_extension_primers::derived_source_remains_a_native_recipe_and_never_becomes_an_original_bottom_stock",
+            "primer_design::saved_overlap_extension_primers::exact_run_source_uses_actual_bottom_extension_and_retains_unsealed_origin_findings"
+          ],
+          "cases": [
+            {
+              "test": "combinatorial::primer_proposal_protocol::rejected_begin_and_out_of_order_requests_leave_original_private_session_intact",
+              "result": "ok"
+            },
+            {
+              "test": "combinatorial::primer_proposal_protocol::private_worker_proposals_preserve_rows_and_apply_only_explicit_decisions",
+              "result": "ok"
+            },
+            {
+              "test": "combinatorial::primer_proposals::actual_unsealed_annealing_proposal_requires_explicit_incomplete_acknowledgement",
+              "result": "ok"
+            },
+            {
+              "test": "combinatorial::primer_proposals::aggregate_search_and_retention_limits_stay_explicit_without_accepted_partial_rows",
+              "result": "ok"
+            },
+            {
+              "test": "combinatorial::primer_proposals::draft_error_unsupported_and_no_pair_rows_keep_indices_and_do_not_erase_later_rows",
+              "result": "ok"
+            },
+            {
+              "test": "combinatorial::primer_proposals::changed_sources_targets_order_and_treatment_refuse_without_partial_application",
+              "result": "ok"
+            },
+            {
+              "test": "combinatorial::primer_proposals::shared_sources_get_distinct_junction_tails_and_accept_skip_preserves_other_construct",
+              "result": "ok"
+            },
+            {
+              "test": "combinatorial::primer_proposals::retained_pcr_bottom_axis_is_preserved_in_proposed_preparation_and_normal_compilation",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::aggregate_work_explicit_tail_policy_stale_literals_and_receipt_tampering_are_guarded",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::ambiguous_source_exact_pcr_cannot_be_selected_using_the_independent_whole_target",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::circular_closure_and_its_literal_insert_keep_first_retained_origin_and_uncertainty",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::incoming_trims_junction_insert_and_snp_are_normalized_to_retained_core_coordinates",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::mixed_exact_and_edited_rows_prepare_actual_branches_before_whole_independent_target_check",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::outgoing_homology_prefix_is_taken_after_the_downstream_literal_indel",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::source_orientation_is_preserved_for_reverse_ordinary_and_reverse_edited_contributions",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::per_role_closed_origin_replays_only_in_whole_scope_and_never_retargets_original_run",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_protocol::appended166_158_whole_design_preserves_literal_junction_and_internal_edit_against_independent_target",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_design::whole_primer_proposal_keeps_actual_infusion_finishing_and_independent_intent",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_protocol::whole_context_binds_options_sources_and_intent_and_reverse_preparation_stays_in_original_orientation",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::assembly_edited_primer_protocol::per_role_saved_origin_is_retained_and_replayed_without_turning_its_metadata_into_stock_authority",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::saved_overlap_extension_primers::exact_run_source_uses_actual_bottom_extension_and_retains_unsealed_origin_findings",
+              "result": "ok"
+            },
+            {
+              "test": "primer_design::saved_overlap_extension_primers::derived_source_remains_a_native_recipe_and_never_becomes_an_original_bottom_stock",
+              "result": "ok"
+            }
+          ],
+          "exit_code": 0,
+          "log": "/tmp/collagene2-library-primers-test-collagene-core-assembly.log"
+        },
+        {
+          "package": "collagene-web",
+          "target": "collagene-web",
+          "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-7cae755816d01cee",
+          "binary_sha256": "dc346ce2dfd59a090e44f6ea14677e597f60ab9432306677d705eda1e8375e3c",
+          "selected": [
+            "assembly::library::primer_proposals::tests::native_accept_skip_roundtrips_raw_overrides_and_shared_choices_with_atomic_recovery",
+            "assembly::library::primer_proposals::tests::stale_raw_options_epoch_and_source_events_cannot_apply_reviewed_library_primers"
+          ],
+          "cases": [
+            {
+              "test": "assembly::library::primer_proposals::tests::stale_raw_options_epoch_and_source_events_cannot_apply_reviewed_library_primers",
+              "result": "ok"
+            },
+            {
+              "test": "assembly::library::primer_proposals::tests::native_accept_skip_roundtrips_raw_overrides_and_shared_choices_with_atomic_recovery",
+              "result": "FAILED"
+            }
+          ],
+          "exit_code": 101,
+          "log": "/tmp/collagene2-library-primers-test-collagene-web-collagene-web.log"
+        }
+      ]
+    ],
+    "fix": "The web fixture now uses normal Draft::sync_rows source/interval/topology synchronization and retains the active draft attachment required by the durable recovery owner. No production implementation or scientific rule changed during fixture rechecks.",
+    "wasm_evidence_source": {
+      "captured_at": "2026-11-29T01:57:29.779039+00:00",
+      "base_commit": "eaf037f442d70f736fbf16c2e1c30c7c1356a7e2",
+      "changed_input_files": {
+        "crates/core/src/cloning/assembly/edited_primers.rs": {
+          "sha256": "9961298ec21332388485ce146e688ff88eae6e961b5c3cc4e835ef676394abe9",
+          "bytes": 62579
+        },
+        "crates/core/src/cloning/golden_gate/domestication/preparation.rs": {
+          "sha256": "8b6730c3f4c131eac584c5fc7ad19383db56bd6411a4252f664c7e75a5644174",
+          "bytes": 34431
+        },
+        "crates/core/src/cloning/overlap/extension/primers.rs": {
+          "sha256": "399ea88ba9827dc1260d56427e5d96be777ffe7d01fa5364710d303489092af8",
+          "bytes": 58308
+        },
+        "crates/core/src/planning/combinatorial/mod.rs": {
+          "sha256": "3f957425fc07e411aa0f2eaa5c69b4ca76af19f4b21ee9cef55aa54f50dfc5f6",
+          "bytes": 87458
+        },
+        "crates/core/src/planning/combinatorial/primer_proposals/mod.rs": {
+          "sha256": "53677868c987b0d1916c99fed84f286ee80c8234cde7d18073910f6d32d25b7c",
+          "bytes": 35830
+        },
+        "crates/core/src/planning/combinatorial/primer_proposals/tests.rs": {
+          "sha256": "773cd2e34c8f952e863cf4da85b12893aa6d044f886f23c736748494f7c1ad2e",
+          "bytes": 6379
+        },
+        "crates/core/src/protocol/envelope.rs": {
+          "sha256": "c6074aea9d6aa629176167e68668c7aeab30107bd8c0f7af5a5063a17acf50f7",
+          "bytes": 8984
+        },
+        "crates/core/src/protocol/execution/router.rs": {
+          "sha256": "c08683074291279e3ff22d49cb80b5289aefcb675a228ab9e6e1cee564836664",
+          "bytes": 39300
+        },
+        "crates/core/src/protocol/request.rs": {
+          "sha256": "1415799a76649cb3460d7b9f2d7d6516673b64da594e4c72ad9e25d72dcb4860",
+          "bytes": 35879
+        },
+        "crates/core/src/protocol/response.rs": {
+          "sha256": "f2fba9b96f2c473dd679b2ac24fa07760b0319b1abe0d80d3e7489abcf536dc2",
+          "bytes": 45053
+        },
+        "crates/core/src/protocol/schema.rs": {
+          "sha256": "c1dbe87d8d61b605533a8c70ff306fca77178d9a2a902c90451ddd0b12e7d311",
+          "bytes": 52393
+        },
+        "crates/core/src/protocol/session.rs": {
+          "sha256": "9567179471a57ad1373952d5137520e4988368be52daf177e544a86a8ff41a99",
+          "bytes": 13221
+        },
+        "crates/core/tests/assembly/combinatorial/mod.rs": {
+          "sha256": "6e22187b0f02e3993e385c8926b5a20d59bdc820dc77f443cf88137d2141db73",
+          "bytes": 424
+        },
+        "crates/core/tests/assembly/combinatorial/primer_proposal_protocol.rs": {
+          "sha256": "ab247b5dc0dea0d1c265dd6b3b613f978cc2fb317ee60f64b5d585061bc20e64",
+          "bytes": 5667
+        },
+        "crates/core/tests/assembly/combinatorial/primer_proposals.rs": {
+          "sha256": "1652b35f571401d19e94f003cb457f1a3c0c8275ccfecdec1bc59e2cd98a3c9d",
+          "bytes": 20318
+        },
+        "crates/mcp/src/lib.rs": {
+          "sha256": "8a3a4784e7de154e55809696e7ebce597b7f6be577e5ea0f49c36a675c3ac90f",
+          "bytes": 223
+        },
+        "crates/mcp/src/session/mod.rs": {
+          "sha256": "7021c15efbf0b16451ced2765e0d5fb4eed085002a958f4a874284bd9e4c958d",
+          "bytes": 54843
+        },
+        "crates/mcp/src/session/primer_proposals.rs": {
+          "sha256": "e81750fbf0e78b6a36fd20f6fe701973005b31730d18d9b5149c59af12277ff1",
+          "bytes": 4299
+        },
+        "crates/mcp/src/session/primer_proposals/tests.rs": {
+          "sha256": "984aea136e4e2d3a0febc71e0a0adfcedbc6167ea8527599fbae6d4bd6958fca",
+          "bytes": 3580
+        },
+        "crates/mcp/src/tools/assembly/combinatorial_tools.rs": {
+          "sha256": "6e71292abb34fdf7da6bacad405a6788a854d66ef76d79c2c09b8aceaed71ae5",
+          "bytes": 28921
+        },
+        "crates/mcp/src/tools/assembly/library_primer_tools.rs": {
+          "sha256": "90e4ab3aa705cd74efb0a3755cc500deec3ad98c3f3d18525a212b8cef7ee825",
+          "bytes": 7829
+        },
+        "crates/mcp/src/tools/assembly/mod.rs": {
+          "sha256": "b9e1ea8002621f7c989eedbf0954fef4ca377d913123e85854dfb994991ec2ba",
+          "bytes": 122747
+        },
+        "crates/mcp/tests/assembly/library_primer_tools.rs": {
+          "sha256": "47f8a49933f120caddd57eca63f91eb737a343df5961249b8777e6d1e0c9a0c1",
+          "bytes": 10663
+        },
+        "crates/mcp/tests/assembly/main.rs": {
+          "sha256": "02c6a4bef515d8324f744fb07c384e872cd9ddea50ed8f61d22494dea2b920da",
+          "bytes": 469
+        },
+        "crates/web/src/assembly/draft/assembly_alternatives.rs": {
+          "sha256": "cbf1f301429ee3cfef0ac6184e6b85233997ad9baed88648d8a49c1def4239e6",
+          "bytes": 40909
+        },
+        "crates/web/src/assembly/library/assembly_library_commit.rs": {
+          "sha256": "293b80a5634c75660cb424ce9d6b944afb16a4aaecd382bc59037f0c50c3bd61",
+          "bytes": 21908
+        },
+        "crates/web/src/assembly/library/assembly_library_view.rs": {
+          "sha256": "2a3d0e8d8c73f91c9c57913eca2eb60c62424dc5d4170851213f12c8b5764ec0",
+          "bytes": 20413
+        },
+        "crates/web/src/assembly/library/mod.rs": {
+          "sha256": "cdf6846b9aded263b170704358556df13b415b9bb891ef91a3c847c4b22e4743",
+          "bytes": 1060
+        },
+        "crates/web/src/assembly/library/primer_proposals/details.rs": {
+          "sha256": "feafe80ddb3d3bfb023b0b89eb07142cd1e2cb97241a93b7954bb4360050b3d5",
+          "bytes": 4110
+        },
+        "crates/web/src/assembly/library/primer_proposals/mod.rs": {
+          "sha256": "82007aa406dbc4a751e30a378e04a7cac00de849bfd50e2d309b31bde1193a97",
+          "bytes": 240
+        },
+        "crates/web/src/assembly/library/primer_proposals/model.rs": {
+          "sha256": "d07d84253421ee8d0e8c15422f0dce2dfa1157aa004efd3b66c609b2bde3753e",
+          "bytes": 11012
+        },
+        "crates/web/src/assembly/library/primer_proposals/tests.rs": {
+          "sha256": "c5405cbde38fd47112ba77a45a4e925b5d47831521e2c567d7ecfd218b7eaa59",
+          "bytes": 9596
+        },
+        "crates/web/src/assembly/library/primer_proposals/view.rs": {
+          "sha256": "c4262ec3c5e977e636d6eef1807f08746e8afd9e41fe2a52e88c26b611ee0020",
+          "bytes": 25451
+        },
+        "crates/web/src/assembly/primer_design/assembly_edited_primer_model.rs": {
+          "sha256": "ca2c20e767a18196fe54527cc9ce7763465e58079517c3dbc7380518cb6b6b7c",
+          "bytes": 41755
+        },
+        "crates/web/src/assembly/primer_design/assembly_edited_primer_view.rs": {
+          "sha256": "da3f1b532786f36b9ea98b1c83323d5e467a055664f24f75597873f9aef6db88",
+          "bytes": 14088
+        },
+        "crates/web/src/assembly/primer_design/mod.rs": {
+          "sha256": "0e9370d313d8ab815e079a9c82eda186b9248b3bfec96491dad5c0afe74d84a8",
+          "bytes": 790
+        },
+        "crates/web/src/assembly/primer_design/overlap_options/mod.rs": {
+          "sha256": "80348dd3f85243139fb2ab804466cecc5c16233e21e3af79deb59bea5442e009",
+          "bytes": 134
+        },
+        "crates/web/src/assembly/primer_design/overlap_options/model.rs": {
+          "sha256": "42a8851ba12fe63b910f72050f127ce9bd8ceb2eb49cce0fded2cecfe77bca51",
+          "bytes": 3965
+        },
+        "crates/web/src/assembly/primer_design/overlap_options/view.rs": {
+          "sha256": "cdd3bf43319c0a20d40aae0a41d357437fdb640b6ebbe51078a6d79230c5eea1",
+          "bytes": 3404
+        },
+        "crates/web/src/cloning/preparation/cloning_methods_model.rs": {
+          "sha256": "ba859fe517d1dc44d04d6db817ecd706936a2f2ac272a4807624ca630c1ae63a",
+          "bytes": 68997
+        }
+      }
+    }
+  },
+  "retained_source": {
+    "captured_at": "2026-11-29T01:48:48.939617+00:00",
+    "base_commit": "eaf037f442d70f736fbf16c2e1c30c7c1356a7e2",
+    "changed_input_files": {
+      "crates/core/src/cloning/assembly/edited_primers.rs": {
+        "sha256": "9961298ec21332388485ce146e688ff88eae6e961b5c3cc4e835ef676394abe9",
+        "bytes": 62579
+      },
+      "crates/core/src/cloning/golden_gate/domestication/preparation.rs": {
+        "sha256": "8b6730c3f4c131eac584c5fc7ad19383db56bd6411a4252f664c7e75a5644174",
+        "bytes": 34431
+      },
+      "crates/core/src/cloning/overlap/extension/primers.rs": {
+        "sha256": "399ea88ba9827dc1260d56427e5d96be777ffe7d01fa5364710d303489092af8",
+        "bytes": 58308
+      },
+      "crates/core/src/planning/combinatorial/mod.rs": {
+        "sha256": "3f957425fc07e411aa0f2eaa5c69b4ca76af19f4b21ee9cef55aa54f50dfc5f6",
+        "bytes": 87458
+      },
+      "crates/core/src/planning/combinatorial/primer_proposals/mod.rs": {
+        "sha256": "cd69fba1b82b4329a2545b38fabfac3758e1396ad1c5086e4c704341e8558171",
+        "bytes": 35849
+      },
+      "crates/core/src/planning/combinatorial/primer_proposals/tests.rs": {
+        "sha256": "773cd2e34c8f952e863cf4da85b12893aa6d044f886f23c736748494f7c1ad2e",
+        "bytes": 6379
+      },
+      "crates/core/src/protocol/envelope.rs": {
+        "sha256": "c6074aea9d6aa629176167e68668c7aeab30107bd8c0f7af5a5063a17acf50f7",
+        "bytes": 8984
+      },
+      "crates/core/src/protocol/execution/router.rs": {
+        "sha256": "c08683074291279e3ff22d49cb80b5289aefcb675a228ab9e6e1cee564836664",
+        "bytes": 39300
+      },
+      "crates/core/src/protocol/request.rs": {
+        "sha256": "1415799a76649cb3460d7b9f2d7d6516673b64da594e4c72ad9e25d72dcb4860",
+        "bytes": 35879
+      },
+      "crates/core/src/protocol/response.rs": {
+        "sha256": "f2fba9b96f2c473dd679b2ac24fa07760b0319b1abe0d80d3e7489abcf536dc2",
+        "bytes": 45053
+      },
+      "crates/core/src/protocol/schema.rs": {
+        "sha256": "c1dbe87d8d61b605533a8c70ff306fca77178d9a2a902c90451ddd0b12e7d311",
+        "bytes": 52393
+      },
+      "crates/core/src/protocol/session.rs": {
+        "sha256": "9567179471a57ad1373952d5137520e4988368be52daf177e544a86a8ff41a99",
+        "bytes": 13221
+      },
+      "crates/core/tests/assembly/combinatorial/mod.rs": {
+        "sha256": "6e22187b0f02e3993e385c8926b5a20d59bdc820dc77f443cf88137d2141db73",
+        "bytes": 424
+      },
+      "crates/core/tests/assembly/combinatorial/primer_proposal_protocol.rs": {
+        "sha256": "ab247b5dc0dea0d1c265dd6b3b613f978cc2fb317ee60f64b5d585061bc20e64",
+        "bytes": 5667
+      },
+      "crates/core/tests/assembly/combinatorial/primer_proposals.rs": {
+        "sha256": "1652b35f571401d19e94f003cb457f1a3c0c8275ccfecdec1bc59e2cd98a3c9d",
+        "bytes": 20318
+      },
+      "crates/mcp/src/lib.rs": {
+        "sha256": "8a3a4784e7de154e55809696e7ebce597b7f6be577e5ea0f49c36a675c3ac90f",
+        "bytes": 223
+      },
+      "crates/mcp/src/session/mod.rs": {
+        "sha256": "7021c15efbf0b16451ced2765e0d5fb4eed085002a958f4a874284bd9e4c958d",
+        "bytes": 54843
+      },
+      "crates/mcp/src/session/primer_proposals.rs": {
+        "sha256": "e81750fbf0e78b6a36fd20f6fe701973005b31730d18d9b5149c59af12277ff1",
+        "bytes": 4299
+      },
+      "crates/mcp/src/session/primer_proposals/tests.rs": {
+        "sha256": "984aea136e4e2d3a0febc71e0a0adfcedbc6167ea8527599fbae6d4bd6958fca",
+        "bytes": 3580
+      },
+      "crates/mcp/src/tools/assembly/combinatorial_tools.rs": {
+        "sha256": "6e71292abb34fdf7da6bacad405a6788a854d66ef76d79c2c09b8aceaed71ae5",
+        "bytes": 28921
+      },
+      "crates/mcp/src/tools/assembly/library_primer_tools.rs": {
+        "sha256": "90e4ab3aa705cd74efb0a3755cc500deec3ad98c3f3d18525a212b8cef7ee825",
+        "bytes": 7829
+      },
+      "crates/mcp/src/tools/assembly/mod.rs": {
+        "sha256": "b9e1ea8002621f7c989eedbf0954fef4ca377d913123e85854dfb994991ec2ba",
+        "bytes": 122747
+      },
+      "crates/mcp/tests/assembly/library_primer_tools.rs": {
+        "sha256": "47f8a49933f120caddd57eca63f91eb737a343df5961249b8777e6d1e0c9a0c1",
+        "bytes": 10663
+      },
+      "crates/mcp/tests/assembly/main.rs": {
+        "sha256": "02c6a4bef515d8324f744fb07c384e872cd9ddea50ed8f61d22494dea2b920da",
+        "bytes": 469
+      },
+      "crates/web/src/assembly/library/assembly_library_commit.rs": {
+        "sha256": "293b80a5634c75660cb424ce9d6b944afb16a4aaecd382bc59037f0c50c3bd61",
+        "bytes": 21908
+      },
+      "crates/web/src/assembly/library/assembly_library_view.rs": {
+        "sha256": "2a3d0e8d8c73f91c9c57913eca2eb60c62424dc5d4170851213f12c8b5764ec0",
+        "bytes": 20413
+      },
+      "crates/web/src/assembly/library/mod.rs": {
+        "sha256": "cdf6846b9aded263b170704358556df13b415b9bb891ef91a3c847c4b22e4743",
+        "bytes": 1060
+      },
+      "crates/web/src/assembly/library/primer_proposals/details.rs": {
+        "sha256": "feafe80ddb3d3bfb023b0b89eb07142cd1e2cb97241a93b7954bb4360050b3d5",
+        "bytes": 4110
+      },
+      "crates/web/src/assembly/library/primer_proposals/mod.rs": {
+        "sha256": "82007aa406dbc4a751e30a378e04a7cac00de849bfd50e2d309b31bde1193a97",
+        "bytes": 240
+      },
+      "crates/web/src/assembly/library/primer_proposals/model.rs": {
+        "sha256": "d07d84253421ee8d0e8c15422f0dce2dfa1157aa004efd3b66c609b2bde3753e",
+        "bytes": 11012
+      },
+      "crates/web/src/assembly/library/primer_proposals/tests.rs": {
+        "sha256": "c5405cbde38fd47112ba77a45a4e925b5d47831521e2c567d7ecfd218b7eaa59",
+        "bytes": 9596
+      },
+      "crates/web/src/assembly/library/primer_proposals/view.rs": {
+        "sha256": "c4262ec3c5e977e636d6eef1807f08746e8afd9e41fe2a52e88c26b611ee0020",
+        "bytes": 25451
+      },
+      "crates/web/src/assembly/primer_design/assembly_edited_primer_model.rs": {
+        "sha256": "ef482d6165f3fe9bf1d09ac1db6c37b4db08d1da101847a5b19402f076acf946",
+        "bytes": 41742
+      },
+      "crates/web/src/assembly/primer_design/assembly_edited_primer_view.rs": {
+        "sha256": "da3f1b532786f36b9ea98b1c83323d5e467a055664f24f75597873f9aef6db88",
+        "bytes": 14088
+      },
+      "crates/web/src/assembly/primer_design/mod.rs": {
+        "sha256": "0e9370d313d8ab815e079a9c82eda186b9248b3bfec96491dad5c0afe74d84a8",
+        "bytes": 790
+      },
+      "crates/web/src/assembly/primer_design/overlap_options/mod.rs": {
+        "sha256": "80348dd3f85243139fb2ab804466cecc5c16233e21e3af79deb59bea5442e009",
+        "bytes": 134
+      },
+      "crates/web/src/assembly/primer_design/overlap_options/model.rs": {
+        "sha256": "42a8851ba12fe63b910f72050f127ce9bd8ceb2eb49cce0fded2cecfe77bca51",
+        "bytes": 3965
+      },
+      "crates/web/src/assembly/primer_design/overlap_options/view.rs": {
+        "sha256": "cdd3bf43319c0a20d40aae0a41d357437fdb640b6ebbe51078a6d79230c5eea1",
+        "bytes": 3404
+      },
+      "crates/web/src/cloning/preparation/cloning_methods_model.rs": {
+        "sha256": "ba859fe517d1dc44d04d6db817ecd706936a2f2ac272a4807624ca630c1ae63a",
+        "bytes": 68997
+      }
+    }
+  },
+  "retained_evidence_delta": "Final source exposes the existing web role-resolution method within its crate, removes one unused core import and gates a test-only web import. The eight passing core/MCP cases retain unchanged scientific implementation and fixtures.",
+  "focused_cases": 44,
+  "harness_results": [
+    {
+      "package": "collagene-core",
+      "target": "collagene_core",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_core-8a49b6b733afcee8",
+      "binary_sha256": "090efbdbadcf9b3b2410c9091891d941f2a0e35e5a81b15a8946fb3a3fa9b13d",
+      "selected": [
+        "planning::combinatorial::primer_proposals::tests::explicit_all_skip_retains_indexed_failures_and_late_bad_decision_is_atomic",
+        "planning::combinatorial::primer_proposals::tests::explicit_bottom_template_strands_cannot_be_reinterpreted_by_primer_application",
+        "planning::combinatorial::primer_proposals::tests::native_application_whitelist_preserves_nonempty_tail_and_rejects_role_reinterpretation",
+        "planning::combinatorial::primer_proposals::tests::shared_reservation_refusal_preserves_spent_work_and_allows_a_later_smaller_row",
+        "protocol::envelope::tests::library_primer_workspace_frames_do_not_expand_row_only_requests"
+      ],
+      "cases": [
+        {
+          "test": "planning::combinatorial::primer_proposals::tests::explicit_bottom_template_strands_cannot_be_reinterpreted_by_primer_application",
+          "result": "ok"
+        },
+        {
+          "test": "planning::combinatorial::primer_proposals::tests::native_application_whitelist_preserves_nonempty_tail_and_rejects_role_reinterpretation",
+          "result": "ok"
+        },
+        {
+          "test": "planning::combinatorial::primer_proposals::tests::shared_reservation_refusal_preserves_spent_work_and_allows_a_later_smaller_row",
+          "result": "ok"
+        },
+        {
+          "test": "protocol::envelope::tests::library_primer_workspace_frames_do_not_expand_row_only_requests",
+          "result": "ok"
+        },
+        {
+          "test": "planning::combinatorial::primer_proposals::tests::explicit_all_skip_retains_indexed_failures_and_late_bad_decision_is_atomic",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-library-primers-test-collagene-core-collagene_core.log",
+      "source_snapshot": 1
+    },
+    {
+      "package": "collagene-mcp",
+      "target": "collagene_mcp",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_mcp-e4f184a96c525f8d",
+      "binary_sha256": "3a01a672913c5f1dd4764e443c836bb2bd0083953b5a0c9e808b628963ca35de",
+      "selected": [
+        "session::primer_proposals::tests::close_cannot_reuse_quota_until_the_current_native_borrow_is_released",
+        "session::primer_proposals::tests::failed_start_and_exact_close_release_reservations_without_restoring_old_handles"
+      ],
+      "cases": [
+        {
+          "test": "session::primer_proposals::tests::close_cannot_reuse_quota_until_the_current_native_borrow_is_released",
+          "result": "ok"
+        },
+        {
+          "test": "session::primer_proposals::tests::failed_start_and_exact_close_release_reservations_without_restoring_old_handles",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-library-primers-test-collagene-mcp-collagene_mcp.log",
+      "source_snapshot": 1
+    },
+    {
+      "package": "collagene-mcp",
+      "target": "assembly",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/assembly-10248420d87e0f2e",
+      "binary_sha256": "c07b7d1975aa6f1f690f60f55362dcf401f2291f5ce6a32dbcfcf384a452391c",
+      "selected": [
+        "library_primer_tools::sdk_live_library_session_requires_complete_current_decisions_and_only_returns_matrix_edits"
+      ],
+      "cases": [
+        {
+          "test": "library_primer_tools::sdk_live_library_session_requires_complete_current_decisions_and_only_returns_matrix_edits",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-library-primers-test-collagene-mcp-assembly.log",
+      "source_snapshot": 1
+    },
+    {
+      "package": "collagene-web",
+      "target": "collagene-web",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-7cae755816d01cee",
+      "binary_sha256": "8d399ec1a824187605dcb7fe663ddec06ab0ce9ded578375742270a302d11b7f",
+      "selected": [
+        "assembly::library::assembly_library_commit::tests::changed_frame_draft_or_acknowledgement_never_mutates_live_inputs",
+        "assembly::library::assembly_library_commit::tests::exact_native_membership_includes_inactive_choices_and_cached_snapshot",
+        "assembly::library::assembly_library_commit::tests::historical_heads_remain_loadable_and_restore_is_a_new_monotonic_record",
+        "assembly::library::assembly_library_commit::tests::raw_unsaved_fields_and_inactive_captures_survive_crosslayer_commit",
+        "assembly::library::primer_proposals::tests::explicit_template_strand_is_preserved_by_shared_raw_application",
+        "assembly::library::assembly_library_commit::tests::removed_and_retained_internal_edit_counts_survive_native_history_archive",
+        "assembly::primer_design::assembly_edited_primer_model::tests::contribution_navigation_preserves_whole_proposal_but_scientific_changes_stale_it",
+        "assembly::primer_design::assembly_edited_primer_model::tests::explicit_library_construct_proposal_changes_only_its_overrides_and_survives_native_archive",
+        "assembly::primer_design::assembly_edited_primer_model::tests::guards_preserve_explicit_tails_source_events_and_sealed_public_receipts",
+        "assembly::primer_design::assembly_edited_primer_model::tests::substitution_reference_keeps_original_metadata_receipt_while_canonical_check_is_separate",
+        "assembly::primer_design::assembly_edited_primer_model::tests::whole_proposal_uses_edited_downstream_homology_and_applies_only_active_fields",
+        "assembly::primer_design::assembly_edited_primer_model::tests::saved_origin_is_kept_and_replayed_in_complete_assembly_check"
+      ],
+      "cases": [
+        {
+          "test": "assembly::library::assembly_library_commit::tests::changed_frame_draft_or_acknowledgement_never_mutates_live_inputs",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::library::assembly_library_commit::tests::exact_native_membership_includes_inactive_choices_and_cached_snapshot",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::library::assembly_library_commit::tests::historical_heads_remain_loadable_and_restore_is_a_new_monotonic_record",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::library::assembly_library_commit::tests::raw_unsaved_fields_and_inactive_captures_survive_crosslayer_commit",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::library::primer_proposals::tests::explicit_template_strand_is_preserved_by_shared_raw_application",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::library::assembly_library_commit::tests::removed_and_retained_internal_edit_counts_survive_native_history_archive",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::primer_design::assembly_edited_primer_model::tests::contribution_navigation_preserves_whole_proposal_but_scientific_changes_stale_it",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::primer_design::assembly_edited_primer_model::tests::explicit_library_construct_proposal_changes_only_its_overrides_and_survives_native_archive",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::primer_design::assembly_edited_primer_model::tests::guards_preserve_explicit_tails_source_events_and_sealed_public_receipts",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::primer_design::assembly_edited_primer_model::tests::substitution_reference_keeps_original_metadata_receipt_while_canonical_check_is_separate",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::primer_design::assembly_edited_primer_model::tests::whole_proposal_uses_edited_downstream_homology_and_applies_only_active_fields",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::primer_design::assembly_edited_primer_model::tests::saved_origin_is_kept_and_replayed_in_complete_assembly_check",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 101,
+      "log": "/tmp/collagene2-library-primers-test-collagene-web-collagene-web.log",
+      "retained_passing_subset": true,
+      "source_snapshot": 2
+    },
+    {
+      "package": "collagene-core",
+      "target": "assembly",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/assembly-f028fd819d078af5",
+      "binary_sha256": "9cf26056637107467c6430a2d183da1858c71852f1c57f2ebbf15af15250b1b7",
+      "selected": [
+        "combinatorial::primer_proposal_protocol::private_worker_proposals_preserve_rows_and_apply_only_explicit_decisions",
+        "combinatorial::primer_proposal_protocol::rejected_begin_and_out_of_order_requests_leave_original_private_session_intact",
+        "combinatorial::primer_proposals::actual_unsealed_annealing_proposal_requires_explicit_incomplete_acknowledgement",
+        "combinatorial::primer_proposals::aggregate_search_and_retention_limits_stay_explicit_without_accepted_partial_rows",
+        "combinatorial::primer_proposals::changed_sources_targets_order_and_treatment_refuse_without_partial_application",
+        "combinatorial::primer_proposals::draft_error_unsupported_and_no_pair_rows_keep_indices_and_do_not_erase_later_rows",
+        "combinatorial::primer_proposals::retained_pcr_bottom_axis_is_preserved_in_proposed_preparation_and_normal_compilation",
+        "combinatorial::primer_proposals::shared_sources_get_distinct_junction_tails_and_accept_skip_preserves_other_construct",
+        "primer_design::assembly_edited_primer_design::aggregate_work_explicit_tail_policy_stale_literals_and_receipt_tampering_are_guarded",
+        "primer_design::assembly_edited_primer_design::ambiguous_source_exact_pcr_cannot_be_selected_using_the_independent_whole_target",
+        "primer_design::assembly_edited_primer_design::circular_closure_and_its_literal_insert_keep_first_retained_origin_and_uncertainty",
+        "primer_design::assembly_edited_primer_design::incoming_trims_junction_insert_and_snp_are_normalized_to_retained_core_coordinates",
+        "primer_design::assembly_edited_primer_design::mixed_exact_and_edited_rows_prepare_actual_branches_before_whole_independent_target_check",
+        "primer_design::assembly_edited_primer_design::outgoing_homology_prefix_is_taken_after_the_downstream_literal_indel",
+        "primer_design::assembly_edited_primer_design::per_role_closed_origin_replays_only_in_whole_scope_and_never_retargets_original_run",
+        "primer_design::assembly_edited_primer_design::source_orientation_is_preserved_for_reverse_ordinary_and_reverse_edited_contributions",
+        "primer_design::assembly_edited_primer_design::whole_primer_proposal_keeps_actual_infusion_finishing_and_independent_intent",
+        "primer_design::assembly_edited_primer_protocol::appended166_158_whole_design_preserves_literal_junction_and_internal_edit_against_independent_target",
+        "primer_design::assembly_edited_primer_protocol::per_role_saved_origin_is_retained_and_replayed_without_turning_its_metadata_into_stock_authority",
+        "primer_design::assembly_edited_primer_protocol::whole_context_binds_options_sources_and_intent_and_reverse_preparation_stays_in_original_orientation",
+        "primer_design::saved_overlap_extension_primers::derived_source_remains_a_native_recipe_and_never_becomes_an_original_bottom_stock",
+        "primer_design::saved_overlap_extension_primers::exact_run_source_uses_actual_bottom_extension_and_retains_unsealed_origin_findings"
+      ],
+      "cases": [
+        {
+          "test": "combinatorial::primer_proposal_protocol::rejected_begin_and_out_of_order_requests_leave_original_private_session_intact",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::primer_proposal_protocol::private_worker_proposals_preserve_rows_and_apply_only_explicit_decisions",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::primer_proposals::actual_unsealed_annealing_proposal_requires_explicit_incomplete_acknowledgement",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::primer_proposals::aggregate_search_and_retention_limits_stay_explicit_without_accepted_partial_rows",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::primer_proposals::draft_error_unsupported_and_no_pair_rows_keep_indices_and_do_not_erase_later_rows",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::primer_proposals::changed_sources_targets_order_and_treatment_refuse_without_partial_application",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::primer_proposals::shared_sources_get_distinct_junction_tails_and_accept_skip_preserves_other_construct",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::primer_proposals::retained_pcr_bottom_axis_is_preserved_in_proposed_preparation_and_normal_compilation",
+          "result": "ok"
+        },
+        {
+          "test": "primer_design::assembly_edited_primer_design::aggregate_work_explicit_tail_policy_stale_literals_and_receipt_tampering_are_guarded",
+          "result": "ok"
+        },
+        {
+          "test": "primer_design::assembly_edited_primer_design::ambiguous_source_exact_pcr_cannot_be_selected_using_the_independent_whole_target",
+          "result": "ok"
+        },
+        {
+          "test": "primer_design::assembly_edited_primer_design::circular_closure_and_its_literal_insert_keep_first_retained_origin_and_uncertainty",
+          "result": "ok"
+        },
+        {
+          "test": "primer_design::assembly_edited_primer_design::incoming_trims_junction_insert_and_snp_are_normalized_to_retained_core_coordinates",
+          "result": "ok"
+        },
+        {
+          "test": "primer_design::assembly_edited_primer_design::mixed_exact_and_edited_rows_prepare_actual_branches_before_whole_independent_target_check",
+          "result": "ok"
+        },
+        {
+          "test": "primer_design::assembly_edited_primer_design::outgoing_homology_prefix_is_taken_after_the_downstream_literal_indel",
+          "result": "ok"
+        },
+        {
+          "test": "primer_design::assembly_edited_primer_design::source_orientation_is_preserved_for_reverse_ordinary_and_reverse_edited_contributions",
+          "result": "ok"
+        },
+        {
+          "test": "primer_design::assembly_edited_primer_design::per_role_closed_origin_replays_only_in_whole_scope_and_never_retargets_original_run",
+          "result": "ok"
+        },
+        {
+          "test": "primer_design::assembly_edited_primer_protocol::appended166_158_whole_design_preserves_literal_junction_and_internal_edit_against_independent_target",
+          "result": "ok"
+        },
+        {
+          "test": "primer_design::assembly_edited_primer_design::whole_primer_proposal_keeps_actual_infusion_finishing_and_independent_intent",
+          "result": "ok"
+        },
+        {
+          "test": "primer_design::assembly_edited_primer_protocol::whole_context_binds_options_sources_and_intent_and_reverse_preparation_stays_in_original_orientation",
+          "result": "ok"
+        },
+        {
+          "test": "primer_design::assembly_edited_primer_protocol::per_role_saved_origin_is_retained_and_replayed_without_turning_its_metadata_into_stock_authority",
+          "result": "ok"
+        },
+        {
+          "test": "primer_design::saved_overlap_extension_primers::exact_run_source_uses_actual_bottom_extension_and_retains_unsealed_origin_findings",
+          "result": "ok"
+        },
+        {
+          "test": "primer_design::saved_overlap_extension_primers::derived_source_remains_a_native_recipe_and_never_becomes_an_original_bottom_stock",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-library-primers-test-collagene-core-assembly.log",
+      "source_snapshot": 2
+    },
+    {
+      "package": "collagene-web",
+      "target": "collagene-web",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-7cae755816d01cee",
+      "binary_sha256": "dc346ce2dfd59a090e44f6ea14677e597f60ab9432306677d705eda1e8375e3c",
+      "selected": [
+        "assembly::library::primer_proposals::tests::stale_raw_options_epoch_and_source_events_cannot_apply_reviewed_library_primers"
+      ],
+      "cases": [
+        {
+          "test": "assembly::library::primer_proposals::tests::stale_raw_options_epoch_and_source_events_cannot_apply_reviewed_library_primers",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 101,
+      "log": "/tmp/collagene2-library-primers-test-collagene-web-collagene-web.log",
+      "retained_passing_subset": true,
+      "source_snapshot": 4
+    },
+    {
+      "package": "collagene-web",
+      "target": "collagene-web",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-7cae755816d01cee",
+      "binary_sha256": "ab9c78b4c07391e00465707261ca5aea25853528e4ed3d815f5d584c13768790",
+      "selected": [
+        "assembly::library::primer_proposals::tests::native_accept_skip_roundtrips_raw_overrides_and_shared_choices_with_atomic_recovery"
+      ],
+      "cases": [
+        {
+          "test": "assembly::library::primer_proposals::tests::native_accept_skip_roundtrips_raw_overrides_and_shared_choices_with_atomic_recovery",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-library-primers-test-collagene-web-collagene-web.log",
+      "source_snapshot": 5
+    }
+  ],
+  "mcp_stdio": {
+    "exit_code": 0,
+    "seconds": 2.5392677783966064,
+    "command": [
+      "python3",
+      "scripts/mcp_smoke.py",
+      "/big/temp/collagene2-lean-target/debug/collagene-mcp"
+    ],
+    "binary_sha256": "b95591e98504273ef7ef04e0680e30fcc8a3f3266fe7623fb803d1ac4e57ca32",
+    "tool_count": 235,
+    "configuration": "Default memory-only stdio; no external storage/provider flags."
+  },
+  "versions": {
+    "worker_schema": 146,
+    "plan_schema": 37,
+    "candidate_schema": 39,
+    "science": 43,
+    "mcp_tools": 235
+  },
+  "not_performed": [
+    "Browser/application HTTP checks",
+    "Installed-platform GUI acceptance",
+    "Full product completion audit"
+  ]
+}

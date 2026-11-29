@@ -974,5 +974,11 @@ pub(super) fn dispatch(
         AnalysisJob::MaterializeMaterialDigestFragment { source, request } => {
             material::materialize_material_digest_fragment(context, source, request)
         }
+        AnalysisJob::BeginLibraryPrimerProposals { .. }
+        | AnalysisJob::AdvanceLibraryPrimerProposals { .. }
+        | AnalysisJob::InspectLibraryPrimerProposal { .. }
+        | AnalysisJob::ApplyLibraryPrimerProposals { .. } => Err(Error::Unsupported(
+            "Library primer proposals require their private persistent worker session.".into(),
+        )),
     }
 }

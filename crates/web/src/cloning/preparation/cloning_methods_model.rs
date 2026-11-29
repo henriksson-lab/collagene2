@@ -381,7 +381,202 @@ impl Default for OverlapInput {
         }
     }
 }
+// Borrowed views keep saved-origin payloads owned by their canonical recipe.
+enum ProposedPcr<'a> {
+    Exact(collagene_core::chemistry::Strand, &'a Primer, &'a Primer),
+    Extension(&'a collagene_core::cloning::overlap::extension::pcr::Request),
+}
+fn same_recipe_record(left: &impl Serialize, right: &impl Serialize) -> Result<bool, String> {
+    struct Hash {
+        digest: blake3::Hasher,
+        bytes: usize,
+    }
+    impl std::io::Write for Hash {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.bytes = self
+                .bytes
+                .checked_add(bytes.len())
+                .filter(|n| *n <= 32 << 20)
+                .ok_or_else(|| std::io::Error::other("primer source record bound"))?;
+            self.digest.update(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    fn identity(value: &impl Serialize) -> Result<blake3::Hash, String> {
+        let mut writer = Hash {
+            digest: blake3::Hasher::new(),
+            bytes: 0,
+        };
+        serde_json::to_writer(&mut writer, value).map_err(|error| error.to_string())?;
+        Ok(writer.digest.finalize())
+    }
+    Ok(identity(left)? == identity(right)?)
+}
+fn proposed_run_pcr(
+    preparation: &collagene_core::cloning::assembly::recipe::RunPreparation,
+) -> Result<ProposedPcr<'_>, String> {
+    use collagene_core::cloning::assembly::recipe::RunPreparation;
+    match preparation {
+        RunPreparation::ExactPcr {
+            template_strand,
+            forward,
+            reverse,
+        } => Ok(ProposedPcr::Exact(*template_strand, forward, reverse)),
+        RunPreparation::OverlapExtensionPcr { request } => Ok(ProposedPcr::Extension(request)),
+        _ => Err("The proposed preparation is outside the supported PCR vocabulary.".into()),
+    }
+}
 impl OverlapInput {
+    /// Update only primer preparation fields, keeping the actual saved origin,
+    /// generation, treatment, conditions and inactive raw settings intact.
+    pub(crate) fn apply_overlap_primer_preparation(
+        &mut self,
+        preparation: &collagene_core::cloning::assembly::recipe::Preparation,
+        edited: bool,
+    ) -> Result<(), String> {
+        use collagene_core::{
+            cloning::assembly::recipe::Preparation, material::run::MaterialOrigin,
+        };
+        let proposed = match preparation {
+            Preparation::FromRun {
+                origin,
+                preparation,
+            } => {
+                let Some(MaterialOrigin::Run(saved)) =
+                    self.run_origin.as_ref().map(|pin| pin.as_ref())
+                else {
+                    return Err(
+                        "An unrequested saved origin appeared in the primer proposal.".into(),
+                    );
+                };
+                if !same_recipe_record(saved, origin)? {
+                    return Err("The primer proposal changed a saved material origin.".into());
+                }
+                proposed_run_pcr(preparation)?
+            }
+            Preparation::FromDerived {
+                origin,
+                preparation,
+            } => {
+                let Some(MaterialOrigin::Derived(saved)) =
+                    self.run_origin.as_ref().map(|pin| pin.as_ref())
+                else {
+                    return Err(
+                        "An unrequested derived origin appeared in the primer proposal.".into(),
+                    );
+                };
+                if !same_recipe_record(saved, origin)? {
+                    return Err("The primer proposal changed a saved material origin.".into());
+                }
+                proposed_run_pcr(preparation)?
+            }
+            Preparation::ExactPcr {
+                template_strand,
+                forward,
+                reverse,
+            } if self.run_origin.is_none() => {
+                ProposedPcr::Exact(*template_strand, forward, reverse)
+            }
+            Preparation::OverlapExtensionPcr { request } if self.run_origin.is_none() => {
+                ProposedPcr::Extension(request)
+            }
+            _ => {
+                return Err(
+                    "The primer proposal dropped an origin or used an unsupported preparation."
+                        .into(),
+                );
+            }
+        };
+        let proposed_strands = match &proposed {
+            ProposedPcr::Exact(strand, ..) => (*strand, *strand),
+            ProposedPcr::Extension(request) => {
+                (request.left.template_strand, request.right.template_strand)
+            }
+        };
+        let existing_strands = if self.is_overlap_extension_pcr() {
+            if let Some(old) = self.overlap_extension_pcr.as_ref() {
+                if let ProposedPcr::Extension(next) = &proposed {
+                    if old.outer.template_strand != next.outer.template_strand {
+                        return Err(
+                            "The proposal changed the declared outer OE template strand.".into(),
+                        );
+                    }
+                }
+                Some((old.left.template_strand, old.right.template_strand))
+            } else {
+                // An empty OE draft has no explicit primer-pair strand choice.
+                None
+            }
+        } else if matches!(
+            self.preparation,
+            OverlapPreparation::ExactPcr | OverlapPreparation::PcrCatalogDigest
+        ) {
+            Some((self.template_strand, self.template_strand))
+        } else if matches!(
+            self.preparation,
+            OverlapPreparation::MismatchPcr | OverlapPreparation::MismatchPcrCatalogDigest
+        ) {
+            Some((
+                collagene_core::chemistry::Strand::Top,
+                collagene_core::chemistry::Strand::Top,
+            ))
+        } else {
+            None
+        };
+        if existing_strands.is_some_and(|old| old != proposed_strands) {
+            return Err("The proposal changed an explicitly declared PCR template strand.".into());
+        }
+        match proposed {
+            ProposedPcr::Exact(strand, forward, reverse) if !edited => {
+                self.template_strand = strand;
+                self.preparation = OverlapPreparation::ExactPcr;
+                self.forward_name = forward.name.clone();
+                self.forward = forward.annealing.as_str().into();
+                self.forward_tail = forward.tail.clone();
+                self.reverse_name = reverse.name.clone();
+                self.reverse_primer = reverse.annealing.as_str().into();
+                self.reverse_tail = reverse.tail.clone();
+            }
+            ProposedPcr::Extension(request) if edited => {
+                let primer = |p: &Primer| ExtensionPrimerInput {
+                    name: p.name.clone(),
+                    annealing: p.annealing.as_str().into(),
+                    tail: p.tail.clone(),
+                };
+                let pair = |p: &collagene_core::cloning::overlap::extension::pcr::PrimerPair| {
+                    ExtensionPrimerPairInput {
+                        template_strand: p.template_strand,
+                        forward: primer(&p.forward),
+                        reverse: primer(&p.reverse),
+                    }
+                };
+                let options = &request.extension;
+                let raw = OverlapExtensionPcrInput {
+                    left: pair(&request.left),
+                    right: pair(&request.right),
+                    outer: pair(&request.outer),
+                    overlap: options.overlap.to_string(),
+                    min_paired_bases: options.min_paired_bases.to_string(),
+                    max_comparisons: options.max_comparisons.to_string(),
+                    max_candidates: options.max_candidates.to_string(),
+                };
+                raw.request()?;
+                self.preparation = OverlapPreparation::OverlapExtensionPcr;
+                self.overlap_extension_pcr = Some(raw);
+            }
+            _ => {
+                return Err(
+                    "Edited roles need six-oligo OE preparation and unedited roles need exact PCR."
+                        .into(),
+                );
+            }
+        }
+        Ok(())
+    }
+
     /// Original declaration settings remain inactive while an exact saved origin
     /// supplies its own freshly reconstructed positional state.
     pub(crate) fn generation(

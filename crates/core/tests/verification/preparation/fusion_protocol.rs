@@ -86,6 +86,7 @@ fn signed_search_and_explicit_preparation_use_new_append_only_worker_selectors()
     let selection = fusion::Selection {
         context_revision: report.context_revision.clone(),
         candidate_id: candidate.id.clone(),
+        shifts: candidate.shifts.clone(),
     };
     let revision = fusion::materialize_revision(&inputs, &request, &selection).unwrap();
     let AnalysisResult::GoldenGateFusionMaterialized(materialized) = exchange(

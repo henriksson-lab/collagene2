@@ -1056,8 +1056,13 @@ formulation, conditions and separately licensed data provenance.
 `score_published_ligation_profile` accepts `profile`, intended `ends` and optional
 `physical_competitors` (literal5′→3′ singleton ends). `rank_golden_gate_fusions`
 accepts original `inputs` plus `{design,profile,enzyme_formulation}`. It returns
-advisory rows and a full artifact; use the original selection context and explicit
-candidate ID with `materialize_golden_gate_fusions`, then freshly verify the recipe.
+advisory rows and a full artifact. The ranked response includes the retained
+candidate geometry and explicit selection, plus assignment/feasibility/scoring
+counts and work-limit evidence. It scores beyond the retained-row cap until its
+work budget ends. Use the original selection context, candidate ID and exact
+`shifts` with `materialize_golden_gate_fusions`, then freshly verify the recipe.
+A capped result reports best found, without asserting that unexamined placements
+are worse.
 
 `score_ligation_fidelity` accepts optional `physical_competitors`; omission preserves
 the old directed-count report, presence uses the separately versioned competition

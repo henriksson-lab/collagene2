@@ -69,18 +69,52 @@ impl CollageneServer {
         args: RankQuery,
     ) -> Result<CallToolResult, ErrorData> {
         let server = self.clone();
-        self.compute(move||{
-            let inputs=server.fusion_sources(&args.inputs,&args.request.design)?;
-            let report=ranking::inspect(&inputs,&args.request).map_err(bad)?;
-            report.validate_binding(&ranking::inspect_revision(&inputs,&args.request).map_err(bad)?).map_err(bad)?;
-            let artifact=server.session.text_artifact(bounded_json_limit(&json!({"inputs":args.inputs,"report":report}),32*1024*1024)?,"application/json","ranked-golden-gate-fusions.json")?;
-            output(json!({"state":"advisory-fusion-ranking","verified":false,"context_revision":report.context_revision,
-                "selection_context_revision":report.search.context_revision,"metadata":report.metadata,
-                "candidate_count":report.ranked.len(),"ranked":report.ranked.iter().take(20).collect::<Vec<_>>(),
-                "search_complete":report.search.search_complete,"limits":report.limits,"warnings":report.warnings,"artifact_id":artifact,
-                "authority":"Ranks only the retained bounded mathematical fusion sets under the explicit published experiment. No recipe, intended DNA or physical candidate is chosen or changed. Explicitly materialize one original candidate ID using selection_context_revision and freshly verify its full preparation."}))
+        self.compute(move || {
+            let inputs = server.fusion_sources(&args.inputs, &args.request.design)?;
+            let report = ranking::inspect(&inputs, &args.request).map_err(bad)?;
+            report.validate_binding(
+                &ranking::inspect_revision(&inputs, &args.request).map_err(bad)?,
+            ).map_err(bad)?;
+            let ranked = report.ranked.iter().take(20).map(|row| {
+                let candidate = report.search.candidates.iter()
+                    .find(|candidate| candidate.id == row.candidate_id)
+                    .ok_or_else(|| bad("Ranked placement is absent from its current retained evidence"))?;
+                let selection = collagene_core::cloning::golden_gate::fusion_design::Selection {
+                    context_revision: report.search.context_revision.clone(),
+                    candidate_id: candidate.id.clone(),
+                    shifts: candidate.shifts.clone(),
+                };
+                Ok(json!({
+                    "rank": row.rank, "candidate_id": row.candidate_id, "score": row.score,
+                    "shifts": candidate.shifts, "fusions": candidate.fusions,
+                    "selection": selection,
+                }))
+            }).collect::<Result<Vec<_>, ErrorData>>()?;
+            let artifact = server.session.text_artifact(
+                bounded_json_limit(&json!({"inputs":args.inputs,"report":report}),32*1024*1024)?,
+                "application/json", "ranked-golden-gate-fusions.json",
+            )?;
+            output(json!({
+                "state":"advisory-best-found-fusion-ranking", "verified":false,
+                "context_revision":report.context_revision,
+                "selection_context_revision":report.search.context_revision,
+                "metadata":report.metadata, "ranked":ranked,
+                "retention":report.search.retention,
+                "states_examined":report.search.states_examined,
+                "feasible_candidates":report.search.feasible_candidates,
+                "candidates_scored":report.search.candidates_scored,
+                "retained_count":report.search.candidates.len(),
+                "search_work":report.search.search_work,
+                "scoring_work":report.search.scoring_work,
+                "search_complete":report.search.search_complete,
+                "scoring_complete":report.scoring_complete,
+                "limit":report.search.limit,
+                "limits":report.limits, "warnings":report.warnings, "artifact_id":artifact,
+                "authority":"Best found among scored placements under the exact declared published experiment and finite constraints. An incomplete geometry or scoring search does not establish a global optimum or absence of better placements. Retention capacity bounds stored best-found sets, not the search prefix. No reaction winner, recipe, intended DNA or physical product is selected. Explicitly materialize the complete selection, including signed shifts, then freshly verify its full preparation."
+            }))
         }).await
     }
+
     pub(crate) async fn topo_compile_preparation(
         &self,
         args: TopoQuery,

@@ -16,15 +16,22 @@ unchanged when actual oligos are applied.
 Search and materialization are separate. The search checks declared palindrome,
 reverse-complement uniqueness and Hamming-distance constraints. It reports bounded
 work and completeness; a capped search cannot prove impossibility or optimality.
-The user explicitly chooses a candidate. Materialization reconstructs real PCR
+The user explicitly chooses a candidate and its signed shifts. Materialization reconstructs real PCR
 and catalog-pinned cuts from the original inputs, rejecting ambiguous preparation
 or added/internal restriction sites through the existing scientific engines.
+The fresh materializer validates the selected shifts against the original windows,
+manual-row constraints and source-bound candidate identity directly. It does not
+require the candidate to appear in the ordinary search's retained prefix; this
+allows an explicitly chosen best-scored placement found later in the domain.
 Manual preparations remain fixed. A candidate satisfying cheap end constraints
 may still fail preparation and remains a proposal until that check succeeds.
 
 Native requests permit up to 32 contributions, signed shifts of at most 128 bases,
 100,000 assignments and 256 retained candidates, with an additional 20 million
-comparison-work budget. The desktop draft retains its existing 12-bin limit.
+comparison-work budget. Published-profile search also has a separate 20 million
+scoring-work budget admitted before each matrix score. Retention capacity limits
+stored rows, while assignment and work limits bound best-found enumeration.
+The desktop draft retains its existing 12-bin limit.
 Unspecified junction windows are fixed at zero. Fixed manual neighbors safely
 restrict their shared placement to zero; contradictory windows can therefore be
 exhaustively empty without executing PCR. Other domains visit zero and nearby
@@ -76,8 +83,8 @@ agreement with the intended construct remain distinct evidence.
 
 ## Interfaces and remaining scope
 
-Binary worker schema 60 appends fusion search, selected materialization and count
-scoring jobs. Historical envelopes cannot carry these new selectors. MCP exposes
+Binary worker schema 144 carries the current fusion search evidence, selected
+shifts and count-scoring jobs. Unsupported internal envelopes are rejected. MCP exposes
 `search_golden_gate_fusions`, `materialize_golden_gate_fusions` and
 `score_ligation_fidelity` as advisory tools; full bounded evidence is returned in
 artifacts. Original immutable source references are retained with that evidence.
@@ -88,11 +95,14 @@ review and optional supplied-matrix scoring. Source, draft, form and workspace
 changes invalidate pending proposals. No browser acceptance or scrolling/performance
 claim follows from native fixtures or compilation.
 
-Published-profile ranking and an initial original-template domestication route
-now exist; see [published profiles](PUBLISHED_LIGATION_PROFILES.md) and
+Published-profile ranking scores feasible placements throughout its declared
+search budget and retains the best bounded set, rather than stopping at the
+ordinary search's candidate-retention cap. Scored versus feasible counts and
+scoring completeness remain explicit. An original-template domestication route
+also exists; see [published profiles](PUBLISHED_LIGATION_PROFILES.md) and
 [domestication](DOMESTICATION.md). The UI uses the separate competition report
 when linear outer ends are present, avoiding invented complementary competitors
-or extra intended joins. The original supplied-data DTO remains readable.
+or extra intended joins. The supplied-data endpoint uses its current explicitly versioned DTO.
 
 Complete F13 still includes joint biological constraints, broader physical
 domestication routes, calibrated experimental profiles and richer cycling-mixture

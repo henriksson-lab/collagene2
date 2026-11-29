@@ -81,7 +81,10 @@ impl CollageneServer {
                 "application/json", "golden-gate-fusions.json",
             )?;
             output(json!({"state":"advisory-placement-search","verified":false,
-                "context_revision":report.context_revision,"candidate_count":report.candidates.len(),
+                "context_revision":report.context_revision,"retained_count":report.candidates.len(),
+                "retention":report.retention,"feasible_candidates":report.feasible_candidates,
+                "candidates_scored":report.candidates_scored,"search_work":report.search_work,
+                "scoring_work":report.scoring_work,"limit":report.limit,
                 "candidates":report.candidates.iter().take(20).collect::<Vec<_>>(),
                 "states_examined":report.states_examined,"search_complete":report.search_complete,
                 "target_revision":report.original_intent.target.revision(),"warnings":report.warnings,

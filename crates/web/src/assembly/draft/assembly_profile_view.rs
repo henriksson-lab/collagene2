@@ -1,4 +1,4 @@
-//! Published-profile ranking stays advisory and uses the existing explicit materializer.
+//! Bounded best-found profile search stays advisory and uses the explicit materializer.
 use crate::platform::worker::CachedWorker;
 use collagene_core::{
     cloning::{
@@ -47,7 +47,7 @@ fn estimate(value: Option<f64>) -> String {
 pub fn FusionProfileView(
     capture: Callback<(), Result<Capture, String>>,
     guard: Callback<(), Result<(), String>>,
-    on_materialize: Callback<String>,
+    on_materialize: Callback<fusion::Selection>,
 ) -> impl IntoView {
     // Cached fixed metadata only. XML/matrix preparation happens in the worker.
     let (catalog, error) = match profiles::list() {
@@ -131,12 +131,8 @@ pub fn FusionProfileView(
                     if saved.choice != selected {
                         return Err("The experiment changed; rank again.".into());
                     }
-                    rank::select(&saved.report, &saved.revision, &id).map_err(|e| e.to_string())?;
-                    let scope = collagene_core::cloning::golden_gate::fusion_design::end_scope(
-                        &saved.report.search,
-                        &id,
-                    )
-                    .map_err(|e| e.to_string())?;
+                    let scope = rank::score_scope(&saved.report, &saved.revision, &id)
+                        .map_err(|error| error.to_string())?;
                     let ends = scope.intended_junctions;
                     let physical_competitors = scope.physical_competitors;
                     let revision = profiles::score_revision_with_competitors(
@@ -266,16 +262,16 @@ pub fn FusionProfileView(
             }
             let selected =
                 rank::select(&saved.report, &saved.revision, &id).map_err(|e| e.to_string())?;
-            on_materialize.run(selected.candidate_id);
+            on_materialize.run(selected);
             Ok(())
         })();
         if let Err(error) = result {
             status.set(error);
         }
     });
-    view!{<details class="assembly-profile-ranking"><summary>"Rank fusion sets with published experimental data"</summary>
+    view!{<details class="assembly-profile-ranking"><summary>"Find best-scoring fusion sets with published data"</summary>
         <p class="helper">"Choose the measured experiment to assume for this estimate. Ranking does not change your recipe's enzyme identity, conditions, intended DNA or primers. A good score does not establish reaction yield."</p>
-        <label>"Measured experiment"<select aria-label="Published ligation experiment" prop:value=move||choice.get().map(|i|i.to_string()).unwrap_or_default() on:change=move|e|choice.set(event_target_value(&e).parse::<usize>().ok())>
+        <label>"Measured experiment"<select aria-label="Published ligation experiment" prop:value=move||choice.get().map(|i|i.to_string()).unwrap_or_default() on:change={move |event| choice.set(event_target_value(&event).parse::<usize>().ok())}>
             <option value="">"Choose a published profile"</option>
             {catalog.with_value(|all|all.iter().enumerate().map(|(i,p)|view!{<option value=i.to_string()>{format!("{} · {}-base ends",p.name,p.overhang_length)}</option>}).collect_view())}
         </select></label>
@@ -284,21 +280,29 @@ pub fn FusionProfileView(
             <p>{format!("Ligase {} · buffer {} · temperature protocol {} · incubation {}",p.conditions.ligase,p.conditions.buffer,p.conditions.temperature_protocol,p.conditions.incubation)}</p>
             <details><summary>"Publication and data attribution"</summary><p>{p.provenance.citation}</p><p>{p.provenance.license}</p><p>{p.provenance.attribution}</p><p>{p.provenance.normalization}</p><a href=p.provenance.source_url target="_blank" rel="noopener noreferrer">"Original supplementary data"</a></details>
         })}
-        <button class="button secondary" disabled=move||pending.get()||choice.get().is_none() on:click=move|_|run.run(Work::Rank)>"Rank current fusion sets"</button>
+        <button class="button secondary" disabled=move||pending.get()||choice.get().is_none() on:click=move|_|run.run(Work::Rank)>"Search for best-scoring fusion sets"</button>
         <button class="text-tool" disabled=move||!pending.get() on:click=move|_|{cancel.run(false);status.set("Published-profile computation cancelled.".into());}>"Cancel profile computation"</button>
         {move||ranked.get().map(|saved|{
             let total=saved.report.ranked.len();let pages=total.max(1).div_ceil(20);let current=page.get().min(pages-1);
             let rows=saved.report.ranked.iter().skip(current*20).take(20).map(|row|{
                 let candidate=saved.report.search.candidates.iter().find(|c|c.id==row.candidate_id);
                 let open=saved.clone();let id=row.candidate_id.clone();let details_id=id.clone();
-                view!{<article><h4>{format!("Rank {} · conditional estimate {}",row.rank,estimate(row.score.overall_fidelity))}</h4>
+                view!{<article><h4>{format!("Best-found rank {} · conditional estimate {}",row.rank,estimate(row.score.overall_fidelity))}</h4>
                     <p>{candidate.map(|c|format!("Signed shifts {:?} · fusion words {}",c.shifts,c.fusions.join(" · "))).unwrap_or_else(||"Candidate unavailable".into())}</p>
                     <p>{format!("Score class {:?} · log estimate {:?}",row.score.class,row.score.log_overall_fidelity)}</p>
                     <button class="button secondary" disabled=move||pending.get() on:click=move|_|materialize.run((open.clone(),id.clone()))>"Materialize this set"</button>
                     <button class="text-tool" disabled=move||pending.get() on:click=move|_|run.run(Work::Detail(details_id.clone()))>"Inspect pair weights"</button>
                 </article>}
             }).collect_view();
-            view!{<section><p>{format!("{} retained sets ranked · placement search complete under its constraints: {}",total,saved.report.search.search_complete)}</p>{rows}
+            view!{<section>
+                <p>{format!("{} states examined · {} feasible placements · {} scored · {} best-found sets retained",
+                    saved.report.search.states_examined, saved.report.search.feasible_candidates,
+                    saved.report.search.candidates_scored, total)}</p>
+                <p class="helper">{format!("Geometry search complete {} · scoring complete {} · search work {} · scoring work {} · stopping limit {:?}",
+                    saved.report.search.search_complete, saved.report.scoring_complete,
+                    saved.report.search.search_work, saved.report.search.scoring_work, saved.report.search.limit)}</p>
+                <p class="helper">"Results are best found among scored placements under the declared experiment and constraints. If geometry or scoring search is incomplete, a better placement may remain unsearched. This does not establish reaction yield or choose a physical winner."</p>
+                {rows}
                 <p>{format!("Ranking page {} of {pages}",current+1)}</p><button class="text-tool" disabled=current==0 on:click=move|_|page.set(current.saturating_sub(1))>"Previous ranked sets"</button><button class="text-tool" disabled={current+1>=pages} on:click=move|_|page.set(current+1)>"Next ranked sets"</button>
                 <details><summary>"Assumptions, limits and exact profile identity"</summary>{saved.report.limits.iter().chain(&saved.report.warnings).map(|v|view!{<p>{v.clone()}</p>}).collect_view()}<code>{saved.report.context_revision.clone()}</code><p>{format!("Data revision {} · source BLAKE3 {} · source SHA256 {}",saved.report.metadata.data_revision,saved.report.metadata.provenance.source_blake3,saved.report.metadata.source_sha256)}</p></details>
             </section>}

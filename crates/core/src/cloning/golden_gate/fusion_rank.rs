@@ -11,7 +11,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     io::{self, Write},
 };
-pub const ENGINE_VERSION: &str = "golden-gate-fusion-rank-1";
+pub const ENGINE_VERSION: &str = "golden-gate-fusion-rank-2";
 pub const MAX_REPORT_BYTES: usize = 32 << 20;
 macro_rules! dto {($($t:tt)*)=>{#[derive(Clone,Debug,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
 dto! {pub struct Request {
@@ -28,7 +28,11 @@ dto! {pub struct Report {
     pub context_revision:String,pub request:Request,pub metadata:profiles::Metadata,
     /// Original source/intent context and candidate identities remain available
     /// for explicit materialization; profile ranking supplies no replacement DNA.
-    pub search:fusion::Report,pub ranked:Vec<RankedCandidate>,pub limits:Vec<String>,pub warnings:Vec<String>,
+    pub search:fusion::Report,pub ranked:Vec<RankedCandidate>,
+    /// All declared geometric assignments exhausted and every feasible placement scored.
+    /// This is not physical or biological optimization/uniqueness.
+    pub scoring_complete: bool,
+    pub limits:Vec<String>,pub warnings:Vec<String>,
 }}
 fn bad(message: &str) -> Error {
     Error::Unsupported(format!("Golden Gate fusion ranking: {message}"))
@@ -237,46 +241,136 @@ fn compare(a: &RankedCandidate, b: &RankedCandidate) -> Ordering {
         })
         .then(a.candidate_id.cmp(&b.candidate_id))
 }
+/// Precharge the exact matrix lookup count plus conservative bounded construction
+/// and top-K retention units. The same canonical physical scope used by the
+/// numerical kernel supplies actual orientations and singleton competitors.
+fn scoring_work(scope: &fusion::EndScope, k: usize, keep: usize) -> Result<usize, Error> {
+    let (physical, pairs) = crate::cloning::ligation::fidelity::physical_scope(
+        k,
+        &scope.intended_junctions,
+        &scope.physical_competitors,
+    )?;
+    let rows = pairs.keys().try_fold(0usize, |rows, canonical| {
+        rows.checked_add(if canonical == &rc(canonical)? { 1 } else { 2 })
+            .ok_or(Error::TooLarge)
+    })?;
+    // Each source row visits every physical partner and separately the correct
+    // partner. Remaining units bound strings/maps, missing cells and retention.
+    rows.checked_mul(physical.len() + 1)
+        .and_then(|n| n.checked_add(rows * (physical.len() * 2 + 8)))
+        .and_then(|n| n.checked_add(physical.len() * (k + 4)))
+        .and_then(|n| n.checked_add(pairs.len() * 16))
+        .and_then(|n| n.checked_add(scope.intended_junctions.len() * 4))
+        .and_then(|n| n.checked_add(scope.physical_competitors.len() * 2))
+        .and_then(|n| n.checked_add(keep * 4 + 1))
+        .ok_or(Error::TooLarge)
+}
+fn score_admitted(
+    scope: &fusion::EndScope,
+    k: usize,
+    keep: usize,
+    remaining: usize,
+    compute: impl FnOnce() -> Result<Score, Error>,
+) -> Result<Option<(Score, usize)>, Error> {
+    let charge = scoring_work(scope, k, keep)?;
+    if charge > remaining {
+        return Ok(None);
+    }
+    Ok(Some((compute()?, charge)))
+}
 pub fn inspect(inputs: &[PlanInput], request: &Request) -> Result<Report, Error> {
+    if inputs.is_empty() || inputs.len() > fusion::MAX_ROWS {
+        return Err(Error::TooLarge);
+    }
+    preflight(
+        &inputs
+            .iter()
+            .map(|input| (input.id.as_str(), &input.molecule))
+            .collect::<Vec<_>>(),
+        request,
+    )?;
     let metadata = profile(request)?;
-    // Exactly one bounded source search and one validated matrix index. Neither
-    // is repeated for every retained set or inferred from an imported report.
-    let search = fusion::inspect(inputs, &request.design)?;
-    // XLSX decoding and matrix validation only occur in this native/worker path.
-    // Revision/selection/wire callbacks above/below use fixed summaries alone.
+    // One validated matrix, one source geometry search. Every feasible candidate
+    // is considered for bounded best-found retention, including beyond a prefix.
     let profile = profiles::load(&request.profile)?;
     let prepared = profile.prepare()?;
-    let mut ranked = Vec::with_capacity(search.candidates.len());
-    for candidate in &search.candidates {
-        let scope = fusion::candidate_end_scope(&search, candidate)?;
-        ranked.push(RankedCandidate {
-            rank: 0,
-            candidate_id: candidate.id.clone(),
-            score: summary(
-                prepared.score_with_competitors(
-                    &scope.intended_junctions,
-                    &scope.physical_competitors,
-                )?,
-            )?,
-        });
-    }
-    ranked.sort_by(compare);
+    let mut ranked = Vec::<RankedCandidate>::new();
+    let search = fusion::search(
+        inputs,
+        &request.design,
+        fusion::Retention::BestScored,
+        |candidate, terminal, remaining, retained| {
+            let scope =
+                fusion::candidate_scope(&candidate, terminal, request.design.base.base.circular)?;
+            let Some((score, charge)) = score_admitted(
+                &scope,
+                metadata.overhang_length,
+                request.design.limits.max_candidates,
+                remaining,
+                || {
+                    summary(prepared.score_with_competitors(
+                        &scope.intended_junctions,
+                        &scope.physical_competitors,
+                    )?)
+                },
+            )?
+            else {
+                return Ok(fusion::Visit::ScoringLimit);
+            };
+            let score = RankedCandidate {
+                rank: 0,
+                candidate_id: candidate.id.clone(),
+                score,
+            };
+            let position = ranked
+                .binary_search_by(|existing| compare(existing, &score))
+                .unwrap_or_else(|position| position);
+            if position < request.design.limits.max_candidates {
+                if ranked.len() == request.design.limits.max_candidates {
+                    let removed = ranked
+                        .pop()
+                        .ok_or_else(|| bad("rank retention unexpectedly empty"))?;
+                    let index = retained
+                        .iter()
+                        .position(|candidate| candidate.id == removed.candidate_id)
+                        .ok_or_else(|| bad("rank/source retention diverged"))?;
+                    retained.remove(index);
+                }
+                ranked.insert(position, score);
+                retained.push(candidate);
+            }
+            Ok(fusion::Visit::Continue {
+                scored: true,
+                work: charge,
+            })
+        },
+    )?;
     for (index, candidate) in ranked.iter_mut().enumerate() {
         candidate.rank = index + 1;
     }
+    let scoring_complete =
+        search.search_complete && search.candidates_scored == search.feasible_candidates;
     let mut limits = search.limits.clone();
     if ranked.iter().any(|c| c.score.class == ScoreClass::Unknown) {
         limits.push("Some retained sets have unknown estimates (missing counts, zero totals or palindromic ends); unknown is not zero and is ranked last.".into());
     }
     let context_revision = context(&search.context_revision, request, &metadata)?;
-    let report=Report {context_revision:context_revision.clone(),request:request.clone(),metadata:profile.metadata().clone(),search,ranked,limits,
-        warnings:vec![
+    let report = Report {
+        context_revision: context_revision.clone(),
+        request: request.clone(),
+        metadata: profile.metadata().clone(),
+        search,
+        ranked,
+        scoring_complete,
+        limits,
+        warnings: vec![
             "Conditional published-frequency ranking only. Native recipe catalog identities and cleavage geometry remain unchanged; choosing a formulation hypothesis never converts generic BsaI to BsaI-HFv2 or substitutes Esp3I/BsmBI formulations in a protocol.".into(),
             "Actual assay ligase, buffer, cycling, substrate context, abundance and independence assumptions are not established for your material. Profile conditions/data/model revisions remain explicit; these values do not predict universal efficiency or experimental success.".into(),
             "Fixed linear outer cohesive ends are literal singleton competitors, without invented complementary ends or multiplied outer-end joining events. Only intended junction pairs contribute to the product; no intended joins gives an unknown/not-applicable estimate. Repeated ends do not establish concentration weighting.".into(),
-            "Only retained mathematical search candidates are ranked; missing/pruned placements and unmodeled reaction paths remain outside this result. No global optimum, unique reaction winner, target-driven choice or automatic Apply is supplied.".into(),
+            "Every feasible placement reached before the declared geometry/scoring limits is scored; only the best bounded set is retained. Incomplete enumeration cannot establish a global mathematical optimum. Even exhaustive declared placement scoring supplies no physical/biological optimum, unique reaction winner or automatic Apply.".into(),
             "Detailed orientation/partner cells are omitted from this compact ranking. Use explicit profile scoring for the same intended candidate junctions and separately declared literal outer-end competitors to inspect those counts; physical preparation still requires separate explicit materialization and verification.".into(),
-        ]};
+        ],
+    };
     report.validate_binding(&context_revision)?;
     Ok(report)
 }
@@ -311,6 +405,10 @@ impl Report {
             || crate::encoding::bounded_json::hash(&self.request.design)?
                 != crate::encoding::bounded_json::hash(&self.search.request)?
             || context(&self.search.context_revision, &self.request, &summary)? != expected
+            || self.search.retention != fusion::Retention::BestScored
+            || self.scoring_complete
+                != (self.search.search_complete
+                    && self.search.candidates_scored == self.search.feasible_candidates)
             || self.ranked.len() != self.search.candidates.len()
             || self.ranked.len() > fusion::MAX_CANDIDATES
         {
@@ -375,6 +473,14 @@ pub fn select(
     Ok(fusion::Selection {
         context_revision: report.search.context_revision.clone(),
         candidate_id: candidate_id.into(),
+        shifts: report
+            .search
+            .candidates
+            .iter()
+            .find(|candidate| candidate.id == candidate_id)
+            .ok_or_else(|| bad("ranked candidate source placement is unavailable"))?
+            .shifts
+            .clone(),
     })
 }
 
@@ -393,4 +499,39 @@ pub fn score_scope(
         .find(|c| c.id == candidate_id)
         .ok_or_else(|| bad("explicit ranked candidate is unavailable"))?;
     fusion::candidate_end_scope(&report.search, candidate)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    #[test]
+    fn scoring_work_refusal_precedes_any_matrix_or_report_computation() {
+        let scope = fusion::EndScope {
+            intended_junctions: vec!["ATGA".into(), "TATG".into()],
+            physical_competitors: vec!["GGAT".into()],
+        };
+        let charge = scoring_work(&scope, 4, 1).unwrap();
+        // Four distinct intended source orientations each need five physical
+        // partners plus one correct-partner lookup. Construction costs add more.
+        assert!(charge > 4 * (5 + 1));
+        let invoked = Cell::new(false);
+        let refused = score_admitted(&scope, 4, 1, charge - 1, || {
+            invoked.set(true);
+            Err(Error::Unsupported("scorer must not be reached".into()))
+        })
+        .unwrap();
+        assert!(refused.is_none());
+        assert!(!invoked.get());
+        let admitted = score_admitted(&scope, 4, 1, charge, || {
+            invoked.set(true);
+            Err(Error::Unsupported("admitted scorer marker".into()))
+        });
+        assert!(admitted.is_err());
+        assert!(
+            invoked.get(),
+            "an exactly admitted budget reaches the scorer once"
+        );
+    }
 }

@@ -1,37 +1,48 @@
-# Cloning feature gap triage
+# Current cloning gap triage
 
-Source audit: 2026-11-28. Scope: actual restriction-cloning and Sanger-contig functionality. No code, builds, tests, browser or application HTTP checks were performed. Antibody coverage, BAM/NGS and deferred external scientific engines are not on this cloning delivery path.
+Reviewed 2026-11-29 against published source through `33632d3`. This replaces the
+superseded F21 audit; its earlier absence claims no longer describe the product.
+No browser, application HTTP or installation checks were performed.
 
-## F21: digest conditions are a real feature gap
+## Delivered foundations
 
-The plan explicitly requires supplier buffer/temperature/star-activity compatibility, richer catalogs and source-strain presets; these are not merely graphical acceptance tasks. See [PROJECT_PLAN.md:781–785](../PROJECT_PLAN.md#L781).
+| Capability | Current owner and evidence | Remaining boundary |
+|---|---|---|
+| Restriction identities and supplier evidence | Catalogue schema 4 / edition 2026-11-28.3: 40 geometries, 16 formulations, 128 ordinary observations and eight host presets. [Catalogue](../../crates/enzyme-catalog/README.md). | Additional identities/formulations need sourced facts; geometry alone does not supply modification or condition rules. |
+| Bound reaction setup | Explicit formulations, buffer, temperature, duration, activity threshold, context and exact declared quantity arithmetic. Source/material association, common-condition suggestions, unknowns/conflicts and protocol evidence are connected. [User workflow](../CLONING_REACTION_CONDITIONS.md), [F21 evidence](restriction-setup-current-integration.json). | No quantitative star-safe dose or general kinetic model is admitted. Unknown is deliberate, rather than a hidden missing success score. |
+| Source hosts | Exact source-bound host presets retain catalogue and citation pins without overriding independent Dam/Dcm/CpG declarations. [Host owner](../../crates/core/src/chemistry/source_host.rs). | A strain label does not establish measured methylation. |
+| Quantity documents | Ordinary and modification-aware checked digests share declaration extraction, exact computed volume comparison/copy, retained source/event association and HTML/PDF output. [Checked integration](phyto-checked-current-integration.json). | Arithmetic and documentary setup do not establish experimental success or inventory availability. |
+| Assembly-standard syntax | RFC10, RFC1000 Level-0, original MoClo2011 and PhytoBrick2015 body profiles use the existing checker, native prepared axes, shared wizard, SDK and printable output. [Current workflow](assembly-standard-workflow-current.md). | Additional toolkits and full vector/backbone/hierarchy compliance remain separate scope. |
+| Golden Gate placement | Signed placement search and published-profile ranking already exist in the fusion-design/ranking owners. | Do not restart a generic optimizer merely because old plan prose says it is missing. |
+| Read assembly | Reference-free oriented affine overlaps, quality/call/gap evidence, unresolved branches, native history and export are implemented. [Contig model](../CONTIGS.md), [UI](../CONTIGS_UI.md). | Complex repeats/cycles and larger real caller corpora remain capability/evidence gaps. |
 
-| Capability | Current source evidence | Classification |
-| --- | --- | --- |
-| Versioned recognition/cut catalog | The bundled `2026-11-24.2` snapshot has 40 enzyme identities, four NEB formulations and 32 documentary observations. Separate formulation identity, provenance, content hashes and unknown/conflict/context resolution exist. [Catalog data](../../crates/enzyme-catalog/data/catalog.json#L1), [condition/formulation schema](../../crates/enzyme-catalog/src/lib.rs#L46), [resolver](../../crates/enzyme-catalog/src/lib.rs#L317). | Implemented foundation; condition coverage is sparse. |
-| User access to catalog and condition evidence | Virtual digest loads the catalog and selects catalog geometries; its expandable evidence section renders formulation-specific buffer/temperature/methylation observations, source citations, qualifiers and unknowns. [Catalog loading](../../crates/web/src/restriction/digest.rs#L197), [panel](../../crates/web/src/restriction/digest.rs#L1153), [evidence rendering](../../crates/web/src/restriction/digest.rs#L1335). MCP can query a selected formulation/condition/context. [MCP query](../../crates/mcp/src/tools/catalog/catalog_tools.rs#L183). | Implemented; do not describe supplier evidence as absent. |
-| Chosen supplier formulation and reaction conditions retained with a digest | `CatalogSelection` binds catalog identity/hash and selected enzyme geometry. Saved `Recipe` binds source, catalog selection, cleavage declaration, resource limits and origin, without a chosen formulation/buffer/incubation program. [CatalogSelection](../../crates/core/src/cloning/restriction/catalog.rs#L28), [Recipe](../../crates/core/src/cloning/restriction/setups.rs#L34). | Genuinely absent from the digest planning record and controls. |
-| Joint buffer/temperature assessment for a multi-enzyme digest | Catalog `resolve` answers one documentary condition for one formulation. Current UI displays separate observations; no owner combines a declared set of formulations into a common-condition assessment or ranked buffer suggestions. Digest text explicitly leaves reaction conditions unassessed. [Resolver](../../crates/enzyme-catalog/src/lib.rs#L317), [UI limitation](../../crates/web/src/restriction/digest.rs#L1131), [saved digest limitation](../../crates/web/src/restriction/digest.rs#L1197). | Genuinely absent user-facing F21 functionality. |
-| Star-activity condition handling | EcoRI's NEBuffer r2.1/rCutSmart observations retain vendor star-activity warnings in `qualifiers`. The schema has no typed star-activity condition/outcome; the UI displays those qualifiers, without a reaction-wide assessment. [Data](../../crates/enzyme-catalog/data/catalog.json#L1), [schema](../../crates/enzyme-catalog/src/lib.rs#L46), [qualifier rendering](../../crates/web/src/restriction/digest.rs#L1354). | Documentary warning exists; systematic condition-aware warning/assessment remains absent. Predicting actual star-cleavage sites or rates is not required to close that gap. |
-| Source-strain presets | Current methylation options are explicit Dam/Dcm/CpG states; tracked material generation records preserve those assumptions against a source revision. UI initializes each category to unknown and exposes independent state selectors. No source-strain preset catalog/selection appears in the reviewed core/web/MCP owners. [Options](../../crates/core/src/chemistry/methylation.rs#L16), [generation assumptions](../../crates/core/src/chemistry/tracked_duplex.rs#L25), [UI](../../crates/web/src/biology/methylation.rs#L125). | Genuinely absent convenience/provenance feature; manual declarations already work. |
-| Site-specific methylation and physical propagation | Context assessment has separate permitted/blocked/impaired/unknown outcomes and starter-enzyme supplier profiles. Tracked duplexes retain positional modification state through supported operations. [Assessment/profile owner](../../crates/core/src/chemistry/methylation.rs#L19), [tracked owner](../../crates/core/src/chemistry/tracked_duplex.rs#L36). | Implemented within explicit limits, not a missing methylation engine. Expanded catalog identities do not automatically acquire these starter profiles. |
+## Next practical workflow under investigation
 
-Recommended coherent F21 batch: extend the current digest recipe with explicit pinned formulation selections and declared conditions; assess common documentary buffer/temperature evidence with unknown/conflict preserved; surface all relevant star-activity qualifiers; retain the assessment and sources in saved setups and protocol output. Add independently curated source-strain presets that expand into editable, source-bound generation assumptions. A strain name must not establish measured modification, silently set CpG, or override explicitly retained positional evidence.
+Inverse-PCR mutagenesis explicitly excludes parental-template digestion/removal.
+DpnI is deliberately absent from the generic restriction catalogue because it
+requires positive methylation recognition, rather than simply tolerating an
+unmodified recognition word. Adding its cut geometry alone would be incorrect.
+The native PCR product, original template and declared modification states must
+remain distinct; cleavage of the parent cannot establish its complete removal.
 
-This feature can report documented compatibility or unresolved conditions without claiming yield, complete digestion, absence of off-target cleavage or experimental success. Duration-dependent qualifications must survive comparisons: the current SmaI evidence retains the longer-incubation 25 °C qualification alongside its 37 °C chart observation. A percentage from a vendor unit assay is not a predicted fraction of this plasmid cut. [Catalog scientific semantics](../../crates/enzyme-catalog/README.md#L71).
+[Scientific admission and workflow research](parental-template-admission-current.md)
+require a positive substrate model before implementing treatment. Fully methylated, hemimethylated,
+unmodified and unknown sites must not collapse into a single boolean. Supplier
+context and conflicting observations must remain explicit. No probability or
+external scientific executable is proposed.
 
-One documentary inconsistency should be fixed when touching these docs: the enzyme-catalog README still calls catalog-backed application selection a future integration step, although the current web digest already implements it. [Stale README passage](../../crates/enzyme-catalog/README.md#L151), [current implementation](../../crates/web/src/restriction/digest.rs#L197). This is documentation debt, not another missing feature.
+This is a concrete source gap, not a claim that generic PCR, inverse mutagenesis,
+parent-carryover screening or finite Golden Gate carryover enumeration are absent.
+The [completed best-found search batch](fusion-best-current.md) scores Golden
+Gate placements throughout the work budget, retaining best-found sets rather
+than ranking only the first retained prefix. Hierarchical objectives remain open. Physical Gateway continuation and
+library-wide primer proposals remain separate open work.
 
-## F24: contigs exist; complex-layout capability remains limited
+## Other open scope
 
-The initial read-assembly workflow is implemented across core, worker-facing web UI and native history. It is reference-free, considers both orientations, uses affine boundary overlaps, retains quality/call/gap evidence and duplicate groups, and exposes unresolved branches and layouts. The UI offers overlap inspection, paged canvas/evidence navigation, exact source-call opening, fresh reconstruction for FASTA/GenBank export, atomic retained evidence and historical replay. [Core model](../../crates/core/src/review/contigs/mod.rs#L42), [UI workflow](../CONTIGS_UI.md), [native history owner](../../crates/core/src/review/contigs/history.rs#L1).
-
-| Item | Actual limit and implication | Triage |
-| --- | --- | --- |
-| Repeat/cycle/complex layouts | Reciprocal unique-best joins do not resolve arbitrary repeat copy counts or circular layouts. Unsupported branches/cycles can become unresolved singletons; incompatible insertion layouts remain unresolved. Suboptimal paths and all assemblies are not exhaustively enumerated. [Selection/ambiguity](../../crates/core/src/review/contigs/mod.rs#L1437), [cycle handling](../../crates/core/src/review/contigs/mod.rs#L1567), [declared model](../CONTIGS.md#L51). | Real capability limit. Prioritize concrete cloning-read failures rather than promising general assembler parity or automatic repeat resolution. |
-| Size | At most 32 linear DNA reads, 10,000 calls/read, 100,000 aggregate calls; bounded pair/cumulative work, edges and columns. [Preflight](../../crates/core/src/review/contigs/mod.rs#L169), [option bounds](../../crates/core/src/review/contigs/mod.rs#L140). | Deliberate resource profile. Larger cloning-read batches need an explicit scoped extension, not removal of limits. |
-| Consensus disagreements | Eligible conflicting bases/gaps remain unresolved; support is not a calibrated error probability. No reference base fills missing observations. [Consensus semantics](../CONTIGS.md#L69). | Intentional scientific behavior, not a defect requiring invented probabilities or forced consensus. |
-| Real caller corpus | Current contig fixtures provide synthetic independent conservation/alignment/quality cases. Even the tiled “Sanger” case generates short sequence and FASTQ scores in-process. The plan still calls for larger real caller corpora. [Fixture declaration](../../crates/core/tests/analysis/reads/contig.rs#L1), [tiled case](../../crates/core/tests/analysis/reads/contig.rs#L409), [independent oracle](../../crates/core/tests/analysis/reads/contig_audit.rs#L1), [plan](../PROJECT_PLAN.md#L767). | Evidence/validation gap, not proof that the implemented feature is absent or incorrect. Obtain licensed multi-read ABIF/SCF cases with independent expected layouts and deliberately ambiguous cases before broad parity claims. |
-| Graphical/platform acceptance | Current viewport pages 25 edges and paints at most 160 columns/12 rows, with paging and exact inspection. [UI](../../crates/web/src/reads/contigs.rs#L779). | Existing functionality awaiting user review/performance/platform acceptance. Do not relabel it as missing implementation or restart browser checks under this audit. |
-
-Multiple-alignment engine ports remain explicitly deferred. F24 does not require launching MAFFT/MUSCLE/Clustal or replacing conservative unresolved states with unsupported biological uniqueness claims. The next cloning priorities are the concrete F21 reaction-planning gap, then demonstrated ordinary Sanger-layout failures and a real assembly corpus. Routine acceptance remains separate from new feature development.
+YTK/EMMA/SEVA need separately admitted source facts and appropriate profile types;
+canonical SEVA is a circular vector-layout capability. F24 complex-layout and
+real-corpus boundaries remain open. Genomic expansion, BAM/BAI and mobile are not
+substitutes for the current cloning priority; the user's explicit deferrals and
+excluded inventory/ELN/automation remain in force. Final graphical and platform
+acceptance is distinct from implementation and remains unperformed.

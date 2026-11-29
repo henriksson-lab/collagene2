@@ -7,7 +7,7 @@ see [data attribution](../data/pryor2020/ATTRIBUTION.md) and
 [the primary publication](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0238592).
 No third-party optimization code is incorporated.
 
-`core::ligation_profiles` pins source bytes, conversion/model version, exact
+`core::cloning::ligation::profiles` pins source bytes, conversion/model version, exact
 formulation, experimental conditions and data revision. Bounded ZIP/XML parsing
 checks literal row/column labels, complete cells, symmetry and unsupported parts;
 rows must not be interpreted as lexicographic sequence order. Explicit zero
@@ -41,11 +41,20 @@ intended-pair outcomes and do not predict measured reaction yield.
 
 ## Review and application
 
-`golden_gate_fusion_rank` searches the bounded mathematical placement space once,
-then scores retained candidates with one prepared profile. Positive scores sort
-by descending log score, followed by measured zero and unknown; deterministic
-candidate identity breaks ties. Search truncation and scientific assumptions stay
-visible. Compact ranking rows retain exact integer weights; detailed scoring
+`golden_gate_fusion_rank` scores feasible placements as the bounded mathematical
+search visits them, using one prepared profile. It retains the best
+`max_candidates` sets rather than stopping at that many feasible placements.
+Positive scores sort by descending log score, followed by measured zero and
+unknown; deterministic candidate identity breaks ties. This is bounded best-found
+search, with no score-based pruning or claim about unexamined placements.
+
+The report distinguishes examined assignments, feasible placements, scored
+placements, retained rows, geometry work and scoring work. Assignment, geometry
+work and scoring work caps stop further evaluation explicitly. `search_complete`
+records domain exhaustion; `scoring_complete` additionally requires every
+feasible placement to have been scored. Even exhaustive mathematical scoring
+does not establish physical feasibility, reaction uniqueness or experimental
+success. Compact ranking rows retain exact integer weights; detailed scoring
 shows physical end orientations and denominators.
 
 Ranking never changes intended DNA, picks a physical reaction winner, applies
@@ -54,13 +63,15 @@ materializes original-source PCR/digest preparations, and explicitly applies it.
 The existing full-recipe reconstruction against independent intended DNA follows.
 Source/form/profile changes invalidate pending work and displayed evidence.
 
-Worker62 adds jobs143–146/results135–138 without changing candidate12/plan10 or
-science15. MCP adds catalog, published score and ranking tools. The supplied-data
+Worker schema 144 carries the current search evidence and required selected
+shifts; unsupported internal versions are rejected. The native plan and candidate
+representations are unchanged by this advisory search. MCP provides catalogue,
+published-score and ranking tools. The supplied-data
 score tool accepts optional `physical_competitors`; omission preserves its old
 report model. HTML/PDF cloning instructions continue to describe the actual
 reviewed physical plan, not an automatically substituted ranking recommendation.
 
-Remaining F13 work includes joint biological constraints and optimization,
+Remaining F13 work includes joint biological constraints, hierarchical optimization,
 concentration-aware or richer cycling-mixture models, additional calibrated
 experimental profiles and remaining method/delivery acceptance. This checkpoint
 is neither a commercial optimizer equivalence claim nor GUI acceptance.

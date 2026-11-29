@@ -300,6 +300,9 @@ fn explicit_formulation_geometry_profile_revision_and_sources_are_not_silently_s
     let mut changed = report.clone();
     changed.metadata.conditions.buffer.push_str(" altered");
     assert!(changed.validate_binding(&report.context_revision).is_err());
+    let mut oversized = request.clone();
+    oversized.design.limits.max_candidates = usize::MAX;
+    assert!(rank::inspect(&inputs, &oversized).is_err());
     let esp3i = profile("Esp3I");
     let mut request = request;
     request.profile = esp3i.profile;
@@ -501,8 +504,166 @@ fn incomplete_searches_and_tampered_rank_proofs_do_not_become_global_optima() {
     altered.ranked[0].candidate_id = "0".repeat(64);
     assert!(altered.validate_binding(&report.context_revision).is_err());
     let mut altered = report.clone();
+    altered.search.candidates[0].shifts = vec![1; fusion::MAX_ROWS + 1];
+    assert!(altered.validate_binding(&report.context_revision).is_err());
+    let mut altered = report.clone();
+    altered.search.candidates[0].shifts.clear();
+    assert!(altered.validate_binding(&report.context_revision).is_err());
+    let mut altered = report.clone();
     altered.metadata.data_revision = "not-a-hash".into();
     assert!(altered.validate_binding(&report.context_revision).is_err());
     request.design.limits.max_candidates = fusion::MAX_CANDIDATES + 1;
     assert!(rank::inspect_revision(&inputs, &request).is_err());
+}
+
+#[test]
+fn cap_one_scores_beyond_the_old_prefix_and_materializes_the_literal_best_placement() {
+    // Independent two-assignment domain: zero gives ATAT (a palindrome), then
+    // +1 gives TATG. The closing interface is the literal first four bases of A.
+    const LITERAL_B: &str = "ATATGTTAGCGACCTTGGAAACGT";
+    let (inputs, mut request) = fixture(LITERAL_B, true);
+    request.design.windows[0] = Window {
+        junction: 0,
+        min_shift: 0,
+        max_shift: 1,
+    };
+    request.design.limits.max_candidates = 1;
+    let old_prefix = fusion::inspect(&inputs, &request.design).unwrap();
+    assert_eq!(old_prefix.candidates.len(), 1);
+    assert_eq!(old_prefix.candidates[0].shifts, vec![0, 0]);
+    assert_eq!(old_prefix.candidates[0].fusions, vec!["ATAT", "ATGA"]);
+    assert!(!old_prefix.search_complete);
+
+    // Independent count arithmetic uses the actual four directed physical ends,
+    // not the production ranking or scope/score helper. One factor per physical
+    // complementary pair; no invented duplicate closing join.
+    let data = profiles::load(&request.profile).unwrap();
+    let partners = ["ATGA", "CATA", "TATG", "TCAT"];
+    let mut expected = 1.0;
+    for (end, complement) in [("ATGA", "TCAT"), ("CATA", "TATG")] {
+        let numerator = u128::from(data.weight(end, complement).unwrap())
+            + u128::from(data.weight(complement, end).unwrap());
+        let denominator: u128 = [end, complement]
+            .into_iter()
+            .flat_map(|orientation| partners.map(move |partner| (orientation, partner)))
+            .map(|(orientation, partner)| u128::from(data.weight(orientation, partner).unwrap()))
+            .sum();
+        assert!(denominator > 0 && numerator > 0);
+        expected *= numerator as f64 / denominator as f64;
+    }
+    let ranked = rank::inspect(&inputs, &request).unwrap();
+    assert_eq!(ranked.ranked.len(), 1);
+    assert!(ranked.search.search_complete);
+    assert_eq!(ranked.search.states_examined, 2);
+    assert_eq!(ranked.search.retention, fusion::Retention::BestScored);
+    assert_eq!(ranked.search.feasible_candidates, 2);
+    assert_eq!(ranked.search.candidates_scored, 2);
+    assert!(ranked.scoring_complete);
+    assert!(ranked.search.scoring_work > 0);
+    assert!(ranked.search.scoring_work <= fusion::MAX_SCORING_WORK);
+    assert!(ranked.search.limit.is_none());
+    assert_eq!(ranked.search.candidates[0].shifts, vec![1, 0]);
+    assert_eq!(ranked.search.candidates[0].fusions, vec!["TATG", "ATGA"]);
+    assert_eq!(ranked.ranked[0].score.class, ScoreClass::Positive);
+    assert_eq!(ranked.ranked[0].score.overall_fidelity, Some(expected));
+    assert_ne!(ranked.ranked[0].candidate_id, old_prefix.candidates[0].id);
+
+    let mut full_request = request.clone();
+    full_request.design.limits.max_candidates = 2;
+    let exhaustive = rank::inspect(&inputs, &full_request).unwrap();
+    assert!(exhaustive.search.search_complete);
+    assert_eq!(exhaustive.ranked.len(), 2);
+    assert_eq!(exhaustive.ranked[0].score.overall_fidelity, Some(expected));
+    assert_eq!(exhaustive.ranked[1].score.class, ScoreClass::Unknown);
+    let full_best = exhaustive
+        .search
+        .candidates
+        .iter()
+        .find(|c| c.id == exhaustive.ranked[0].candidate_id)
+        .unwrap();
+    assert_eq!(full_best.shifts, vec![1, 0]);
+
+    let chosen = rank::select(
+        &ranked,
+        &ranked.context_revision,
+        &ranked.ranked[0].candidate_id,
+    )
+    .unwrap();
+    assert_eq!(chosen.shifts, vec![1, 0]);
+    let prepared = fusion::materialize(&inputs, &request.design, &chosen).unwrap();
+    assert_eq!(
+        prepared.original_intent.target.sequence.as_str(),
+        format!("{A}{LITERAL_B}")
+    );
+    assert_eq!(prepared.placements[0].suffix, "A");
+    assert_eq!(prepared.placements[1].start, 1);
+    let physical = ligation_recipe::preview(
+        &inputs,
+        &prepared.original_intent.target,
+        &prepared.recipe,
+        collagene_core::cloning::assembly::recipe::CleavagePolicy::AssumedComplete,
+    )
+    .unwrap();
+    assert_eq!(
+        physical.verification.status,
+        Status::ConsistentUnderAssumptions
+    );
+    assert_eq!(
+        physical
+            .verification
+            .final_product()
+            .unwrap()
+            .sequence
+            .as_str(),
+        format!("{A}{LITERAL_B}")
+    );
+
+    let mut forged = chosen.clone();
+    forged.shifts = vec![0, 0];
+    assert!(fusion::materialize(&inputs, &request.design, &forged).is_err());
+    let mut forged = chosen.clone();
+    forged.shifts = vec![2, 0];
+    assert!(fusion::materialize_revision(&inputs, &request.design, &forged).is_err());
+    let mut forged = chosen.clone();
+    forged.candidate_id = "0".repeat(64);
+    assert!(fusion::materialize(&inputs, &request.design, &forged).is_err());
+    let mut forged = chosen;
+    forged.shifts.pop();
+    assert!(fusion::materialize_revision(&inputs, &request.design, &forged).is_err());
+}
+
+#[test]
+fn best_found_state_refusal_retains_scored_prefix_without_claiming_exhaustiveness() {
+    let (inputs, mut request) = fixture("ATATGTTAGCGACCTTGGAAACGT", true);
+    request.design.windows[0] = Window {
+        junction: 0,
+        min_shift: 0,
+        max_shift: 1,
+    };
+    request.design.limits.max_candidates = 1;
+    request.design.limits.max_states = 1;
+    let limited = rank::inspect(&inputs, &request).unwrap();
+    assert_eq!(limited.search.retention, fusion::Retention::BestScored);
+    assert_eq!(limited.search.limit, Some(fusion::SearchLimit::StateLimit));
+    assert!(!limited.search.search_complete);
+    assert!(!limited.scoring_complete);
+    assert_eq!(limited.search.states_examined, 1);
+    assert_eq!(limited.search.feasible_candidates, 1);
+    assert_eq!(limited.search.candidates_scored, 1);
+    assert_eq!(limited.search.candidates[0].shifts, vec![0, 0]);
+    assert_eq!(limited.ranked[0].score.class, ScoreClass::Unknown);
+    assert!(limited.search.scoring_work > 0);
+    assert!(limited.search.scoring_work <= fusion::MAX_SCORING_WORK);
+    let mut forged = limited.clone();
+    forged.scoring_complete = true;
+    assert!(forged.validate_binding(&limited.context_revision).is_err());
+    let mut forged = limited.clone();
+    forged.search.scoring_work = fusion::MAX_SCORING_WORK + 1;
+    assert!(forged.validate_binding(&limited.context_revision).is_err());
+    let mut forged = limited.clone();
+    forged.search.candidates_scored = 2;
+    assert!(forged.validate_binding(&limited.context_revision).is_err());
+    let mut forged = limited.clone();
+    forged.search.candidates_scored = usize::MAX;
+    assert!(forged.validate_binding(&limited.context_revision).is_err());
 }

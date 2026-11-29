@@ -1,17 +1,22 @@
 # Remaining assembly-standard profiles
 
-Reviewed 2026-11-28. Research only; no profile data, Rust, schemas or runtime behavior changed. No builds, tests or application/browser checks were run for this audit.
+Reviewed 2026-11-29 against published source through `33632d3`. This updates the
+superseded profile inventory. Source details below remain useful research
+boundaries; they do not grant a licence to redistribute source assets.
 
 ## Installed versus missing
 
-The current `crates/assembly-standards/src/profile.rs` registry installs RFC10 part-sequence, RFC1000 Level-0 documented-body, and original MoClo2011 Level-0 two-path module grammar profiles. **YTK, EMMA, PhytoBrick and SEVA are all missing.** Generic Golden Gate execution and the installed MoClo subset do not establish their toolkit compliance.
+RFC10 part sequence, RFC1000 Level-0 documented body, original MoClo2011 Level-0
+and PhytoBrick2015 contiguous body syntax are installed. PhytoBrick supports 65
+forward span variants and 210 exact-label transitions, with original and native
+prepared-strand bindings. [Verified current integration](phyto-checked-current-integration.json).
+It does not establish vector/backbone, coding/function or full toolkit compliance.
 
-| Requested toolkit | Independently established next scope | Remaining admission gap |
-| --- | --- | --- |
-| YTK 2015 | Source-part / cassette grammar with split and composite part classes | Exact complete branch/overhang table and clearly separated connector/backbone rules |
-| EMMA 2017 | Mammalian modular assembly grammar | Primary detailed slot/flank data and its reuse terms not verified |
-| PhytoBrick 2015 | Plant common-syntax part boundaries, including composite parts | Independently transcribe and crosscheck all 12 fusion-site labels/orientations and admissible spans; asset rights unresolved |
-| Canonical SEVA | Declared vector-module boundaries and site constraints | Full circular-vector context and exact oriented flank checks; not a four-base Golden Gate slot profile |
+| Requested toolkit | Current next scope | Remaining admission gap |
+|---|---|---|
+| YTK 2015 | Source-part/cassette grammar with split and composite classes | Complete literal branch/overhang table and connector/backbone separation |
+| EMMA 2017 | Mammalian modular assembly grammar | Primary detailed slot/flank facts not yet admitted |
+| Canonical SEVA | Circular vector/module boundaries and oriented constraints | Exact vector-context checks; not a four-base slot grammar |
 
 ## Primary evidence and rights
 
@@ -27,8 +32,13 @@ The complete original supplementary table was not retrieved in this audit. In pa
 
 The original SEVA article is CC BY-NC 3.0, not an MIT asset source. The official database website is copyright-reserved; free material distribution is not a blanket sequence-database license. Canonical SEVA and the separately listed SEVA Golden Standard collection must not share an inferred grammar. [Primary article and rights statement](https://www.pure.ed.ac.uk/ws/portalfiles/portal/11473973/The_Standard_European_Vector_Architecture_SEVA_.pdf), [official collection separation](https://seva-plasmids.com/find-your-plasmid/).
 
-## Concrete next curation
+## Concrete remaining curation
 
-Prioritize PhytoBrick fusion syntax, then YTK only once its complete branch facts are independently verified. Both can use the existing native grammar/checker with exact profile/catalogue pins and explicit source-body coordinates; vector-only requirements remain outside that advisory scope. EMMA stays blocked on primary detailed evidence. Treat canonical SEVA as a separate vector-layout capability rather than forcing it into a part-slot checker.
-
-Future curation should record exact source revision/locator/hash, independently authored short factual records, source rights separately from our MIT curation, literal positive/negative paths and reversed-coordinate fixtures. Do not copy publisher figures, upstream prose, application code or unlicensed datasets. No complete new factual table has been admitted here, and no toolkit-wide physical, functional or regulatory compliance is implied.
+PhytoBrick curation is delivered; do not repeat it as a missing feature. Admit YTK
+only after complete literal branch facts are independently verified. EMMA still
+needs primary detailed evidence. Treat canonical SEVA as vector-layout capability.
+Record source revision/locator/hash, independently authored functional facts and
+source rights separately from our MIT implementation. Retain positive/negative
+paths and reverse-coordinate fixtures. No publisher figures, upstream prose,
+application code or unlicensed datasets should be bundled. Broader toolkit
+physical/function claims require their own explicitly implemented scope.

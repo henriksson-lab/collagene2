@@ -687,7 +687,7 @@ impl CollageneServer {
         self.fusion_search(args).await
     }
     #[tool(
-        description = "Freshly materialize an explicitly selected source-bound Golden Gate fusion placement using original-template PCR and pinned Type IIS digests. Retains original intended DNA, records primer-added prefixes/suffixes, and preserves fixed preparations. Advisory only: verify the full returned ligation recipe against the original independent target before publication."
+        description = "Freshly materialize an explicitly selected source-bound Golden Gate fusion placement using its exact context, candidate identity and required signed shifts, original-template PCR and pinned Type IIS digests. The placement need not occur in the unscored search prefix; its geometry and identity are freshly checked. Retains original intended DNA, records primer-added prefixes/suffixes, and preserves fixed preparations. Advisory only: verify the full returned ligation recipe against the original independent target before publication."
     )]
     pub(crate) async fn materialize_golden_gate_fusions(
         &self,
@@ -723,7 +723,7 @@ impl CollageneServer {
         self.published_profile_score(args).await
     }
     #[tool(
-        description = "Freshly search source-bound Golden Gate fusion placements once and rank retained sets using one exact published profile prepared once. Requires an explicit conditional formulation assumption; never substitutes formulation from a generic enzyme name, selects a reaction winner, changes intended DNA or applies primers. Complete source/profile-bound evidence is returned as a bounded artifact."
+        description = "Search source-bound Golden Gate fusion placements under one exact published profile, scoring feasible placements beyond the retention capacity and retaining bounded best-found sets. Report examined, feasible, scored, retained and work counts plus separate geometry/scoring completeness; an incomplete search does not establish a global optimum. Requires an explicit conditional formulation assumption; never substitutes formulation from a generic enzyme name, selects a reaction winner, changes intended DNA or applies primers. Complete source/profile-bound evidence is returned as a bounded artifact."
     )]
     pub(crate) async fn rank_golden_gate_fusions(
         &self,

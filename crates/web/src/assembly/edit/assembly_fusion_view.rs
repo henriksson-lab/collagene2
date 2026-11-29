@@ -186,7 +186,7 @@ pub fn AssemblyFusionView(
         });
     };
     let materialize_alive = alive.clone();
-    let materialize = Callback::new(move |candidate_id: String| {
+    let materialize = Callback::new(move |selection: fusion::Selection| {
         if pending.get_untracked() {
             return;
         }
@@ -195,18 +195,15 @@ pub fn AssemblyFusionView(
                 .get_untracked()
                 .ok_or("Search current fusion windows first.")?;
             search_guard.run(saved.clone())?;
-            if !saved
-                .report
-                .candidates
-                .iter()
-                .any(|candidate| candidate.id == candidate_id)
-            {
-                return Err("Choose a candidate from this exact search.".into());
+            if selection.context_revision != saved.report.context_revision {
+                return Err(
+                    "The selected placement belongs to another source/settings context.".into(),
+                );
             }
-            let selection = fusion::Selection {
-                context_revision: saved.report.context_revision.clone(),
-                candidate_id,
-            };
+            // The native materializer validates the exact signed shifts against
+            // current source geometry. Ranked best-found placements need not be
+            // members of the unscored search's retained prefix.
+
             let revision =
                 fusion::materialize_revision(&saved.capture.inputs, &saved.request, &selection)
                     .map_err(|error| error.to_string())?;
@@ -261,7 +258,9 @@ pub fn AssemblyFusionView(
                 if report.parent_context != saved.report.context_revision
                     || report.selection.context_revision != selection.context_revision
                     || report.selection.candidate_id != selection.candidate_id
+                    || report.selection.shifts != selection.shifts
                     || report.candidate.id != selection.candidate_id
+                    || report.candidate.shifts != selection.shifts
                 {
                     return Err(
                         "Materialized fusion differs from the explicitly selected candidate."
@@ -314,7 +313,8 @@ pub fn AssemblyFusionView(
         <label><input type="checkbox" prop:checked=move||form.with(|value|value.reject_palindromes) on:change=move|event|form.update(|value|value.reject_palindromes=event_target_checked(&event))/>"Exclude palindromic fusion words"</label>
         <label><input type="checkbox" prop:checked=move||form.with(|value|value.distinct_reverse_complements) on:change=move|event|form.update(|value|value.distinct_reverse_complements=event_target_checked(&event))/>"Require distinct reverse-complement classes"</label>
         <label>"Minimum Hamming distance"<input type="number" min="0" prop:value=move||form.with(|value|value.minimum_hamming.clone()) on:input=move|event|form.update(|value|value.minimum_hamming=event_target_value(&event))/></label>
-        <label>"Maximum candidate placements"<input type="number" min="1" prop:value=move||form.with(|value|value.max_candidates.clone()) on:input=move|event|form.update(|value|value.max_candidates=event_target_value(&event))/></label>
+        <label>"Retained placement capacity"<input type="number" min="1" prop:value=move||form.with(|value|value.max_candidates.clone()) on:input=move|event|form.update(|value|value.max_candidates=event_target_value(&event))/></label>
+        <p class="helper">"The unscored search retains a prefix. Published-profile search keeps the best found placements and continues beyond this retention capacity within its work limits."</p>
         <label>"Search-state budget"<input type="number" min="1" prop:value=move||form.with(|value|value.max_states.clone()) on:input=move|event|form.update(|value|value.max_states=event_target_value(&event))/></label>
         <button class="button secondary" disabled=move||pending.get() on:click=search>"Search fusion placements"</button>
         <button class="text-tool" disabled=move||!pending.get() on:click=move|_|{cancel.run(());status.set("Fusion design cancelled; no draft changed.".into());}>"Cancel fusion design"</button>
@@ -328,14 +328,25 @@ pub fn AssemblyFusionView(
             let ranking_source=saved.clone();
             let ranking_guard=Callback::new(move|()|search_guard.run(ranking_source.clone()));
             let candidates=saved.report.candidates.iter().skip(current*20).take(20).map(|candidate|{
-                let id=candidate.id.clone();let score_id=id.clone();view!{<article><h4>"Candidate placement"</h4>
+                let selection = fusion::Selection {
+                    context_revision: saved.report.context_revision.clone(),
+                    candidate_id: candidate.id.clone(),
+                    shifts: candidate.shifts.clone(),
+                };
+                let score_id = candidate.id.clone();
+                view!{<article><h4>"Candidate placement"</h4>
                     <p>{format!("Signed shifts {:?} · fusion words {}",candidate.shifts,candidate.fusions.join(" · "))}</p>
                     <details><summary>"Exact placement identity"</summary><code>{candidate.id.clone()}</code></details>
-                    <button class="button secondary" disabled=move||pending.get() on:click=move|_|materialize.run(id.clone())>"Materialize this placement"</button>
+                    <button class="button secondary" disabled=move||pending.get() on:click=move|_|materialize.run(selection.clone())>"Materialize this placement"</button>
                     <button class="text-tool" disabled=move||pending.get() on:click=move|_|fidelity_candidate.set(Some(score_id.clone()))>"Review empirical score for this set"</button>
                 </article>}
             }).collect_view();
-            view!{<section><p>{format!("{} candidate placements · {} states · finite search complete {}",total,saved.report.states_examined,saved.report.search_complete)}</p><crate::assembly::draft::assembly_profile_view::FusionProfileView capture=ranking_capture guard=ranking_guard on_materialize=materialize/>
+            view!{<section>
+                <p>{format!("Unscored placement search: {} states examined · {} feasible placements · {} retained",
+                    saved.report.states_examined, saved.report.feasible_candidates, total)}</p>
+                <p class="helper">{format!("Geometry search complete {} · retention {:?} · search work {} · stopping limit {:?}",
+                    saved.report.search_complete, saved.report.retention, saved.report.search_work, saved.report.limit)}</p>
+                <crate::assembly::draft::assembly_profile_view::FusionProfileView capture=ranking_capture guard=ranking_guard on_materialize=materialize/>
                 {saved.report.limits.iter().chain(&saved.report.warnings).map(|warning|view!{<p>{warning.clone()}</p>}).collect_view()}{candidates}
                 <p>{format!("Candidate page {} of {pages}",current+1)}</p>
                 <button class="text-tool" disabled=current==0 on:click=move|_|page.set(current.saturating_sub(1))>"Previous placements"</button>

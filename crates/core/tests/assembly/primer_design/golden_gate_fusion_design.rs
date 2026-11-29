@@ -111,6 +111,7 @@ fn choose(inputs: &[PlanInput], request: &Request, shifts: &[i32]) -> fusion::Ma
         &Selection {
             context_revision: report.context_revision.clone(),
             candidate_id: candidate.id.clone(),
+            shifts: candidate.shifts.clone(),
         },
     )
     .unwrap()
@@ -331,6 +332,7 @@ fn caps_stale_context_and_tampered_geometry_withhold_authority() {
     let selection = Selection {
         context_revision: report.context_revision.clone(),
         candidate_id: report.candidates[0].id.clone(),
+        shifts: report.candidates[0].shifts.clone(),
     };
     let mut changed = request.clone();
     changed.limits.max_states = 2;

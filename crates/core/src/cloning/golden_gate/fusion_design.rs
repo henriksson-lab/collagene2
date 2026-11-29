@@ -19,12 +19,13 @@ use crate::{
 use collagene_model::{Error, Molecule, Sequence};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-pub const ENGINE_VERSION: &str = "golden-gate-fusion-design-1";
+pub const ENGINE_VERSION: &str = "golden-gate-fusion-design-2";
 pub const MAX_ROWS: usize = 32;
 pub const MAX_SHIFT: i32 = 128;
 pub const MAX_STATES: usize = 100_000;
 pub const MAX_CANDIDATES: usize = 256;
 pub const MAX_SEARCH_WORK: usize = 20_000_000;
+pub const MAX_SCORING_WORK: usize = 20_000_000;
 macro_rules! dto {($($t:tt)*)=>{#[derive(Clone,Debug,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
 dto! {pub struct Window {pub junction:usize,pub min_shift:i32,pub max_shift:i32}}
 dto! {pub struct Constraints {pub reject_palindromes:bool,pub distinct_reverse_complements:bool,pub minimum_hamming:usize}}
@@ -47,13 +48,56 @@ impl Default for Limits {
     }
 }
 dto! {pub struct Request {pub base:gate::Request,pub windows:Vec<Window>,pub constraints:Constraints,pub limits:Limits}}
-dto! {pub struct Candidate {pub id:String,pub shifts:Vec<i32>,pub fusions:Vec<String>}}
-dto! {pub struct Selection {pub context_revision:String,pub candidate_id:String}}
+dto! {
+    pub struct Candidate {
+        pub id: String,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, i32, MAX_ROWS>")]
+        pub shifts: Vec<i32>,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, MAX_ROWS>")]
+        pub fusions: Vec<String>,
+    }
+}
+dto! {
+    pub struct Selection {
+        pub context_revision: String,
+        pub candidate_id: String,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, i32, MAX_ROWS>")]
+        pub shifts: Vec<i32>,
+    }
+}
 dto! {pub struct Report {
     pub context_revision:String,pub request:Request,pub original_intent:Intent,
     pub terminal_fusions:Vec<String>,pub candidates:Vec<Candidate>,pub states_examined:usize,
-    pub search_complete:bool,pub limits:Vec<String>,pub warnings:Vec<String>,
+    /// Exhaustion of the declared geometric assignment domain only.
+    pub search_complete: bool,
+    pub retention: Retention,
+    pub feasible_candidates: usize,
+    pub candidates_scored: usize,
+    /// Conservative admitted geometry/constraint work units, not wall time.
+    pub search_work: usize,
+    /// Matrix lookups plus bounded score construction/retention work units.
+    pub scoring_work: usize,
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    #[cfg_attr(feature = "json-schema", schemars(required))]
+    pub limit: Option<SearchLimit>,
+    pub limits:Vec<String>,pub warnings:Vec<String>,
 }}
+/// Retention changes which feasible placements are kept, never source geometry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub enum Retention {
+    Prefix,
+    BestScored,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub enum SearchLimit {
+    StateLimit,
+    WorkLimit,
+    RetentionLimit,
+    ScoringLimit,
+}
+
 // Intended joining pairs and literal, unpaired physical competitors. Linear
 // terminal keys in Report are assembly-top keys; the right physical 5′ end
 // therefore has the reverse-complement orientation.
@@ -62,18 +106,26 @@ pub(crate) fn candidate_end_scope(
     report: &Report,
     candidate: &Candidate,
 ) -> Result<EndScope, Error> {
+    candidate_scope(
+        candidate,
+        &report.terminal_fusions,
+        report.request.base.base.circular,
+    )
+}
+pub(crate) fn candidate_scope(
+    candidate: &Candidate,
+    terminals: &[String],
+    circular: bool,
+) -> Result<EndScope, Error> {
     Ok(EndScope {
         intended_junctions: candidate.fusions.clone(),
-        physical_competitors: if report.request.base.base.circular {
+        physical_competitors: if circular {
             Vec::new()
         } else {
-            if report.terminal_fusions.len() != 2 {
+            if terminals.len() != 2 {
                 return Err(bad("linear terminal end count changed"));
             }
-            vec![
-                report.terminal_fusions[0].clone(),
-                rc(&report.terminal_fusions[1])?,
-            ]
+            vec![terminals[0].clone(), rc(&terminals[1])?]
         },
     })
 }
@@ -204,6 +256,9 @@ fn pins(inputs: &[PlanInput]) -> Result<Vec<(&str, &str)>, Error> {
         .collect())
 }
 pub fn inspect_revision(inputs: &[PlanInput], r: &Request) -> Result<String, Error> {
+    if inputs.is_empty() || inputs.len() > MAX_ROWS {
+        return Err(Error::TooLarge);
+    }
     preflight(
         &inputs
             .iter()
@@ -501,105 +556,298 @@ fn advance(values: &mut [usize], domains: &[Vec<i32>]) -> bool {
     }
     false
 }
-pub fn inspect(inputs: &[PlanInput], r: &Request) -> Result<Report, Error> {
-    let context_revision = inspect_revision(inputs, r)?;
-    let k = shape(r)?;
-    let intent = junction::build_intent(inputs, &r.base.base, &r.base.edits, None)?;
-    if !dna(intent.target.sequence.as_str()) {
-        return Err(bad(
-            "fusion proposals require concrete independent intended DNA",
-        ));
-    }
-    let (fixed, terminal) = fixed(inputs, r, &intent, k)?;
+fn domains(r: &Request) -> Vec<Vec<i32>> {
     let count = r.base.rows.len() - 1 + usize::from(r.base.base.circular);
     let mut domains = vec![vec![0]; count];
-    for w in &r.windows {
-        domains[w.junction] = (w.min_shift..=w.max_shift).collect();
+    for window in &r.windows {
+        domains[window.junction] = (window.min_shift..=window.max_shift).collect();
     }
-    for (i, domain) in domains.iter_mut().enumerate() {
-        if matches!(&r.base.rows[i], Row::Retain(_))
-            || matches!(&r.base.rows[(i + 1) % r.base.rows.len()], Row::Retain(_))
+    for (index, domain) in domains.iter_mut().enumerate() {
+        if matches!(&r.base.rows[index], Row::Retain(_))
+            || matches!(
+                &r.base.rows[(index + 1) % r.base.rows.len()],
+                Row::Retain(_)
+            )
         {
             domain.retain(|shift| *shift == 0);
         }
         domain.sort_by_key(|shift| (shift.unsigned_abs(), *shift < 0));
     }
+    domains
+}
+fn placement_work(r: &Request, k: usize, terminal_count: usize) -> Result<usize, Error> {
+    let keys = r.base.rows.len() - 1 + usize::from(r.base.base.circular) + terminal_count;
+    keys.checked_mul(keys + 1)
+        .and_then(|n| n.checked_mul(k * 4))
+        .and_then(|n| n.checked_add(r.base.rows.len() * 32))
+        .ok_or(Error::TooLarge)
+}
+fn candidate(
+    context: &str,
+    intent: &Intent,
+    request: &Request,
+    shifts: &[i32],
+    k: usize,
+    fixed: &[Option<(End, End)>],
+    terminal: &[String],
+) -> Result<Option<Candidate>, Error> {
+    if shifts.len() != request.base.rows.len() - 1 + usize::from(request.base.base.circular) {
+        return Err(bad("wrong ordered junction count"));
+    }
+    // This explicit invariant also applies to single-placement selections which
+    // never enter the enumerator. Manual preparation is not a movable domain.
+    for (index, shift) in shifts.iter().enumerate() {
+        if *shift != 0
+            && (matches!(&request.base.rows[index], Row::Retain(_))
+                || matches!(
+                    &request.base.rows[(index + 1) % request.base.rows.len()],
+                    Row::Retain(_)
+                ))
+        {
+            return Err(bad("manual preparation requires zero adjacent shifts"));
+        }
+    }
+    let Some(geometry) = geometries(intent, request, shifts, k)? else {
+        return Ok(None);
+    };
+    let keys = fusions(intent, request, &geometry, k)?;
+    for (index, ends) in fixed.iter().enumerate() {
+        if let Some((left, right)) = ends {
+            let incoming = if index > 0 {
+                Some(&keys[index - 1])
+            } else if request.base.base.circular {
+                keys.last()
+            } else {
+                None
+            };
+            if incoming.is_some_and(|key| key != &left.overhang)
+                || keys
+                    .get(index)
+                    .is_some_and(|key| rc(key).ok().as_ref() != Some(&right.overhang))
+            {
+                return Ok(None);
+            }
+        }
+    }
+    if !compatible(&keys, terminal, &request.constraints)? {
+        return Ok(None);
+    }
+    Ok(Some(Candidate {
+        id: identity(context, shifts, &keys, terminal)?,
+        shifts: shifts.to_vec(),
+        fusions: keys,
+    }))
+}
+impl Selection {
+    /// Cheap source-context/domain admission for revision and UI callbacks.
+    /// Actual geometry, fixed native ends and candidate ID are checked by the
+    /// worker's single-placement materializer, never inferred by this method.
+    fn validate_shape(&self, request: &Request, context: &str) -> Result<(), Error> {
+        if self.context_revision != context
+            || !hex(&self.candidate_id)
+            || self.shifts.len()
+                != request.base.rows.len() - 1 + usize::from(request.base.base.circular)
+        {
+            return Err(bad("selection source/request/shift shape changed"));
+        }
+        for (index, shift) in self.shifts.iter().enumerate() {
+            let (minimum, maximum) = request
+                .windows
+                .iter()
+                .find(|window| window.junction == index)
+                .map(|window| (window.min_shift, window.max_shift))
+                .unwrap_or((0, 0));
+            if *shift < minimum
+                || *shift > maximum
+                || (*shift != 0
+                    && (matches!(&request.base.rows[index], Row::Retain(_))
+                        || matches!(
+                            &request.base.rows[(index + 1) % request.base.rows.len()],
+                            Row::Retain(_)
+                        )))
+            {
+                return Err(bad(
+                    "selected shifts exceed declared or fixed manual domains",
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+struct NativeSearch {
+    context_revision: String,
+    intent: Intent,
+    fixed: Vec<Option<(End, End)>>,
+    terminal: Vec<String>,
+    k: usize,
+}
+impl NativeSearch {
+    fn new(inputs: &[PlanInput], request: &Request) -> Result<Self, Error> {
+        let context_revision = inspect_revision(inputs, request)?;
+        let k = shape(request)?;
+        let intent = junction::build_intent(inputs, &request.base.base, &request.base.edits, None)?;
+        if !dna(intent.target.sequence.as_str()) {
+            return Err(bad(
+                "fusion proposals require concrete independent intended DNA",
+            ));
+        }
+        let (fixed, terminal) = fixed(inputs, request, &intent, k)?;
+        Ok(Self {
+            context_revision,
+            intent,
+            fixed,
+            terminal,
+            k,
+        })
+    }
+    fn selected(&self, request: &Request, selection: &Selection) -> Result<Candidate, Error> {
+        selection.validate_shape(request, &self.context_revision)?;
+        let selected = candidate(
+            &self.context_revision,
+            &self.intent,
+            request,
+            &selection.shifts,
+            self.k,
+            &self.fixed,
+            &self.terminal,
+        )?
+        .ok_or_else(|| bad("selected placement violates current source geometry or constraints"))?;
+        if selected.id != selection.candidate_id {
+            return Err(bad("selected shifts and candidate identity differ"));
+        }
+        Ok(selected)
+    }
+}
+pub(crate) enum Visit {
+    Continue { scored: bool, work: usize },
+    ScoringLimit,
+}
+/// One assignment/geometry kernel. The score owner receives each feasible
+/// candidate once and must admit its work before performing its bounded score.
+pub(crate) fn search(
+    inputs: &[PlanInput],
+    request: &Request,
+    retention: Retention,
+    mut visit: impl FnMut(Candidate, &[String], usize, &mut Vec<Candidate>) -> Result<Visit, Error>,
+) -> Result<Report, Error> {
+    let native = NativeSearch::new(inputs, request)?;
+    let domains = domains(request);
     let impossible = domains.iter().any(Vec::is_empty);
-    let mut indices = vec![0; count];
+    let mut indices = vec![0; domains.len()];
     let mut candidates = Vec::new();
-    let mut states = 0;
+    let mut states = 0usize;
     let mut work = 0usize;
+    let mut scoring_work = 0usize;
+    let mut feasible_candidates = 0usize;
+    let mut candidates_scored = 0usize;
     let mut complete = impossible;
-    let mut limits = Vec::new();
+    let mut limit = None;
+    let charge = placement_work(request, native.k, native.terminal.len())?;
     while !impossible {
+        if states >= request.limits.max_states {
+            limit = Some(SearchLimit::StateLimit);
+            break;
+        }
+        if work.checked_add(charge).is_none_or(|n| n > MAX_SEARCH_WORK) {
+            limit = Some(SearchLimit::WorkLimit);
+            break;
+        }
         let shifts = domains
             .iter()
             .zip(&indices)
-            .map(|(domain, i)| domain[*i])
+            .map(|(domain, index)| domain[*index])
             .collect::<Vec<_>>();
-        let keys = count + terminal.len();
-        let charge = keys
-            .checked_mul(keys + 1)
-            .and_then(|n| n.checked_mul(k * 4))
-            .and_then(|n| n.checked_add(r.base.rows.len() * 32))
-            .ok_or(Error::TooLarge)?;
-        if states >= r.limits.max_states
-            || work.checked_add(charge).is_none_or(|n| n > MAX_SEARCH_WORK)
-        {
-            limits.push(
-                "Declared assignment/comparison work limit reached; unexamined placements remain."
-                    .into(),
-            );
-            break;
-        }
         states += 1;
         work += charge;
-        if let Some(geometry) = geometries(&intent, r, &shifts, k)? {
-            let keys = fusions(&intent, r, &geometry, k)?;
-            let mut manual_ok = true;
-            for (i, ends) in fixed.iter().enumerate() {
-                if let Some((left, right)) = ends {
-                    let incoming = if i > 0 {
-                        Some(&keys[i - 1])
-                    } else if r.base.base.circular {
-                        keys.last()
-                    } else {
-                        None
-                    };
-                    let outgoing = keys.get(i);
-                    if incoming.is_some_and(|key| key != &left.overhang)
-                        || outgoing
-                            .is_some_and(|key| rc(key).ok().as_ref() != Some(&right.overhang))
-                    {
-                        manual_ok = false;
-                        break;
-                    }
+        let mut scoring_limited = false;
+        if let Some(candidate) = candidate(
+            &native.context_revision,
+            &native.intent,
+            request,
+            &shifts,
+            native.k,
+            &native.fixed,
+            &native.terminal,
+        )? {
+            feasible_candidates += 1;
+            match visit(
+                candidate,
+                &native.terminal,
+                MAX_SCORING_WORK - scoring_work,
+                &mut candidates,
+            )? {
+                Visit::Continue { scored, work } => {
+                    scoring_work = scoring_work
+                        .checked_add(work)
+                        .filter(|n| *n <= MAX_SCORING_WORK)
+                        .ok_or(Error::TooLarge)?;
+                    candidates_scored += usize::from(scored);
                 }
-            }
-            if manual_ok && compatible(&keys, &terminal, &r.constraints)? {
-                candidates.push(Candidate {
-                    id: identity(&context_revision, &shifts, &keys, &terminal)?,
-                    shifts: shifts.clone(),
-                    fusions: keys,
-                });
+                Visit::ScoringLimit => scoring_limited = true,
             }
         }
         let more = advance(&mut indices, &domains);
+        if scoring_limited {
+            complete = !more;
+            limit = Some(SearchLimit::ScoringLimit);
+            break;
+        }
         if !more {
             complete = true;
             break;
         }
-        if candidates.len() >= r.limits.max_candidates {
-            limits.push(
-                "Candidate retention limit reached; further placements were not searched.".into(),
-            );
+        if retention == Retention::Prefix && candidates.len() >= request.limits.max_candidates {
+            limit = Some(SearchLimit::RetentionLimit);
             break;
         }
     }
-    let report=Report {context_revision:context_revision.clone(),request:r.clone(),original_intent:intent,terminal_fusions:terminal,candidates,states_examined:states,search_complete:complete,limits,
-        warnings:vec!["Signed placements preserve independently declared intended DNA. Copied flanks are explicit primer-introduced bases, not inherited source-coordinate annotations.".into(),"Palindrome, reverse-complement and Hamming rules are declared mathematical constraints, not measured ligation fidelity, reaction yield or exhaustive mixture uniqueness. Linear free cohesive ends are included as possible competitors.".into(),"Search does not establish selected-row PCR uniqueness or cleavage. Materialize one explicit candidate, then freshly verify its complete physical recipe against the unchanged independent target.".into(),"Unchanged manual rows safely fix both adjacent placement domains to zero. Remaining domains visit zero/nearest shifts first; an incompatible declared window can therefore have no assignments without exhaustive molecular claims.".into()]};
-    report.validate_binding(&context_revision)?;
+    let limits = limit.map(|kind| match kind {
+        SearchLimit::StateLimit => "Declared assignment limit reached; unexamined placements remain.",
+        SearchLimit::WorkLimit => "Geometry/constraint work limit reached; unexamined placements remain.",
+        SearchLimit::RetentionLimit => "Unranked prefix retention limit reached; further placements were not searched.",
+        SearchLimit::ScoringLimit => "Scoring work limit reached before a feasible placement could be scored; no complete ranked-domain claim.",
+    }.to_owned()).into_iter().collect();
+    let report = Report {
+        context_revision: native.context_revision.clone(),
+        request: request.clone(),
+        original_intent: native.intent,
+        terminal_fusions: native.terminal,
+        candidates,
+        states_examined: states,
+        search_complete: complete,
+        retention,
+        feasible_candidates,
+        candidates_scored,
+        search_work: work,
+        scoring_work,
+        limit,
+        limits,
+        warnings: vec![
+            "Signed placements preserve independently declared intended DNA. Copied flanks are explicit primer-introduced bases, not inherited source-coordinate annotations.".into(),
+            "Palindrome, reverse-complement and Hamming rules are mathematical constraints, not measured fidelity, reaction yield or exhaustive mixture uniqueness. Linear free cohesive ends remain actual singleton competitors.".into(),
+            "Search does not establish PCR uniqueness or cleavage. Materialize one explicit shift/identity selection, then freshly verify its physical recipe against the independent target.".into(),
+            "Manual rows fix adjacent domains to zero. Geometry work is conservatively charged per evaluated assignment; score work separately admits matrix lookups plus bounded score construction/retention.".into(),
+        ],
+    };
+    report.validate_binding(&native.context_revision)?;
     Ok(report)
+}
+pub fn inspect(inputs: &[PlanInput], request: &Request) -> Result<Report, Error> {
+    search(
+        inputs,
+        request,
+        Retention::Prefix,
+        |candidate, _, _, retained| {
+            retained.push(candidate);
+            Ok(Visit::Continue {
+                scored: false,
+                work: 0,
+            })
+        },
+    )
+}
+fn selected_revision(parent: &str, selection: &Selection) -> Result<String, Error> {
+    crate::encoding::bounded_json::hash(&(ENGINE_VERSION, "materialize", parent, selection))
 }
 pub fn materialize_revision(
     inputs: &[PlanInput],
@@ -607,10 +855,8 @@ pub fn materialize_revision(
     s: &Selection,
 ) -> Result<String, Error> {
     let parent = inspect_revision(inputs, r)?;
-    if s.context_revision != parent || !hex(&s.candidate_id) {
-        return Err(bad("selection belongs to another source/request context"));
-    }
-    crate::encoding::bounded_json::hash(&(ENGINE_VERSION, "materialize", parent, s))
+    s.validate_shape(r, &parent)?;
+    selected_revision(&parent, s)
 }
 fn placements(
     intent: &Intent,
@@ -665,16 +911,10 @@ pub fn materialize(
     r: &Request,
     s: &Selection,
 ) -> Result<Materialized, Error> {
-    let context_revision = materialize_revision(inputs, r, s)?;
-    let report = inspect(inputs, r)?;
-    let candidate = report
-        .candidates
-        .iter()
-        .find(|c| c.id == s.candidate_id)
-        .cloned()
-        .ok_or_else(|| bad("explicit candidate was not retained by this exact bounded search"))?;
-    let k = shape(r)?;
-    let placed = placements(&report.original_intent, r, &candidate.shifts, k)?;
+    let native = NativeSearch::new(inputs, r)?;
+    let candidate = native.selected(r, s)?;
+    let context_revision = selected_revision(&native.context_revision, s)?;
+    let placed = placements(&native.intent, r, &candidate.shifts, native.k)?;
     let catalog = catalog_digest::builtin_catalog()?;
     let selection = catalog_digest::select(
         &catalog,
@@ -703,7 +943,7 @@ pub fn materialize(
                         .fusions
                         .get(i)
                         .cloned()
-                        .unwrap_or_else(|| report.terminal_fusions[1].clone()),
+                        .unwrap_or_else(|| native.terminal[1].clone()),
                 })
             } else {
                 None
@@ -759,19 +999,19 @@ pub fn materialize(
         circular: r.base.base.circular,
         allow_nicked: r.base.allow_nicked,
     };
-    ligation_recipe::preflight(inputs, &report.original_intent.target, &recipe)?;
+    ligation_recipe::preflight(inputs, &native.intent.target, &recipe)?;
     let result = Materialized {
         context_revision: context_revision.clone(),
-        parent_context: report.context_revision,
+        parent_context: native.context_revision,
         request: r.clone(),
         selection: s.clone(),
         candidate,
-        original_intent: report.original_intent,
-        terminal_fusions: report.terminal_fusions,
+        original_intent: native.intent,
+        terminal_fusions: native.terminal,
         recipe,
         designs,
         placements: placed,
-        warnings: report.warnings,
+        warnings: vec!["Explicit placement independently revalidated against current source geometry; retention/ranking does not grant physical or experimental authority.".into()],
     };
     result.validate_binding(&context_revision)?;
     Ok(result)
@@ -780,13 +1020,28 @@ impl Report {
     /// Structural binding only. Imported proposals never authorize native chemistry.
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
         let k = shape(&self.request)?;
+        let domain_count = domains(&self.request).iter().fold(1usize, |count, domain| {
+            count.saturating_mul(domain.len()).min(MAX_STATES + 1)
+        });
+        let charge = placement_work(&self.request, k, self.terminal_fusions.len())?;
         if !hex(expected)
             || self.context_revision != expected
             || from_intent(&self.original_intent, &self.request)? != expected
             || self.candidates.len() > self.request.limits.max_candidates
             || self.states_examined > self.request.limits.max_states
-            || self.states_examined == 0 && !self.candidates.is_empty()
-            || self.search_complete != self.limits.is_empty()
+            || self.states_examined > domain_count
+            || self.feasible_candidates > self.states_examined
+            || self.candidates_scored > self.feasible_candidates
+            || self.search_work > MAX_SEARCH_WORK
+            || self.scoring_work > MAX_SCORING_WORK
+            || self.search_work
+                != self
+                    .states_examined
+                    .checked_mul(charge)
+                    .ok_or(Error::TooLarge)?
+            || self.search_complete != (self.states_examined == domain_count)
+            || self.limit.is_none() != self.limits.is_empty()
+            || self.limits.len() > 1
             || self.terminal_fusions.len()
                 != if self.request.base.base.circular {
                     0
@@ -800,18 +1055,65 @@ impl Report {
         {
             return Err(bad("search report binding/counts changed"));
         }
+        match self.retention {
+            Retention::Prefix => {
+                if self.candidates_scored != 0
+                    || self.scoring_work != 0
+                    || self.feasible_candidates != self.candidates.len()
+                    || self.limit == Some(SearchLimit::ScoringLimit)
+                {
+                    return Err(bad("unranked prefix evidence changed"));
+                }
+            }
+            Retention::BestScored => {
+                let unscored = usize::from(self.limit == Some(SearchLimit::ScoringLimit));
+                if self.feasible_candidates != self.candidates_scored + unscored
+                    || self.candidates.len()
+                        != self
+                            .candidates_scored
+                            .min(self.request.limits.max_candidates)
+                    || self.scoring_work < self.candidates_scored
+                    || self.limit == Some(SearchLimit::RetentionLimit)
+                {
+                    return Err(bad("best-found scoring evidence changed"));
+                }
+            }
+        }
+        let stop_valid = match self.limit {
+            None => self.search_complete,
+            Some(SearchLimit::StateLimit) => {
+                !self.search_complete && self.states_examined == self.request.limits.max_states
+            }
+            Some(SearchLimit::WorkLimit) => {
+                !self.search_complete
+                    && self
+                        .search_work
+                        .checked_add(charge)
+                        .is_none_or(|n| n > MAX_SEARCH_WORK)
+            }
+            Some(SearchLimit::RetentionLimit) => {
+                !self.search_complete && self.candidates.len() == self.request.limits.max_candidates
+            }
+            Some(SearchLimit::ScoringLimit) => self.feasible_candidates > self.candidates_scored,
+        };
+        if !stop_valid {
+            return Err(bad("search stopping reason contradicts evaluated domain"));
+        }
         let mut ids = BTreeSet::new();
-        for c in &self.candidates {
-            let g = geometries(&self.original_intent, &self.request, &c.shifts, k)?
-                .ok_or_else(|| bad("reported placement is invalid"))?;
-            if c.fusions != fusions(&self.original_intent, &self.request, &g, k)?
-                || c.id != identity(expected, &c.shifts, &c.fusions, &self.terminal_fusions)?
-                || !ids.insert(&c.id)
-                || !compatible(
-                    &c.fusions,
-                    &self.terminal_fusions,
-                    &self.request.constraints,
-                )?
+        for retained in &self.candidates {
+            let rebuilt = candidate(
+                expected,
+                &self.original_intent,
+                &self.request,
+                &retained.shifts,
+                k,
+                &[],
+                &self.terminal_fusions,
+            )?
+            .ok_or_else(|| bad("reported placement is invalid"))?;
+            if rebuilt.id != retained.id
+                || rebuilt.fusions != retained.fusions
+                || !ids.insert(&retained.id)
             {
                 return Err(bad("candidate identity/fusion/constraint changed"));
             }
@@ -833,11 +1135,13 @@ impl Materialized {
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
         let k = shape(&self.request)?;
         let parent = from_intent(&self.original_intent, &self.request)?;
+        self.selection.validate_shape(&self.request, &parent)?;
         if !hex(expected)
             || self.context_revision != expected
             || self.parent_context != parent
             || self.selection.context_revision != parent
             || self.selection.candidate_id != self.candidate.id
+            || self.selection.shifts != self.candidate.shifts
             || self.candidate.id
                 != identity(
                     &parent,

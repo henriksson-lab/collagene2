@@ -5859,3 +5859,43 @@ was weakened. A parent-CI sharing assertion was updated to the current rejection
 message and all three publication/privacy cases pass. [Exact source/execution
 evidence](audits/phyto-checked-current-integration.json) records the retained
 passing cases and fixture-only rechecks. GUI acceptance remains unperformed.
+
+
+### Current cloning priorities and score-guided fusion search — 29 November 2026
+
+The current-source audit replaces stale missing-feature claims for F21 and
+PhytoBrick. See [current cloning triage](audits/cloning-gap-triage-current.md) and
+[remaining standard profiles](audits/assembly-standard-remaining-profiles-current.md).
+
+The completed Golden Gate batch extends the existing fusion-placement owner to
+score feasible placements during bounded search, retaining the best declared
+number instead of scoring only a truncated prefix.
+Original intended DNA, explicit candidate choice and fresh physical preparation
+remain required. Work caps and examined/feasible/scored/retained evidence must
+remain separate. Exhaustive mathematical scoring does not establish a unique
+physical reaction product or experimental success. Hierarchical multi-reaction
+objectives remain separate unfinished scope.
+
+Inverse-PCR parental-template treatment remains a scientific-model gap. DpnI
+requires positive N6-adenine methylation recognition; appending GATC cut geometry
+to the ordinary catalogue would be incorrect. Fully methylated, hemimethylated,
+unmodified and unknown sites require distinct evidence; actual parental template
+and newly synthesized PCR material must remain bound to their native source and
+operation. Cleavage cannot prove physical template removal. The [source-specific scientific admission notes](audits/parental-template-admission-current.md)
+must be reviewed before adding a treatment operation.
+Physical Gateway continuation and library-wide primer proposals remain open
+alongside the existing broader plan. No completed helper or passing focused test
+redefines full delivery or final user acceptance.
+
+
+The best-found search is connected through the current UI, binary worker144 and
+MCP. Its full explicit selection carries signed shifts; fresh materialization
+validates those shifts and source-bound identity directly, including candidates
+beyond the ordinary prefix. Plan36/candidate38/science42 remain unchanged. Native
+and WASM compilation, 28 focused native cases and the default memory-only MCP
+stdio check pass. One new MCP client fixture was corrected to bind imported
+sequences by name/revision rather than assuming response order; 27 unchanged
+passing cases were retained, with only the failed fixture reexecuted. No
+production scientific rule was weakened. [Exact source and execution evidence](audits/fusion-best-current-integration.json)
+and [workflow boundary](audits/fusion-best-current.md) record the scope. Final
+GUI/installed-platform acceptance remains unperformed; the full goal is active.

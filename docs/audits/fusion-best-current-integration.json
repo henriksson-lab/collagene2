@@ -1,0 +1,229 @@
+{
+  "date": "2026-11-29T00:27:21.948978+00:00",
+  "base_commit": "33632d32b9f7ff0623ea68238209b5245eacf4f1",
+  "scope": "Bounded best-found Golden Gate fusion placement, explicit shifted selection, UI/MCP and current worker144",
+  "status": "Focused native execution and native/WASM compilation pass; full goal remains active.",
+  "native_build": {
+    "exit_code": 0,
+    "seconds": 231.94225668907166
+  },
+  "fixture_rebuild": {
+    "exit_code": 0,
+    "seconds": 88.81871819496155
+  },
+  "fixture_only_delta_after_wasm": [
+    "crates/mcp/tests/methods/fusion_design_tools.rs"
+  ],
+  "historical_case_failures": 1,
+  "effective_case_failures": 0,
+  "native_command": {
+    "command": [
+      "cargo",
+      "test",
+      "--offline",
+      "--locked",
+      "-j2",
+      "-p",
+      "collagene-core",
+      "-p",
+      "collagene-mcp",
+      "-p",
+      "collagene-web",
+      "--features",
+      "collagene-core/json-schema",
+      "--test",
+      "assembly",
+      "--test",
+      "verification",
+      "--test",
+      "methods",
+      "--lib",
+      "--bin",
+      "collagene-web",
+      "--no-run",
+      "--message-format=json"
+    ],
+    "env": {
+      "TMPDIR": "/big/temp/collagene2-tmp",
+      "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+      "CARGO_INCREMENTAL": "0",
+      "CARGO_PROFILE_DEV_DEBUG": "0",
+      "CARGO_PROFILE_TEST_DEBUG": "0"
+    }
+  },
+  "wasm_command": "cargo check --offline --locked -j2 -p collagene-web -p analysis-worker --features collagene-core/json-schema --target wasm32-unknown-unknown --message-format=json",
+  "distinct_passing_native_cases": 28,
+  "case_index": "docs/audits/fusion-best-current-cases.tsv",
+  "case_index_sha256": "7262dd14836e10c5d1163344f7ea70faabf2f8240979a2303c185d7d6edc59be",
+  "current_input_files": {
+    "crates/core/src/cloning/golden_gate/fusion_design.rs": {
+      "sha256": "508272e3fd84dd5108a90da7db711acdaed352fb66422b6d2fe2bb5c5691d29c",
+      "bytes": 49688
+    },
+    "crates/core/src/cloning/golden_gate/fusion_rank.rs": {
+      "sha256": "42e42edae7327001d430c0dde4263dcf59ecb2e731143ef46a80cd2fd3ef9fd6",
+      "bytes": 23038
+    },
+    "crates/core/src/protocol/schema.rs": {
+      "sha256": "7d36587a39cc948f5fe082131131cf1073a0a05e442a69c2af99f9c4e3c3d524",
+      "bytes": 51270
+    },
+    "crates/core/tests/assembly/primer_design/golden_gate_fusion_design.rs": {
+      "sha256": "415c70e679eea1aa6eebbcae230dc8cf204c86e9534e8f76ea9b4d9eb36fcce5",
+      "bytes": 13366
+    },
+    "crates/core/tests/assembly/primer_design/golden_gate_fusion_rank.rs": {
+      "sha256": "5ce5f98e2648006d9d836feb50494af5d8bbfe68a5ba7415f6fd560015ad27bd",
+      "bytes": 25686
+    },
+    "crates/core/tests/verification/preparation/fusion_protocol.rs": {
+      "sha256": "e463bafffe85831f146a4a4eafedb994ac4b31b2a97165d023a696445cd40091",
+      "bytes": 9865
+    },
+    "crates/mcp/src/tools/assembly/fusion_design_tools.rs": {
+      "sha256": "e2b4e88bad6d83dfdb2f6554b8cc95df7c5d46d0ccb25f61dc69856d4ff3c8b7",
+      "bytes": 7180
+    },
+    "crates/mcp/src/tools/assembly/mod.rs": {
+      "sha256": "e6ff0a79cf09a88b0dfd1a6cf0b42ebb52faf790e5065795f466be633b5f9fdb",
+      "bytes": 120378
+    },
+    "crates/mcp/src/tools/assembly/published_ligation_tools.rs": {
+      "sha256": "a55686bed481edc4d10f28e796e5f2c3d9398a868bb132457ded8f0b4f797e14",
+      "bytes": 8360
+    },
+    "crates/mcp/tests/methods/fusion_design_tools.rs": {
+      "sha256": "1016771af36391c81bf118a70339d8ecc2ea7466eef4ffbca3cef7a9d0a005c1",
+      "bytes": 15171
+    },
+    "crates/web/src/assembly/draft/assembly_profile_view.rs": {
+      "sha256": "10ddb463a18b1cedfae5e3d3a77da28dd533025471c5c6a09bd5c555b041ea3a",
+      "bytes": 17295
+    },
+    "crates/web/src/assembly/edit/assembly_fusion_view.rs": {
+      "sha256": "b4b81ce223b6eda5d88de692016e058bb8d33dda2b9d0575e83b4eb1dc9d7ce4",
+      "bytes": 32294
+    }
+  },
+  "initial_input_files": {
+    "crates/core/src/cloning/golden_gate/fusion_design.rs": {
+      "sha256": "508272e3fd84dd5108a90da7db711acdaed352fb66422b6d2fe2bb5c5691d29c",
+      "bytes": 49688
+    },
+    "crates/core/src/cloning/golden_gate/fusion_rank.rs": {
+      "sha256": "42e42edae7327001d430c0dde4263dcf59ecb2e731143ef46a80cd2fd3ef9fd6",
+      "bytes": 23038
+    },
+    "crates/core/src/protocol/schema.rs": {
+      "sha256": "7d36587a39cc948f5fe082131131cf1073a0a05e442a69c2af99f9c4e3c3d524",
+      "bytes": 51270
+    },
+    "crates/core/tests/assembly/primer_design/golden_gate_fusion_design.rs": {
+      "sha256": "415c70e679eea1aa6eebbcae230dc8cf204c86e9534e8f76ea9b4d9eb36fcce5",
+      "bytes": 13366
+    },
+    "crates/core/tests/assembly/primer_design/golden_gate_fusion_rank.rs": {
+      "sha256": "5ce5f98e2648006d9d836feb50494af5d8bbfe68a5ba7415f6fd560015ad27bd",
+      "bytes": 25686
+    },
+    "crates/core/tests/verification/preparation/fusion_protocol.rs": {
+      "sha256": "e463bafffe85831f146a4a4eafedb994ac4b31b2a97165d023a696445cd40091",
+      "bytes": 9865
+    },
+    "crates/mcp/src/tools/assembly/fusion_design_tools.rs": {
+      "sha256": "e2b4e88bad6d83dfdb2f6554b8cc95df7c5d46d0ccb25f61dc69856d4ff3c8b7",
+      "bytes": 7180
+    },
+    "crates/mcp/src/tools/assembly/mod.rs": {
+      "sha256": "e6ff0a79cf09a88b0dfd1a6cf0b42ebb52faf790e5065795f466be633b5f9fdb",
+      "bytes": 120378
+    },
+    "crates/mcp/src/tools/assembly/published_ligation_tools.rs": {
+      "sha256": "a55686bed481edc4d10f28e796e5f2c3d9398a868bb132457ded8f0b4f797e14",
+      "bytes": 8360
+    },
+    "crates/mcp/tests/methods/fusion_design_tools.rs": {
+      "sha256": "1a49c391b7de7b1641e1bc174c8f35c378dc5f6dc994208de6028079d0da2c14",
+      "bytes": 14966
+    },
+    "crates/web/src/assembly/draft/assembly_profile_view.rs": {
+      "sha256": "10ddb463a18b1cedfae5e3d3a77da28dd533025471c5c6a09bd5c555b041ea3a",
+      "bytes": 17295
+    },
+    "crates/web/src/assembly/edit/assembly_fusion_view.rs": {
+      "sha256": "b4b81ce223b6eda5d88de692016e058bb8d33dda2b9d0575e83b4eb1dc9d7ce4",
+      "bytes": 32294
+    }
+  },
+  "fixture_recheck": {
+    "package": "collagene-mcp",
+    "target": "methods",
+    "test": "fusion_design_tools::sdk_best_found_cap_one_selects_a_nonprefix_geometry_and_verifies_its_literal_target",
+    "exit_code": 0,
+    "result": "ok",
+    "binary_sha256": "8dbdbaf93f435f2fed095e7e140bb0f9625a54f0326f94c9ea521b317c268e7d"
+  },
+  "compiler_log_sha256": {
+    "-native-1.jsonl": "89e3054fef1024921daf4918c4c57ddc1e01878613311a979cf3cee0f4f35ed4",
+    "-native-2.jsonl": "1721d436b187e4b273e75561103d251fd81544c39134a2db435de018472fb264",
+    "-wasm-1.jsonl": "807a745bfa64a86cb89a1a39e0167e50369ad618e99995e39c3a4e11b1af6458"
+  },
+  "executions": [
+    {
+      "package": "collagene-core",
+      "target": "collagene_core",
+      "cases": 1,
+      "binary_sha256": "9f1832945e9f21b7eb06737abfc34975e400260981b84371a3c68d3dd28134ef"
+    },
+    {
+      "package": "collagene-core",
+      "target": "assembly",
+      "cases": 17,
+      "binary_sha256": "7e295f1ed6c3cc062fb1339949c397174c974c653b7c15b31b8d5dd3c39ff164"
+    },
+    {
+      "package": "collagene-core",
+      "target": "verification",
+      "cases": 3,
+      "binary_sha256": "bcea197f9f2cdc53a2aa608dd60719822c9602274a1ef0c5a93f912f7fe00f8b"
+    },
+    {
+      "package": "collagene-mcp",
+      "target": "methods",
+      "cases": 2,
+      "binary_sha256": "680e83a1346ad27f943a7b31633fd7fe16fb1f61e3bf53e55445312c03bc94a4"
+    },
+    {
+      "package": "collagene-web",
+      "target": "collagene-web",
+      "cases": 5,
+      "binary_sha256": "9fb6e170de1767e8412de22b329f0924bf13ea66dc13a7001f82e6b36fe76275"
+    }
+  ],
+  "stdio": {
+    "transport": "actual default memory-only MCP stdio",
+    "tools": 230,
+    "exit_code": 0,
+    "log_sha256": "8641fef396b61e25207a7df87882da48226a08bc9e2b8c1974ba863fe5e10678"
+  },
+  "layout": {
+    "files": 1483,
+    "directories": 263,
+    "violations": 0,
+    "warnings": 0
+  },
+  "versions": {
+    "fusion_design": 2,
+    "fusion_rank": 2,
+    "worker": 144,
+    "plan": 36,
+    "candidate": 38,
+    "science": 42
+  },
+  "limits": [
+    "No browser, screenshot, application HTTP or live-provider checks.",
+    "Native fixture execution is not WASM runtime or platform installation acceptance.",
+    "No global physical or biological optimum is claimed.",
+    "Hierarchical objectives, DpnI treatment and physical Gateway continuation remain unfinished."
+  ]
+}

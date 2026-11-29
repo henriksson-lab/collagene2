@@ -96,6 +96,10 @@ def main():
         protocol_source = (root / "crates/core/src/protocol/schema.rs").read_text()
         current_candidate_schema = int(re.search(r"pub const CANDIDATE_SCHEMA_VERSION: u16 = (\d+);", protocol_source).group(1))
         assert len(tools) == current_tool_count, len(tools)
+        assert {
+            "compile_protein_design", "export_protein_design",
+            "inspect_linked_translation", "propose_control_constructs",
+        } <= {entry["name"] for entry in tools}
         assert "inspect_physical_recombination" in {item["name"] for item in tools}
         assert "inspect_assembly_route" in {item["name"] for item in tools}
         assert {"begin_library_primer_proposals", "advance_library_primer_proposals", "inspect_library_primer_proposals", "apply_library_primer_proposals", "close_library_primer_proposals"} <= {item["name"] for item in tools}

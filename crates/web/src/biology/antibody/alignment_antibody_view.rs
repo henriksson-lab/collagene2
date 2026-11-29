@@ -30,8 +30,6 @@ pub fn AlignmentAntibodyPanel(
     let references = RwSignal::new(
         collagene_core::antibody_numbering::v_mapping::ReferenceSelection::human_all(),
     );
-    let imgt_only =
-        Memo::new(move |_| references.with(|r| !antibody_model::alternate_rules_available(r)));
     let scheme = RwSignal::new(t::NumberingScheme::Imgt);
     let definition = RwSignal::new(t::RegionDefinition::Imgt);
     let choice = Memo::new(move |_| t::Selection {
@@ -251,14 +249,57 @@ pub fn AlignmentAntibodyPanel(
                             <option value="Imgt">
                                 "IMGT"
                             </option>
-                            <option value="Kabat1991" disabled=move || imgt_only.get()>
+                            <option
+                                value="Kabat1991"
+                                disabled=move || {
+                                    references.with(|scope| {
+                                        !antibody_model::numbering_available(
+                                            scope,
+                                            t::NumberingScheme::Kabat1991,
+                                        )
+                                    })
+                                }
+                            >
                                 "Kabat (1991 profiles)"
                             </option>
-                            <option value="Chothia1997" disabled=move || imgt_only.get()>
+                            <option
+                                value="Chothia1997"
+                                disabled=move || {
+                                    references.with(|scope| {
+                                        !antibody_model::numbering_available(
+                                            scope,
+                                            t::NumberingScheme::Chothia1997,
+                                        )
+                                    })
+                                }
+                            >
                                 "Chothia (1997 profiles)"
                             </option>
-                            <option value="Martin2008" disabled=move || imgt_only.get()>
+                            <option
+                                value="Martin2008"
+                                disabled=move || {
+                                    references.with(|scope| {
+                                        !antibody_model::numbering_available(
+                                            scope,
+                                            t::NumberingScheme::Martin2008,
+                                        )
+                                    })
+                                }
+                            >
                                 "Martin (2008 profiles)"
+                            </option>
+                            <option
+                                value="AHo2001"
+                                disabled=move || {
+                                    references.with(|scope| {
+                                        !antibody_model::numbering_available(
+                                            scope,
+                                            t::NumberingScheme::AHo2001,
+                                        )
+                                    })
+                                }
+                            >
+                                "AHo (primary anchor profiles)"
                             </option>
                         </select>
                     </label>
@@ -273,16 +314,56 @@ pub fn AlignmentAntibodyPanel(
                             <option value="Imgt">
                                 "IMGT"
                             </option>
-                            <option value="Kabat1991" disabled=move || imgt_only.get()>
+                            <option
+                                value="Kabat1991"
+                                disabled=move || {
+                                    references.with(|scope| {
+                                        !antibody_model::regions_available(
+                                            scope,
+                                            t::RegionDefinition::Kabat1991,
+                                        )
+                                    })
+                                }
+                            >
                                 "Kabat (1991)"
                             </option>
-                            <option value="ChothiaCanonical" disabled=move || imgt_only.get()>
+                            <option
+                                value="ChothiaCanonical"
+                                disabled=move || {
+                                    references.with(|scope| {
+                                        !antibody_model::regions_available(
+                                            scope,
+                                            t::RegionDefinition::ChothiaCanonical,
+                                        )
+                                    })
+                                }
+                            >
                                 "Chothia (canonical charts)"
                             </option>
-                            <option value="North2011" disabled=move || imgt_only.get()>
+                            <option
+                                value="North2011"
+                                disabled=move || {
+                                    references.with(|scope| {
+                                        !antibody_model::regions_available(
+                                            scope,
+                                            t::RegionDefinition::North2011,
+                                        )
+                                    })
+                                }
+                            >
                                 "North (2011)"
                             </option>
-                            <option value="AbM" disabled=move || imgt_only.get()>
+                            <option
+                                value="AbM"
+                                disabled=move || {
+                                    references.with(|scope| {
+                                        !antibody_model::regions_available(
+                                            scope,
+                                            t::RegionDefinition::AbM,
+                                        )
+                                    })
+                                }
+                            >
                                 "AbM"
                             </option>
                         </select>

@@ -343,3 +343,44 @@ fn alignment_export_uses_actual_columns_without_numbering_gaps_or_retargeting_eq
         .is_err()
     );
 }
+
+#[test]
+fn linked_region_request_reuses_exact_current_conditional_cdr_rows() {
+    let (source, event, report) = fixture();
+    let request = linked_request(
+        &source,
+        &event,
+        &report,
+        0,
+        Scope::Cdr3,
+        crate::sequence::translation_reference::linked::Limits::default(),
+    )
+    .unwrap();
+    let start = SEQUENCE.find("ARDYGMDV").unwrap();
+    assert_eq!(request.protein, event);
+    assert_eq!(
+        request.intervals,
+        vec![
+            crate::sequence::translation_reference::linked::ProteinInterval {
+                start,
+                end: start + 8
+            }
+        ]
+    );
+    // This helper selects numbering rows only. A protein-only import still has
+    // no retained source translation and cannot pass the native linked inspector.
+    assert!(
+        linked_request(
+            &source,
+            &event,
+            &report,
+            usize::MAX,
+            Scope::Cdr3,
+            Default::default()
+        )
+        .is_err()
+    );
+    let mut stale = event;
+    stale.revision = "0".repeat(64);
+    assert!(linked_request(&source, &stale, &report, 0, Scope::Cdr3, Default::default()).is_err());
+}

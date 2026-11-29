@@ -4,16 +4,17 @@ use super::*;
 use crate::{domain_candidates as d, v_mapping};
 use std::collections::BTreeSet;
 
-pub const TRACK_ENGINE: &str = "antibody-domain-tracks-9";
-/// At most two requested label projections: 3+3 windows and 4 Martin frameworks.
-pub const MAX_TRACK_ISSUES: usize = 10;
+pub const TRACK_ENGINE: &str = "antibody-domain-tracks-12";
+/// Nine AHo sections plus seven independent Martin/AbM source sections.
+pub const MAX_TRACK_ISSUES: usize = 16;
 const CHART: &str = "https://www.imgt.org/IMGTScientificChart/Numbering/IMGTIGVLsuperfamily.html";
 data! {
     pub enum NumberingScheme {
         Imgt,
         Kabat1991,
         Chothia1997,
-        Martin2008
+        Martin2008,
+        AHo2001
     }
 }
 data! {
@@ -37,13 +38,35 @@ impl Selection {
         references: &v_mapping::ReferenceSelection,
     ) -> Result<()> {
         references.validate()?;
-        if (references.corpus.id != crate::references::HUMAN_IG_ID
-            || references.loci.iter().any(v_mapping::Locus::is_tcr))
-            && (self.numbering_scheme != NumberingScheme::Imgt
-                || self.region_definition != RegionDefinition::Imgt)
-        {
+        let human_ig = references.corpus.id == crate::references::HUMAN_IG_ID;
+        let mouse_ig = matches!(
+            references.corpus.id.as_str(),
+            crate::references::MOUSE_IGH_ID
+                | crate::references::MOUSE_IGL_ID
+                | "imgt-mouse-ig-202643-4"
+        );
+        // These finite primary correspondence charts explicitly cover human
+        // and mouse IG classes. A taxonomic resemblance is not admission for
+        // other corpora or for the independently scoped AHo/Martin/AbM rules.
+        let numbering_supported = self.numbering_scheme == NumberingScheme::Imgt
+            || human_ig
+            || (mouse_ig
+                && matches!(
+                    self.numbering_scheme,
+                    NumberingScheme::Kabat1991 | NumberingScheme::Chothia1997
+                ));
+        let regions_supported = self.region_definition == RegionDefinition::Imgt
+            || human_ig
+            || (mouse_ig
+                && matches!(
+                    self.region_definition,
+                    RegionDefinition::Kabat1991
+                        | RegionDefinition::ChothiaCanonical
+                        | RegionDefinition::North2011
+                ));
+        if !numbering_supported || !regions_supported {
             return Err(Error::Invalid(
-                "the exact selected corpus/locus scope supports IMGT numbering and IMGT regions only",
+                "the exact selected corpus/locus scope does not support these numbering and region rules",
             ));
         }
         Ok(())
@@ -66,7 +89,8 @@ data! {
         ConditionalLoopRule,
         JFr4Reference,
         PublishedFrameworkCorrespondence,
-        PublishedWindowRule
+        PublishedWindowRule,
+        PrimaryAHoAnchor { fact_id: String }
     }
 }
 data! {
@@ -126,12 +150,14 @@ data! {
 }
 pub fn catalog_revision() -> String {
     hash(
-        b"antibody-domain-track-rules-9\0",
+        b"antibody-domain-track-rules-12\0",
         &(
             TRACK_ENGINE,
             CHART,
+            "Explicit installed human IG and mouse IG cohort pins; human+mouse finite Kabat/Chothia windows: https://www.imgt.org/IMGTScientificChart/Numbering/IMGTnumberingCDR_VH.html https://www.imgt.org/IMGTScientificChart/Numbering/IMGTnumberingCDR_VK.html https://www.imgt.org/IMGTScientificChart/Numbering/IMGTnumberingCDR_VL.html ; North regions DOI10.1016/j.jmb.2010.10.030; AHo/Martin/AbM retain their independent human source admission; all other installed cohorts and TCR IMGT-only",
+
             crate::alternate_tracks::catalog_revision(),
-            "IMGT regions FR1 1..26 CDR1 27..38 FR2 39..55 CDR2 56..65 FR3 66..104 CDR3 105..117 FR4 118..129; source-admitted named V insertions 8A/84A; decimal CDR3 insertions at 111/112 only; invariant reference framework assignments; conditional loop rules; complete J FR4; unresolved rows retained; no representative start or inferred insertion labels",
+            "IMGT regions FR1 1..26 CDR1 27..38 FR2 39..55 CDR2 56..65 FR3 66..104 CDR3 105..117 FR4 118..129; source-admitted named V insertions: mouseTCR8A/84A; rhesusIGH15A/26A,IGK20A,IGL20A/50A/50B; ratIGH32.1/102A (release201631-4,4August2016,32.1 replaces35.1; fixed primary numbered display). RhesusIGHrelease202113-2,30March2021; fixed source metadata https://www.imgt.org/IMGT_vquest/data_releases and https://www.imgt.org/3Dstructure-DB/cgi/DomainDisplay-include.cgi ; extra32.1 CDR1,15A/20A/26A FR1,50A/B FR2,102A FR3; no ordinal label inference; conditional CDR1 length13 remains unresolved. Decimal CDR3 insertions at111/112; invariant reference framework assignments; conditional loop rules; complete J FR4; unresolved rows retained; no representative start or inferred insertion labels",
         ),
         65536,
     )
@@ -144,7 +170,7 @@ pub fn imgt_region(label: &Position) -> Result<Region> {
         && !(matches!(
             (&label.insertion, label.number),
             (Insertion::Decimal(_), 111 | 112)
-        ) || matches!((&label.insertion, label.number), (Insertion::Letters(s), 8 | 84) if s == "A"))
+        ) || known_v_insertion(label))
     {
         return Err(Error::Invalid("unsupported IMGT track insertion"));
     }
@@ -269,9 +295,18 @@ pub fn abm_region(locus: &v_mapping::Locus, label: &Position) -> Result<Region> 
         kabat_region(locus, label)
     }
 }
+/// Closed primary source-label syntax. A bare label is not reference identity,
+/// query correspondence or permission to allocate an unsupported loop length.
+fn known_v_insertion(label: &Position) -> bool {
+    match (&label.insertion, label.number) {
+        (Insertion::Letters(s), 50) => s == "A" || s == "B",
+        (Insertion::Letters(s), 8 | 15 | 20 | 26 | 84 | 102) => s == "A",
+        (Insertion::Decimal(1), 32) => true,
+        _ => false,
+    }
+}
 fn is_framework(label: &Position) -> bool {
-    (label.insertion == Insertion::None
-        || matches!((&label.insertion, label.number), (Insertion::Letters(s), 8 | 84) if s == "A"))
+    (label.insertion == Insertion::None || known_v_insertion(label))
         && matches!(label.number,1..=26|39..=55|66..=104)
 }
 fn assign(
@@ -386,7 +421,7 @@ fn build_track(
         )?;
     }
     let (rows, issues, cdrs) =
-        crate::alternate_tracks::assemble(&rows, candidate, selection, bytes, cancel)?;
+        crate::alternate_tracks::assemble(&rows, candidate, selection, bytes, invariants, cancel)?;
     Ok(Track {
         candidate_id: candidate.id.clone(),
         locus: candidate.locus.clone(),
@@ -573,7 +608,7 @@ impl Report {
                 || track.source_end > MAX_SOURCE_RESIDUES
                 || track.residues.len() != track.source_end - track.first_supported_source_index
                 || candidate.cdr3.residues.len() > MAX_SOURCE_RESIDUES
-                || candidate.fr4.len() > 11
+                || candidate.fr4.len() > 12
                 || [&candidate.cdr1, &candidate.cdr2]
                     .iter()
                     .any(|o| matches!(o,d::LoopAssignment::Numbered(n) if n.residues.len()>12))
@@ -585,6 +620,11 @@ impl Report {
                 if row.source_index != track.first_supported_source_index + i
                     || !row.residue.is_ascii()
                     || row.residue == '*'
+                    || row.assignment.as_ref().is_some_and(|a| {
+                        matches!(&a.evidence,
+                        AssignmentEvidence::PrimaryAHoAnchor{fact_id}
+                            if fact_id.len()>64 || !crate::aho::known_fact_id(fact_id))
+                    })
                     || collagene_model::protein_choices(row.residue as u8).is_none()
                 {
                     return Err(Error::Binding);

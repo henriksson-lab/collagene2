@@ -82,13 +82,26 @@ async fn antibody_tools_keep_explicit_limits_exact_sources_full_artifacts_and_re
         .iter()
         .find(|p| p["references"]["corpus"]["id"] == "ogrdb-mouse-c57bl6-igh-v5")
         .unwrap();
+    assert!(
+        human["numbering_schemes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|scheme| scheme == "AHo2001")
+    );
     assert_eq!(human["v_references"], 354);
     assert_eq!(human["j_references"], 23);
     assert_eq!(mouse["v_references"], 95);
     assert_eq!(mouse["j_references"], 4);
     assert_eq!(mouse["references"]["loci"], json!(["Heavy"]));
-    assert_eq!(mouse["numbering_schemes"], json!(["Imgt"]));
-    assert_eq!(mouse["region_definitions"], json!(["Imgt"]));
+    assert_eq!(
+        mouse["numbering_schemes"],
+        json!(["Imgt", "Kabat1991", "Chothia1997"])
+    );
+    assert_eq!(
+        mouse["region_definitions"],
+        json!(["Imgt", "Kabat1991", "ChothiaCanonical", "North2011"])
+    );
     for definition in ["ChothiaCanonical", "North2011", "AbM"] {
         assert!(
             human["region_definitions"]
@@ -446,12 +459,34 @@ async fn mouse_antibody_sdk_binds_explicit_heavy_reference_scope_and_refuses_ext
     let mut light = arguments.clone();
     light["options"]["references"]["loci"] = json!(["Kappa"]);
     reject(&client, "analyze_antibody", light).await;
-    let mut alternate = arguments.clone();
-    alternate["selection"]["numbering_scheme"] = "Kabat1991".into();
-    reject(&client, "analyze_antibody", alternate).await;
-    let mut alternate_regions = arguments.clone();
-    alternate_regions["selection"]["region_definition"] = "North2011".into();
-    reject(&client, "analyze_antibody", alternate_regions).await;
+    let mut admitted = arguments.clone();
+    admitted["selection"] =
+        json!({"numbering_scheme":"Kabat1991", "region_definition":"North2011"});
+    let result = call(&client, "analyze_antibody", admitted).await;
+    let alternate: t::Report =
+        serde_json::from_str(&artifact_text(&client, &result["artifact_id"]).await).unwrap();
+    alternate
+        .validate_binding(result["context_revision"].as_str().unwrap())
+        .unwrap();
+    assert_eq!(alternate.evidence, report.evidence);
+    assert!(
+        alternate
+            .tracks
+            .iter()
+            .any(
+                |track| track.residues.iter().any(|row| row.source_index == 21
+                    && row
+                        .assignment
+                        .as_ref()
+                        .is_some_and(|a| a.position.to_string() == "22"))
+            )
+    );
+    let mut unsupported = arguments.clone();
+    unsupported["selection"]["numbering_scheme"] = "AHo2001".into();
+    reject(&client, "analyze_antibody", unsupported).await;
+    let mut unsupported = arguments.clone();
+    unsupported["selection"]["region_definition"] = "AbM".into();
+    reject(&client, "analyze_antibody", unsupported).await;
     let mut unknown_corpus = arguments.clone();
     unknown_corpus["options"]["references"]["corpus"]["id"] = "uninstalled-mouse-corpus".into();
     reject(&client, "analyze_antibody", unknown_corpus).await;
@@ -577,9 +612,38 @@ async fn mouse_lambda_sdk_discovers_exact_sources_and_retains_frame_omission_and
     let mut wrong = args.clone();
     wrong["options"]["references"]["loci"] = json!(["Kappa"]);
     reject(&client, "analyze_antibody", wrong).await;
-    let mut wrong = args.clone();
-    wrong["selection"]["numbering_scheme"] = json!("Kabat1991");
-    reject(&client, "analyze_antibody", wrong).await;
+    let mut alternate_args = args.clone();
+    alternate_args["selection"]["numbering_scheme"] = json!("Chothia1997");
+    let result = call(&client, "analyze_antibody", alternate_args).await;
+    let alternate: t::Report =
+        serde_json::from_str(&artifact_text(&client, &result["artifact_id"]).await).unwrap();
+    alternate
+        .validate_binding(result["context_revision"].as_str().unwrap())
+        .unwrap();
+    assert_eq!(alternate.evidence, report.evidence);
+    let actual = alternate
+        .evidence
+        .candidates
+        .iter()
+        .find(|candidate| {
+            candidate.v_endpoint == prefix.len()
+                && candidate.cdr3.anchors.j_anchor_index == j_start
+                && candidate.fr4.len() == 11
+        })
+        .unwrap();
+    let tail = alternate
+        .tracks
+        .iter()
+        .find(|track| track.candidate_id == actual.id)
+        .unwrap();
+    let last = tail.residues.last().unwrap();
+    assert_eq!((last.source_index, last.residue), (j_start + 10, 'D'));
+    assert!(last.assignment.is_none());
+    assert_eq!(last.region, Some(t::Region::Fr4));
+    assert!(tail.issues.iter().any(|issue| matches!(&issue.issue, n::alternate_tracks::IssueKind::UnresolvedJCorrespondence { source_index, reference_position } if *source_index == j_start + 10 && reference_position.to_string() == "128")));
+    let mut unsupported = args.clone();
+    unsupported["selection"]["numbering_scheme"] = json!("Martin2008");
+    reject(&client, "analyze_antibody", unsupported).await;
     let mut stale = args;
     stale["document"]["revision"] = json!("0".repeat(64));
     reject(&client, "analyze_antibody", stale).await;
@@ -846,6 +910,241 @@ async fn discovery_supplies_exact_rhesus_and_tcr_pins_for_source_bound_readonly_
     let mut cross_locus = args;
     cross_locus["options"]["references"]["loci"] = json!(["Heavy"]);
     reject(&client, "analyze_antibody", cross_locus).await;
+    assert_eq!(call(&client, "list_documents", json!({})).await, inventory);
+    client.cancel().await.unwrap();
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn aho_mcp_keeps_actual_primary_internal_anchor_and_refuses_tcr_substitution() {
+    use collagene_core::antibody_numbering::{
+        self as n, domain_candidates as d, domain_tracks as t,
+    };
+    let (a, b) = tokio::io::duplex(65536);
+    let server = tokio::spawn(async move {
+        CollageneServer::default()
+            .serve(a)
+            .await
+            .unwrap()
+            .waiting()
+            .await
+            .unwrap();
+    });
+    let client = ().serve(b).await.unwrap();
+    let catalogue = call(&client, "list_antibody_profiles", json!({})).await;
+    let human = catalogue["profiles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["references"]["corpus"]["id"] == n::references::HUMAN_IG_ID)
+        .unwrap();
+    let mut references: n::v_mapping::ReferenceSelection =
+        serde_json::from_value(human["references"].clone()).unwrap();
+    references.loci = vec![n::v_mapping::Locus::Heavy];
+    // Same exact native owner fixture: source28 F is independently established
+    // by the admitted primary heavy gap28 class as AHo31, not total-loop fitting.
+    let peptide = "EVQLLESGGGLVQPGGSLRLSCAASGFTFSSYAMSWVRQAPGKGLEWVSAISGSGGSTYYADSVKGRFTISRDNSKNTLYLQMNSLRAEDTAVYYCARDYGMDVAAADAWGQGTLVTVSS";
+    assert_eq!(peptide.as_bytes()[28], b'F');
+    let imported = call(
+        &client,
+        "import_compat_sequence",
+        json!({
+            "text": format!(">declared AHo reference fixture\n{peptide}\n"),
+            "profile": {"Fasta": {"alphabet": "Protein"}},
+        }),
+    )
+    .await;
+    let document = json!({"id": imported["documents"][0]["id"], "revision": imported["documents"][0]["revision"]});
+    let inventory = call(&client, "list_documents", json!({})).await;
+    let options = d::Options {
+        references,
+        v_scoring: n::v_mapping::Scoring {
+            observed_reward: 5,
+            frequency_bonus: 8,
+            unseen_penalty: -6,
+            gap_open: -12,
+            gap_extend: -2,
+            minimum_score: 300,
+        },
+        min_cdr3_residues: 2,
+        max_cdr3_residues: 60,
+        max_fr4_mismatches: 1,
+    };
+    let limits = d::Limits {
+        v_mapping: n::v_mapping::Limits {
+            max_cells: n::profile::MAX_CELLS,
+            max_endpoints_per_locus: n::profile::MAX_ENDPOINTS,
+            max_trace_states: n::profile::MAX_TRACE_STATES,
+        },
+        max_scan_windows: d::MAX_SCAN_WINDOWS,
+        max_candidates: d::MAX_CANDIDATES,
+    };
+    let selection = t::Selection {
+        numbering_scheme: t::NumberingScheme::AHo2001,
+        region_definition: t::RegionDefinition::Imgt,
+    };
+    let args =
+        json!({"document": document, "options": options, "limits": limits, "selection": selection});
+    let response = call(&client, "analyze_antibody", args.clone()).await;
+    let report: t::Report =
+        serde_json::from_str(&artifact_text(&client, &response["artifact_id"]).await).unwrap();
+    report
+        .validate_binding(response["context_revision"].as_str().unwrap())
+        .unwrap();
+    assert_eq!(report.selection, selection);
+    assert!(report.tracks.iter().flat_map(|track| &track.residues).any(|row| {
+        row.source_index == 28 && row.assignment.as_ref().is_some_and(|assignment| {
+            assignment.position == n::Position { number: 31, insertion: n::Insertion::None }
+                && matches!(&assignment.evidence, t::AssignmentEvidence::PrimaryAHoAnchor { fact_id } if fact_id == "primary-heavy-gap28")
+        })
+    }));
+    let tcr = catalogue["profiles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["references"]["corpus"]["id"] == n::references::HUMAN_TCR_ID)
+        .unwrap();
+    let mut unsupported = args;
+    unsupported["options"]["references"] = tcr["references"].clone();
+    reject(&client, "analyze_antibody", unsupported).await;
+    assert_eq!(call(&client, "list_documents", json!({})).await, inventory);
+    client.cancel().await.unwrap();
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn exact_full_imgt_ig_scopes_are_discoverable_and_analyze_without_taxonomy_substitution() {
+    use collagene_core::antibody_numbering::{
+        self as n, domain_candidates as d, domain_tracks as t,
+    };
+    let (a, b) = tokio::io::duplex(65536);
+    let server = tokio::spawn(async move {
+        CollageneServer::default()
+            .serve(a)
+            .await
+            .unwrap()
+            .waiting()
+            .await
+            .unwrap();
+    });
+    let client = ().serve(b).await.unwrap();
+    let discovery = call(&client, "list_antibody_profiles", json!({})).await;
+    let profiles = discovery["profiles"].as_array().unwrap();
+    assert_eq!(profiles.len(), 12);
+    let bytes = serde_json::to_vec(&discovery).unwrap().len();
+    assert!(bytes > 512 * 1024 && bytes <= 1024 * 1024);
+    for (id, taxon, v, j) in [
+        (n::references::imgt_ig::RAT_ID, "NCBITAXON:10116", 329, 12),
+        (n::references::imgt_ig::RABBIT_ID, "NCBITAXON:9986", 134, 25),
+        (n::references::imgt_ig::PIG_ID, "NCBITAXON:9823", 64, 19),
+        (n::references::imgt_ig::MOUSE_ID, "NCBITAXON:10090", 644, 21),
+        (n::references::imgt_ig::ALPACA_ID, "NCBITAXON:30538", 74, 6),
+        (n::references::imgt_ig::RHESUS_ID, "NCBITAXON:9544", 400, 22),
+    ] {
+        let profile = profiles
+            .iter()
+            .find(|profile| profile["references"]["corpus"]["id"] == id)
+            .unwrap();
+        let selection: n::v_mapping::ReferenceSelection =
+            serde_json::from_value(profile["references"].clone()).unwrap();
+        selection.validate().unwrap();
+        assert_eq!(profile["taxonomy"]["taxonomy_id"], taxon);
+        assert_eq!(profile["license"], "CC-BY-4.0");
+        assert_eq!(profile["v_references"], v);
+        assert_eq!(profile["j_references"], j);
+        assert_eq!(
+            profile["references"]["loci"],
+            if id == n::references::imgt_ig::ALPACA_ID {
+                json!(["Heavy"])
+            } else {
+                json!(["Heavy", "Kappa", "Lambda"])
+            }
+        );
+        assert_eq!(
+            profile["numbering_schemes"],
+            if id == n::references::imgt_ig::MOUSE_ID {
+                json!(["Imgt", "Kabat1991", "Chothia1997"])
+            } else {
+                json!(["Imgt"])
+            }
+        );
+        assert!(profile["source_policy"].get("PinnedColumns").is_some());
+    }
+    let pig = profiles
+        .iter()
+        .find(|profile| profile["references"]["corpus"]["id"] == n::references::imgt_ig::PIG_ID)
+        .unwrap();
+    let mut references: n::v_mapping::ReferenceSelection =
+        serde_json::from_value(pig["references"].clone()).unwrap();
+    // This existing literal lambda query declares its locus independently of
+    // the full source discovery roster; no first-model/label-based inference.
+    references.loci = vec![n::v_mapping::Locus::Lambda];
+    let corpus = n::references::load(&references.corpus).unwrap();
+    let v = corpus
+        .v_entries()
+        .iter()
+        .find(|entry| entry.label == "IGLV2-6*01")
+        .unwrap();
+    let j = corpus
+        .j_entries()
+        .iter()
+        .find(|entry| entry.label == "IGLJ2*01")
+        .unwrap();
+    let protein = format!(
+        "{}ARDY{}",
+        v.aligned_protein.replace('-', ""),
+        j.fr4_protein
+    );
+    let imported = call(&client, "import_compat_sequence", json!({
+        "text": format!(">explicit reference mosaic, not a biological species assertion\n{protein}\n"),
+        "profile": {"Fasta": {"alphabet": "Protein"}},
+    })).await;
+    let inventory = call(&client, "list_documents", json!({})).await;
+    let options = d::Options {
+        references,
+        v_scoring: n::v_mapping::Scoring {
+            observed_reward: 5,
+            frequency_bonus: 8,
+            unseen_penalty: -6,
+            gap_open: -12,
+            gap_extend: -2,
+            minimum_score: 300,
+        },
+        min_cdr3_residues: 2,
+        max_cdr3_residues: 60,
+        max_fr4_mismatches: 0,
+    };
+    let limits = d::Limits {
+        v_mapping: n::v_mapping::Limits {
+            max_cells: n::profile::MAX_CELLS,
+            max_endpoints_per_locus: n::profile::MAX_ENDPOINTS,
+            max_trace_states: n::profile::MAX_TRACE_STATES,
+        },
+        max_scan_windows: d::MAX_SCAN_WINDOWS,
+        max_candidates: d::MAX_CANDIDATES,
+    };
+    let args = json!({
+        "document": {"id": imported["documents"][0]["id"], "revision": imported["documents"][0]["revision"]},
+        "options": options, "limits": limits,
+        "selection": {"numbering_scheme": "Imgt", "region_definition": "Imgt"},
+    });
+    let response = call(&client, "analyze_antibody", args.clone()).await;
+    let report: t::Report =
+        serde_json::from_str(&artifact_text(&client, &response["artifact_id"]).await).unwrap();
+    assert_eq!(report.evidence.options.references, options.references);
+    assert_eq!(
+        report.evidence.v_evidence.mappings[0]
+            .training_alleles
+            .len(),
+        20
+    );
+    assert_eq!(
+        report.evidence.v_evidence.mappings[0].omitted_alleles.len(),
+        3
+    );
+    let mut mismatched_pin = args;
+    mismatched_pin["options"]["references"]["corpus"]["id"] = n::references::imgt_ig::RAT_ID.into();
+    reject(&client, "analyze_antibody", mismatched_pin).await;
     assert_eq!(call(&client, "list_documents", json!({})).await, inventory);
     client.cancel().await.unwrap();
     server.await.unwrap();

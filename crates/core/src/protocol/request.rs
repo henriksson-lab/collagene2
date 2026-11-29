@@ -45,6 +45,69 @@ impl Request {
             crate::alignment::context::preflight(report, reference, query, *translate)?;
         }
         match &self.job {
+            AnalysisJob::CompileProteinDesign { workspace, request } => {
+                if crate::protein::design::revision(workspace, request)? != self.revision {
+                    return Err(Error::Format(
+                        "Protein design sources, intervals or preferences changed".into(),
+                    ));
+                }
+            }
+            AnalysisJob::ExportProteinDesign {
+                workspace,
+                report,
+                format,
+            } => {
+                if crate::protein::design::export_revision(workspace, report, format)?
+                    != self.revision
+                {
+                    return Err(Error::Format(
+                        "Protein design export context changed".into(),
+                    ));
+                }
+            }
+            AnalysisJob::InspectLinkedTranslation { workspace, request } => {
+                if crate::sequence::translation_reference::linked::revision(workspace, request)?
+                    != self.revision
+                {
+                    return Err(Error::Format("Linked translation context changed".into()));
+                }
+            }
+            AnalysisJob::ExportLinkedTranslation {
+                workspace,
+                request,
+                format,
+            } => {
+                if crate::sequence::translation_reference::linked::export_revision(
+                    workspace,
+                    request,
+                    format.clone(),
+                )? != self.revision
+                {
+                    return Err(Error::Format(
+                        "Linked translation export context changed".into(),
+                    ));
+                }
+            }
+
+            AnalysisJob::ProposeControlConstructs {
+                candidate,
+                target,
+                request,
+            } => {
+                if request.revision(candidate, target)? != self.revision {
+                    return Err(Error::Format("Control proposal context changed".into()));
+                }
+            }
+            AnalysisJob::ExportControlConstructs {
+                candidate,
+                target,
+                proposal,
+                request,
+            } => {
+                if request.revision(candidate, target, proposal)? != self.revision {
+                    return Err(Error::Format("Control export context changed".into()));
+                }
+            }
             AnalysisJob::AssessCrisprArray { sources, request } => {
                 let borrowed = sources
                     .iter()
@@ -1053,6 +1116,8 @@ impl Request {
                 | AnalysisJob::BeginLibraryPrimerProposals { .. }
                 | AnalysisJob::CompileCombinatorialRecombination { .. }
                 | AnalysisJob::ProjectAssemblyRoute { .. }
+                | AnalysisJob::CompileProteinDesign { .. }
+                | AnalysisJob::ExportProteinDesign { .. }
                 | AnalysisJob::ApplyLibraryPrimerProposals { .. }
                 | AnalysisJob::CaptureCombinatorialBatch { .. }
                 | AnalysisJob::BeginCombinatorialRelease { .. }
@@ -1090,11 +1155,15 @@ impl Request {
                 | AnalysisJob::PreviewProtocolLayout { .. }
                 | AnalysisJob::CaptureProtocolLayout { .. }
                 | AnalysisJob::ExportProtocolLayout { .. }
+                | AnalysisJob::InspectLinkedTranslation { .. }
+                | AnalysisJob::ExportLinkedTranslation { .. }
                 | AnalysisJob::PreviewProtocolQuantities { .. }
                 | AnalysisJob::CaptureProtocolQuantities { .. }
                 | AnalysisJob::OpenProtocolQuantities { .. }
                 | AnalysisJob::ExportProtocolQuantities { .. }
                 | AnalysisJob::ListProtocolQuantities { .. }
+                | AnalysisJob::ProposeControlConstructs { .. }
+                | AnalysisJob::ExportControlConstructs { .. }
         ) {
             MAX_WORKSPACE_MESSAGE_BYTES
         } else {

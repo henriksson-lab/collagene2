@@ -1,0 +1,41 @@
+{
+  "scope": "Independent source facts, not runtime authority or a numbering software output",
+  "records": [
+    {
+      "id": "AHo2001-2FB4-lambda-loop1",
+      "locus": "Lambda",
+      "entry": "2FB4",
+      "entity_id": "1",
+      "author_chains": "L",
+      "source_url": "https://files.rcsb.org/download/2FB4.cif",
+      "source_sha256": "ffb133adc86590c1b548e79164fb2aaab2cb371ca460f615cfa6e909cfe635b7",
+      "sequence": "QSVLTQPPSASGTPGQRVTISCSGTSSNIGSSTVNWYQQLPGMAPKLLIYRDAMRPSGVPDRFSGSKSGASASLAIGGLQSEDETDYYCAAWDVSLNAYVFGTGTKVTVLGQPKANPTVTLFPPSSEELQANKATLVCLISDFYPGAVTVAWKADGSPVKAGVETTKPSKQSNNKYAASSYLSLTPEQWKSHRSYSCQVTHEGSTVEKTVAPTECS",
+      "window": "CSGTSSNIGSSTVNW",
+      "window_start_zero_based": 21,
+      "internal31_offset": 7,
+      "internal31_source_zero_based": 28,
+      "internal31_letter": "I",
+      "primary_locator": "Honegger/Plueckthun2001 Fig1a/b, exact author Numbering1.gif and Numbering2.gif labelled lambda rows",
+      "primary_numbering_gif_sha256": "7f19098b5600f4e7af63cba8fdc721a0eaf6a62e4d43aa5bffbd48e5dad409c3",
+      "primary_alignment_gif_sha256": "a0391ca14abf73c73cc8f4cf6fa9e81b4914825e820b5d30ef141b6ad024fc9a"
+    },
+    {
+      "id": "AHo2001-8FAB-lambda-loop1",
+      "locus": "Lambda",
+      "entry": "8FAB",
+      "entity_id": "1",
+      "author_chains": "A,C",
+      "source_url": "https://files.rcsb.org/download/8FAB.cif",
+      "source_sha256": "5bdbc1f325bc5e6e10a464eaac7e6bf7b0c6647113818cec72b244691934026b",
+      "sequence": "SYELTQPPSVSVSPGQTARITCSANALPNQYAYWYQQKPGRAPVMVIYKDTQRPSGIPQRFSSSTSGTTVTLTISGVQAEDEADYYCQAWDNSASIFGGGTKLTVLGQPKAAPSVTLFPPSSEELQANKATLVCLISDFYPGAVTVAWKADSSPIKAGVETTTPSKQSNNKYAASSYLSLTPEQWKSHRSYSCQVTHEGSTVEKTVAPTECS",
+      "window": "CSANALPNQYAYW",
+      "window_start_zero_based": 21,
+      "internal31_offset": 6,
+      "internal31_source_zero_based": 27,
+      "internal31_letter": "P",
+      "primary_locator": "Honegger/Plueckthun2001 Fig1a/b, exact author Numbering1.gif and Numbering2.gif labelled lambda rows",
+      "primary_numbering_gif_sha256": "7f19098b5600f4e7af63cba8fdc721a0eaf6a62e4d43aa5bffbd48e5dad409c3",
+      "primary_alignment_gif_sha256": "a0391ca14abf73c73cc8f4cf6fa9e81b4914825e820b5d30ef141b6ad024fc9a"
+    }
+  ]
+}

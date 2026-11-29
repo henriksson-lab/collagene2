@@ -13,11 +13,58 @@ use serde::{Deserialize, Serialize};
 pub const ENGINE_VERSION: &str = "assembly-edit-intent-4";
 pub const MAX_EDITS: usize = 256;
 const PREFIX: &str = "assembly_edit_intent:";
-macro_rules! dto{($($t:tt)*)=>{#[derive(Clone,Debug,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
-dto! {#[derive(PartialEq,Eq)]pub struct Edit{pub role:String,pub start:usize,pub end:usize,pub expected:String,pub replacement:String}}
-dto! {pub struct Request{pub base:assembly_substitution_intent::Request,pub edits:Vec<Edit>}}
-dto! {#[derive(PartialEq,Eq)]pub struct AppliedEdit{pub role:String,pub input_id:String,pub input_revision:String,pub start:usize,pub end:usize,pub selector:Selector,pub original_output_start:usize,pub original_output_end:usize,pub output_start:usize,pub output_end:usize,pub expected:String,pub replacement:String}}
-dto! {pub struct Report{pub context_revision:String,pub source_context_revision:String,pub request:Request,pub target:Molecule,pub fragments:Vec<PlacedFragment>,pub applied:Vec<AppliedEdit>,pub warnings:Vec<String>}}
+macro_rules! dto {
+    ($($t:tt)*) => {
+        #[derive(Clone, Debug, Serialize, Deserialize)]
+        #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+        #[serde(deny_unknown_fields)]
+        $($t)*
+    };
+}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub struct Edit {
+        pub role: String,
+        pub start: usize,
+        pub end: usize,
+        pub expected: String,
+        pub replacement: String,
+    }
+}
+dto! {
+    pub struct Request {
+        pub base: assembly_substitution_intent::Request,
+        pub edits: Vec<Edit>,
+    }
+}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub struct AppliedEdit {
+        pub role: String,
+        pub input_id: String,
+        pub input_revision: String,
+        pub start: usize,
+        pub end: usize,
+        pub selector: Selector,
+        pub original_output_start: usize,
+        pub original_output_end: usize,
+        pub output_start: usize,
+        pub output_end: usize,
+        pub expected: String,
+        pub replacement: String,
+    }
+}
+dto! {
+    pub struct Report {
+        pub context_revision: String,
+        pub source_context_revision: String,
+        pub request: Request,
+        pub target: Molecule,
+        pub fragments: Vec<PlacedFragment>,
+        pub applied: Vec<AppliedEdit>,
+        pub warnings: Vec<String>,
+    }
+}
 fn bad(s: &str) -> Error {
     Error::Unsupported(format!("assembly edit intent: {s}"))
 }

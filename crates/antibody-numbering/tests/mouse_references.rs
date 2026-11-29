@@ -225,12 +225,12 @@ fn unsupported_mouse_loci_and_unadmitted_scheme_regions_are_explicit_errors() {
     }
     for chosen in [
         t::Selection {
-            numbering_scheme: t::NumberingScheme::Kabat1991,
+            numbering_scheme: t::NumberingScheme::AHo2001,
             region_definition: t::RegionDefinition::Imgt,
         },
         t::Selection {
-            numbering_scheme: t::NumberingScheme::Imgt,
-            region_definition: t::RegionDefinition::North2011,
+            numbering_scheme: t::NumberingScheme::Martin2008,
+            region_definition: t::RegionDefinition::AbM,
         },
     ] {
         assert!(t::request_revision(&source(), &options(), &limits(), &chosen).is_err());
@@ -312,4 +312,68 @@ fn corpus_species_policy_and_authored_fr4_labels_cannot_be_silently_rebound() {
             .revision()
             .is_err()
     );
+}
+
+#[test]
+fn mouse_heavy_finite_alternate_flanks_and_full_j_tail_use_the_actual_mouse_model() {
+    use collagene_antibody_numbering::domain_tracks::{
+        AssignmentEvidence, NumberingScheme, RegionDefinition,
+    };
+    let report = t::analyze(
+        &source(),
+        &options(),
+        &limits(),
+        &t::Selection {
+            numbering_scheme: NumberingScheme::Kabat1991,
+            region_definition: RegionDefinition::North2011,
+        },
+        &mut || false,
+    )
+    .unwrap();
+    assert_eq!(report.evidence.options.references, reference());
+    assert!(
+        report
+            .evidence
+            .v_evidence
+            .mappings
+            .iter()
+            .all(|m| m.model_revision != "" && m.locus == Locus::Heavy)
+    );
+    let candidate = report
+        .evidence
+        .candidates
+        .iter()
+        .find(|c| c.v_endpoint == V.len() && c.cdr3.anchors.j_anchor_index == V.len() + 4)
+        .unwrap();
+    let track = report
+        .tracks
+        .iter()
+        .find(|t| t.candidate_id == candidate.id)
+        .unwrap();
+    for (index, residue, label) in [
+        (21, 'C', "22"),
+        (35, 'W', "36"),
+        (V.len() - 1, 'C', "92"),
+        (V.len() + 4, 'W', "103"),
+        (V.len() + 14, 'S', "113"),
+    ] {
+        let row = track
+            .residues
+            .iter()
+            .find(|r| r.source_index == index)
+            .unwrap();
+        assert_eq!(row.residue, residue);
+        assert_eq!(row.assignment.as_ref().unwrap().position.to_string(), label);
+    }
+    assert!(
+        track
+            .residues
+            .iter()
+            .skip_while(|r| r.source_index < V.len() + 4)
+            .all(|r| r.assignment.as_ref().unwrap().evidence == AssignmentEvidence::JFr4Reference)
+    );
+    report.validate_binding(&report.context_revision).unwrap();
+    let mut wrong_pin = options();
+    wrong_pin.references.corpus.id = references::HUMAN_IG_ID.into();
+    assert!(t::request_revision(&source(), &wrong_pin, &limits(), &report.selection).is_err());
 }

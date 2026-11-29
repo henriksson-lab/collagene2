@@ -8,7 +8,9 @@ mod design_checks;
 mod design_consensus;
 mod ivt;
 mod ivt_linearization;
+mod linked_translation;
 mod prime_editing;
+mod protein_design;
 mod screening;
 mod variant_guides;
 mod vector_class;
@@ -1412,7 +1414,7 @@ impl CollageneServer {
         }).await
     }
     #[tool(
-        description = "Discover every installed exact germline corpus and ready CorpusPin/locus selection, including distinct human IG/TCR, mouse source cohorts and rhesus lambda release2. Returns taxonomy/cohort separately, source editions/data terms/omissions, conditional J extraction facts and native-supported numbering/region choices. TCR and nonhuman selections support admitted IMGT rules only. F/ORF reference categories are not activity verdicts. No source, history or material mutation; no inferred species, receptor identity or biological certification."
+        description = "Discover every installed exact germline corpus and ready CorpusPin/locus selection, including distinct human IG/TCR, mouse source cohorts, rhesus lambda release2 and complete admitted IGH/IGK/IGL snapshots for rat/rabbit/pig/M.musculus/rhesus plus alpacaIGH. Alpaca references are not a VHH-status classifier. Returns taxonomy/cohort separately, source editions/data terms/omissions, conditional J extraction facts and native-supported numbering/region choices. Exact mouse IG cohorts also support finite Kabat/Chothia correspondence and North regions. TCR and other nonhuman selections remain IMGT-only; AHo/Martin/AbM retain independent source scopes. F/ORF reference categories are not activity verdicts. No source, history or material mutation; no inferred species, receptor identity or biological certification."
     )]
     pub(crate) async fn list_antibody_profiles(&self) -> Result<CallToolResult, ErrorData> {
         use collagene_core::antibody_numbering::{self as n, domain_tracks as tracks};
@@ -1429,6 +1431,7 @@ impl CollageneServer {
                 tracks::NumberingScheme::Kabat1991,
                 tracks::NumberingScheme::Chothia1997,
                 tracks::NumberingScheme::Martin2008,
+                tracks::NumberingScheme::AHo2001,
             ]
             .into_iter()
             .filter(|scheme| {
@@ -1468,7 +1471,7 @@ impl CollageneServer {
                 "source_policy": corpus.source_policy(),
                 "j_label_rule": corpus.j_label_rule(),
                 "sources": corpus.sources(),
-                "reference_diagnostics": corpus.diagnostics().map_err(bad)?,
+                "reference_diagnostics": n::references::diagnostics(&summary.pin).map_err(bad)?,
                 "v_references": summary.v_records,
                 "j_references": summary.j_records,
                 "j_reference_facts": corpus.j_entries().iter().map(|entry| json!({
@@ -1499,7 +1502,9 @@ impl CollageneServer {
             "max_scan_windows": n::domain_candidates::MAX_SCAN_WINDOWS,
             "authority": "Conditional selected-reference/rule evidence only. Alternatives and unresolved positions remain explicit. No calibrated classification, biological numbering certification or cloning/material authority."
         });
-        collagene_core::encoding::bounded_json::preflight(&result, 512 * 1024).map_err(bad)?;
+        // The12 current exact profiles serialize to526469bytes; keep complete discovery
+        // bounded without omitting source facts or rebuilding validated diagnostics.
+        collagene_core::encoding::bounded_json::preflight(&result, 1024 * 1024).map_err(bad)?;
         output(result)
     }
     #[tool(

@@ -28,7 +28,7 @@ fn scoring() -> v_mapping::Scoring {
 #[test]
 fn explicit_tcr_corpus_pins_preserve_taxonomy_source_loci_and_license() {
     for (id, taxon, v, j) in [
-        (references::HUMAN_TCR_ID, "NCBITAXON:9606", 330, 87),
+        (references::HUMAN_TCR_ID, "NCBITAXON:9606", 344, 87),
         (references::MOUSE_TCR_ID, "NCBITAXON:10090", 356, 65),
     ] {
         let pin = references::pin(id).unwrap();
@@ -233,6 +233,31 @@ fn conditional_tcr_pairing_retains_actual_fr4_129_and_respects_cancellation() {
         "FGSGTKVIPCLP"
     );
     assert_eq!(candidate.locus, Locus::TcrAlpha);
+    let settings = t::Selection {
+        numbering_scheme: t::NumberingScheme::Imgt,
+        region_definition: t::RegionDefinition::Imgt,
+    };
+    let tracks = t::analyze(&source, &options, &limits, &settings, &mut || false).unwrap();
+    tracks.validate_binding(&tracks.context_revision).unwrap();
+    let track = tracks
+        .tracks
+        .iter()
+        .find(|track| {
+            track
+                .residues
+                .last()
+                .and_then(|row| row.assignment.as_ref())
+                .is_some_and(|assignment| assignment.position == label("129"))
+        })
+        .expect("actual12codonTRAJ35 must survive full track validation");
+    let last = track.residues.last().unwrap();
+    assert_eq!(last.residue, 'P');
+    assert_eq!(last.source_index + 1, source.sequence.len());
+    assert_eq!(last.region, Some(t::Region::Fr4));
+    assert_eq!(
+        last.assignment.as_ref().unwrap().evidence,
+        t::AssignmentEvidence::JFr4Reference
+    );
     assert!(d::find_candidates(&source, &options, &limits, &mut || true).is_err());
 }
 #[test]
@@ -260,5 +285,92 @@ fn current_corpus_fields_named_labels_and_requested_work_refuse_tampering() {
             .unwrap()
             .revision()
             .is_err()
+    );
+}
+
+#[test]
+fn primary_named_v_insertions_have_exact_region_membership_without_general_loop_allocation() {
+    for (name, expected) in [
+        ("8A", t::Region::Fr1),
+        ("15A", t::Region::Fr1),
+        ("20A", t::Region::Fr1),
+        ("26A", t::Region::Fr1),
+        ("32.1", t::Region::Cdr1),
+        ("50A", t::Region::Fr2),
+        ("50B", t::Region::Fr2),
+        ("84A", t::Region::Fr3),
+        ("102A", t::Region::Fr3),
+    ] {
+        assert_eq!(t::imgt_region(&label(name)).unwrap(), expected);
+    }
+    for name in ["15B", "20B", "26B", "32.2", "35.1", "50C", "102B"] {
+        assert!(t::imgt_region(&label(name)).is_err(), "{name}");
+    }
+    assert!(
+        collagene_antibody_numbering::imgt_loops::positions(
+            collagene_antibody_numbering::imgt_loops::Kind::Cdr1,
+            13,
+        )
+        .is_err(),
+        "reference storage32.1 does not establish a generic13residue display rule"
+    );
+}
+
+#[test]
+fn complete_tcr_prefixes_keep_literal_partial_and_accession_orientation_evidence() {
+    let corpus = references::load(&references::pin(references::HUMAN_TCR_ID).unwrap()).unwrap();
+    // All14 newly usable references, independently selected by exact source
+    // group/accession/allele; shared TRA/DV remains two distinct source roles.
+    for (locus, accession, allele, last) in [
+        ("TRA", "S60789", "TRAV20*03", "TGT"),
+        ("TRA", "X70305", "TRAV20*04", "TGT"),
+        ("TRA", "L06886", "TRAV26-1*03", "TGC"),
+        ("TRA", "X58768", "TRAV30*02", "TGC"),
+        ("TRA", "L06883", "TRAV30*03", "TGC"),
+        ("TRA", "X58767", "TRAV36/DV7*03", "TGT"),
+        ("TRA", "L06880", "TRAV38-1*04", "TGT"),
+        ("TRA", "L06885", "TRAV8-3*03", "TGT"),
+        ("TRB", "M33235", "TRBV11-2*02", "TGT"),
+        ("TRB", "X58797", "TRBV11-3*02", "TGT"),
+        ("TRB", "X72718", "TRBV20/OR9-2*02", "TGC"),
+        ("TRB", "L06889", "TRBV3-1*02", "TGT"),
+        ("TRB", "L36092", "TRBV30*01", "TGT"),
+        ("TRD", "X58767", "TRAV36/DV7*03", "TGT"),
+    ] {
+        let reference = format!("IMGT:Homo_sapiens:{locus}V:{accession}:{allele}");
+        let entry = corpus
+            .v_entries()
+            .iter()
+            .find(|v| v.allele_ref == reference)
+            .unwrap();
+        assert_eq!(corpus.sources()[entry.source].locus, locus);
+        assert_eq!(entry.alignment_labels.len(), 104);
+        assert_eq!(entry.alignment_labels.last(), Some(&label("104")));
+        assert_eq!(&entry.aligned_nucleotides[309..312], last);
+        assert_eq!(entry.residue_at(&label("23")), Some(b'C'));
+        assert_eq!(entry.residue_at(&label("41")), Some(b'W'));
+        assert_eq!(entry.residue_at(&label("104")), Some(b'C'));
+        let header = entry.source_header.as_ref().unwrap();
+        let fields = header.split('|').collect::<Vec<_>>();
+        assert_eq!((fields[0], fields[1]), (accession, allele));
+        if allele == "TRBV30*01" {
+            assert_eq!(fields[14].trim(), "rev-compl");
+        } else {
+            assert_eq!(fields[13].trim(), "partial in 3'");
+        }
+    }
+    assert!(
+        corpus
+            .sources()
+            .iter()
+            .flat_map(|s| &s.excluded)
+            .any(|x| x.allele_ref.ends_with(":TRAV14/DV4*04") && x.reason.contains("5-prime"))
+    );
+    let diagnostics = references::diagnostics(&corpus.pin().unwrap()).unwrap();
+    assert!(
+        diagnostics
+            .iter()
+            .any(|note| note.contains("retained complete named104 prefixes")
+                && note.contains("not full V-region"))
     );
 }

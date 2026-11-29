@@ -367,44 +367,12 @@ impl BiologyController {
                     .outputs
                     .validate_sources(&output.request, &output.name)
                     .map_err(|e| e.to_string())?;
-                let mut protein = output.outputs.protein.clone();
-                protein.metadata.insert(
-                    "translation:source_document".into(),
-                    output.source.document_id.clone(),
-                );
-                protein.metadata.insert(
-                    "translation:source_event".into(),
-                    output.source.event_id.clone(),
-                );
-                let location = serde_json::to_string(&output.outputs.report.effective_location)
-                    .map_err(|e| e.to_string())?;
-                if location.len() > 512 * 1024 {
-                    return Err("Translation location evidence exceeds its output limit.".into());
-                }
-                protein
-                    .metadata
-                    .insert("translation:source_location".into(), location);
-                let selection_evidence =
-                    serde_json::to_string(&output.request.selection).map_err(|e| e.to_string())?;
-                if selection_evidence.len() > 512 * 1024 {
-                    return Err("Translation policy evidence exceeds its output limit.".into());
-                }
-                protein
-                    .metadata
-                    .insert("translation:selection".into(), selection_evidence);
-                protein.metadata.insert(
-                    "translation:options".into(),
-                    serde_json::to_string(&output.outputs.report.translation.options)
-                        .map_err(|e| e.to_string())?,
-                );
-                protein
-                    .metadata
-                    .insert("translation:output_name".into(), output.name.clone());
-                protein.metadata.insert(
-                    "translation:warnings".into(),
-                    serde_json::to_string(&output.outputs.report.warnings)
-                        .map_err(|e| e.to_string())?,
-                );
+                let protein =
+                    collagene_core::sequence::translation_reference::linked::retain_origin(
+                        &output.outputs,
+                        &output.source,
+                    )
+                    .map_err(|error| error.to_string())?;
                 let prefix = format!("protein-{}", &protein.revision()[..16]);
                 let mut suffix = 1usize;
                 let id = loop {
@@ -520,7 +488,13 @@ impl BiologyController {
             Option<crate::viewer::alignment::pairwise_source_view::Snapshot>,
         >,
         restriction_selection: Memo<Option<Vec<(usize, usize)>>>,
-    ) -> Callback<collagene_core::material::lineage::EventBinding, Result<(), String>> {
+    ) -> Callback<
+        (
+            collagene_core::material::lineage::EventBinding,
+            Option<Vec<(usize, usize)>>,
+        ),
+        Result<(), String>,
+    > {
         let session = self.session;
         let WorkspaceSession {
             documents,
@@ -532,7 +506,11 @@ impl BiologyController {
         let ViewerSelection { molecule, .. } = self.viewer;
         let ShellState { modal, .. } = self.shell;
         Callback::new(
-            move |source: collagene_core::material::lineage::EventBinding| -> Result<(), String> {
+            move |(source, selected_spans): (
+                collagene_core::material::lineage::EventBinding,
+                Option<Vec<(usize, usize)>>,
+            )|
+                  -> Result<(), String> {
                 if workspace_restoring.get_untracked() {
                     return Err("Wait for the workspace update to finish.".into());
                 }
@@ -540,8 +518,11 @@ impl BiologyController {
                 let protein = documents
                     .with_untracked(|docs| current_event_binding(&docs[active.get_untracked()]));
                 let original =
-                    crate::biology::biology_selection::origin(&frame, &protein, &source)?;
-                let spans = molecule
+                    collagene_core::sequence::translation_reference::linked::declared_origin(
+                        &frame, &protein, &source,
+                    )
+                    .map_err(|error| error.to_string())?;
+                let declared_spans = molecule
                     .with_untracked(|m| m.metadata.get("translation:source_location").cloned())
                     .filter(|text| text.len() <= 512 * 1024)
                     .map(|text| {
@@ -557,6 +538,21 @@ impl BiologyController {
                     })
                     .transpose()?
                     .unwrap_or_default();
+                let spans = match selected_spans {
+                    Some(spans) => {
+                        if spans.len() > 4096
+                            || spans
+                                .iter()
+                                .any(|(start, end)| start >= end || *end > original.sequence.len())
+                        {
+                            return Err(
+                                "Mapped source highlights exceed the actual source bounds.".into(),
+                            );
+                        }
+                        spans
+                    }
+                    None => declared_spans,
+                };
                 pending_translation_source.set(Some(
                     crate::viewer::alignment::pairwise_source_view::Snapshot {
                         source,

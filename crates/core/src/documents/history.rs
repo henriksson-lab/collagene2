@@ -484,6 +484,11 @@ impl DocumentHistory {
         self.molecule = molecule;
         Ok(())
     }
+    /// Borrow immutable canonical event descriptors without cloning source models
+    /// or descriptive history text. Event identities seal their full native fields.
+    pub fn retained_events(&self) -> impl Iterator<Item = &RevisionEvent> {
+        self.nodes.iter().map(|node| node.event.as_ref())
+    }
     pub fn summaries(&self) -> Vec<HistorySummary> {
         self.nodes
             .iter()

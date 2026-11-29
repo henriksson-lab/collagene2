@@ -9,6 +9,28 @@ pub(crate) fn TrackExports(
     #[prop(into)] disabled: Signal<bool>,
     prepare: Callback<Request, Result<Exported, String>>,
     #[prop(default = false)] multiple: bool,
+    #[prop(optional)] linked: Option<
+        Callback<
+            (usize, Scope),
+            Result<
+                (
+                    collagene_core::documents::workspace::Workspace,
+                    collagene_core::sequence::translation_reference::linked::Request,
+                ),
+                String,
+            >,
+        >,
+    >,
+    #[prop(optional)] on_linked_source: Option<
+        Callback<
+            (
+                collagene_core::material::lineage::EventBinding,
+                Option<Vec<(usize, usize)>>,
+            ),
+            Result<(), String>,
+        >,
+    >,
+    #[prop(optional)] epoch: Option<RwSignal<u64>>,
 ) -> impl IntoView {
     let scope = RwSignal::new(Scope::SupportedInterval);
     let format = RwSignal::new(Format::ResiduesTsv);
@@ -87,6 +109,9 @@ pub(crate) fn TrackExports(
             <button class="button secondary full" disabled=move || disabled.get() on:click=download>
                 {if multiple { "Download visible row regions or tracks" } else { "Download selected region or track" }}
             </button>
+            {linked.zip(epoch).map(|(prepare, epoch)| view! {
+                <super::linked_translation::LinkedTranslation candidate scope disabled prepare epoch on_source=on_linked_source />
+            })}
         </details>
     }
 }

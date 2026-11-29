@@ -21,3 +21,6 @@ pub(crate) mod candidate_tracks;
 pub(crate) mod reference_controls;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod track_exports;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod linked_translation;

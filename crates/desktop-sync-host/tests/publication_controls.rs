@@ -365,7 +365,7 @@ fn saved_sbol(repo: &mut Repository) -> (store::Document, String, Vec<u8>) {
         ("sbol:sequence_iri", "https://example.org/s"),
         (
             "sbol:exchange_profile",
-            "collagene-sbol-3.1-structural-jsonld-1",
+            "collagene-sbol-3.1-design-jsonld-2",
         ),
     ] {
         m.metadata.insert(k.into(), v.into());

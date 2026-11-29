@@ -1,0 +1,250 @@
+{
+  "status": "VERIFIED_NATIVE_WASM_AND_FOCUSED_EXECUTION",
+  "base_commit": "b34439437cf7e3285cd5112104ac68dba9eb9a1d",
+  "scope": [
+    "source-bound protein fusion and independently checked coding variants",
+    "linked native translation nucleotide/codon detail",
+    "explicit control-reference proposals and documentary/sequence exports",
+    "AHo, finite mouse alternatives and actual named insertion/J129 positions",
+    "six exact full IMGT IG corpora with independent2148-record facts",
+    "47 exact restriction formulations and coherent60standard pins"
+  ],
+  "versions": {
+    "worker": 156,
+    "mcp_tools": 251,
+    "reference_corpus": 5,
+    "mapping": 7,
+    "candidates": 7,
+    "tracks": 12,
+    "alignment": 11,
+    "windows": 2,
+    "catalogue": "2026-11-29.3"
+  },
+  "source_integrity": {
+    "packages": "Every integrated package before/after hash verified before declared root composition/fixture/style changes.",
+    "curator_tests": {
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts/tests",
+        "-p",
+        "test_imgt_reference_curation.py",
+        "-v"
+      ],
+      "exit_code": 0,
+      "seconds": 0.8042773680062965
+    },
+    "curator_reproduction": {
+      "status": "EXACT_BYTE_REPRODUCTION",
+      "scopes": [
+        {
+          "scope": "ig",
+          "seconds": 3.72182545310352,
+          "files": [
+            {
+              "path": "data/imgt-mouse-ig-202643-4/references.json",
+              "sha256": "59309a6690f00e87e56e4ccbd472c3cc5cb9231d7b73418c38d24112569b4adc",
+              "bytes": 2825556
+            },
+            {
+              "path": "data/imgt-alpaca-igh-202643-4/references.json",
+              "sha256": "19c9c8697b3585616c7c3ad335e31a048aaeaf73568a49aa65f61d6155dc2e39",
+              "bytes": 327643
+            },
+            {
+              "path": "data/imgt-ig-202643-4/record-observations.json",
+              "sha256": "d38bab2180dc618318217e38df1d4a4a21349a6f7746336737aba8a5daf72b75",
+              "bytes": 984876
+            },
+            {
+              "path": "data/imgt-rat-ig-202643-4/references.json",
+              "sha256": "24930aedd32352003502b3ddb09659f78204d9225455f776cea7d3fc7b30a0f5",
+              "bytes": 1468601
+            },
+            {
+              "path": "data/imgt-pig-ig-202643-4/references.json",
+              "sha256": "65dea7547ced141d424821df15296ec7a9973646a1d934efbe96ee23302ea1ea",
+              "bytes": 296698
+            },
+            {
+              "path": "data/imgt-rabbit-ig-202643-4/references.json",
+              "sha256": "d7be779f3afd4e04857c5225acd86cab8ed968194df83d5a5a289c8bb34dc112",
+              "bytes": 610228
+            },
+            {
+              "path": "data/imgt-rhesus-ig-202643-4/references.json",
+              "sha256": "64a42634857367e546850d6b9a6f597e1113fb9c8f66c4af626c98fa924473ea",
+              "bytes": 1788983
+            }
+          ]
+        },
+        {
+          "scope": "tcr",
+          "seconds": 3.7511762670474127,
+          "files": [
+            {
+              "path": "data/imgt-mouse-ig-202643-4/references.json",
+              "sha256": "59309a6690f00e87e56e4ccbd472c3cc5cb9231d7b73418c38d24112569b4adc",
+              "bytes": 2825556
+            },
+            {
+              "path": "data/imgt-alpaca-igh-202643-4/references.json",
+              "sha256": "19c9c8697b3585616c7c3ad335e31a048aaeaf73568a49aa65f61d6155dc2e39",
+              "bytes": 327643
+            },
+            {
+              "path": "data/imgt-ig-202643-4/record-observations.json",
+              "sha256": "d38bab2180dc618318217e38df1d4a4a21349a6f7746336737aba8a5daf72b75",
+              "bytes": 984876
+            },
+            {
+              "path": "data/imgt-human-tcr-202643-4/references.json",
+              "sha256": "db2f111e7548b736005588a20b57d016b2f1ffc4defed0fbf7510ea77aa9ca07",
+              "bytes": 1573365
+            },
+            {
+              "path": "data/imgt-rat-ig-202643-4/references.json",
+              "sha256": "24930aedd32352003502b3ddb09659f78204d9225455f776cea7d3fc7b30a0f5",
+              "bytes": 1468601
+            },
+            {
+              "path": "data/imgt-tcr-202643-4/record-observations.json",
+              "sha256": "45b59e979eebf168f87857761ced2de3ec016ded143bcac59759d51e56e1c2e7",
+              "bytes": 448811
+            },
+            {
+              "path": "data/imgt-pig-ig-202643-4/references.json",
+              "sha256": "65dea7547ced141d424821df15296ec7a9973646a1d934efbe96ee23302ea1ea",
+              "bytes": 296698
+            },
+            {
+              "path": "data/imgt-rabbit-ig-202643-4/references.json",
+              "sha256": "d7be779f3afd4e04857c5225acd86cab8ed968194df83d5a5a289c8bb34dc112",
+              "bytes": 610228
+            },
+            {
+              "path": "data/imgt-mouse-tcr-202643-4/references.json",
+              "sha256": "bbde64d05682ba0d0fda3b4e20e2ce04a9f24f061873d0b56e996bd049d50e92",
+              "bytes": 1641650
+            },
+            {
+              "path": "data/imgt-rhesus-ig-202643-4/references.json",
+              "sha256": "64a42634857367e546850d6b9a6f597e1113fb9c8f66c4af626c98fa924473ea",
+              "bytes": 1788983
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "compiler": {
+    "native_initial": {
+      "exit_code": 0,
+      "seconds": 1457.342118367902
+    },
+    "native_frozen_before_fixture_corrections": {
+      "exit_code": 0,
+      "seconds": 394.45821833307855
+    },
+    "wasm_final": {
+      "exit_code": 0,
+      "seconds": 1094.7904898599954
+    },
+    "native_final": {
+      "exit_code": 0,
+      "seconds": 993.0801981280092
+    },
+    "wasm_scope": "Passing final WASM check; subsequent corrections are test-only plus the recorded Rust2024 formatting. Current native compilation and execution cover the formatted source."
+  },
+  "stdio": {
+    "command": [
+      "python3",
+      "scripts/mcp_smoke.py",
+      "/big/temp/collagene2-lean-target/debug/collagene-mcp"
+    ],
+    "binary_sha256": "e720e98791ce7f6574ab4f91ae33c2ad0fda90e579bcf50addd6db608360be8a",
+    "exit_code": 0,
+    "seconds": 11.191228484036401,
+    "final_binary_identical": true
+  },
+  "fixture_corrections": [
+    "Mouse GUI and worker contexts now admit only the newly sourced finite Kabat/Chothia/North rules while keeping Martin/AHo/AbM refusals.",
+    "Real nonhuman source-positive fixture uses the existing MAX_CELLS instead of requesting an invalid4million budget.",
+    "Rat duplicate lambda tails are compared by exact IGLJ allele identity, not full-corpus array indices.",
+    "HpaI now resolves to its actual new formulation; unknown formulation refusal remains."
+  ],
+  "confirmed_source_fixes": [
+    "AHo consumes actual all-optimal invariant correspondence.",
+    "Shared DTO macros are visible before export module expansion.",
+    "Protein report roster decoding is bounded before allocation.",
+    "Typed UI identity covers native workspace fingerprint inputs.",
+    "Prospective reference output is admitted before workspace clone.",
+    "Controls rebind exact source events at reply and final desktop save boundaries."
+  ],
+  "layout": {
+    "rust_files": 1735,
+    "directories": 318,
+    "violations": 0,
+    "size_warnings": 0,
+    "script": "python3 scripts/check_rust_layout.py"
+  },
+  "format": {
+    "scope": "Only97 changed Rust files checked; only17 mismatches formatted to Rust2024.",
+    "final_corrected_check": {
+      "formatted_files": [
+        "/data/henriksson/github/claude/collagene2/crates/antibody-numbering/src/references/imgt_ig/tests.rs",
+        "/data/henriksson/github/claude/collagene2/crates/antibody-numbering/tests/imgt_ig_expansion.rs",
+        "/data/henriksson/github/claude/collagene2/crates/core/src/planning/controls/export.rs",
+        "/data/henriksson/github/claude/collagene2/crates/core/src/protein/design/tests.rs",
+        "/data/henriksson/github/claude/collagene2/crates/core/src/sequence/translation_reference/linked/mod.rs",
+        "/data/henriksson/github/claude/collagene2/crates/core/tests/assembly/recipes/golden_gate_junction_inspection.rs",
+        "/data/henriksson/github/claude/collagene2/crates/core/tests/materials/derivation/material_annealed_oligos.rs",
+        "/data/henriksson/github/claude/collagene2/crates/core/tests/sequence/protein/antibody_protocol.rs",
+        "/data/henriksson/github/claude/collagene2/crates/desktop-sync-host/tests/publication_controls.rs",
+        "/data/henriksson/github/claude/collagene2/crates/desktop-sync-host/tests/removal_controls.rs",
+        "/data/henriksson/github/claude/collagene2/crates/enzyme-catalog/tests/catalog.rs",
+        "/data/henriksson/github/claude/collagene2/crates/mcp/src/tools/assembly/control_tools.rs",
+        "/data/henriksson/github/claude/collagene2/crates/web/src/biology/antibody/antibody_model.rs",
+        "/data/henriksson/github/claude/collagene2/crates/web/src/protocol/control_proposals/model.rs",
+        "/data/henriksson/github/claude/collagene2/crates/web/src/protocol/control_proposals/view.rs",
+        "/data/henriksson/github/claude/collagene2/crates/web/src/protocol/mod.rs",
+        "/data/henriksson/github/claude/collagene2/crates/web/src/protocol/plan_editing_host.rs"
+      ],
+      "exit_code": 0
+    }
+  },
+  "acceptance": {
+    "browser": false,
+    "application_http": false,
+    "live_providers": false,
+    "installed_platforms": false,
+    "preview_deployment": false,
+    "full_goal_complete": false
+  },
+  "execution": {
+    "unique_focused_cases": 321,
+    "passed": 321,
+    "failed": 0,
+    "exact_binary_reused": 204,
+    "by_package": {
+      "collagene-core": 49,
+      "collagene-desktop-sync-host": 3,
+      "collagene-web": 21,
+      "collagene-mcp": 11,
+      "collagene-assembly-standards": 74,
+      "collagene-antibody-numbering": 119,
+      "collagene-enzyme-catalog": 44
+    },
+    "results_receipt": "/big/temp/collagene2-source-recovery/connected-workflows-corrected-test-results.json",
+    "selection_receipt": "/big/temp/collagene2-source-recovery/connected-workflows-corrected-test-selection.json",
+    "test_name_change": {
+      "before": "mouse_display_does_not_silently_convert_unsupported_human_rules",
+      "after": "mouse_display_separates_supported_mouse_rules_from_unadmitted_human_rules"
+    },
+    "test_executables": 107,
+    "discovery_is_not_execution": true
+  }
+}

@@ -125,7 +125,7 @@ fn mouse_lambda_routes_two_actual_source_sets_and_preserves_distinct_fr4_ends() 
     };
     track.validate_for_references(&selection()).unwrap();
     let unsupported = t::Selection {
-        numbering_scheme: t::NumberingScheme::Kabat1991,
+        numbering_scheme: t::NumberingScheme::AHo2001,
         region_definition: t::RegionDefinition::Imgt,
     };
     assert!(unsupported.validate_for_references(&selection()).is_err());
@@ -189,4 +189,151 @@ fn current_mouse_lambda_corpus_refuses_old_gate_and_changed_omission_or_j_tail()
                     && entry.trailing_nucleotides == "G"
             )
     );
+}
+
+#[test]
+fn mouse_lambda_named_j_tail_stays_unassigned_in_alternates_but_keeps_actual_imgt_regions() {
+    use collagene_antibody_numbering::{
+        alternate_tracks::{IssueKind, Scope},
+        domain_tracks::{AssignmentEvidence, Region},
+        martin::Framework,
+    };
+    // Independent literal source: IGLV-DXAF plus authored ARDY and the actual
+    // 11-residue PG3G tail. Its supported 10-residue J alternatives end earlier.
+    const PREFIX: &str = "QAVVTQESALTTSPGETVTLTCRSSTGAVTTSNYANWVQEKPDHLFTGLIGGTNNRAPGVPARFSGSLIGDKAALTITGAQTEDEAIYFC";
+    let source = Molecule {
+        name: "Explicit mouse lambda alternate correspondence".into(),
+        sequence: Sequence::new(Alphabet::Protein, &format!("{PREFIX}ARDYFGGGTRLTVLD")).unwrap(),
+        topology: Topology::Linear,
+        features: vec![],
+        metadata: Default::default(),
+        original_genbank: None,
+    };
+    let j_start = PREFIX.len() + 4;
+    let baseline = t::analyze(
+        &source,
+        &options(),
+        &limits(),
+        &t::Selection {
+            numbering_scheme: t::NumberingScheme::Imgt,
+            region_definition: t::RegionDefinition::Imgt,
+        },
+        &mut || false,
+    )
+    .unwrap();
+    for scheme in [
+        t::NumberingScheme::Kabat1991,
+        t::NumberingScheme::Chothia1997,
+    ] {
+        let report = t::analyze(
+            &source,
+            &options(),
+            &limits(),
+            &t::Selection {
+                numbering_scheme: scheme.clone(),
+                region_definition: t::RegionDefinition::Imgt,
+            },
+            &mut || false,
+        )
+        .unwrap();
+        assert_eq!(report.evidence, baseline.evidence);
+        assert_eq!(
+            report.evidence.options.references.corpus,
+            selection().corpus
+        );
+        let mut ends = std::collections::BTreeSet::new();
+        for (candidate, track) in report
+            .evidence
+            .candidates
+            .iter()
+            .zip(&report.tracks)
+            .filter(|(c, _)| {
+                c.v_endpoint == PREFIX.len() && c.cdr3.anchors.j_anchor_index == j_start
+            })
+        {
+            ends.insert(candidate.fr4.len());
+            for (offset, expected) in (98..=107).enumerate() {
+                let row = track
+                    .residues
+                    .iter()
+                    .find(|r| r.source_index == j_start + offset)
+                    .unwrap();
+                let assignment = row.assignment.as_ref().unwrap();
+                assert_eq!(assignment.position.to_string(), expected.to_string());
+                assert_eq!(assignment.evidence, AssignmentEvidence::JFr4Reference);
+                assert_eq!(row.region, Some(Region::Fr4));
+            }
+            assert!(
+                track
+                    .residues
+                    .iter()
+                    .filter_map(|r| r.assignment.as_ref())
+                    .all(|a| a.position.number <= 107)
+            );
+            if candidate.fr4.len() == 11 {
+                let row = track
+                    .residues
+                    .iter()
+                    .find(|r| r.source_index == j_start + 10)
+                    .unwrap();
+                assert_eq!(row.residue, 'D');
+                assert!(row.assignment.is_none());
+                assert_eq!(row.region, Some(Region::Fr4));
+                assert!(track.issues.iter().any(|i| i.numbering_scheme == scheme && i.scope == Scope::Framework(Framework::Fr4) && matches!(&i.issue, IssueKind::UnresolvedJCorrespondence { source_index, reference_position } if *source_index == j_start + 10 && reference_position.to_string() == "128")));
+                let original = baseline
+                    .tracks
+                    .iter()
+                    .find(|t| t.candidate_id == track.candidate_id)
+                    .unwrap();
+                assert_eq!(
+                    original
+                        .residues
+                        .last()
+                        .unwrap()
+                        .assignment
+                        .as_ref()
+                        .unwrap()
+                        .position
+                        .to_string(),
+                    "128"
+                );
+            } else {
+                assert!(
+                    !track
+                        .issues
+                        .iter()
+                        .any(|i| matches!(i.issue, IssueKind::UnresolvedJCorrespondence { .. }))
+                );
+            }
+        }
+        assert_eq!(ends, [10, 11].into_iter().collect());
+        report.validate_binding(&report.context_revision).unwrap();
+    }
+    let north = t::analyze(
+        &source,
+        &options(),
+        &limits(),
+        &t::Selection {
+            numbering_scheme: t::NumberingScheme::Imgt,
+            region_definition: t::RegionDefinition::North2011,
+        },
+        &mut || false,
+    )
+    .unwrap();
+    assert_eq!(north.evidence, baseline.evidence);
+    for (original, projected) in baseline.tracks.iter().zip(&north.tracks) {
+        assert_eq!(
+            original
+                .residues
+                .iter()
+                .map(|r| &r.assignment)
+                .collect::<Vec<_>>(),
+            projected
+                .residues
+                .iter()
+                .map(|r| &r.assignment)
+                .collect::<Vec<_>>()
+        );
+    }
+    north.validate_binding(&north.context_revision).unwrap();
 }

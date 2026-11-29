@@ -1,0 +1,798 @@
+{
+  "scope": "Pinned exact rat reference-specific named-grid evidence, not a generic missing-phase default; no graphic assets redistributed.",
+  "records": [
+    {
+      "allele": "IGLV1S1*01",
+      "accession": "AABR03078283",
+      "accession_interval_one_based_inclusive": [
+        28839,
+        29132
+      ],
+      "genetable_url": "https://www.imgt.org/IMGTrepertoire/index.php?group=IGLV&repertoire=genetable&section=LocusGenes&species=Norway_rat",
+      "genetable_sha256": "19254ef6c9f4afb0b12eabadb154589480d84084db712070aceb9579a0363a98",
+      "collier_html": {
+        "gene": "IGLV1S1",
+        "file": "rat-IGLV1S1-collier.html",
+        "url": "https://www.imgt.org/IMGTrepertoire/2D-3Dstruct/Colliers_dyn.php?domain=V-LAMBDA&gene=IGLV1S1&latin=Rattus+norvegicus",
+        "bytes": 9523,
+        "sha256": "7c0b895cc0793d182140450bae16422516d1e0362c58de945f2fb71fd0832c64",
+        "allele_id": "10944",
+        "position1_uncertain": true,
+        "retrieved_utc": "2026-11-29T12:43:41.011094+00:00"
+      },
+      "numbered_diagram": {
+        "gene": "IGLV1S1",
+        "url": "https://www.imgt.org/3Dstructure-DB/cgi/collier_perles_allele-include.cgi?alleleid=10944;layers=1",
+        "file": "rat-IGLV1S1-numbered.svg",
+        "bytes": 148726,
+        "sha256": "b11067f91f365e8e8009fa43c2fda39da4f2a59cafee99e133b1f4697a6d3034",
+        "retrieved_utc": "2026-11-29T12:44:48.234258+00:00"
+      },
+      "observed_named_positions": [
+        {
+          "position": 1,
+          "residue": "Q"
+        },
+        {
+          "position": 10,
+          "residue": "-"
+        },
+        {
+          "position": 15,
+          "residue": "P"
+        },
+        {
+          "position": 16,
+          "residue": "G"
+        },
+        {
+          "position": 23,
+          "residue": "C"
+        },
+        {
+          "position": 26,
+          "residue": "S"
+        },
+        {
+          "position": 39,
+          "residue": "A"
+        },
+        {
+          "position": 41,
+          "residue": "W"
+        },
+        {
+          "position": 46,
+          "residue": "A"
+        },
+        {
+          "position": 55,
+          "residue": "G"
+        },
+        {
+          "position": 66,
+          "residue": "N"
+        },
+        {
+          "position": 75,
+          "residue": "R"
+        },
+        {
+          "position": 80,
+          "residue": "L"
+        },
+        {
+          "position": 85,
+          "residue": "G"
+        },
+        {
+          "position": 89,
+          "residue": "L"
+        },
+        {
+          "position": 104,
+          "residue": "C"
+        }
+      ],
+      "position1_leader_cleavage_uncertain": true,
+      "raw_fasta_codon_start": null,
+      "raw_fasta_accession_interval": null,
+      "primary_genomic_check": null
+    },
+    {
+      "allele": "IGLV2S1*01",
+      "accession": "AABR03078283",
+      "accession_interval_one_based_inclusive": [
+        65417,
+        65719
+      ],
+      "genetable_url": "https://www.imgt.org/IMGTrepertoire/index.php?group=IGLV&repertoire=genetable&section=LocusGenes&species=Norway_rat",
+      "genetable_sha256": "19254ef6c9f4afb0b12eabadb154589480d84084db712070aceb9579a0363a98",
+      "collier_html": {
+        "gene": "IGLV2S1",
+        "file": "rat-IGLV2S1-collier.html",
+        "url": "https://www.imgt.org/IMGTrepertoire/2D-3Dstruct/Colliers_dyn.php?domain=V-LAMBDA&gene=IGLV2S1&latin=Rattus+norvegicus",
+        "bytes": 9523,
+        "sha256": "14cdcbad38e953f46ccb0e2499e99122f43d48fe39c2d062486b35d9709faf88",
+        "allele_id": "10961",
+        "position1_uncertain": true,
+        "retrieved_utc": "2026-11-29T12:43:40.864793+00:00"
+      },
+      "numbered_diagram": {
+        "gene": "IGLV2S1",
+        "url": "https://www.imgt.org/3Dstructure-DB/cgi/collier_perles_allele-include.cgi?alleleid=10961;layers=1",
+        "file": "rat-IGLV2S1-numbered.svg",
+        "bytes": 149633,
+        "sha256": "0a32fdeb20e3eea14283af54089c726c66cb202d31c5ee179f4954e8eb790f0f",
+        "retrieved_utc": "2026-11-29T12:44:48.717155+00:00"
+      },
+      "observed_named_positions": [
+        {
+          "position": 1,
+          "residue": "Q"
+        },
+        {
+          "position": 10,
+          "residue": "-"
+        },
+        {
+          "position": 15,
+          "residue": "L"
+        },
+        {
+          "position": 16,
+          "residue": "R"
+        },
+        {
+          "position": 23,
+          "residue": "C"
+        },
+        {
+          "position": 26,
+          "residue": "S"
+        },
+        {
+          "position": 39,
+          "residue": "V"
+        },
+        {
+          "position": 41,
+          "residue": "W"
+        },
+        {
+          "position": 46,
+          "residue": "L"
+        },
+        {
+          "position": 55,
+          "residue": "Y"
+        },
+        {
+          "position": 66,
+          "residue": "Q"
+        },
+        {
+          "position": 75,
+          "residue": "R"
+        },
+        {
+          "position": 80,
+          "residue": "I"
+        },
+        {
+          "position": 85,
+          "residue": "N"
+        },
+        {
+          "position": 89,
+          "residue": "L"
+        },
+        {
+          "position": 104,
+          "residue": "C"
+        }
+      ],
+      "position1_leader_cleavage_uncertain": true,
+      "raw_fasta_codon_start": null,
+      "raw_fasta_accession_interval": null,
+      "primary_genomic_check": null
+    },
+    {
+      "allele": "IGLV3S1*01",
+      "accession": "AABR03078283",
+      "accession_interval_one_based_inclusive": [
+        105325,
+        105621
+      ],
+      "genetable_url": "https://www.imgt.org/IMGTrepertoire/index.php?group=IGLV&repertoire=genetable&section=LocusGenes&species=Norway_rat",
+      "genetable_sha256": "19254ef6c9f4afb0b12eabadb154589480d84084db712070aceb9579a0363a98",
+      "collier_html": {
+        "gene": "IGLV3S1",
+        "file": "rat-IGLV3S1-collier.html",
+        "url": "https://www.imgt.org/IMGTrepertoire/2D-3Dstruct/Colliers_dyn.php?domain=V-LAMBDA&gene=IGLV3S1&latin=Rattus+norvegicus",
+        "bytes": 9523,
+        "sha256": "bab205d8f05d6c7b25306d55a3453f4e4db829e559b0f4b7c3edf872574886bf",
+        "allele_id": "10886",
+        "position1_uncertain": true,
+        "retrieved_utc": "2026-11-29T12:43:41.067781+00:00"
+      },
+      "numbered_diagram": {
+        "gene": "IGLV3S1",
+        "url": "https://www.imgt.org/3Dstructure-DB/cgi/collier_perles_allele-include.cgi?alleleid=10886;layers=1",
+        "file": "rat-IGLV3S1-numbered.svg",
+        "bytes": 147360,
+        "sha256": "d51325b2a150aa769e4ca228cf9e416612883bc081d6c5e66b5dae46e376a058",
+        "retrieved_utc": "2026-11-29T12:44:49.139384+00:00"
+      },
+      "observed_named_positions": [
+        {
+          "position": 1,
+          "residue": "Q"
+        },
+        {
+          "position": 10,
+          "residue": "-"
+        },
+        {
+          "position": 15,
+          "residue": "L"
+        },
+        {
+          "position": 16,
+          "residue": "G"
+        },
+        {
+          "position": 23,
+          "residue": "C"
+        },
+        {
+          "position": 26,
+          "residue": "S"
+        },
+        {
+          "position": 39,
+          "residue": "V"
+        },
+        {
+          "position": 41,
+          "residue": "W"
+        },
+        {
+          "position": 46,
+          "residue": "E"
+        },
+        {
+          "position": 55,
+          "residue": "Y"
+        },
+        {
+          "position": 66,
+          "residue": "K"
+        },
+        {
+          "position": 75,
+          "residue": "R"
+        },
+        {
+          "position": 80,
+          "residue": "I"
+        },
+        {
+          "position": 85,
+          "residue": "N"
+        },
+        {
+          "position": 89,
+          "residue": "L"
+        },
+        {
+          "position": 104,
+          "residue": "C"
+        }
+      ],
+      "position1_leader_cleavage_uncertain": true,
+      "raw_fasta_codon_start": null,
+      "raw_fasta_accession_interval": null,
+      "primary_genomic_check": null
+    },
+    {
+      "allele": "IGLV3S2*01",
+      "accession": "AABR03078979",
+      "accession_interval_one_based_inclusive": [
+        23502,
+        23798
+      ],
+      "genetable_url": "https://www.imgt.org/IMGTrepertoire/index.php?group=IGLV&repertoire=genetable&section=LocusGenes&species=Norway_rat",
+      "genetable_sha256": "19254ef6c9f4afb0b12eabadb154589480d84084db712070aceb9579a0363a98",
+      "collier_html": {
+        "gene": "IGLV3S2",
+        "file": "rat-IGLV3S2-collier.html",
+        "url": "https://www.imgt.org/IMGTrepertoire/2D-3Dstruct/Colliers_dyn.php?domain=V-LAMBDA&gene=IGLV3S2&latin=Rattus+norvegicus",
+        "bytes": 9523,
+        "sha256": "bc519c67273a46e94d39b392320eaeb4ba8a0549f38bcf9c6dee4553acaa522d",
+        "allele_id": "10937",
+        "position1_uncertain": true,
+        "retrieved_utc": "2026-11-29T12:43:41.207924+00:00"
+      },
+      "numbered_diagram": {
+        "gene": "IGLV3S2",
+        "url": "https://www.imgt.org/3Dstructure-DB/cgi/collier_perles_allele-include.cgi?alleleid=10937;layers=1",
+        "file": "rat-IGLV3S2-numbered.svg",
+        "bytes": 148551,
+        "sha256": "37b56abefeb5b00cce08b4ac550ee117fd411f00fab2c9e45f56032553d69380",
+        "retrieved_utc": "2026-11-29T12:44:49.621319+00:00"
+      },
+      "observed_named_positions": [
+        {
+          "position": 1,
+          "residue": "Q"
+        },
+        {
+          "position": 10,
+          "residue": "-"
+        },
+        {
+          "position": 15,
+          "residue": "L"
+        },
+        {
+          "position": 16,
+          "residue": "G"
+        },
+        {
+          "position": 23,
+          "residue": "C"
+        },
+        {
+          "position": 26,
+          "residue": "S"
+        },
+        {
+          "position": 39,
+          "residue": "V"
+        },
+        {
+          "position": 41,
+          "residue": "W"
+        },
+        {
+          "position": 46,
+          "residue": "E"
+        },
+        {
+          "position": 55,
+          "residue": "Y"
+        },
+        {
+          "position": 66,
+          "residue": "K"
+        },
+        {
+          "position": 75,
+          "residue": "R"
+        },
+        {
+          "position": 80,
+          "residue": "I"
+        },
+        {
+          "position": 85,
+          "residue": "N"
+        },
+        {
+          "position": 89,
+          "residue": "L"
+        },
+        {
+          "position": 104,
+          "residue": "C"
+        }
+      ],
+      "position1_leader_cleavage_uncertain": true,
+      "raw_fasta_codon_start": null,
+      "raw_fasta_accession_interval": null,
+      "primary_genomic_check": null
+    },
+    {
+      "allele": "IGLV3S3*01",
+      "accession": "AABR03078834",
+      "accession_interval_one_based_inclusive": [
+        21325,
+        21621
+      ],
+      "genetable_url": "https://www.imgt.org/IMGTrepertoire/index.php?group=IGLV&repertoire=genetable&section=LocusGenes&species=Norway_rat",
+      "genetable_sha256": "19254ef6c9f4afb0b12eabadb154589480d84084db712070aceb9579a0363a98",
+      "collier_html": {
+        "gene": "IGLV3S3",
+        "file": "rat-IGLV3S3-collier.html",
+        "url": "https://www.imgt.org/IMGTrepertoire/2D-3Dstruct/Colliers_dyn.php?domain=V-LAMBDA&gene=IGLV3S3&latin=Rattus+norvegicus",
+        "bytes": 9523,
+        "sha256": "b7f5d2488ba2892d2977fd0107cfae86c8c03152ed8a1fce9731c97d143b5c97",
+        "allele_id": "10862",
+        "position1_uncertain": true,
+        "retrieved_utc": "2026-11-29T12:43:41.349322+00:00"
+      },
+      "numbered_diagram": {
+        "gene": "IGLV3S3",
+        "url": "https://www.imgt.org/3Dstructure-DB/cgi/collier_perles_allele-include.cgi?alleleid=10862;layers=1",
+        "file": "rat-IGLV3S3-numbered.svg",
+        "bytes": 147686,
+        "sha256": "7976e19a3643f5f7d29ac2b8cf7f858009df2d6f4c4aae6bf2d799ef1d7ba61f",
+        "retrieved_utc": "2026-11-29T12:44:50.035730+00:00"
+      },
+      "observed_named_positions": [
+        {
+          "position": 1,
+          "residue": "Q"
+        },
+        {
+          "position": 10,
+          "residue": "-"
+        },
+        {
+          "position": 15,
+          "residue": "L"
+        },
+        {
+          "position": 16,
+          "residue": "G"
+        },
+        {
+          "position": 23,
+          "residue": "C"
+        },
+        {
+          "position": 26,
+          "residue": "S"
+        },
+        {
+          "position": 39,
+          "residue": "V"
+        },
+        {
+          "position": 41,
+          "residue": "W"
+        },
+        {
+          "position": 46,
+          "residue": "E"
+        },
+        {
+          "position": 55,
+          "residue": "Y"
+        },
+        {
+          "position": 66,
+          "residue": "K"
+        },
+        {
+          "position": 75,
+          "residue": "R"
+        },
+        {
+          "position": 80,
+          "residue": "I"
+        },
+        {
+          "position": 85,
+          "residue": "N"
+        },
+        {
+          "position": 89,
+          "residue": "L"
+        },
+        {
+          "position": 104,
+          "residue": "C"
+        }
+      ],
+      "position1_leader_cleavage_uncertain": true,
+      "raw_fasta_codon_start": null,
+      "raw_fasta_accession_interval": null,
+      "primary_genomic_check": null
+    },
+    {
+      "allele": "IGLV3S4*01",
+      "accession": "AC109901",
+      "accession_interval_one_based_inclusive": [
+        137299,
+        137595
+      ],
+      "genetable_url": "https://www.imgt.org/IMGTrepertoire/index.php?group=IGLV&repertoire=genetable&section=LocusGenes&species=Norway_rat",
+      "genetable_sha256": "19254ef6c9f4afb0b12eabadb154589480d84084db712070aceb9579a0363a98",
+      "collier_html": {
+        "gene": "IGLV3S4",
+        "file": "rat-IGLV3S4-collier.html",
+        "url": "https://www.imgt.org/IMGTrepertoire/2D-3Dstruct/Colliers_dyn.php?domain=V-LAMBDA&gene=IGLV3S4&latin=Rattus+norvegicus",
+        "bytes": 9519,
+        "sha256": "f70bc38fe3c4c376db79c46cf4005c317af7577606a6bc61b57de54dffe1c574",
+        "allele_id": "10853",
+        "position1_uncertain": true,
+        "retrieved_utc": "2026-11-29T12:43:41.409703+00:00"
+      },
+      "numbered_diagram": {
+        "gene": "IGLV3S4",
+        "url": "https://www.imgt.org/3Dstructure-DB/cgi/collier_perles_allele-include.cgi?alleleid=10853;layers=1",
+        "file": "rat-IGLV3S4-numbered.svg",
+        "bytes": 147751,
+        "sha256": "af6e2e5bfad6c545dac8c57444ae484b131e5f881ef8bf197e8274cb64256871",
+        "retrieved_utc": "2026-11-29T12:44:50.529247+00:00"
+      },
+      "observed_named_positions": [
+        {
+          "position": 1,
+          "residue": "Q"
+        },
+        {
+          "position": 10,
+          "residue": "-"
+        },
+        {
+          "position": 15,
+          "residue": "L"
+        },
+        {
+          "position": 16,
+          "residue": "E"
+        },
+        {
+          "position": 23,
+          "residue": "C"
+        },
+        {
+          "position": 26,
+          "residue": "N"
+        },
+        {
+          "position": 39,
+          "residue": "I"
+        },
+        {
+          "position": 41,
+          "residue": "W"
+        },
+        {
+          "position": 46,
+          "residue": "E"
+        },
+        {
+          "position": 55,
+          "residue": "Y"
+        },
+        {
+          "position": 66,
+          "residue": "K"
+        },
+        {
+          "position": 75,
+          "residue": "R"
+        },
+        {
+          "position": 80,
+          "residue": "I"
+        },
+        {
+          "position": 85,
+          "residue": "N"
+        },
+        {
+          "position": 89,
+          "residue": "L"
+        },
+        {
+          "position": 104,
+          "residue": "C"
+        }
+      ],
+      "position1_leader_cleavage_uncertain": true,
+      "raw_fasta_codon_start": null,
+      "raw_fasta_accession_interval": null,
+      "primary_genomic_check": {
+        "version": "5",
+        "reverse": true
+      }
+    },
+    {
+      "allele": "IGLV3S5*01",
+      "accession": "AC109901",
+      "accession_interval_one_based_inclusive": [
+        122770,
+        123066
+      ],
+      "genetable_url": "https://www.imgt.org/IMGTrepertoire/index.php?group=IGLV&repertoire=genetable&section=LocusGenes&species=Norway_rat",
+      "genetable_sha256": "19254ef6c9f4afb0b12eabadb154589480d84084db712070aceb9579a0363a98",
+      "collier_html": {
+        "gene": "IGLV3S5",
+        "file": "rat-IGLV3S5-collier.html",
+        "url": "https://www.imgt.org/IMGTrepertoire/2D-3Dstruct/Colliers_dyn.php?domain=V-LAMBDA&gene=IGLV3S5&latin=Rattus+norvegicus",
+        "bytes": 9519,
+        "sha256": "7a32f138e69240d7a7c4cc67886d8c06717fd731032defb7418196307dc9db33",
+        "allele_id": "10827",
+        "position1_uncertain": true,
+        "retrieved_utc": "2026-11-29T12:43:41.549652+00:00"
+      },
+      "numbered_diagram": {
+        "gene": "IGLV3S5",
+        "url": "https://www.imgt.org/3Dstructure-DB/cgi/collier_perles_allele-include.cgi?alleleid=10827;layers=1",
+        "file": "rat-IGLV3S5-numbered.svg",
+        "bytes": 147856,
+        "sha256": "601d09d6a5c9da8a0cd4a1f917ad6a685d2fe41881c02c2ffb363c06136c785f",
+        "retrieved_utc": "2026-11-29T12:44:50.944825+00:00"
+      },
+      "observed_named_positions": [
+        {
+          "position": 1,
+          "residue": "Q"
+        },
+        {
+          "position": 10,
+          "residue": "-"
+        },
+        {
+          "position": 15,
+          "residue": "L"
+        },
+        {
+          "position": 16,
+          "residue": "G"
+        },
+        {
+          "position": 23,
+          "residue": "C"
+        },
+        {
+          "position": 26,
+          "residue": "S"
+        },
+        {
+          "position": 39,
+          "residue": "V"
+        },
+        {
+          "position": 41,
+          "residue": "W"
+        },
+        {
+          "position": 46,
+          "residue": "E"
+        },
+        {
+          "position": 55,
+          "residue": "Y"
+        },
+        {
+          "position": 66,
+          "residue": "K"
+        },
+        {
+          "position": 75,
+          "residue": "R"
+        },
+        {
+          "position": 80,
+          "residue": "I"
+        },
+        {
+          "position": 85,
+          "residue": "N"
+        },
+        {
+          "position": 89,
+          "residue": "L"
+        },
+        {
+          "position": 104,
+          "residue": "C"
+        }
+      ],
+      "position1_leader_cleavage_uncertain": true,
+      "raw_fasta_codon_start": null,
+      "raw_fasta_accession_interval": null,
+      "primary_genomic_check": {
+        "version": "5",
+        "reverse": true
+      }
+    },
+    {
+      "allele": "IGLV4S1*01",
+      "accession": "AC133058",
+      "accession_interval_one_based_inclusive": [
+        133011,
+        133299
+      ],
+      "genetable_url": "https://www.imgt.org/IMGTrepertoire/index.php?group=IGLV&repertoire=genetable&section=LocusGenes&species=Norway_rat",
+      "genetable_sha256": "19254ef6c9f4afb0b12eabadb154589480d84084db712070aceb9579a0363a98",
+      "collier_html": {
+        "gene": "IGLV4S1",
+        "file": "rat-IGLV4S1-collier.html",
+        "url": "https://www.imgt.org/IMGTrepertoire/2D-3Dstruct/Colliers_dyn.php?domain=V-LAMBDA&gene=IGLV4S1&latin=Rattus+norvegicus",
+        "bytes": 9519,
+        "sha256": "020f9d892f9bcd9eb8a9377e980cf80386a225096ba4f25dd2d2adb9d6178bc5",
+        "allele_id": "16738",
+        "position1_uncertain": true,
+        "retrieved_utc": "2026-11-29T12:43:41.685122+00:00"
+      },
+      "numbered_diagram": {
+        "gene": "IGLV4S1",
+        "url": "https://www.imgt.org/3Dstructure-DB/cgi/collier_perles_allele-include.cgi?alleleid=16738;layers=1",
+        "file": "rat-IGLV4S1-numbered.svg",
+        "bytes": 153697,
+        "sha256": "a2977e390054ae58786c6efdc79413694e13798751caaf70d33469abce62a223",
+        "retrieved_utc": "2026-11-29T12:44:51.426237+00:00"
+      },
+      "observed_named_positions": [
+        {
+          "position": 1,
+          "residue": "S"
+        },
+        {
+          "position": 10,
+          "residue": "-"
+        },
+        {
+          "position": 15,
+          "residue": "L"
+        },
+        {
+          "position": 16,
+          "residue": "G"
+        },
+        {
+          "position": 23,
+          "residue": "C"
+        },
+        {
+          "position": 26,
+          "residue": "D"
+        },
+        {
+          "position": 39,
+          "residue": "A"
+        },
+        {
+          "position": 41,
+          "residue": "W"
+        },
+        {
+          "position": 46,
+          "residue": "P"
+        },
+        {
+          "position": 55,
+          "residue": "Y"
+        },
+        {
+          "position": 66,
+          "residue": "E"
+        },
+        {
+          "position": 75,
+          "residue": "R"
+        },
+        {
+          "position": 80,
+          "residue": "-"
+        },
+        {
+          "position": 85,
+          "residue": "T"
+        },
+        {
+          "position": 89,
+          "residue": "L"
+        },
+        {
+          "position": 104,
+          "residue": "C"
+        }
+      ],
+      "position1_leader_cleavage_uncertain": true,
+      "raw_fasta_codon_start": null,
+      "raw_fasta_accession_interval": null,
+      "primary_genomic_check": {
+        "version": "3",
+        "reverse": false
+      }
+    }
+  ]
+}

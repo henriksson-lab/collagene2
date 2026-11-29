@@ -39,3 +39,8 @@ mod prime_editing_tools;
 
 #[path = "crispr_arrays/mod.rs"]
 mod crispr_array_tools;
+
+#[path = "linked_translation/mod.rs"]
+mod linked_translation_tools;
+#[path = "protein_design/mod.rs"]
+mod protein_design_tools;

@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "id": "igem-rfc1000-level0-documented-body-2026",
-  "revision": "igem-live-2026-11-28-factual-curation-1-catalog-2026-11-29.2-schema2",
+  "revision": "igem-live-2026-11-28-factual-curation-1-catalog-2026-11-29.3-schema2",
   "name": "iGEM RFC1000 Level-0 documented bodies and declared fusion sites",
   "scope": "Documented Level-0 part bodies only, with separately declared four-role fusion-site facts. Grammar accepts nonempty contiguous subpaths of the four roles; not full transcription-unit, vector or registry compliance.",
   "limitations": [
@@ -14,7 +14,7 @@
     "The rules are factual curation of the official live page reviewed 2026-11-28; no immutable upstream document version or raw-byte snapshot hash is asserted."
   ],
   "curation_license": "MIT (independently authored factual curation; upstream prose/assets are not redistributed)",
-  "expected_catalog_edition": "2026-11-29.2",
+  "expected_catalog_edition": "2026-11-29.3",
   "sources": [
     {
       "id": "igem-type-iis-2026-11-28",

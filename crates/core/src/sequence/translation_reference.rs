@@ -5,6 +5,8 @@ use collagene_model::{Alphabet, Error, Feature, Location, Molecule, Sequence, To
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+pub mod linked;
+
 pub const ENGINE_VERSION: &str = "translation-reference-1";
 const MAX_BASES: usize = collagene_model::MAX_SEQUENCE_LEN;
 macro_rules! dto { ($($item:tt)*) => {

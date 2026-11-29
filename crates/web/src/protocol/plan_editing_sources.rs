@@ -171,6 +171,39 @@ pub fn resolve_target<'a>(
     }
     Ok(molecule)
 }
+/// Bind an admitted current plan to its exact retained external events. An
+/// equal-content event cannot stand in for the saved event named by an origin.
+/// Returns only the ordered small binding roster; models remain borrowed.
+pub fn bind_plan_inputs(
+    docs: &[DocumentHistory],
+    target_binding: &EventBinding,
+    bindings: &BTreeMap<String, EventBinding>,
+    plan: &collagene_core::planning::plan::DesignPlan,
+) -> Result<Vec<collagene_core::material::lineage::InputEventBinding>, String> {
+    use collagene_core::material::{capsule, lineage::InputEventBinding};
+    // Native resource admission precedes allocation/copy of the binding roster.
+    capsule::plan_resource_preflight(plan).map_err(|error| error.to_string())?;
+    resolve_target(docs, target_binding, &plan.target_revision)?;
+    let mut ordered = Vec::with_capacity(plan.inputs.len());
+    for input in &plan.inputs {
+        let binding = bindings
+            .get(&input.id)
+            .ok_or_else(|| format!("Bind the exact source event for input {} first", input.id))?;
+        if binding == target_binding {
+            return Err("Choose source events separately from the independent target".into());
+        }
+        let actual = resolve(docs, binding)?;
+        if input.revision != binding.revision || &input.molecule != actual {
+            return Err("A plan input differs from its exact retained source event".into());
+        }
+        ordered.push(InputEventBinding {
+            input_id: input.id.clone(),
+            event: binding.clone(),
+        });
+    }
+    capsule::validate_input_origins(plan, &ordered).map_err(|error| error.to_string())?;
+    Ok(ordered)
+}
 /// Admit a live reaction against explicit retained input and target events before
 /// the host copies target DNA into a worker request.
 pub fn bind_live_reaction<'a>(
@@ -179,35 +212,12 @@ pub fn bind_live_reaction<'a>(
     bindings: &BTreeMap<String, EventBinding>,
     request: &collagene_core::cloning::golden_gate::plan_reaction::Request,
 ) -> Result<&'a Molecule, String> {
-    use collagene_core::material::{capsule, lineage::InputEventBinding};
     let target = resolve_target(docs, target_binding, &request.plan.target_revision)?;
-    // Bound the complete borrowed model before allocating the ordered event list.
+    // Preserve reaction-specific admission before copying any binding/model.
     request
         .revision(target)
         .map_err(|error| error.to_string())?;
-    let mut ordered = Vec::with_capacity(request.plan.inputs.len());
-    for input in &request.plan.inputs {
-        let binding = bindings.get(&input.id).ok_or_else(|| {
-            format!(
-                "Bind the exact source event for input {} before inspecting a live reaction",
-                input.id
-            )
-        })?;
-        if binding == target_binding {
-            return Err("Choose source events separately from the independent target".into());
-        }
-        let actual = resolve(docs, binding)?;
-        if input.revision != binding.revision || &input.molecule != actual {
-            return Err(
-                "A live reaction input differs from its exact retained source event".into(),
-            );
-        }
-        ordered.push(InputEventBinding {
-            input_id: input.id.clone(),
-            event: binding.clone(),
-        });
-    }
-    capsule::validate_input_origins(&request.plan, &ordered).map_err(|error| error.to_string())?;
+    bind_plan_inputs(docs, target_binding, bindings, &request.plan)?;
     Ok(target)
 }
 /// Resolve the same exact event from a native immutable archive before recording outputs.
@@ -331,6 +341,124 @@ mod tests {
         changed = request;
         changed.plan.target_revision = source_binding.revision.clone();
         assert!(bind_live_reaction(&docs, &source_binding, &bindings, &changed).is_err());
+    }
+    #[test]
+    fn plan_input_origin_requires_its_actual_saved_event_not_an_equal_content_alias() {
+        use collagene_core::{
+            chemistry::Strand,
+            documents::workspace::Workspace,
+            material::{capsule, lineage, run},
+            planning::plan::{DesignPlan, Operation, PlanInput, Source},
+            sequence::analysis::Primer,
+        };
+        let source = molecule("ACGACCCCGGGGTAAC");
+        let target = Molecule::dna(
+            "Independent PCR target",
+            "ACGACCCCGGGGTAAC",
+            Topology::Linear,
+        )
+        .unwrap();
+        let workspace = Workspace::from_documents(
+            "Source-bound run fixture",
+            vec![source.clone(), target.clone()],
+            1,
+        )
+        .unwrap();
+        let initial = DocumentHistory::restore_all(&workspace).unwrap();
+        let source_event = binding(&initial[0]);
+        let target_event = binding(&initial[1]);
+        let original = DesignPlan {
+            name: "Recorded actual PCR".into(),
+            standard: None,
+            target_revision: target.revision(),
+            inputs: vec![PlanInput {
+                id: "template".into(),
+                revision: source.revision(),
+                molecule: source,
+            }],
+            steps: vec![Operation::Pcr {
+                template: Source::Input("template".into()),
+                forward: Primer::new("Forward", "ACGACCCC", "").unwrap(),
+                reverse: Primer::new("Reverse", "GTTACCCC", "").unwrap(),
+                template_strand: Strand::Top,
+                parental_template_treatment: None,
+            }],
+        };
+        let committed = lineage::record_run(
+            &workspace,
+            &original,
+            target_event.clone(),
+            vec![lineage::InputEventBinding {
+                input_id: "template".into(),
+                event: source_event,
+            }],
+            true,
+        )
+        .unwrap();
+        let product = &committed.receipt.products[0];
+        let selected = EventBinding {
+            document_id: product.document_id.clone(),
+            event_id: product.event_id.clone(),
+            revision: product.revision.clone(),
+        };
+        let origin = capsule::capsule(
+            &committed.workspace,
+            &run::Selection {
+                run_id: committed.receipt.run_id.clone(),
+                step_index: 0,
+                event: selected.clone(),
+            },
+        )
+        .unwrap();
+        let mut docs = DocumentHistory::restore_all(&committed.workspace).unwrap();
+        let saved = resolve(&docs, &selected).unwrap().clone();
+        let unrelated =
+            DocumentHistory::new("same-content-unrelated-event", saved.clone()).unwrap();
+        let alias = binding(&unrelated);
+        assert_eq!(selected.revision, alias.revision);
+        assert_ne!(selected, alias);
+        docs.push(unrelated);
+        let plan = DesignPlan {
+            name: "Continue exact recorded source".into(),
+            standard: None,
+            target_revision: target_event.revision.clone(),
+            inputs: vec![PlanInput {
+                id: "saved".into(),
+                revision: saved.revision(),
+                molecule: saved,
+            }],
+            steps: vec![Operation::ReconstructRunProduct {
+                template: Source::Input("saved".into()),
+                origin,
+            }],
+        };
+        let mut bound = BTreeMap::from([("saved".into(), selected.clone())]);
+        let ordered = bind_plan_inputs(&docs, &target_event, &bound, &plan).unwrap();
+        assert_eq!(
+            ordered,
+            vec![lineage::InputEventBinding {
+                input_id: "saved".into(),
+                event: selected
+            }]
+        );
+        bound.insert("saved".into(), alias);
+        assert!(
+            bind_plan_inputs(&docs, &target_event, &bound, &plan)
+                .unwrap_err()
+                .contains("saved material source event differs")
+        );
+        // The alias is a valid explicit reference event. It is only the saved
+        // origin association that it cannot satisfy; no sequence comparison
+        // or blanket refusal of equal-content document choices supplies proof.
+        let mut reference_only = plan;
+        reference_only.steps.clear();
+        bind_plan_inputs(&docs, &target_event, &bound, &reference_only).unwrap();
+        bound.insert("saved".into(), target_event.clone());
+        assert!(
+            bind_plan_inputs(&docs, &target_event, &bound, &reference_only)
+                .unwrap_err()
+                .contains("separately from the independent target")
+        );
     }
     #[test]
     fn current_a_and_retained_b_with_same_dna_remain_two_explicit_event_choices() {

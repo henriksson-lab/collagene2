@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "id": "ytk-2015-sources-right-connectors",
-  "revision": "Lee2015-contexts-2026-11-29.2",
+  "revision": "Lee2015-contexts-2026-11-29.3",
   "name": "YTK 2015 sources-right-connectors",
   "scope": "Contextual part, receiver, cassette and supplied-connector multigene structure, with native prerequisite declarations.",
   "limitations": [
@@ -17,7 +17,7 @@
     "Resource admission is independent of structural completeness: repeated nested replay can exhaust the shared descriptor/work/byte ledger and must remain explicitly unavailable."
   ],
   "curation_license": "MIT (independent factual encoding; source assets retain their own rights)",
-  "expected_catalog_edition": "2026-11-29.2",
+  "expected_catalog_edition": "2026-11-29.3",
   "sources": [
     {
       "id": "lee2015-si",

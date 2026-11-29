@@ -16,3 +16,6 @@ mod selective_junction_tools;
 mod library_primer_tools;
 
 mod hierarchical_fusion_tools;
+
+#[path = "controls/mod.rs"]
+mod control_construct_tools;

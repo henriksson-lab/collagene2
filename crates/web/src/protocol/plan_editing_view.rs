@@ -56,7 +56,7 @@ fn source_key(source: &Source) -> String {
         Source::Step(i) => format!("step:{i}"),
     }
 }
-fn parse_source(key: &str) -> Result<Source, String> {
+pub(super) fn parse_source(key: &str) -> Result<Source, String> {
     if let Some(id) = key.strip_prefix("input:") {
         if !id.is_empty() {
             return Ok(Source::Input(id.into()));
@@ -262,6 +262,7 @@ pub fn PlanEditingView(
     input_sources: Memo<Vec<SourceInfo>>,
     capture_input: Callback<(String, EventBinding), Result<PlanInput, String>>,
     on_apply: Callback<DesignPlan, Result<(), String>>,
+    capture_controls: Callback<DesignPlan, Result<(Candidate, collagene_model::Molecule), String>>,
     bind_reaction_target: Callback<
         collagene_core::cloning::golden_gate::plan_reaction::Request,
         Result<
@@ -286,7 +287,7 @@ pub fn PlanEditingView(
         >,
     >,
     source_generation: RwSignal<u64>,
-    validate_joint_scope: Callback<(), Result<(), String>>,
+    validate_source_scope: Callback<(), Result<(), String>>,
     on_close: Callback<()>,
     #[prop(optional)] bound_input_ids: Vec<String>,
 ) -> impl IntoView {
@@ -400,8 +401,39 @@ pub fn PlanEditingView(
             .with_untracked(|inputs| inputs.iter().map(|input| input.as_ref().clone()).collect());
         Ok(plan)
     });
+    let control_choices = Memo::new(move |_| {
+        let mut choices = input_labels.get();
+        choices.extend(steps.with(|steps| {
+            steps
+                .iter()
+                .enumerate()
+                .map(|(index, step)| {
+                    (
+                        source_key(&Source::Step(index)),
+                        format!("Step {} · {}", index + 1, title(step)),
+                    )
+                })
+                .collect::<Vec<_>>()
+        }));
+        choices
+    });
+    let control_pcr_steps = Memo::new(move |_| {
+        steps.with(|steps| {
+            steps
+                .iter()
+                .enumerate()
+                .filter(|(_, step)| {
+                    matches!(
+                        step,
+                        Operation::Pcr { .. } | Operation::PcrWithMismatches { .. }
+                    )
+                })
+                .map(|(index, step)| (index, format!("Step {} · {}", index + 1, title(step))))
+                .collect::<Vec<_>>()
+        })
+    });
     let stage_joint = Callback::new(move |mut plan: DesignPlan| -> Result<(), String> {
-        validate_joint_scope.run(())?;
+        validate_source_scope.run(())?;
         if stale.get_untracked() || frame.with_untracked(Option::is_some) {
             return Err("The current plan editor changed. Reopen junction review.".into());
         }
@@ -644,6 +676,10 @@ pub fn PlanEditingView(
         </Show>
         <Show when=move||stale.get()><p role="alert">"The workspace changed. Close and reopen this editor before applying changes."</p></Show>
         <fieldset disabled=move||stale.get()>
+        <crate::protocol::control_proposals::view::ControlProposals
+            current_plan capture=capture_controls choices=control_choices pcr_steps=control_pcr_steps
+            epoch invalidation source_generation stale
+            editing=Memo::new(move |_|frame.with(Option::is_some)) validate_scope=validate_source_scope/>
         <label>"Plan name"<input aria-label="Edited plan name" maxlength="1024" prop:value=move||name.get() on:input=move|e|name.set(event_target_value(&e))/></label>
         <details><summary>"Pinned input versions"</summary>
             <For each=move||inputs.with(|rows|rows.iter().skip(input_page.get()*10).take(10).map(|row|row.id.clone()).collect::<Vec<_>>()) key=|id|id.clone() children=move|id|{
@@ -667,7 +703,7 @@ pub fn PlanEditingView(
         </details>
         <Show when=move || joint_open.get()>
             <crate::protocol::hierarchical_fusion_edit::JointFusionEditor current_plan bind=bind_joint stage=stage_joint
-                epoch invalidation source_generation stale validate_scope=validate_joint_scope
+                epoch invalidation source_generation stale validate_scope=validate_source_scope
                 on_close=Callback::new(move |()| joint_open.set(false))/>
         </Show>
         <details open><summary>"Assembly stages"</summary>

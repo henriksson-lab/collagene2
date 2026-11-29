@@ -97,7 +97,7 @@ pub(super) fn ReferenceControls(
                 })}
             </p>
             <p class="helper">
-                "TCR and nonhuman corpora use admitted IMGT rules only. Complete codons, source omissions and unresolved positions remain explicit. Changing a corpus does not convert numbering or region choices."
+                "Available rules depend on the exact corpus and locus. Mouse IG also admits finite Kabat/Chothia correspondence and North regions; TCR and other nonhuman corpora remain IMGT-only. Complete codons, source omissions and unresolved positions remain explicit. Changing a corpus does not convert numbering or region choices."
             </p>
         </details>
         <p class="helper" role="alert">

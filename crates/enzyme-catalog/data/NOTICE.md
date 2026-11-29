@@ -65,3 +65,14 @@ threshold, heat-based reaction success, actual modification occupancy or physica
 stock authority follows from these facts. Upstream snapshot fields remain null;
 assertion hashes seal our selected facts, not publisher content. The NEB Terms of
 Use notice above remains applicable; no broader redistribution license is claimed.
+
+
+The 2026-11-29.3 data-only curation independently adds 18 exact product facts from
+primary NEB product pages, with each source URL and retrieval date retained. It
+covers the remaining 18 identity records without copying upstream prose, figures,
+HTML, table layouts, software or bulk databases. All previous 43 sources, 29
+formulations, 41 geometry/requirement records and eight hosts remain value-identical.
+The same NEB source-material rights limits apply; MIT covers our independently
+authored encoding/code and does not relicense supplier assets or trademarks.
+Documentary heat/star/multi-site caveats are not an implemented physical or
+kinetic model. Relative activity is assay-specific, not digestion success.

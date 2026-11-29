@@ -6,7 +6,7 @@ use leptos::prelude::*;
 #[component]
 pub fn TranslationSourceLink(
     molecule: Memo<Molecule>,
-    on_open: Callback<EventBinding, Result<(), String>>,
+    on_open: Callback<(EventBinding, Option<Vec<(usize, usize)>>), Result<(), String>>,
 ) -> impl IntoView {
     let status = RwSignal::new(String::new());
     let source = Memo::new(move |_| {
@@ -57,7 +57,7 @@ pub fn TranslationSourceLink(
                 <p class="helper">"Open the exact retained nucleotide source version. This origin link does not verify later protein edits or establish expression."</p>
                 <button class="button secondary full" on:click=move|_|{
                     if let Some(source)=source.get_untracked(){
-                        status.set(match on_open.run(source){Ok(())=>String::new(),Err(error)=>error});
+                        status.set(match on_open.run((source, None)){Ok(())=>String::new(),Err(error)=>error});
                     }
                 }>"View original translation source"</button>
                 <p class="helper" role="status">{move||status.get()}</p>

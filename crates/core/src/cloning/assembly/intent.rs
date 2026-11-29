@@ -19,26 +19,120 @@ pub const MATERIAL_METADATA: &str = "assembly_material_sources:v1";
 const MATERIAL_ENGINE: &str = "actual-strand-intent-1";
 pub(crate) const MAX_BASES: usize = 8 << 20;
 const MAX_ROWS: usize = 32;
-macro_rules! dto{($($t:tt)*)=>{#[derive(Clone,Debug,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
-dto! {#[derive(PartialEq,Eq)]pub enum Selector{
- ReferenceRange{start:usize,end:usize,reverse:bool},
- MaterialStrandRange{strand:Strand,start:usize,end:usize,expected_state_revision:String},
-}}
-dto! {#[derive(PartialEq,Eq)]pub struct Contribution{pub role:String,pub input_id:String,pub selector:Selector}}
-dto! {pub struct MaterialBinding{pub input_id:String,pub event:EventBinding,pub origin:MaterialOrigin}}
-dto! {pub struct Request{pub name:String,pub fragments:Vec<Contribution>,pub circular:bool,pub material_bindings:Vec<MaterialBinding>}}
-dto! {#[derive(PartialEq,Eq)]pub struct StrandDomain{pub strand:Strand,pub start:i64,pub end:i64,pub length:usize,pub topology:Topology}}
-dto! {#[derive(PartialEq,Eq)]pub enum ContributionPosition{Reference{position:usize,reverse:bool},Material{strand:Strand,offset:usize}}}
-dto! {pub struct PlacedFragment{
- pub role:String,pub input_id:String,pub input_revision:String,pub selector:Selector,pub source_length:usize,
- pub source_event:Option<EventBinding>,pub source_state_revision:Option<String>,pub source_domain:Option<StrandDomain>,pub incomplete:bool,
- /// Full original oriented contribution, BEFORE trims, substitutions and indels.
- pub original_sequence:Sequence,pub retained_start:usize,pub retained_end:usize,
- /// Original source top→original contribution LOCAL coordinates, not edited target coordinates.
- pub top_mappings:Vec<MappingSegment>,pub output_start:usize,pub output_end:usize,
-}}
-dto! {pub struct Report{pub context_revision:String,pub request:Request,pub target:Molecule,pub fragments:Vec<PlacedFragment>,pub warnings:Vec<String>}}
-dto! {pub struct MaterialDescriptor{pub input_id:String,pub event:EventBinding,pub selection:run_material::MaterialSelection,pub origin_revision:String,pub state_revision:String,pub top_length:usize,pub bottom_start:i64,pub bottom_length:usize,pub topology:Topology,pub incomplete:bool}}
+macro_rules! dto {
+    ($($t:tt)*) => {
+        #[derive(Clone, Debug, Serialize, Deserialize)]
+        #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+        #[serde(deny_unknown_fields)]
+        $($t)*
+    };
+}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub enum Selector {
+        ReferenceRange {
+            start: usize,
+            end: usize,
+            reverse: bool,
+        },
+        MaterialStrandRange {
+            strand: Strand,
+            start: usize,
+            end: usize,
+            expected_state_revision: String,
+        },
+    }
+}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub struct Contribution {
+        pub role: String,
+        pub input_id: String,
+        pub selector: Selector,
+    }
+}
+dto! {
+    pub struct MaterialBinding {
+        pub input_id: String,
+        pub event: EventBinding,
+        pub origin: MaterialOrigin,
+    }
+}
+dto! {
+    pub struct Request {
+        pub name: String,
+        pub fragments: Vec<Contribution>,
+        pub circular: bool,
+        pub material_bindings: Vec<MaterialBinding>,
+    }
+}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub struct StrandDomain {
+        pub strand: Strand,
+        pub start: i64,
+        pub end: i64,
+        pub length: usize,
+        pub topology: Topology,
+    }
+}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub enum ContributionPosition {
+        Reference {
+            position: usize,
+            reverse: bool,
+        },
+        Material {
+            strand: Strand,
+            offset: usize,
+        },
+    }
+}
+dto! {
+    pub struct PlacedFragment {
+        pub role: String,
+        pub input_id: String,
+        pub input_revision: String,
+        pub selector: Selector,
+        pub source_length: usize,
+        pub source_event: Option<EventBinding>,
+        pub source_state_revision: Option<String>,
+        pub source_domain: Option<StrandDomain>,
+        pub incomplete: bool,
+        /// Full original oriented contribution, BEFORE trims, substitutions and indels.
+        pub original_sequence: Sequence,
+        pub retained_start: usize,
+        pub retained_end: usize,
+        /// Original source top→original contribution LOCAL coordinates, not edited target coordinates.
+        pub top_mappings: Vec<MappingSegment>,
+        pub output_start: usize,
+        pub output_end: usize,
+    }
+}
+dto! {
+    pub struct Report {
+        pub context_revision: String,
+        pub request: Request,
+        pub target: Molecule,
+        pub fragments: Vec<PlacedFragment>,
+        pub warnings: Vec<String>,
+    }
+}
+dto! {
+    pub struct MaterialDescriptor {
+        pub input_id: String,
+        pub event: EventBinding,
+        pub selection: run_material::MaterialSelection,
+        pub origin_revision: String,
+        pub state_revision: String,
+        pub top_length: usize,
+        pub bottom_start: i64,
+        pub bottom_length: usize,
+        pub topology: Topology,
+        pub incomplete: bool,
+    }
+}
 fn bad(s: &str) -> Error {
     Error::Unsupported(format!("assembly intent: {s}"))
 }
@@ -1161,10 +1255,26 @@ pub(crate) fn validate_reference_rows(
     Ok(())
 }
 dto! {
-/// Documentary source shape from an actual native inspection. This DTO is not
-/// a duplex, has no nucleotide calls, and cannot restore physical material.
-#[derive(PartialEq,Eq)]pub struct MaterialDomain{pub top_length:usize,pub bottom_start:i64,pub bottom_length:usize,pub topology:Topology,pub state_revision:String}}
-dto! {#[derive(PartialEq,Eq)]pub struct DigestGeometry{pub top_start:usize,pub top_length:usize,pub bottom_start:i64,pub bottom_length:usize}}
+    /// Documentary source shape from an actual native inspection. This DTO is not
+    /// a duplex, has no nucleotide calls, and cannot restore physical material.
+    #[derive(PartialEq, Eq)]
+    pub struct MaterialDomain {
+        pub top_length: usize,
+        pub bottom_start: i64,
+        pub bottom_length: usize,
+        pub topology: Topology,
+        pub state_revision: String,
+    }
+}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub struct DigestGeometry {
+        pub top_start: usize,
+        pub top_length: usize,
+        pub bottom_start: i64,
+        pub bottom_length: usize,
+    }
+}
 pub fn digest_material_selector(
     source: &MaterialDomain,
     fragment: &DigestGeometry,

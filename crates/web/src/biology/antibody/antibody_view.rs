@@ -29,14 +29,14 @@ pub fn AntibodyPanel(
     epoch: RwSignal<u64>,
     workspace_busy: RwSignal<bool>,
     prepare: Callback<EventBinding, Result<Molecule, String>>,
+    get_workspace: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
     on_select: Callback<(Capture, usize, usize), Result<(), String>>,
+    on_linked_source: Callback<(EventBinding, Option<Vec<(usize, usize)>>), Result<(), String>>,
     on_overlay: Callback<Option<Arc<Overlay>>, Result<(), String>>,
 ) -> impl IntoView {
     let references = RwSignal::new(
         collagene_core::antibody_numbering::v_mapping::ReferenceSelection::human_all(),
     );
-    let imgt_only =
-        Memo::new(move |_| references.with(|r| !antibody_model::alternate_rules_available(r)));
     let scheme = RwSignal::new(n::NumberingScheme::Imgt);
     let definition = RwSignal::new(n::RegionDefinition::Imgt);
     let choice = Memo::new(move |_| n::Selection {
@@ -96,6 +96,33 @@ pub fn AntibodyPanel(
                 request,
             )
             .map_err(|error| error.to_string())
+        })
+    });
+    let prepare_linked = Callback::new(move |(candidate, scope)| {
+        if workspace_busy.get_untracked() {
+            return Err("Wait for the workspace operation to finish.".into());
+        }
+        report.with_untracked(|value| {
+            let (capture, report) = value.as_ref().ok_or("Analyze the source first.")?;
+            let (options, limits) = settings.get_untracked()?;
+            capture.guard(
+                epoch.get_untracked(),
+                &source.get_untracked().binding,
+                &options,
+                &limits,
+                &choice.get_untracked(),
+            )?;
+            let molecule = prepare.run(capture.source.clone())?;
+            let request = collagene_core::protein::antibody_export::linked_request(
+                &molecule,
+                &capture.source,
+                report,
+                candidate,
+                scope,
+                collagene_core::sequence::translation_reference::linked::Limits::default(),
+            )
+            .map_err(|error| error.to_string())?;
+            Ok((get_workspace.run(())?, request))
         })
     });
     let candidate = RwSignal::new(0usize);
@@ -282,14 +309,57 @@ pub fn AntibodyPanel(
                                 <option value="Imgt">
                                     "IMGT"
                                 </option>
-                                <option value="Kabat1991" disabled=move || imgt_only.get()>
+                                <option
+                                    value="Kabat1991"
+                                    disabled=move || {
+                                        references.with(|scope| {
+                                            !antibody_model::numbering_available(
+                                                scope,
+                                                n::NumberingScheme::Kabat1991,
+                                            )
+                                        })
+                                    }
+                                >
                                     "Kabat (1991 profiles)"
                                 </option>
-                                <option value="Chothia1997" disabled=move || imgt_only.get()>
+                                <option
+                                    value="Chothia1997"
+                                    disabled=move || {
+                                        references.with(|scope| {
+                                            !antibody_model::numbering_available(
+                                                scope,
+                                                n::NumberingScheme::Chothia1997,
+                                            )
+                                        })
+                                    }
+                                >
                                     "Chothia (1997 profiles)"
                                 </option>
-                                <option value="Martin2008" disabled=move || imgt_only.get()>
+                                <option
+                                    value="Martin2008"
+                                    disabled=move || {
+                                        references.with(|scope| {
+                                            !antibody_model::numbering_available(
+                                                scope,
+                                                n::NumberingScheme::Martin2008,
+                                            )
+                                        })
+                                    }
+                                >
                                     "Martin (2008 profiles)"
+                                </option>
+                                <option
+                                    value="AHo2001"
+                                    disabled=move || {
+                                        references.with(|scope| {
+                                            !antibody_model::numbering_available(
+                                                scope,
+                                                n::NumberingScheme::AHo2001,
+                                            )
+                                        })
+                                    }
+                                >
+                                    "AHo (primary anchor profiles)"
                                 </option>
                             </select>
                         </label>
@@ -304,16 +374,56 @@ pub fn AntibodyPanel(
                                 <option value="Imgt">
                                     "IMGT"
                                 </option>
-                                <option value="Kabat1991" disabled=move || imgt_only.get()>
+                                <option
+                                    value="Kabat1991"
+                                    disabled=move || {
+                                        references.with(|scope| {
+                                            !antibody_model::regions_available(
+                                                scope,
+                                                n::RegionDefinition::Kabat1991,
+                                            )
+                                        })
+                                    }
+                                >
                                     "Kabat (1991)"
                                 </option>
-                                <option value="ChothiaCanonical" disabled=move || imgt_only.get()>
+                                <option
+                                    value="ChothiaCanonical"
+                                    disabled=move || {
+                                        references.with(|scope| {
+                                            !antibody_model::regions_available(
+                                                scope,
+                                                n::RegionDefinition::ChothiaCanonical,
+                                            )
+                                        })
+                                    }
+                                >
                                     "Chothia (canonical charts)"
                                 </option>
-                                <option value="North2011" disabled=move || imgt_only.get()>
+                                <option
+                                    value="North2011"
+                                    disabled=move || {
+                                        references.with(|scope| {
+                                            !antibody_model::regions_available(
+                                                scope,
+                                                n::RegionDefinition::North2011,
+                                            )
+                                        })
+                                    }
+                                >
                                     "North (2011)"
                                 </option>
-                                <option value="AbM" disabled=move || imgt_only.get()>
+                                <option
+                                    value="AbM"
+                                    disabled=move || {
+                                        references.with(|scope| {
+                                            !antibody_model::regions_available(
+                                                scope,
+                                                n::RegionDefinition::AbM,
+                                            )
+                                        })
+                                    }
+                                >
                                     "AbM"
                                 </option>
                             </select>
@@ -496,7 +606,7 @@ pub fn AntibodyPanel(
                                                 <td>
                                                     {row.residue.to_string()}
                                                 </td>
-                                                <td title=assignment.map(|a|origin(&a.evidence)).unwrap_or("No supported assignment")>
+                                                <td title=assignment.map(|a|origin(&a.evidence)).unwrap_or_else(|| "No supported assignment".into())>
                                                     {
                                                         assignment.map(|a|a.position.to_string()).unwrap_or_else(|| "—"
                                                         .into())
@@ -528,7 +638,7 @@ pub fn AntibodyPanel(
                         </details>
                                             <super::track_exports::TrackExports
                             candidate status disabled=Signal::derive(move ||workspace_busy.get()||busy.get())
-                            prepare=prepare_export
+                            prepare=prepare_export linked=prepare_linked epoch=epoch on_linked_source=on_linked_source
                         />
                         <button
                             class="button secondary full"

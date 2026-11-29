@@ -1,0 +1,258 @@
+[
+  {
+    "file": "raw/Rattus_norvegicus-IGHV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Rattus_norvegicus/IG/IGHV.fasta",
+    "bytes": 106699,
+    "sha256": "7adbd32a935b924972539fa682b36cf0ae9665f10176c10b518ec8ac655f0d99",
+    "retrieved_utc": "2026-11-29T13:38:19.627693+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:29:03 GMT"
+  },
+  {
+    "file": "raw/Rattus_norvegicus-IGHJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Rattus_norvegicus/IG/IGHJ.fasta",
+    "bytes": 711,
+    "sha256": "71c9a290d69f7fbf20f50e380f1d4fbf2f4e652b4a8172d5502654e108c8d76f",
+    "retrieved_utc": "2026-11-29T13:38:19.460897+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:29:03 GMT"
+  },
+  {
+    "file": "raw/Rattus_norvegicus-IGKV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Rattus_norvegicus/IG/IGKV.fasta",
+    "bytes": 73743,
+    "sha256": "0a6f0506fcdfb8b04c541ff1baeb889081fcc1a32598ecbc67117ce014b74bc0",
+    "retrieved_utc": "2026-11-29T13:38:19.567744+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:29:03 GMT"
+  },
+  {
+    "file": "raw/Rattus_norvegicus-IGKJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Rattus_norvegicus/IG/IGKJ.fasta",
+    "bytes": 936,
+    "sha256": "0edab676c73974096cf51e7c45b77da5760fa0df2493da40294f08d438a162ef",
+    "retrieved_utc": "2026-11-29T13:38:19.463996+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:29:03 GMT"
+  },
+  {
+    "file": "raw/Rattus_norvegicus-IGLV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Rattus_norvegicus/IG/IGLV.fasta",
+    "bytes": 3334,
+    "sha256": "7f77ff12590434645c6f221da9f20fda89c319a60b75d740f943994397a87ed7",
+    "retrieved_utc": "2026-11-29T13:38:19.640506+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:29:03 GMT"
+  },
+  {
+    "file": "raw/Rattus_norvegicus-IGLJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Rattus_norvegicus/IG/IGLJ.fasta",
+    "bytes": 580,
+    "sha256": "4c8664189c9a991ba74c3a4d6871860508d3ba7bd4edb62882e4fcbf3fba1a39",
+    "retrieved_utc": "2026-11-29T13:38:19.649009+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:29:03 GMT"
+  },
+  {
+    "file": "raw/Oryctolagus_cuniculus-IGHV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Oryctolagus_cuniculus/IG/IGHV.fasta",
+    "bytes": 20750,
+    "sha256": "d5a4a43d67520699671dc0a5dffa0c49830fa2a772ddbbd40eac04b75666ac1c",
+    "retrieved_utc": "2026-11-29T13:38:19.802369+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:29:06 GMT"
+  },
+  {
+    "file": "raw/Oryctolagus_cuniculus-IGHJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Oryctolagus_cuniculus/IG/IGHJ.fasta",
+    "bytes": 1582,
+    "sha256": "70a629ce846c095ae05376cc16538dbdf711b0f53fa276aaa4f9018afa0df28c",
+    "retrieved_utc": "2026-11-29T13:38:19.807229+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:29:06 GMT"
+  },
+  {
+    "file": "raw/Oryctolagus_cuniculus-IGKV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Oryctolagus_cuniculus/IG/IGKV.fasta",
+    "bytes": 30955,
+    "sha256": "3b8a7525e7bdafe9e9693f4874cf94e687aca5f553e83de051795bab33466a52",
+    "retrieved_utc": "2026-11-29T13:38:19.871993+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:29:06 GMT"
+  },
+  {
+    "file": "raw/Oryctolagus_cuniculus-IGKJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Oryctolagus_cuniculus/IG/IGKJ.fasta",
+    "bytes": 2499,
+    "sha256": "6e754119a10109c55d928733ab896989d63fabe1402a01fbddcec684548b9b51",
+    "retrieved_utc": "2026-11-29T13:38:19.829510+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:29:06 GMT"
+  },
+  {
+    "file": "raw/Oryctolagus_cuniculus-IGLV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Oryctolagus_cuniculus/IG/IGLV.fasta",
+    "bytes": 14657,
+    "sha256": "5229d2749198e296865b5d12bc2f3b835e1a7bf444506636ebbb685170c5d5e8",
+    "retrieved_utc": "2026-11-29T13:38:20.034552+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:29:06 GMT"
+  },
+  {
+    "file": "raw/Oryctolagus_cuniculus-IGLJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Oryctolagus_cuniculus/IG/IGLJ.fasta",
+    "bytes": 570,
+    "sha256": "e79862d9569e26b4359eb49b4da9a423e45f7caaca603e5a4ed8be52648b069b",
+    "retrieved_utc": "2026-11-29T13:38:19.985628+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:29:06 GMT"
+  },
+  {
+    "file": "raw/Sus_scrofa-IGHV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Sus_scrofa/IG/IGHV.fasta",
+    "bytes": 7028,
+    "sha256": "8178b643e16af53f39286d99f57f6695a9a456b7bf1ac6e58ec4c848713cbce3",
+    "retrieved_utc": "2026-11-29T13:38:20.009137+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:58 GMT"
+  },
+  {
+    "file": "raw/Sus_scrofa-IGHJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Sus_scrofa/IG/IGHJ.fasta",
+    "bytes": 803,
+    "sha256": "158fe9447833c1c16490f644edfb007d460a66e82f0d12130fe9fe79f70e6096",
+    "retrieved_utc": "2026-11-29T13:38:20.051850+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:58 GMT"
+  },
+  {
+    "file": "raw/Sus_scrofa-IGKV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Sus_scrofa/IG/IGKV.fasta",
+    "bytes": 10885,
+    "sha256": "3900956987ed37ba61388ab7d5f36970a9039883193f10c59098c1fb30382357",
+    "retrieved_utc": "2026-11-29T13:38:20.167510+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:58 GMT"
+  },
+  {
+    "file": "raw/Sus_scrofa-IGKJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Sus_scrofa/IG/IGKJ.fasta",
+    "bytes": 1095,
+    "sha256": "916bdcad12b9ffe1674a2e2512bcef15fb58683dab8a3ae9a40f9a823d476613",
+    "retrieved_utc": "2026-11-29T13:38:20.187365+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:58 GMT"
+  },
+  {
+    "file": "raw/Sus_scrofa-IGLV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Sus_scrofa/IG/IGLV.fasta",
+    "bytes": 10080,
+    "sha256": "cae0a09bab1432b22835522b0557fd59ea2942e45262b9588d7576ea708d1a89",
+    "retrieved_utc": "2026-11-29T13:38:20.215500+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:58 GMT"
+  },
+  {
+    "file": "raw/Sus_scrofa-IGLJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Sus_scrofa/IG/IGLJ.fasta",
+    "bytes": 486,
+    "sha256": "2b95582c2630473485ea3a011a8cfbb2c2b84b64e757696637eb33b2e4452169",
+    "retrieved_utc": "2026-11-29T13:38:20.229265+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:58 GMT"
+  },
+  {
+    "file": "raw/Mus_musculus-IGHV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Mus_musculus/IG/IGHV.fasta",
+    "bytes": 286994,
+    "sha256": "1749a66a79a762ed6331d330033f39e121afd9bc50a959204e6efae03f52af3d",
+    "retrieved_utc": "2026-11-29T13:38:49.782781+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:57 GMT"
+  },
+  {
+    "file": "raw/Mus_musculus-IGHJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Mus_musculus/IG/IGHJ.fasta",
+    "bytes": 1178,
+    "sha256": "fc0fe0250ad00a8d13e9234301842e1d8cbc0aa96cfb2e2ae358a89cdf225cd8",
+    "retrieved_utc": "2026-11-29T13:38:49.571283+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:57 GMT"
+  },
+  {
+    "file": "raw/Mus_musculus-IGKV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Mus_musculus/IG/IGKV.fasta",
+    "bytes": 73462,
+    "sha256": "30b0903bfc88675a5ac80778beffaaaa53bfbd4baec53a70e021695a24254a6a",
+    "retrieved_utc": "2026-11-29T13:38:49.674249+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:57 GMT"
+  },
+  {
+    "file": "raw/Mus_musculus-IGKJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Mus_musculus/IG/IGKJ.fasta",
+    "bytes": 1212,
+    "sha256": "8d57fd67223d5198890dfc44f79b08a47a14e2673ff5bb2a0f6485e82b1e5745",
+    "retrieved_utc": "2026-11-29T13:38:49.757409+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:57 GMT"
+  },
+  {
+    "file": "raw/Mus_musculus-IGLV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Mus_musculus/IG/IGLV.fasta",
+    "bytes": 7839,
+    "sha256": "8d129225a0c75b4374353197185823caa9e5216e883c20be49d0191dd3299624",
+    "retrieved_utc": "2026-11-29T13:38:49.862645+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:57 GMT"
+  },
+  {
+    "file": "raw/Mus_musculus-IGLJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Mus_musculus/IG/IGLJ.fasta",
+    "bytes": 1021,
+    "sha256": "0feca596f9308dafc40f84bb5ce38a3a7dbb6d85349131e315da95e40c825bdd",
+    "retrieved_utc": "2026-11-29T13:38:49.941982+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:57 GMT"
+  },
+  {
+    "file": "raw/Vicugna_pacos-IGHV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Vicugna_pacos/IG/IGHV.fasta",
+    "bytes": 35027,
+    "sha256": "1008c346a4c3f8c646b843598059d7f2d9a631727014f82b3c9a710b5e403453",
+    "retrieved_utc": "2026-11-29T13:38:50.020231+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:58 GMT"
+  },
+  {
+    "file": "raw/Vicugna_pacos-IGHJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Vicugna_pacos/IG/IGHJ.fasta",
+    "bytes": 961,
+    "sha256": "bfbfe40904f033eb82b3efd1ee907ac311af86e9b020cfdf0f72263e9ff50145",
+    "retrieved_utc": "2026-11-29T13:38:50.051809+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:58 GMT"
+  },
+  {
+    "file": "raw/Macaca_mulatta-IGHV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Macaca_mulatta/IG/IGHV.fasta",
+    "bytes": 69090,
+    "sha256": "a8a2b14784d670176130fb660ddfa72f4932e8949adf3ef3310a8e5b699cc5d1",
+    "retrieved_utc": "2026-11-29T13:38:50.233041+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:58 GMT"
+  },
+  {
+    "file": "raw/Macaca_mulatta-IGHJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Macaca_mulatta/IG/IGHJ.fasta",
+    "bytes": 1493,
+    "sha256": "6eecc74c88696075b4f2d2ca81e26fc42143b0a80a03bd51e111bf68fe5d9fd5",
+    "retrieved_utc": "2026-11-29T13:38:50.199093+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:58 GMT"
+  },
+  {
+    "file": "raw/Macaca_mulatta-IGKV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Macaca_mulatta/IG/IGKV.fasta",
+    "bytes": 76240,
+    "sha256": "5a0f00a8dfb2996b191561877a26ed7fd5eea289fe94a97ebe2d31f12998c8c8",
+    "retrieved_utc": "2026-11-29T13:38:50.336435+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:59 GMT"
+  },
+  {
+    "file": "raw/Macaca_mulatta-IGKJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Macaca_mulatta/IG/IGKJ.fasta",
+    "bytes": 713,
+    "sha256": "aa0553fbb527132399ea448f9d8f2238db743537b79387b0897dff6989ea54fe",
+    "retrieved_utc": "2026-11-29T13:38:50.377762+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:58 GMT"
+  },
+  {
+    "file": "raw/Macaca_mulatta-IGLV.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Macaca_mulatta/IG/IGLV.fasta",
+    "bytes": 58504,
+    "sha256": "79f93801ef4fe58d06d7e8b644afb328f7673f39ec13729852dffd028b55bc73",
+    "retrieved_utc": "2026-11-29T13:38:50.523675+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:59 GMT"
+  },
+  {
+    "file": "raw/Macaca_mulatta-IGLJ.fasta",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_V-QUEST_reference_directory/Macaca_mulatta/IG/IGLJ.fasta",
+    "bytes": 1261,
+    "sha256": "8d270a16409a34fae4809bc99dd2d1fa9b6fa05ccc50d0ea5448df23445fbe72",
+    "retrieved_utc": "2026-11-29T13:38:50.518513+00:00",
+    "http_last_modified": "Thu, 22 Oct 2026 12:28:59 GMT"
+  }
+]

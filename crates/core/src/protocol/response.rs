@@ -51,8 +51,22 @@ impl Response {
         worker_limit(b"CGR\0", prefix, frame_length, LARGE_REPLY_SELECTORS)
     }
     pub fn encode(&self) -> Result<Vec<u8>, Error> {
+        match &self.result {
+            AnalysisResult::ProteinDesign(report) => report.validate_binding(&self.revision)?,
+            AnalysisResult::ProteinDesignExport(export) => {
+                export.validate_binding(&self.revision)?
+            }
+            _ => (),
+        }
         if self.revision.len() > 128 {
             return Err(Error::TooLarge);
+        }
+        match &self.result {
+            AnalysisResult::ControlConstructs(report) => report.validate_binding(&self.revision)?,
+            AnalysisResult::ControlConstructsExport(export) => {
+                export.validate_binding(&self.revision)?
+            }
+            _ => (),
         }
         let mut prefix = Vec::with_capacity(256);
         match postcard::serialize_with_flavor(self, ReplyPrefix(&mut prefix)) {
@@ -72,6 +86,23 @@ impl Response {
         let maximum = Self::admitted_frame_limit(bytes, bytes.len())?;
         let response: Response = decode_with_limit(b"CGR\0", bytes, maximum)?;
         match &response.result {
+            AnalysisResult::ProteinDesign(report) => report.validate_binding(&response.revision)?,
+            AnalysisResult::ProteinDesignExport(export) => {
+                export.validate_binding(&response.revision)?
+            }
+            AnalysisResult::LinkedTranslation(report) => {
+                report.validate_binding(&response.revision)?
+            }
+            AnalysisResult::LinkedTranslationExport(exported) => {
+                exported.validate_binding(&response.revision)?
+            }
+
+            AnalysisResult::ControlConstructs(report) => {
+                report.validate_binding(&response.revision)?
+            }
+            AnalysisResult::ControlConstructsExport(export) => {
+                export.validate_binding(&response.revision)?
+            }
             AnalysisResult::CrisprArray(report) => report.validate_binding(&response.revision)?,
             AnalysisResult::CrisprArrayExport(export) => {
                 if export.kind != crate::sequence::crispr::design_export::DesignKind::CrisprArray {

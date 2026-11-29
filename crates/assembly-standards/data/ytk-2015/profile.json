@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "id": "ytk-2015-bsai-named-part-interface-syntax",
-  "revision": "Lee2015-S7-S18-named-interfaces-2026-11-29.2-schema2",
+  "revision": "Lee2015-S7-S18-named-interfaces-2026-11-29.3-schema2",
   "name": "YTK 2015 BsaI named part-interface syntax",
   "scope": "Declared BsaI part-interface syntax along one linear type 1 to type 8 traversal of the 16 explicitly named classes. Body-only advice; not whole plasmid, full hierarchy, entry-vector, translation or physical compliance.",
   "limitations": [
@@ -15,7 +15,7 @@
     "Advice consumes the exact selected original or native prepared-strand axis. No stock authority, covalent compatibility, conditions, probabilities or experimental outcome follows."
   ],
   "curation_license": "MIT (independently authored minimal factual encoding; citations do not relicense source assets)",
-  "expected_catalog_edition": "2026-11-29.2",
+  "expected_catalog_edition": "2026-11-29.3",
   "sources": [
     {
       "id": "lee-2015-si-v1",

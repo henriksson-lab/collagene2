@@ -347,7 +347,7 @@ fn two_prepared_parts_map_to_their_real_steps_and_caps_remain_separate_from_junc
 #[test]
 fn failed_final_selection_never_presents_a_preparation_as_a_final_product() {
     let (mut plan, target) = prepared(true, false);
-    let Some(Operation::GoldenGate {
+    let Some(Operation::SelectedGoldenGate {
         candidate_index, ..
     }) = plan.steps.last_mut()
     else {

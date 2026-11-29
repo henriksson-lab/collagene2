@@ -1,0 +1,16 @@
+{
+  "scope": "Six exact current source-scoped IG V-prefix/J corpora; no complete-domain/activity/genomic-projection claim",
+  "release": "202643-4",
+  "capture_file": "capture.json",
+  "rights_file": "rights-evidence.json",
+  "rat_iglv_register_file": "rat-grid-evidence.json",
+  "rat_igh_grid_file": "rat-igh-named-column-facts.json",
+  "rhesus_grid_file": "rhesus-named-column-facts.json",
+  "source_identity": "Exact accession+allele within pinned species/group/file; raw taxonomy/strain and corrections preserved",
+  "retained_partial_policy": "Required named104 prefix complete, later3prime partial unassessed; unknown5prime occupancy refused",
+  "runtime_bounds": {
+    "corpus_bytes": 4194304,
+    "source_omissions": 256,
+    "model_roster": 512
+  }
+}

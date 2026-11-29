@@ -5,9 +5,9 @@ This crate has no dependency on Collagene's core, browser, native process APIs,
 or matching algorithms. It performs no network requests, digestion simulation,
 site matching, methylation propagation, or reaction validation.
 
-The independently curated `2026-11-29.2` edition contains **41 enzyme identities**
-(including the original twelve starter geometries) and **29 explicitly scoped
-NEB formulations**, with 232 documentary condition observations and eight
+The independently curated `2026-11-29.3` edition contains **41 enzyme identities**
+(including the original twelve starter geometries) and **47 explicitly scoped
+NEB formulations**, with 376 documentary condition observations and eight
 product-scoped documentary source-host presets. Additional
 geometries do not imply that vendor conditions have been curated for them.
 Product formulations are separate records referencing an enzyme identity;
@@ -236,14 +236,14 @@ never digests DNA, measures modifications or establishes scientific authority.
 
 ## Additional everyday cloning formulations
 
-The `2026-11-29.2` data-only edition adds 12 independently curated product records
+The prior `2026-11-29.2` data-only curation added 12 independently curated product records
 for 10 existing enzyme identities: NheI-HF, SpeI-HF, PstI-HF, KpnI and KpnI-HF,
 SacI-HF, SalI-HF, EcoRV and EcoRV-HF, NcoI-HF, NdeI and BglII. The 41 identity
-geometries, eight host records and scientific schema 5 remain unchanged. There
-are now 29 product formulations, 232 typed observations and 43 cited source records;
-23 of the 41 enzyme identities have at least one documented formulation. The
-remaining 18 identities have no formulation facts, and an HF record never supplies
-unreviewed ordinary-product conditions.
+geometries, eight host records and scientific schema 5 remain unchanged. That subset covered 23 enzyme identities. The current `2026-11-29.3` curation adds
+one exact product for each remaining 18 identities: there are now 47 formulations,
+376 typed observations and 61 sources, covering all 41 installed enzyme identities.
+This is finite identity coverage, not all suppliers/products or conditions. HF
+records never supply unreviewed ordinary-product conditions.
 
 Each new record preserves its exact product/lot scope, 37 C four-buffer observations,
 Dam/Dcm/CpG documentary category, stock glycerol and source unit-assay substrate,
@@ -263,3 +263,18 @@ Source and execution checks for this new edition are pending its parent integrat
 batch. The offline seal utility computes assertion integrity, not vendor authenticity
 or scientific verification. No raw supplier snapshots or upstream byte hashes were
 fabricated. Our MIT license does not sublicense vendor documents or trademarks.
+
+
+The additional products are AatII R0117, Acc65I R0599, AluI R0137, AvaI R0152,
+BstEII-HF R3162, ClaI R0197, HaeIII R0108, HinfI R0155, HpaI R0105, HpaII R0171,
+MspI R0106, PvuI-HF R3150, PvuII-HF R3151, RsaI R0167, SacII R0157, ScaI-HF R3122,
+SphI-HF R3182 and SspI-HF R3132. Each has its own product source, approximate
+four-buffer matrix, methylation categories and quantitative supplier unit assay.
+Censored <10% stays censored; stock glycerol is not a star-safe mixture threshold.
+The exact PvuII-HF and SphI-HF sources document no further benefit beyond 60 min
+in the stated context unless enzyme is added; this reuses the existing narrow
+duration predicate and does not infer completion or a safe incubation time.
+SacII multi-site/sequence-dependent caveats, ClaI dam-negative assay substrate,
+MspI outer-C caveat and HpaI product-specific star warnings remain source-bound.
+No recognition/cleavage geometry, host premise, native matching/chemistry owner,
+condition model or scientific schema changes in this data-only curation.

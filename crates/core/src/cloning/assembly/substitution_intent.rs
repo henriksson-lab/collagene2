@@ -13,11 +13,54 @@ use std::collections::BTreeSet;
 pub const ENGINE_VERSION: &str = "assembly-substitution-intent-2";
 pub const MAX_SUBSTITUTIONS: usize = 256;
 const PREFIX: &str = "assembly_substitution_intent:";
-macro_rules! dto{($($t:tt)*)=>{#[derive(Clone,Debug,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
-dto! {#[derive(PartialEq,Eq)]pub struct Substitution{pub role:String,pub offset:usize,pub expected:String,pub replacement:String}}
-dto! {pub struct Request{pub base:assembly_intent::Request,pub junction_edits:Vec<assembly_junction_edit::Edit>,pub substitutions:Vec<Substitution>}}
-dto! {#[derive(PartialEq,Eq)]pub struct AppliedSubstitution{pub role:String,pub input_id:String,pub input_revision:String,pub offset:usize,pub source_position:ContributionPosition,pub output_position:usize,pub expected:String,pub replacement:String}}
-dto! {pub struct Report{pub context_revision:String,pub source_context_revision:String,pub request:Request,pub target:Molecule,pub fragments:Vec<PlacedFragment>,pub applied:Vec<AppliedSubstitution>,pub warnings:Vec<String>}}
+macro_rules! dto {
+    ($($t:tt)*) => {
+        #[derive(Clone, Debug, Serialize, Deserialize)]
+        #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+        #[serde(deny_unknown_fields)]
+        $($t)*
+    };
+}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub struct Substitution {
+        pub role: String,
+        pub offset: usize,
+        pub expected: String,
+        pub replacement: String,
+    }
+}
+dto! {
+    pub struct Request {
+        pub base: assembly_intent::Request,
+        pub junction_edits: Vec<assembly_junction_edit::Edit>,
+        pub substitutions: Vec<Substitution>,
+    }
+}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub struct AppliedSubstitution {
+        pub role: String,
+        pub input_id: String,
+        pub input_revision: String,
+        pub offset: usize,
+        pub source_position: ContributionPosition,
+        pub output_position: usize,
+        pub expected: String,
+        pub replacement: String,
+    }
+}
+dto! {
+    pub struct Report {
+        pub context_revision: String,
+        pub source_context_revision: String,
+        pub request: Request,
+        pub target: Molecule,
+        pub fragments: Vec<PlacedFragment>,
+        pub applied: Vec<AppliedSubstitution>,
+        pub warnings: Vec<String>,
+    }
+}
 fn bad(s: &str) -> Error {
     Error::Unsupported(format!("assembly substitution intent: {s}"))
 }

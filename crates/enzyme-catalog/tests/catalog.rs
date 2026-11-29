@@ -20,10 +20,10 @@ fn smai_chart_temperature_retains_the_extended_digest_exception() {
             .iter()
             .any(|item| item.citations.iter().any(|citation| {
                 catalog.edition().sources.iter().any(|source| {
-            source.id == citation.source
-                && source.url
-                    == "https://www.neb.com/en/faqs/which-incubation-temperature-should-i-use"
-        })
+                source.id == citation.source
+                    && source.url
+                        == "https://www.neb.com/en/faqs/which-incubation-temperature-should-i-use"
+            })
             }))
     );
 }
@@ -194,7 +194,14 @@ fn documentary_methylation_distinctions() {
     assert!(
         matches!(c.resolve("R0180",&missing,None).unwrap(),Resolution::Unknown(v)if v.is_empty())
     );
-    assert!(c.resolve("HpaI", &key, None).is_err());
+    assert!(matches!(
+        c.resolve("HpaI", &key, None).unwrap(),
+        Resolution::Known {
+            value: FactValue::Methylation(Sensitivity::BlockedSomeOverlappingCombinations),
+            ..
+        }
+    ));
+    assert!(c.resolve("not-a-formulation", &key, None).is_err());
 }
 #[test]
 fn conflicts_and_contexts_are_not_silently_collapsed() {

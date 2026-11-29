@@ -1,4 +1,4 @@
-//! Version-pinned CC0 species/strain-scoped V-prefix and J/FR4 reference facts.
+//! Version-pinned, source-licensed V-prefix and J/FR4 immune-receptor facts.
 //! These are germline reference facts, not complete rearranged domains, trained
 //! classification profiles, species predictions or automatic numbering results.
 use super::*;
@@ -8,13 +8,16 @@ pub const REFERENCE_ENGINE: &str = "antibody-reference-corpus-5";
 #[cfg(any(test, feature = "reference-curation"))]
 pub mod mouse_c57bl6;
 pub const CORPUS_VERSION: u16 = 5;
-pub const MAX_CORPUS_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_CORPUS_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_V_COLUMNS: usize = 128;
+/// The pinned full mouse IGHV source has174 explicit omissions.
+pub const MAX_SOURCE_OMISSIONS: usize = 256;
 pub const HUMAN_IG_ID: &str = "ogrdb-human-ig-vj";
 pub const MOUSE_IGH_ID: &str = "ogrdb-mouse-c57bl6-igh-v5";
 pub const MOUSE_IGL_ID: &str = "ogrdb-mouse-c57bl6j-lambda-v1";
 pub const HUMAN_TCR_ID: &str = "imgt-human-tcr-202643-4";
 pub const MOUSE_TCR_ID: &str = "imgt-mouse-tcr-202643-4";
+pub mod imgt_ig;
 mod registry;
 pub mod rhesus_lambda;
 fn required_header<'de, D: serde::Deserializer<'de>>(
@@ -108,7 +111,7 @@ data! {
         pub original_records: usize,
         pub v_records: usize,
         pub j_records: usize,
-        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Excluded, 128>")]
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Excluded, MAX_SOURCE_OMISSIONS>")]
         pub excluded: Vec<Excluded>,
     }
 }
@@ -285,7 +288,26 @@ impl Corpus {
             SourcePolicy::MousePinnedColumns { v_label_evidence, j_phase_policy, .. } => { notes.push(v_label_evidence.clone()); notes.push(j_phase_policy.clone()); },
             SourcePolicy::PinnedColumns { column_policy, j_phase_policy, .. } => { notes.push(column_policy.clone()); notes.push(j_phase_policy.clone()); },
         }
-        for source in &self.sources {
+        for (index, source) in self.sources.iter().enumerate() {
+            let retained_partial = self
+                .v_entries
+                .iter()
+                .filter(|entry| {
+                    entry.source == index
+                        && entry.source_header.as_ref().is_some_and(|header| {
+                            header
+                                .split('|')
+                                .nth(13)
+                                .is_some_and(|value| value.trim() == "partial in 3'")
+                        })
+                })
+                .count();
+            if retained_partial > 0 {
+                notes.push(format!(
+                    "{}: {} retained complete named104 prefixes have a raw partial3-prime marker; this is not full V-region/domain or downstream-tail evidence.",
+                    source.set_ref, retained_partial
+                ));
+            }
             for omitted in &source.excluded {
                 notes.push(format!(
                     "{}: omitted {} ({}): {}",
@@ -388,7 +410,7 @@ impl Corpus {
                 || !text(&source.author, 256)
                 || !text(&source.url, 2048)
                 || !text(&source.release_date, 64)
-                || source.excluded.len() > 128
+                || source.excluded.len() > MAX_SOURCE_OMISSIONS
                 || source
                     .v_records
                     .checked_add(source.j_records)
@@ -431,18 +453,22 @@ impl Corpus {
                     return Err(Error::Invalid("one explicit source grid per locus"));
                 }
             }
-            let mut previous = (0u16, "");
+            let mut previous = (0u16, 0u8, 0u16);
             for label in &entry.alignment_labels {
                 label.validate_syntax()?;
                 let suffix = match &label.insertion {
-                    Insertion::None => "",
-                    Insertion::Letters(s) if s.len() == 1 => s.as_str(),
+                    Insertion::None => (0, 0),
+                    Insertion::Letters(s) if s.len() == 1 => (1, u16::from(s.as_bytes()[0])),
+                    // The actual rat V source has this named CDR1 column.
+                    // Its syntax does not create a universal loop allocator.
+                    Insertion::Decimal(1) if label.number == 32 => (2, 1),
                     _ => return Err(Error::Invalid("V reference insertion labels")),
                 };
-                if label.number > 104 || (label.number, suffix) <= previous {
+                let key = (label.number, suffix.0, suffix.1);
+                if label.number > 104 || key <= previous {
                     return Err(Error::Invalid("ordered V reference labels"));
                 }
-                previous = (label.number, suffix);
+                previous = key;
             }
             if (1..=104).any(|n| !entry.alignment_labels.contains(&position(n))) {
                 return Err(Error::Invalid("complete named V grid"));

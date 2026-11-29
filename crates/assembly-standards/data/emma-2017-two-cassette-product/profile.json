@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "id": "emma-2017-two-cassette-product",
-  "revision": "Martella2017-contexts-2026-11-29.2",
+  "revision": "Martella2017-contexts-2026-11-29.3",
   "name": "EMMA two-cassette Level-II product",
   "scope": "Source-bound EMMA contextual phase facts, including actual full-circle structure and native prerequisite declarations. Not authenticated stock identity or experimental verification.",
   "limitations": [
@@ -14,7 +14,7 @@
     "Overlap-based hierarchy remains a separately explicit native overlap workflow. No universal overlap length/sequence or arbitrary cassette closure is supplied."
   ],
   "curation_license": "MIT (independent minimal factual encoding; citations do not relicense source assets)",
-  "expected_catalog_edition": "2026-11-29.2",
+  "expected_catalog_edition": "2026-11-29.3",
   "sources": [
     {
       "id": "martella-si",
@@ -442,7 +442,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-first-cassette",
-                "profile_identity": "446d48a41d19cc3f937132c5e73b91317867f3a55b953f35eb58d1abdaedd07a",
+                "profile_identity": "4ca784c080b5f74dd9ef67b376be5eec36c7772071bda504fb1791041c960f86",
                 "phase_id": "level-i-first-cassette",
                 "output_context_id": "cassette-output"
               }
@@ -466,7 +466,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-second-cassette",
-                "profile_identity": "993f248354824c73a7706dee5e94114892b0bb578d4e3eafb401f4a7ebaf32d3",
+                "profile_identity": "53c4e3c7432ee25eac94c17dc99326720aff19cfe7210ff716a49b1b9c740f61",
                 "phase_id": "level-i-second-cassette",
                 "output_context_id": "cassette-output"
               }
@@ -490,7 +490,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-a-upstream",
-                "profile_identity": "7777c69ccaf289e6a50409869e18e07c1af319bab7ae7f6fba97777076e7ac42",
+                "profile_identity": "eebebfe667178105d0a2f53a734b0371e76d9f5006ca511eb5d3bec52b63bc10",
                 "phase_id": "part-4-receiver",
                 "output_context_id": "receiver-backbone-output"
               }

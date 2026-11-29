@@ -1,0 +1,16 @@
+[
+  {
+    "file": "genomic/AC109901.embl",
+    "url": "https://www.ebi.ac.uk/ena/browser/api/embl/AC109901",
+    "bytes": 224982,
+    "sha256": "9df9ace9e6976049be4113c91b554bae1c9e0ae1f09441577ac7b51b30afb7c9",
+    "retrieved_utc": "2026-11-29T12:33:31.304819+00:00"
+  },
+  {
+    "file": "genomic/AC133058.embl",
+    "url": "https://www.ebi.ac.uk/ena/browser/api/embl/AC133058",
+    "bytes": 341012,
+    "sha256": "e2e5efd4d7c5ac63924941dc244fbdbbcd74eecc6b5df9fbe4beff84a3c04ca2",
+    "retrieved_utc": "2026-11-29T12:33:53.731364+00:00"
+  }
+]

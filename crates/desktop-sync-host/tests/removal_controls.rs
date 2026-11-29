@@ -357,7 +357,7 @@ fn failed_direct_key_forget_expires_existing_publication_review_for_that_scope()
         ("sbol:sequence_iri", "https://example.org/s"),
         (
             "sbol:exchange_profile",
-            "collagene-sbol-3.1-structural-jsonld-1",
+            "collagene-sbol-3.1-design-jsonld-2",
         ),
     ] {
         molecule.metadata.insert(k.into(), v.into());

@@ -5,3 +5,5 @@ pub mod antibody_export;
 pub mod liability_annotation;
 pub mod properties;
 pub mod structure;
+
+pub mod design;

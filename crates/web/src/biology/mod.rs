@@ -46,3 +46,6 @@ mod vector_class_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "construct_qc_view/causal/mod.rs"]
 mod causal_qc_tests;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod protein_design;

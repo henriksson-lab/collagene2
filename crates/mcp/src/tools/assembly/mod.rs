@@ -1,5 +1,6 @@
 pub mod assembly_library_history_tools;
 pub mod combinatorial_tools;
+pub mod control_tools;
 pub mod domestication_tools;
 pub mod fusion_design_tools;
 pub mod hierarchical_fusion_tools;
@@ -746,6 +747,15 @@ impl CollageneServer {
         Parameters(args): Parameters<fusion_design_tools::SearchQuery>,
     ) -> Result<CallToolResult, ErrorData> {
         self.fusion_search(args).await
+    }
+    #[tool(
+        description = "Propose only explicitly requested reference controls for an exact retained cloning plan: actual unmodified PCR templates, a user-declared contributing background input, or a stated reference comparison. Fresh native reconstruction retains actual intermediate templates and unavailable/equivalent outcomes. Inspect creates a bounded full JSON artifact; Export creates source-bound HTML/PDF/TSV/JSON review or a selected DNA reference. Never creates a factorial panel, modifies documents or certifies biological control function."
+    )]
+    pub(crate) async fn propose_control_constructs(
+        &self,
+        Parameters(args): Parameters<control_tools::Query>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.requested_controls(args).await
     }
     #[tool(
         description = "Freshly materialize an explicitly selected source-bound Golden Gate fusion placement using its exact context, candidate identity and required signed shifts, original-template PCR and pinned Type IIS digests. The placement need not occur in the unscored search prefix; its geometry and identity are freshly checked. Retains original intended DNA, records primer-added prefixes/suffixes, and preserves fixed preparations. Advisory only: verify the full returned ligation recipe against the original independent target before publication."

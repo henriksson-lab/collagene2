@@ -6360,3 +6360,52 @@ These do not turn into automatic biology/activity claims or silently narrowed
 functionality-label filters. Nucleotide detail is still required where genuine
 translation ancestry can support it; protein-only imports do not supply that
 link. Preserve the remaining full feature scope and existing exclusions.
+
+The reviewed queue's protein-design handoff and opt-in control-construct proposal
+remain concrete code gaps: current translation/codon/assembly primitives do not
+yet provide those connected actions. Protein fusion compilation must use exact
+source protein intervals and explicit linkers, compile a declared target in amino-
+acid order, retain register/annotation/source evidence and independently check any
+host-specific coding variants against that protein with the existing native
+translation and codon owners. A target sequence is not a physically verified
+cloning product. Controls must be proposed only when requested for a declared
+intent, retain exact source/route evidence and leave unsupported comparisons
+explicit. Do not auto-create a factorial panel or infer a known functional control
+from a label. These clarify existing ranked items11/13; they do not add predictive
+biology or resume excluded scope.
+
+### Connected protein, control and reference source batch
+
+The current uncommitted batch connects register-safe protein source/linker design
+and independently checked coding variants, exact retained-translation nucleotide
+detail, and explicitly requested control-reference proposals. These reuse the
+current codon/translation, plan, verifier, event-binding and documentary export
+owners. Native/worker/MCP/web paths are connected under worker156 and251tools;
+compilation and focused execution remain in progress.
+[Workflow details](PROTEIN_DESIGN_AND_CONTROLS.md).
+
+The restriction catalogue source is now2026-11-29.3 with47exact formulations
+covering all41identities and coherent60standard-profile pins. AHo, finite mouse
+alternatives and source-backed named insertion rules are integrated. Six exact
+IMGT IG corpora cover rat/rabbit/pig/mouse/rhesusIGH+IGK+IGL and alpacaIGH;
+existing OGRDB provider/strain scopes remain distinct. Corrected TCR admission
+retains complete required prefixes even when later3-prime sequence is partial.
+It does not invent missing5-prime occupancy, VHH identity or generic long-loop
+numbering. The same-release lambda-only development subsets are deleted and
+replaced directly. Independent all-record fixtures and discovery updates remain
+part of this batch before publication.
+
+The final narrow controls audit found a desktop save-boundary race. The current
+source now retains the captured source/plan/selection and lifecycle guard through
+the actual file-save boundary, in addition to reply-time checks. No browser or
+application HTTP acceptance has run. The full goal and the user's final product
+review remain outstanding.
+
+The connected protein/control/reference checkpoint now passes native/WASM
+compilation,321unique focused cases and actual251-tool memory-only stdio. Four
+curator admission cases and exact reproduction of all8generated corpora pass.
+All2,148rawIGrecords have independent native facts/coordinate checks. Five
+fixture expectation/budget errors were corrected without loosening production
+limits or changing scientific algorithms.
+[Current evidence](audits/connected-workflows-current-integration.json).
+Current-source CI, graphical/provider/platform review and the full goal remain.

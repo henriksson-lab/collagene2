@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "id": "seva-default-reference-contexts-jx560321-2-jx560322-1",
-  "revision": "SEVA2013-2015-pinned-backbones-variable-cargo-2026-11-29.2",
+  "revision": "SEVA2013-2015-pinned-backbones-variable-cargo-2026-11-29.3",
   "name": "Canonical SEVA pinned receivers and engineered-cargo backbones",
   "scope": "Two exact default-receiver phases and two engineered nonempty-cargo phases on the five fixed noncargo whole-module sequences of JX560321.2 and JX560322.1. Full declared circular sequence-format context, literal backbone identities, complete partition/order and unique principal boundaries. No Type IIS interface, native history, function, gadgets, curator endorsement or universal SEVA compatibility is inferred.",
   "limitations": [
@@ -18,7 +18,7 @@
     "Engineered-cargo phases do not assess uniqueness/readiness of nonprincipal utility or gadget sites, including NotI/SanDI, or determine major cargo transcription. Empty cargo bodies are outside the current explicit nonempty-body scope. Downstream methods and curator submission require their separately declared checks."
   ],
   "curation_license": "MIT (independent implementation and factual encoding; upstream records retain their provenance)",
-  "expected_catalog_edition": "2026-11-29.2",
+  "expected_catalog_edition": "2026-11-29.3",
   "sources": [
     {
       "id": "seva-2013-figure2",

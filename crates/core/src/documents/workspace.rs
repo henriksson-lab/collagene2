@@ -15,6 +15,7 @@ use std::{
 };
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
+mod admission;
 mod json;
 use json::{json, json_exact};
 
@@ -199,6 +200,9 @@ impl Workspace {
             .collect()
     }
     pub fn validate(&self) -> Result<(), Error> {
+        self.validated_expanded_bytes().map(|_| ())
+    }
+    fn validated_expanded_bytes(&self) -> Result<usize, Error> {
         if self.name.trim().is_empty()
             || self.name.len() > 1024
             || self.name.chars().any(char::is_control)
@@ -471,7 +475,7 @@ impl Workspace {
         crate::cloning::restriction::setups::validate_workspace_records(self)?;
         crate::material::reference_evidence::validate_workspace(self)?;
         crate::review::contigs::history::validate_workspace_assemblies(self)?;
-        Ok(())
+        Ok(expanded)
     }
 }
 pub(super) fn identifier(value: &str) -> bool {

@@ -87,6 +87,22 @@ pub fn document(
     report: &t::Report,
     request: Request,
 ) -> Result<Exported, Error> {
+    validate_document_source(source, event, report)?;
+    render(
+        report,
+        request,
+        serde_json::to_string(event).map_err(|_| Error::TooLarge)?,
+        &source.name,
+        None,
+        false,
+    )
+}
+
+fn validate_document_source(
+    source: &Molecule,
+    event: &EventBinding,
+    report: &t::Report,
+) -> Result<(), Error> {
     bounded_json::preflight(report, MAX_BYTES)?;
     if event.document_id.is_empty()
         || event.document_id.len() > 1024
@@ -122,14 +138,55 @@ pub fn document(
             }
         }
     }
-    render(
-        report,
-        request,
-        serde_json::to_string(event).map_err(|_| Error::TooLarge)?,
-        &source.name,
-        None,
-        false,
-    )
+    Ok(())
+}
+
+/// Select exact existing protein rows; fresh nucleotide inspection separately verifies
+/// retained translation ancestry and reproduces the current protein.
+pub fn linked_request(
+    source: &Molecule,
+    event: &EventBinding,
+    report: &t::Report,
+    candidate_index: usize,
+    scope: Scope,
+    limits: crate::sequence::translation_reference::linked::Limits,
+) -> Result<crate::sequence::translation_reference::linked::Request, Error> {
+    validate_document_source(source, event, report)?;
+    limits.validate()?;
+    let track = report
+        .tracks
+        .get(candidate_index)
+        .ok_or_else(|| bad("Choose a retained antibody candidate"))?;
+    let rows = scope.rows(track)?;
+    let first = rows
+        .first()
+        .ok_or_else(|| bad("The selected protein interval is empty"))?;
+    if rows
+        .iter()
+        .enumerate()
+        .any(|(offset, row)| first.source_index.checked_add(offset) != Some(row.source_index))
+    {
+        return Err(bad(
+            "The selected protein rows are not a complete contiguous interval",
+        ));
+    }
+    let end = first
+        .source_index
+        .checked_add(rows.len())
+        .ok_or(Error::TooLarge)?;
+    if rows.len() > limits.max_mapped_residues {
+        return Err(Error::TooLarge);
+    }
+    Ok(crate::sequence::translation_reference::linked::Request {
+        protein: event.clone(),
+        intervals: vec![
+            crate::sequence::translation_reference::linked::ProteinInterval {
+                start: first.source_index,
+                end,
+            },
+        ],
+        limits,
+    })
 }
 
 /// Preserve exact row identity and the actual gap map. Gaps receive no labels.

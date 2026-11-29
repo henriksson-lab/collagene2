@@ -136,15 +136,18 @@ pub fn region(r: &n::Region) -> &'static str {
         n::Region::Fr4 => "FR4",
     }
 }
-pub fn origin(e: &n::AssignmentEvidence) -> &'static str {
+pub fn origin(e: &n::AssignmentEvidence) -> String {
     match e {
-        n::AssignmentEvidence::InvariantVReference => "invariant V-reference correspondence",
-        n::AssignmentEvidence::ConditionalLoopRule => "conditional loop rule",
-        n::AssignmentEvidence::JFr4Reference => "matched J/FR4 reference",
+        n::AssignmentEvidence::InvariantVReference => "invariant V-reference correspondence".into(),
+        n::AssignmentEvidence::ConditionalLoopRule => "conditional loop rule".into(),
+        n::AssignmentEvidence::JFr4Reference => "matched J/FR4 reference".into(),
         n::AssignmentEvidence::PublishedFrameworkCorrespondence => {
-            "published invariant framework correspondence"
+            "published invariant framework correspondence".into()
         }
-        n::AssignmentEvidence::PublishedWindowRule => "published conditional window rule",
+        n::AssignmentEvidence::PublishedWindowRule => "published conditional window rule".into(),
+        n::AssignmentEvidence::PrimaryAHoAnchor { fact_id } => {
+            format!("source-pinned primary AHo anchor: {fact_id}")
+        }
     }
 }
 pub fn color(r: &n::Region) -> Option<&'static str> {
@@ -345,6 +348,7 @@ pub fn scheme_label(s: &n::NumberingScheme) -> &'static str {
         n::NumberingScheme::Kabat1991 => "Kabat (1991)",
         n::NumberingScheme::Chothia1997 => "Chothia (1997 profiles)",
         n::NumberingScheme::Martin2008 => "Martin (2008 profiles)",
+        n::NumberingScheme::AHo2001 => "AHo (primary anchor profiles)",
     }
 }
 pub fn definition_label(d: &n::RegionDefinition) -> &'static str {
@@ -363,6 +367,23 @@ pub fn issue_text(i: &collagene_core::antibody_numbering::alternate_tracks::Issu
         numbering_windows::Window,
     };
     let name = match &i.scope {
+        Scope::AHo(segment) => match segment {
+            collagene_core::antibody_numbering::aho::Segment::Fr1 => "AHo first framework",
+            collagene_core::antibody_numbering::aho::Segment::FirstLoop => "AHo first loop",
+            collagene_core::antibody_numbering::aho::Segment::Fr2 => "AHo second framework",
+            collagene_core::antibody_numbering::aho::Segment::MiddleLoop => "AHo middle loop",
+            collagene_core::antibody_numbering::aho::Segment::Fr3a => {
+                "AHo third framework, before hairpin"
+            }
+            collagene_core::antibody_numbering::aho::Segment::Fr3Hairpin => {
+                "AHo third-framework hairpin"
+            }
+            collagene_core::antibody_numbering::aho::Segment::Fr3b => {
+                "AHo third framework, after hairpin"
+            }
+            collagene_core::antibody_numbering::aho::Segment::Junction => "AHo junction",
+            collagene_core::antibody_numbering::aho::Segment::JFr4 => "AHo admitted J/FR4 extent",
+        },
         Scope::Window(Window::CysToTrp) => "first-loop window",
         Scope::Window(Window::MiddleLoop) => "middle-loop window",
         Scope::Window(Window::CysToJ) => "junction window",
@@ -380,6 +401,8 @@ pub fn issue_text(i: &collagene_core::antibody_numbering::alternate_tracks::Issu
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
+        W::MissingPrimaryInternalAnchor => "no admitted primary anchor profile establishes internal position31; this section remains unresolved".into(),
+        W::AmbiguousPrimaryInternalAnchor => "primary anchor profiles disagree on internal position31; this section remains unresolved".into(),
         W::NonContiguousFlanks => "framework flank spacing is unresolved".into(),
         W::UnsupportedLength { residues } => {
             format!("no supported published profile for {residues} residues")
@@ -387,6 +410,10 @@ pub fn issue_text(i: &collagene_core::antibody_numbering::alternate_tracks::Issu
         W::NonCanonicalAnchors => "anchor residues differ from this profile".into(),
         W::MissingFrameworkBoundaries => "exact source framework boundaries are unresolved".into(),
         W::ConflictingHeavyFr1Deletion => "primary sources disagree on the short heavy first-framework deletion; labels remain unresolved".into(),
+        W::UnresolvedJCorrespondence { source_index, reference_position } => format!(
+            "source residue {} has IMGT J position {reference_position}; this rule has no admitted alternate label for it",
+            source_index + 1
+        ),
         W::InterruptedFramework => "a stop interrupts this framework".into(),
     };
     format!("{} {name}: {reason}", scheme_label(&i.numbering_scheme))

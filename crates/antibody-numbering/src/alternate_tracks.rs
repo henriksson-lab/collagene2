@@ -5,7 +5,8 @@ use crate::{domain_candidates as d, domain_tracks::*, numbering_windows as w, v_
 data! {
     pub enum Scope {
         Window(w::Window),
-        Framework(crate::martin::Framework)
+        Framework(crate::martin::Framework),
+        AHo(crate::aho::Segment)
     }
 }
 data! {
@@ -16,7 +17,13 @@ data! {
         NonCanonicalAnchors,
         MissingFrameworkBoundaries,
         ConflictingHeavyFr1Deletion,
-        InterruptedFramework
+        InterruptedFramework,
+        UnresolvedJCorrespondence {
+            source_index: usize,
+            reference_position: Position
+        },
+        MissingPrimaryInternalAnchor,
+        AmbiguousPrimaryInternalAnchor
     }
 }
 data! {
@@ -27,15 +34,16 @@ data! {
     }
 }
 pub fn catalog_revision() -> String {
-    hash(b"antibody-alternate-track-rules-4\0", &(
+    hash(b"antibody-alternate-track-rules-6\0", &(
         w::catalog_revision(),
         crate::martin::catalog_revision(),
+        crate::aho::catalog_revision(),
         "http://www.bioinf.org.uk/abs/info.html#cdrid SHA256e7071542a5f77bf903d9ab913382f07a507aae7a9d57984eab0799b30b30d224; DOI10.1080/19420862.2024.2322533 Methods; primary author pre1989/post1997 Chothia; AbM light24..34/50..56/89..97 heavy26..35/50..58/95..102; insertions follow established source order; independent numbering/region projection",
         crate::north::catalog_revision(),
         "https://www.imgt.org/PDF/DCI/27_55-77_2003.pdf; Table2 framework correspondences",
         ["https://www.imgt.org/IMGTScientificChart/Numbering/CDR1-IMGTgaps.html", "https://www.imgt.org/IMGTScientificChart/Numbering/CDR2-IMGTgaps.html", "https://www.imgt.org/IMGTScientificChart/Numbering/CDR3-IMGTgaps.html"],
         "ChothiaCanonical H1 26..32 L1 kappa26..32 lambda25..32; H2 after plain52 through55 includes52letters; L2 50..52; H3 96..101 L3 91..96; only established Chothia1997 labels; complete intervals require corresponding supported window and exact endpoints",
-        "heavy I1..9=K1..9 I11..26=K10..25 I41..55=K36..50 I66..72=K58..64 I74..91=K65..82 I92..94=K82ABC I95..104=K83..92; light I1..26=K1..26 I39..55=K33..49 I66..72=K53..59 I74..80=K60..66 I83..104=K67..88; J heavy103+offset light98+offset; invariant references only; CysTrp requires adjacent23/24/25/26 and39/40/41; no invented framework insertions; IMGT and Kabat definitions via independent source labels",
+        "heavy I1..9=K1..9 I11..26=K10..25 I41..55=K36..50 I66..72=K58..64 I74..91=K65..82 I92..94=K82ABC I95..104=K83..92; light I1..26=K1..26 I39..55=K33..49 I66..72=K53..59 I74..80=K60..66 I83..104=K67..88; J actual named IMGT118..128=heavy103..113, IMGT118..127=light98..107; extra J calls remain unresolved; invariant references only; CysTrp requires adjacent23/24/25/26 and39/40/41; no invented framework insertions; IMGT and Kabat definitions via independent source labels",
     ),65536).expect("fixed alternate track rules")
 }
 fn fixed(locus: &Locus, p: &Position) -> Option<Position> {
@@ -170,7 +178,7 @@ fn window(
         NumberingScheme::Kabat1991 => w::Convention::Kabat1991,
         NumberingScheme::Chothia1997 => w::Convention::Chothia1997,
         NumberingScheme::Martin2008 => w::Convention::Martin2008,
-        NumberingScheme::Imgt => return Err(Error::Binding),
+        NumberingScheme::Imgt | NumberingScheme::AHo2001 => return Err(Error::Binding),
     };
     let labels = match w::layout(&convention, &candidate.locus, &kind, length) {
         Ok(l) => l,
@@ -237,27 +245,43 @@ fn converted(
             }
         }
     }
-    for (i, r) in candidate
-        .fr4
-        .iter()
-        .enumerate()
-        .filter(|_| *scheme != NumberingScheme::Martin2008)
-    {
-        put(
-            &mut rows,
-            start,
-            r.source_index,
-            position(
-                (if candidate.locus == Locus::Heavy {
-                    103
-                } else {
-                    98
-                }) + i as u16,
-            ),
-            AssignmentEvidence::JFr4Reference,
-        )?;
-    }
     let mut issues = vec![];
+    if *scheme != NumberingScheme::Martin2008 {
+        for residue in &candidate.fr4 {
+            // A named J reference position establishes correspondence. Its
+            // ordinal in a longer/partial match never creates a new label.
+            let last = if candidate.locus == Locus::Heavy {
+                128
+            } else {
+                127
+            };
+            let first_label = if candidate.locus == Locus::Heavy {
+                103
+            } else {
+                98
+            };
+            if residue.position.insertion == Insertion::None
+                && (118..=last).contains(&residue.position.number)
+            {
+                put(
+                    &mut rows,
+                    start,
+                    residue.source_index,
+                    position(first_label + residue.position.number - 118),
+                    AssignmentEvidence::JFr4Reference,
+                )?;
+            } else {
+                issues.push(Issue {
+                    numbering_scheme: scheme.clone(),
+                    scope: Scope::Framework(crate::martin::Framework::Fr4),
+                    issue: IssueKind::UnresolvedJCorrespondence {
+                        source_index: residue.source_index,
+                        reference_position: residue.position.clone(),
+                    },
+                });
+            }
+        }
+    }
     for kind in [
         w::Window::CysToTrp,
         w::Window::MiddleLoop,
@@ -445,6 +469,7 @@ pub(crate) fn assemble(
     candidate: &d::Candidate,
     selection: &Selection,
     bytes: &[u8],
+    invariants: &[crate::v_mapping::Correspondence],
     cancel: &mut impl FnMut() -> bool,
 ) -> Result<(Vec<Residue>, Vec<Issue>, Vec<CdrRegion>)> {
     if cancel() {
@@ -486,11 +511,19 @@ pub(crate) fn assemble(
     } else {
         None
     };
+    let aho = if selection.numbering_scheme == NumberingScheme::AHo2001 {
+        Some(crate::aho::Projection::build(
+            raw, candidate, bytes, invariants, cancel,
+        )?)
+    } else {
+        None
+    };
     let mut rows = match selection.numbering_scheme {
         NumberingScheme::Imgt => raw.to_vec(),
         NumberingScheme::Kabat1991 => kabat.as_ref().ok_or(Error::Binding)?.0.clone(),
         NumberingScheme::Chothia1997 => chothia.as_ref().ok_or(Error::Binding)?.0.clone(),
         NumberingScheme::Martin2008 => martin.as_ref().ok_or(Error::Binding)?.0.clone(),
+        NumberingScheme::AHo2001 => aho.as_ref().ok_or(Error::Binding)?.rows.clone(),
     };
     let north = if selection.region_definition == RegionDefinition::North2011 {
         Some(crate::north::Projection::build(
@@ -550,6 +583,9 @@ pub(crate) fn assemble(
     }
     if let Some((_, i)) = martin {
         issues.extend(i);
+    }
+    if let Some(aho) = aho {
+        issues.extend(aho.issues);
     }
     if let Some(north) = north {
         issues.extend(north.issues);

@@ -1,77 +1,87 @@
 # Current implementation handoff — 29 November 2026
 
-The full PROJECT_PLAN goal remains incomplete. The last pushed base is
-`d2a74e368ddab25aae67ced648d22339ff1ab47d`; inspect Git HEAD for the newer reference
-checkpoint prepared here. Its CI Check46261566549 and Desktop46261566579 are still
-running; web passed when last read. Existing gh authentication works only with
-network escalation; SSH lacks a usable key. Authorized HTTPS publication works via
+The full PROJECT_PLAN goal remains incomplete. This checkpoint extends published
+`b34439437cf7e3285cd5112104ac68dba9eb9a1d`; Git HEAD supplies the exact current
+identity. The user's final product review is primary. No browser/CDP/screenshot,
+application HTTP/provider, installation or new preview-deployment checks ran.
+
+## Verified connected checkpoint
+
+Worker156;251MCPtools; reference corpus5/mapping7/candidates7/tracks12/alignment11/
+windows2. Other cloning versions remain candidate43/plan41/science47/draft32/
+design9/profile4/table2/template2. Catalogue2026-11-29.3 has41identities,
+47exactformulations/376facts/61sources and60coherently pinned assembly profiles.
+
+- Source-bound protein fusion/linker design and independently checked coding
+  variants, annotation projection, reference opening, UI/MCP and exports.
+- Linked nucleotide/codon inspection reconstructing genuine retained native
+  translation ancestry, including reverse/join/circular paths and explicit
+  non-invertible-path refusal.
+- Explicit control-reference proposals over actual inputs/intermediates, same
+  source deduplication, equivalent/unavailable outcomes and HTML/PDF/TSV/JSON or
+  selected GenBank/FASTA exports. Exact source events are rechecked at reply and
+  final desktop save boundaries; edits clear positional comparison queues.
+- Human finite AHo, mouse-applicable Kabat/Chothia/North, exact primary named V
+  positions and actual mouseTCR J129 reporting. Existing independent multi-row
+  alignment settings and atomic exports remain implemented.
+- Six exact IMGT IG scopes: rat/rabbit/pig/mouse/rhesusIGH+IGK+IGL and alpacaIGH.
+  All2,148rawrecords have independent source/coordinate facts. Full source
+  taxonomy/accession+allele identities remain distinct; no VHH/function guess.
+  Existing OGRDB scopes remain distinct providers/cohorts. HumanTCR now344V/87J;
+  mouseTCR356V/65J, retaining complete required prefixes despite later3′partial
+  metadata. Unknown5′occupancy remains unsupported.
+
+Native and WASM compilation, **321 unique focused cases/0failures** and actual
+**251-tool memory-only stdio** pass. Four maintainer admission cases pass
+separately; the single current curator reproduces all8IG/TCRcorpora and both
+observation files byte for byte. Layout1,735Rustfiles/318directories has0violations
+and0warnings. Only changed Rust files were checked/formatted; Rust2024 CI style
+is satisfied. [Current evidence](audits/connected-workflows-current-integration.json).
+
+The first focused run found five fixture mistakes: obsolete mouse-scheme refusals,
+a budget above the existing hard limit, lambda-only positional assumptions and a
+missing-HpaI expectation after adding its exact product. These are corrected;
+production limits/scientific algorithms were not weakened. CI fixture drift in
+material6, current SBOL profile2 and SelectedGoldenGate is also corrected and
+passes the selected native cases. Previous desktop packaging passed on all three
+platforms at b344394; current-source CI follows publication.
+
+## Recovery and verification records
+
+Root: `/big/temp/collagene2-source-recovery`.
+Current records: `connected-workflows-*`, including source manifests, exact
+binary/test receipts, curator reproduction and stdio. `RESUME.json` records the
+latest execution state. Native build selection remains the same14packages,
+tests+bins/core-json-schema, offline/locked/j2. The final native suffix is
+`corrected`; final WASM suffix is `final`. Do not restart unchanged passing checks.
+The321-case receipt reuses204 exact-binary passes and executes117 current cases.
+
+All source packages are already applied: catalogue/AHo/mouse rules/linked/protein/
+control SDK/binding helper, full IG production+independent3species+final oracle/
+discovery followup, named-position/J129 and protein admission corrections. Do not
+reapply old patches. Root fixed shared macro scope and the actual AHo invariant
+argument; source/hash composition and fixture/style followups are recorded.
+No workers or compiler/test jobs need restarting after the completed receipts.
+
+## Remaining work and operating constraints
+
+Continue concrete source gaps in the current plan, exact-source CI and the user's
+product review. Broader live-provider/installed-platform and graphical evidence
+remain distinct from compilation. Do not invent a new calibration programme.
+Preserve mobile/BAM-BAI/ELN-inventory/instrument/OpenGel/external-aligner deferrals.
+
+Never read/hash/edit/stage `docs/GATEWAY_STRAND_GEOMETRY.md`; exclude before content
+access. Preserve runtime databases, credentials, preview assets and ports8083/
+8084/8791. No8082deployment happened in this checkpoint.
+
+Use CARGO_TARGET_DIR=/big/temp/collagene2-lean-target,
+TMPDIR=/big/temp/collagene2-tmp, incremental0/dev+test debug0/offline/locked/j2.
+No new caches or automatic release verification. Format only relevant changed
+Rust files using the crate's Rust2024 edition, then run
+`python3 scripts/check_rust_layout.py`. Keep one current implementation; no
+compatibility scaffolding. Stage explicit verified paths, never the unrelated
+protected document.
+
+Existing gh credentials work with network escalation; SSH lacks a usable key.
+Authorized publication command:
 `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push https://github.com/henriksson-lab/collagene2.git main`.
-
-## Current checked source
-
-Worker155; reference corpus5/mapping7/candidates7/tracks9/alignment8/windows2;
-247 MCP tools. Other cloning versions remain candidate43/plan41/science47/draft32/
-design9/profile4/table2/template2. Catalogue remains2026-11-29.2,41identities and
-29formulations;60 assembly profiles have coherent pins.
-
-Martin/AbM, exact corpus/locus selection, named mouse8A/84A and J129 positions,
-human/mouse four-locus TCR and rhesus lambda are integrated. Source scope and
-functionality labels remain distinct. Simultaneous alignment-row tracks retain
-independent settings/candidates, global/per-row visibility and exact gap maps;
-visible rows export atomically as TSV, FASTA or HTML. Limits32rows/128,000 track
-residues/8MiB exports. All earlier connected cloning, codon, VCF, prime/array and
-protocol features remain implemented; do not reapply their old patches.
-
-Native/WASM compilation,124 unique focused cases and actual247-tool memory-only
-stdio pass. See [current audit](audits/reference-tracks-current-integration.json).
-Layout1698Rustfiles/307directories:0violations0warnings. No browser/CDP/screenshot/
-application HTTP/provider/installed-platform acceptance was run. Those checks
-remain deferred until source completion; user's final product review is primary.
-
-Current durable receipts: `/big/temp/collagene2-source-recovery/reference-tracks-*`.
-Build helper `build_reference_tracks.py` preserves the coherent14-package/native
-and web-WASM selection, offline/locked/j2, existing shared cache and TMPDIR.
-Native attempts1/2 fixed curation constructor/typed Position callers; attempt3
-compiled successfully. Final native build after raw-source repair passed4.5s;
-WASM passed186.1s before test-only/maintainer corrections. No runtime WASM source
-changed after its pass. Source JSON from a malformed no-newline patch had a diff
-header appended; restore is exact1723482B/SHA25699ddd02166818417790c3ab6d7162dc64af0b0643ac89df0f1f00e06e15e97e5.
-Final tests retain106 unchanged exact-binary passes plus18 current harness cases,
-124passed0failed. All compiler/test/stdio sessions are terminal. Do not restart
-unchanged checks or sum overlapping earlier evidence.
-
-## Next source-only batch
-
-- Security worker: primary AHo native owner and full-source structural-anchor
-  fixtures, scratch `/big/temp/collagene2-aho-patch`; not frozen at last update.
-  Exact curated structural/class internal31 facts; no new manual-anchor Selection
-  input or global IMGT offset conversion. Image's frozen AHo consumers and SDK
-  deltas are `/big/temp/collagene2-aho-consumers-patch` and
-  `/big/temp/collagene2-aho-sdk-connected-patch`; apply only after native.
-- Image worker: exact rat/rabbit/pig lambda and one shared current IMGT maintainer
-  owner replacing `build_tcr_references.py` with `build_imgt_references.py` directly.
-  No wrapper/alias. Raw missing metadata/range disagreements remain explicit;
-  genomic mapping is not invented. Further accepted species/chains remain open.
-- Hosted worker: genuine linked nucleotide CDR/region detail, based on retained
-  translation ancestry and exact native translation replay/current protein match.
-  Owns shared native translation_link + narrow antibody_export/UI integration.
-  No coordinates inferred from protein-only imports or metadata alone.
-- Its frozen18-formulation package is
-  `/big/temp/collagene2-source-recovery/restriction-formulations-18/changes.patch`,
-  SHA71decef0f16cbbd60f0e127ff60e0aaf2e2c8018e09b199fe36f233601bf4814.
-  Edition2026-11-29.3/schema5,47formulations/376facts/61sources; all41 identities
-  covered,60 standards/1357 Installedrefs coherently repinned.69paths,5newtests.
-  Private applied reconstruction matches all69 after-byte hashes; no builds/tests.
-
-Workers use scratch only; root composes coherent batches, assigns current wire
-version and owns builds. Validate after-byte hashes as well as patch applicability,
-particularly for exact raw files without final newline. MIT code; source-specific
-CC0/CC-BY attribution retained. Current IMGT terms explicitly license data/metadata
-CC-BY4; older academic-only README conflict and newer grant reliance are recorded.
-
-Never read/hash/edit/stage `docs/GATEWAY_STRAND_GEOMETRY.md`; exclude BEFORE content
-reads. Preserve preview assets, runtime databases/credentials and ports8083/8084/
-8791. Do not deploy8082 or run application/browser checks yet. Use
-CARGO_TARGET_DIR=/big/temp/collagene2-lean-target and TMPDIR=/big/temp/collagene2-tmp;
-no new cache/release verification. Relevant Rust formatting only, then official
-layout gate. No compatibility scaffolding; keep all scope exclusions/deferrals.

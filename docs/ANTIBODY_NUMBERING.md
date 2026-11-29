@@ -3,13 +3,17 @@
 `collagene-antibody-numbering` is an independently implemented MIT Rust/WASM
 module for explicit position labels, bounded profile alignment and source-bound
 conditional antibody/TCR tracks. Numbering and region definitions are selected
-independently. Current source includes human IG IMGT, Kabat1991, Chothia1997 and
-Martin2008 numbering, with IMGT, Kabat, canonical-chart Chothia, North2011 or AbM
-regions. Installed nonhuman IG and human/mouse TCR scopes currently admit IMGT
-numbering and IMGT regions. AHo and further accepted species remain in progress.
-Unsupported choices refuse analysis; unresolved correspondences remain explicit.
+independently. Current source includes human IG IMGT, Kabat1991, Chothia1997,
+Martin2008 and finite AHo2001 numbering, with independently selected IMGT, Kabat,
+canonical-chart Chothia, North2011 or AbM regions. Exact installed mouse IG scopes
+also admit the finite mouse-applicable Kabat/Chothia/North rules. Other installed
+IG species and human/mouse TCR retain IMGT numbering/regions. AHo structural and
+class-specific anchors require their actual primary evidence; unresolved sections
+remain explicit. Unsupported choices refuse analysis.
 
-The current reference/track and multi-row batch passes native/WASM compilation,
+The expanded source batch passes native/WASM compilation and321 focused cases
+across the connected workflows. [Current evidence](audits/connected-workflows-current-integration.json). The previous
+reference/track and multi-row checkpoint passed native/WASM compilation,
 124 focused cases and the247-tool memory-only stdio check. See
 [execution evidence](audits/reference-tracks-current-integration.json) for exact
 source/binary identities and limits; this does not establish graphical acceptance.
@@ -29,15 +33,26 @@ descriptive metadata. Matching never predicts or silently changes those choices.
 | Human IG heavy/kappa/lambda, OGRDB G00060.10/G00061.5/G00062.4 | 354 / 23 | CC0 |
 | Mouse C57BL/6 IGH, OGRDB v5 | 95 / 4 | CC0 |
 | Mouse exact C57BL/6J lambda V plus provider all-strain lambda J | 3 / 6 | CC0 |
-| Human TCR alpha/beta/gamma/delta, IMGT 202643-4 | 330 / 87 | CC BY 4.0 |
+| Human TCR alpha/beta/gamma/delta, IMGT 202643-4 | 344 / 87 | CC BY 4.0 |
 | Mouse TCR alpha/beta/gamma/delta, IMGT 202643-4, mixed strains | 356 / 65 | CC BY 4.0 |
 | Rhesus lambda, OGRDB v2 | 398 / 14 | CC0 |
+| Rat IG heavy/kappa/lambda, IMGT 202643-4 | 329 / 12 | CC BY 4.0 |
+| Rabbit IG heavy/kappa/lambda, IMGT 202643-4 | 134 / 25 | CC BY 4.0 |
+| Pig IG heavy/kappa/lambda, IMGT 202643-4 | 64 / 19 | CC BY 4.0 |
+| Mouse exact M. musculus IG heavy/kappa/lambda, IMGT 202643-4 | 644 / 21 | CC BY 4.0 |
+| Alpaca IG heavy only, IMGT 202643-4 | 74 / 6 | CC BY 4.0 |
+| Rhesus IG heavy/kappa/lambda, IMGT 202643-4 | 400 / 22 | CC BY 4.0 |
 
 These are retained data counts, not counts of canonical model-training alleles.
 Atypical anchors and exact inclusion/exclusion reasons remain documentary facts.
 Provider ORF/function annotations are independent of coding/coordinate eligibility
 and are not expression/activity predictions. A mixed-strain mouse TCR corpus is
 not a C57BL/6J corpus; shared TRAV/DV sequences do not establish alpha versus delta.
+The exact mouse IG scope excludes foreign-species records from its downloaded raw
+files. Allele labels are not unique record identities: accession and allele remain
+bound together. Complete required prefixes may be retained when later3′ sequence
+is partial; missing5′ occupancy is not reconstructed. Alpaca IGH alone does not
+establish a VHH, function or a complete rearranged domain.
 
 `references::installed()` exposes the finite registry. `references::load(&CorpusPin)`
 requires the exact installed identity; imported reports cannot register references.
@@ -54,8 +69,8 @@ attached. Data-specific attribution and terms remain separate from MIT code.
 
 Models and reports bind the selected corpus/loci, native rules, integer scoring,
 limits, exact source/event or alignment row, and workspace epoch. Current engines
-are reference corpus5, V mapping7, V/J candidates7, domain tracks9, numbering
-windows2 and alignment wrapper8. The worker wire schema is155. Superseded internal
+are reference corpus5, V mapping7, V/J candidates7, domain tracks12, numbering
+windows2 and alignment wrapper11. The worker wire schema is156. Superseded internal
 versions are rejected directly; there is one current representation.
 
 ## Protein and alignment display
@@ -91,6 +106,13 @@ proof. Alignment columns and protein coordinates remain distinct; nucleotide
 coordinates are not invented from protein-only sources. Exports enforce an8MiB
 ceiling while writing and escape markup, opaque FASTA metadata and spreadsheet
 fields. Row retention and exports are read-only projections of local analysis.
+
+For a genuinely retained native translation, linked detail reconstructs the exact
+translation policy and source event before exposing nucleotide/codon coordinates.
+Reverse, joined and circular reference paths retain their actual coordinates;
+frame/trailing bases and an omitted CDS stop stay explicit. Matching protein
+letters or metadata alone cannot supply that ancestry. See
+[linked coding detail](PROTEIN_DESIGN_AND_CONTROLS.md#linked-coding-sequence-detail).
 
 ## Labels and conditional CDR3 allocation
 

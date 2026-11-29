@@ -11,6 +11,95 @@ pub(super) fn dispatch(
     context: &RequestContext,
 ) -> Result<AnalysisResult, Error> {
     match job {
+        AnalysisJob::CompileProteinDesign { workspace, request } => {
+            if crate::protein::design::revision(&workspace, &request)? != *context.revision {
+                return Err(Error::Format("Protein design context changed".into()));
+            }
+            let report = crate::protein::design::compile(&workspace, &request)?;
+            report.validate_request(&workspace, &request)?;
+            Ok(AnalysisResult::ProteinDesign(report))
+        }
+        AnalysisJob::ExportProteinDesign {
+            workspace,
+            report,
+            format,
+        } => {
+            if crate::protein::design::export_revision(&workspace, &report, &format)?
+                != *context.revision
+            {
+                return Err(Error::Format(
+                    "Protein design export context changed".into(),
+                ));
+            }
+            Ok(AnalysisResult::ProteinDesignExport(
+                report.export(&workspace, format)?,
+            ))
+        }
+        AnalysisJob::InspectLinkedTranslation { workspace, request } => {
+            if crate::sequence::translation_reference::linked::revision(&workspace, &request)?
+                != *context.revision
+            {
+                return Err(Error::Format("Linked translation context changed".into()));
+            }
+            let report =
+                crate::sequence::translation_reference::linked::inspect(&workspace, &request)?;
+            report.validate_request(&workspace, &request)?;
+            Ok(AnalysisResult::LinkedTranslation(report))
+        }
+        AnalysisJob::ExportLinkedTranslation {
+            workspace,
+            request,
+            format,
+        } => {
+            if crate::sequence::translation_reference::linked::export_revision(
+                &workspace,
+                &request,
+                format.clone(),
+            )? != *context.revision
+            {
+                return Err(Error::Format(
+                    "Linked translation export context changed".into(),
+                ));
+            }
+            let exported = crate::sequence::translation_reference::linked::export(
+                &workspace, &request, format,
+            )?;
+            exported.validate_binding(context.revision)?;
+            Ok(AnalysisResult::LinkedTranslationExport(exported))
+        }
+
+        AnalysisJob::ProposeControlConstructs {
+            candidate,
+            target,
+            request,
+        } => {
+            if request.revision(&candidate, &target)? != *context.revision {
+                return Err(Error::Format("Control proposal context changed".into()));
+            }
+            let report =
+                crate::planning::controls::inspect(&candidate, &target, &request, &mut || false)?;
+            report.validate_binding(context.revision)?;
+            Ok(AnalysisResult::ControlConstructs(report))
+        }
+        AnalysisJob::ExportControlConstructs {
+            candidate,
+            target,
+            proposal,
+            request,
+        } => {
+            if request.revision(&candidate, &target, &proposal)? != *context.revision {
+                return Err(Error::Format("Control export context changed".into()));
+            }
+            let output = crate::planning::controls::export::prepare(
+                &candidate,
+                &target,
+                &proposal,
+                &request,
+                &mut || false,
+            )?;
+            output.validate_binding(context.revision)?;
+            Ok(AnalysisResult::ControlConstructsExport(output))
+        }
         AnalysisJob::AssessCrisprArray { sources, request } => {
             let borrowed = sources
                 .iter()

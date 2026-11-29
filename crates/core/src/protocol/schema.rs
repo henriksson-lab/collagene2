@@ -2,7 +2,7 @@
 use crate::sequence::analysis::{CutSite, Enzyme, Match};
 use collagene_model::{Alphabet, Molecule};
 use serde::{Deserialize, Serialize};
-pub const WORKER_SCHEMA_VERSION: u16 = 155;
+pub const WORKER_SCHEMA_VERSION: u16 = 156;
 pub const CANDIDATE_SCHEMA_VERSION: u16 = 43;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1144,6 +1144,35 @@ pub enum AnalysisJob {
         request: crate::sequence::crispr::arrays::Request,
         format: crate::sequence::crispr::design_export::ExportFormat,
     },
+    InspectLinkedTranslation {
+        workspace: crate::documents::workspace::Workspace,
+        request: crate::sequence::translation_reference::linked::Request,
+    },
+    ExportLinkedTranslation {
+        workspace: crate::documents::workspace::Workspace,
+        request: crate::sequence::translation_reference::linked::Request,
+        format: crate::sequence::translation_reference::linked::Format,
+    },
+    ProposeControlConstructs {
+        candidate: crate::documents::transfer::Candidate,
+        target: Molecule,
+        request: crate::planning::controls::Request,
+    },
+    ExportControlConstructs {
+        candidate: crate::documents::transfer::Candidate,
+        target: Molecule,
+        proposal: crate::planning::controls::Request,
+        request: crate::planning::controls::export::Request,
+    },
+    CompileProteinDesign {
+        workspace: crate::documents::workspace::Workspace,
+        request: crate::protein::design::Request,
+    },
+    ExportProteinDesign {
+        workspace: crate::documents::workspace::Workspace,
+        report: crate::protein::design::Report,
+        format: crate::protein::design::ExportFormat,
+    },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AnalysisResult {
@@ -1391,6 +1420,12 @@ pub enum AnalysisResult {
     PrimeEditExport(crate::sequence::crispr::design_export::Exported),
     CrisprArray(crate::sequence::crispr::arrays::Report),
     CrisprArrayExport(crate::sequence::crispr::design_export::Exported),
+    LinkedTranslation(crate::sequence::translation_reference::linked::Report),
+    LinkedTranslationExport(crate::sequence::translation_reference::linked::Exported),
+    ControlConstructs(crate::planning::controls::Report),
+    ControlConstructsExport(crate::planning::controls::export::Exported),
+    ProteinDesign(crate::protein::design::Report),
+    ProteinDesignExport(crate::protein::design::Exported),
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnnotationExportReport {

@@ -1,0 +1,42 @@
+{
+  "source_commit": "b34439437cf7e3285cd5112104ac68dba9eb9a1d",
+  "desktop": {
+    "run": "https://github.com/henriksson-lab/collagene2/actions/runs/46264169820",
+    "conclusion": "success",
+    "artifacts": [
+      {
+        "platform": "macos-latest",
+        "size_in_bytes": 160022481,
+        "expired": false
+      },
+      {
+        "platform": "windows-latest",
+        "size_in_bytes": 64738854,
+        "expired": false
+      },
+      {
+        "platform": "ubuntu-22.04",
+        "size_in_bytes": 77786356,
+        "expired": false
+      }
+    ],
+    "scope": "Unsigned development packages. Artifact creation does not establish installation or graphical acceptance."
+  },
+  "scientific": {
+    "run": "https://github.com/henriksson-lab/collagene2/actions/runs/46264169817",
+    "conclusion": "failure",
+    "affected_targets": [
+      "collagene-core:assembly",
+      "collagene-core:materials",
+      "collagene-desktop-sync-host:publication_controls",
+      "collagene-desktop-sync-host:removal_controls"
+    ],
+    "correction_status": "LOCALLY_VERIFIED_IN_CONNECTED321_CASE_BATCH_CURRENT_SOURCE_CI_PENDING",
+    "corrections": [
+      "Match SelectedGoldenGate in the invalid final-selection junction fixture.",
+      "Expect current material format6 in three capsule/record assertions.",
+      "Declare current SBOL design profile2 in desktop-sharing source fixtures."
+    ]
+  },
+  "current_uncommitted_batch": "Not represented by these published CI results."
+}

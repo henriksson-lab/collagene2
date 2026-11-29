@@ -1,0 +1,1340 @@
+{
+  "release": "202643-4",
+  "release_note_source": "https://www.imgt.org/IMGT_vquest/data_releases",
+  "release_note_sha256": "2e5f34e7d2cf76f0ea5f9b3a6862f4758f8716203169e457c129869664c83e49",
+  "heavy_addition_release": "Release 202113-2 (30 March 2021)",
+  "groups": {
+    "IGHV": {
+      "scientific_name": "Macaca mulatta",
+      "ordered_labels": [
+        {
+          "number": 1,
+          "insertion": "None"
+        },
+        {
+          "number": 2,
+          "insertion": "None"
+        },
+        {
+          "number": 3,
+          "insertion": "None"
+        },
+        {
+          "number": 4,
+          "insertion": "None"
+        },
+        {
+          "number": 5,
+          "insertion": "None"
+        },
+        {
+          "number": 6,
+          "insertion": "None"
+        },
+        {
+          "number": 7,
+          "insertion": "None"
+        },
+        {
+          "number": 8,
+          "insertion": "None"
+        },
+        {
+          "number": 9,
+          "insertion": "None"
+        },
+        {
+          "number": 10,
+          "insertion": "None"
+        },
+        {
+          "number": 11,
+          "insertion": "None"
+        },
+        {
+          "number": 12,
+          "insertion": "None"
+        },
+        {
+          "number": 13,
+          "insertion": "None"
+        },
+        {
+          "number": 14,
+          "insertion": "None"
+        },
+        {
+          "number": 15,
+          "insertion": "None"
+        },
+        {
+          "number": 15,
+          "insertion": {
+            "Letters": "A"
+          }
+        },
+        {
+          "number": 16,
+          "insertion": "None"
+        },
+        {
+          "number": 17,
+          "insertion": "None"
+        },
+        {
+          "number": 18,
+          "insertion": "None"
+        },
+        {
+          "number": 19,
+          "insertion": "None"
+        },
+        {
+          "number": 20,
+          "insertion": "None"
+        },
+        {
+          "number": 21,
+          "insertion": "None"
+        },
+        {
+          "number": 22,
+          "insertion": "None"
+        },
+        {
+          "number": 23,
+          "insertion": "None"
+        },
+        {
+          "number": 24,
+          "insertion": "None"
+        },
+        {
+          "number": 25,
+          "insertion": "None"
+        },
+        {
+          "number": 26,
+          "insertion": "None"
+        },
+        {
+          "number": 26,
+          "insertion": {
+            "Letters": "A"
+          }
+        },
+        {
+          "number": 27,
+          "insertion": "None"
+        },
+        {
+          "number": 28,
+          "insertion": "None"
+        },
+        {
+          "number": 29,
+          "insertion": "None"
+        },
+        {
+          "number": 30,
+          "insertion": "None"
+        },
+        {
+          "number": 31,
+          "insertion": "None"
+        },
+        {
+          "number": 32,
+          "insertion": "None"
+        },
+        {
+          "number": 33,
+          "insertion": "None"
+        },
+        {
+          "number": 34,
+          "insertion": "None"
+        },
+        {
+          "number": 35,
+          "insertion": "None"
+        },
+        {
+          "number": 36,
+          "insertion": "None"
+        },
+        {
+          "number": 37,
+          "insertion": "None"
+        },
+        {
+          "number": 38,
+          "insertion": "None"
+        },
+        {
+          "number": 39,
+          "insertion": "None"
+        },
+        {
+          "number": 40,
+          "insertion": "None"
+        },
+        {
+          "number": 41,
+          "insertion": "None"
+        },
+        {
+          "number": 42,
+          "insertion": "None"
+        },
+        {
+          "number": 43,
+          "insertion": "None"
+        },
+        {
+          "number": 44,
+          "insertion": "None"
+        },
+        {
+          "number": 45,
+          "insertion": "None"
+        },
+        {
+          "number": 46,
+          "insertion": "None"
+        },
+        {
+          "number": 47,
+          "insertion": "None"
+        },
+        {
+          "number": 48,
+          "insertion": "None"
+        },
+        {
+          "number": 49,
+          "insertion": "None"
+        },
+        {
+          "number": 50,
+          "insertion": "None"
+        },
+        {
+          "number": 51,
+          "insertion": "None"
+        },
+        {
+          "number": 52,
+          "insertion": "None"
+        },
+        {
+          "number": 53,
+          "insertion": "None"
+        },
+        {
+          "number": 54,
+          "insertion": "None"
+        },
+        {
+          "number": 55,
+          "insertion": "None"
+        },
+        {
+          "number": 56,
+          "insertion": "None"
+        },
+        {
+          "number": 57,
+          "insertion": "None"
+        },
+        {
+          "number": 58,
+          "insertion": "None"
+        },
+        {
+          "number": 59,
+          "insertion": "None"
+        },
+        {
+          "number": 60,
+          "insertion": "None"
+        },
+        {
+          "number": 61,
+          "insertion": "None"
+        },
+        {
+          "number": 62,
+          "insertion": "None"
+        },
+        {
+          "number": 63,
+          "insertion": "None"
+        },
+        {
+          "number": 64,
+          "insertion": "None"
+        },
+        {
+          "number": 65,
+          "insertion": "None"
+        },
+        {
+          "number": 66,
+          "insertion": "None"
+        },
+        {
+          "number": 67,
+          "insertion": "None"
+        },
+        {
+          "number": 68,
+          "insertion": "None"
+        },
+        {
+          "number": 69,
+          "insertion": "None"
+        },
+        {
+          "number": 70,
+          "insertion": "None"
+        },
+        {
+          "number": 71,
+          "insertion": "None"
+        },
+        {
+          "number": 72,
+          "insertion": "None"
+        },
+        {
+          "number": 73,
+          "insertion": "None"
+        },
+        {
+          "number": 74,
+          "insertion": "None"
+        },
+        {
+          "number": 75,
+          "insertion": "None"
+        },
+        {
+          "number": 76,
+          "insertion": "None"
+        },
+        {
+          "number": 77,
+          "insertion": "None"
+        },
+        {
+          "number": 78,
+          "insertion": "None"
+        },
+        {
+          "number": 79,
+          "insertion": "None"
+        },
+        {
+          "number": 80,
+          "insertion": "None"
+        },
+        {
+          "number": 81,
+          "insertion": "None"
+        },
+        {
+          "number": 82,
+          "insertion": "None"
+        },
+        {
+          "number": 83,
+          "insertion": "None"
+        },
+        {
+          "number": 84,
+          "insertion": "None"
+        },
+        {
+          "number": 85,
+          "insertion": "None"
+        },
+        {
+          "number": 86,
+          "insertion": "None"
+        },
+        {
+          "number": 87,
+          "insertion": "None"
+        },
+        {
+          "number": 88,
+          "insertion": "None"
+        },
+        {
+          "number": 89,
+          "insertion": "None"
+        },
+        {
+          "number": 90,
+          "insertion": "None"
+        },
+        {
+          "number": 91,
+          "insertion": "None"
+        },
+        {
+          "number": 92,
+          "insertion": "None"
+        },
+        {
+          "number": 93,
+          "insertion": "None"
+        },
+        {
+          "number": 94,
+          "insertion": "None"
+        },
+        {
+          "number": 95,
+          "insertion": "None"
+        },
+        {
+          "number": 96,
+          "insertion": "None"
+        },
+        {
+          "number": 97,
+          "insertion": "None"
+        },
+        {
+          "number": 98,
+          "insertion": "None"
+        },
+        {
+          "number": 99,
+          "insertion": "None"
+        },
+        {
+          "number": 100,
+          "insertion": "None"
+        },
+        {
+          "number": 101,
+          "insertion": "None"
+        },
+        {
+          "number": 102,
+          "insertion": "None"
+        },
+        {
+          "number": 103,
+          "insertion": "None"
+        },
+        {
+          "number": 104,
+          "insertion": "None"
+        }
+      ],
+      "additional_labels": [
+        "15A",
+        "26A"
+      ],
+      "primary_display_url": "https://www.imgt.org/3Dstructure-DB/cgi/DomainDisplay-include.cgi?species=Macaca+mulatta&groups=IGHV",
+      "primary_display_sha256": "2a39c5a440a05a5b5d87373dfd645aca4d2d3900edc92576e608329acc729c4b",
+      "scope": "Fixed primary reference display metadata, no query sequence/classifier submitted. Letters marked insertion in labeled header explicitly lie after20, or50A/B, within source strand ranges16..26 and47..55. Heavy15A/26A independently explicit in release202113-2.",
+      "regions": {
+        "15A": "Fr1",
+        "26A": "Fr1"
+      }
+    },
+    "IGKV": {
+      "scientific_name": "Macaca mulatta",
+      "ordered_labels": [
+        {
+          "number": 1,
+          "insertion": "None"
+        },
+        {
+          "number": 2,
+          "insertion": "None"
+        },
+        {
+          "number": 3,
+          "insertion": "None"
+        },
+        {
+          "number": 4,
+          "insertion": "None"
+        },
+        {
+          "number": 5,
+          "insertion": "None"
+        },
+        {
+          "number": 6,
+          "insertion": "None"
+        },
+        {
+          "number": 7,
+          "insertion": "None"
+        },
+        {
+          "number": 8,
+          "insertion": "None"
+        },
+        {
+          "number": 9,
+          "insertion": "None"
+        },
+        {
+          "number": 10,
+          "insertion": "None"
+        },
+        {
+          "number": 11,
+          "insertion": "None"
+        },
+        {
+          "number": 12,
+          "insertion": "None"
+        },
+        {
+          "number": 13,
+          "insertion": "None"
+        },
+        {
+          "number": 14,
+          "insertion": "None"
+        },
+        {
+          "number": 15,
+          "insertion": "None"
+        },
+        {
+          "number": 16,
+          "insertion": "None"
+        },
+        {
+          "number": 17,
+          "insertion": "None"
+        },
+        {
+          "number": 18,
+          "insertion": "None"
+        },
+        {
+          "number": 19,
+          "insertion": "None"
+        },
+        {
+          "number": 20,
+          "insertion": "None"
+        },
+        {
+          "number": 20,
+          "insertion": {
+            "Letters": "A"
+          }
+        },
+        {
+          "number": 21,
+          "insertion": "None"
+        },
+        {
+          "number": 22,
+          "insertion": "None"
+        },
+        {
+          "number": 23,
+          "insertion": "None"
+        },
+        {
+          "number": 24,
+          "insertion": "None"
+        },
+        {
+          "number": 25,
+          "insertion": "None"
+        },
+        {
+          "number": 26,
+          "insertion": "None"
+        },
+        {
+          "number": 27,
+          "insertion": "None"
+        },
+        {
+          "number": 28,
+          "insertion": "None"
+        },
+        {
+          "number": 29,
+          "insertion": "None"
+        },
+        {
+          "number": 30,
+          "insertion": "None"
+        },
+        {
+          "number": 31,
+          "insertion": "None"
+        },
+        {
+          "number": 32,
+          "insertion": "None"
+        },
+        {
+          "number": 33,
+          "insertion": "None"
+        },
+        {
+          "number": 34,
+          "insertion": "None"
+        },
+        {
+          "number": 35,
+          "insertion": "None"
+        },
+        {
+          "number": 36,
+          "insertion": "None"
+        },
+        {
+          "number": 37,
+          "insertion": "None"
+        },
+        {
+          "number": 38,
+          "insertion": "None"
+        },
+        {
+          "number": 39,
+          "insertion": "None"
+        },
+        {
+          "number": 40,
+          "insertion": "None"
+        },
+        {
+          "number": 41,
+          "insertion": "None"
+        },
+        {
+          "number": 42,
+          "insertion": "None"
+        },
+        {
+          "number": 43,
+          "insertion": "None"
+        },
+        {
+          "number": 44,
+          "insertion": "None"
+        },
+        {
+          "number": 45,
+          "insertion": "None"
+        },
+        {
+          "number": 46,
+          "insertion": "None"
+        },
+        {
+          "number": 47,
+          "insertion": "None"
+        },
+        {
+          "number": 48,
+          "insertion": "None"
+        },
+        {
+          "number": 49,
+          "insertion": "None"
+        },
+        {
+          "number": 50,
+          "insertion": "None"
+        },
+        {
+          "number": 51,
+          "insertion": "None"
+        },
+        {
+          "number": 52,
+          "insertion": "None"
+        },
+        {
+          "number": 53,
+          "insertion": "None"
+        },
+        {
+          "number": 54,
+          "insertion": "None"
+        },
+        {
+          "number": 55,
+          "insertion": "None"
+        },
+        {
+          "number": 56,
+          "insertion": "None"
+        },
+        {
+          "number": 57,
+          "insertion": "None"
+        },
+        {
+          "number": 58,
+          "insertion": "None"
+        },
+        {
+          "number": 59,
+          "insertion": "None"
+        },
+        {
+          "number": 60,
+          "insertion": "None"
+        },
+        {
+          "number": 61,
+          "insertion": "None"
+        },
+        {
+          "number": 62,
+          "insertion": "None"
+        },
+        {
+          "number": 63,
+          "insertion": "None"
+        },
+        {
+          "number": 64,
+          "insertion": "None"
+        },
+        {
+          "number": 65,
+          "insertion": "None"
+        },
+        {
+          "number": 66,
+          "insertion": "None"
+        },
+        {
+          "number": 67,
+          "insertion": "None"
+        },
+        {
+          "number": 68,
+          "insertion": "None"
+        },
+        {
+          "number": 69,
+          "insertion": "None"
+        },
+        {
+          "number": 70,
+          "insertion": "None"
+        },
+        {
+          "number": 71,
+          "insertion": "None"
+        },
+        {
+          "number": 72,
+          "insertion": "None"
+        },
+        {
+          "number": 73,
+          "insertion": "None"
+        },
+        {
+          "number": 74,
+          "insertion": "None"
+        },
+        {
+          "number": 75,
+          "insertion": "None"
+        },
+        {
+          "number": 76,
+          "insertion": "None"
+        },
+        {
+          "number": 77,
+          "insertion": "None"
+        },
+        {
+          "number": 78,
+          "insertion": "None"
+        },
+        {
+          "number": 79,
+          "insertion": "None"
+        },
+        {
+          "number": 80,
+          "insertion": "None"
+        },
+        {
+          "number": 81,
+          "insertion": "None"
+        },
+        {
+          "number": 82,
+          "insertion": "None"
+        },
+        {
+          "number": 83,
+          "insertion": "None"
+        },
+        {
+          "number": 84,
+          "insertion": "None"
+        },
+        {
+          "number": 85,
+          "insertion": "None"
+        },
+        {
+          "number": 86,
+          "insertion": "None"
+        },
+        {
+          "number": 87,
+          "insertion": "None"
+        },
+        {
+          "number": 88,
+          "insertion": "None"
+        },
+        {
+          "number": 89,
+          "insertion": "None"
+        },
+        {
+          "number": 90,
+          "insertion": "None"
+        },
+        {
+          "number": 91,
+          "insertion": "None"
+        },
+        {
+          "number": 92,
+          "insertion": "None"
+        },
+        {
+          "number": 93,
+          "insertion": "None"
+        },
+        {
+          "number": 94,
+          "insertion": "None"
+        },
+        {
+          "number": 95,
+          "insertion": "None"
+        },
+        {
+          "number": 96,
+          "insertion": "None"
+        },
+        {
+          "number": 97,
+          "insertion": "None"
+        },
+        {
+          "number": 98,
+          "insertion": "None"
+        },
+        {
+          "number": 99,
+          "insertion": "None"
+        },
+        {
+          "number": 100,
+          "insertion": "None"
+        },
+        {
+          "number": 101,
+          "insertion": "None"
+        },
+        {
+          "number": 102,
+          "insertion": "None"
+        },
+        {
+          "number": 103,
+          "insertion": "None"
+        },
+        {
+          "number": 104,
+          "insertion": "None"
+        }
+      ],
+      "additional_labels": [
+        "20A"
+      ],
+      "primary_display_url": "https://www.imgt.org/3Dstructure-DB/cgi/DomainDisplay-include.cgi?species=Macaca+mulatta&groups=IGKV",
+      "primary_display_sha256": "191e4c9cedb5ed3fa76563c68a8a25b5443c57abb9ca57cb90651e086bc48f64",
+      "scope": "Fixed primary reference display metadata, no query sequence/classifier submitted. Letters marked insertion in labeled header explicitly lie after20, or50A/B, within source strand ranges16..26 and47..55. Heavy15A/26A independently explicit in release202113-2.",
+      "regions": {
+        "20A": "Fr1"
+      }
+    },
+    "IGLV": {
+      "scientific_name": "Macaca mulatta",
+      "ordered_labels": [
+        {
+          "number": 1,
+          "insertion": "None"
+        },
+        {
+          "number": 2,
+          "insertion": "None"
+        },
+        {
+          "number": 3,
+          "insertion": "None"
+        },
+        {
+          "number": 4,
+          "insertion": "None"
+        },
+        {
+          "number": 5,
+          "insertion": "None"
+        },
+        {
+          "number": 6,
+          "insertion": "None"
+        },
+        {
+          "number": 7,
+          "insertion": "None"
+        },
+        {
+          "number": 8,
+          "insertion": "None"
+        },
+        {
+          "number": 9,
+          "insertion": "None"
+        },
+        {
+          "number": 10,
+          "insertion": "None"
+        },
+        {
+          "number": 11,
+          "insertion": "None"
+        },
+        {
+          "number": 12,
+          "insertion": "None"
+        },
+        {
+          "number": 13,
+          "insertion": "None"
+        },
+        {
+          "number": 14,
+          "insertion": "None"
+        },
+        {
+          "number": 15,
+          "insertion": "None"
+        },
+        {
+          "number": 16,
+          "insertion": "None"
+        },
+        {
+          "number": 17,
+          "insertion": "None"
+        },
+        {
+          "number": 18,
+          "insertion": "None"
+        },
+        {
+          "number": 19,
+          "insertion": "None"
+        },
+        {
+          "number": 20,
+          "insertion": "None"
+        },
+        {
+          "number": 20,
+          "insertion": {
+            "Letters": "A"
+          }
+        },
+        {
+          "number": 21,
+          "insertion": "None"
+        },
+        {
+          "number": 22,
+          "insertion": "None"
+        },
+        {
+          "number": 23,
+          "insertion": "None"
+        },
+        {
+          "number": 24,
+          "insertion": "None"
+        },
+        {
+          "number": 25,
+          "insertion": "None"
+        },
+        {
+          "number": 26,
+          "insertion": "None"
+        },
+        {
+          "number": 27,
+          "insertion": "None"
+        },
+        {
+          "number": 28,
+          "insertion": "None"
+        },
+        {
+          "number": 29,
+          "insertion": "None"
+        },
+        {
+          "number": 30,
+          "insertion": "None"
+        },
+        {
+          "number": 31,
+          "insertion": "None"
+        },
+        {
+          "number": 32,
+          "insertion": "None"
+        },
+        {
+          "number": 33,
+          "insertion": "None"
+        },
+        {
+          "number": 34,
+          "insertion": "None"
+        },
+        {
+          "number": 35,
+          "insertion": "None"
+        },
+        {
+          "number": 36,
+          "insertion": "None"
+        },
+        {
+          "number": 37,
+          "insertion": "None"
+        },
+        {
+          "number": 38,
+          "insertion": "None"
+        },
+        {
+          "number": 39,
+          "insertion": "None"
+        },
+        {
+          "number": 40,
+          "insertion": "None"
+        },
+        {
+          "number": 41,
+          "insertion": "None"
+        },
+        {
+          "number": 42,
+          "insertion": "None"
+        },
+        {
+          "number": 43,
+          "insertion": "None"
+        },
+        {
+          "number": 44,
+          "insertion": "None"
+        },
+        {
+          "number": 45,
+          "insertion": "None"
+        },
+        {
+          "number": 46,
+          "insertion": "None"
+        },
+        {
+          "number": 47,
+          "insertion": "None"
+        },
+        {
+          "number": 48,
+          "insertion": "None"
+        },
+        {
+          "number": 49,
+          "insertion": "None"
+        },
+        {
+          "number": 50,
+          "insertion": "None"
+        },
+        {
+          "number": 50,
+          "insertion": {
+            "Letters": "A"
+          }
+        },
+        {
+          "number": 50,
+          "insertion": {
+            "Letters": "B"
+          }
+        },
+        {
+          "number": 51,
+          "insertion": "None"
+        },
+        {
+          "number": 52,
+          "insertion": "None"
+        },
+        {
+          "number": 53,
+          "insertion": "None"
+        },
+        {
+          "number": 54,
+          "insertion": "None"
+        },
+        {
+          "number": 55,
+          "insertion": "None"
+        },
+        {
+          "number": 56,
+          "insertion": "None"
+        },
+        {
+          "number": 57,
+          "insertion": "None"
+        },
+        {
+          "number": 58,
+          "insertion": "None"
+        },
+        {
+          "number": 59,
+          "insertion": "None"
+        },
+        {
+          "number": 60,
+          "insertion": "None"
+        },
+        {
+          "number": 61,
+          "insertion": "None"
+        },
+        {
+          "number": 62,
+          "insertion": "None"
+        },
+        {
+          "number": 63,
+          "insertion": "None"
+        },
+        {
+          "number": 64,
+          "insertion": "None"
+        },
+        {
+          "number": 65,
+          "insertion": "None"
+        },
+        {
+          "number": 66,
+          "insertion": "None"
+        },
+        {
+          "number": 67,
+          "insertion": "None"
+        },
+        {
+          "number": 68,
+          "insertion": "None"
+        },
+        {
+          "number": 69,
+          "insertion": "None"
+        },
+        {
+          "number": 70,
+          "insertion": "None"
+        },
+        {
+          "number": 71,
+          "insertion": "None"
+        },
+        {
+          "number": 72,
+          "insertion": "None"
+        },
+        {
+          "number": 73,
+          "insertion": "None"
+        },
+        {
+          "number": 74,
+          "insertion": "None"
+        },
+        {
+          "number": 75,
+          "insertion": "None"
+        },
+        {
+          "number": 76,
+          "insertion": "None"
+        },
+        {
+          "number": 77,
+          "insertion": "None"
+        },
+        {
+          "number": 78,
+          "insertion": "None"
+        },
+        {
+          "number": 79,
+          "insertion": "None"
+        },
+        {
+          "number": 80,
+          "insertion": "None"
+        },
+        {
+          "number": 81,
+          "insertion": "None"
+        },
+        {
+          "number": 82,
+          "insertion": "None"
+        },
+        {
+          "number": 83,
+          "insertion": "None"
+        },
+        {
+          "number": 84,
+          "insertion": "None"
+        },
+        {
+          "number": 85,
+          "insertion": "None"
+        },
+        {
+          "number": 86,
+          "insertion": "None"
+        },
+        {
+          "number": 87,
+          "insertion": "None"
+        },
+        {
+          "number": 88,
+          "insertion": "None"
+        },
+        {
+          "number": 89,
+          "insertion": "None"
+        },
+        {
+          "number": 90,
+          "insertion": "None"
+        },
+        {
+          "number": 91,
+          "insertion": "None"
+        },
+        {
+          "number": 92,
+          "insertion": "None"
+        },
+        {
+          "number": 93,
+          "insertion": "None"
+        },
+        {
+          "number": 94,
+          "insertion": "None"
+        },
+        {
+          "number": 95,
+          "insertion": "None"
+        },
+        {
+          "number": 96,
+          "insertion": "None"
+        },
+        {
+          "number": 97,
+          "insertion": "None"
+        },
+        {
+          "number": 98,
+          "insertion": "None"
+        },
+        {
+          "number": 99,
+          "insertion": "None"
+        },
+        {
+          "number": 100,
+          "insertion": "None"
+        },
+        {
+          "number": 101,
+          "insertion": "None"
+        },
+        {
+          "number": 102,
+          "insertion": "None"
+        },
+        {
+          "number": 103,
+          "insertion": "None"
+        },
+        {
+          "number": 104,
+          "insertion": "None"
+        }
+      ],
+      "additional_labels": [
+        "20A",
+        "50A",
+        "50B"
+      ],
+      "primary_display_url": "https://www.imgt.org/3Dstructure-DB/cgi/DomainDisplay-include.cgi?species=Macaca+mulatta&groups=IGLV",
+      "primary_display_sha256": "95185c07413ab3532b0b63c82981a6bfa82f876aa61d266ef3ee3040e02d9ae9",
+      "scope": "Fixed primary reference display metadata, no query sequence/classifier submitted. Letters marked insertion in labeled header explicitly lie after20, or50A/B, within source strand ranges16..26 and47..55. Heavy15A/26A independently explicit in release202113-2.",
+      "regions": {
+        "20A": "Fr1",
+        "50A": "Fr2",
+        "50B": "Fr2"
+      }
+    }
+  }
+}

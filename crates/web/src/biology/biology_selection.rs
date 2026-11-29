@@ -87,65 +87,6 @@ pub fn capture(
     Ok(location)
 }
 
-/// A declared origin is navigable only when its exact event is retained in the
-/// protein's ancestry. This does not assert that later protein edits still match.
-pub fn origin<'a>(
-    frame: &'a collagene_core::documents::workspace::Workspace,
-    protein: &EventBinding,
-    requested: &EventBinding,
-) -> Result<&'a Molecule, String> {
-    frame.validate().map_err(|e| e.to_string())?;
-    let events = frame
-        .history
-        .iter()
-        .map(|e| (e.id.as_str(), e))
-        .collect::<std::collections::BTreeMap<_, _>>();
-    let event = events
-        .get(protein.event_id.as_str())
-        .ok_or("The protein event is unavailable.")?;
-    if event.document_id != protein.document_id || event.revision != protein.revision {
-        return Err("The protein event differs from its source link.".into());
-    }
-    let molecule = frame
-        .revisions
-        .get(&protein.revision)
-        .ok_or("The protein revision is unavailable.")?;
-    if molecule.sequence.alphabet() != collagene_model::Alphabet::Protein
-        || molecule.metadata.get("translation:source_document") != Some(&requested.document_id)
-        || molecule.metadata.get("translation:source_event") != Some(&requested.event_id)
-        || molecule.metadata.get("translation:source_revision") != Some(&requested.revision)
-    {
-        return Err("This document has no matching declared translation origin.".into());
-    }
-    let mut pending = vec![protein.event_id.as_str()];
-    let mut visited = std::collections::BTreeSet::new();
-    while let Some(id) = pending.pop() {
-        if !visited.insert(id) {
-            continue;
-        }
-        let event = events
-            .get(id)
-            .ok_or("A translation ancestor is unavailable.")?;
-        if id == requested.event_id {
-            if event.document_id != requested.document_id || event.revision != requested.revision {
-                return Err(
-                    "The translation origin event has different ownership or content.".into(),
-                );
-            }
-            let source = frame
-                .revisions
-                .get(&requested.revision)
-                .ok_or("The translation origin revision is unavailable.")?;
-            if source.sequence.alphabet() == collagene_model::Alphabet::Protein {
-                return Err("A translation origin must be a nucleotide reference.".into());
-            }
-            return Ok(source);
-        }
-        pending.extend(event.parents.iter().map(String::as_str));
-    }
-    Err("The declared translation source is not retained in this document's ancestry.".into())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -271,7 +212,15 @@ mod tests {
         frame.active_document = "protein".into();
         source.contribute(&mut frame).unwrap();
         derived.contribute(&mut frame).unwrap();
-        assert_eq!(origin(&frame, &protein_binding, &original).unwrap(), &dna);
+        assert_eq!(
+            collagene_core::sequence::translation_reference::linked::declared_origin(
+                &frame,
+                &protein_binding,
+                &original
+            )
+            .unwrap(),
+            &dna
+        );
         let imported = DocumentHistory::new("imported", protein).unwrap();
         let imported_binding = EventBinding {
             document_id: imported.id.clone(),
@@ -279,9 +228,23 @@ mod tests {
             revision: imported.head_revision().into(),
         };
         imported.contribute(&mut frame).unwrap();
-        assert!(origin(&frame, &imported_binding, &original).is_err());
+        assert!(
+            collagene_core::sequence::translation_reference::linked::declared_origin(
+                &frame,
+                &imported_binding,
+                &original
+            )
+            .is_err()
+        );
         let mut alias = original;
         alias.document_id = "other".into();
-        assert!(origin(&frame, &protein_binding, &alias).is_err());
+        assert!(
+            collagene_core::sequence::translation_reference::linked::declared_origin(
+                &frame,
+                &protein_binding,
+                &alias
+            )
+            .is_err()
+        );
     }
 }

@@ -146,6 +146,21 @@ pub fn ManualPlanEditor(
         Ok(())
     });
     let source_generation = RwSignal::new(0u64);
+    let capture_controls = Callback::new(move |plan: DesignPlan| {
+        guard.run(())?;
+        documents.with_untracked(|docs| {
+            let target_binding = frame.with_value(|frame| frame.target.clone());
+            bindings.with_untracked(|bindings| {
+                plan_editing_sources::bind_plan_inputs(docs, &target_binding, bindings, &plan)
+            })?;
+            let target =
+                plan_editing_sources::resolve_target(docs, &target_binding, &plan.target_revision)?;
+            model_preflight(&[target]).map_err(|error| error.to_string())?;
+            let candidate = Candidate::new(plan);
+            candidate.validate().map_err(|error| error.to_string())?;
+            Ok((candidate, target.clone()))
+        })
+    });
     let bind_joint = Callback::new(
         move |(plan, settings): (
             DesignPlan,
@@ -346,5 +361,5 @@ pub fn ManualPlanEditor(
     let target_label=frame.with_value(|f|format!("Independent target: document {} · event {} · revision {}. Viewer navigation does not replace this target.",f.target.document_id,f.target.event_id,f.target.revision));
     view! {<p class="helper">{target_label}</p><p class="helper">"Choose an exact event for each unbound original input. Equal DNA in another document does not choose its ancestry."</p>
         <p class="helper" role="status">{move||catalog.with(|result|match result {Err(error)=>error.clone(),Ok(catalog) if catalog.omitted>0=>format!("{} additional historical source choices omitted. Activate the wanted event in its document history and reopen this editor to include it as a current source.",catalog.omitted),_=>String::new()})}</p>
-        <PlanEditingView candidate=original epoch input_sources capture_input bound_input_ids bind_reaction_target bind_joint source_generation validate_joint_scope=guard on_apply=apply on_close/>}.into_any()
+        <PlanEditingView candidate=original epoch input_sources capture_input bound_input_ids bind_reaction_target bind_joint capture_controls source_generation validate_source_scope=guard on_apply=apply on_close/>}.into_any()
 }

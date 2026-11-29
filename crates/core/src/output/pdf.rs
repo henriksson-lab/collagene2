@@ -665,6 +665,7 @@ Bottom strand 5prime to 3prime: {}",
 
 #[derive(Clone, Copy)]
 pub(crate) enum DocumentaryKind {
+    ControlConstructs,
     EditingSequence,
     SequenceComparison,
     PlateLayout,
@@ -673,6 +674,7 @@ pub(crate) enum DocumentaryKind {
 impl DocumentaryKind {
     fn header(self) -> &'static str {
         match self {
+            Self::ControlConstructs => "COLLAGENE 2 / REQUESTED CONTROL REFERENCES",
             Self::EditingSequence => "COLLAGENE 2 / EDITING SEQUENCE DESIGN",
             Self::SequenceComparison => "COLLAGENE 2 / SEQUENCE COMPARISON",
             Self::PlateLayout => "COLLAGENE 2 / PLATE LAYOUT",
@@ -681,6 +683,7 @@ impl DocumentaryKind {
     }
     fn footer(self) -> (&'static str, &'static str) {
         match self {
+            Self::ControlConstructs => ("Plan", "Controls"),
             Self::EditingSequence => ("Source", "Design"),
             Self::SequenceComparison => ("Reference", "Query"),
             Self::PlateLayout => ("Layout", "Context"),
@@ -689,6 +692,7 @@ impl DocumentaryKind {
     }
     fn producer(self) -> &'static str {
         match self {
+            Self::ControlConstructs => "Collagene embedded Rust control reference exporter",
             Self::EditingSequence => "Collagene embedded Rust editing sequence exporter",
             Self::SequenceComparison => "Collagene embedded Rust comparison exporter",
             Self::PlateLayout => "Collagene embedded Rust plate layout exporter",

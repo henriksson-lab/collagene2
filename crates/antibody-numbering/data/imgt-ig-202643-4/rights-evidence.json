@@ -1,0 +1,51 @@
+{
+  "source_captures": [
+    {
+      "file": "terms.html",
+      "url": "https://www.imgt.org/about/termsofuse.php",
+      "final_url": "https://www.imgt.org/about/termsofuse.php",
+      "bytes": 15176,
+      "sha256": "c6f60da832255a20086021ba6b23843ade8f432676f1703de693605d24ca4bcc",
+      "retrieved_utc": "2026-11-29T12:28:54.948484+00:00",
+      "last_modified": null
+    },
+    {
+      "file": "README.txt",
+      "url": "https://www.imgt.org/download/V-QUEST/README.txt",
+      "final_url": "https://www.imgt.org/download/V-QUEST/README.txt",
+      "bytes": 6260,
+      "sha256": "5e4c12fb107f72621d1c091c0ba5ff2f107eaf26f55830f539946b6da29bd9f8",
+      "retrieved_utc": "2026-11-29T12:28:54.941830+00:00",
+      "last_modified": "Mon, 29 Jul 2019 11:57:06 GMT"
+    },
+    {
+      "file": "elixir-2026.html",
+      "url": "https://elixir-europe.org/news/IMGT",
+      "final_url": "https://elixir-europe.org/news/IMGT",
+      "bytes": 54851,
+      "sha256": "971d660f0cf7cf4aa7f491463def156a2f0f73783281153b4544d2e97517694b",
+      "retrieved_utc": "2026-11-29T12:28:55.251182+00:00",
+      "last_modified": null
+    },
+    {
+      "file": "release.txt",
+      "url": "https://www.imgt.org/download/V-QUEST/IMGT_vquest_release.txt",
+      "final_url": "https://www.imgt.org/download/V-QUEST/IMGT_vquest_release.txt",
+      "bytes": 26,
+      "sha256": "75a59e4171ad5e476c31921d6241c65e00bd599a96e8eb0a12e0652a03f4a21d",
+      "retrieved_utc": "2026-11-29T12:28:55.131095+00:00",
+      "last_modified": "Thu, 22 Oct 2026 12:29:16 GMT"
+    },
+    {
+      "file": "reference-directory.html",
+      "url": "https://www.imgt.org/vquest/refseqh.html",
+      "final_url": "https://www.imgt.org/vquest/refseqh.html",
+      "bytes": 313586,
+      "sha256": "aa4b12463f12b7c8412bea34fb71fafc5492b664275323783ccdd41772499942",
+      "retrieved_utc": "2026-11-29T12:28:55.538855+00:00",
+      "last_modified": null
+    }
+  ],
+  "reliance": "Current explicit IMGT data/metadata CC BY4.0 grant to public/private users, corroborated by ELIXIR3Sep2026. Older mixed software/data README notice retained as discrepancy; not asserted expressly revoked.",
+  "included_assets": "Only biological data and independently extracted factual metadata; no website/tool code, diagrams, logos or publisher images."
+}

@@ -223,8 +223,16 @@ fn mouse_heavy_reference_context_routes_without_extending_species_or_scheme_scop
     let mut light = options.clone();
     light.references.loci = vec![n::v_mapping::Locus::Kappa];
     assert!(t::request_revision(&molecule, &light, &limits, &selection()).is_err());
-    let unsupported = t::Selection {
+    let supported = t::Selection {
         numbering_scheme: t::NumberingScheme::Kabat1991,
+        region_definition: t::RegionDefinition::North2011,
+    };
+    assert_ne!(
+        expected,
+        t::request_revision(&molecule, &options, &limits, &supported).unwrap()
+    );
+    let unsupported = t::Selection {
+        numbering_scheme: t::NumberingScheme::Martin2008,
         region_definition: t::RegionDefinition::Imgt,
     };
     assert!(t::request_revision(&molecule, &options, &limits, &unsupported).is_err());
@@ -416,4 +424,134 @@ fn martin_and_independent_abm_regions_roundtrip_the_actual_worker_source() {
     };
     selection.numbering_scheme = t::NumberingScheme::Chothia1997;
     assert!(protocol::execution::process_request(&stale.encode().unwrap()).is_err());
+}
+
+#[test]
+fn actual_aho_primary_anchor_and_source_gap_order_roundtrip_worker_transport() {
+    let (mut molecule, options, limits) = inputs();
+    molecule.sequence=Sequence::new(Alphabet::Protein,
+        "EVQLLESGGGLVQPGGSLRLSCAASGFTFSSYAMSWVRQAPGKGLEWVSAISGSGGSTYYADSVKGRFTISRDNSKNTLYLQMNSLRAEDTAVYYCARDYGMDVAAADAWGQGTLVTVSS").unwrap();
+    let selection = t::Selection {
+        numbering_scheme: t::NumberingScheme::AHo2001,
+        region_definition: t::RegionDefinition::Imgt,
+    };
+    let request = Request {
+        id: 48,
+        revision: t::request_revision(&molecule, &options, &limits, &selection).unwrap(),
+        job: AnalysisJob::AnalyzeAntibody {
+            molecule: molecule.clone(),
+            options: options.clone(),
+            limits: limits.clone(),
+            selection: selection.clone(),
+        },
+    };
+    let mut session = protocol::session::AnalysisSession::default();
+    let reply =
+        Response::decode(&session.process_request(&request.encode().unwrap()).unwrap()).unwrap();
+    let AnalysisResult::Antibody(report) = reply.result else {
+        panic!("antibody result")
+    };
+    assert_eq!(report.selection, selection);
+    report
+        .validate_for(&molecule, &options, &limits, &selection)
+        .unwrap();
+    let row = report.tracks[0]
+        .residues
+        .iter()
+        .find(|row| row.source_index == 28)
+        .unwrap();
+    assert_eq!(row.assignment.as_ref().unwrap().position.to_string(), "31");
+    assert_eq!(
+        row.assignment.as_ref().unwrap().evidence,
+        t::AssignmentEvidence::PrimaryAHoAnchor {
+            fact_id: "primary-heavy-gap28".into()
+        }
+    );
+    let mut wrong = report;
+    wrong.tracks[0]
+        .residues
+        .iter_mut()
+        .find(|row| row.source_index == 28)
+        .unwrap()
+        .assignment
+        .as_mut()
+        .unwrap()
+        .position = "32".parse().unwrap();
+    assert!(wrong.validate_binding(&reply.revision).is_err());
+}
+
+#[test]
+fn actual_mouse_traj35_twelve_codon_tail_reaches_worker_track_position129() {
+    let sequence = "GQQVQQSPASLVLQEGENAELQCNFSSTATQLQWFYQRPGGSLVSLLYNPSGTKHTGRLTSTTVTKERRSSLHISSSQITDSGTYFCAAAFGSGTKVIPCLP";
+    let source = Molecule {
+        name: "Literal mouseTRAJ35 complete codon tail".into(),
+        sequence: Sequence::new(Alphabet::Protein, sequence).unwrap(),
+        topology: Topology::Linear,
+        features: vec![],
+        metadata: Default::default(),
+        original_genbank: None,
+    };
+    let options = d::Options {
+        references: n::v_mapping::ReferenceSelection {
+            corpus: n::references::pin(n::references::MOUSE_TCR_ID).unwrap(),
+            loci: vec![n::v_mapping::Locus::TcrAlpha],
+        },
+        v_scoring: n::v_mapping::Scoring {
+            observed_reward: 5,
+            frequency_bonus: 8,
+            unseen_penalty: -6,
+            gap_open: -12,
+            gap_extend: -2,
+            minimum_score: 300,
+        },
+        min_cdr3_residues: 2,
+        max_cdr3_residues: 32,
+        max_fr4_mismatches: 0,
+    };
+    let limits = d::Limits {
+        v_mapping: n::v_mapping::Limits {
+            max_cells: 2_000_000,
+            max_endpoints_per_locus: 64,
+            max_trace_states: 2_000_000,
+        },
+        max_scan_windows: 2_000_000,
+        max_candidates: 64,
+    };
+    let settings = t::Selection {
+        numbering_scheme: t::NumberingScheme::Imgt,
+        region_definition: t::RegionDefinition::Imgt,
+    };
+    let context = t::request_revision(&source, &options, &limits, &settings).unwrap();
+    let request = Request {
+        id: 129,
+        revision: context.clone(),
+        job: AnalysisJob::AnalyzeAntibody {
+            molecule: source.clone(),
+            options: options.clone(),
+            limits: limits.clone(),
+            selection: settings.clone(),
+        },
+    };
+    let response = Response::decode(
+        &protocol::execution::process_request(&request.encode().unwrap()).unwrap(),
+    )
+    .unwrap();
+    let AnalysisResult::Antibody(report) = response.result else {
+        panic!("wrong result");
+    };
+    report.validate_binding(&context).unwrap();
+    let label: n::Position = "129".parse().unwrap();
+    let row = report
+        .tracks
+        .iter()
+        .flat_map(|track| &track.residues)
+        .find(|row| {
+            row.assignment
+                .as_ref()
+                .is_some_and(|assignment| assignment.position == label)
+        })
+        .expect("actual source codon129 retained through wire decoder");
+    assert_eq!(row.residue, 'P');
+    assert_eq!(row.source_index + 1, sequence.len());
+    assert_eq!(row.region, Some(t::Region::Fr4));
 }

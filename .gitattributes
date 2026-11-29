@@ -3,3 +3,7 @@
 crates/*/tests/data/** -text
 crates/core/src/sequence/codon_design/hosts/data/** -text
 crates/antibody-numbering/data/** -text
+
+# Curated profile limits and source pins apply to the exact embedded bytes.
+crates/assembly-standards/data/** -text
+crates/assembly-standards/tests/fixtures/** -text

@@ -1,0 +1,234 @@
+{
+  "recorded_at": "2026-11-29T07:26:39.335449+00:00",
+  "source_commit": "4c883cd0497d3d52927bd75099e5ef6919e7b973",
+  "failed_windows_job": 141259572192,
+  "failure": "Git autocrlf expanded two exact embedded profiles beyond their128KiB raw decode guard. Three direct library cases and dependent catalogue consumers then refused.",
+  "policy": "Preserve exact curated profile and fixture bytes on checkout. No runtime decoder normalization, compatibility path or relaxed byte cap.",
+  "check": "git -c core.autocrlf=true cat-file --filters HEAD:<path> compared byte-for-byte with git cat-file blob HEAD:<path>",
+  "before": [
+    {
+      "path": "crates/assembly-standards/data/emma-2017-entry-boundaries/profile.json",
+      "blob_bytes": 78221,
+      "windows_checkout_bytes": 81080,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "850011e795c149aaaffe8110d6b884a2aae60103b6e39be315dde56bb20a8f08"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-entry-tu-a-output/profile.json",
+      "blob_bytes": 56845,
+      "windows_checkout_bytes": 58897,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "4bd6957aff291c934cecfc317f687005d0ac9ad5cba686fbf4a166de0976840d"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-entry-tu-a-protein/profile.json",
+      "blob_bytes": 91668,
+      "windows_checkout_bytes": 95026,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "810bb485f5d03a2b89cbacde6d9c6c4e063d489b148f26e5d2076f8a9db3a164"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-entry-tu-a-upstream/profile.json",
+      "blob_bytes": 91653,
+      "windows_checkout_bytes": 95011,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "72ddb6ed6a698376ff55245ce8ba1ab1d7ffe0b513fb68dd7bc3af1b64b5e5cb"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-entry-tu-b/profile.json",
+      "blob_bytes": 91655,
+      "windows_checkout_bytes": 95013,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "a697eaded4d79da3929cf9220d3491191336289bf7ade2a1bd47af81ac27e16d"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-entry-tu-c-terminal/profile.json",
+      "blob_bytes": 126501,
+      "windows_checkout_bytes": 131165,
+      "changed": true,
+      "windows_exceeds128KiB": true,
+      "sha256": "d18e3055df39b62fdaf8940d047d07f3a67da70dbd7ab563dfff20d65f66cca3"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-expression-receiver/profile.json",
+      "blob_bytes": 12270,
+      "windows_checkout_bytes": 12653,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "63dd738aa214b05855cc370d19690ada1705eb61bb994aeea2330c8bedb1114d"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-first-cassette/profile.json",
+      "blob_bytes": 125878,
+      "windows_checkout_bytes": 130470,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "c9f21a14204603ba116053b21be074db048a7bb8f4ddc71e8cb763ca203baaa5"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-ordinary-product/profile.json",
+      "blob_bytes": 128269,
+      "windows_checkout_bytes": 132972,
+      "changed": true,
+      "windows_exceeds128KiB": true,
+      "sha256": "05a3f78a8f35db7c3c1c20346ae36e12b7d7b919a9bb3b750fcbf1603bb92ac7"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-second-cassette/profile.json",
+      "blob_bytes": 125872,
+      "windows_checkout_bytes": 130464,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "654f479c3f5012162bef1dd70ecce0567c701f2beac9cb653b8c55c7eab7fa5c"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-two-cassette-product/profile.json",
+      "blob_bytes": 16173,
+      "windows_checkout_bytes": 16686,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "ed4a5aeafdfdb8252e8f7542d1e0e330af5a1f053d78216a3b85a9e79adc5cfd"
+    },
+    {
+      "path": "crates/assembly-standards/data/moclo-l0-2011/profile.json",
+      "blob_bytes": 10876,
+      "windows_checkout_bytes": 11184,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "db218e9dd7c17786fe3dd5da092247d51636707d308916848f7f0e63040e716d"
+    },
+    {
+      "path": "crates/assembly-standards/data/phytobrick-2015/profile.json",
+      "blob_bytes": 63039,
+      "windows_checkout_bytes": 65242,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "2f6b2c9aec3bd5ef360204a3f4f38ea6e79d5b802f179453ff8c57d459e4d593"
+    },
+    {
+      "path": "crates/assembly-standards/data/rfc10-2007/profile.json",
+      "blob_bytes": 10247,
+      "windows_checkout_bytes": 10634,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "40d01ee5090e05d94ecb07929588824b87e362616f02911b2e2bb1b4651fcc38"
+    },
+    {
+      "path": "crates/assembly-standards/data/rfc1000-l0-2026/profile.json",
+      "blob_bytes": 7586,
+      "windows_checkout_bytes": 7808,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "8bbe5d2a11960801f3523cb1a83c4b4f712b63de39e0cd033a213ed3f2ca70be"
+    },
+    {
+      "path": "crates/assembly-standards/data/seva-default-contexts/profile.json",
+      "blob_bytes": 88268,
+      "windows_checkout_bytes": 91308,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "f3d6125cead9262685282352ed0f5aa58c7674c6da26ab3299e76bed772a0286"
+    },
+    {
+      "path": "crates/assembly-standards/data/ytk-2015/profile.json",
+      "blob_bytes": 14548,
+      "windows_checkout_bytes": 15013,
+      "changed": true,
+      "windows_exceeds128KiB": false,
+      "sha256": "085f1c7445612411a77528e2fdab7e8c9323c1db94a08bad1135c662f27911d5"
+    }
+  ],
+  "after": [
+    {
+      "path": "crates/assembly-standards/data/emma-2017-entry-boundaries/profile.json",
+      "checkout_bytes": 78221,
+      "sha256": "850011e795c149aaaffe8110d6b884a2aae60103b6e39be315dde56bb20a8f08"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-entry-tu-a-output/profile.json",
+      "checkout_bytes": 56845,
+      "sha256": "4bd6957aff291c934cecfc317f687005d0ac9ad5cba686fbf4a166de0976840d"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-entry-tu-a-protein/profile.json",
+      "checkout_bytes": 91668,
+      "sha256": "810bb485f5d03a2b89cbacde6d9c6c4e063d489b148f26e5d2076f8a9db3a164"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-entry-tu-a-upstream/profile.json",
+      "checkout_bytes": 91653,
+      "sha256": "72ddb6ed6a698376ff55245ce8ba1ab1d7ffe0b513fb68dd7bc3af1b64b5e5cb"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-entry-tu-b/profile.json",
+      "checkout_bytes": 91655,
+      "sha256": "a697eaded4d79da3929cf9220d3491191336289bf7ade2a1bd47af81ac27e16d"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-entry-tu-c-terminal/profile.json",
+      "checkout_bytes": 126501,
+      "sha256": "d18e3055df39b62fdaf8940d047d07f3a67da70dbd7ab563dfff20d65f66cca3"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-expression-receiver/profile.json",
+      "checkout_bytes": 12270,
+      "sha256": "63dd738aa214b05855cc370d19690ada1705eb61bb994aeea2330c8bedb1114d"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-first-cassette/profile.json",
+      "checkout_bytes": 125878,
+      "sha256": "c9f21a14204603ba116053b21be074db048a7bb8f4ddc71e8cb763ca203baaa5"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-ordinary-product/profile.json",
+      "checkout_bytes": 128269,
+      "sha256": "05a3f78a8f35db7c3c1c20346ae36e12b7d7b919a9bb3b750fcbf1603bb92ac7"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-second-cassette/profile.json",
+      "checkout_bytes": 125872,
+      "sha256": "654f479c3f5012162bef1dd70ecce0567c701f2beac9cb653b8c55c7eab7fa5c"
+    },
+    {
+      "path": "crates/assembly-standards/data/emma-2017-two-cassette-product/profile.json",
+      "checkout_bytes": 16173,
+      "sha256": "ed4a5aeafdfdb8252e8f7542d1e0e330af5a1f053d78216a3b85a9e79adc5cfd"
+    },
+    {
+      "path": "crates/assembly-standards/data/moclo-l0-2011/profile.json",
+      "checkout_bytes": 10876,
+      "sha256": "db218e9dd7c17786fe3dd5da092247d51636707d308916848f7f0e63040e716d"
+    },
+    {
+      "path": "crates/assembly-standards/data/phytobrick-2015/profile.json",
+      "checkout_bytes": 63039,
+      "sha256": "2f6b2c9aec3bd5ef360204a3f4f38ea6e79d5b802f179453ff8c57d459e4d593"
+    },
+    {
+      "path": "crates/assembly-standards/data/rfc10-2007/profile.json",
+      "checkout_bytes": 10247,
+      "sha256": "40d01ee5090e05d94ecb07929588824b87e362616f02911b2e2bb1b4651fcc38"
+    },
+    {
+      "path": "crates/assembly-standards/data/rfc1000-l0-2026/profile.json",
+      "checkout_bytes": 7586,
+      "sha256": "8bbe5d2a11960801f3523cb1a83c4b4f712b63de39e0cd033a213ed3f2ca70be"
+    },
+    {
+      "path": "crates/assembly-standards/data/seva-default-contexts/profile.json",
+      "checkout_bytes": 88268,
+      "sha256": "f3d6125cead9262685282352ed0f5aa58c7674c6da26ab3299e76bed772a0286"
+    },
+    {
+      "path": "crates/assembly-standards/data/ytk-2015/profile.json",
+      "checkout_bytes": 14548,
+      "sha256": "085f1c7445612411a77528e2fdab7e8c9323c1db94a08bad1135c662f27911d5"
+    }
+  ],
+  "ci": "A subsequent Windows CI run is required; local Git filter evidence is not Windows execution."
+}

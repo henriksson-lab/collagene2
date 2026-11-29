@@ -927,3 +927,160 @@ async fn actual_prepared_pcr_standard_axes_survive_sdk_verification_without_chan
     drop(client);
     server.abort();
 }
+
+#[tokio::test]
+async fn phytobrick_advice_uses_actual_native_pcr_axes_through_generic_sdk_workflow() {
+    use collagene_assembly_standards::{assessment::Outcome, profile::PHYTOBRICK_2015_ID};
+    use collagene_core::{
+        chemistry::Strand,
+        cloning::assembly::standards::{self, declaration::*},
+        sequence::analysis::Primer,
+        verification::evidence::VerificationReport,
+    };
+    let (client, server) = setup().await;
+    let source =
+        Molecule::dna("PhytoBrick SDK inherited calls", "GCTAC", Topology::Linear).unwrap();
+    let target = Molecule::dna(
+        "PhytoBrick SDK independent target",
+        "ACGCTAC",
+        Topology::Linear,
+    )
+    .unwrap();
+    let frame = Workspace::from_documents(
+        "Independent PhytoBrick SDK events",
+        vec![source.clone(), target.clone()],
+        1,
+    )
+    .unwrap();
+    call(
+        &client,
+        "import_workspace_archive",
+        json!({"data_base64":STANDARD.encode(workspace::save_workspace(&frame).unwrap())}),
+    )
+    .await;
+    let documents = call(&client, "list_documents", json!({})).await;
+    let reference = |name: &str| {
+        let d = documents["documents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["name"] == name)
+            .unwrap();
+        json!({"id":d["id"],"revision":d["revision"]})
+    };
+    let steps = vec![Operation::Pcr {
+        template: Source::Input("body".into()),
+        forward: Primer::new("Actual AC addition", "GCT", "AC").unwrap(),
+        reverse: Primer::new("Reverse binding", "GT", "").unwrap(),
+        template_strand: Strand::Top,
+    }];
+    let mut proposal = json!({"name":"PhytoBrick SDK actual prepared body","target":reference(&target.name),"inputs":[{"id":"body","document":reference(&source.name)}],"steps":steps,"standard":null});
+    let ordinary = call(&client, "propose_plan", proposal.clone()).await;
+    let baseline = call(
+        &client,
+        "verify_plan",
+        json!({"plan_revision":ordinary["plan_revision"]}),
+    )
+    .await;
+    let baseline: VerificationReport =
+        serde_json::from_slice(&artifact(&client, &baseline["artifact_id"]).await).unwrap();
+    assert_eq!(baseline.product(0).unwrap().sequence.as_str(), "ACGCTAC");
+    let profile = standards::catalogue()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.profile_id == PHYTOBRICK_2015_ID)
+        .unwrap();
+    let mut declaration = Declaration {
+        profile: ProfileRef {
+            profile_id: profile.profile_id,
+            profile_identity: profile.profile_identity,
+        },
+        parts: vec![DeclaredPart {
+            role: "actual prepared syntax body".into(),
+            input_id: "body".into(),
+            source_revision: source.revision(),
+            axis: PartAxis::PreparedTop,
+            prepared_source: Some(Source::Step(0)),
+            interval: PartInterval::Full,
+            reverse: false,
+            slot: "span-ggag-cgct".into(),
+            body_start: 0,
+            body_end: 7,
+        }],
+        limits: Default::default(),
+    };
+    for (axis, reverse, strand) in [
+        (PartAxis::PreparedTop, false, Strand::Top),
+        (PartAxis::PreparedBottom, true, Strand::Bottom),
+    ] {
+        declaration.parts[0].axis = axis;
+        declaration.parts[0].reverse = reverse;
+        proposal["standard"] = serde_json::to_value(&declaration).unwrap();
+        let plan = call(&client, "propose_plan", proposal.clone()).await;
+        let response = call(
+            &client,
+            "verify_plan",
+            json!({"plan_revision":plan["plan_revision"]}),
+        )
+        .await;
+        let full: VerificationReport =
+            serde_json::from_slice(&artifact(&client, &response["artifact_id"]).await).unwrap();
+        assert_eq!(full.status, baseline.status);
+        assert_eq!(full.findings, baseline.findings);
+        assert_eq!(
+            full.product(0).unwrap().sequence,
+            baseline.product(0).unwrap().sequence
+        );
+        let review = full.standard_review.as_ref().unwrap();
+        let DeclaredReviewState::Assessed(report) = &review.state else {
+            panic!("actual native axis unavailable")
+        };
+        assert_eq!(report.assessment.profile_id, PHYTOBRICK_2015_ID);
+        assert_eq!(report.assessment.outcome, Outcome::Conforms);
+        assert!(report.assessment.complete);
+        assert!(
+            matches!(&review.coordinates[0], CoordinateBinding::PreparedStrand {strand:s,source_length:7,..} if *s == strand)
+        );
+        assert_eq!(
+            review.map_interval(0, 0, 7).unwrap(),
+            vec![MappedInterval {
+                part_index: 0,
+                axis,
+                start: 0,
+                end: 7,
+                reverse
+            }]
+        );
+    }
+    // Structurally valid but stale advice is retained as unavailable, never a
+    // chemistry failure or a silently repinned declaration.
+    for field in ["source", "profile"] {
+        let mut stale = proposal.clone();
+        if field == "source" {
+            stale["standard"]["parts"][0]["source_revision"] = json!("0".repeat(64));
+        } else {
+            stale["standard"]["profile"]["profile_identity"] = json!("0".repeat(64));
+        }
+        let stored = call(&client, "propose_plan", stale).await;
+        let response = call(
+            &client,
+            "verify_plan",
+            json!({"plan_revision":stored["plan_revision"]}),
+        )
+        .await;
+        let full: VerificationReport =
+            serde_json::from_slice(&artifact(&client, &response["artifact_id"]).await).unwrap();
+        assert!(matches!(
+            &full.standard_review.as_ref().unwrap().state,
+            DeclaredReviewState::Unavailable { .. }
+        ));
+        assert_eq!(full.status, baseline.status);
+        assert_eq!(
+            full.product(0).unwrap().sequence,
+            baseline.product(0).unwrap().sequence
+        );
+    }
+    assert_eq!(call(&client, "list_documents", json!({})).await, documents);
+    drop(client);
+    server.abort();
+}

@@ -1,12 +1,12 @@
 # Assembly-standard workflow: current implementation
 
-Current status, 2026-11-28. Original-reference and prepared-strand advice pass
-native and WASM compilation. The current batch records 511 distinct effective
-passing focused cases and the final 230-tool memory-only MCP stdio check.
-[Exact execution scope and source hashes](prepared-standard-current-integration.json)
-include the corrected fixture, UI reorder bug and GenBank writer regression.
-Unchanged passing cases were retained rather than rerun on final binaries.
-Browser/application and final user acceptance remain unperformed.
+Current status, 2026-11-29. The published prepared-strand baseline passed the
+[recorded scoped checks](prepared-standard-current-integration.json). The current
+source adds the PhytoBrick common-syntax body profile and explicit fusion labels
+for slot choices. The extension passes native/WASM compilation and the
+[160-case scoped integration](phyto-checked-current-integration.json), including
+actual source/PCR axes, SDK and web persistence. Browser/application and
+final user acceptance remain unperformed.
 
 ## What is connected
 
@@ -42,6 +42,7 @@ cloning status. A scoped format pass is not full standard/vector compliance.
 | RFC10 2007 part sequence | Explicit formatted prefixes/suffixes, body constraints, required/advisory avoided sites, installed coding rules | No biological order, complete vector/registry compliance or expression/physical success claim |
 | RFC1000 Level-0 documented body | Nonempty contiguous subpaths of four declared roles, empty additions, documentary fusion syntax, installed CDS-body prefix rule | Not a required complete transcription unit, physical termini, complete frame or vector compliance |
 | MoClo 2011 Level-0 | Installed complete four-module cytosolic or five-module signal-peptide path; explicit bodies, empty additions, original scoped entry/release site rules | No inferred targeting/function/translation/frame, automatic ATG/GGT addition, destination vector or higher-level compliance |
+| PhytoBrick 2015 body syntax | 65 contiguous boundary spans, 210 exact-label transitions and 768 complete forward partitions; literal AGCC/AGGT alternatives; required BsaI and advisory BpiI/BsmBI body screening | No inferred clamps, coding frame, biological function, physical ends, backbone or complete toolkit compliance |
 
 The installed definitions retain exact catalogue pins, data revisions, source
 citations, rights and available capture hashes. Their primary sources are

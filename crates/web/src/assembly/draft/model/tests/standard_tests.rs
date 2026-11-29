@@ -337,3 +337,126 @@ fn prepared_bottom_uses_explicit_full_axis_and_native_compiler_binding_without_l
         serde_json::to_value(&original.product_physical).unwrap()
     );
 }
+
+#[test]
+fn phytobrick_discovery_retains_every_explicit_span_and_distinguishes_alternative_fusions() {
+    let installed = standards::catalogue().unwrap();
+    let profile = installed
+        .iter()
+        .find(|profile| {
+            profile.profile_id == collagene_assembly_standards::profile::PHYTOBRICK_2015_ID
+        })
+        .unwrap();
+    let slots = &profile.definition.grammar.slots;
+    assert_eq!(slots.len(), 65);
+    let identities = slots
+        .iter()
+        .map(|slot| slot.id.as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(identities.len(), 65);
+    let agcc = slots
+        .iter()
+        .find(|slot| slot.id == "span-aatg-agcc")
+        .unwrap();
+    let aggt = slots
+        .iter()
+        .find(|slot| slot.id == "span-aatg-aggt")
+        .unwrap();
+    // These biological class names are equal; the displayed junction labels
+    // must distinguish the alternative boundary, rather than hiding one choice.
+    assert_eq!(agcc.name, "B3 CDS1");
+    assert_eq!(aggt.name, "B3 CDS1");
+    assert_eq!(
+        (&*agcc.left_overhang, &*agcc.right_overhang),
+        ("AATG", "AGCC")
+    );
+    assert_eq!(
+        (&*aggt.left_overhang, &*aggt.right_overhang),
+        ("AATG", "AGGT")
+    );
+    assert!(identities.contains("span-ggag-cgct"));
+    assert_eq!(profile.definition.grammar.maximum_parts, Some(10));
+}
+
+#[test]
+fn phytobrick_prepared_axes_and_branch_choice_survive_design_roundtrip_with_fresh_advice() {
+    use collagene_core::cloning::assembly::standards::declaration::{PartAxis, PartInterval};
+    let (frame, mut draft, target) = fixture();
+    let profile = standards::catalogue()
+        .unwrap()
+        .into_iter()
+        .find(|profile| {
+            profile.profile_id == collagene_assembly_standards::profile::PHYTOBRICK_2015_ID
+        })
+        .unwrap();
+    let mut declaration = StandardDraft::capture(
+        &draft,
+        ProfileRef {
+            profile_id: profile.profile_id,
+            profile_identity: profile.profile_identity,
+        },
+    )
+    .unwrap();
+    for (row, (slot, axis)) in declaration.rows.iter_mut().zip([
+        ("span-ggag-agcc", PartAxis::PreparedBottom),
+        ("span-agcc-cgct", PartAxis::PreparedTop),
+    ]) {
+        row.slot = slot.into();
+        row.axis = axis;
+        row.whole_axis = true;
+        row.part_reverse = false;
+        row.body_start = "0".into();
+        row.body_end = "6".into();
+    }
+    draft.methods.standard = Some(declaration);
+    let intent = draft.methods.standard_declaration().unwrap().unwrap();
+    assert_eq!(intent.parts[0].axis, PartAxis::PreparedBottom);
+    assert_eq!(intent.parts[1].axis, PartAxis::PreparedTop);
+    assert!(
+        intent
+            .parts
+            .iter()
+            .all(|part| { part.interval == PartInterval::Full && part.prepared_source.is_none() })
+    );
+    let restored = decode(&encode(&draft).unwrap()).unwrap();
+    assert_eq!(restored.methods.standard, draft.methods.standard);
+    let (saved, entry) = crate::assembly::library::assembly_saved_designs_model::save(
+        &frame,
+        "PhytoBrick explicit prepared axes",
+        &restored,
+    )
+    .unwrap();
+    let reopened =
+        crate::assembly::library::assembly_saved_designs_model::load(&saved, &entry.id).unwrap();
+    assert_eq!(reopened.methods.standard, draft.methods.standard);
+    assert_eq!(
+        reopened.methods.standard_declaration().unwrap(),
+        Some(intent.clone())
+    );
+    let fresh = preview(&reopened, &target);
+    let compiled = fresh.compiled.plan.standard.as_ref().unwrap();
+    compiled
+        .validate_compiled_intent(&intent, &fresh.compiled.plan)
+        .unwrap();
+    assert!(
+        compiled
+            .parts
+            .iter()
+            .all(|part| part.prepared_source.is_some())
+    );
+    let review = fresh.verification.standard_review.as_ref().unwrap();
+    let DeclaredReviewState::Assessed(assessed) = &review.state else {
+        panic!("fresh explicitly bound prepared axes must provide scoped advice");
+    };
+    assert_eq!(assessed.assessment.outcome, Outcome::Conforms);
+    assert_eq!(assessed.assessment.parts[0].slot, "span-ggag-agcc");
+    assert_eq!(assessed.assessment.parts[1].slot, "span-agcc-cgct");
+    assert_eq!(
+        assessed.assessment.parts[0].sequence_blake3,
+        blake3::hash(b"GTGTGT").to_hex().as_str()
+    );
+    assert_eq!(
+        fresh.verification.final_product().unwrap().sequence,
+        target.sequence
+    );
+}

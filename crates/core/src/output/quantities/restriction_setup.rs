@@ -254,32 +254,48 @@ impl Review {
     }
 }
 
+/// The single extraction rule for the current catalogue-bound digest operations.
+/// Modification-aware cleavage and ordinary catalogue cleavage retain the same
+/// documentary setup shape; neither branch is reconstructed by this bridge.
+fn declared_setup(
+    operation: &Operation,
+) -> Option<(&catalog::CatalogSelection, &conditions::ReactionConditions)> {
+    match operation {
+        Operation::CatalogDigest {
+            selection,
+            conditions: Some(options),
+            ..
+        }
+        | Operation::CheckedDigest {
+            selection,
+            conditions: Some(options),
+            ..
+        } if options.setup.is_some() => Some((selection, options)),
+        _ => None,
+    }
+}
+
 pub(super) fn assess(
     plan: &DesignPlan,
     request: &Request,
     reports: &[ReactionReport],
 ) -> Result<Vec<Review>, Error> {
     if !request.reactions.iter().any(|reaction| {
-        matches!(plan.steps.get(reaction.step_index), Some(Operation::CatalogDigest {
-            conditions: Some(options), ..
-        }) if options.setup.is_some())
+        plan.steps
+            .get(reaction.step_index)
+            .and_then(declared_setup)
+            .is_some()
     }) {
         return Ok(Vec::new());
     }
     let catalogue = catalog::builtin_catalog()?;
     let mut reviews = Vec::new();
     for (reaction, quantities) in request.reactions.iter().zip(reports) {
-        let Some(Operation::CatalogDigest {
-            selection,
-            conditions: Some(options),
-            ..
-        }) = plan.steps.get(reaction.step_index)
+        let Some((selection, options)) =
+            plan.steps.get(reaction.step_index).and_then(declared_setup)
         else {
             continue;
         };
-        if options.setup.is_none() {
-            continue;
-        }
         let conditions = conditions::assess(&catalogue, selection, options)?;
         reviews.push(Review::new(reaction, quantities, conditions)?);
         // Do not accumulate 128 maximum-sized condition reports before admission.
@@ -328,12 +344,7 @@ pub fn declared_context(
         .steps
         .get(step_index)
         .ok_or_else(|| super::bad("setup operation is absent"))?;
-    let Operation::CatalogDigest {
-        selection,
-        conditions: Some(options),
-        ..
-    } = operation
-    else {
+    let Some((selection, options)) = declared_setup(operation) else {
         return Ok(None);
     };
     options.validate(selection)?;
@@ -349,17 +360,11 @@ pub(super) fn validate_plan_binding(
 ) -> Result<(), Error> {
     let mut expected = 0usize;
     for reaction in &request.reactions {
-        let Some(Operation::CatalogDigest {
-            selection,
-            conditions: Some(options),
-            ..
-        }) = plan.steps.get(reaction.step_index)
+        let Some((selection, options)) =
+            plan.steps.get(reaction.step_index).and_then(declared_setup)
         else {
             continue;
         };
-        if options.setup.is_none() {
-            continue;
-        }
         expected = expected.checked_add(1).ok_or(Error::TooLarge)?;
         let retained = reviews
             .iter()

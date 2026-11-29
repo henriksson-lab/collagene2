@@ -86,3 +86,12 @@ Run the normal method review. The advisory result and coordinate bindings appear
 with verification and in Steps HTML/PDF. Failed or unavailable standard advice is
 separate from chemical compatibility and independent target checks. A matching
 sequence format does not establish biological function or experimental success.
+
+
+The PhytoBrick common-syntax profile offers primitive and contiguous composite
+span roles. Each slot shows its literal left→right fusion labels; AGCC and AGGT
+are distinct alternatives. A declared list must join those labels from GGAG to
+CGCT. Three pictured composite roles are GGAG→AATG, AATG→GCTT and GCTT→CGCT.
+The shared 5′ UTR role preserves the source's B1/A4 naming discrepancy. A
+conforming body/grammar review does not verify coding frame, biological role,
+physical assembly, destination backbone or complete toolkit compliance.

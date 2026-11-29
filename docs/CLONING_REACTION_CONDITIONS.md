@@ -69,8 +69,8 @@ supplier's assay-defined activity, not a prediction of digestion or star cleavag
 The product-specific SapI duration note is a warning about extending incubation
 without more enzyme, not a general time cutoff.
 
-For a saved plan's **Reaction quantities** document, select its digest operation
-and choose **Replace with declared digest setup volumes**. This explicit action
+For a saved plan's **Reaction quantities** document, select its ordinary catalogue-pinned or modification-aware checked digest
+operation and choose **Replace with declared digest setup volumes**. This explicit action
 copies the declared component IDs and volumes. It replaces that reaction's
 quantity entries; bind material input sources separately where needed. Fresh
 preview compares all component and final volumes with the retained setup.

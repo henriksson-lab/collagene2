@@ -1,0 +1,33 @@
+{
+  "reviewed_on": "2026-11-29",
+  "primary_doi": "10.1111/nph.13532",
+  "deposit": {
+    "url": "https://wrap.warwick.ac.uk/id/eprint/70164/3/WRAP_0581786-lf-140715-new_phytologist_viewpoint_patron_et_al.pdf",
+    "bytes": 745394,
+    "sha256": "8b116b9a6f44e9f560fa0a93f64fa1a4f7407174e4fd38e8acbfbf26aef9d710",
+    "stored": false,
+    "visually_inspected_figures": [
+      2,
+      3
+    ]
+  },
+  "derived_graph": {
+    "boundary_positions": 11,
+    "distinct_labels": 12,
+    "slot_variants": 65,
+    "transitions": 210,
+    "full_forward_paths": 768
+  },
+  "limitations": [
+    "Independent factual encoding, not redistributed source artwork/prose or source-code reuse.",
+    "Source adaptation rights not established; our encoding and code MIT do not sublicense the cited publications.",
+    "No unverified RFC106 asset or later toolkit changes are used as source facts."
+  ],
+  "recognition_crosscheck": {
+    "url": "https://documents.thermofisher.com/TFS-Assets/LSG/manuals/MAN0012237_BpiI_BbsI_10_UuL_1000U_UG.pdf",
+    "locator": "Product title BpiI (BbsI), GAAGAC recognition/cut diagram",
+    "reviewed_on": "2026-11-29",
+    "review": "Independent fixture-source review; not a second visual transcription of Patron Figure3",
+    "exact_payload_captured": false
+  }
+}

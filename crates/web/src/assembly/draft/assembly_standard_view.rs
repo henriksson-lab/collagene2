@@ -169,7 +169,9 @@ pub(crate) fn AssemblyStandardControls(
                                     let id = d.methods.standard.as_ref().map(|s| s.profile.profile_id.clone());
                                     catalogue.with_value(|value| value.as_ref().ok().and_then(|profiles| {
                                         profiles.iter().find(|p| Some(&p.profile_id) == id.as_ref()).map(|p| p.definition.grammar.slots.iter().map(|slot| view! {
-                                            <option value=slot.id.clone()>{slot.name.clone()}</option>
+                                            <option value=slot.id.clone()>
+                                                {format!("{} · {} → {}", slot.name, slot.left_overhang, slot.right_overhang)}
+                                            </option>
                                         }).collect_view())
                                     }))
                                 })}

@@ -1,0 +1,187 @@
+{
+  "date": "2026-11-29",
+  "base_commit": "9726fa38f3151da62fa9d2993a3d38d06348e606",
+  "status": "verified",
+  "scope": "F37 PhytoBrick common-syntax body review with all forward contiguous spans; distinct UI fusion labels; actual source/PCR axes and SDK protocol output; shared ordinary/checked digest quantity comparison/copy.",
+  "compiler_runs": [
+    {
+      "target": "native",
+      "run": 1,
+      "success": true,
+      "diagnostics": []
+    },
+    {
+      "target": "native",
+      "run": 2,
+      "success": true,
+      "diagnostics": []
+    },
+    {
+      "target": "native",
+      "run": 3,
+      "success": true,
+      "diagnostics": []
+    },
+    {
+      "target": "wasm",
+      "run": 1,
+      "success": true,
+      "diagnostics": []
+    }
+  ],
+  "distinct_effective_passing_cases": 160,
+  "effective_failing_cases": 0,
+  "historical_unique_case_failures": [
+    {
+      "package": "collagene-core",
+      "target": "collagene_core",
+      "test": "cloning::assembly::standards::phyto_tests::actual_pcr_literal_additions_and_stored_bottom_axis_leave_cloning_unchanged",
+      "result": "FAILED",
+      "stage": "initial-selection",
+      "binary_sha256": "7d35983034844358343af28565481eaa2d34479962dae17164a2d3ad611eb584"
+    },
+    {
+      "package": "collagene-mcp",
+      "target": "workspace",
+      "test": "workspace_read_tools::phytobrick_advice_uses_actual_native_pcr_axes_through_generic_sdk_workflow",
+      "result": "FAILED",
+      "stage": "initial-selection",
+      "binary_sha256": "83d775789e8c3c8bd1385da8dfcebdf5b32c4107a98e4a2e8e6babe7e00be331"
+    }
+  ],
+  "case_index": "docs/audits/phyto-checked-cases.tsv",
+  "case_index_sha256": "bd4a5f24007c260a92cac4c6f32ca751909272ba8b6d3e4f5f98c93cc5c4e07c",
+  "current_input_files": {
+    "crates/assembly-standards/data/phytobrick-2015/profile.json": {
+      "sha256": "b888c1253fda0fd7c287ce40f3fdb7aee7651210751b6ce77855ee27541f80c7",
+      "bytes": 52858
+    },
+    "crates/assembly-standards/data/phytobrick-2015/source-provenance.json": {
+      "sha256": "397323cea8b33203bfc344f53cb928ee59895bb52675a2ce75304277603cfbd4",
+      "bytes": 1282
+    },
+    "crates/assembly-standards/src/grammar.rs": {
+      "sha256": "560f9400873842a95a92d1621760aa9cb3852c313b7d9ac9cdf5a3c99edb0ef9",
+      "bytes": 10670
+    },
+    "crates/assembly-standards/src/profile.rs": {
+      "sha256": "37b27a90d53d7a7c2e43dee22d649cdd307d312d66141be639583a14c1f5d475",
+      "bytes": 11280
+    },
+    "crates/assembly-standards/tests/phytobrick2015.rs": {
+      "sha256": "2ab93dec642339f1ce6b7ab6cd2f8bf00b32af9227c3aba79a3db9e651da7b46",
+      "bytes": 10432
+    },
+    "crates/assembly-standards/tests/rfc1000.rs": {
+      "sha256": "7f326e2b1f036c685724627bed36be0287108c30145d5eca7c57abb6e872da52",
+      "bytes": 8853
+    },
+    "crates/core/src/cloning/assembly/library_history.rs": {
+      "sha256": "68195989072b94129135a5396c712b23b675db2c64cfd2bbbde455add96bdfee",
+      "bytes": 19404
+    },
+    "crates/core/src/cloning/assembly/standards.rs": {
+      "sha256": "0f82db8e9cdd537ff34c77455ca37615920de22b3842fcdc65fd17178f5645f0",
+      "bytes": 11380
+    },
+    "crates/core/src/cloning/assembly/standards/phyto_tests.rs": {
+      "sha256": "7f792fd115bb9f19eb248567030a680ffe7049db579bd58e970c4119ec5af79c",
+      "bytes": 10478
+    },
+    "crates/core/src/documents/workspace.rs": {
+      "sha256": "9b8a4ebb51ea33eeff07855aea0888a053c3713bcaa0567631a351a2decf23c6",
+      "bytes": 54931
+    },
+    "crates/core/src/output/quantities/restriction_setup.rs": {
+      "sha256": "f35f6789b16c67989e7631df8fad76ede47f4cdf2487bc21969fdbe76e74d08f",
+      "bytes": 13830
+    },
+    "crates/core/src/protocol/schema.rs": {
+      "sha256": "f3ec8622156672bd798e8283c18e6335ec502b44c2c5ee2c58965872853fcf0d",
+      "bytes": 51270
+    },
+    "crates/core/src/verification/mod.rs": {
+      "sha256": "0b0304052b23feff820c602fa2d8191854b5964c0f3678cbc2be4580449a0aef",
+      "bytes": 364
+    },
+    "crates/core/tests/formats/reports/restriction_setup_quantities.rs": {
+      "sha256": "327a39d3b06e5a137b0a4d9d793ea4b5131aca1ec91d623a512dc5fee9abace5",
+      "bytes": 19645
+    },
+    "crates/core/tests/history/workspace/workspace.rs": {
+      "sha256": "04a0e6372d96ecf46ec031262207bf5916e87b073bf0ee2128d8469d722683ee",
+      "bytes": 38141
+    },
+    "crates/library-sharing/tests/publication.rs": {
+      "sha256": "0daa0a576c1e7095c0fcf5193d0b50f2471febd8eb16f256dc1cd17854a0acae",
+      "bytes": 17028
+    },
+    "crates/mcp/tests/protocol/quantity_protocol_composition_tools.rs": {
+      "sha256": "2d5496d0ecfdfd261c28c979926cad3005dd92050ad6a98ee4f455113a1968b9",
+      "bytes": 13673
+    },
+    "crates/mcp/tests/workspace/workspace_read_tools.rs": {
+      "sha256": "4e64cd8a02c2fbb0318572e97e78b12f396ac7090b21cbddf3482e44a705bce2",
+      "bytes": 38605
+    },
+    "crates/web/src/assembly/draft/assembly_standard_view.rs": {
+      "sha256": "15fc38823081e14a4a54926f5624fb003c303fce3fc731750e55b572c961bf40",
+      "bytes": 15042
+    },
+    "crates/web/src/assembly/draft/model/tests/standard_tests.rs": {
+      "sha256": "699234dabb865b0532d97d36568a160ed746be6e4a231476f88756e3be7f7cf9",
+      "bytes": 17488
+    }
+  },
+  "fixture_only_delta_after_wasm": [
+    "crates/core/src/cloning/assembly/standards/phyto_tests.rs",
+    "crates/library-sharing/tests/publication.rs",
+    "crates/mcp/tests/workspace/workspace_read_tools.rs"
+  ],
+  "execution_scope": [
+    "Initial available native harnesses ran while other harnesses compiled; unchanged passing binaries were reused in the complete157-case selection. The two failing harnesses were rerun during collection of the remaining initial outcomes.",
+    "The two new PCR fixtures used GTTAC with reverse primerGT, permitting an additional GT/GT self-primer product. The verifier correctly withheld a unique product. Correct only those fixtures to GCTAC, forwardGCT+AC tail, reverseGT and independently specified ACGCTAC.",
+    "Only those two corrected native/SDK cases were rerun after the fixture-only rebuild. The other155 passing cases retain their earlier binary evidence; not every case ran on the final test binaries.",
+    "Published parent CI failed only a stale sharing-fixture message substring. Native admission already rejected the unsupported version; update the fixture to the current message and verify all three publication/privacy cases.",
+    "Production inputs did not change after the first native/WASM source snapshot. No scientific kernel, primer-pair selection policy or current-format decoder was weakened."
+  ],
+  "profile": {
+    "id": "phytobrick-2015-contiguous-span-body-syntax",
+    "slots": 65,
+    "transitions": 210,
+    "complete_forward_partitions": 768,
+    "slot_inventory_limit": 128,
+    "unchanged_limits": [
+      "32 start/end roles",
+      "256 transitions",
+      "128 prefix parts",
+      "existing profile/report byte limits",
+      "measured assessment work limits"
+    ],
+    "facts": "Independent literal primary-source facts, separately derived interval graph and independent count/path witnesses. No source figures, prose, files or cloning-application code bundled."
+  },
+  "stdio_smoke": {
+    "exit_code": 0,
+    "tool_count": 230,
+    "script_sha256": "69e732e6c0ecf61f4c821ea9d530c5adc1bf28488cc42aa69d4dc9b12fa36013",
+    "binary_sha256": "54d39243048e0c822e6d211e658078c7a4563499007a7a8f8ee4bdb5bd1fed57",
+    "scope": "Default memory-only actual executable stdio; no external storage or workspace modes."
+  },
+  "layout_check": {
+    "rust_files": 1483,
+    "directories": 263,
+    "violations": 0,
+    "size_warnings": 0
+  },
+  "format_check": {
+    "status": "passed",
+    "scope": "Relevant changed Rust files only, skip_children=true"
+  },
+  "limitations": [
+    "No browser, CDP, screenshots, application HTTP, live-provider, installation or GUI acceptance checks.",
+    "The profile assesses explicit body syntax; coding/function, clamps/spacers, physical termini, destination backbone and complete toolkit compliance are not established.",
+    "Star/quantity/molecular authority remain separate; checked-digest quantity extraction adds no chemistry replay or stock inventory.",
+    "YTK, EMMA, SEVA, other standard variants and the broader full feature goal remain open.",
+    "Exact-head cross-platform checks and desktop packaging require CI after publication."
+  ]
+}

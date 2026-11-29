@@ -948,7 +948,7 @@ fn current_archive_plan_records_preserve_declared_and_null_standard_and_require_
     );
     let files = unpack(&bytes).into_iter().collect::<BTreeMap<_, _>>();
     let manifest: Value = serde_json::from_slice(&files["manifest.json"]).unwrap();
-    assert_eq!(manifest["plan_schema"], 35);
+    assert_eq!(manifest["plan_schema"], 36);
     for index in 0..2 {
         let original = manifest["candidates"][index].as_str().unwrap();
         let mut record: Value =

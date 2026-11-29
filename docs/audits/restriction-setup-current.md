@@ -53,9 +53,11 @@ assembly draft 26 and quantity kind/schema 2. Superseded internal versions are
 refused directly. No browser, screenshots, application HTTP, live providers or
 installation checks have been run. The full implementation goal remains active.
 
-The separate quantity comparison/copy bridge currently covers `CatalogDigest`.
-`CheckedDigest` native setup reporting already works; its quantity-document bridge
-is a remaining next-batch integration item. The broader feature goal is unchanged.
+The published F21 baseline above covers `CatalogDigest`. The current follow-up
+source also connects `CheckedDigest` through the same extraction/binding owner;
+its [verification](phyto-checked-current-integration.json) passes in the
+PhytoBrick/checked-quantity integration batch, including real SDK HTML/PDF output.
+The broader feature goal is unchanged.
 The three existing assembly-standard profiles were repinned only after comparing
 all ten literal enzyme geometries with the updated catalogue; their scientific
 rules and source publication records are unchanged.

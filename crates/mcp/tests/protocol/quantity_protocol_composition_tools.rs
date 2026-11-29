@@ -155,3 +155,176 @@ async fn combined_quantity_exports_have_fresh_molecular_receipts_not_arithmetic_
     c.cancel().await.unwrap();
     server.await.unwrap();
 }
+
+#[tokio::test]
+async fn checked_digest_quantities_keep_the_exact_setup_through_sdk_protocol_exports() {
+    use collagene_core::{
+        chemistry::{
+            methylation::MethylationState,
+            tracked_duplex::{GenerationAssumptions, checked_inspection_options},
+        },
+        cloning::restriction::{
+            catalog,
+            conditions::{self, setup},
+        },
+        planning::plan::{DesignPlan, Operation, PlanInput, Source},
+    };
+    use q::units::{Rational, Volume, VolumeUnit};
+    let source = Molecule::dna("Explicit original source", "AAGAATTCTT", Topology::Linear).unwrap();
+    let target = Molecule::dna(
+        "Independent checked-digest target",
+        "AATTCTT",
+        Topology::Linear,
+    )
+    .unwrap();
+    let mut frame = workspace::Workspace::from_documents(
+        "Checked quantities",
+        vec![source.clone(), target.clone()],
+        1,
+    )
+    .unwrap();
+    let catalogue = catalog::builtin_catalog().unwrap();
+    let volume = |n| Volume::from_unit(Rational::integer(n), VolumeUnit::Microliter).unwrap();
+    let plan = DesignPlan {
+        standard: None,
+        name: "Declared modification-aware digest".into(),
+        target_revision: target.revision(),
+        inputs: vec![PlanInput {
+            id: "source".into(),
+            revision: source.revision(),
+            molecule: source,
+        }],
+        steps: vec![
+            Operation::DeclareSourceModifications {
+                template: Source::Input("source".into()),
+                assumptions: GenerationAssumptions {
+                    host: None,
+                    dam: MethylationState::Unmodified,
+                    dcm: MethylationState::Unmodified,
+                    cpg: MethylationState::Unmodified,
+                },
+            },
+            Operation::CheckedDigest {
+                template: Source::Step(0),
+                selection: catalog::select(&catalogue, &["ecori".into()]).unwrap(),
+                options: checked_inspection_options(),
+                fragment_index: 1,
+                conditions: Some(conditions::ReactionConditions {
+                    schema_version: 2,
+                    formulations: vec![conditions::ChosenFormulation {
+                        enzyme_id: "ecori".into(),
+                        formulation_id: Some("neb-r0101".into()),
+                    }],
+                    buffer: "rCutSmart".into(),
+                    temperature_milli_c: 37000,
+                    incubation_minutes: 60,
+                    minimum_activity_percent: 1,
+                    activity_context: Some("NEB unit-assay relative activity".into()),
+                    temperature_context: Some("vendor recommended incubation".into()),
+                    setup: Some(setup::Context {
+                        final_volume: Some(volume(20)),
+                        components_complete: true,
+                        substrate: None,
+                        components: vec![
+                            setup::Component {
+                                id: "enzyme".into(),
+                                label: "Declared enzyme aliquot".into(),
+                                volume: Some(volume(1)),
+                                glycerol_fraction: Some(Rational::new(1, 2).unwrap()),
+                                enzyme: Some(setup::EnzymeStock {
+                                    enzyme_id: "ecori".into(),
+                                    formulation_id: "neb-r0101".into(),
+                                    units_per_microliter: Some(Rational::integer(10)),
+                                }),
+                            },
+                            setup::Component {
+                                id: "other".into(),
+                                label: "All other declared components".into(),
+                                volume: Some(volume(19)),
+                                glycerol_fraction: Some(Rational::ZERO),
+                                enzyme: None,
+                            },
+                        ],
+                    }),
+                }),
+            },
+        ],
+    };
+    let baseline = verification::engine::verify(&plan, &target);
+    assert_eq!(baseline.product(1).unwrap().sequence, target.sequence);
+    frame.candidates.push(Candidate::new(plan.clone()));
+    let request = q::Request {
+        name: "Checked digest quantity protocol".into(),
+        plan_source: q::PlanSource::Candidate,
+        plan_revision: plan.revision(),
+        target: fixture::pin(&frame, 1),
+        inputs: vec![run_lineage::InputEventBinding {
+            input_id: "source".into(),
+            event: fixture::pin(&frame, 0),
+        }],
+        reactions: vec![q::Reaction {
+            id: "checked-digest".into(),
+            step_index: 1,
+            final_volume: Some(volume(20)),
+            fill: q::FillPolicy::Unallocated,
+            components: vec![
+                q::Component {
+                    id: "enzyme".into(),
+                    label: "Declared enzyme aliquot".into(),
+                    source: None,
+                    volume: q::VolumeSpec::Direct {
+                        volume: Some(volume(1)),
+                    },
+                },
+                q::Component {
+                    id: "other".into(),
+                    label: "All other declared components".into(),
+                    source: None,
+                    volume: q::VolumeSpec::Direct {
+                        volume: Some(volume(19)),
+                    },
+                },
+            ],
+        }],
+    };
+    let captured = q::capture(&frame, &request).unwrap();
+    assert_eq!(
+        captured.preview.restriction_setups[0].status,
+        q::restriction_setup::Status::ExactVolumeMatch
+    );
+    let (a, b) = tokio::io::duplex(65536);
+    let server = tokio::spawn(async move {
+        CollageneServer::default()
+            .serve(a)
+            .await
+            .unwrap()
+            .waiting()
+            .await
+            .unwrap();
+    });
+    let client = ().serve(b).await.unwrap();
+    let imported=call(&client,"import_workspace_archive",json!({"data_base64":STANDARD.encode(workspace::save_workspace(&captured.workspace).unwrap())})).await;
+    let reference =
+        json!({"id":imported["workspace"]["id"],"revision":imported["workspace"]["revision"]});
+    for format in ["ProtocolHtml", "ProtocolPdf"] {
+        let exported=call(&client,"protocol_quantities",json!({"workspace":reference,"task":{"Export":{"quantity_hash":captured.attachment_hash,"format":format}}})).await;
+        assert_eq!(
+            exported["molecular"]["status"],
+            serde_json::to_value(&baseline.status).unwrap()
+        );
+        assert_eq!(exported["plan_revision"], request.plan_revision);
+        assert_eq!(exported["verified"], false);
+        let bytes = artifact(&client, &exported["artifact_id"]).await;
+        if format == "ProtocolHtml" {
+            let html = String::from_utf8(bytes).unwrap();
+            assert!(html.contains("ExactVolumeMatch") && html.contains("checked-digest"));
+            assert!(
+                html.contains("Setup component enzyme") && html.contains("Setup component other")
+            );
+        } else {
+            assert!(bytes.starts_with(b"%PDF-"));
+        }
+    }
+    client.cancel().await.unwrap();
+    server.await.unwrap();
+}

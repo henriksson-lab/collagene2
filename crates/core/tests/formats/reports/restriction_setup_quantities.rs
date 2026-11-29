@@ -392,3 +392,132 @@ fn fixture_context(preview: &q::Preview) -> String {
     .to_hex()
     .to_string()
 }
+
+#[test]
+fn modification_aware_checked_digest_setup_copies_and_compares_exact_retained_quantities() {
+    use collagene_core::chemistry::{
+        methylation::MethylationState,
+        tracked_duplex::{GenerationAssumptions, checked_inspection_options},
+    };
+    let (mut workspace, mut plan, target, mut request) = fixture();
+    let Operation::CatalogDigest {
+        selection,
+        conditions,
+        fragment_index,
+        ..
+    } = plan.steps.remove(0)
+    else {
+        panic!("literal catalogue digest fixture changed")
+    };
+    // Explicit original-source generation assumptions are molecular input, not
+    // inferred from the declared reaction stock or an imported source marker.
+    plan.steps = vec![
+        Operation::DeclareSourceModifications {
+            template: Source::Input("source".into()),
+            assumptions: GenerationAssumptions {
+                host: None,
+                dam: MethylationState::Unmodified,
+                dcm: MethylationState::Unmodified,
+                cpg: MethylationState::Unmodified,
+            },
+        },
+        Operation::CheckedDigest {
+            template: Source::Step(0),
+            selection,
+            conditions,
+            fragment_index,
+            options: checked_inspection_options(),
+        },
+    ];
+    workspace.candidates = vec![Candidate::new(plan.clone())];
+    request.plan_revision = plan.revision();
+    request.reactions[0].step_index = 1;
+    request.reactions[0].components[0].source = Some(Source::Step(0));
+    workspace.validate().unwrap();
+    let before = verification::engine::verify(&plan, &target);
+    assert_eq!(before.product(1).unwrap().sequence.as_str(), "AATTCTT");
+    let copied = q::restriction_setup::declared_context(&workspace, &request, 1)
+        .unwrap()
+        .unwrap();
+    assert_eq!(copied.final_volume, Some(volume(20)));
+    assert_eq!(
+        copied
+            .components
+            .iter()
+            .map(|component| (component.id.as_str(), component.volume))
+            .collect::<Vec<_>>(),
+        vec![
+            ("dna", Some(volume(2))),
+            ("enzyme", Some(volume(1))),
+            ("water", Some(volume(17)))
+        ]
+    );
+    let captured = q::capture(&workspace, &request).unwrap();
+    assert!(captured.preview.complete);
+    assert_eq!(captured.preview.restriction_setups.len(), 1);
+    let review = &captured.preview.restriction_setups[0];
+    assert_eq!(review.step_index, 1);
+    assert_eq!(review.status, Status::ExactVolumeMatch);
+    assert!(
+        review
+            .components
+            .iter()
+            .all(|component| component.status == Status::ExactVolumeMatch)
+    );
+    assert_eq!(review.conditions.options.setup.as_ref(), Some(&copied));
+    let native = before
+        .step_reports
+        .iter()
+        .find(|report| report.step_index == 1)
+        .unwrap()
+        .reaction_conditions
+        .as_ref()
+        .unwrap();
+    assert_eq!(review.conditions, native.report);
+    let opened = q::open(&captured.workspace, &captured.attachment_hash).unwrap();
+    assert_eq!(
+        opened.preview.restriction_setups,
+        captured.preview.restriction_setups
+    );
+    let mut missing = opened.preview.clone();
+    missing.restriction_setups.clear();
+    missing.context_revision = fixture_context(&missing);
+    missing.validate_binding(&missing.context_revision).unwrap();
+    assert!(
+        missing.validate_for_workspace(&captured.workspace).is_err(),
+        "CheckedDigest is part of the exact retained setup roster"
+    );
+    let mut changed = request.clone();
+    changed.reactions[0].components[1].volume = q::VolumeSpec::Direct {
+        volume: Some(volume(2)),
+    };
+    let changed = q::preview(&workspace, &changed).unwrap();
+    assert!(changed.complete);
+    assert_eq!(changed.restriction_setups[0].status, Status::VolumeMismatch);
+    assert_eq!(
+        changed.restriction_setups[0]
+            .components
+            .iter()
+            .find(|component| component.component_id == "water")
+            .unwrap()
+            .quantity,
+        Some(volume(16))
+    );
+    let mut stale = request.clone();
+    stale.plan_revision = "0".repeat(64);
+    assert!(q::restriction_setup::declared_context(&workspace, &stale, 1).is_err());
+    let mut wrong_source = request.clone();
+    wrong_source.inputs[0].event = request.target.clone();
+    assert!(q::restriction_setup::declared_context(&workspace, &wrong_source, 1).is_err());
+    let mut no_setup = request;
+    no_setup.reactions[0].step_index = 0;
+    no_setup.reactions[0].components[0].source = Some(Source::Input("source".into()));
+    assert!(
+        q::restriction_setup::declared_context(&workspace, &no_setup, 0)
+            .unwrap()
+            .is_none()
+    );
+    let after = verification::engine::verify(&plan, &target);
+    assert_eq!(after.status, before.status);
+    assert_eq!(after.product(1), before.product(1));
+}

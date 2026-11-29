@@ -466,7 +466,7 @@ fn current_and_historical_app_state_is_local_but_future_or_scientific_schemas_ar
         if kind.starts_with("assembly-draft-") {
             assert!(
                 matches!(result, Err(sharing::Error::Native(collagene_model::Error::Format(message)))
-                if message.contains("unsupported internal assembly/library attachment version")),
+                if message.contains("unsupported internal attachment version")),
                 "{kind} must fail native admission before closure traversal"
             );
         } else {

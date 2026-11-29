@@ -73,6 +73,32 @@ hierarchy. It inserts no fusion-overlap bases and makes no frame, vector or
 functional claim. [Primary-source and rights notice](data/moclo-l0-2011/NOTICE.md).
 Six new source fixtures are authored; parent integration checks are pending.
 
-Other MoClo module/level variants, YTK, EMMA, PhytoBricks, SEVA and higher RFC1000
+Other MoClo module/level variants, YTK, EMMA, SEVA and higher RFC1000
 levels remain unsupported. They require separate exact source/data-rights and
 scoped grammar curation; lookup refuses unreviewed built-in IDs.
+
+## PhytoBrick2015 contiguous-span body syntax
+
+`profile::PHYTOBRICK_2015_ID` installs all65 forward boundary-pair variants from
+Patron2015 Figures2–3, including AGCC/AGGT alternatives at one boundary. There
+are210 identical-label successor edges and768 complete interval partitions.
+Each slot ID is `span-<left>-<right>` with lowercase reference-strand fusion
+labels, for example `span-ggag-aatg`, `span-aatg-gctt` and `span-gctt-cgct`.
+These three composites are pictured in the primary figure. Whole-span and other
+contiguous composites use the same format, not a separate assembly engine.
+
+The selected complete syntax starts GGAG and ends CGCT; successors retain actual
+branch compatibility. The five-prime UTR class preserves the schematic B1/table
+A4 naming inconsistency as documentary labels of the same class. Bodies are
+explicit whole oriented sequences; additions/body coding rules are empty. BsaI
+absence is required and BpiI/BbsI plus BsmBI readiness is advisory. This checks
+neither physical assembly nor backbone, translation or whole-toolkit compliance.
+
+`grammar::MAX_SLOTS` is128 to admit this65-variant profile while retaining a
+finite inventory. The current slot decoder/native guard and successor roster
+share that ceiling; endpoint lists remain32, transitions256, and existing
+prefix, source, profile/report-byte and comparison budgets are unchanged.
+
+See `data/phytobrick-2015/NOTICE.md` for source/rights scope. Code and independent
+factual encoding are MIT; source citations do not relicense publisher assets.
+The profile uses the existing native grammar and source-bound review workflow.

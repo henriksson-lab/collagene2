@@ -5818,12 +5818,44 @@ records exact inputs and corrected failures. GUI acceptance and exact-head CI
 for this publication remain separate; the full feature goal remains active.
 
 
-The quantity comparison/copy bridge in this batch covers ordinary `CatalogDigest`
-steps. `CheckedDigest` already retains native setup assessment and protocol
-evidence, but its quantity-document bridge remains a concrete next integration
-item, using the same context and bounds. It is being prepared with the next
-PhytoBrick profile batch rather than adding another mid-build source change.
-Existing standard profiles were deliberately repinned to catalogue edition .3
-after all ten enzyme geometry bindings were checked unchanged; discovery and
-workflow fixtures cover that dependency. This is not a completion claim for F21
-or the full feature plan.
+The current quantity comparison/copy implementation now extracts both
+`CatalogDigest` and `CheckedDigest` declarations through one shared rule. Both
+retain the same native context and volume bounds; modification-aware cleavage
+remains independently verified. The extension is part of the current PhytoBrick
+integration batch below. Existing standard profiles were deliberately repinned
+to catalogue edition .3 after all ten enzyme geometries were checked unchanged.
+The full feature plan remains active.
+
+
+### PhytoBrick syntax and checked-digest quantities — current integration batch
+
+The current F37 source adds a scoped Patron2015 common-syntax body profile with
+all 65 forward contiguous span variants and 210 literal-label successor edges.
+The independent count is C(11,2)+10=65 slots, C(11,3)+45=210 transitions and
+2^8×3=768 complete partitions. AGCC/AGGT are alternatives at one boundary; B1/A4
+is a published naming inconsistency for one 5′ UTR class, not another position.
+The three pictured composites have GGAG→AATG, AATG→GCTT and GCTT→CGCT endpoints.
+Coding/function, clamps/spacers, actual termini and full backbone/toolkit
+compliance are not inferred. BsaI body-site absence is required; BpiI/BbsI and
+BsmBI additional-compatibility screening is advisory.
+
+Only the bounded slot inventory/successor roster increases from 32 to 128;
+existing endpoint, edge, prefix, byte and measured-work limits remain in force.
+The shared web menu shows each role with its exact left/right fusion labels,
+including the branch alternatives. Actual original/reversed/circular and native
+PCR Top/Bottom fixtures, SDK and web persistence fixtures are integrated before
+shared checks. Independent primary-source facts and finite-graph counts were
+reviewed before compilation; no paper figures, source assets or software code
+were copied into the product.
+
+The same batch closes the named CheckedDigest quantity bridge gap, including
+exact retained source/event bindings, copy, preview/capture/open and HTML/PDF
+protocol export. It uses the existing quantity representation and native physical
+verifier. Current source versions are plan 36, candidate 38, worker 143, verifier
+science-42 and active draft 27; quantity schema/kind remains 2. Native/WASM compilation and 160 distinct effective focused cases pass, together
+with the final 230-tool memory-only MCP stdio check. Two ambiguous-PCR fixtures
+were corrected to a uniquely binding source/primer design; no scientific kernel
+was weakened. A parent-CI sharing assertion was updated to the current rejection
+message and all three publication/privacy cases pass. [Exact source/execution
+evidence](audits/phyto-checked-current-integration.json) records the retained
+passing cases and fixture-only rechecks. GUI acceptance remains unperformed.

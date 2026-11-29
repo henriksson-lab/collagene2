@@ -3,6 +3,10 @@ use crate::{Error, Result, concrete, require, text};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Bounds the installed or custom slot inventory, not search/work or byte budgets.
+/// The complete PhytoBrick contiguous-span profile requires65 distinct variants.
+pub const MAX_SLOTS: usize = 128;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -44,7 +48,7 @@ pub struct Transition {
 pub struct Grammar {
     pub minimum_parts: u16,
     pub maximum_parts: Option<u16>,
-    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Slot, 32>")]
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Slot, MAX_SLOTS>")]
     pub slots: Vec<Slot>,
     #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 32>")]
     pub starts: Vec<String>,
@@ -87,7 +91,7 @@ pub enum GrammarIssue {
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Successors {
-    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 32>")]
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, MAX_SLOTS>")]
     pub allowed_slots: Vec<String>,
     pub may_finish: bool,
     #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, GrammarIssue, 1024>")]
@@ -98,7 +102,7 @@ impl Grammar {
     pub fn validate(&self) -> Result<()> {
         require(
             !self.slots.is_empty()
-                && self.slots.len() <= 32
+                && self.slots.len() <= MAX_SLOTS
                 && self.transitions.len() <= 256
                 && self.starts.len() <= 32
                 && self.ends.len() <= 32

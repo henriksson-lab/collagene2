@@ -5964,6 +5964,12 @@ cases were reexecuted. [Source and execution evidence](audits/library-primer-cur
 records the retained passing cases. Browser/platform acceptance remains unperformed,
 and the full product goal remains active.
 
+The prior commit's cross-platform CI reported one stale archive fixture expecting
+plan schema36 instead of37. Its expectation now uses the current schema constant;
+the declared/null standard retention and omitted-field rejection checks are intact.
+The single affected native case passes after rebuilding its harness. No production
+implementation changed. [CI regression evidence](audits/archive-plan-schema-ci-current.json).
+
 ### Next assembly workflow batch: continue from an actual saved product
 
 The finalized native receipt already retains the construct event, run identity

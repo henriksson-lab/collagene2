@@ -1,0 +1,61 @@
+{
+  "scope": "Correct the obsolete schema literal in the current archive standard-field regression fixture. Required standard/null/omitted-field assertions are unchanged.",
+  "parent_ci": {
+    "run_id": 46211335950,
+    "head": "eaf037f442d70f736fbf16c2e1c30c7c1356a7e2",
+    "failed_case": "workspace::workspace::current_archive_plan_records_preserve_declared_and_null_standard_and_require_the_field",
+    "platforms": [
+      "windows-latest",
+      "macos-latest",
+      "ubuntu-latest"
+    ],
+    "actual_plan_schema": 37,
+    "obsolete_expected_literal": 36,
+    "source": "crates/core/tests/history/workspace/workspace.rs:951"
+  },
+  "source": {
+    "path": "crates/core/tests/history/workspace/workspace.rs",
+    "sha256": "cb45dcbace03e4ab3f2fc1c1bba1623981027a6d7d8c9650db2d190b0f85e876"
+  },
+  "native_compilation": {
+    "exit_code": 0,
+    "seconds": 8.923494100570679
+  },
+  "command": {
+    "command": [
+      "cargo",
+      "test",
+      "--offline",
+      "--locked",
+      "-j2",
+      "-p",
+      "collagene-core",
+      "-p",
+      "collagene-mcp",
+      "-p",
+      "collagene-web",
+      "--features",
+      "collagene-core/json-schema",
+      "--no-run",
+      "--message-format=json"
+    ],
+    "env": {
+      "TMPDIR": "/big/temp/collagene2-tmp",
+      "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+      "CARGO_INCREMENTAL": "0",
+      "CARGO_PROFILE_DEV_DEBUG": "0",
+      "CARGO_PROFILE_TEST_DEBUG": "0"
+    }
+  },
+  "case": {
+    "command": [
+      "/big/temp/collagene2-lean-target/debug/deps/history-04ce3895ce536e7f",
+      "workspace::workspace::current_archive_plan_records_preserve_declared_and_null_standard_and_require_the_field",
+      "--exact"
+    ],
+    "exit_code": 0,
+    "binary_sha256": "3ebda42fbcdbfb0859269feffa2f9d40ffb83da4fd0e5abb155f1d5bd28c3d18",
+    "output": "\nrunning 1 test\ntest workspace::workspace::current_archive_plan_records_preserve_declared_and_null_standard_and_require_the_field ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 124 filtered out; finished in 0.01s\n\n"
+  },
+  "validation_scope": "One affected native archive fixture. Production code and WASM inputs are unchanged; existing passing library-primer evidence is retained. Remote CI for the follow-up commit is pending."
+}

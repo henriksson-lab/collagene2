@@ -2,27 +2,27 @@
 //! Literal endpoint and body witnesses are independent of the profile data generator.
 use collagene_assembly_standards::{
     Error,
-    assessment::{Certainty, FindingKind, Limits, Outcome, Part, Severity},
+    assessment::{Certainty, FindingKind, Limits, Outcome, Severity},
     grammar::{Grammar, GrammarIssue, MAX_SLOTS, Successors, Transition},
     profile::{BUILTIN_IDS, CatalogPin, PHYTOBRICK_2015_ID, Profile, ProfileKind},
 };
+use collagene_assembly_standards::{
+    input::{Axis, Item},
+    rules::RuleIssue,
+};
 use collagene_enzyme_catalog::Catalog;
 use collagene_model::Sequence;
+mod support;
 use std::collections::BTreeSet;
+use support::declared;
 
 fn installed() -> (Catalog, Profile) {
     let catalog = Catalog::builtin().unwrap();
     let profile = Profile::builtin(PHYTOBRICK_2015_ID, &catalog).unwrap();
     (catalog, profile)
 }
-fn part(slot: &str, body: &str) -> Part {
-    Part {
-        id: slot.into(),
-        slot: slot.into(),
-        sequence: Sequence::dna(body).unwrap(),
-        body_start: 0,
-        body_end: body.len(),
-    }
+fn part(slot: &str, body: &str) -> (Axis, Item) {
+    support::item(slot, slot, Sequence::dna(body).unwrap(), 0, body.len())
 }
 
 #[test]
@@ -31,10 +31,12 @@ fn literal_primitive_sites_keep_one_utr_class_and_two_alternative_junction_label
     assert_eq!(profile.kind(), ProfileKind::Builtin);
     assert!(BUILTIN_IDS.contains(&PHYTOBRICK_2015_ID));
     assert_eq!(profile.catalog_pin(), &CatalogPin::current(&catalog));
-    let grammar = &profile.definition().grammar;
+    let grammar = &profile.definition().phases[0].grammar;
     assert_eq!(grammar.slots.len(), 65);
     assert_eq!(grammar.transitions.len(), 210);
-    assert_eq!((grammar.starts.len(), grammar.ends.len()), (11, 11));
+    assert!(
+        matches!(&grammar.order, collagene_assembly_standards::grammar::Order::Linear { starts, ends } if starts.len() == 11 && ends.len() == 11)
+    );
     for (id, left, right) in [
         ("span-ggag-tgac", "GGAG", "TGAC"),
         ("span-tgac-tccc", "TGAC", "TCCC"),
@@ -51,7 +53,10 @@ fn literal_primitive_sites_keep_one_utr_class_and_two_alternative_junction_label
     ] {
         let slot = grammar.slot(id).unwrap();
         assert_eq!(
-            (slot.left_overhang.as_str(), slot.right_overhang.as_str()),
+            (
+                slot.interface.as_ref().unwrap().left_overhang.as_str(),
+                slot.interface.as_ref().unwrap().right_overhang.as_str()
+            ),
             (left, right)
         );
     }
@@ -61,7 +66,8 @@ fn literal_primitive_sites_keep_one_utr_class_and_two_alternative_junction_label
         !grammar
             .slots
             .iter()
-            .any(|s| s.left_overhang == "AGCC" && s.right_overhang == "AGGT")
+            .any(|s| s.interface.as_ref().unwrap().left_overhang == "AGCC"
+                && s.interface.as_ref().unwrap().right_overhang == "AGGT")
     );
     for slot in &grammar.slots {
         assert_eq!((slot.minimum, slot.maximum), (0, Some(1)));
@@ -76,7 +82,7 @@ fn literal_primitive_sites_keep_one_utr_class_and_two_alternative_junction_label
 #[test]
 fn every_forward_partition_and_real_branch_has_a_complete_path_without_spurious_edges() {
     let (_, profile) = installed();
-    let grammar = &profile.definition().grammar;
+    let grammar = &profile.definition().phases[0].grammar;
     let ordinary = [
         "GGAG", "TGAC", "TCCC", "TACT", "CCAT", "AATG", "AGCC", "TTCG", "GCTT", "GGTA", "CGCT",
     ];
@@ -112,7 +118,12 @@ fn every_forward_partition_and_real_branch_has_a_complete_path_without_spurious_
                 })
                 .collect();
             assert!(grammar.violations(&slots).unwrap().is_empty(), "{slots:?}");
-            assert!(profile.legal_successors(&slots).unwrap().may_finish);
+            assert!(
+                profile
+                    .legal_successors("declared-parts", &slots)
+                    .unwrap()
+                    .may_finish
+            );
             assert!(
                 paths.insert(slots),
                 "distinct declared partitions retain distinct paths"
@@ -123,7 +134,10 @@ fn every_forward_partition_and_real_branch_has_a_complete_path_without_spurious_
     for edge in &grammar.transitions {
         let left = grammar.slot(&edge.from).unwrap();
         let right = grammar.slot(&edge.to).unwrap();
-        assert_eq!(left.right_overhang, right.left_overhang);
+        assert_eq!(
+            left.interface.as_ref().unwrap().right_overhang,
+            right.interface.as_ref().unwrap().left_overhang
+        );
     }
 }
 
@@ -135,18 +149,23 @@ fn pictured_composites_and_whole_span_never_insert_or_require_unpublished_coding
         part("span-aatg-gctt", "CCGGAA"),
         part("span-gctt-cgct", "TTCCAA"),
     ];
-    let report = profile.assess(&parts, &Limits::default()).unwrap();
+    let report = profile
+        .assess(&declared(&parts), &Limits::default())
+        .unwrap();
     assert_eq!(report.outcome, Outcome::Conforms);
     report
-        .validate_for(&profile, &parts, &Limits::default())
+        .validate_for(&profile, &declared(&parts), &Limits::default())
         .unwrap();
-    assert_eq!(parts[1].sequence.as_str(), "CCGGAA");
+    assert_eq!(parts[1].0.sequence.as_str(), "CCGGAA");
     let whole = profile
-        .assess(&[part("span-ggag-cgct", "AACCTT")], &Limits::default())
+        .assess(
+            &declared(&[part("span-ggag-cgct", "AACCTT")]),
+            &Limits::default(),
+        )
         .unwrap();
     assert_eq!(whole.outcome, Outcome::Conforms);
     let partial = profile
-        .legal_successors(&["span-ggag-aatg".into()])
+        .legal_successors("declared-parts", &["span-ggag-aatg".into()])
         .unwrap();
     assert!(!partial.may_finish);
     assert!(partial.allowed_slots.contains(&"span-aatg-gctt".into()));
@@ -164,16 +183,14 @@ fn mixed_alternative_labels_reverse_order_and_overlapping_spans_are_rejected() {
     ] {
         let slots = slots.into_iter().map(String::from).collect::<Vec<_>>();
         assert!(
-            !profile
-                .definition()
+            !profile.definition().phases[0]
                 .grammar
                 .violations(&slots)
                 .unwrap()
                 .is_empty()
         );
     }
-    let issues = profile
-        .definition()
+    let issues = profile.definition().phases[0]
         .grammar
         .violations(&["span-ggag-agcc".into(), "span-aggt-cgct".into()])
         .unwrap();
@@ -202,20 +219,26 @@ fn baseline_domestication_and_extra_system_readiness_have_distinct_severity() {
     ] {
         let report = profile
             .assess(
-                &[part("span-ggag-cgct", &format!("AA{motif}TT"))],
+                &declared(&[part("span-ggag-cgct", &format!("AA{motif}TT"))]),
                 &Limits::default(),
             )
             .unwrap();
-        assert!(report.findings.iter().any(|f| f.severity == severity && matches!(&f.kind, FindingKind::AvoidedSite {rule_id, certainty: Certainty::Certain, ..} if rule_id == id)));
+        assert!(report.findings.iter().any(|f| f.severity == severity && matches!(&f.kind, FindingKind::Rule { rule_id, issue: RuleIssue::Site { certainty: Certainty::Certain, ..} } if support::rule_uses_motif(&profile, rule_id, id))));
     }
     let uncertain = profile
-        .assess(&[part("span-ggag-cgct", "AAGGTCTNTT")], &Limits::default())
+        .assess(
+            &declared(&[part("span-ggag-cgct", "AAGGTCTNTT")]),
+            &Limits::default(),
+        )
         .unwrap();
     assert_eq!(uncertain.outcome, Outcome::Indeterminate);
     let mut limits = Limits::default();
     limits.max_comparisons = 1;
     let capped = profile
-        .assess(&[part("span-ggag-cgct", "AACCGGTTAACCGGTT")], &limits)
+        .assess(
+            &declared(&[part("span-ggag-cgct", "AACCGGTTAACCGGTT")]),
+            &limits,
+        )
         .unwrap();
     assert!(!capped.complete);
     assert!(!capped.budgets_hit.is_empty());
@@ -225,7 +248,11 @@ fn baseline_domestication_and_extra_system_readiness_have_distinct_severity() {
 fn builtin_membership_and_catalog_pins_cannot_be_replaced_with_claimed_identifiers() {
     let (catalog, profile) = installed();
     let mut changed = profile.definition().clone();
-    changed.grammar.slots[0].left_overhang = "AAAA".into();
+    changed.phases[0].grammar.slots[0]
+        .interface
+        .as_mut()
+        .unwrap()
+        .left_overhang = "AAAA".into();
     assert!(Profile::new(changed, CatalogPin::current(&catalog), &catalog).is_err());
     let mut pin = CatalogPin::current(&catalog);
     pin.content_hash = "0".repeat(64);
@@ -242,21 +269,23 @@ fn builtin_membership_and_catalog_pins_cannot_be_replaced_with_claimed_identifie
 #[test]
 fn expanded_slot_and_successor_inventory_keeps_a_single_bounded_current_decoder() {
     let (_, profile) = installed();
-    let mut grammar = profile.definition().grammar.clone();
+    let mut grammar = profile.definition().phases[0].grammar.clone();
     let template = grammar.slots[0].clone();
     grammar.slots = (0..MAX_SLOTS)
         .map(|index| {
             let mut slot = template.clone();
             slot.id = format!("role-{index}");
-            slot.left_overhang = "GGAG".into();
-            slot.right_overhang = "GGAG".into();
+            slot.interface.as_mut().unwrap().left_overhang = "GGAG".into();
+            slot.interface.as_mut().unwrap().right_overhang = "GGAG".into();
             slot
         })
         .collect();
     grammar.minimum_parts = 1;
     grammar.maximum_parts = Some(2);
-    grammar.starts = vec!["role-0".into()];
-    grammar.ends = vec!["role-1".into()];
+    grammar.order = collagene_assembly_standards::grammar::Order::Linear {
+        starts: vec!["role-0".into()],
+        ends: vec!["role-1".into()],
+    };
     grammar.transitions = (1..MAX_SLOTS)
         .map(|index| Transition {
             from: "role-0".into(),

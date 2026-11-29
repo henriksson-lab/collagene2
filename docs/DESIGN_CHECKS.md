@@ -42,7 +42,7 @@ deleting a pinned reference; removing one comparison does not delete its referen
 
 ## Assembly standard format
 
-Choose **Assembly standards…**, an installed profile and a declared slot.
+Choose **Assembly standards…**, an installed profile and an explicit phase.
 The installed profiles have deliberately limited scopes:
 
 | Profile | Checked scope |
@@ -52,21 +52,22 @@ The installed profiles have deliberately limited scopes:
 | Original MoClo 2011 Level-0 | Cytosolic and signal-peptide module paths, declared fusion labels and scoped body-site checks; no higher-level or physical assembly certification |
 | PhytoBrick 2015 | Contiguous-span syntax across 65 forward fusion variants; no backbone, translation or whole-toolkit certification |
 | YTK 2015 named BsaI interfaces | 16 explicitly named classes and 15 paths, including named splits/composites; no full hierarchy, scaffold positioning or physical assembly certification |
+| SEVA JX560321.2 / JX560322.1 contexts | Exact default receivers or fixed-backbone/variable-cargo phases, with full circular layout and reserved boundaries; no general gadget or biological-function certification |
 
 RFC1000 bodies exclude external flanks. Its CDS `ATG` overlaps the declared fusion
 label; do not prepend an extra fusion label to the body. The profile does not guess
 vector clamps or spacers.
 
-Enter a one-based source start and part length. Circular intervals may cross the
-origin once. Reverse orientation applies to the extracted part. Enter body start
-and inclusive body end relative to that oriented part, or explicitly use the
-flank-based body helper. The displayed required flanks are checked rather than
-silently added to the sequence. Choose **Inspect declared part** and review each
-finding, its mandatory/advisory status and any search limits.
+Declare multiple ordered items on actual source axes, with explicit oriented
+intervals and body boundaries. Starts are zero-based and ends exclusive. Contexts
+name actual intervals and members; only a full actual circular context permits a
+complete-turn scan. Required flanks are checked rather than silently added.
 
-This panel inspects one formatted source part. Multi-part slot/order assessment is
-available through MCP; grammar hints are not chemical compatibility or successful
-assembly predictions. Broader toolkit compliance and additional assembly-wizard coverage remain planned.
+The assembly wizard retains original, actual prepared Top/Bottom and final-product
+views in the same plan. Native prerequisite evidence comes from actual fresh
+reconstruction receipts; imported reports or equal DNA cannot supply it. Advice
+stays separate from physical assembly, target agreement and biological function.
+See [phase controls, saved products and exact scopes](ASSEMBLY_STANDARDS.md).
 
 ## Design versus supplied consensus
 

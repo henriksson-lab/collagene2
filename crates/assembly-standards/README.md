@@ -4,11 +4,11 @@ Independent MIT Rust grammar and part-format checker. Dependencies are limited
 to the shared molecule model, enzyme catalog, serde and BLAKE3; there is no core,
 browser, network, filesystem or external scientific-tool dependency.
 
-This crate is registered with source-bound core, worker, web and MCP paths.
-Existing RFC10 integration and connected native/WASM checks have passed; the
-new RFC1000 profile also passes six fixtures and the combined native/WASM batch. Public DTOs
-have an optional `json-schema` feature and externally represented enums suitable
-for Postcard; the authored tests include binary roundtrips.
+The current schema 2 checker uses explicit phase IDs and one axis/item/context
+input. Native/WASM integration and 154 focused cases pass; see the
+[execution evidence](../../docs/audits/contextual-standards-current-integration.json).
+Public DTOs retain optional
+`json-schema` support and externally represented enums suitable for Postcard.
 
 One supported built-in is **BioBrick RFC10 part-sequence format (2007)**,
 sections 1–3 of Tom Knight's 3 May 2007 draft. It checks the exact non-coding and
@@ -22,7 +22,7 @@ use collagene_assembly_standards::profile::{Profile, RFC10_ID};
 use collagene_enzyme_catalog::Catalog;
 let catalog = Catalog::builtin()?;
 let profile = Profile::builtin(RFC10_ID, &catalog)?;
-let hints = profile.legal_successors(&[])?;
+let hints = profile.legal_successors("declared-parts", &[])?;
 assert!(!hints.may_finish);
 assert_eq!(hints.allowed_slots.len(), 2);
 # Ok::<(), Box<dyn std::error::Error>>(())
@@ -31,18 +31,26 @@ assert_eq!(hints.allowed_slots.len(), 2);
 `Profile` owns its validated data definition and exact catalog edition/content
 pin. Each enzyme ID must have the same recognition and strand-cut geometry as
 the pinned catalog. Sources, profile revision, slot names, order, cardinality,
-declared overhangs, additions and extra avoided sites are data. Custom grammars
+declared overhangs, additions and scoped phase predicates are data. Custom grammars
 are explicitly `Custom`; changing built-in facts while retaining its reserved ID
 is rejected. A user-provided source URI, asserted name or hash is not authority.
 
-`Part` supplies an oriented formatted DNA string and an explicit half-open body
-interval. Expected sites in the format additions are excluded from the internal
-body scan. Forward/reverse IUPAC comparisons distinguish certain violations from
-possible sites; advisory motifs do not invalidate conformance. Resource limits
-bound source count/bases, comparisons, findings and serialized output. Partial
-checks cannot establish conformance. The immutable assessment binds profile,
-catalog, source sequence hashes, order, body intervals and limits; scientific use
-of a retained producer report requires `Assessment::validate_for` fresh replay.
+`input::Input` supplies a required phase ID, a bounded source-axis roster and
+explicit oriented item/body intervals. Each source sequence is retained once;
+equal DNA does not merge distinct axes. Contexts bind real topology, selected
+intervals and exact module membership. Slot bodies remain selected linear spans;
+only a full actual circular context enables a one-turn wrapped motif scan.
+
+`rules::Rule` owns Absent/ExactlyAt/Count occurrence policies, signed landmarks,
+directed spacing and layout/partition checks. AllSlotBodies applies independently
+to each item; counts never pool across operands. Exact reservations require
+one-to-one occurrence matching; ambiguity and incomplete searches cannot establish
+conformance. Required native prior-product metadata is explicitly unassessed by
+this local library; no imported report or witness is accepted in its Input.
+
+The immutable assessment binds profile/catalogue/phase, every actual axis digest,
+item/context coordinate descriptor and limits. `Assessment::validate_for` reruns
+local format assessment, not native reconstruction or physical verification.
 
 Legal-successor hints establish one-step declared grammar consistency only.
 RFC10 specifies no promoter/CDS/terminator functional order, so this profile
@@ -71,9 +79,8 @@ signal-peptide/coding-module branch. It checks complete declared four/five-role
 paths with BsaI/BpiI body-site absence and advisory Esp3I screening for later
 hierarchy. It inserts no fusion-overlap bases and makes no frame, vector or
 functional claim. [Primary-source and rights notice](data/moclo-l0-2011/NOTICE.md).
-Six new source fixtures are authored; parent integration checks are pending.
 
-Other MoClo module/level variants, YTK, EMMA, SEVA and higher RFC1000
+Other MoClo module/level variants, full YTK hierarchy, EMMA, broader SEVA/gadget families and higher RFC1000
 levels remain unsupported. They require separate exact source/data-rights and
 scoped grammar curation; lookup refuses unreviewed built-in IDs.
 
@@ -117,3 +124,70 @@ intentional connector BsmBI or scaffold NotI. Full hierarchical domestication,
 numbered connectors, positional scaffold sites and vector/function compliance
 remain unfinished. The existing checker and coordinate owners are reused.
 See `data/ytk-2015/NOTICE.md` for exact primary-source and rights limits.
+
+
+## Phase definition and resource admission
+
+Part-interface profiles explicitly name their existing scope `declared-parts`;
+contextual profiles expose their separately named phases.
+There is no implicit default phase or old-schema decoder. Profile schema 2 and
+assessment engine 2 use the same catalogue/source facts; old definitions are
+unsupported. The five existing profiles retain their factual scope and severity.
+Uncurated EMMA and broader hierarchy facts remain unsupported. The separately
+curated SEVA phases below have their own pinned scope.
+
+Grammar order is explicitly Linear or Circular. Circular syntax requires a real
+full-circle layout context; shared labels alone do not create a circle. Layout
+CompletePartition covers actual whole item intervals exactly once, with no gaps
+or overlap. Body exclusions cannot hide vector scaffold. Recognition-site spans
+are not subjected to module-body disjointness; overlapping enzyme motifs remain
+separate recognition observations.
+
+Phases, contexts, rules, reservations, dependencies and DTO rosters have bounded
+admission before retention. Existing profile/report/base/comparison/finding caps
+remain; multiple phases do not multiply inventory bounds. Context data is source
+geometry only, not biological transcription direction, marker/origin function,
+kinetics, enzyme activity or current material authority.
+
+
+A slot's `interface: Option<FusionInterface>` is required-nullable. Declared fusion
+interfaces own the actual left/right labels and enzyme IDs; structural modules
+can explicitly use null without fabricated Type IIS facts. Grammar compares
+junction labels only when both adjacent interfaces are declared. Null does not
+assert chemical compatibility or invent missing interface evidence. All five
+existing part-interface profiles retain their actual Some values unchanged.
+
+
+## Exact SEVA default reference contexts
+
+`profile::SEVA_DEFAULT_CONTEXTS_ID` has two exact-receiver phases:
+`jx560321-2-default-context` and `jx560322-1-default-context`.
+These inspect the complete circular format of those exact default, nongadgeted
+reference contexts. Six structural module intervals cover the circle exactly once;
+there are no invented fusion interfaces or enzymes. Each item includes its real
+leading recognition block and excludes it from its separately declared body.
+
+`Predicate::ExactSequence` streams selected calls into a source-backed BLAKE3
+identity after admitting actual byte work; it does not allocate full hit strings.
+Length mismatch is concrete, while ambiguous input calls stay Indeterminate.
+Exact whole-context and body identities bind real reference versions. The
+reserved-site rules permit the default cargo MCS and two NotI sites; they never
+apply a blanket contributed-body domestication rule to the entire vector.
+
+This does not establish biological function, physical stock, host range,
+expression, marker/replication performance, gadgets or all SEVA variants. No rep
+CDS is required for the admitted R6K reference. See
+`data/seva-default-contexts/NOTICE.md` and the separate scientific fixture
+SOURCE_NOTICE for rights/provenance.
+
+The same SEVA profile also provides
+`jx560321-2-fixed-backbone-variable-cargo` and
+`jx560322-1-fixed-backbone-variable-cargo`. These structural cloning phases accept
+novel nonempty cargo while preserving the five exact noncargo whole items, full
+circle/partition/order and globally unique principal boundaries at actual module
+starts. They do not require the deposited whole-vector or default-cargo identity.
+Intentional cargo cloning sites can remain; no blanket twenty-site absence,
+transcription/function, downstream utility compatibility, gadget or submission
+endorsement is asserted. Exact receiver phases remain separately selectable.
+
+[Application controls and retained-plan phase review](../../docs/ASSEMBLY_STANDARDS.md).

@@ -272,12 +272,7 @@ struct EditedGraph {
 impl EditedGraph {
     fn install(self, mut plan: DesignPlan) -> Result<DesignPlan, Error> {
         if let Some(standard) = &mut plan.standard {
-            for part in &mut standard.parts {
-                if let Some(Source::Step(old)) = &part.prepared_source {
-                    part.prepared_source =
-                        self.mapping.get(*old).copied().flatten().map(Source::Step);
-                }
-            }
+            standard.remap_sources(&self.mapping);
         }
         plan.steps = self.steps;
         crate::material::capsule::plan_resource_preflight(&plan)?;
@@ -285,6 +280,21 @@ impl EditedGraph {
     }
 }
 impl DesignPlan {
+    /// Bind a declared whole-product context only after canonical compilation.
+    /// Source roots come from this plan, never from UI step arithmetic.
+    pub(crate) fn bind_standard_contexts<'a>(
+        &mut self,
+        rows: impl IntoIterator<Item = (&'a str, &'a Source)>,
+    ) -> Result<(), Error> {
+        let Some(mut declaration) = self.standard.take() else {
+            return Ok(());
+        };
+        let result = declaration
+            .bind_prepared_rows(self, rows)
+            .and_then(|()| declaration.bind_compiled_product(self));
+        self.standard = Some(declaration);
+        result
+    }
     fn edit_input_ids(&self) -> Result<Vec<String>, Error> {
         // Source models and opaque saved-origin scopes are admitted before any
         // operation cloning. Scientific settings remain editable declarations.

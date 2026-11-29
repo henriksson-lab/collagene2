@@ -95,3 +95,8 @@ CGCT. Three pictured composite roles are GGAG→AATG, AATG→GCTT and GCTT→CGC
 The shared 5′ UTR role preserves the source's B1/A4 naming discrepancy. A
 conforming body/grammar review does not verify coding frame, biological role,
 physical assembly, destination backbone or complete toolkit compliance.
+
+
+Assembly-format advice uses explicit profile phases, source/prepared/final axes,
+contexts and retained prior evidence in the same molecular plan. See
+[assembly-format phase review](ASSEMBLY_STANDARDS.md) for controls and scope.

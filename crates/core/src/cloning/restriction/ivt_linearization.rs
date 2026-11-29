@@ -289,7 +289,11 @@ fn material(source: &Molecule, input: &SourceInput) -> Result<(TrackedDuplex, bo
                     assumptions: generation.clone(),
                 }],
             };
-            let (report, mut states) = verification::engine::verify_with_tracked(&plan, source);
+            let verification::engine::Evaluation {
+                report,
+                tracked: mut states,
+                ..
+            } = verification::engine::verify_with_tracked(&plan, source);
             let tracked = states.get_mut(0).and_then(Option::take).ok_or_else(|| {
                 Error::Unsupported("original IVT source-generation declaration was refused by native source guards; reconstruct the actual originating material".into())
             })?;

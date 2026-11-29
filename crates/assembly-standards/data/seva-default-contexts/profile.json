@@ -1,0 +1,3040 @@
+{
+  "schema_version": 2,
+  "id": "seva-default-reference-contexts-jx560321-2-jx560322-1",
+  "revision": "SEVA2013-2015-pinned-backbones-variable-cargo-2026-11-29.1",
+  "name": "Canonical SEVA pinned receivers and engineered-cargo backbones",
+  "scope": "Two exact default-receiver phases and two engineered nonempty-cargo phases on the five fixed noncargo whole-module sequences of JX560321.2 and JX560322.1. Full declared circular sequence-format context, literal backbone identities, complete partition/order and unique principal boundaries. No Type IIS interface, native history, function, gadgets, curator endorsement or universal SEVA compatibility is inferred.",
+  "limitations": [
+    "Exact receiver phases admit the two named whole reference sequences; engineered-cargo phases admit novel nonempty cargo while preserving the five pinned noncargo whole items. Historical JX560321.1 is not silently corrected to .2. Other backbone variants require independent source admission.",
+    "Every selected item includes its actual leading recognition block; its body excludes that block. This whole-interval ownership is sequence-layout accounting, not cleavage or covalent atom ownership. All six whole intervals partition the actual circle exactly once.",
+    "Full T0/oriT/T1 interiors are 121/246/112 calls in these deposits; shorter terminator-core annotation lengths are not substituted. Exact reference sequence identity does not establish termination or transfer performance.",
+    "Default receiver cargo intentionally contains its MCS plus SfiI/AvrII and two NotI sites. Engineered-cargo phases do not preserve that exact cargo or apply its positional pattern; only the six principal exchange boundaries are globally constrained there. Recognition motifs may overlap.",
+    "Engineered-cargo phases are structural cloning checks, not the official twenty-site submitted-module domestication or curator-accreditation process. Primary examples intentionally retain cargo cloning sites. Other cargo sites remain intent-dependent/unassessed, not universally activity-safe or compatible with downstream utilities.",
+    "Marker and replication labels refer to deposited DNA identities. Deposited transcription annotations are source context, not inferred from item.reverse or a module name. R6K pSEVA111 has no required rep CDS; no expression, resistance, replication, host-range or transfer claim is made.",
+    "No gadget-bearing reference or universal gadget span/flank/count policy is admitted. SEVA Golden Standard is a separate family. Broader SEVA variants and complete toolkit admission remain unfinished.",
+    "Exact receiver identity and engineered backbone identity are conditional on the actual selected oriented axes. Cargo major transcriptional flow is not established by a module name, item.reverse, source equality or this sequence-only phase. Full-SEVA functional/orientation declarations require their own native evidence.",
+    "Fixed-backbone identity uses complete noncargo Item intervals, including their real leading boundary blocks; changing body windows cannot hide extra or changed backbone DNA. Every whole interval must belong to the same actual full circle and the exact partition.",
+    "No exact whole-vector digest or native prior-product history is required or manufactured for engineered cargo. Passing means the selected structural predicates were satisfied under this scoped profile, not that the query is a deposited SEVA vector or experimentally verified stock.",
+    "Engineered-cargo phases do not assess uniqueness/readiness of nonprincipal utility or gadget sites, including NotI/SanDI, or determine major cargo transcription. Empty cargo bodies are outside the current explicit nonempty-body scope. Downstream methods and curator submission require their separately declared checks."
+  ],
+  "curation_license": "MIT (independent implementation and factual encoding; upstream records retain their provenance)",
+  "expected_catalog_edition": "2026-11-29.1",
+  "sources": [
+    {
+      "id": "seva-2013-figure2",
+      "author": "Silva-Rocha and coauthors",
+      "url": "https://doi.org/10.1093/nar/gks1119",
+      "revision": "Nucleic Acids Research 41:D666-D675 (2013)",
+      "reviewed_on": "2026-11-29",
+      "locator": "Figure 2 and three-module/fixed-connector architecture",
+      "source_license": "CC BY-NC 3.0; no publisher assets copied or relicensed as MIT",
+      "upstream_sha256": null,
+      "snapshot_note": "Minimal factual encoding only; no source artwork, prose, raw reference record or software is redistributed."
+    },
+    {
+      "id": "seva-2015-correction",
+      "author": "Martinez-Garcia and coauthors",
+      "url": "https://doi.org/10.1093/nar/gku1114",
+      "revision": "Nucleic Acids Research 43:D1183-D1189 (2015)",
+      "reviewed_on": "2026-11-29",
+      "locator": "SEVA 2.0, duplicated AscI correction and connector/scar discussion",
+      "source_license": "CC BY 4.0; independently authored factual encoding, not copied publication assets",
+      "upstream_sha256": null,
+      "snapshot_note": "Minimal factual encoding only; no source artwork, prose, raw reference record or software is redistributed."
+    },
+    {
+      "id": "seva-official-modules",
+      "author": "SEVA platform authors",
+      "url": "https://seva-plasmids.com/description/",
+      "revision": "Official architecture/contribution rules reviewed 2026-11-29",
+      "reviewed_on": "2026-11-29",
+      "locator": "Module boundaries, contributed-body domestication and marker/replication orientation context",
+      "source_license": "Website rights retained; minimal facts only; no dataset or asset licence inferred",
+      "upstream_sha256": null,
+      "snapshot_note": "Minimal factual encoding only; no source artwork, prose, raw reference record or software is redistributed."
+    },
+    {
+      "id": "neb-recognition-chart",
+      "author": "New England Biolabs",
+      "url": "https://www.neb.com/en-us/tools-and-resources/selection-charts/alphabetized-list-of-recognition-specificities",
+      "revision": "Recognition chart reviewed 2026-11-29",
+      "reviewed_on": "2026-11-29",
+      "locator": "Recognition sequences only; no cleavage, activity, modification tolerance or formulation assumption",
+      "source_license": "Supplier assets not redistributed; independently encoded minimal recognition facts",
+      "upstream_sha256": null,
+      "snapshot_note": "Minimal factual encoding only; no source artwork, prose, raw reference record or software is redistributed."
+    },
+    {
+      "id": "sandi-primary",
+      "author": "SanDI characterization authors",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/7698656/",
+      "revision": "Primary SanDI characterization, PMID 7698656",
+      "reviewed_on": "2026-11-29",
+      "locator": "GGGWCCC recognition specificity",
+      "source_license": "No source assets redistributed or adaptation licence inferred",
+      "upstream_sha256": null,
+      "snapshot_note": "Minimal factual encoding only; no source artwork, prose, raw reference record or software is redistributed."
+    },
+    {
+      "id": "deposit-jx560321-2",
+      "author": "GenBank accession JX560321.2 submitters",
+      "url": "https://www.ncbi.nlm.nih.gov/nuccore/JX560321.2",
+      "revision": "JX560321.2; exact normalized sequence and raw record pins retained",
+      "reviewed_on": "2026-11-29",
+      "locator": "Stored top DNA, explicit full-circle boundary occurrences and module interiors",
+      "source_license": "NCBI molecular sequence data policy; submitter rights retained; no MIT relicensing claimed",
+      "upstream_sha256": "c67437dd96e56a523542294f2b0c0f42832598e0ae08c8161678bd0e88eebafd",
+      "snapshot_note": "Only accession/coordinate/length/digest facts in profile data. Two normalized DNA-only scientific fixtures retain separate source provenance; no GenBank prose/annotations copied."
+    },
+    {
+      "id": "deposit-jx560322-1",
+      "author": "GenBank accession JX560322.1 submitters",
+      "url": "https://www.ncbi.nlm.nih.gov/nuccore/JX560322.1",
+      "revision": "JX560322.1; exact normalized sequence and raw record pins retained",
+      "reviewed_on": "2026-11-29",
+      "locator": "Stored top DNA, explicit full-circle boundary occurrences and module interiors",
+      "source_license": "NCBI molecular sequence data policy; submitter rights retained; no MIT relicensing claimed",
+      "upstream_sha256": "b4a6f9545991ec7a27b15e47efd7677d66971d9acd2a4ebc93592a13265564fb",
+      "snapshot_note": "Only accession/coordinate/length/digest facts in profile data. Two normalized DNA-only scientific fixtures retain separate source provenance; no GenBank prose/annotations copied."
+    }
+  ],
+  "enzymes": [],
+  "motifs": [
+    {
+      "id": "hindiii",
+      "recognition": "AAGCTT",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "psti",
+      "recognition": "CTGCAG",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "xbai",
+      "recognition": "TCTAGA",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "bamhi",
+      "recognition": "GGATCC",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "smai",
+      "recognition": "CCCGGG",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "kpni",
+      "recognition": "GGTACC",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "saci",
+      "recognition": "GAGCTC",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "sali",
+      "recognition": "GTCGAC",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "ecori",
+      "recognition": "GAATTC",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "sfii",
+      "recognition": "GGCCNNNNNGGCC",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "sphi",
+      "recognition": "GCATGC",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "avrii",
+      "recognition": "CCTAGG",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "pshai",
+      "recognition": "GACNNNNGTC",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "swai",
+      "recognition": "ATTTAAAT",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "asci",
+      "recognition": "GGCGCGCC",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "fsei",
+      "recognition": "GGCCGGCC",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "paci",
+      "recognition": "TTAATTAA",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "spei",
+      "recognition": "ACTAGT",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "sandi",
+      "recognition": "GGGWCCC",
+      "enzyme_id": null,
+      "source_ids": [
+        "sandi-primary",
+        "seva-official-modules"
+      ]
+    },
+    {
+      "id": "noti",
+      "recognition": "GCGGCCGC",
+      "enzyme_id": null,
+      "source_ids": [
+        "neb-recognition-chart",
+        "seva-official-modules"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "jx560321-2-default-context",
+      "name": "JX560321.2 exact default reference context",
+      "scope": "Full declared circular context and six exact reference module interiors for JX560321.2. Selected origin is the deposited PacI frame; arbitrary stored rotations/reversal require explicit context/item coordinates. Literal reference identity and recognition/layout only, not biological function, physical stock or universal SEVA/gadget compliance.",
+      "grammar": {
+        "minimum_parts": 6,
+        "maximum_parts": 6,
+        "slots": [
+          {
+            "id": "cargo",
+            "name": "Default cargo reference",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "TTAATTAA",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560321-2"
+            ]
+          },
+          {
+            "id": "t0",
+            "name": "T0 connector reference",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "ACTAGT",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560321-2"
+            ]
+          },
+          {
+            "id": "marker",
+            "name": "Marker reference DNA",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "ATTTAAAT",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560321-2"
+            ]
+          },
+          {
+            "id": "orit",
+            "name": "oriT connector reference",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "GACCCTTGTC",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560321-2"
+            ]
+          },
+          {
+            "id": "replication",
+            "name": "Replication reference DNA",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "GGCCGGCC",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560321-2"
+            ]
+          },
+          {
+            "id": "t1",
+            "name": "T1 connector reference",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "GGCGCGCC",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560321-2"
+            ]
+          }
+        ],
+        "transitions": [
+          {
+            "to": "t0",
+            "from": "cargo"
+          },
+          {
+            "to": "marker",
+            "from": "t0"
+          },
+          {
+            "to": "orit",
+            "from": "marker"
+          },
+          {
+            "to": "replication",
+            "from": "orit"
+          },
+          {
+            "to": "t1",
+            "from": "replication"
+          },
+          {
+            "to": "cargo",
+            "from": "t1"
+          }
+        ],
+        "order": "Circular"
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "seva-2013-figure2",
+            "deposit-jx560321-2"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "identity-cargo",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotBody": {
+                  "slot_id": "cargo"
+                }
+              },
+              "length": 136,
+              "blake3": "898ac83ec51d81ee6ff9ab1ab53243ef4bac469d09fcfc81ae1a6dd4306ef8ca"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "identity-t0",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotBody": {
+                  "slot_id": "t0"
+                }
+              },
+              "length": 121,
+              "blake3": "cf4a70ab2435d7658b85f666f25a770ac13195bfb01dfed45266205e942906ee"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "identity-marker",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotBody": {
+                  "slot_id": "marker"
+                }
+              },
+              "length": 1039,
+              "blake3": "ef29b302f74a0e4c8106de7b1b246a11da181f864a6b0cad6b606bc47d2cd692"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "identity-orit",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotBody": {
+                  "slot_id": "orit"
+                }
+              },
+              "length": 246,
+              "blake3": "542916f2b1743224f6e85c37dd04539e72508eee49a9002fbb961591008b1837"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "identity-replication",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotBody": {
+                  "slot_id": "replication"
+                }
+              },
+              "length": 392,
+              "blake3": "4d9133f8be1cdd144b6cc4f7dcf92bf69452498c8c08c7c7d5e82383a1abf7f4"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "identity-t1",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotBody": {
+                  "slot_id": "t1"
+                }
+              },
+              "length": 112,
+              "blake3": "c738189efb8c65f7f43c70c174652ba9f2305fc20f8a9f5646877782ffd70f41"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "whole-reference-identity",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "length": 2094,
+              "blake3": "2887dcfd2714309ed9853eda0a523de1ac9264447f407963eb4530e51879089b"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "reserved-hindiii",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "hindiii",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 106
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-psti",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "psti",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 94
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-xbai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "xbai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 82
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-bamhi",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bamhi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 76
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-smai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "smai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 71
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-kpni",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "kpni",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 67
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-saci",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "saci",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 61
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-sali",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "sali",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 88
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-ecori",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "ecori",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 55
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-sfii",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "sfii",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 32
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-sphi",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "sphi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 100
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-avrii",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "avrii",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 37
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-pshai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "pshai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 1318
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-swai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "swai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 271
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-asci",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "asci",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 1974
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-fsei",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "fsei",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 1574
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-paci",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "paci",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 0
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-spei",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "spei",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 144
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-sandi",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "sandi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 253
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "sandi-primary"
+          ]
+        },
+        {
+          "id": "reserved-noti",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "noti",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 45
+                      },
+                      "orientation": "Either"
+                    },
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 112
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "complete-vector-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "deposit-jx560321-2"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "seva-2013-figure2",
+        "deposit-jx560321-2"
+      ]
+    },
+    {
+      "id": "jx560322-1-default-context",
+      "name": "JX560322.1 exact default reference context",
+      "scope": "Full declared circular context and six exact reference module interiors for JX560322.1. Selected origin is the deposited PacI frame; arbitrary stored rotations/reversal require explicit context/item coordinates. Literal reference identity and recognition/layout only, not biological function, physical stock or universal SEVA/gadget compliance.",
+      "grammar": {
+        "minimum_parts": 6,
+        "maximum_parts": 6,
+        "slots": [
+          {
+            "id": "cargo",
+            "name": "Default cargo reference",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "TTAATTAA",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560322-1"
+            ]
+          },
+          {
+            "id": "t0",
+            "name": "T0 connector reference",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "ACTAGT",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560322-1"
+            ]
+          },
+          {
+            "id": "marker",
+            "name": "Marker reference DNA",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "ATTTAAAT",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560322-1"
+            ]
+          },
+          {
+            "id": "orit",
+            "name": "oriT connector reference",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "GACCCTTGTC",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560322-1"
+            ]
+          },
+          {
+            "id": "replication",
+            "name": "Replication reference DNA",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "GGCCGGCC",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560322-1"
+            ]
+          },
+          {
+            "id": "t1",
+            "name": "T1 connector reference",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "GGCGCGCC",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560322-1"
+            ]
+          }
+        ],
+        "transitions": [
+          {
+            "to": "t0",
+            "from": "cargo"
+          },
+          {
+            "to": "marker",
+            "from": "t0"
+          },
+          {
+            "to": "orit",
+            "from": "marker"
+          },
+          {
+            "to": "replication",
+            "from": "orit"
+          },
+          {
+            "to": "t1",
+            "from": "replication"
+          },
+          {
+            "to": "cargo",
+            "from": "t1"
+          }
+        ],
+        "order": "Circular"
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "seva-2013-figure2",
+            "deposit-jx560322-1"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "identity-cargo",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotBody": {
+                  "slot_id": "cargo"
+                }
+              },
+              "length": 136,
+              "blake3": "898ac83ec51d81ee6ff9ab1ab53243ef4bac469d09fcfc81ae1a6dd4306ef8ca"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "identity-t0",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotBody": {
+                  "slot_id": "t0"
+                }
+              },
+              "length": 121,
+              "blake3": "cf4a70ab2435d7658b85f666f25a770ac13195bfb01dfed45266205e942906ee"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "identity-marker",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotBody": {
+                  "slot_id": "marker"
+                }
+              },
+              "length": 1039,
+              "blake3": "ef29b302f74a0e4c8106de7b1b246a11da181f864a6b0cad6b606bc47d2cd692"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "identity-orit",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotBody": {
+                  "slot_id": "orit"
+                }
+              },
+              "length": 246,
+              "blake3": "542916f2b1743224f6e85c37dd04539e72508eee49a9002fbb961591008b1837"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "identity-replication",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotBody": {
+                  "slot_id": "replication"
+                }
+              },
+              "length": 2222,
+              "blake3": "0277a70801f3e27d1379e14d5b06c3991810cea3087571e509167a838e4e8a45"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "identity-t1",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotBody": {
+                  "slot_id": "t1"
+                }
+              },
+              "length": 112,
+              "blake3": "c738189efb8c65f7f43c70c174652ba9f2305fc20f8a9f5646877782ffd70f41"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "whole-reference-identity",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "length": 3924,
+              "blake3": "697fb4691c4de9333f1d707415669c95428a114bd141cde896ab61a8e3b92b7d"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "reserved-hindiii",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "hindiii",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 106
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-psti",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "psti",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 94
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-xbai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "xbai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 82
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-bamhi",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bamhi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 76
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-smai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "smai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 71
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-kpni",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "kpni",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 67
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-saci",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "saci",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 61
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-sali",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "sali",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 88
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-ecori",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "ecori",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 55
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-sfii",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "sfii",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 32
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-sphi",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "sphi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 100
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-avrii",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "avrii",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 37
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-pshai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "pshai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 1318
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-swai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "swai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 271
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-asci",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "asci",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 3804
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-fsei",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "fsei",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 1574
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-paci",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "paci",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 0
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-spei",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "spei",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 144
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "reserved-sandi",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "sandi",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 253
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "sandi-primary"
+          ]
+        },
+        {
+          "id": "reserved-noti",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "noti",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 45
+                      },
+                      "orientation": "Either"
+                    },
+                    {
+                      "position": {
+                        "landmark": "SubjectStart",
+                        "offset": 112
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1",
+            "neb-recognition-chart"
+          ]
+        },
+        {
+          "id": "complete-vector-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "deposit-jx560322-1"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "seva-2013-figure2",
+        "deposit-jx560322-1"
+      ]
+    },
+    {
+      "id": "jx560321-2-fixed-backbone-variable-cargo",
+      "name": "JX560321.2 fixed backbone with engineered cargo",
+      "scope": "Nonempty engineered cargo on the exact five noncargo whole-module sequences of JX560321.2. Full declared circle, complete partition/order and globally unique six principal boundaries at actual module starts. Other cargo restriction motifs are intent-dependent and not assessed as universally acceptable. No deposited whole-vector identity, native production history, transcription/function, gadget or curator-submission claim.",
+      "grammar": {
+        "minimum_parts": 6,
+        "maximum_parts": 6,
+        "slots": [
+          {
+            "id": "cargo",
+            "name": "Engineered cargo (transcription unassessed)",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "TTAATTAA",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560321-2"
+            ]
+          },
+          {
+            "id": "t0",
+            "name": "T0 connector reference",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "ACTAGT",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560321-2"
+            ]
+          },
+          {
+            "id": "marker",
+            "name": "Marker reference DNA",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "ATTTAAAT",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560321-2"
+            ]
+          },
+          {
+            "id": "orit",
+            "name": "oriT connector reference",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "GACCCTTGTC",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560321-2"
+            ]
+          },
+          {
+            "id": "replication",
+            "name": "Replication reference DNA",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "GGCCGGCC",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560321-2"
+            ]
+          },
+          {
+            "id": "t1",
+            "name": "T1 connector reference",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "GGCGCGCC",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560321-2"
+            ]
+          }
+        ],
+        "transitions": [
+          {
+            "to": "t0",
+            "from": "cargo"
+          },
+          {
+            "to": "marker",
+            "from": "t0"
+          },
+          {
+            "to": "orit",
+            "from": "marker"
+          },
+          {
+            "to": "replication",
+            "from": "orit"
+          },
+          {
+            "to": "t1",
+            "from": "replication"
+          },
+          {
+            "to": "cargo",
+            "from": "t1"
+          }
+        ],
+        "order": "Circular"
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "seva-2013-figure2",
+            "deposit-jx560321-2"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "fixed-backbone-t0",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "t0"
+                }
+              },
+              "length": 127,
+              "blake3": "e98859305fb3795827d72771b386fec4f2f3528a8efc341a2d3937f7e22f5672"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "fixed-backbone-marker",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "marker"
+                }
+              },
+              "length": 1047,
+              "blake3": "77a7ff90e0d03d48b5c35b6b29a4f8dc179ec4f44013adce4e4a0628b7faa107"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "fixed-backbone-orit",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "orit"
+                }
+              },
+              "length": 256,
+              "blake3": "86cbc021ef84f0dfa6ac89babb8f4a816d6c9d3f9f09f6b01866a859c741f481"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "fixed-backbone-replication",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "replication"
+                }
+              },
+              "length": 400,
+              "blake3": "890f2ef2768aee68a9084c7787af228296c31bb653015f5dd6a5bc29cfdd4bc1"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "fixed-backbone-t1",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "t1"
+                }
+              },
+              "length": 120,
+              "blake3": "7addacd5731800f83a8a568ab30a1073ffa6ce99fa6edc59be3142fbe4d2a2eb"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "principal-paci",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "paci",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "cargo",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "seva-official-modules",
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "principal-spei",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "spei",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "t0",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "seva-official-modules",
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "principal-swai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "swai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "marker",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "seva-official-modules",
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "principal-pshai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "pshai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "orit",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "seva-official-modules",
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "principal-fsei",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "fsei",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "replication",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "seva-official-modules",
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "principal-asci",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "asci",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "t1",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "seva-official-modules",
+            "deposit-jx560321-2"
+          ]
+        },
+        {
+          "id": "complete-vector-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "deposit-jx560321-2"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "seva-2013-figure2",
+        "deposit-jx560321-2"
+      ]
+    },
+    {
+      "id": "jx560322-1-fixed-backbone-variable-cargo",
+      "name": "JX560322.1 fixed backbone with engineered cargo",
+      "scope": "Nonempty engineered cargo on the exact five noncargo whole-module sequences of JX560322.1. Full declared circle, complete partition/order and globally unique six principal boundaries at actual module starts. Other cargo restriction motifs are intent-dependent and not assessed as universally acceptable. No deposited whole-vector identity, native production history, transcription/function, gadget or curator-submission claim.",
+      "grammar": {
+        "minimum_parts": 6,
+        "maximum_parts": 6,
+        "slots": [
+          {
+            "id": "cargo",
+            "name": "Engineered cargo (transcription unassessed)",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "TTAATTAA",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560322-1"
+            ]
+          },
+          {
+            "id": "t0",
+            "name": "T0 connector reference",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "ACTAGT",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560322-1"
+            ]
+          },
+          {
+            "id": "marker",
+            "name": "Marker reference DNA",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "ATTTAAAT",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560322-1"
+            ]
+          },
+          {
+            "id": "orit",
+            "name": "oriT connector reference",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "GACCCTTGTC",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560322-1"
+            ]
+          },
+          {
+            "id": "replication",
+            "name": "Replication reference DNA",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "GGCCGGCC",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560322-1"
+            ]
+          },
+          {
+            "id": "t1",
+            "name": "T1 connector reference",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": null,
+            "left_addition": "GGCGCGCC",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "seva-2013-figure2",
+              "deposit-jx560322-1"
+            ]
+          }
+        ],
+        "transitions": [
+          {
+            "to": "t0",
+            "from": "cargo"
+          },
+          {
+            "to": "marker",
+            "from": "t0"
+          },
+          {
+            "to": "orit",
+            "from": "marker"
+          },
+          {
+            "to": "replication",
+            "from": "orit"
+          },
+          {
+            "to": "t1",
+            "from": "replication"
+          },
+          {
+            "to": "cargo",
+            "from": "t1"
+          }
+        ],
+        "order": "Circular"
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "seva-2013-figure2",
+            "deposit-jx560322-1"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "fixed-backbone-t0",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "t0"
+                }
+              },
+              "length": 127,
+              "blake3": "e98859305fb3795827d72771b386fec4f2f3528a8efc341a2d3937f7e22f5672"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "fixed-backbone-marker",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "marker"
+                }
+              },
+              "length": 1047,
+              "blake3": "77a7ff90e0d03d48b5c35b6b29a4f8dc179ec4f44013adce4e4a0628b7faa107"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "fixed-backbone-orit",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "orit"
+                }
+              },
+              "length": 256,
+              "blake3": "86cbc021ef84f0dfa6ac89babb8f4a816d6c9d3f9f09f6b01866a859c741f481"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "fixed-backbone-replication",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "replication"
+                }
+              },
+              "length": 2230,
+              "blake3": "6a1c2bb262b6fd229acb53fe3abeae73945a8115980e54fc66f48503259b1ce4"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "fixed-backbone-t1",
+          "requirement": "Required",
+          "predicate": {
+            "ExactSequence": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "t1"
+                }
+              },
+              "length": 120,
+              "blake3": "7addacd5731800f83a8a568ab30a1073ffa6ce99fa6edc59be3142fbe4d2a2eb"
+            }
+          },
+          "source_ids": [
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "principal-paci",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "paci",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "cargo",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "seva-official-modules",
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "principal-spei",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "spei",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "t0",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "seva-official-modules",
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "principal-swai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "swai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "marker",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "seva-official-modules",
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "principal-pshai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "pshai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "orit",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "seva-official-modules",
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "principal-fsei",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "fsei",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "replication",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "seva-official-modules",
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "principal-asci",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "asci",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "t1",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "seva-official-modules",
+            "deposit-jx560322-1"
+          ]
+        },
+        {
+          "id": "complete-vector-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "seva-2013-figure2",
+            "deposit-jx560322-1"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "seva-2013-figure2",
+        "deposit-jx560322-1"
+      ]
+    }
+  ]
+}

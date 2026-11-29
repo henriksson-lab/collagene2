@@ -42,23 +42,26 @@ pub struct ConstructQcQuery {
 }
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct StandardPart {
+pub struct StandardAxis {
     pub id: String,
     pub document: DocumentRef,
-    pub start: usize,
-    pub length: usize,
-    pub reverse: bool,
-    pub slot: String,
-    pub body_start: usize,
-    pub body_end: usize,
 }
-#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StandardQuery {
     pub profile_id: String,
     pub profile_identity: String,
-    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, StandardPart, 128>")]
-    pub parts: Vec<StandardPart>,
+    pub phase_id: String,
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, StandardAxis, 128>")]
+    pub axes: Vec<StandardAxis>,
+    #[serde(
+        deserialize_with = "collagene_model::decode::bounded_vec::<_, collagene_assembly_standards::input::Item, 128>"
+    )]
+    pub items: Vec<collagene_assembly_standards::input::Item>,
+    #[serde(
+        deserialize_with = "collagene_model::decode::bounded_vec::<_, collagene_assembly_standards::input::Context, 16>"
+    )]
+    pub contexts: Vec<collagene_assembly_standards::input::Context>,
     pub limits: collagene_assembly_standards::assessment::Limits,
     #[serde(default)]
     pub finding_start: usize,
@@ -137,7 +140,7 @@ impl CollageneServer {
     }
 
     #[tool(
-        description = "List the exact installed assembly-standard catalogue, profile/catalog identities, actual supported part-sequence scope and source evidence. Each returned profile defines its exact supported body/part/role scope; catalogue membership does not establish complete vector, host or registry compliance. No document changes or assembly simulation."
+        description = "List the exact installed assembly-standard catalogue, profile/catalog identities, explicit phases, contextual rules, supported sequence-format scope and source evidence. Each returned profile defines its exact supported body/part/role scope; catalogue membership does not establish complete vector, host or registry compliance. No document changes or assembly simulation."
     )]
     pub(crate) async fn list_assembly_standards(
         &self,
@@ -153,44 +156,59 @@ impl CollageneServer {
     }
 
     #[tool(
-        description = "Check an ordered set of immutable document fragments against an exact discovered assembly-standard profile identity and declared slot/body boundaries. Fragment start/length use original forward source coordinates; reverse and a single circular wrap are explicit; body coordinates index the oriented extracted part. Returns bounded findings, mapped original-source site intervals, local grammar successors and complete JSON evidence. Only the exact discovered profile scope is checked; conformance does not establish full registry/vector/host compliance, biological function or physical assembly verification. No sequence edits or persistence."
+        description = "Check explicitly declared items and contexts against one exact discovered assembly-standard profile identity and required phase. Each immutable source axis is retained once; items reference axis IDs and explicit forward intervals/orientation/body offsets. Contexts explicitly declare their class, actual axis, interval, orientation and item IDs; circular layout is never inferred from labels or equal DNA. Returns paged typed findings, native mapped source intervals, phase-specific successors and full bounded JSON evidence. Only the selected phase scope is checked; no physical assembly, function, full toolkit compliance, edits or persistence."
     )]
     pub(crate) async fn check_assembly_standard(
         &self,
         Parameters(args): Parameters<StandardQuery>,
     ) -> Result<CallToolResult, ErrorData> {
         page(usize::MAX, args.finding_start, args.max_findings)?;
-        if args.parts.len() > 128 {
-            return Err(bad("at most128 declared standard parts"));
+        collagene_core::encoding::bounded_json::preflight(&args, 16 * 1024 * 1024).map_err(bad)?;
+        if args.axes.len() > 128 || args.items.len() > 128 || args.contexts.len() > 16 {
+            return Err(bad("at most 128 axes/items and 16 explicit contexts"));
         }
         let server = self.clone();
         self.compute(move || {
-            let parts = {
+            let axes = {
                 let store = server.session.store.lock().unwrap();
-                let sources = args.parts.iter().map(|p| store.document(&p.document)).collect::<Result<Vec<_>,_>>()?;
+                let sources = args.axes.iter().map(|axis| store.document(&axis.document))
+                    .collect::<Result<Vec<_>, _>>()?;
                 source_preflight(&sources)?;
-                args.parts.iter().zip(sources).map(|(p, molecule)| standards::SourcePart {
-                    id:p.id.clone(),molecule:molecule.clone(),start:p.start,length:p.length,reverse:p.reverse,
-                    slot:p.slot.clone(),body_start:p.body_start,body_end:p.body_end,
+                // Borrowed aggregate admission before snapshots are cloned. The
+                // tuple includes the query and every source, with 64 KiB reserved
+                // for the native request's field/axis framing (at most 128 axes).
+                collagene_core::encoding::bounded_json::preflight(
+                    &(&args,&sources),16*1024*1024-64*1024,
+                ).map_err(bad)?;
+                let bases = sources.iter().try_fold(0usize, |n, molecule| {
+                    n.checked_add(molecule.sequence.len()).ok_or_else(|| bad("axis size overflow"))
+                })?;
+                if bases > 2_000_000 {
+                    return Err(bad("standard axes exceed the aggregate 2 million base bound"));
+                }
+                args.axes.iter().zip(sources).map(|(axis, molecule)| standards::SourceAxis {
+                    id: axis.id.clone(), molecule: molecule.clone(),
                 }).collect()
             };
-            let request = standards::Request { profile_id:args.profile_id,profile_identity:args.profile_identity,parts,limits:args.limits };
+            let request = standards::Request {
+                profile_id: args.profile_id, profile_identity: args.profile_identity,
+                phase_id: args.phase_id, axes, items: args.items, contexts: args.contexts,
+                limits: args.limits,
+            };
             let report = standards::assess(&request).map_err(bad)?;
             let end = page(report.assessment.findings.len(), args.finding_start, args.max_findings)?;
-            let mut findings = Vec::with_capacity(end-args.finding_start);
-            for finding in &report.assessment.findings[args.finding_start..end] {
-                let source_spans = match (&finding.kind, finding.part_index) {
-                    (collagene_assembly_standards::assessment::FindingKind::AvoidedSite {start,end,..},Some(index)) => {
-                        let binding = report.sources.get(index).ok_or_else(||bad("standard finding source index is out of bounds"))?;
-                        Some(binding.map_interval(*start,*end).map_err(bad)?)
-                    },
-                    _ => None,
-                };
+            let mut findings = Vec::with_capacity(end - args.finding_start);
+            for (offset, finding) in report.assessment.findings[args.finding_start..end].iter().enumerate() {
+                let source_spans = report.map_finding(args.finding_start + offset).map_err(bad)?;
                 findings.push(json!({"finding":finding,"source_spans":source_spans}));
             }
-            let artifact_id = server.session.text_artifact(bounded_json_limit(&report,standards::MAX_REPORT_BYTES)?,"application/json","assembly-standard.json")?;
+            let artifact_id = server.session.text_artifact(
+                bounded_json_limit(&report, standards::MAX_REPORT_BYTES)?,
+                "application/json", "assembly-standard.json",
+            )?;
             output(json!({"engine_version":report.engine_version,"context_revision":report.context_revision,
-                "profile":report.profile,"sources":report.sources,"parts":args.parts,
+                "profile":report.profile,"phase_id":report.assessment.phase_id,
+                "sources":report.sources,"axes":args.axes,"input":report.assessment.input,
                 "report_revision":report.report_revision,"assessment_revision":report.assessment.request_revision,
                 "outcome":report.assessment.outcome,"complete":report.assessment.complete,
                 "violations_observed":report.assessment.violations_observed,

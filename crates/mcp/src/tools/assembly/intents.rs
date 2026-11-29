@@ -571,43 +571,37 @@ impl CollageneServer {
         )?;
         let standard_review = report.standard_review.as_ref().map(|review| {
             use collagene_core::cloning::assembly::standards::declaration::DeclaredReviewState;
-            let state = match &review.state {
-                DeclaredReviewState::Assessed(assessment) => json!({
-                    "state": "assessed",
-                    "profile": {
-                        "profile_id": assessment.profile.profile_id,
-                        "profile_identity": assessment.profile.profile_identity,
-                        "name": assessment.profile.name,
-                        "scope": assessment.profile.scope,
-                        "catalog_pin": assessment.profile.catalog_pin,
-                    },
-                    "outcome": assessment.assessment.outcome,
-                    "complete": assessment.assessment.complete,
-                    "violations_observed": assessment.assessment.violations_observed,
-                    "indeterminate_observed": assessment.assessment.indeterminate_observed,
-                    "advisories_observed": assessment.assessment.advisories_observed,
-                    "budgets_hit": assessment.assessment.budgets_hit,
-                    "findings_retained": assessment.assessment.findings.len(),
-                    "report_revision": assessment.report_revision,
-                }),
-                DeclaredReviewState::Unavailable { reasons } => json!({
-                    "state": "unavailable",
-                    "reasons": reasons,
-                }),
-            };
+            let phases=review.reviews.iter().map(|phase| {
+                let assessment=match &phase.state {
+                    DeclaredReviewState::Assessed(report)=>json!({
+                        "state":"assessed","profile":{
+                            "profile_id":report.profile.profile_id,"profile_identity":report.profile.profile_identity,
+                            "name":report.profile.name,"scope":report.profile.scope,"catalog_pin":report.profile.catalog_pin,
+                        },
+                        "phase_id":report.assessment.phase_id,
+                        "outcome":report.assessment.outcome,"complete":report.assessment.complete,
+                        "violations_observed":report.assessment.violations_observed,
+                        "indeterminate_observed":report.assessment.indeterminate_observed,
+                        "advisories_observed":report.assessment.advisories_observed,
+                        "budgets_hit":report.assessment.budgets_hit,
+                        "findings_retained":report.assessment.findings.len(),
+                        "report_revision":report.report_revision,
+                    }),
+                    DeclaredReviewState::Unavailable{reasons}=>json!({"state":"unavailable","reasons":reasons}),
+                };
+                json!({"id":phase.id,"outcome":phase.outcome,"assessment":assessment,
+                    "effective_limits":phase.effective_limits,"shared_remaining_before":phase.shared_remaining_before,
+                    "charge":phase.charge,"coordinate_count":phase.coordinates.len(),"priors":phase.priors})
+            }).collect::<Vec<_>>();
             json!({
-                "engine_version": review.engine_version,
-                "plan_revision": review.plan_revision,
-                "declaration_revision": review.declaration_revision,
-                "review_revision": review.review_revision,
-                "scope": review.scope,
-                "requested_limits": review.requested_limits,
-                "effective_limits": review.effective_limits,
-                "charge": review.charge,
-                "coordinates": review.coordinates,
-                "maximum_review_bytes": review.maximum_review_bytes,
-                "assessment": state,
-                "full_evidence_artifact": artifact,
+                "engine_version":review.engine_version,"plan_revision":review.plan_revision,
+                "declaration_revision":review.declaration_revision,"review_revision":review.review_revision,
+                "scope":review.scope,"requested_limits":review.requested_limits,
+                "shared_remaining_before":review.shared_remaining_before,
+                "charged_comparisons":review.charged_comparisons(),
+                "observed_comparisons":review.observed_comparisons(),
+                "maximum_review_bytes":review.maximum_review_bytes,"reviews":phases,
+                "full_evidence_artifact":artifact,
             })
         });
         let steps: Vec<_> = report

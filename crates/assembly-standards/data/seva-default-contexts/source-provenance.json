@@ -1,0 +1,145 @@
+{
+  "reviewed_on": "2026-11-29",
+  "scope": "Two exact default-receiver phases and two engineered nonempty-cargo phases on the five fixed noncargo whole-module sequences of JX560321.2 and JX560322.1. Full declared circular sequence-format context, literal backbone identities, complete partition/order and unique principal boundaries. No Type IIS interface, native history, function, gadgets, curator endorsement or universal SEVA compatibility is inferred.",
+  "records": [
+    {
+      "accession_version": "JX560321.2",
+      "phase_id": "jx560321-2-default-context",
+      "length": 2094,
+      "raw_sha256": "c67437dd96e56a523542294f2b0c0f42832598e0ae08c8161678bd0e88eebafd",
+      "sequence_sha256": "277e20bb1f9697038c488689004e7b38a344d4837001ea711315f50a8f05da4c",
+      "blake3": "2887dcfd2714309ed9853eda0a523de1ac9264447f407963eb4530e51879089b",
+      "modules": [
+        {
+          "role": "cargo",
+          "start": 0,
+          "length": 144,
+          "body_start": 8,
+          "body_end": 144,
+          "body_length": 136
+        },
+        {
+          "role": "t0",
+          "start": 144,
+          "length": 127,
+          "body_start": 6,
+          "body_end": 127,
+          "body_length": 121
+        },
+        {
+          "role": "marker",
+          "start": 271,
+          "length": 1047,
+          "body_start": 8,
+          "body_end": 1047,
+          "body_length": 1039
+        },
+        {
+          "role": "orit",
+          "start": 1318,
+          "length": 256,
+          "body_start": 10,
+          "body_end": 256,
+          "body_length": 246
+        },
+        {
+          "role": "replication",
+          "start": 1574,
+          "length": 400,
+          "body_start": 8,
+          "body_end": 400,
+          "body_length": 392
+        },
+        {
+          "role": "t1",
+          "start": 1974,
+          "length": 120,
+          "body_start": 8,
+          "body_end": 120,
+          "body_length": 112
+        }
+      ],
+      "engineered_phase_id": "jx560321-2-fixed-backbone-variable-cargo",
+      "fixed_whole_item_blake3": {
+        "t0": "e98859305fb3795827d72771b386fec4f2f3528a8efc341a2d3937f7e22f5672",
+        "marker": "77a7ff90e0d03d48b5c35b6b29a4f8dc179ec4f44013adce4e4a0628b7faa107",
+        "orit": "86cbc021ef84f0dfa6ac89babb8f4a816d6c9d3f9f09f6b01866a859c741f481",
+        "replication": "890f2ef2768aee68a9084c7787af228296c31bb653015f5dd6a5bc29cfdd4bc1",
+        "t1": "7addacd5731800f83a8a568ab30a1073ffa6ce99fa6edc59be3142fbe4d2a2eb"
+      }
+    },
+    {
+      "accession_version": "JX560322.1",
+      "phase_id": "jx560322-1-default-context",
+      "length": 3924,
+      "raw_sha256": "b4a6f9545991ec7a27b15e47efd7677d66971d9acd2a4ebc93592a13265564fb",
+      "sequence_sha256": "99f8bd85fa71fe2336d44c161f4ce4af3d5c671f01021f519e0f8b4af9f4e893",
+      "blake3": "697fb4691c4de9333f1d707415669c95428a114bd141cde896ab61a8e3b92b7d",
+      "modules": [
+        {
+          "role": "cargo",
+          "start": 0,
+          "length": 144,
+          "body_start": 8,
+          "body_end": 144,
+          "body_length": 136
+        },
+        {
+          "role": "t0",
+          "start": 144,
+          "length": 127,
+          "body_start": 6,
+          "body_end": 127,
+          "body_length": 121
+        },
+        {
+          "role": "marker",
+          "start": 271,
+          "length": 1047,
+          "body_start": 8,
+          "body_end": 1047,
+          "body_length": 1039
+        },
+        {
+          "role": "orit",
+          "start": 1318,
+          "length": 256,
+          "body_start": 10,
+          "body_end": 256,
+          "body_length": 246
+        },
+        {
+          "role": "replication",
+          "start": 1574,
+          "length": 2230,
+          "body_start": 8,
+          "body_end": 2230,
+          "body_length": 2222
+        },
+        {
+          "role": "t1",
+          "start": 3804,
+          "length": 120,
+          "body_start": 8,
+          "body_end": 120,
+          "body_length": 112
+        }
+      ],
+      "engineered_phase_id": "jx560322-1-fixed-backbone-variable-cargo",
+      "fixed_whole_item_blake3": {
+        "t0": "e98859305fb3795827d72771b386fec4f2f3528a8efc341a2d3937f7e22f5672",
+        "marker": "77a7ff90e0d03d48b5c35b6b29a4f8dc179ec4f44013adce4e4a0628b7faa107",
+        "orit": "86cbc021ef84f0dfa6ac89babb8f4a816d6c9d3f9f09f6b01866a859c741f481",
+        "replication": "6a1c2bb262b6fd229acb53fe3abeae73945a8115980e54fc66f48503259b1ce4",
+        "t1": "7addacd5731800f83a8a568ab30a1073ffa6ce99fa6edc59be3142fbe4d2a2eb"
+      }
+    }
+  ],
+  "crypto_curation": "BLAKE3 via existing native blake3 library on exact explicitly pinned normalized byte files; no scientific checker used to derive reference pins",
+  "sequence_assets_in_profile": false,
+  "gadgets_admitted": false,
+  "engineered_cargo_source_locators": [
+    "Silva-Rocha2013 Figure2b cargo PacI/SpeI format; Figure5c/d intended cargo cloning sites remain",
+    "Official description contribution rules are a separate domestication/curator policy; no blanket twenty-site vector absence inferred"
+  ]
+}

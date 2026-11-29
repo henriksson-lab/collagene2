@@ -488,7 +488,7 @@ impl Builder<'_, '_> {
                 if self.replay.exhausted() {
                     return Err(Error::Unsupported("Shared QC native scientific work is exhausted".into()));
                 }
-                let (report, _, trace) = verification::engine::verify_with_tracked_ancestry_budget(
+                let verification::engine::Evaluation{report,trace,..}=verification::engine::verify_with_tracked_ancestry_budget(
                     &record.plan, target, &mut self.replay, self.budget.clone(),
                 );
                 if self.replay.exhausted() {
@@ -500,7 +500,7 @@ impl Builder<'_, '_> {
                         return Err(Error::Format("Fresh native run products differ from exact retained products".into()));
                     }
                 }
-                let trace = trace?;
+                let trace = trace.expect("requested shared native trace")?;
                 let start = trace.step(*step_index)
                     .ok_or_else(|| Error::Format("Selected native run product has no captured receipt".into()))?
                     .final_snapshot();

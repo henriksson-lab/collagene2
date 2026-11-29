@@ -533,7 +533,12 @@ fn same_executor_pcr_trace_preserves_report_and_literal_primer_tail_origins() {
         }],
     };
     let ordinary = crate::verification::engine::verify(&plan, &target);
-    let (captured, trace) = crate::verification::engine::verify_with_ancestry(&plan, &target);
+    let crate::verification::engine::Evaluation {
+        report: captured,
+        trace,
+        ..
+    } = crate::verification::engine::verify_with_ancestry(&plan, &target);
+    let trace = trace.expect("requested native trace");
     assert_eq!(
         serde_json::to_value(&ordinary).unwrap(),
         serde_json::to_value(&captured).unwrap()
@@ -596,7 +601,12 @@ fn same_executor_overlap_retains_both_junction_sources_and_exact_feature_ordinal
             circular: false,
         }],
     };
-    let (report, trace) = crate::verification::engine::verify_with_ancestry(&plan, &target);
+    let crate::verification::engine::Evaluation {
+        report: report,
+        trace,
+        ..
+    } = crate::verification::engine::verify_with_ancestry(&plan, &target);
+    let trace = trace.expect("requested native trace");
     assert_eq!(report.product(0).unwrap().sequence.as_str(), "AAAACCCCGGGG");
     let trace = trace.unwrap();
     let mut lookup = trace.lookup_session();
@@ -708,7 +718,12 @@ fn actual_annotation_dedup_retains_both_declared_source_feature_origins() {
             circular: false,
         }],
     };
-    let (report, trace) = crate::verification::engine::verify_with_ancestry(&plan, &target);
+    let crate::verification::engine::Evaluation {
+        report: report,
+        trace,
+        ..
+    } = crate::verification::engine::verify_with_ancestry(&plan, &target);
+    let trace = trace.expect("requested native trace");
     assert_eq!(report.product(0).unwrap().features.len(), 1);
     let trace = trace.unwrap();
     let mut lookup = trace.lookup_session();

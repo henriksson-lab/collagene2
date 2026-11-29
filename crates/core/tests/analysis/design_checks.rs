@@ -115,21 +115,35 @@ fn qc_worker_retains_declared_annotation_scope_and_independent_rule_results() {
 }
 fn standard() -> standards::Request {
     let profile = standards::catalogue().unwrap().remove(0);
-    let slot = profile.definition.grammar.slot("noncoding").unwrap();
+    let phase = profile
+        .definition
+        .phases
+        .iter()
+        .find(|phase| phase.id == "declared-parts")
+        .unwrap();
+    let slot = phase.grammar.slot("noncoding").unwrap();
     let sequence = format!("{}AACCGGTT{}", slot.left_addition, slot.right_addition);
     standards::Request {
         profile_id: profile.profile_id,
         profile_identity: profile.profile_identity,
-        parts: vec![standards::SourcePart {
-            id: "part".into(),
+        phase_id: "declared-parts".into(),
+        axes: vec![standards::SourceAxis {
+            id: "source".into(),
             molecule: Molecule::dna("part", &sequence, Topology::Linear).unwrap(),
-            start: 0,
-            length: sequence.len(),
-            reverse: false,
+        }],
+        items: vec![collagene_assembly_standards::input::Item {
+            id: "part".into(),
             slot: "noncoding".into(),
+            axis_id: "source".into(),
+            interval: collagene_assembly_standards::input::Span {
+                start: 0,
+                length: sequence.len(),
+            },
+            reverse: false,
             body_start: 22,
             body_end: 30,
         }],
+        contexts: vec![],
         limits: Default::default(),
     }
 }
@@ -152,25 +166,26 @@ fn standard_worker_pins_profile_source_crop_and_full_part_format_without_assembl
         report.assessment.outcome,
         collagene_assembly_standards::assessment::Outcome::Conforms
     );
-    assert_eq!(
-        report.sources[0].map_interval(22, 30).unwrap(),
-        vec![(22, 30)]
-    );
+    assert_eq!(report.map_interval(0, 22, 30).unwrap(), vec![(22, 30)]);
     let mut stale = request;
     stale.profile_identity = "0".repeat(64);
     assert!(standards::assess(&stale).is_err());
-    let wrapped = standards::SourceBinding {
-        id: "wrapped".into(),
-        revision: "a".repeat(64),
+    let mut wrapped = standard();
+    wrapped.axes[0].molecule = Molecule::dna("wrapped", "AACCGGTTAA", Topology::Circular).unwrap();
+    wrapped.items[0].interval = collagene_assembly_standards::input::Span {
         start: 8,
         length: 5,
-        reverse: true,
-        source_length: 10,
-        topology: Topology::Circular,
     };
-    assert_eq!(wrapped.map_interval(0, 4).unwrap(), vec![(9, 10), (0, 3)]);
+    wrapped.items[0].reverse = true;
+    wrapped.items[0].body_start = 0;
+    wrapped.items[0].body_end = 5;
+    let wrapped = standards::assess(&wrapped).unwrap();
+    assert_eq!(
+        wrapped.map_interval(0, 0, 4).unwrap(),
+        vec![(9, 10), (0, 3)]
+    );
     let mut malformed = standard();
-    malformed.parts[0].molecule.features.push(Feature {
+    malformed.axes[0].molecule.features.push(Feature {
         kind: "CDS".into(),
         location: Location::range(0, usize::MAX),
         qualifiers: vec![],

@@ -30,19 +30,30 @@ fn plan(profile_id: &str, sources: &[(&str, &str)]) -> DesignPlan {
             }
         })
         .collect();
-    let parts = inputs
+    let views = inputs
+        .iter()
+        .enumerate()
+        .map(|(index, input)| ViewDeclaration {
+            id: format!("view-{index}"),
+            role: format!("role-{index}"),
+            roots: vec![InputAnchor {
+                input_id: input.id.clone(),
+                source_revision: input.revision.clone(),
+            }],
+            axis: PartAxis::OriginalReference,
+            prepared_source: None,
+        })
+        .collect();
+    let items = inputs
         .iter()
         .zip(sources)
         .enumerate()
-        .map(|(index, (input, (slot, _)))| DeclaredPart {
-            role: format!("role-{index}"),
-            input_id: input.id.clone(),
-            source_revision: input.revision.clone(),
-            axis: PartAxis::OriginalReference,
-            prepared_source: None,
+        .map(|(index, (input, (slot, _)))| DeclaredItem {
+            id: format!("item-{index}"),
+            slot: (*slot).into(),
+            view_id: format!("view-{index}"),
             interval: PartInterval::Full,
             reverse: false,
-            slot: (*slot).into(),
             body_start: 0,
             body_end: input.molecule.sequence.len(),
         })
@@ -53,11 +64,18 @@ fn plan(profile_id: &str, sources: &[(&str, &str)]) -> DesignPlan {
         inputs,
         steps: vec![],
         standard: Some(Declaration {
-            profile: ProfileRef {
-                profile_id: profile.profile_id,
-                profile_identity: profile.profile_identity,
-            },
-            parts,
+            reviews: vec![ReviewDeclaration {
+                id: "format".into(),
+                profile: ProfileRef {
+                    profile_id: profile.profile_id,
+                    profile_identity: profile.profile_identity,
+                },
+                phase_id: "declared-parts".into(),
+                views,
+                items,
+                contexts: vec![],
+                prior_bindings: vec![],
+            }],
             limits: Limits::default(),
         }),
     }
@@ -66,19 +84,20 @@ fn review(plan: &DesignPlan) -> DeclaredReview {
     assess_declared(
         plan,
         &mut DeclarationBudget::new(64_000_000).unwrap(),
-        &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES),
+        &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES, None, &[], None),
     )
     .unwrap()
+    .review
     .unwrap()
 }
 fn native(review: &DeclaredReview) -> &standards::Report {
-    match &review.state {
+    match &review.reviews[0].state {
         DeclaredReviewState::Assessed(report) => report,
         other => panic!("expected native report: {other:?}"),
     }
 }
 fn unavailable(review: &DeclaredReview, kind: UnavailableKind) {
-    match &review.state {
+    match &review.reviews[0].state {
         DeclaredReviewState::Unavailable { reasons } => {
             assert!(reasons.iter().any(|reason| reason.kind == kind))
         }
@@ -92,12 +111,15 @@ fn rfc10_requires_literal_formatted_additions_while_rfc1000_takes_declared_body_
     const SUFFIX: &str = "TACTAGTAGCGGCCGCTGCAG";
     let formatted = format!("{PREFIX}{BODY}{SUFFIX}");
     let mut rfc10 = plan(RFC10_ID, &[("noncoding", &formatted)]);
-    let part = &mut rfc10.standard.as_mut().unwrap().parts[0];
+    let part = &mut rfc10.standard.as_mut().unwrap().reviews[0].items[0];
     part.body_start = PREFIX.len();
     part.body_end = PREFIX.len() + BODY.len();
     let result = review(&rfc10);
     assert_eq!(native(&result).assessment.outcome, Outcome::Conforms);
-    assert_eq!(native(&result).assessment.parts[0].body_start, PREFIX.len());
+    assert_eq!(
+        native(&result).assessment.input.items[0].body_start,
+        PREFIX.len()
+    );
     assert!(
         native(&review(&plan(RFC10_ID, &[("noncoding", BODY)])))
             .assessment
@@ -109,8 +131,9 @@ fn rfc10_requires_literal_formatted_additions_while_rfc1000_takes_declared_body_
     assert_eq!(native(&body_only).assessment.outcome, Outcome::Conforms);
     // The real RFC10 prefix/suffix are not silently stripped for a body profile.
     let mut incompatible = plan(RFC1000_L0_ID, &[("promoter", &formatted)]);
-    incompatible.standard.as_mut().unwrap().parts[0].body_start = PREFIX.len();
-    incompatible.standard.as_mut().unwrap().parts[0].body_end = PREFIX.len() + BODY.len();
+    incompatible.standard.as_mut().unwrap().reviews[0].items[0].body_start = PREFIX.len();
+    incompatible.standard.as_mut().unwrap().reviews[0].items[0].body_end =
+        PREFIX.len() + BODY.len();
     assert_eq!(
         native(&review(&incompatible)).assessment.outcome,
         Outcome::Violations
@@ -141,11 +164,9 @@ fn whole_moclo_four_and_five_module_paths_and_rfc1000_subpath_use_existing_order
         let result = review(source);
         assert_eq!(native(&result).assessment.outcome, Outcome::Conforms);
         assert!(native(&result).successors.may_finish);
-        assert!(result.scope.contains("not physical end validation"));
-        assert!(result.scope.contains("full-standard/vector compliance"));
     }
     let mut wrong = four.clone();
-    wrong.standard.as_mut().unwrap().parts.swap(1, 2);
+    wrong.standard.as_mut().unwrap().reviews[0].items.swap(1, 2);
     let result = review(&wrong);
     assert_eq!(native(&result).assessment.outcome, Outcome::Violations);
     assert!(
@@ -173,8 +194,8 @@ fn reversed_circular_interval_and_real_native_finding_map_to_original_source_coo
     source.inputs[0].molecule.topology = Topology::Circular;
     source.inputs[0].revision = source.inputs[0].molecule.revision();
     let input_revision = source.inputs[0].revision.clone();
-    let part = &mut source.standard.as_mut().unwrap().parts[0];
-    part.source_revision = input_revision;
+    source.standard.as_mut().unwrap().reviews[0].views[0].roots[0].source_revision = input_revision;
+    let part = &mut source.standard.as_mut().unwrap().reviews[0].items[0];
     part.interval = PartInterval::Range {
         start: 7,
         length: 6,
@@ -184,18 +205,30 @@ fn reversed_circular_interval_and_real_native_finding_map_to_original_source_coo
     let result = review(&source);
     let report = native(&result);
     assert_eq!(
-        report.assessment.parts[0].sequence_blake3,
-        blake3::hash(b"GAGACC").to_hex().to_string()
+        report.assessment.input.axes[0].sequence_blake3,
+        blake3::hash(b"CTCAAAAGGT").to_hex().to_string()
     );
+    assert_eq!(
+        report.assessment.input.items[0].interval,
+        collagene_assembly_standards::input::Span {
+            start: 7,
+            length: 6
+        }
+    );
+    assert!(report.assessment.input.items[0].reverse);
     let finding = report
         .assessment
         .findings
         .iter()
         .find_map(|finding| match finding.kind {
-            FindingKind::AvoidedSite {
-                start,
-                end,
-                reverse,
+            FindingKind::Rule {
+                issue:
+                    collagene_assembly_standards::rules::RuleIssue::Site {
+                        start,
+                        end,
+                        reverse,
+                        ..
+                    },
                 ..
             } => Some((start, end, reverse)),
             _ => None,
@@ -203,17 +236,21 @@ fn reversed_circular_interval_and_real_native_finding_map_to_original_source_coo
         .unwrap();
     assert_eq!(finding, (0, 6, true));
     assert_eq!(
-        result.map_interval(0, finding.0, finding.1).unwrap(),
+        result.map_interval(0, 0, finding.0, finding.1).unwrap(),
         [
             MappedInterval {
-                part_index: 0,
+                review_index: 0,
+                item_index: Some(0),
+                view_id: "view-0".into(),
                 axis: PartAxis::OriginalReference,
                 start: 7,
                 end: 10,
                 reverse: true
             },
             MappedInterval {
-                part_index: 0,
+                review_index: 0,
+                item_index: Some(0),
+                view_id: "view-0".into(),
                 axis: PartAxis::OriginalReference,
                 start: 0,
                 end: 3,
@@ -222,17 +259,21 @@ fn reversed_circular_interval_and_real_native_finding_map_to_original_source_coo
         ]
     );
     assert_eq!(
-        result.map_interval(0, 1, 5).unwrap(),
+        result.map_interval(0, 0, 1, 5).unwrap(),
         [
             MappedInterval {
-                part_index: 0,
+                review_index: 0,
+                item_index: Some(0),
+                view_id: "view-0".into(),
                 axis: PartAxis::OriginalReference,
                 start: 8,
                 end: 10,
                 reverse: true
             },
             MappedInterval {
-                part_index: 0,
+                review_index: 0,
+                item_index: Some(0),
+                view_id: "view-0".into(),
                 axis: PartAxis::OriginalReference,
                 start: 0,
                 end: 2,
@@ -245,31 +286,39 @@ fn reversed_circular_interval_and_real_native_finding_map_to_original_source_coo
 fn profile_source_body_and_missing_role_bindings_are_explicit_unavailable_not_new_geometry() {
     let source = plan(RFC1000_L0_ID, &[("promoter", "ACACAC")]);
     let mut wrong = source.clone();
-    wrong.standard.as_mut().unwrap().profile.profile_identity = "0".repeat(64);
+    wrong.standard.as_mut().unwrap().reviews[0]
+        .profile
+        .profile_identity = "0".repeat(64);
     unavailable(&review(&wrong), UnavailableKind::ProfileIdentityMismatch);
     let mut wrong = source.clone();
-    wrong.standard.as_mut().unwrap().profile.profile_id = RFC10_ID.into();
+    wrong.standard.as_mut().unwrap().reviews[0]
+        .profile
+        .profile_id = RFC10_ID.into();
     unavailable(&review(&wrong), UnavailableKind::ProfileIdentityMismatch);
     let mut wrong = source.clone();
-    wrong.standard.as_mut().unwrap().profile.profile_id = "not-an-installed-standard".into();
+    wrong.standard.as_mut().unwrap().reviews[0]
+        .profile
+        .profile_id = "not-an-installed-standard".into();
     unavailable(&review(&wrong), UnavailableKind::UnsupportedProfile);
     let mut wrong = source.clone();
-    wrong.standard.as_mut().unwrap().parts[0].source_revision = "0".repeat(64);
+    wrong.standard.as_mut().unwrap().reviews[0].views[0].roots[0].source_revision = "0".repeat(64);
     unavailable(&review(&wrong), UnavailableKind::SourceRevisionMismatch);
     let mut wrong = source.clone();
-    wrong.standard.as_mut().unwrap().parts[0].input_id = "missing-retained-role".into();
+    wrong.standard.as_mut().unwrap().reviews[0].views[0].roots[0].input_id =
+        "missing-retained-role".into();
     unavailable(&review(&wrong), UnavailableKind::MissingInput);
     let mut wrong = source.clone();
-    wrong.standard.as_mut().unwrap().parts[0].body_end = 7;
+    wrong.standard.as_mut().unwrap().reviews[0].items[0].body_end = 7;
     unavailable(&review(&wrong), UnavailableKind::InvalidBody);
     let mut wrong = source.clone();
-    wrong.standard.as_mut().unwrap().parts[0].interval = PartInterval::Range {
+    wrong.standard.as_mut().unwrap().reviews[0].items[0].interval = PartInterval::Range {
         start: 6,
         length: 6,
     };
     unavailable(&review(&wrong), UnavailableKind::InvalidInterval);
     let mut unknown_slot = source.clone();
-    unknown_slot.standard.as_mut().unwrap().parts[0].slot = "undeclared-module-type".into();
+    unknown_slot.standard.as_mut().unwrap().reviews[0].items[0].slot =
+        "undeclared-module-type".into();
     assert_eq!(
         native(&review(&unknown_slot)).assessment.outcome,
         Outcome::Violations
@@ -283,12 +332,13 @@ fn marker_evidence_does_not_become_reference_coordinates_and_advice_does_not_edi
         "untrusted physical documentary state".into(),
     );
     source.inputs[0].revision = source.inputs[0].molecule.revision();
-    source.standard.as_mut().unwrap().parts[0].source_revision = source.inputs[0].revision.clone();
+    source.standard.as_mut().unwrap().reviews[0].views[0].roots[0].source_revision =
+        source.inputs[0].revision.clone();
     let before = serde_json::to_value(&source).unwrap();
     let result = review(&source);
     unavailable(&result, UnavailableKind::UnsupportedCoordinateScope);
     assert_eq!(serde_json::to_value(&source).unwrap(), before);
-    assert!(result.map_interval(0, 0, 1).is_err());
+    assert!(result.map_interval(0, 0, 0, 1).is_err());
 }
 #[test]
 fn ambiguity_and_shared_exhaustion_never_become_source_format_passes() {
@@ -300,15 +350,20 @@ fn ambiguity_and_shared_exhaustion_never_become_source_format_passes() {
     let limited = assess_declared(
         &source,
         &mut budget,
-        &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES),
+        &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES, None, &[], None),
     )
     .unwrap()
+    .review
     .unwrap();
     assert!(!native(&limited).assessment.complete);
     assert_eq!(budget.charged(), 1);
     assert_eq!(budget.observed_comparisons(), 1);
     assert_eq!(
-        limited.effective_limits.as_ref().unwrap().max_comparisons,
+        limited.reviews[0]
+            .effective_limits
+            .as_ref()
+            .unwrap()
+            .max_comparisons,
         1
     );
     assert_eq!(
@@ -318,12 +373,13 @@ fn ambiguity_and_shared_exhaustion_never_become_source_format_passes() {
     let exhausted = assess_declared(
         &source,
         &mut budget,
-        &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES),
+        &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES, None, &[], None),
     )
     .unwrap()
+    .review
     .unwrap();
     unavailable(&exhausted, UnavailableKind::SharedBudgetExhausted);
-    assert_eq!(exhausted.charge, Charge::NotRun);
+    assert_eq!(exhausted.reviews[0].charge, Charge::NotRun);
     assert_eq!(budget.charged(), 1);
 }
 #[test]
@@ -341,13 +397,14 @@ fn late_native_refusal_reservation_is_distinct_from_measured_comparisons() {
     let result = assess_declared(
         &source,
         &mut budget,
-        &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES),
+        &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES, None, &[], None),
     )
     .unwrap()
+    .review
     .unwrap();
     unavailable(&result, UnavailableKind::ResourceLimit);
     assert_eq!(
-        result.charge,
+        result.reviews[0].charge,
         Charge::ReservedOnNativeRefusal { allowance: 1000 }
     );
     assert_eq!(budget.charged(), 1000);
@@ -365,11 +422,11 @@ fn current_declaration_association_and_integrity_are_checked_without_restoring_a
     result
         .validate_native(
             &source,
-            &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES),
+            &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES, None, &[], None),
         )
         .unwrap();
     let mut changed = declaration.clone();
-    changed.parts[0].reverse = true;
+    changed.reviews[0].items[0].reverse = true;
     assert!(
         result
             .validate_binding(&source.revision(), &changed)
@@ -389,9 +446,10 @@ fn current_declaration_association_and_integrity_are_checked_without_restoring_a
         assess_declared(
             &absent,
             &mut budget,
-            &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES)
+            &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES, None, &[], None)
         )
         .unwrap()
+        .review
         .is_none()
     );
     assert_eq!(budget.charged(), 0);
@@ -442,7 +500,7 @@ fn verifier_advice_does_not_change_products_or_scientific_status_and_is_required
     advisory
         .validate_native(
             &declared,
-            &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES),
+            &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES, None, &[], None),
         )
         .unwrap();
     assert_ne!(native(advisory).assessment.outcome, Outcome::Conforms);

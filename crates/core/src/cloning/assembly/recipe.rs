@@ -1734,17 +1734,8 @@ pub fn compile(
         circular: recipe.circular,
         options: recipe.options.clone(),
     });
-    let mut standard = recipe.standard.clone();
-    if let Some(declaration) = &mut standard {
-        declaration.bind_prepared_rows(rows.iter().map(|row| {
-            (
-                row.role.as_str(),
-                row.input_id.as_str(),
-                &row.prepared_source,
-            )
-        }));
-    }
-    let compiled = Compiled {
+    let standard = recipe.standard.clone();
+    let mut compiled = Compiled {
         plan: DesignPlan {
             standard,
             name: recipe.name.clone(),
@@ -1755,6 +1746,12 @@ pub fn compile(
         rows,
         assembly_step,
     };
+    compiled.plan.bind_standard_contexts(
+        compiled
+            .rows
+            .iter()
+            .map(|row| (row.role.as_str(), &row.prepared_source)),
+    )?;
     hash(&compiled)?;
     Ok(compiled)
 }
@@ -2064,13 +2061,13 @@ impl Preview {
         self.verification.validate_documentary()?;
         self.verification.validate_for_plan(&self.compiled.plan)?;
         if let Some(declaration) = &self.compiled.plan.standard {
-            declaration.validate_prepared_rows(self.compiled.rows.iter().map(|row| {
-                (
-                    row.role.as_str(),
-                    row.input_id.as_str(),
-                    &row.prepared_source,
-                )
-            }))?;
+            declaration.validate_prepared_rows(
+                &self.compiled.plan,
+                self.compiled
+                    .rows
+                    .iter()
+                    .map(|row| (row.role.as_str(), &row.prepared_source)),
+            )?;
         }
         if !hex(&self.context_revision)
             || self.compiled.rows.is_empty()

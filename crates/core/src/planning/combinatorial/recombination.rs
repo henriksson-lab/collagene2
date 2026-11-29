@@ -73,14 +73,20 @@ impl PhysicalRecipe {
             capture_limits: self.capture_limits.clone(),
         };
         request.validate()?;
+        let rows = sources
+            .iter()
+            .map(|source| (source.role.clone(), source.source.clone()))
+            .collect::<Vec<_>>();
         steps.push(crate::planning::plan::Operation::PhysicalRecombine { sources, request });
-        Ok(crate::planning::plan::DesignPlan {
+        let mut plan = crate::planning::plan::DesignPlan {
             standard: resolved.standard.clone(),
             name: resolved.construct_name.clone(),
             target_revision: resolved.target.revision(),
             inputs: resolved.inputs.clone(),
             steps,
-        })
+        };
+        plan.bind_standard_contexts(rows.iter().map(|(role, source)| (role.as_str(), source)))?;
+        Ok(plan)
     }
 }
 

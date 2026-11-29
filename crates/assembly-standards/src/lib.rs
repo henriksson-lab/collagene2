@@ -1,13 +1,16 @@
 //! Declarative standard grammars and deterministic part-sequence linting.
 //! No cleavage/assembly simulator, host inference, network or process execution.
 pub mod assessment;
+mod assessment_seed;
 pub mod grammar;
+pub mod input;
 pub mod profile;
+pub mod rules;
 
 use std::fmt;
 pub const MAX_PROFILE_BYTES: usize = 128 * 1024;
 pub const MAX_REPORT_BYTES: usize = 1024 * 1024;
-pub const ENGINE_VERSION: &str = "assembly-standard-assessment-1";
+pub const ENGINE_VERSION: &str = "assembly-standard-assessment-2";
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,4 +90,13 @@ pub(crate) fn bounded_json<T: serde::Serialize>(value: &T, max: usize) -> Result
     };
     serde_json::to_writer(&mut sink, value).map_err(|_| Error::Limit("serialized bytes"))?;
     Ok(sink.bytes)
+}
+
+/// Presence is required even when the current value is null.
+fn required_option<'de, D, T>(deserializer: D) -> std::result::Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::Deserialize<'de>,
+{
+    <Option<T> as serde::Deserialize<'de>>::deserialize(deserializer)
 }

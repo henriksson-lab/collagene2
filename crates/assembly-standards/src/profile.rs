@@ -1,7 +1,11 @@
 //! Immutable installed grammar and its exact catalog binding.
-use crate::assessment::{Assessment, Examiner, Limits, Part};
+use crate::assessment::{Assessment, Examiner, Limits};
 use crate::grammar::{Grammar, Successors};
 use crate::{Error, MAX_PROFILE_BYTES, Result, bounded_json, mask, require, text};
+use crate::{
+    input::Input,
+    rules::{ContextClass, Motif, PriorRequirement, ProducerPhase, Rule},
+};
 use collagene_enzyme_catalog::{Catalog, Geometry};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -11,12 +15,14 @@ pub const RFC1000_L0_ID: &str = "igem-rfc1000-level0-documented-body-2026";
 pub const MOCLO_2011_L0_ID: &str = "moclo-2011-level0-two-path-module-grammar";
 pub const PHYTOBRICK_2015_ID: &str = "phytobrick-2015-contiguous-span-body-syntax";
 pub const YTK_2015_ID: &str = "ytk-2015-bsai-named-part-interface-syntax";
+pub const SEVA_DEFAULT_CONTEXTS_ID: &str = "seva-default-reference-contexts-jx560321-2-jx560322-1";
 pub const BUILTIN_IDS: &[&str] = &[
     RFC10_ID,
     RFC1000_L0_ID,
     MOCLO_2011_L0_ID,
     PHYTOBRICK_2015_ID,
     YTK_2015_ID,
+    SEVA_DEFAULT_CONTEXTS_ID,
 ];
 
 fn builtin_bytes(id: &str) -> Result<&'static [u8]> {
@@ -26,6 +32,9 @@ fn builtin_bytes(id: &str) -> Result<&'static [u8]> {
         MOCLO_2011_L0_ID => Ok(include_bytes!("../data/moclo-l0-2011/profile.json")),
         PHYTOBRICK_2015_ID => Ok(include_bytes!("../data/phytobrick-2015/profile.json")),
         YTK_2015_ID => Ok(include_bytes!("../data/ytk-2015/profile.json")),
+        SEVA_DEFAULT_CONTEXTS_ID => {
+            Ok(include_bytes!("../data/seva-default-contexts/profile.json"))
+        }
         _ => Err(Error::UnsupportedProfile),
     }
 }
@@ -46,6 +55,8 @@ pub struct Source {
     pub reviewed_on: String,
     pub locator: String,
     pub source_license: String,
+    #[serde(deserialize_with = "crate::required_option")]
+    #[cfg_attr(feature = "json-schema", schemars(required))]
     pub upstream_sha256: Option<String>,
     pub snapshot_note: String,
 }
@@ -80,11 +91,19 @@ pub enum Requirement {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct AvoidedSite {
+pub struct Phase {
     pub id: String,
     pub name: String,
-    pub recognition: String,
-    pub requirement: Requirement,
+    pub scope: String,
+    pub grammar: Grammar,
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, ContextClass, 16>")]
+    pub contexts: Vec<ContextClass>,
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Rule, 256>")]
+    pub rules: Vec<Rule>,
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PriorRequirement, 32>")]
+    pub prior_requirements: Vec<PriorRequirement>,
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 16>")]
+    pub unresolved_facts: Vec<String>,
     #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 16>")]
     pub source_ids: Vec<String>,
 }
@@ -105,18 +124,17 @@ pub struct Definition {
     pub sources: Vec<Source>,
     #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, EnzymeBinding, 32>")]
     pub enzymes: Vec<EnzymeBinding>,
-    pub grammar: Grammar,
-    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, AvoidedSite, 64>")]
-    pub avoided_sites: Vec<AvoidedSite>,
-    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 64>")]
-    pub default_avoided_sites: Vec<String>,
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Motif, 64>")]
+    pub motifs: Vec<Motif>,
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Phase, 16>")]
+    pub phases: Vec<Phase>,
 }
 impl Definition {
     pub fn validate(&self, catalog: &Catalog) -> Result<()> {
         // Native DTO proposals receive the same bounded serialization before
         // normalization, hashing or any installation clone.
         bounded_json(self, MAX_PROFILE_BYTES)?;
-        if self.schema_version != 1 {
+        if self.schema_version != 2 {
             return Err(Error::UnsupportedVersion);
         }
         require(
@@ -129,16 +147,15 @@ impl Definition {
                 && self.limitations.iter().all(|s| text(s, 2048))
                 && !self.sources.is_empty()
                 && self.sources.len() <= 16
-                && !self.enzymes.is_empty()
                 && self.enzymes.len() <= 32
-                && self.avoided_sites.len() <= 64
-                && self.default_avoided_sites.len() <= 64,
+                && self.motifs.len() <= 64
+                && !self.phases.is_empty()
+                && self.phases.len() <= 16,
             "profile inventory/metadata",
         )?;
         if self.expected_catalog_edition != catalog.edition().edition {
             return Err(Error::CatalogMismatch);
         }
-        self.grammar.validate()?;
         let mut sources = BTreeSet::new();
         for source in &self.sources {
             require(
@@ -172,44 +189,158 @@ impl Definition {
                 return Err(Error::CatalogMismatch);
             }
         }
-        let mut sites = BTreeSet::new();
-        for site in &self.avoided_sites {
-            require(
-                text(&site.id, 96)
-                    && sites.insert(site.id.as_str())
-                    && text(&site.name, 128)
-                    && !site.recognition.is_empty()
-                    && site.recognition.len() <= 32
-                    && site.recognition.bytes().all(|b| mask(b) != 0)
-                    && !site.source_ids.is_empty()
-                    && site.source_ids.len() <= 16
-                    && site.source_ids.iter().all(|s| sources.contains(s.as_str())),
-                "avoided-site rule",
-            )?;
-        }
         let refs_valid = |refs: &[String]| {
             let mut unique = BTreeSet::new();
-            refs.iter()
-                .all(|id| sites.contains(id.as_str()) && unique.insert(id.as_str()))
+            !refs.is_empty()
+                && refs.len() <= 16
+                && refs
+                    .iter()
+                    .all(|id| sources.contains(id.as_str()) && unique.insert(id))
         };
-        require(
-            refs_valid(&self.default_avoided_sites),
-            "default avoided sites",
-        )?;
-        for slot in &self.grammar.slots {
+        let mut motif_ids = BTreeSet::new();
+        for motif in &self.motifs {
             require(
-                enzymes.contains(slot.left_enzyme.as_str())
-                    && enzymes.contains(slot.right_enzyme.as_str())
-                    && refs_valid(&slot.extra_avoided_sites)
-                    && !slot.source_ids.is_empty()
-                    && slot.source_ids.iter().all(|s| sources.contains(s.as_str())),
-                "slot evidence/enzyme/site references",
+                text(&motif.id, 96)
+                    && motif_ids.insert(motif.id.as_str())
+                    && !motif.recognition.is_empty()
+                    && motif.recognition.len() <= 32
+                    && motif.recognition.bytes().all(|b| mask(b) != 0)
+                    && refs_valid(&motif.source_ids),
+                "motif identity/facts",
             )?;
+            if let Some(id) = &motif.enzyme_id {
+                require(enzymes.contains(id.as_str()), "motif enzyme")?;
+                let installed = self.enzymes.iter().find(|enzyme| enzyme.id == *id).unwrap();
+                require(
+                    installed.geometry.recognition == motif.recognition,
+                    "motif enzyme recognition",
+                )?;
+            }
+        }
+        let mut phase_ids = BTreeSet::new();
+        let mut slots = 0usize;
+        let mut transitions = 0usize;
+        let mut rule_count = 0usize;
+        let mut priors = 0usize;
+        for phase in &self.phases {
+            require(
+                text(&phase.id, 96)
+                    && phase_ids.insert(phase.id.as_str())
+                    && text(&phase.name, 256)
+                    && text(&phase.scope, 1024)
+                    && refs_valid(&phase.source_ids)
+                    && phase.contexts.len() <= 16
+                    && phase.rules.len() <= 256
+                    && phase.prior_requirements.len() <= 32
+                    && phase.unresolved_facts.len() <= 16
+                    && phase.unresolved_facts.iter().all(|fact| text(fact, 2048)),
+                "phase fields",
+            )?;
+            phase.grammar.validate()?;
+            if matches!(phase.grammar.order, crate::grammar::Order::Circular) {
+                require(phase.contexts.iter().any(|class| class.topology == collagene_model::Topology::Circular
+                    && class.coverage == crate::rules::Coverage::FullAxis
+                    && phase.rules.iter().any(|rule| matches!(&rule.predicate,
+                        crate::rules::Predicate::Layout { context_id, .. } if context_id == &class.id))),
+                    "circular grammar requires full circular layout context")?;
+            }
+            slots += phase.grammar.slots.len();
+            transitions += phase.grammar.transitions.len();
+            rule_count += phase.rules.len();
+            priors += phase.prior_requirements.len();
+            if slots > 128 || transitions > 256 || rule_count > 256 || priors > 32 {
+                return Err(Error::Limit("aggregate phase inventory"));
+            }
+            let mut contexts = BTreeSet::new();
+            for context in &phase.contexts {
+                require(
+                    text(&context.id, 96)
+                        && contexts.insert(context.id.as_str())
+                        && refs_valid(&context.source_ids),
+                    "phase context",
+                )?;
+            }
+            let mut rules = BTreeSet::new();
+            for rule in &phase.rules {
+                require(
+                    rules.insert(rule.id.as_str()) && refs_valid(&rule.source_ids),
+                    "rule identity/source",
+                )?;
+                rule.validate(phase, &self.motifs)?;
+            }
+            for slot in &phase.grammar.slots {
+                require(refs_valid(&slot.source_ids), "slot evidence")?;
+                if let Some(interface) = &slot.interface {
+                    require(
+                        enzymes.contains(interface.left_enzyme.as_str())
+                            && enzymes.contains(interface.right_enzyme.as_str()),
+                        "slot interface enzyme",
+                    )?;
+                }
+            }
+            let mut ids = BTreeSet::new();
+            for prior in &phase.prior_requirements {
+                require(
+                    text(&prior.id, 96)
+                        && ids.insert(prior.id.as_str())
+                        && !rules.contains(prior.id.as_str())
+                        && phase.grammar.slot(&prior.consumer_slot).is_some()
+                        && text(&prior.output_context_id, 96)
+                        && refs_valid(&prior.source_ids),
+                    "prior requirement",
+                )?;
+                match &prior.producer {
+                    ProducerPhase::ThisDefinition { phase_id } => {
+                        let producer = self
+                            .phases
+                            .iter()
+                            .find(|p| p.id == *phase_id)
+                            .ok_or(Error::Invalid("prior producer phase"))?;
+                        require(
+                            producer
+                                .contexts
+                                .iter()
+                                .any(|c| c.id == prior.output_context_id),
+                            "prior output context",
+                        )?;
+                    }
+                    ProducerPhase::Installed {
+                        profile_id,
+                        profile_identity,
+                        phase_id,
+                    } => {
+                        require(
+                            profile_id != &self.id
+                                && BUILTIN_IDS.contains(&profile_id.as_str())
+                                && hex(profile_identity)
+                                && text(phase_id, 96),
+                            "installed prior reference",
+                        )?;
+                    }
+                }
+            }
+        }
+        // Iterative dependency-cycle admission, including disconnected phases.
+        let mut pending = self
+            .phases
+            .iter()
+            .map(|p| p.id.as_str())
+            .collect::<BTreeSet<_>>();
+        while !pending.is_empty() {
+            let ready = pending.iter().copied().filter(|id| {
+                self.phases.iter().find(|p| p.id == *id).unwrap().prior_requirements.iter().all(|r| {
+                    !matches!(&r.producer, ProducerPhase::ThisDefinition { phase_id } if pending.contains(phase_id.as_str()))
+                })
+            }).collect::<Vec<_>>();
+            require(!ready.is_empty(), "phase dependency cycle")?;
+            for id in ready {
+                pending.remove(id);
+            }
         }
         Ok(())
     }
 }
-fn hex(s: &str) -> bool {
+pub(crate) fn hex(s: &str) -> bool {
     s.len() == 64
         && s.bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
@@ -226,6 +357,7 @@ pub struct Profile {
 impl Profile {
     pub fn new(definition: Definition, pin: CatalogPin, catalog: &Catalog) -> Result<Self> {
         definition.validate(catalog)?;
+        Self::validate_prior_closure(&definition, catalog)?;
         if pin != CatalogPin::current(catalog) {
             return Err(Error::CatalogMismatch);
         }
@@ -243,7 +375,7 @@ impl Profile {
         };
         let bytes = bounded_json(&(kind, &definition, &pin), MAX_PROFILE_BYTES)?;
         let mut h = blake3::Hasher::new();
-        h.update(b"assembly-standard-profile-1\0");
+        h.update(b"assembly-standard-profile-2\0");
         h.update(&bytes);
         Ok(Self {
             definition,
@@ -252,11 +384,107 @@ impl Profile {
             kind,
         })
     }
+    fn validate_prior_closure(root: &Definition, catalog: &Catalog) -> Result<()> {
+        // Current installed dependencies only. No caller report/profile is used
+        // as evidence, and no recursive constructor can overflow on cycles.
+        let mut definitions = std::collections::BTreeMap::<String, Definition>::new();
+        let mut agenda = vec![root.id.clone()];
+        let mut graph = std::collections::BTreeMap::<String, BTreeSet<String>>::new();
+        while let Some(id) = agenda.pop() {
+            if graph.contains_key(&id) {
+                continue;
+            }
+            if graph.len() >= 16 {
+                return Err(Error::Limit("profile dependency inventory"));
+            }
+            let definition = if id == root.id {
+                root
+            } else {
+                &definitions[&id]
+            };
+            let mut edges = BTreeSet::new();
+            let references = definition
+                .phases
+                .iter()
+                .flat_map(|phase| phase.prior_requirements.iter())
+                .filter_map(|prior| match &prior.producer {
+                    ProducerPhase::Installed {
+                        profile_id,
+                        profile_identity,
+                        phase_id,
+                    } => Some((
+                        profile_id.clone(),
+                        profile_identity.clone(),
+                        phase_id.clone(),
+                        prior.output_context_id.clone(),
+                    )),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            for (profile_id, expected, phase_id, output) in references {
+                if !definitions.contains_key(&profile_id) {
+                    if definitions.len() >= 16 {
+                        return Err(Error::Limit("profile dependency inventory"));
+                    }
+                    let loaded: Definition = serde_json::from_slice(builtin_bytes(&profile_id)?)
+                        .map_err(|_| Error::Invalid("installed prior definition"))?;
+                    loaded.validate(catalog)?;
+                    definitions.insert(profile_id.clone(), loaded);
+                }
+                let loaded = &definitions[&profile_id];
+                let bytes = bounded_json(
+                    &(ProfileKind::Builtin, loaded, CatalogPin::current(catalog)),
+                    MAX_PROFILE_BYTES,
+                )?;
+                let mut hash = blake3::Hasher::new();
+                hash.update(b"assembly-standard-profile-2\0");
+                hash.update(&bytes);
+                require(
+                    hash.finalize().to_hex().as_str() == expected.as_str(),
+                    "installed prior profile pin",
+                )?;
+                let phase = loaded
+                    .phases
+                    .iter()
+                    .find(|phase| phase.id == phase_id)
+                    .ok_or(Error::Invalid("installed prior phase"))?;
+                require(
+                    phase.contexts.iter().any(|context| context.id == output),
+                    "installed prior context",
+                )?;
+                edges.insert(profile_id.clone());
+                agenda.push(profile_id);
+            }
+            graph.insert(id, edges);
+        }
+        let mut pending = graph.keys().cloned().collect::<BTreeSet<_>>();
+        while !pending.is_empty() {
+            let ready = pending
+                .iter()
+                .filter(|id| graph[*id].iter().all(|parent| !pending.contains(parent)))
+                .cloned()
+                .collect::<Vec<_>>();
+            require(!ready.is_empty(), "installed profile dependency cycle")?;
+            for id in ready {
+                pending.remove(&id);
+            }
+        }
+        Ok(())
+    }
     /// Import a current definition, with an explicit separately supplied exact
     /// catalog pin. There is no old-format reader or implicit stale rebinding.
     pub fn from_json(bytes: &[u8], pin: CatalogPin, catalog: &Catalog) -> Result<Self> {
         if bytes.len() > MAX_PROFILE_BYTES {
             return Err(Error::Limit("profile JSON bytes"));
+        }
+        #[derive(Deserialize)]
+        struct Version {
+            schema_version: u16,
+        }
+        let version: Version =
+            serde_json::from_slice(bytes).map_err(|_| Error::Invalid("profile JSON"))?;
+        if version.schema_version != 2 {
+            return Err(Error::UnsupportedVersion);
         }
         let definition =
             serde_json::from_slice(bytes).map_err(|_| Error::Invalid("profile JSON"))?;
@@ -283,10 +511,17 @@ impl Profile {
         }
         self.definition.validate(catalog)
     }
-    pub fn legal_successors(&self, prefix: &[String]) -> Result<Successors> {
-        self.definition.grammar.legal_successors(prefix)
+    pub fn phase(&self, id: &str) -> Result<&Phase> {
+        self.definition
+            .phases
+            .iter()
+            .find(|phase| phase.id == id)
+            .ok_or(Error::Invalid("unknown profile phase"))
     }
-    pub fn assess(&self, parts: &[Part], limits: &Limits) -> Result<Assessment> {
-        Examiner::assess(self, parts, limits)
+    pub fn legal_successors(&self, phase_id: &str, prefix: &[String]) -> Result<Successors> {
+        self.phase(phase_id)?.grammar.legal_successors(prefix)
+    }
+    pub fn assess(&self, input: &Input, limits: &Limits) -> Result<Assessment> {
+        Examiner::assess(self, input, limits)
     }
 }

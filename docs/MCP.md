@@ -24,11 +24,16 @@ This extension passes the current native/WASM and selected SDK checks;
 [execution scope](audits/connected-design-current-integration.json) records source stages and limits. [Scientific scope and bounds](audits/screening-strategy-current.md).
 
 `propose_plan` requires the nullable `standard` field: use `null` when no
-source-part standard is declared. `verify_plan` returns nullable
+assembly-format phase review is declared. `verify_plan` returns nullable
 `standard_review` separately from status-changing cloning findings. Its summary
-retains plan/declaration/review pins, advice availability, comparison charges and
-scope; the JSON artifact contains the full fresh native review. Format advice
-does not establish physical assembly or full-standard compliance.
+retains plan/declaration/review pins and an ordered `reviews` roster with each
+phase's availability, local outcome, native prior evidence and comparison charge.
+The JSON artifact contains every exact view, context and source binding. The
+required phase and explicit original/prepared/final-product views are part of
+`standard.reviews`; no source locator is inferred from equal DNA. Format advice
+does not establish physical assembly or full-standard compliance. The current
+[phase-review workflow](ASSEMBLY_STANDARDS.md) explains original/prepared/final
+views, paired-oligo roots, contextual SEVA scopes and private prior evidence.
 
 `edit_reference_document` applies a typed reference operation to an exact immutable
 document: reverse complement, circular origin rotation, region extraction,
@@ -1393,9 +1398,12 @@ This brings the regular native tool inventory to190. [Scientific profile](SEQUEN
 
 `check_construct_qc {document, options, finding_start?, max_findings?}` resolves an exact immutable `DocumentRef` and invokes the core's current structural QC owner. `options` is `construct_qc::Options`: genetic code, exact source/annotation revision declarations, explicit reference pins, fusion register and junction declarations. It returns individual pass/fail/indeterminate/informational counts, paged feature indices and native locations, source/annotation/options/reference/context/report revisions and a complete `construct-qc.json` artifact (at most 2 MiB). Annotation-role declarations remain assumptions; a stale declaration does not become verified identity. There is no aggregate expression, packaging, titre or experimental-success verdict. See [construct QC model](audits/construct-qc-current.md).
 
-`list_assembly_standards {}` returns the installed profile's exact identity, source evidence, definition, catalog pin and actual scope. The sole built-in is `biobrick-rfc10-part-sequence-2007`; it supports Knight's 2007 sections 1–3 rather than full vector/host/registry compliance. It includes mandatory NotI absence and distinct coding/noncoding prefixes. It does not invent a promoter/CDS/terminator functional order or supply unverified MoClo/SEVA/RFC1000 tables.
+`list_assembly_standards {}` returns exact installed profile/catalogue pins, source evidence and full phase definitions. Select an explicit `phase_id` from the discovered profile; there is no implicit default. Definitions distinguish item bodies, whole items, contextual layout/site requirements and unresolved facts. Discovery is documentary scope, not full-toolkit, host or physical compliance.
 
-`check_assembly_standard {profile_id, profile_identity, parts, limits, finding_start?, max_findings?}` accepts up to 128 `{id, document, start, length, reverse, slot, body_start, body_end}` inputs. `start`/`length` select the original forward source interval; a single circular wrap and reverse orientation are explicit. Body indices are zero-based half-open coordinates in the oriented extracted part. Sources resolve through immutable document references; inline source molecules are rejected. The core wrapper retains original source revisions and maps retained site findings back to original source spans. Inline finding rows contain `{finding, source_spans}`; `source_spans` is present for avoided-site intervals and null for findings without such an interval. The complete `assembly-standard.json` artifact retains native report/profile/source/assessment evidence (at most 2 MiB). Local successor hints concern declared slot/order/cardinality/overhang grammar only; they do not simulate ligation or establish future-path reachability. [Supported grammar boundary](../crates/assembly-standards/README.md).
+`check_assembly_standard {profile_id, profile_identity, phase_id, axes, items, contexts, limits, finding_start?, max_findings?}` resolves up to 128 `{id, document}` axes from immutable documents, retaining each declared axis once. Each item has `{id, slot, axis_id, interval:{start,length}, reverse, body_start, body_end}`. Contexts have `{class_id, axis_id, interval:{start,length}, reverse, members:[item_id,...]}`; membership and whole-circle scope are explicit. Coordinates are zero-based, body end is exclusive in the oriented item, and a circular interval may wrap once. Equal DNA does not merge distinct axis IDs. Inline molecules are refused.
+
+Responses retain the selected phase, exact input descriptors, paged typed findings, observed counts, completeness/limits, phase-specific successor hints and the complete bounded `assembly-standard.json` artifact. Each `{finding, source_spans}` row uses native subject-aware coordinate mapping; spans contain `{axis_id,start,end,reverse}` and are empty for nonspatial findings. Body offsets and wrapped context matches are mapped by the same native owner. A complete display page is separate from a complete scientific search. Prior requirements remain unresolved unless the native plan's same execution supplies an exact producer occurrence; submitted reports cannot supply that authority. No edits or persistence occur. [Scope and grammar](../crates/assembly-standards/README.md).
+
 
 `search_oligo_collection {document, collection, options, budget, conditions, hit_start?, max_hits?}` searches a declared bounded `collagene_oligo_binding::Collection` against an immutable DNA source. Each oligo retains its ordered sequence and explicit nonannealing 5′ tail. Options specify the ungapped 3′-anchored annealing-suffix model, extra unpaired bases, mismatch/terminal-pairing policy and scores; unsupported gap fields are refused. `conditions` supplies the existing sodium-molar/total-strand-molar perfect-duplex thermodynamic assumptions. Native work/hit/output budgets and completion remain visible. Inline rows contain original-coordinate footprints, orientation, origin crossing, annealing/tail boundaries, mismatch/score envelopes and certainty; per-base columns remain in the complete `oligo-collection-binding.json` artifact (at most 24 MiB). Actual mismatch or mixture binding does not receive a perfect-duplex annealing Tm. A whole-oligo value is explicitly hypothetical perfect-duplex thermodynamics, not evidence that its tail anneals or that PCR succeeds.
 

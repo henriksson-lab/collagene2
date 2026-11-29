@@ -21,7 +21,7 @@ use collagene_model::{Error, Molecule, Topology};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, io};
 
-const VERSION: &str = "combinatorial-source-design-6";
+const VERSION: &str = "combinatorial-source-design-7";
 pub const MAX_BINS: usize = 12;
 pub const MAX_INPUTS: usize = 24;
 pub const MAX_CHOICES: usize = 256;
@@ -615,7 +615,7 @@ impl Resolved {
                     request,
                     &pin.selection,
                 )?;
-                Ok(crate::planning::plan::DesignPlan {
+                let mut plan = crate::planning::plan::DesignPlan {
                     standard: self.standard.clone(),
                     name: self.construct_name.clone(),
                     target_revision: self.target.revision(),
@@ -627,7 +627,13 @@ impl Resolved {
                             selection: pin.selection.clone(),
                         },
                     ],
-                })
+                };
+                plan.bind_standard_contexts(
+                    sources
+                        .iter()
+                        .map(|source| (source.role.as_str(), &source.source)),
+                )?;
+                Ok(plan)
             }
             Recipe::GoldenGatePool {
                 request,

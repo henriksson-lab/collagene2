@@ -1,43 +1,43 @@
-//! Current installed standard membership, exact source intervals and report binding.
-//! The independent grammar crate checks part format; it does not simulate assembly.
+//! Exact original-source axes and current phase/context format assessments.
+//! Native prepared views use the same input/assessment owner with private pins.
 use crate::{cloning::restriction::catalog::builtin_catalog, encoding::bounded_json};
 use collagene_assembly_standards::{
-    assessment::{Assessment, Limits, Part},
-    grammar::Successors,
+    assessment::{Assessment, FindingKind, Limits, Side},
+    grammar::{BodyRule, Successors},
+    input::{Axis, Context, Input, Item, Span},
     profile::{BUILTIN_IDS, CatalogPin, Definition, Profile},
+    rules::{Predicate, RuleIssue, Subject},
 };
-use collagene_model::{Alphabet, Error, Molecule, Sequence, Topology};
+use collagene_model::{Alphabet, Error, Molecule, Topology};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
-pub const ENGINE_VERSION: &str = "assembly-standard-review-1";
+pub const ENGINE_VERSION: &str = "assembly-standard-review-2";
 pub const MAX_REPORT_BYTES: usize = 2 * 1024 * 1024;
 const MAX_REQUEST_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct SourcePart {
+pub struct SourceAxis {
     pub id: String,
     pub molecule: Molecule,
-    pub start: usize,
-    pub length: usize,
-    pub reverse: bool,
-    pub slot: String,
-    pub body_start: usize,
-    pub body_end: usize,
 }
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Request {
     pub profile_id: String,
     pub profile_identity: String,
-    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, SourcePart, 128>")]
-    pub parts: Vec<SourcePart>,
+    pub phase_id: String,
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, SourceAxis, 128>")]
+    pub axes: Vec<SourceAxis>,
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Item, 128>")]
+    pub items: Vec<Item>,
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Context, 16>")]
+    pub contexts: Vec<Context>,
     pub limits: Limits,
 }
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -49,20 +49,24 @@ pub struct ProfileSummary {
     pub definition: Definition,
     pub catalog_pin: CatalogPin,
 }
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct SourceBinding {
     pub id: String,
     pub revision: String,
-    pub start: usize,
-    pub length: usize,
-    pub reverse: bool,
     pub source_length: usize,
     pub topology: Topology,
 }
-
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct MappedSourceInterval {
+    pub axis_id: String,
+    pub start: usize,
+    pub end: usize,
+    pub reverse: bool,
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -76,14 +80,22 @@ pub struct Report {
     pub successors: Successors,
     pub report_revision: String,
 }
-
-fn bad(s: &str) -> Error {
-    Error::Unsupported(format!("assembly standards: {s}"))
+fn bad(message: &str) -> Error {
+    Error::Unsupported(format!("assembly standards: {message}"))
 }
-fn lib_error(e: collagene_assembly_standards::Error) -> Error {
-    match e {
+fn text(value: &str, maximum: usize) -> bool {
+    !value.trim().is_empty() && value.len() <= maximum && !value.chars().any(char::is_control)
+}
+fn digest(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
+}
+fn lib_error(error: collagene_assembly_standards::Error) -> Error {
+    match error {
         collagene_assembly_standards::Error::Limit(_) => Error::TooLarge,
-        _ => bad(&e.to_string()),
+        other => bad(&other.to_string()),
     }
 }
 fn summary(profile: &Profile) -> ProfileSummary {
@@ -97,11 +109,11 @@ fn summary(profile: &Profile) -> ProfileSummary {
     }
 }
 pub fn catalogue() -> Result<Vec<ProfileSummary>, Error> {
-    let c = builtin_catalog()?;
+    let catalog = builtin_catalog()?;
     BUILTIN_IDS
         .iter()
         .map(|id| {
-            Profile::builtin(id, &c)
+            Profile::builtin(id, &catalog)
                 .map(|profile| summary(&profile))
                 .map_err(lib_error)
         })
@@ -109,132 +121,141 @@ pub fn catalogue() -> Result<Vec<ProfileSummary>, Error> {
 }
 impl SourceBinding {
     pub fn validate(&self) -> Result<(), Error> {
-        if self.source_length == 0
-            || self.length == 0
-            || self.length > self.source_length
-            || self.start >= self.source_length
+        if !text(&self.id, 96)
+            || !digest(&self.revision)
+            || self.source_length == 0
             || self.source_length > collagene_model::MAX_SEQUENCE_LEN
-            || (self.topology == Topology::Linear && self.length > self.source_length - self.start)
-            || self.id.is_empty()
-            || self.id.len() > 128
-            || self.id.chars().any(char::is_control)
-            || self.revision.len() != 64
-            || !self
-                .revision
-                .bytes()
-                .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
         {
-            return Err(bad("invalid source interval binding"));
+            return Err(bad("invalid source-axis binding"));
         }
         Ok(())
     }
-    /// Convert one oriented part interval to original ascending source spans.
-    pub fn map_interval(&self, start: usize, end: usize) -> Result<Vec<(usize, usize)>, Error> {
+    fn validate_span(&self, span: Span) -> Result<(), Error> {
         self.validate()?;
-        if start >= end || end > self.length {
-            return Err(bad("finding outside declared part"));
+        if span.length == 0
+            || span.start >= self.source_length
+            || span.length > self.source_length
+            || (self.topology == Topology::Linear && span.length > self.source_length - span.start)
+        {
+            return Err(bad("selected interval is outside the actual source axis"));
         }
-        let offset = if self.reverse {
-            self.length - end
+        Ok(())
+    }
+    /// Ascending actual-axis spans. Only a complete actual circular context can
+    /// map a recognition interval crossing its selected origin, at most once.
+    fn project(
+        &self,
+        span: Span,
+        reverse: bool,
+        start: usize,
+        end: usize,
+        circle: bool,
+    ) -> Result<Vec<(usize, usize)>, Error> {
+        self.validate_span(span)?;
+        let length = end
+            .checked_sub(start)
+            .filter(|length| *length > 0 && *length <= span.length)
+            .ok_or_else(|| bad("finding exceeds one selected turn"))?;
+        if start >= span.length
+            || (!circle && end > span.length)
+            || (circle
+                && (self.topology != Topology::Circular || span.length != self.source_length))
+        {
+            return Err(bad("finding is outside its selected subject"));
+        }
+        let offset = if reverse {
+            if circle {
+                (span.length - end % span.length) % span.length
+            } else {
+                span.length - end
+            }
         } else {
             start
         };
-        let at = (self.start + offset) % self.source_length;
-        let length = end - start;
-        Ok(if length <= self.source_length - at {
+        let at = span.start.checked_add(offset).ok_or(Error::TooLarge)? % self.source_length;
+        let remaining = self.source_length - at;
+        Ok(if length <= remaining {
             vec![(at, at + length)]
         } else {
-            vec![
-                (at, self.source_length),
-                (0, length - (self.source_length - at)),
-            ]
-        })
-    }
-}
-impl SourcePart {
-    fn binding(&self) -> SourceBinding {
-        SourceBinding {
-            id: self.id.clone(),
-            revision: self.molecule.revision(),
-            start: self.start,
-            length: self.length,
-            reverse: self.reverse,
-            source_length: self.molecule.sequence.len(),
-            topology: self.molecule.topology,
-        }
-    }
-    fn validate(&self) -> Result<(), Error> {
-        if self.id.is_empty() || self.id.len() > 128 || self.id.chars().any(char::is_control) {
-            return Err(bad("invalid part identifier"));
-        }
-        if self.molecule.sequence.alphabet() != Alphabet::Dna || self.length > 2_000_000 {
-            return Err(bad("bounded DNA part required"));
-        }
-        self.binding().validate()?;
-        if self.body_start >= self.body_end
-            || self.body_end > self.length
-            || self.slot.is_empty()
-            || self.slot.len() > 96
-            || self.slot.chars().any(char::is_control)
-        {
-            return Err(bad("invalid body or slot"));
-        }
-        Ok(())
-    }
-    fn part(&self) -> Result<Part, Error> {
-        self.validate()?;
-        let n = self.molecule.sequence.len();
-        let source = self.molecule.sequence.as_str().as_bytes();
-        let bytes = (0..self.length)
-            .map(|i| source[(self.start + i) % n])
-            .collect::<Vec<_>>();
-        let mut sequence =
-            Sequence::dna(std::str::from_utf8(&bytes).map_err(|_| bad("invalid DNA"))?)?;
-        if self.reverse {
-            sequence = sequence.reverse_complement()?;
-        }
-        Ok(Part {
-            id: self.id.clone(),
-            slot: self.slot.clone(),
-            sequence,
-            body_start: self.body_start,
-            body_end: self.body_end,
+            vec![(at, self.source_length), (0, length - remaining)]
         })
     }
 }
 impl Request {
-    pub fn validate(&self) -> Result<(), Error> {
-        if self.parts.is_empty()
-            || self.parts.len() > 128
-            || self.profile_id.len() > 128
-            || self.profile_identity.len() != 64
+    fn resolve(&self) -> Result<(Profile, Input, Vec<SourceBinding>), Error> {
+        if self.axes.is_empty()
+            || self.axes.len() > 128
+            || self.items.is_empty()
+            || self.items.len() > 128
+            || self.contexts.len() > 16
+            || !text(&self.profile_id, 128)
+            || !digest(&self.profile_identity)
+            || !text(&self.phase_id, 96)
         {
-            return Err(bad("invalid profile or part count"));
+            return Err(bad("invalid profile, phase or input roster"));
         }
-        collagene_model::bounds::model_preflight(
-            &self.parts.iter().map(|p| &p.molecule).collect::<Vec<_>>(),
-        )?;
-        bounded_json::preflight(self, MAX_REQUEST_BYTES)?;
         self.limits.validate().map_err(lib_error)?;
-        let c = builtin_catalog()?;
-        let profile = Profile::builtin(&self.profile_id, &c).map_err(lib_error)?;
+        let mut ids = BTreeSet::new();
+        let mut bases = 0usize;
+        for axis in &self.axes {
+            if !text(&axis.id, 96)
+                || !ids.insert(axis.id.as_str())
+                || axis.molecule.sequence.alphabet() != Alphabet::Dna
+            {
+                return Err(bad("duplicate/invalid source axis or non-DNA source"));
+            }
+            bases = bases
+                .checked_add(axis.molecule.sequence.len())
+                .ok_or(Error::TooLarge)?;
+            if bases > self.limits.max_bases {
+                return Err(Error::TooLarge);
+            }
+        }
+        let models = self
+            .axes
+            .iter()
+            .map(|axis| &axis.molecule)
+            .collect::<Vec<_>>();
+        collagene_model::bounds::model_preflight(&models)?;
+        bounded_json::preflight(self, MAX_REQUEST_BYTES)?;
+        for molecule in models {
+            molecule.validate()?;
+        }
+        let profile = Profile::builtin(&self.profile_id, &builtin_catalog()?).map_err(lib_error)?;
         if profile.identity() != self.profile_identity {
             return Err(bad("current profile identity changed"));
         }
-        let mut bases = 0usize;
-        let mut ids = std::collections::BTreeSet::new();
-        for p in &self.parts {
-            p.molecule.validate()?;
-            p.validate()?;
-            bases = bases.checked_add(p.length).ok_or(Error::TooLarge)?;
-            if bases > self.limits.max_bases || !ids.insert(&p.id) {
-                return Err(bad("duplicate part or aggregate base bound"));
-            }
-        }
-        if self.parts.len() > self.limits.max_parts {
-            return Err(Error::TooLarge);
-        }
-        Ok(())
+        profile.phase(&self.phase_id).map_err(lib_error)?;
+        // Aggregate borrowed bounds precede the sole per-axis sequence copy.
+        let input = Input {
+            phase_id: self.phase_id.clone(),
+            axes: self
+                .axes
+                .iter()
+                .map(|axis| Axis {
+                    id: axis.id.clone(),
+                    sequence: axis.molecule.sequence.clone(),
+                    topology: axis.molecule.topology,
+                })
+                .collect(),
+            items: self.items.clone(),
+            contexts: self.contexts.clone(),
+        };
+        input.validate(&self.limits).map_err(lib_error)?;
+        let sources = self
+            .axes
+            .iter()
+            .map(|axis| SourceBinding {
+                id: axis.id.clone(),
+                revision: axis.molecule.revision(),
+                source_length: axis.molecule.sequence.len(),
+                topology: axis.molecule.topology,
+            })
+            .collect();
+        Ok((profile, input, sources))
+    }
+    pub fn validate(&self) -> Result<(), Error> {
+        self.resolve().map(|_| ())
     }
 }
 pub fn revision(request: &Request) -> Result<String, Error> {
@@ -242,23 +263,48 @@ pub fn revision(request: &Request) -> Result<String, Error> {
     bounded_json::hash(&(ENGINE_VERSION, request))
 }
 pub fn assess(request: &Request) -> Result<Report, Error> {
-    let context_revision = revision(request)?;
-    let c = builtin_catalog()?;
-    let profile = Profile::builtin(&request.profile_id, &c).map_err(lib_error)?;
-    let parts = request
-        .parts
-        .iter()
-        .map(SourcePart::part)
-        .collect::<Result<Vec<_>, _>>()?;
-    let assessment = profile.assess(&parts, &request.limits).map_err(lib_error)?;
+    let (profile, input, sources) = request.resolve()?;
+    let context = bounded_json::hash(&(ENGINE_VERSION, request))?;
+    assess_resolved(&profile, input, sources, &request.limits, context)
+}
+/// One canonical assessment owner for original documents and actual private
+/// native strand views. Source bindings here are documentary, never stock.
+pub(crate) fn assess_resolved(
+    profile: &Profile,
+    input: Input,
+    sources: Vec<SourceBinding>,
+    limits: &Limits,
+    context_revision: String,
+) -> Result<Report, Error> {
+    input.validate(limits).map_err(lib_error)?;
+    if sources.len() != input.axes.len() || !digest(&context_revision) {
+        return Err(bad("resolved axis context differs"));
+    }
+    for (source, axis) in sources.iter().zip(&input.axes) {
+        source.validate()?;
+        if source.id != axis.id
+            || source.source_length != axis.sequence.len()
+            || source.topology != axis.topology
+        {
+            return Err(bad("resolved axis binding differs"));
+        }
+    }
+    let assessment = profile.assess(&input, limits).map_err(lib_error)?;
     let successors = profile
-        .legal_successors(&parts.iter().map(|p| p.slot.clone()).collect::<Vec<_>>())
+        .legal_successors(
+            &input.phase_id,
+            &input
+                .items
+                .iter()
+                .map(|item| item.slot.clone())
+                .collect::<Vec<_>>(),
+        )
         .map_err(lib_error)?;
     let mut report = Report {
         engine_version: ENGINE_VERSION.into(),
         context_revision,
-        profile: summary(&profile),
-        sources: request.parts.iter().map(SourcePart::binding).collect(),
+        profile: summary(profile),
+        sources,
         assessment,
         successors,
         report_revision: String::new(),
@@ -278,44 +324,347 @@ impl Report {
             &self.successors,
         ))
     }
-    /// Current transport integrity only; not authentication of a producer's result.
+    /// Current transport integrity, not authentication or physical authority.
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
         bounded_json::preflight(self, MAX_REPORT_BYTES)?;
         if self.engine_version != ENGINE_VERSION
             || self.context_revision != expected
-            || expected.len() != 64
+            || !digest(expected)
             || self.assessment.engine != collagene_assembly_standards::ENGINE_VERSION
-            || self.profile.definition.schema_version != 1
             || self.report_revision != self.content_revision()?
-            || self.sources.len() != self.assessment.parts.len()
-            || self.profile.profile_identity != self.assessment.profile_identity
             || self.sources.len() > 128
+            || self.sources.len() != self.assessment.input.axes.len()
+            || self.profile.profile_identity != self.assessment.profile_identity
+            || self.profile.profile_id != self.assessment.profile_id
+            || self.assessment.phase_id != self.assessment.input.phase_id
         {
             return Err(bad("report context or identity differs"));
         }
-        for (source, part) in self.sources.iter().zip(&self.assessment.parts) {
+        let profile = Profile::new(
+            self.profile.definition.clone(),
+            self.profile.catalog_pin.clone(),
+            &builtin_catalog()?,
+        )
+        .map_err(lib_error)?;
+        profile
+            .phase(&self.assessment.phase_id)
+            .map_err(lib_error)?;
+        if profile.identity() != self.profile.profile_identity
+            || profile.kind() != self.assessment.profile_kind
+            || bounded_json::hash(&self.profile)? != bounded_json::hash(&summary(&profile))?
+        {
+            return Err(bad(
+                "report profile differs from its current definition and catalogue",
+            ));
+        }
+        self.assessment.limits.validate().map_err(lib_error)?;
+        let mut ids = BTreeSet::new();
+        let mut bases = 0usize;
+        for (source, axis) in self.sources.iter().zip(&self.assessment.input.axes) {
             source.validate()?;
-            if source.id != part.id || source.length != part.sequence_length {
-                return Err(bad("report source correspondence differs"));
+            if !ids.insert(source.id.as_str())
+                || source.id != axis.id
+                || source.source_length != axis.sequence_length
+                || source.topology != axis.topology
+                || !digest(&axis.sequence_blake3)
+            {
+                return Err(bad("report source-axis correspondence differs"));
+            }
+            bases = bases
+                .checked_add(source.source_length)
+                .ok_or(Error::TooLarge)?;
+        }
+        if bases > self.assessment.limits.max_bases
+            || self.assessment.input.items.len() > self.assessment.limits.max_parts
+            || self.assessment.input.contexts.len() > 16
+        {
+            return Err(Error::TooLarge);
+        }
+        ids.clear();
+        for item in &self.assessment.input.items {
+            if !text(&item.id, 96)
+                || !text(&item.slot, 96)
+                || !ids.insert(item.id.as_str())
+                || item.body_start >= item.body_end
+                || item.body_end > item.interval.length
+            {
+                return Err(bad("report item identity or body differs"));
+            }
+            self.axis(&item.axis_id)?.validate_span(item.interval)?;
+        }
+        let mut classes = BTreeSet::new();
+        for context in &self.assessment.input.contexts {
+            if !text(&context.class_id, 96)
+                || !classes.insert(context.class_id.as_str())
+                || context.members.len() > 128
+            {
+                return Err(bad("report context identity differs"));
+            }
+            self.axis(&context.axis_id)?
+                .validate_span(context.interval)?;
+            let mut members = BTreeSet::new();
+            for member in &context.members {
+                if !ids.contains(member.as_str()) || !members.insert(member.as_str()) {
+                    return Err(bad("report context members differ"));
+                }
             }
         }
         Ok(())
     }
     pub fn validate_for(&self, request: &Request) -> Result<(), Error> {
-        self.validate_binding(&revision(request)?)?;
-        if bounded_json::hash(self)? != bounded_json::hash(&assess(request)?)? {
+        let fresh = assess(request)?;
+        self.validate_binding(&fresh.context_revision)?;
+        if bounded_json::hash(self)? != bounded_json::hash(&fresh)? {
             return Err(bad("fresh assessment differs"));
         }
         Ok(())
+    }
+    fn axis(&self, id: &str) -> Result<&SourceBinding, Error> {
+        self.sources
+            .iter()
+            .find(|axis| axis.id == id)
+            .ok_or_else(|| bad("finding source axis is unavailable"))
+    }
+    pub fn map_interval(
+        &self,
+        item_index: usize,
+        start: usize,
+        end: usize,
+    ) -> Result<Vec<(usize, usize)>, Error> {
+        let item = self
+            .assessment
+            .input
+            .items
+            .get(item_index)
+            .ok_or_else(|| bad("finding item is unavailable"))?;
+        self.axis(&item.axis_id)?
+            .project(item.interval, item.reverse, start, end, false)
+    }
+    pub fn map_context_interval(
+        &self,
+        context_index: usize,
+        start: usize,
+        end: usize,
+    ) -> Result<Vec<(usize, usize)>, Error> {
+        let context = self
+            .assessment
+            .input
+            .contexts
+            .get(context_index)
+            .ok_or_else(|| bad("finding context is unavailable"))?;
+        let axis = self.axis(&context.axis_id)?;
+        let circle =
+            axis.topology == Topology::Circular && context.interval.length == axis.source_length;
+        axis.project(context.interval, context.reverse, start, end, circle)
+    }
+    fn map_rule_subject(
+        &self,
+        rule_id: &str,
+        part_index: Option<usize>,
+        range: Option<(usize, usize, bool, bool)>,
+    ) -> Result<Vec<MappedSourceInterval>, Error> {
+        let phase = self
+            .profile
+            .definition
+            .phases
+            .iter()
+            .find(|phase| phase.id == self.assessment.phase_id)
+            .ok_or_else(|| bad("finding phase is unavailable"))?;
+        let rule = phase
+            .rules
+            .iter()
+            .find(|rule| rule.id == rule_id)
+            .ok_or_else(|| bad("finding rule is unavailable"))?;
+        let subject = match &rule.predicate {
+            Predicate::Sites { subject, .. } | Predicate::ExactSequence { subject, .. } => subject,
+            _ => return Err(bad("finding names a rule without a sequence subject")),
+        };
+        let (axis_id, span, reverse, offset, length, circle) = match subject {
+            Subject::AllSlotBodies | Subject::SlotBody { .. } | Subject::SlotWhole { .. } => {
+                let index = part_index.ok_or_else(|| bad("item rule has no actual item"))?;
+                let item = self
+                    .assessment
+                    .input
+                    .items
+                    .get(index)
+                    .ok_or_else(|| bad("rule item is unavailable"))?;
+                if matches!(subject, Subject::SlotBody { slot_id } | Subject::SlotWhole { slot_id } if slot_id != &item.slot)
+                {
+                    return Err(bad("rule item belongs to another declared slot"));
+                }
+                let body = !matches!(subject, Subject::SlotWhole { .. });
+                let length = if body {
+                    item.body_end
+                        .checked_sub(item.body_start)
+                        .filter(|length| *length > 0)
+                        .ok_or_else(|| bad("invalid finding body interval"))?
+                } else {
+                    item.interval.length
+                };
+                (
+                    &item.axis_id,
+                    item.interval,
+                    item.reverse,
+                    if body { item.body_start } else { 0 },
+                    length,
+                    false,
+                )
+            }
+            Subject::Context { context_id } => {
+                let context = self
+                    .assessment
+                    .input
+                    .contexts
+                    .iter()
+                    .find(|context| context.class_id == *context_id)
+                    .ok_or_else(|| bad("finding context is unavailable"))?;
+                let axis = self.axis(&context.axis_id)?;
+                let circle = axis.topology == Topology::Circular
+                    && context.interval.length == axis.source_length;
+                (
+                    &context.axis_id,
+                    context.interval,
+                    context.reverse,
+                    0,
+                    context.interval.length,
+                    circle,
+                )
+            }
+        };
+        let (start, end, hit_reverse, wraps) = range.unwrap_or((0, length, false, false));
+        if wraps != (end > length) || (!circle && wraps) || start >= length {
+            return Err(bad("finding wrap differs from its actual subject"));
+        }
+        let start = offset.checked_add(start).ok_or(Error::TooLarge)?;
+        let end = offset.checked_add(end).ok_or(Error::TooLarge)?;
+        Ok(self
+            .axis(axis_id)?
+            .project(span, reverse, start, end, circle)?
+            .into_iter()
+            .map(|(start, end)| MappedSourceInterval {
+                axis_id: axis_id.clone(),
+                start,
+                end,
+                reverse: reverse ^ hit_reverse,
+            })
+            .collect())
+    }
+    /// Resolve a finding's actual subject once in the native coordinate owner.
+    /// The enclosing report must first pass validate_binding/validate_for.
+    pub fn map_finding(&self, index: usize) -> Result<Vec<MappedSourceInterval>, Error> {
+        let finding = self
+            .assessment
+            .findings
+            .get(index)
+            .ok_or_else(|| bad("finding index is unavailable"))?;
+        let item = finding
+            .part_index
+            .map(|i| {
+                self.assessment
+                    .input
+                    .items
+                    .get(i)
+                    .ok_or_else(|| bad("finding item is unavailable"))
+            })
+            .transpose()?;
+        let (axis_id, spans, reverse) = match &finding.kind {
+            FindingKind::Rule { rule_id, issue } => {
+                return match issue {
+                    RuleIssue::Site {
+                        start,
+                        end,
+                        reverse,
+                        wraps,
+                        ..
+                    } => self.map_rule_subject(
+                        rule_id,
+                        finding.part_index,
+                        Some((*start, *end, *reverse, *wraps)),
+                    ),
+                    RuleIssue::SequenceLength { .. } | RuleIssue::SequenceDigest { .. } => {
+                        self.map_rule_subject(rule_id, finding.part_index, None)
+                    }
+                    _ => Ok(vec![]),
+                };
+            }
+            FindingKind::Addition { side, expected, .. } => {
+                let Some(item) = item else {
+                    return Ok(vec![]);
+                };
+                if expected.is_empty() || expected.len() > item.interval.length {
+                    return Ok(vec![]);
+                }
+                let a = if *side == Side::Left {
+                    0
+                } else {
+                    item.interval.length - expected.len()
+                };
+                (
+                    item.axis_id.clone(),
+                    self.axis(&item.axis_id)?.project(
+                        item.interval,
+                        item.reverse,
+                        a,
+                        a + expected.len(),
+                        false,
+                    )?,
+                    item.reverse,
+                )
+            }
+            FindingKind::BodyRule { rule, .. } => {
+                let Some(item) = item else {
+                    return Ok(vec![]);
+                };
+                let (length, suffix) = match rule {
+                    BodyRule::RequiredPrefix(value) => (value.len(), false),
+                    BodyRule::PreferredInFrameSuffix(value) => (value.len(), true),
+                };
+                let body_length = item
+                    .body_end
+                    .checked_sub(item.body_start)
+                    .filter(|length| *length > 0)
+                    .ok_or_else(|| bad("invalid finding body interval"))?;
+                if length == 0 || length > body_length {
+                    return Ok(vec![]);
+                }
+                let a = if suffix {
+                    item.body_end - length
+                } else {
+                    item.body_start
+                };
+                (
+                    item.axis_id.clone(),
+                    self.axis(&item.axis_id)?.project(
+                        item.interval,
+                        item.reverse,
+                        a,
+                        a + length,
+                        false,
+                    )?,
+                    item.reverse,
+                )
+            }
+            _ => return Ok(vec![]),
+        };
+        Ok(spans
+            .into_iter()
+            .map(|(start, end)| MappedSourceInterval {
+                axis_id: axis_id.clone(),
+                start,
+                end,
+                reverse,
+            })
+            .collect())
     }
 }
 
 pub mod declaration;
 #[cfg(test)]
 mod declared_tests;
-
+#[cfg(test)]
+mod phyto_tests;
 #[cfg(test)]
 mod prepared_tests;
 
 #[cfg(test)]
-mod phyto_tests;
+mod mapping_tests;

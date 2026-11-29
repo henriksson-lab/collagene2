@@ -1,7 +1,7 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "id": "phytobrick-2015-contiguous-span-body-syntax",
-  "revision": "Patron2015-Fig2-3-contiguous-spans-2026-11-29.1",
+  "revision": "Patron2015-Fig2-3-contiguous-spans-2026-11-29.1-schema2",
   "name": "PhytoBrick 2015 complete contiguous-span body syntax",
   "scope": "Declared complete forward common-syntax paths from GGAG to CGCT, including all contiguous spans and the exact AGCC/AGGT alternative boundary. Bodies and fusion-label grammar only; not donor vector, full toolkit, translation or physical compliance.",
   "limitations": [
@@ -66,2000 +66,19 @@
       }
     }
   ],
-  "grammar": {
-    "minimum_parts": 1,
-    "maximum_parts": 10,
-    "slots": [
-      {
-        "id": "span-ggag-tgac",
-        "name": "A1 DIST",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "GGAG",
-        "right_overhang": "TGAC",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ggag-tccc",
-        "name": "A1 DIST through A2 PROX",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "GGAG",
-        "right_overhang": "TCCC",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ggag-tact",
-        "name": "A1 DIST through A3 CORE",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "GGAG",
-        "right_overhang": "TACT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ggag-ccat",
-        "name": "A1 DIST through B1 5UTR (table A4)",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "GGAG",
-        "right_overhang": "CCAT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ggag-aatg",
-        "name": "A1 DIST through B2 NTAG",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "GGAG",
-        "right_overhang": "AATG",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ggag-agcc",
-        "name": "A1 DIST through B3 CDS1",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "GGAG",
-        "right_overhang": "AGCC",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ggag-aggt",
-        "name": "A1 DIST through B3 CDS1",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "GGAG",
-        "right_overhang": "AGGT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ggag-ttcg",
-        "name": "A1 DIST through B4 CDS2",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "GGAG",
-        "right_overhang": "TTCG",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ggag-gctt",
-        "name": "A1 DIST through B5 CTAG",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "GGAG",
-        "right_overhang": "GCTT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ggag-ggta",
-        "name": "A1 DIST through B6 3UTR",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "GGAG",
-        "right_overhang": "GGTA",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ggag-cgct",
-        "name": "A1 DIST through C1 TERM",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "GGAG",
-        "right_overhang": "CGCT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tgac-tccc",
-        "name": "A2 PROX",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TGAC",
-        "right_overhang": "TCCC",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tgac-tact",
-        "name": "A2 PROX through A3 CORE",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TGAC",
-        "right_overhang": "TACT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tgac-ccat",
-        "name": "A2 PROX through B1 5UTR (table A4)",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TGAC",
-        "right_overhang": "CCAT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tgac-aatg",
-        "name": "A2 PROX through B2 NTAG",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TGAC",
-        "right_overhang": "AATG",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tgac-agcc",
-        "name": "A2 PROX through B3 CDS1",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TGAC",
-        "right_overhang": "AGCC",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tgac-aggt",
-        "name": "A2 PROX through B3 CDS1",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TGAC",
-        "right_overhang": "AGGT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tgac-ttcg",
-        "name": "A2 PROX through B4 CDS2",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TGAC",
-        "right_overhang": "TTCG",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tgac-gctt",
-        "name": "A2 PROX through B5 CTAG",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TGAC",
-        "right_overhang": "GCTT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tgac-ggta",
-        "name": "A2 PROX through B6 3UTR",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TGAC",
-        "right_overhang": "GGTA",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tgac-cgct",
-        "name": "A2 PROX through C1 TERM",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TGAC",
-        "right_overhang": "CGCT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tccc-tact",
-        "name": "A3 CORE",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TCCC",
-        "right_overhang": "TACT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tccc-ccat",
-        "name": "A3 CORE through B1 5UTR (table A4)",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TCCC",
-        "right_overhang": "CCAT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tccc-aatg",
-        "name": "A3 CORE through B2 NTAG",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TCCC",
-        "right_overhang": "AATG",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tccc-agcc",
-        "name": "A3 CORE through B3 CDS1",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TCCC",
-        "right_overhang": "AGCC",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tccc-aggt",
-        "name": "A3 CORE through B3 CDS1",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TCCC",
-        "right_overhang": "AGGT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tccc-ttcg",
-        "name": "A3 CORE through B4 CDS2",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TCCC",
-        "right_overhang": "TTCG",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tccc-gctt",
-        "name": "A3 CORE through B5 CTAG",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TCCC",
-        "right_overhang": "GCTT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tccc-ggta",
-        "name": "A3 CORE through B6 3UTR",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TCCC",
-        "right_overhang": "GGTA",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tccc-cgct",
-        "name": "A3 CORE through C1 TERM",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TCCC",
-        "right_overhang": "CGCT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tact-ccat",
-        "name": "B1 5UTR (table A4)",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TACT",
-        "right_overhang": "CCAT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tact-aatg",
-        "name": "B1 5UTR (table A4) through B2 NTAG",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TACT",
-        "right_overhang": "AATG",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tact-agcc",
-        "name": "B1 5UTR (table A4) through B3 CDS1",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TACT",
-        "right_overhang": "AGCC",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tact-aggt",
-        "name": "B1 5UTR (table A4) through B3 CDS1",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TACT",
-        "right_overhang": "AGGT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tact-ttcg",
-        "name": "B1 5UTR (table A4) through B4 CDS2",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TACT",
-        "right_overhang": "TTCG",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tact-gctt",
-        "name": "B1 5UTR (table A4) through B5 CTAG",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TACT",
-        "right_overhang": "GCTT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tact-ggta",
-        "name": "B1 5UTR (table A4) through B6 3UTR",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TACT",
-        "right_overhang": "GGTA",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-tact-cgct",
-        "name": "B1 5UTR (table A4) through C1 TERM",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TACT",
-        "right_overhang": "CGCT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ccat-aatg",
-        "name": "B2 NTAG",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "CCAT",
-        "right_overhang": "AATG",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ccat-agcc",
-        "name": "B2 NTAG through B3 CDS1",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "CCAT",
-        "right_overhang": "AGCC",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ccat-aggt",
-        "name": "B2 NTAG through B3 CDS1",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "CCAT",
-        "right_overhang": "AGGT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ccat-ttcg",
-        "name": "B2 NTAG through B4 CDS2",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "CCAT",
-        "right_overhang": "TTCG",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ccat-gctt",
-        "name": "B2 NTAG through B5 CTAG",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "CCAT",
-        "right_overhang": "GCTT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ccat-ggta",
-        "name": "B2 NTAG through B6 3UTR",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "CCAT",
-        "right_overhang": "GGTA",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ccat-cgct",
-        "name": "B2 NTAG through C1 TERM",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "CCAT",
-        "right_overhang": "CGCT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-aatg-agcc",
-        "name": "B3 CDS1",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "AATG",
-        "right_overhang": "AGCC",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-aatg-aggt",
-        "name": "B3 CDS1",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "AATG",
-        "right_overhang": "AGGT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-aatg-ttcg",
-        "name": "B3 CDS1 through B4 CDS2",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "AATG",
-        "right_overhang": "TTCG",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-aatg-gctt",
-        "name": "B3 CDS1 through B5 CTAG",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "AATG",
-        "right_overhang": "GCTT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-aatg-ggta",
-        "name": "B3 CDS1 through B6 3UTR",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "AATG",
-        "right_overhang": "GGTA",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-aatg-cgct",
-        "name": "B3 CDS1 through C1 TERM",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "AATG",
-        "right_overhang": "CGCT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-agcc-ttcg",
-        "name": "B4 CDS2",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "AGCC",
-        "right_overhang": "TTCG",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-aggt-ttcg",
-        "name": "B4 CDS2",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "AGGT",
-        "right_overhang": "TTCG",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-agcc-gctt",
-        "name": "B4 CDS2 through B5 CTAG",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "AGCC",
-        "right_overhang": "GCTT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-aggt-gctt",
-        "name": "B4 CDS2 through B5 CTAG",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "AGGT",
-        "right_overhang": "GCTT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-agcc-ggta",
-        "name": "B4 CDS2 through B6 3UTR",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "AGCC",
-        "right_overhang": "GGTA",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-aggt-ggta",
-        "name": "B4 CDS2 through B6 3UTR",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "AGGT",
-        "right_overhang": "GGTA",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-agcc-cgct",
-        "name": "B4 CDS2 through C1 TERM",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "AGCC",
-        "right_overhang": "CGCT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-aggt-cgct",
-        "name": "B4 CDS2 through C1 TERM",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "AGGT",
-        "right_overhang": "CGCT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ttcg-gctt",
-        "name": "B5 CTAG",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TTCG",
-        "right_overhang": "GCTT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ttcg-ggta",
-        "name": "B5 CTAG through B6 3UTR",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TTCG",
-        "right_overhang": "GGTA",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ttcg-cgct",
-        "name": "B5 CTAG through C1 TERM",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "TTCG",
-        "right_overhang": "CGCT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-gctt-ggta",
-        "name": "B6 3UTR",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "GCTT",
-        "right_overhang": "GGTA",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-gctt-cgct",
-        "name": "B6 3UTR through C1 TERM",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "GCTT",
-        "right_overhang": "CGCT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      },
-      {
-        "id": "span-ggta-cgct",
-        "name": "C1 TERM",
-        "minimum": 0,
-        "maximum": 1,
-        "left_overhang": "GGTA",
-        "right_overhang": "CGCT",
-        "left_enzyme": "bsai",
-        "right_enzyme": "bsai",
-        "left_addition": "",
-        "right_addition": "",
-        "extra_avoided_sites": [],
-        "body_rules": [],
-        "source_ids": [
-          "patron-2015-figures-2-3"
-        ]
-      }
-    ],
-    "starts": [
-      "span-ggag-tgac",
-      "span-ggag-tccc",
-      "span-ggag-tact",
-      "span-ggag-ccat",
-      "span-ggag-aatg",
-      "span-ggag-agcc",
-      "span-ggag-aggt",
-      "span-ggag-ttcg",
-      "span-ggag-gctt",
-      "span-ggag-ggta",
-      "span-ggag-cgct"
-    ],
-    "ends": [
-      "span-ggag-cgct",
-      "span-tgac-cgct",
-      "span-tccc-cgct",
-      "span-tact-cgct",
-      "span-ccat-cgct",
-      "span-aatg-cgct",
-      "span-agcc-cgct",
-      "span-aggt-cgct",
-      "span-ttcg-cgct",
-      "span-gctt-cgct",
-      "span-ggta-cgct"
-    ],
-    "transitions": [
-      {
-        "to": "span-tgac-tccc",
-        "from": "span-ggag-tgac"
-      },
-      {
-        "to": "span-tgac-tact",
-        "from": "span-ggag-tgac"
-      },
-      {
-        "to": "span-tgac-ccat",
-        "from": "span-ggag-tgac"
-      },
-      {
-        "to": "span-tgac-aatg",
-        "from": "span-ggag-tgac"
-      },
-      {
-        "to": "span-tgac-agcc",
-        "from": "span-ggag-tgac"
-      },
-      {
-        "to": "span-tgac-aggt",
-        "from": "span-ggag-tgac"
-      },
-      {
-        "to": "span-tgac-ttcg",
-        "from": "span-ggag-tgac"
-      },
-      {
-        "to": "span-tgac-gctt",
-        "from": "span-ggag-tgac"
-      },
-      {
-        "to": "span-tgac-ggta",
-        "from": "span-ggag-tgac"
-      },
-      {
-        "to": "span-tgac-cgct",
-        "from": "span-ggag-tgac"
-      },
-      {
-        "to": "span-tccc-tact",
-        "from": "span-ggag-tccc"
-      },
-      {
-        "to": "span-tccc-ccat",
-        "from": "span-ggag-tccc"
-      },
-      {
-        "to": "span-tccc-aatg",
-        "from": "span-ggag-tccc"
-      },
-      {
-        "to": "span-tccc-agcc",
-        "from": "span-ggag-tccc"
-      },
-      {
-        "to": "span-tccc-aggt",
-        "from": "span-ggag-tccc"
-      },
-      {
-        "to": "span-tccc-ttcg",
-        "from": "span-ggag-tccc"
-      },
-      {
-        "to": "span-tccc-gctt",
-        "from": "span-ggag-tccc"
-      },
-      {
-        "to": "span-tccc-ggta",
-        "from": "span-ggag-tccc"
-      },
-      {
-        "to": "span-tccc-cgct",
-        "from": "span-ggag-tccc"
-      },
-      {
-        "to": "span-tact-ccat",
-        "from": "span-ggag-tact"
-      },
-      {
-        "to": "span-tact-aatg",
-        "from": "span-ggag-tact"
-      },
-      {
-        "to": "span-tact-agcc",
-        "from": "span-ggag-tact"
-      },
-      {
-        "to": "span-tact-aggt",
-        "from": "span-ggag-tact"
-      },
-      {
-        "to": "span-tact-ttcg",
-        "from": "span-ggag-tact"
-      },
-      {
-        "to": "span-tact-gctt",
-        "from": "span-ggag-tact"
-      },
-      {
-        "to": "span-tact-ggta",
-        "from": "span-ggag-tact"
-      },
-      {
-        "to": "span-tact-cgct",
-        "from": "span-ggag-tact"
-      },
-      {
-        "to": "span-ccat-aatg",
-        "from": "span-ggag-ccat"
-      },
-      {
-        "to": "span-ccat-agcc",
-        "from": "span-ggag-ccat"
-      },
-      {
-        "to": "span-ccat-aggt",
-        "from": "span-ggag-ccat"
-      },
-      {
-        "to": "span-ccat-ttcg",
-        "from": "span-ggag-ccat"
-      },
-      {
-        "to": "span-ccat-gctt",
-        "from": "span-ggag-ccat"
-      },
-      {
-        "to": "span-ccat-ggta",
-        "from": "span-ggag-ccat"
-      },
-      {
-        "to": "span-ccat-cgct",
-        "from": "span-ggag-ccat"
-      },
-      {
-        "to": "span-aatg-agcc",
-        "from": "span-ggag-aatg"
-      },
-      {
-        "to": "span-aatg-aggt",
-        "from": "span-ggag-aatg"
-      },
-      {
-        "to": "span-aatg-ttcg",
-        "from": "span-ggag-aatg"
-      },
-      {
-        "to": "span-aatg-gctt",
-        "from": "span-ggag-aatg"
-      },
-      {
-        "to": "span-aatg-ggta",
-        "from": "span-ggag-aatg"
-      },
-      {
-        "to": "span-aatg-cgct",
-        "from": "span-ggag-aatg"
-      },
-      {
-        "to": "span-agcc-ttcg",
-        "from": "span-ggag-agcc"
-      },
-      {
-        "to": "span-agcc-gctt",
-        "from": "span-ggag-agcc"
-      },
-      {
-        "to": "span-agcc-ggta",
-        "from": "span-ggag-agcc"
-      },
-      {
-        "to": "span-agcc-cgct",
-        "from": "span-ggag-agcc"
-      },
-      {
-        "to": "span-aggt-ttcg",
-        "from": "span-ggag-aggt"
-      },
-      {
-        "to": "span-aggt-gctt",
-        "from": "span-ggag-aggt"
-      },
-      {
-        "to": "span-aggt-ggta",
-        "from": "span-ggag-aggt"
-      },
-      {
-        "to": "span-aggt-cgct",
-        "from": "span-ggag-aggt"
-      },
-      {
-        "to": "span-ttcg-gctt",
-        "from": "span-ggag-ttcg"
-      },
-      {
-        "to": "span-ttcg-ggta",
-        "from": "span-ggag-ttcg"
-      },
-      {
-        "to": "span-ttcg-cgct",
-        "from": "span-ggag-ttcg"
-      },
-      {
-        "to": "span-gctt-ggta",
-        "from": "span-ggag-gctt"
-      },
-      {
-        "to": "span-gctt-cgct",
-        "from": "span-ggag-gctt"
-      },
-      {
-        "to": "span-ggta-cgct",
-        "from": "span-ggag-ggta"
-      },
-      {
-        "to": "span-tccc-tact",
-        "from": "span-tgac-tccc"
-      },
-      {
-        "to": "span-tccc-ccat",
-        "from": "span-tgac-tccc"
-      },
-      {
-        "to": "span-tccc-aatg",
-        "from": "span-tgac-tccc"
-      },
-      {
-        "to": "span-tccc-agcc",
-        "from": "span-tgac-tccc"
-      },
-      {
-        "to": "span-tccc-aggt",
-        "from": "span-tgac-tccc"
-      },
-      {
-        "to": "span-tccc-ttcg",
-        "from": "span-tgac-tccc"
-      },
-      {
-        "to": "span-tccc-gctt",
-        "from": "span-tgac-tccc"
-      },
-      {
-        "to": "span-tccc-ggta",
-        "from": "span-tgac-tccc"
-      },
-      {
-        "to": "span-tccc-cgct",
-        "from": "span-tgac-tccc"
-      },
-      {
-        "to": "span-tact-ccat",
-        "from": "span-tgac-tact"
-      },
-      {
-        "to": "span-tact-aatg",
-        "from": "span-tgac-tact"
-      },
-      {
-        "to": "span-tact-agcc",
-        "from": "span-tgac-tact"
-      },
-      {
-        "to": "span-tact-aggt",
-        "from": "span-tgac-tact"
-      },
-      {
-        "to": "span-tact-ttcg",
-        "from": "span-tgac-tact"
-      },
-      {
-        "to": "span-tact-gctt",
-        "from": "span-tgac-tact"
-      },
-      {
-        "to": "span-tact-ggta",
-        "from": "span-tgac-tact"
-      },
-      {
-        "to": "span-tact-cgct",
-        "from": "span-tgac-tact"
-      },
-      {
-        "to": "span-ccat-aatg",
-        "from": "span-tgac-ccat"
-      },
-      {
-        "to": "span-ccat-agcc",
-        "from": "span-tgac-ccat"
-      },
-      {
-        "to": "span-ccat-aggt",
-        "from": "span-tgac-ccat"
-      },
-      {
-        "to": "span-ccat-ttcg",
-        "from": "span-tgac-ccat"
-      },
-      {
-        "to": "span-ccat-gctt",
-        "from": "span-tgac-ccat"
-      },
-      {
-        "to": "span-ccat-ggta",
-        "from": "span-tgac-ccat"
-      },
-      {
-        "to": "span-ccat-cgct",
-        "from": "span-tgac-ccat"
-      },
-      {
-        "to": "span-aatg-agcc",
-        "from": "span-tgac-aatg"
-      },
-      {
-        "to": "span-aatg-aggt",
-        "from": "span-tgac-aatg"
-      },
-      {
-        "to": "span-aatg-ttcg",
-        "from": "span-tgac-aatg"
-      },
-      {
-        "to": "span-aatg-gctt",
-        "from": "span-tgac-aatg"
-      },
-      {
-        "to": "span-aatg-ggta",
-        "from": "span-tgac-aatg"
-      },
-      {
-        "to": "span-aatg-cgct",
-        "from": "span-tgac-aatg"
-      },
-      {
-        "to": "span-agcc-ttcg",
-        "from": "span-tgac-agcc"
-      },
-      {
-        "to": "span-agcc-gctt",
-        "from": "span-tgac-agcc"
-      },
-      {
-        "to": "span-agcc-ggta",
-        "from": "span-tgac-agcc"
-      },
-      {
-        "to": "span-agcc-cgct",
-        "from": "span-tgac-agcc"
-      },
-      {
-        "to": "span-aggt-ttcg",
-        "from": "span-tgac-aggt"
-      },
-      {
-        "to": "span-aggt-gctt",
-        "from": "span-tgac-aggt"
-      },
-      {
-        "to": "span-aggt-ggta",
-        "from": "span-tgac-aggt"
-      },
-      {
-        "to": "span-aggt-cgct",
-        "from": "span-tgac-aggt"
-      },
-      {
-        "to": "span-ttcg-gctt",
-        "from": "span-tgac-ttcg"
-      },
-      {
-        "to": "span-ttcg-ggta",
-        "from": "span-tgac-ttcg"
-      },
-      {
-        "to": "span-ttcg-cgct",
-        "from": "span-tgac-ttcg"
-      },
-      {
-        "to": "span-gctt-ggta",
-        "from": "span-tgac-gctt"
-      },
-      {
-        "to": "span-gctt-cgct",
-        "from": "span-tgac-gctt"
-      },
-      {
-        "to": "span-ggta-cgct",
-        "from": "span-tgac-ggta"
-      },
-      {
-        "to": "span-tact-ccat",
-        "from": "span-tccc-tact"
-      },
-      {
-        "to": "span-tact-aatg",
-        "from": "span-tccc-tact"
-      },
-      {
-        "to": "span-tact-agcc",
-        "from": "span-tccc-tact"
-      },
-      {
-        "to": "span-tact-aggt",
-        "from": "span-tccc-tact"
-      },
-      {
-        "to": "span-tact-ttcg",
-        "from": "span-tccc-tact"
-      },
-      {
-        "to": "span-tact-gctt",
-        "from": "span-tccc-tact"
-      },
-      {
-        "to": "span-tact-ggta",
-        "from": "span-tccc-tact"
-      },
-      {
-        "to": "span-tact-cgct",
-        "from": "span-tccc-tact"
-      },
-      {
-        "to": "span-ccat-aatg",
-        "from": "span-tccc-ccat"
-      },
-      {
-        "to": "span-ccat-agcc",
-        "from": "span-tccc-ccat"
-      },
-      {
-        "to": "span-ccat-aggt",
-        "from": "span-tccc-ccat"
-      },
-      {
-        "to": "span-ccat-ttcg",
-        "from": "span-tccc-ccat"
-      },
-      {
-        "to": "span-ccat-gctt",
-        "from": "span-tccc-ccat"
-      },
-      {
-        "to": "span-ccat-ggta",
-        "from": "span-tccc-ccat"
-      },
-      {
-        "to": "span-ccat-cgct",
-        "from": "span-tccc-ccat"
-      },
-      {
-        "to": "span-aatg-agcc",
-        "from": "span-tccc-aatg"
-      },
-      {
-        "to": "span-aatg-aggt",
-        "from": "span-tccc-aatg"
-      },
-      {
-        "to": "span-aatg-ttcg",
-        "from": "span-tccc-aatg"
-      },
-      {
-        "to": "span-aatg-gctt",
-        "from": "span-tccc-aatg"
-      },
-      {
-        "to": "span-aatg-ggta",
-        "from": "span-tccc-aatg"
-      },
-      {
-        "to": "span-aatg-cgct",
-        "from": "span-tccc-aatg"
-      },
-      {
-        "to": "span-agcc-ttcg",
-        "from": "span-tccc-agcc"
-      },
-      {
-        "to": "span-agcc-gctt",
-        "from": "span-tccc-agcc"
-      },
-      {
-        "to": "span-agcc-ggta",
-        "from": "span-tccc-agcc"
-      },
-      {
-        "to": "span-agcc-cgct",
-        "from": "span-tccc-agcc"
-      },
-      {
-        "to": "span-aggt-ttcg",
-        "from": "span-tccc-aggt"
-      },
-      {
-        "to": "span-aggt-gctt",
-        "from": "span-tccc-aggt"
-      },
-      {
-        "to": "span-aggt-ggta",
-        "from": "span-tccc-aggt"
-      },
-      {
-        "to": "span-aggt-cgct",
-        "from": "span-tccc-aggt"
-      },
-      {
-        "to": "span-ttcg-gctt",
-        "from": "span-tccc-ttcg"
-      },
-      {
-        "to": "span-ttcg-ggta",
-        "from": "span-tccc-ttcg"
-      },
-      {
-        "to": "span-ttcg-cgct",
-        "from": "span-tccc-ttcg"
-      },
-      {
-        "to": "span-gctt-ggta",
-        "from": "span-tccc-gctt"
-      },
-      {
-        "to": "span-gctt-cgct",
-        "from": "span-tccc-gctt"
-      },
-      {
-        "to": "span-ggta-cgct",
-        "from": "span-tccc-ggta"
-      },
-      {
-        "to": "span-ccat-aatg",
-        "from": "span-tact-ccat"
-      },
-      {
-        "to": "span-ccat-agcc",
-        "from": "span-tact-ccat"
-      },
-      {
-        "to": "span-ccat-aggt",
-        "from": "span-tact-ccat"
-      },
-      {
-        "to": "span-ccat-ttcg",
-        "from": "span-tact-ccat"
-      },
-      {
-        "to": "span-ccat-gctt",
-        "from": "span-tact-ccat"
-      },
-      {
-        "to": "span-ccat-ggta",
-        "from": "span-tact-ccat"
-      },
-      {
-        "to": "span-ccat-cgct",
-        "from": "span-tact-ccat"
-      },
-      {
-        "to": "span-aatg-agcc",
-        "from": "span-tact-aatg"
-      },
-      {
-        "to": "span-aatg-aggt",
-        "from": "span-tact-aatg"
-      },
-      {
-        "to": "span-aatg-ttcg",
-        "from": "span-tact-aatg"
-      },
-      {
-        "to": "span-aatg-gctt",
-        "from": "span-tact-aatg"
-      },
-      {
-        "to": "span-aatg-ggta",
-        "from": "span-tact-aatg"
-      },
-      {
-        "to": "span-aatg-cgct",
-        "from": "span-tact-aatg"
-      },
-      {
-        "to": "span-agcc-ttcg",
-        "from": "span-tact-agcc"
-      },
-      {
-        "to": "span-agcc-gctt",
-        "from": "span-tact-agcc"
-      },
-      {
-        "to": "span-agcc-ggta",
-        "from": "span-tact-agcc"
-      },
-      {
-        "to": "span-agcc-cgct",
-        "from": "span-tact-agcc"
-      },
-      {
-        "to": "span-aggt-ttcg",
-        "from": "span-tact-aggt"
-      },
-      {
-        "to": "span-aggt-gctt",
-        "from": "span-tact-aggt"
-      },
-      {
-        "to": "span-aggt-ggta",
-        "from": "span-tact-aggt"
-      },
-      {
-        "to": "span-aggt-cgct",
-        "from": "span-tact-aggt"
-      },
-      {
-        "to": "span-ttcg-gctt",
-        "from": "span-tact-ttcg"
-      },
-      {
-        "to": "span-ttcg-ggta",
-        "from": "span-tact-ttcg"
-      },
-      {
-        "to": "span-ttcg-cgct",
-        "from": "span-tact-ttcg"
-      },
-      {
-        "to": "span-gctt-ggta",
-        "from": "span-tact-gctt"
-      },
-      {
-        "to": "span-gctt-cgct",
-        "from": "span-tact-gctt"
-      },
-      {
-        "to": "span-ggta-cgct",
-        "from": "span-tact-ggta"
-      },
-      {
-        "to": "span-aatg-agcc",
-        "from": "span-ccat-aatg"
-      },
-      {
-        "to": "span-aatg-aggt",
-        "from": "span-ccat-aatg"
-      },
-      {
-        "to": "span-aatg-ttcg",
-        "from": "span-ccat-aatg"
-      },
-      {
-        "to": "span-aatg-gctt",
-        "from": "span-ccat-aatg"
-      },
-      {
-        "to": "span-aatg-ggta",
-        "from": "span-ccat-aatg"
-      },
-      {
-        "to": "span-aatg-cgct",
-        "from": "span-ccat-aatg"
-      },
-      {
-        "to": "span-agcc-ttcg",
-        "from": "span-ccat-agcc"
-      },
-      {
-        "to": "span-agcc-gctt",
-        "from": "span-ccat-agcc"
-      },
-      {
-        "to": "span-agcc-ggta",
-        "from": "span-ccat-agcc"
-      },
-      {
-        "to": "span-agcc-cgct",
-        "from": "span-ccat-agcc"
-      },
-      {
-        "to": "span-aggt-ttcg",
-        "from": "span-ccat-aggt"
-      },
-      {
-        "to": "span-aggt-gctt",
-        "from": "span-ccat-aggt"
-      },
-      {
-        "to": "span-aggt-ggta",
-        "from": "span-ccat-aggt"
-      },
-      {
-        "to": "span-aggt-cgct",
-        "from": "span-ccat-aggt"
-      },
-      {
-        "to": "span-ttcg-gctt",
-        "from": "span-ccat-ttcg"
-      },
-      {
-        "to": "span-ttcg-ggta",
-        "from": "span-ccat-ttcg"
-      },
-      {
-        "to": "span-ttcg-cgct",
-        "from": "span-ccat-ttcg"
-      },
-      {
-        "to": "span-gctt-ggta",
-        "from": "span-ccat-gctt"
-      },
-      {
-        "to": "span-gctt-cgct",
-        "from": "span-ccat-gctt"
-      },
-      {
-        "to": "span-ggta-cgct",
-        "from": "span-ccat-ggta"
-      },
-      {
-        "to": "span-agcc-ttcg",
-        "from": "span-aatg-agcc"
-      },
-      {
-        "to": "span-agcc-gctt",
-        "from": "span-aatg-agcc"
-      },
-      {
-        "to": "span-agcc-ggta",
-        "from": "span-aatg-agcc"
-      },
-      {
-        "to": "span-agcc-cgct",
-        "from": "span-aatg-agcc"
-      },
-      {
-        "to": "span-aggt-ttcg",
-        "from": "span-aatg-aggt"
-      },
-      {
-        "to": "span-aggt-gctt",
-        "from": "span-aatg-aggt"
-      },
-      {
-        "to": "span-aggt-ggta",
-        "from": "span-aatg-aggt"
-      },
-      {
-        "to": "span-aggt-cgct",
-        "from": "span-aatg-aggt"
-      },
-      {
-        "to": "span-ttcg-gctt",
-        "from": "span-aatg-ttcg"
-      },
-      {
-        "to": "span-ttcg-ggta",
-        "from": "span-aatg-ttcg"
-      },
-      {
-        "to": "span-ttcg-cgct",
-        "from": "span-aatg-ttcg"
-      },
-      {
-        "to": "span-gctt-ggta",
-        "from": "span-aatg-gctt"
-      },
-      {
-        "to": "span-gctt-cgct",
-        "from": "span-aatg-gctt"
-      },
-      {
-        "to": "span-ggta-cgct",
-        "from": "span-aatg-ggta"
-      },
-      {
-        "to": "span-ttcg-gctt",
-        "from": "span-agcc-ttcg"
-      },
-      {
-        "to": "span-ttcg-ggta",
-        "from": "span-agcc-ttcg"
-      },
-      {
-        "to": "span-ttcg-cgct",
-        "from": "span-agcc-ttcg"
-      },
-      {
-        "to": "span-ttcg-gctt",
-        "from": "span-aggt-ttcg"
-      },
-      {
-        "to": "span-ttcg-ggta",
-        "from": "span-aggt-ttcg"
-      },
-      {
-        "to": "span-ttcg-cgct",
-        "from": "span-aggt-ttcg"
-      },
-      {
-        "to": "span-gctt-ggta",
-        "from": "span-agcc-gctt"
-      },
-      {
-        "to": "span-gctt-cgct",
-        "from": "span-agcc-gctt"
-      },
-      {
-        "to": "span-gctt-ggta",
-        "from": "span-aggt-gctt"
-      },
-      {
-        "to": "span-gctt-cgct",
-        "from": "span-aggt-gctt"
-      },
-      {
-        "to": "span-ggta-cgct",
-        "from": "span-agcc-ggta"
-      },
-      {
-        "to": "span-ggta-cgct",
-        "from": "span-aggt-ggta"
-      },
-      {
-        "to": "span-gctt-ggta",
-        "from": "span-ttcg-gctt"
-      },
-      {
-        "to": "span-gctt-cgct",
-        "from": "span-ttcg-gctt"
-      },
-      {
-        "to": "span-ggta-cgct",
-        "from": "span-ttcg-ggta"
-      },
-      {
-        "to": "span-ggta-cgct",
-        "from": "span-gctt-ggta"
-      }
-    ]
-  },
-  "avoided_sites": [
+  "motifs": [
     {
       "id": "bsai",
-      "name": "BsaI baseline",
       "recognition": "GGTCTC",
-      "requirement": "Required",
+      "enzyme_id": "bsai",
       "source_ids": [
         "patron-2015-figures-2-3"
       ]
     },
     {
       "id": "bpii",
-      "name": "BpiI (BbsI) multigene readiness",
       "recognition": "GAAGAC",
-      "requirement": "Advisory",
+      "enzyme_id": "bbsi",
       "source_ids": [
         "patron-2015-figures-2-3",
         "thermo-bpii-bbsi-man0012237"
@@ -2067,17 +86,2118 @@
     },
     {
       "id": "bsmbi",
-      "name": "BsmBI multigene readiness",
       "recognition": "CGTCTC",
-      "requirement": "Advisory",
+      "enzyme_id": "bsmbi",
       "source_ids": [
         "patron-2015-figures-2-3"
       ]
     }
   ],
-  "default_avoided_sites": [
-    "bsai",
-    "bpii",
-    "bsmbi"
+  "phases": [
+    {
+      "id": "declared-parts",
+      "name": "Declared parts",
+      "scope": "Declared complete forward common-syntax paths from GGAG to CGCT, including all contiguous spans and the exact AGCC/AGGT alternative boundary. Bodies and fusion-label grammar only; not donor vector, full toolkit, translation or physical compliance.",
+      "grammar": {
+        "minimum_parts": 1,
+        "maximum_parts": 10,
+        "slots": [
+          {
+            "id": "span-ggag-tgac",
+            "name": "A1 DIST",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "GGAG",
+              "right_overhang": "TGAC",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ggag-tccc",
+            "name": "A1 DIST through A2 PROX",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "GGAG",
+              "right_overhang": "TCCC",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ggag-tact",
+            "name": "A1 DIST through A3 CORE",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "GGAG",
+              "right_overhang": "TACT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ggag-ccat",
+            "name": "A1 DIST through B1 5UTR (table A4)",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "GGAG",
+              "right_overhang": "CCAT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ggag-aatg",
+            "name": "A1 DIST through B2 NTAG",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "GGAG",
+              "right_overhang": "AATG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ggag-agcc",
+            "name": "A1 DIST through B3 CDS1",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "GGAG",
+              "right_overhang": "AGCC",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ggag-aggt",
+            "name": "A1 DIST through B3 CDS1",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "GGAG",
+              "right_overhang": "AGGT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ggag-ttcg",
+            "name": "A1 DIST through B4 CDS2",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "GGAG",
+              "right_overhang": "TTCG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ggag-gctt",
+            "name": "A1 DIST through B5 CTAG",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "GGAG",
+              "right_overhang": "GCTT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ggag-ggta",
+            "name": "A1 DIST through B6 3UTR",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "GGAG",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ggag-cgct",
+            "name": "A1 DIST through C1 TERM",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "GGAG",
+              "right_overhang": "CGCT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tgac-tccc",
+            "name": "A2 PROX",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TGAC",
+              "right_overhang": "TCCC",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tgac-tact",
+            "name": "A2 PROX through A3 CORE",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TGAC",
+              "right_overhang": "TACT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tgac-ccat",
+            "name": "A2 PROX through B1 5UTR (table A4)",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TGAC",
+              "right_overhang": "CCAT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tgac-aatg",
+            "name": "A2 PROX through B2 NTAG",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TGAC",
+              "right_overhang": "AATG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tgac-agcc",
+            "name": "A2 PROX through B3 CDS1",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TGAC",
+              "right_overhang": "AGCC",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tgac-aggt",
+            "name": "A2 PROX through B3 CDS1",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TGAC",
+              "right_overhang": "AGGT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tgac-ttcg",
+            "name": "A2 PROX through B4 CDS2",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TGAC",
+              "right_overhang": "TTCG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tgac-gctt",
+            "name": "A2 PROX through B5 CTAG",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TGAC",
+              "right_overhang": "GCTT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tgac-ggta",
+            "name": "A2 PROX through B6 3UTR",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TGAC",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tgac-cgct",
+            "name": "A2 PROX through C1 TERM",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TGAC",
+              "right_overhang": "CGCT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tccc-tact",
+            "name": "A3 CORE",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TCCC",
+              "right_overhang": "TACT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tccc-ccat",
+            "name": "A3 CORE through B1 5UTR (table A4)",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TCCC",
+              "right_overhang": "CCAT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tccc-aatg",
+            "name": "A3 CORE through B2 NTAG",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TCCC",
+              "right_overhang": "AATG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tccc-agcc",
+            "name": "A3 CORE through B3 CDS1",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TCCC",
+              "right_overhang": "AGCC",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tccc-aggt",
+            "name": "A3 CORE through B3 CDS1",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TCCC",
+              "right_overhang": "AGGT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tccc-ttcg",
+            "name": "A3 CORE through B4 CDS2",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TCCC",
+              "right_overhang": "TTCG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tccc-gctt",
+            "name": "A3 CORE through B5 CTAG",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TCCC",
+              "right_overhang": "GCTT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tccc-ggta",
+            "name": "A3 CORE through B6 3UTR",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TCCC",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tccc-cgct",
+            "name": "A3 CORE through C1 TERM",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TCCC",
+              "right_overhang": "CGCT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tact-ccat",
+            "name": "B1 5UTR (table A4)",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TACT",
+              "right_overhang": "CCAT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tact-aatg",
+            "name": "B1 5UTR (table A4) through B2 NTAG",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TACT",
+              "right_overhang": "AATG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tact-agcc",
+            "name": "B1 5UTR (table A4) through B3 CDS1",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TACT",
+              "right_overhang": "AGCC",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tact-aggt",
+            "name": "B1 5UTR (table A4) through B3 CDS1",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TACT",
+              "right_overhang": "AGGT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tact-ttcg",
+            "name": "B1 5UTR (table A4) through B4 CDS2",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TACT",
+              "right_overhang": "TTCG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tact-gctt",
+            "name": "B1 5UTR (table A4) through B5 CTAG",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TACT",
+              "right_overhang": "GCTT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tact-ggta",
+            "name": "B1 5UTR (table A4) through B6 3UTR",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TACT",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-tact-cgct",
+            "name": "B1 5UTR (table A4) through C1 TERM",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TACT",
+              "right_overhang": "CGCT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ccat-aatg",
+            "name": "B2 NTAG",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "CCAT",
+              "right_overhang": "AATG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ccat-agcc",
+            "name": "B2 NTAG through B3 CDS1",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "CCAT",
+              "right_overhang": "AGCC",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ccat-aggt",
+            "name": "B2 NTAG through B3 CDS1",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "CCAT",
+              "right_overhang": "AGGT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ccat-ttcg",
+            "name": "B2 NTAG through B4 CDS2",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "CCAT",
+              "right_overhang": "TTCG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ccat-gctt",
+            "name": "B2 NTAG through B5 CTAG",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "CCAT",
+              "right_overhang": "GCTT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ccat-ggta",
+            "name": "B2 NTAG through B6 3UTR",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "CCAT",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ccat-cgct",
+            "name": "B2 NTAG through C1 TERM",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "CCAT",
+              "right_overhang": "CGCT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-aatg-agcc",
+            "name": "B3 CDS1",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "AATG",
+              "right_overhang": "AGCC",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-aatg-aggt",
+            "name": "B3 CDS1",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "AATG",
+              "right_overhang": "AGGT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-aatg-ttcg",
+            "name": "B3 CDS1 through B4 CDS2",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "AATG",
+              "right_overhang": "TTCG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-aatg-gctt",
+            "name": "B3 CDS1 through B5 CTAG",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "AATG",
+              "right_overhang": "GCTT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-aatg-ggta",
+            "name": "B3 CDS1 through B6 3UTR",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "AATG",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-aatg-cgct",
+            "name": "B3 CDS1 through C1 TERM",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "AATG",
+              "right_overhang": "CGCT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-agcc-ttcg",
+            "name": "B4 CDS2",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "AGCC",
+              "right_overhang": "TTCG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-aggt-ttcg",
+            "name": "B4 CDS2",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "AGGT",
+              "right_overhang": "TTCG",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-agcc-gctt",
+            "name": "B4 CDS2 through B5 CTAG",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "AGCC",
+              "right_overhang": "GCTT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-aggt-gctt",
+            "name": "B4 CDS2 through B5 CTAG",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "AGGT",
+              "right_overhang": "GCTT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-agcc-ggta",
+            "name": "B4 CDS2 through B6 3UTR",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "AGCC",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-aggt-ggta",
+            "name": "B4 CDS2 through B6 3UTR",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "AGGT",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-agcc-cgct",
+            "name": "B4 CDS2 through C1 TERM",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "AGCC",
+              "right_overhang": "CGCT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-aggt-cgct",
+            "name": "B4 CDS2 through C1 TERM",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "AGGT",
+              "right_overhang": "CGCT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ttcg-gctt",
+            "name": "B5 CTAG",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TTCG",
+              "right_overhang": "GCTT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ttcg-ggta",
+            "name": "B5 CTAG through B6 3UTR",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TTCG",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ttcg-cgct",
+            "name": "B5 CTAG through C1 TERM",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "TTCG",
+              "right_overhang": "CGCT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-gctt-ggta",
+            "name": "B6 3UTR",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "GCTT",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-gctt-cgct",
+            "name": "B6 3UTR through C1 TERM",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "GCTT",
+              "right_overhang": "CGCT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          },
+          {
+            "id": "span-ggta-cgct",
+            "name": "C1 TERM",
+            "minimum": 0,
+            "maximum": 1,
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "patron-2015-figures-2-3"
+            ],
+            "interface": {
+              "left_overhang": "GGTA",
+              "right_overhang": "CGCT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            }
+          }
+        ],
+        "transitions": [
+          {
+            "to": "span-tgac-tccc",
+            "from": "span-ggag-tgac"
+          },
+          {
+            "to": "span-tgac-tact",
+            "from": "span-ggag-tgac"
+          },
+          {
+            "to": "span-tgac-ccat",
+            "from": "span-ggag-tgac"
+          },
+          {
+            "to": "span-tgac-aatg",
+            "from": "span-ggag-tgac"
+          },
+          {
+            "to": "span-tgac-agcc",
+            "from": "span-ggag-tgac"
+          },
+          {
+            "to": "span-tgac-aggt",
+            "from": "span-ggag-tgac"
+          },
+          {
+            "to": "span-tgac-ttcg",
+            "from": "span-ggag-tgac"
+          },
+          {
+            "to": "span-tgac-gctt",
+            "from": "span-ggag-tgac"
+          },
+          {
+            "to": "span-tgac-ggta",
+            "from": "span-ggag-tgac"
+          },
+          {
+            "to": "span-tgac-cgct",
+            "from": "span-ggag-tgac"
+          },
+          {
+            "to": "span-tccc-tact",
+            "from": "span-ggag-tccc"
+          },
+          {
+            "to": "span-tccc-ccat",
+            "from": "span-ggag-tccc"
+          },
+          {
+            "to": "span-tccc-aatg",
+            "from": "span-ggag-tccc"
+          },
+          {
+            "to": "span-tccc-agcc",
+            "from": "span-ggag-tccc"
+          },
+          {
+            "to": "span-tccc-aggt",
+            "from": "span-ggag-tccc"
+          },
+          {
+            "to": "span-tccc-ttcg",
+            "from": "span-ggag-tccc"
+          },
+          {
+            "to": "span-tccc-gctt",
+            "from": "span-ggag-tccc"
+          },
+          {
+            "to": "span-tccc-ggta",
+            "from": "span-ggag-tccc"
+          },
+          {
+            "to": "span-tccc-cgct",
+            "from": "span-ggag-tccc"
+          },
+          {
+            "to": "span-tact-ccat",
+            "from": "span-ggag-tact"
+          },
+          {
+            "to": "span-tact-aatg",
+            "from": "span-ggag-tact"
+          },
+          {
+            "to": "span-tact-agcc",
+            "from": "span-ggag-tact"
+          },
+          {
+            "to": "span-tact-aggt",
+            "from": "span-ggag-tact"
+          },
+          {
+            "to": "span-tact-ttcg",
+            "from": "span-ggag-tact"
+          },
+          {
+            "to": "span-tact-gctt",
+            "from": "span-ggag-tact"
+          },
+          {
+            "to": "span-tact-ggta",
+            "from": "span-ggag-tact"
+          },
+          {
+            "to": "span-tact-cgct",
+            "from": "span-ggag-tact"
+          },
+          {
+            "to": "span-ccat-aatg",
+            "from": "span-ggag-ccat"
+          },
+          {
+            "to": "span-ccat-agcc",
+            "from": "span-ggag-ccat"
+          },
+          {
+            "to": "span-ccat-aggt",
+            "from": "span-ggag-ccat"
+          },
+          {
+            "to": "span-ccat-ttcg",
+            "from": "span-ggag-ccat"
+          },
+          {
+            "to": "span-ccat-gctt",
+            "from": "span-ggag-ccat"
+          },
+          {
+            "to": "span-ccat-ggta",
+            "from": "span-ggag-ccat"
+          },
+          {
+            "to": "span-ccat-cgct",
+            "from": "span-ggag-ccat"
+          },
+          {
+            "to": "span-aatg-agcc",
+            "from": "span-ggag-aatg"
+          },
+          {
+            "to": "span-aatg-aggt",
+            "from": "span-ggag-aatg"
+          },
+          {
+            "to": "span-aatg-ttcg",
+            "from": "span-ggag-aatg"
+          },
+          {
+            "to": "span-aatg-gctt",
+            "from": "span-ggag-aatg"
+          },
+          {
+            "to": "span-aatg-ggta",
+            "from": "span-ggag-aatg"
+          },
+          {
+            "to": "span-aatg-cgct",
+            "from": "span-ggag-aatg"
+          },
+          {
+            "to": "span-agcc-ttcg",
+            "from": "span-ggag-agcc"
+          },
+          {
+            "to": "span-agcc-gctt",
+            "from": "span-ggag-agcc"
+          },
+          {
+            "to": "span-agcc-ggta",
+            "from": "span-ggag-agcc"
+          },
+          {
+            "to": "span-agcc-cgct",
+            "from": "span-ggag-agcc"
+          },
+          {
+            "to": "span-aggt-ttcg",
+            "from": "span-ggag-aggt"
+          },
+          {
+            "to": "span-aggt-gctt",
+            "from": "span-ggag-aggt"
+          },
+          {
+            "to": "span-aggt-ggta",
+            "from": "span-ggag-aggt"
+          },
+          {
+            "to": "span-aggt-cgct",
+            "from": "span-ggag-aggt"
+          },
+          {
+            "to": "span-ttcg-gctt",
+            "from": "span-ggag-ttcg"
+          },
+          {
+            "to": "span-ttcg-ggta",
+            "from": "span-ggag-ttcg"
+          },
+          {
+            "to": "span-ttcg-cgct",
+            "from": "span-ggag-ttcg"
+          },
+          {
+            "to": "span-gctt-ggta",
+            "from": "span-ggag-gctt"
+          },
+          {
+            "to": "span-gctt-cgct",
+            "from": "span-ggag-gctt"
+          },
+          {
+            "to": "span-ggta-cgct",
+            "from": "span-ggag-ggta"
+          },
+          {
+            "to": "span-tccc-tact",
+            "from": "span-tgac-tccc"
+          },
+          {
+            "to": "span-tccc-ccat",
+            "from": "span-tgac-tccc"
+          },
+          {
+            "to": "span-tccc-aatg",
+            "from": "span-tgac-tccc"
+          },
+          {
+            "to": "span-tccc-agcc",
+            "from": "span-tgac-tccc"
+          },
+          {
+            "to": "span-tccc-aggt",
+            "from": "span-tgac-tccc"
+          },
+          {
+            "to": "span-tccc-ttcg",
+            "from": "span-tgac-tccc"
+          },
+          {
+            "to": "span-tccc-gctt",
+            "from": "span-tgac-tccc"
+          },
+          {
+            "to": "span-tccc-ggta",
+            "from": "span-tgac-tccc"
+          },
+          {
+            "to": "span-tccc-cgct",
+            "from": "span-tgac-tccc"
+          },
+          {
+            "to": "span-tact-ccat",
+            "from": "span-tgac-tact"
+          },
+          {
+            "to": "span-tact-aatg",
+            "from": "span-tgac-tact"
+          },
+          {
+            "to": "span-tact-agcc",
+            "from": "span-tgac-tact"
+          },
+          {
+            "to": "span-tact-aggt",
+            "from": "span-tgac-tact"
+          },
+          {
+            "to": "span-tact-ttcg",
+            "from": "span-tgac-tact"
+          },
+          {
+            "to": "span-tact-gctt",
+            "from": "span-tgac-tact"
+          },
+          {
+            "to": "span-tact-ggta",
+            "from": "span-tgac-tact"
+          },
+          {
+            "to": "span-tact-cgct",
+            "from": "span-tgac-tact"
+          },
+          {
+            "to": "span-ccat-aatg",
+            "from": "span-tgac-ccat"
+          },
+          {
+            "to": "span-ccat-agcc",
+            "from": "span-tgac-ccat"
+          },
+          {
+            "to": "span-ccat-aggt",
+            "from": "span-tgac-ccat"
+          },
+          {
+            "to": "span-ccat-ttcg",
+            "from": "span-tgac-ccat"
+          },
+          {
+            "to": "span-ccat-gctt",
+            "from": "span-tgac-ccat"
+          },
+          {
+            "to": "span-ccat-ggta",
+            "from": "span-tgac-ccat"
+          },
+          {
+            "to": "span-ccat-cgct",
+            "from": "span-tgac-ccat"
+          },
+          {
+            "to": "span-aatg-agcc",
+            "from": "span-tgac-aatg"
+          },
+          {
+            "to": "span-aatg-aggt",
+            "from": "span-tgac-aatg"
+          },
+          {
+            "to": "span-aatg-ttcg",
+            "from": "span-tgac-aatg"
+          },
+          {
+            "to": "span-aatg-gctt",
+            "from": "span-tgac-aatg"
+          },
+          {
+            "to": "span-aatg-ggta",
+            "from": "span-tgac-aatg"
+          },
+          {
+            "to": "span-aatg-cgct",
+            "from": "span-tgac-aatg"
+          },
+          {
+            "to": "span-agcc-ttcg",
+            "from": "span-tgac-agcc"
+          },
+          {
+            "to": "span-agcc-gctt",
+            "from": "span-tgac-agcc"
+          },
+          {
+            "to": "span-agcc-ggta",
+            "from": "span-tgac-agcc"
+          },
+          {
+            "to": "span-agcc-cgct",
+            "from": "span-tgac-agcc"
+          },
+          {
+            "to": "span-aggt-ttcg",
+            "from": "span-tgac-aggt"
+          },
+          {
+            "to": "span-aggt-gctt",
+            "from": "span-tgac-aggt"
+          },
+          {
+            "to": "span-aggt-ggta",
+            "from": "span-tgac-aggt"
+          },
+          {
+            "to": "span-aggt-cgct",
+            "from": "span-tgac-aggt"
+          },
+          {
+            "to": "span-ttcg-gctt",
+            "from": "span-tgac-ttcg"
+          },
+          {
+            "to": "span-ttcg-ggta",
+            "from": "span-tgac-ttcg"
+          },
+          {
+            "to": "span-ttcg-cgct",
+            "from": "span-tgac-ttcg"
+          },
+          {
+            "to": "span-gctt-ggta",
+            "from": "span-tgac-gctt"
+          },
+          {
+            "to": "span-gctt-cgct",
+            "from": "span-tgac-gctt"
+          },
+          {
+            "to": "span-ggta-cgct",
+            "from": "span-tgac-ggta"
+          },
+          {
+            "to": "span-tact-ccat",
+            "from": "span-tccc-tact"
+          },
+          {
+            "to": "span-tact-aatg",
+            "from": "span-tccc-tact"
+          },
+          {
+            "to": "span-tact-agcc",
+            "from": "span-tccc-tact"
+          },
+          {
+            "to": "span-tact-aggt",
+            "from": "span-tccc-tact"
+          },
+          {
+            "to": "span-tact-ttcg",
+            "from": "span-tccc-tact"
+          },
+          {
+            "to": "span-tact-gctt",
+            "from": "span-tccc-tact"
+          },
+          {
+            "to": "span-tact-ggta",
+            "from": "span-tccc-tact"
+          },
+          {
+            "to": "span-tact-cgct",
+            "from": "span-tccc-tact"
+          },
+          {
+            "to": "span-ccat-aatg",
+            "from": "span-tccc-ccat"
+          },
+          {
+            "to": "span-ccat-agcc",
+            "from": "span-tccc-ccat"
+          },
+          {
+            "to": "span-ccat-aggt",
+            "from": "span-tccc-ccat"
+          },
+          {
+            "to": "span-ccat-ttcg",
+            "from": "span-tccc-ccat"
+          },
+          {
+            "to": "span-ccat-gctt",
+            "from": "span-tccc-ccat"
+          },
+          {
+            "to": "span-ccat-ggta",
+            "from": "span-tccc-ccat"
+          },
+          {
+            "to": "span-ccat-cgct",
+            "from": "span-tccc-ccat"
+          },
+          {
+            "to": "span-aatg-agcc",
+            "from": "span-tccc-aatg"
+          },
+          {
+            "to": "span-aatg-aggt",
+            "from": "span-tccc-aatg"
+          },
+          {
+            "to": "span-aatg-ttcg",
+            "from": "span-tccc-aatg"
+          },
+          {
+            "to": "span-aatg-gctt",
+            "from": "span-tccc-aatg"
+          },
+          {
+            "to": "span-aatg-ggta",
+            "from": "span-tccc-aatg"
+          },
+          {
+            "to": "span-aatg-cgct",
+            "from": "span-tccc-aatg"
+          },
+          {
+            "to": "span-agcc-ttcg",
+            "from": "span-tccc-agcc"
+          },
+          {
+            "to": "span-agcc-gctt",
+            "from": "span-tccc-agcc"
+          },
+          {
+            "to": "span-agcc-ggta",
+            "from": "span-tccc-agcc"
+          },
+          {
+            "to": "span-agcc-cgct",
+            "from": "span-tccc-agcc"
+          },
+          {
+            "to": "span-aggt-ttcg",
+            "from": "span-tccc-aggt"
+          },
+          {
+            "to": "span-aggt-gctt",
+            "from": "span-tccc-aggt"
+          },
+          {
+            "to": "span-aggt-ggta",
+            "from": "span-tccc-aggt"
+          },
+          {
+            "to": "span-aggt-cgct",
+            "from": "span-tccc-aggt"
+          },
+          {
+            "to": "span-ttcg-gctt",
+            "from": "span-tccc-ttcg"
+          },
+          {
+            "to": "span-ttcg-ggta",
+            "from": "span-tccc-ttcg"
+          },
+          {
+            "to": "span-ttcg-cgct",
+            "from": "span-tccc-ttcg"
+          },
+          {
+            "to": "span-gctt-ggta",
+            "from": "span-tccc-gctt"
+          },
+          {
+            "to": "span-gctt-cgct",
+            "from": "span-tccc-gctt"
+          },
+          {
+            "to": "span-ggta-cgct",
+            "from": "span-tccc-ggta"
+          },
+          {
+            "to": "span-ccat-aatg",
+            "from": "span-tact-ccat"
+          },
+          {
+            "to": "span-ccat-agcc",
+            "from": "span-tact-ccat"
+          },
+          {
+            "to": "span-ccat-aggt",
+            "from": "span-tact-ccat"
+          },
+          {
+            "to": "span-ccat-ttcg",
+            "from": "span-tact-ccat"
+          },
+          {
+            "to": "span-ccat-gctt",
+            "from": "span-tact-ccat"
+          },
+          {
+            "to": "span-ccat-ggta",
+            "from": "span-tact-ccat"
+          },
+          {
+            "to": "span-ccat-cgct",
+            "from": "span-tact-ccat"
+          },
+          {
+            "to": "span-aatg-agcc",
+            "from": "span-tact-aatg"
+          },
+          {
+            "to": "span-aatg-aggt",
+            "from": "span-tact-aatg"
+          },
+          {
+            "to": "span-aatg-ttcg",
+            "from": "span-tact-aatg"
+          },
+          {
+            "to": "span-aatg-gctt",
+            "from": "span-tact-aatg"
+          },
+          {
+            "to": "span-aatg-ggta",
+            "from": "span-tact-aatg"
+          },
+          {
+            "to": "span-aatg-cgct",
+            "from": "span-tact-aatg"
+          },
+          {
+            "to": "span-agcc-ttcg",
+            "from": "span-tact-agcc"
+          },
+          {
+            "to": "span-agcc-gctt",
+            "from": "span-tact-agcc"
+          },
+          {
+            "to": "span-agcc-ggta",
+            "from": "span-tact-agcc"
+          },
+          {
+            "to": "span-agcc-cgct",
+            "from": "span-tact-agcc"
+          },
+          {
+            "to": "span-aggt-ttcg",
+            "from": "span-tact-aggt"
+          },
+          {
+            "to": "span-aggt-gctt",
+            "from": "span-tact-aggt"
+          },
+          {
+            "to": "span-aggt-ggta",
+            "from": "span-tact-aggt"
+          },
+          {
+            "to": "span-aggt-cgct",
+            "from": "span-tact-aggt"
+          },
+          {
+            "to": "span-ttcg-gctt",
+            "from": "span-tact-ttcg"
+          },
+          {
+            "to": "span-ttcg-ggta",
+            "from": "span-tact-ttcg"
+          },
+          {
+            "to": "span-ttcg-cgct",
+            "from": "span-tact-ttcg"
+          },
+          {
+            "to": "span-gctt-ggta",
+            "from": "span-tact-gctt"
+          },
+          {
+            "to": "span-gctt-cgct",
+            "from": "span-tact-gctt"
+          },
+          {
+            "to": "span-ggta-cgct",
+            "from": "span-tact-ggta"
+          },
+          {
+            "to": "span-aatg-agcc",
+            "from": "span-ccat-aatg"
+          },
+          {
+            "to": "span-aatg-aggt",
+            "from": "span-ccat-aatg"
+          },
+          {
+            "to": "span-aatg-ttcg",
+            "from": "span-ccat-aatg"
+          },
+          {
+            "to": "span-aatg-gctt",
+            "from": "span-ccat-aatg"
+          },
+          {
+            "to": "span-aatg-ggta",
+            "from": "span-ccat-aatg"
+          },
+          {
+            "to": "span-aatg-cgct",
+            "from": "span-ccat-aatg"
+          },
+          {
+            "to": "span-agcc-ttcg",
+            "from": "span-ccat-agcc"
+          },
+          {
+            "to": "span-agcc-gctt",
+            "from": "span-ccat-agcc"
+          },
+          {
+            "to": "span-agcc-ggta",
+            "from": "span-ccat-agcc"
+          },
+          {
+            "to": "span-agcc-cgct",
+            "from": "span-ccat-agcc"
+          },
+          {
+            "to": "span-aggt-ttcg",
+            "from": "span-ccat-aggt"
+          },
+          {
+            "to": "span-aggt-gctt",
+            "from": "span-ccat-aggt"
+          },
+          {
+            "to": "span-aggt-ggta",
+            "from": "span-ccat-aggt"
+          },
+          {
+            "to": "span-aggt-cgct",
+            "from": "span-ccat-aggt"
+          },
+          {
+            "to": "span-ttcg-gctt",
+            "from": "span-ccat-ttcg"
+          },
+          {
+            "to": "span-ttcg-ggta",
+            "from": "span-ccat-ttcg"
+          },
+          {
+            "to": "span-ttcg-cgct",
+            "from": "span-ccat-ttcg"
+          },
+          {
+            "to": "span-gctt-ggta",
+            "from": "span-ccat-gctt"
+          },
+          {
+            "to": "span-gctt-cgct",
+            "from": "span-ccat-gctt"
+          },
+          {
+            "to": "span-ggta-cgct",
+            "from": "span-ccat-ggta"
+          },
+          {
+            "to": "span-agcc-ttcg",
+            "from": "span-aatg-agcc"
+          },
+          {
+            "to": "span-agcc-gctt",
+            "from": "span-aatg-agcc"
+          },
+          {
+            "to": "span-agcc-ggta",
+            "from": "span-aatg-agcc"
+          },
+          {
+            "to": "span-agcc-cgct",
+            "from": "span-aatg-agcc"
+          },
+          {
+            "to": "span-aggt-ttcg",
+            "from": "span-aatg-aggt"
+          },
+          {
+            "to": "span-aggt-gctt",
+            "from": "span-aatg-aggt"
+          },
+          {
+            "to": "span-aggt-ggta",
+            "from": "span-aatg-aggt"
+          },
+          {
+            "to": "span-aggt-cgct",
+            "from": "span-aatg-aggt"
+          },
+          {
+            "to": "span-ttcg-gctt",
+            "from": "span-aatg-ttcg"
+          },
+          {
+            "to": "span-ttcg-ggta",
+            "from": "span-aatg-ttcg"
+          },
+          {
+            "to": "span-ttcg-cgct",
+            "from": "span-aatg-ttcg"
+          },
+          {
+            "to": "span-gctt-ggta",
+            "from": "span-aatg-gctt"
+          },
+          {
+            "to": "span-gctt-cgct",
+            "from": "span-aatg-gctt"
+          },
+          {
+            "to": "span-ggta-cgct",
+            "from": "span-aatg-ggta"
+          },
+          {
+            "to": "span-ttcg-gctt",
+            "from": "span-agcc-ttcg"
+          },
+          {
+            "to": "span-ttcg-ggta",
+            "from": "span-agcc-ttcg"
+          },
+          {
+            "to": "span-ttcg-cgct",
+            "from": "span-agcc-ttcg"
+          },
+          {
+            "to": "span-ttcg-gctt",
+            "from": "span-aggt-ttcg"
+          },
+          {
+            "to": "span-ttcg-ggta",
+            "from": "span-aggt-ttcg"
+          },
+          {
+            "to": "span-ttcg-cgct",
+            "from": "span-aggt-ttcg"
+          },
+          {
+            "to": "span-gctt-ggta",
+            "from": "span-agcc-gctt"
+          },
+          {
+            "to": "span-gctt-cgct",
+            "from": "span-agcc-gctt"
+          },
+          {
+            "to": "span-gctt-ggta",
+            "from": "span-aggt-gctt"
+          },
+          {
+            "to": "span-gctt-cgct",
+            "from": "span-aggt-gctt"
+          },
+          {
+            "to": "span-ggta-cgct",
+            "from": "span-agcc-ggta"
+          },
+          {
+            "to": "span-ggta-cgct",
+            "from": "span-aggt-ggta"
+          },
+          {
+            "to": "span-gctt-ggta",
+            "from": "span-ttcg-gctt"
+          },
+          {
+            "to": "span-gctt-cgct",
+            "from": "span-ttcg-gctt"
+          },
+          {
+            "to": "span-ggta-cgct",
+            "from": "span-ttcg-ggta"
+          },
+          {
+            "to": "span-ggta-cgct",
+            "from": "span-gctt-ggta"
+          }
+        ],
+        "order": {
+          "Linear": {
+            "starts": [
+              "span-ggag-tgac",
+              "span-ggag-tccc",
+              "span-ggag-tact",
+              "span-ggag-ccat",
+              "span-ggag-aatg",
+              "span-ggag-agcc",
+              "span-ggag-aggt",
+              "span-ggag-ttcg",
+              "span-ggag-gctt",
+              "span-ggag-ggta",
+              "span-ggag-cgct"
+            ],
+            "ends": [
+              "span-ggag-cgct",
+              "span-tgac-cgct",
+              "span-tccc-cgct",
+              "span-tact-cgct",
+              "span-ccat-cgct",
+              "span-aatg-cgct",
+              "span-agcc-cgct",
+              "span-aggt-cgct",
+              "span-ttcg-cgct",
+              "span-gctt-cgct",
+              "span-ggta-cgct"
+            ]
+          }
+        }
+      },
+      "contexts": [],
+      "rules": [
+        {
+          "id": "bsai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": "AllSlotBodies",
+              "motif_id": "bsai",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "patron-2015-figures-2-3"
+          ]
+        },
+        {
+          "id": "bpii",
+          "requirement": "Advisory",
+          "predicate": {
+            "Sites": {
+              "subject": "AllSlotBodies",
+              "motif_id": "bpii",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "patron-2015-figures-2-3",
+            "thermo-bpii-bbsi-man0012237"
+          ]
+        },
+        {
+          "id": "bsmbi",
+          "requirement": "Advisory",
+          "predicate": {
+            "Sites": {
+              "subject": "AllSlotBodies",
+              "motif_id": "bsmbi",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "patron-2015-figures-2-3"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "patron-2015-figures-2-3",
+        "thermo-bpii-bbsi-man0012237"
+      ]
+    }
   ]
 }

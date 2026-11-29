@@ -6,7 +6,10 @@ use std::cell::Cell;
 
 /// Resource admission deliberately does not validate current input identity or
 /// operation semantics: those checks are accumulated in their own scopes below.
-pub(super) fn admit(plan: &DesignPlan, target: &Molecule) -> Result<(), Error> {
+pub(super) struct Admission {
+    finding_bytes: usize,
+}
+pub(super) fn admit(plan: &DesignPlan, target: &Molecule) -> Result<Admission, Error> {
     if plan.steps.len() > 1000 || plan.inputs.len() > 1000 || plan.name.len() > 1024 {
         return Err(Error::TooLarge);
     }
@@ -71,7 +74,41 @@ pub(super) fn admit(plan: &DesignPlan, target: &Molecule) -> Result<(), Error> {
             _ => (),
         }
     }
-    Ok(())
+    let standard_reserve = match &plan.standard {
+        Some(declaration) => {
+            crate::cloning::assembly::standards::declaration::minimum_review_bytes(declaration)?
+        }
+        None => 0,
+    };
+    let parental_reserve = if plan.steps.iter().any(|operation| {
+        matches!(
+            operation,
+            Operation::Pcr {
+                parental_template_treatment: Some(_),
+                ..
+            }
+        )
+    }) {
+        super::parental_template::MAX_ADVICE_BYTES
+    } else {
+        0
+    };
+    let reserved = standard_reserve
+        .checked_add(parental_reserve)
+        .ok_or(Error::TooLarge)?;
+    let finding_bytes = MAX_FINDING_BYTES
+        .checked_sub(reserved)
+        .ok_or(Error::TooLarge)?;
+    let mandatory_bytes = plan
+        .steps
+        .len()
+        .checked_add(4)
+        .and_then(|n| n.checked_mul(1024))
+        .ok_or(Error::TooLarge)?;
+    if finding_bytes < mandatory_bytes {
+        return Err(Error::TooLarge);
+    }
+    Ok(Admission { finding_bytes })
 }
 
 /// Optional detail cannot consume the reserved per-step outcome/limit evidence.
@@ -133,7 +170,7 @@ pub(super) struct Execution<'a, 'scope> {
     ancestry_error: Option<Error>,
     physical: Vec<Option<TrackedDuplex>>,
     reference_only: Vec<bool>,
-    final_golden_gate: &'a mut Option<crate::cloning::golden_gate::GoldenGateReport>,
+    final_golden_gate: Option<crate::cloning::golden_gate::GoldenGateReport>,
     scientific: &'a mut ReplayBudget<'scope>,
     finding_budget: FindingBudget,
     material_budget: MaterialBudget,
@@ -142,31 +179,16 @@ pub(super) struct Execution<'a, 'scope> {
 }
 impl<'a, 'scope> Execution<'a, 'scope> {
     pub fn new(
-        plan: &DesignPlan,
         report: VerificationReport,
-        final_golden_gate: &'a mut Option<crate::cloning::golden_gate::GoldenGateReport>,
+        admission: Admission,
         scientific: &'a mut ReplayBudget<'scope>,
         ancestry: Option<super::super::ancestry::TraceBuilder>,
         ancestry_error: Option<Error>,
     ) -> Self {
         let count = report.planned_steps;
-        // Physical evidence has 60 MiB. Share the remaining 4 MiB between
-        // named diagnostics and optional parental advice, rather than admitting
-        // 66 MiB of independent payloads into a 64 MiB report.
-        let advice_reserve = if plan.steps.iter().any(|operation| {
-            matches!(
-                operation,
-                Operation::Pcr {
-                    parental_template_treatment: Some(_),
-                    ..
-                }
-            )
-        }) {
-            super::parental_template::MAX_ADVICE_BYTES
-        } else {
-            0
-        };
-        let finding_bytes = MAX_FINDING_BYTES - advice_reserve;
+        // Admission reserved measured all-phase refusal evidence, and any
+        // parental-template allowance, inside the 4 MiB diagnostic/advice slice.
+        let finding_bytes = admission.finding_bytes;
         let retained_bytes = evidence_bytes(&report, 60 * 1024 * 1024).unwrap_or(60 * 1024 * 1024);
         Self {
             report,
@@ -174,7 +196,7 @@ impl<'a, 'scope> Execution<'a, 'scope> {
             ancestry_error,
             physical: vec![None; count],
             reference_only: vec![false; count],
-            final_golden_gate,
+            final_golden_gate: None,
             scientific,
             finding_budget: FindingBudget::new(count, finding_bytes),
             material_budget: MaterialBudget::new(),
@@ -519,7 +541,7 @@ impl<'a, 'scope> Execution<'a, 'scope> {
                 Operation::GoldenGate { .. } | Operation::SelectedGoldenGate { .. }
             )
         {
-            *self.final_golden_gate = golden_gate;
+            self.final_golden_gate = golden_gate;
         }
         let domain_rule = operation_rule(operation);
         for message in notes {
@@ -653,32 +675,51 @@ impl<'a, 'scope> Execution<'a, 'scope> {
         let available = VerificationReport::MAX_BYTES
             .saturating_sub(used)
             .saturating_sub(64);
-        let context = crate::cloning::assembly::standards::declaration::NativeContext::new(
-            &self.report.steps,
-            &self.physical,
-            available,
-        );
-        self.report.standard_review =
+        let assessment = {
+            let trace = self
+                .ancestry
+                .as_ref()
+                .filter(|_| self.ancestry_error.is_none());
+            let budget = trace.map(|trace| trace.budget());
+            let resolver = trace.map(|trace| {
+                super::standard_prior::PriorResolver::new(
+                    trace.borrowed_trace(),
+                    &self.report.steps,
+                    &self.physical,
+                )
+            });
+            let context = crate::cloning::assembly::standards::declaration::NativeContext::new(
+                &self.report.steps,
+                &self.physical,
+                available,
+                resolver.as_ref().map(|r| {
+                    r as &dyn crate::cloning::assembly::standards::declaration::NativePriorResolver
+                }),
+                trace
+                    .map(|trace| trace.borrowed_trace().phase_witnesses())
+                    .unwrap_or(&[]),
+                budget.as_ref(),
+            );
             crate::cloning::assembly::standards::declaration::assess_declared(
                 plan,
                 &mut self.scientific.standards,
                 &context,
-            )?;
+            )?
+        };
+        self.report.standard_review = assessment.review;
+        if self.ancestry_error.is_none() {
+            if let Some(trace) = &mut self.ancestry {
+                trace.append_phase_witnesses(assessment.witnesses);
+            }
+        }
         Ok(())
     }
 
     /// Atomic output admission failure, not a source-format or chemistry verdict.
     /// Normal limited/failed advice is a typed Unavailable review; this branch is
     /// reserved for an unrepresentable enclosing evidence envelope.
-    pub fn refuse_evidence(
-        self,
-    ) -> (
-        VerificationReport,
-        Vec<Option<TrackedDuplex>>,
-        Option<Result<super::super::ancestry::ReconstructionTrace, Error>>,
-    ) {
+    pub fn refuse_evidence(self) -> Evaluation {
         let ancestry_requested = self.ancestry.is_some() || self.ancestry_error.is_some();
-        *self.final_golden_gate = None;
         let report = VerificationReport {
             standard_review: None,
             plan_revision: String::new(),
@@ -701,20 +742,15 @@ impl<'a, 'scope> Execution<'a, 'scope> {
             physical_processing_reports: Vec::new(),
             reference_step_reports: Vec::new(),
         };
-        (
+        Evaluation {
             report,
-            Vec::new(),
-            ancestry_requested.then_some(Err(Error::TooLarge)),
-        )
+            tracked: Vec::new(),
+            trace: ancestry_requested.then_some(Err(Error::TooLarge)),
+            golden_gate: None,
+        }
     }
 
-    pub fn finish(
-        mut self,
-    ) -> (
-        VerificationReport,
-        Vec<Option<TrackedDuplex>>,
-        Option<Result<super::super::ancestry::ReconstructionTrace, Error>>,
-    ) {
+    pub fn finish(mut self) -> Evaluation {
         self.report.status = if self
             .report
             .findings
@@ -745,7 +781,12 @@ impl<'a, 'scope> Execution<'a, 'scope> {
             (None, Some(trace)) => Some(Ok(trace.finish())),
             (None, None) => None,
         };
-        (self.report, self.physical, trace)
+        Evaluation {
+            report: self.report,
+            tracked: self.physical,
+            trace,
+            golden_gate: self.final_golden_gate,
+        }
     }
 }
 fn error_verdict(error: &Error) -> CheckVerdict {

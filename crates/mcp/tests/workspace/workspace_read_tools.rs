@@ -602,7 +602,10 @@ async fn declared_standard_survives_session_workspace_and_candidate_with_fresh_a
     use collagene_core::{
         cloning::assembly::standards::{
             self,
-            declaration::{Declaration, DeclaredPart, PartAxis, PartInterval, ProfileRef},
+            declaration::{
+                Declaration, DeclaredItem, InputAnchor, PartAxis, PartInterval, ProfileRef,
+                ReviewDeclaration, ViewDeclaration,
+            },
         },
         verification::evidence::VerificationReport,
     };
@@ -615,21 +618,34 @@ async fn declared_standard_survives_session_workspace_and_candidate_with_fresh_a
     let source = Molecule::dna("declared source", "ACACAC", Topology::Linear).unwrap();
     let target = Molecule::dna("independent target", "ACACAC", Topology::Linear).unwrap();
     let declaration = Declaration {
-        profile: ProfileRef {
-            profile_id: profile.profile_id,
-            profile_identity: profile.profile_identity,
-        },
-        parts: vec![DeclaredPart {
-            role: "promoter-part".into(),
-            input_id: "source".into(),
-            source_revision: source.revision(),
-            axis: PartAxis::OriginalReference,
-            prepared_source: None,
-            interval: PartInterval::Full,
-            reverse: false,
-            slot: "promoter".into(),
-            body_start: 0,
-            body_end: 6,
+        reviews: vec![ReviewDeclaration {
+            id: "review-1".into(),
+            profile: ProfileRef {
+                profile_id: profile.profile_id,
+                profile_identity: profile.profile_identity,
+            },
+            phase_id: "declared-parts".into(),
+            views: vec![ViewDeclaration {
+                id: "view-0".into(),
+                role: "promoter-part".into(),
+                roots: vec![InputAnchor {
+                    input_id: "source".into(),
+                    source_revision: source.revision(),
+                }],
+                axis: PartAxis::OriginalReference,
+                prepared_source: None,
+            }],
+            items: vec![DeclaredItem {
+                id: "item-0".into(),
+                view_id: "view-0".into(),
+                slot: "promoter".into(),
+                interval: PartInterval::Full,
+                reverse: false,
+                body_start: 0,
+                body_end: 6,
+            }],
+            contexts: vec![],
+            prior_bindings: vec![],
         }],
         limits: Default::default(),
     };
@@ -692,18 +708,18 @@ async fn declared_standard_survives_session_workspace_and_candidate_with_fresh_a
     missing.as_object_mut().unwrap().remove("standard");
     reject(&client, "propose_plan", missing).await;
     let mut excessive = proposal.clone();
-    excessive["standard"]["parts"][0]["role"] = json!("x".repeat(129));
+    excessive["standard"]["reviews"][0]["views"][0]["role"] = json!("x".repeat(129));
     reject(&client, "propose_plan", excessive).await;
     let proposed = call(&client, "propose_plan", proposal.clone()).await;
     assert_eq!(proposed["plan_revision"], plan.revision());
     let plan_ref = json!({"plan_revision":proposed["plan_revision"]});
     let verified = call(&client, "verify_plan", plan_ref.clone()).await;
     assert_eq!(
-        verified["standard_review"]["assessment"]["state"],
+        verified["standard_review"]["reviews"][0]["assessment"]["state"],
         "assessed"
     );
     assert_eq!(
-        verified["standard_review"]["assessment"]["outcome"],
+        verified["standard_review"]["reviews"][0]["assessment"]["outcome"],
         "Conforms"
     );
     assert_eq!(
@@ -719,8 +735,8 @@ async fn declared_standard_survives_session_workspace_and_candidate_with_fresh_a
         review.review_revision
     );
     assert_eq!(
-        verified["standard_review"]["charge"],
-        serde_json::to_value(&review.charge).unwrap()
+        verified["standard_review"]["reviews"][0]["charge"],
+        serde_json::to_value(&review.reviews[0].charge).unwrap()
     );
     let candidate_artifact = call(&client, "export_candidate", plan_ref).await;
     let exported_candidate = collagene_core::documents::transfer::load_candidate(
@@ -741,7 +757,8 @@ async fn declared_standard_survives_session_workspace_and_candidate_with_fresh_a
     assert!(baseline.get("standard_review").unwrap().is_null());
     assert_eq!(baseline["status"], verified["status"]);
     let mut unbound = proposal;
-    unbound["standard"]["parts"][0]["source_revision"] = json!("0".repeat(64));
+    unbound["standard"]["reviews"][0]["views"][0]["roots"][0]["source_revision"] =
+        json!("0".repeat(64));
     let unbound = call(&client, "propose_plan", unbound).await;
     let unavailable = call(
         &client,
@@ -750,7 +767,7 @@ async fn declared_standard_survives_session_workspace_and_candidate_with_fresh_a
     )
     .await;
     assert_eq!(
-        unavailable["standard_review"]["assessment"]["state"],
+        unavailable["standard_review"]["reviews"][0]["assessment"]["state"],
         "unavailable"
     );
     assert_eq!(unavailable["status"], baseline["status"]);
@@ -766,8 +783,8 @@ async fn actual_prepared_pcr_standard_axes_survive_sdk_verification_without_chan
         cloning::assembly::standards::{
             self,
             declaration::{
-                CoordinateBinding, Declaration, DeclaredPart, DeclaredReviewState, PartAxis,
-                PartInterval, ProfileRef,
+                CoordinateBinding, Declaration, DeclaredItem, DeclaredReviewState, InputAnchor,
+                PartAxis, PartInterval, ProfileRef, ReviewDeclaration, ViewDeclaration,
             },
         },
         sequence::analysis::Primer,
@@ -817,21 +834,34 @@ async fn actual_prepared_pcr_standard_axes_survive_sdk_verification_without_chan
         .find(|profile| profile.profile_id == collagene_assembly_standards::profile::RFC10_ID)
         .unwrap();
     let declaration = Declaration {
-        profile: ProfileRef {
-            profile_id: profile.profile_id,
-            profile_identity: profile.profile_identity,
-        },
-        parts: vec![DeclaredPart {
-            role: "actual-PCR-prepared-format".into(),
-            input_id: "body".into(),
-            source_revision: source.revision(),
-            axis: PartAxis::PreparedTop,
-            prepared_source: Some(Source::Step(0)),
-            interval: PartInterval::Full,
-            reverse: false,
-            slot: "noncoding".into(),
-            body_start: PREFIX.len(),
-            body_end: PREFIX.len() + BODY.len(),
+        reviews: vec![ReviewDeclaration {
+            id: "review-1".into(),
+            profile: ProfileRef {
+                profile_id: profile.profile_id,
+                profile_identity: profile.profile_identity,
+            },
+            phase_id: "declared-parts".into(),
+            views: vec![ViewDeclaration {
+                id: "view-0".into(),
+                role: "actual-PCR-prepared-format".into(),
+                roots: vec![InputAnchor {
+                    input_id: "body".into(),
+                    source_revision: source.revision(),
+                }],
+                axis: PartAxis::PreparedTop,
+                prepared_source: Some(Source::Step(0)),
+            }],
+            items: vec![DeclaredItem {
+                id: "item-0".into(),
+                view_id: "view-0".into(),
+                slot: "noncoding".into(),
+                interval: PartInterval::Full,
+                reverse: false,
+                body_start: PREFIX.len(),
+                body_end: PREFIX.len() + BODY.len(),
+            }],
+            contexts: vec![],
+            prior_bindings: vec![],
         }],
         limits: Default::default(),
     };
@@ -873,7 +903,7 @@ async fn actual_prepared_pcr_standard_axes_survive_sdk_verification_without_chan
         baseline.product(0).unwrap().sequence
     );
     let review = full.standard_review.as_ref().unwrap();
-    let DeclaredReviewState::Assessed(report) = &review.state else {
+    let DeclaredReviewState::Assessed(report) = &review.reviews[0].state else {
         panic!("actual prepared view unavailable")
     };
     assert_eq!(
@@ -885,7 +915,7 @@ async fn actual_prepared_pcr_standard_axes_survive_sdk_verification_without_chan
         source_length,
         product_revision,
         ..
-    } = &review.coordinates[0]
+    } = &review.reviews[0].coordinates[0]
     else {
         panic!("missing actual prepared axis")
     };
@@ -893,8 +923,8 @@ async fn actual_prepared_pcr_standard_axes_survive_sdk_verification_without_chan
     assert_eq!(*source_length, target.sequence.len());
     assert_eq!(product_revision, &full.product(0).unwrap().revision());
     let mut bottom = declaration;
-    bottom.parts[0].axis = PartAxis::PreparedBottom;
-    bottom.parts[0].reverse = true;
+    bottom.reviews[0].views[0].axis = PartAxis::PreparedBottom;
+    bottom.reviews[0].items[0].reverse = true;
     proposal["standard"] = serde_json::to_value(&bottom).unwrap();
     let bottom = call(&client, "propose_plan", proposal).await;
     let bottom = call(
@@ -908,13 +938,13 @@ async fn actual_prepared_pcr_standard_axes_survive_sdk_verification_without_chan
     assert_eq!(bottom.status, baseline.status);
     let review = bottom.standard_review.as_ref().unwrap();
     assert!(matches!(
-        &review.coordinates[0],
+        &review.reviews[0].coordinates[0],
         CoordinateBinding::PreparedStrand {
             strand: Strand::Bottom,
             ..
         }
     ));
-    let DeclaredReviewState::Assessed(report) = &review.state else {
+    let DeclaredReviewState::Assessed(report) = &review.reviews[0].state else {
         panic!("actual stored Bottom view unavailable")
     };
     assert_eq!(
@@ -995,21 +1025,34 @@ async fn phytobrick_advice_uses_actual_native_pcr_axes_through_generic_sdk_workf
         .find(|p| p.profile_id == PHYTOBRICK_2015_ID)
         .unwrap();
     let mut declaration = Declaration {
-        profile: ProfileRef {
-            profile_id: profile.profile_id,
-            profile_identity: profile.profile_identity,
-        },
-        parts: vec![DeclaredPart {
-            role: "actual prepared syntax body".into(),
-            input_id: "body".into(),
-            source_revision: source.revision(),
-            axis: PartAxis::PreparedTop,
-            prepared_source: Some(Source::Step(0)),
-            interval: PartInterval::Full,
-            reverse: false,
-            slot: "span-ggag-cgct".into(),
-            body_start: 0,
-            body_end: 7,
+        reviews: vec![ReviewDeclaration {
+            id: "review-1".into(),
+            profile: ProfileRef {
+                profile_id: profile.profile_id,
+                profile_identity: profile.profile_identity,
+            },
+            phase_id: "declared-parts".into(),
+            views: vec![ViewDeclaration {
+                id: "view-0".into(),
+                role: "actual prepared syntax body".into(),
+                roots: vec![InputAnchor {
+                    input_id: "body".into(),
+                    source_revision: source.revision(),
+                }],
+                axis: PartAxis::PreparedTop,
+                prepared_source: Some(Source::Step(0)),
+            }],
+            items: vec![DeclaredItem {
+                id: "item-0".into(),
+                view_id: "view-0".into(),
+                slot: "span-ggag-cgct".into(),
+                interval: PartInterval::Full,
+                reverse: false,
+                body_start: 0,
+                body_end: 7,
+            }],
+            contexts: vec![],
+            prior_bindings: vec![],
         }],
         limits: Default::default(),
     };
@@ -1017,8 +1060,8 @@ async fn phytobrick_advice_uses_actual_native_pcr_axes_through_generic_sdk_workf
         (PartAxis::PreparedTop, false, Strand::Top),
         (PartAxis::PreparedBottom, true, Strand::Bottom),
     ] {
-        declaration.parts[0].axis = axis;
-        declaration.parts[0].reverse = reverse;
+        declaration.reviews[0].views[0].axis = axis;
+        declaration.reviews[0].items[0].reverse = reverse;
         proposal["standard"] = serde_json::to_value(&declaration).unwrap();
         let plan = call(&client, "propose_plan", proposal.clone()).await;
         let response = call(
@@ -1036,19 +1079,21 @@ async fn phytobrick_advice_uses_actual_native_pcr_axes_through_generic_sdk_workf
             baseline.product(0).unwrap().sequence
         );
         let review = full.standard_review.as_ref().unwrap();
-        let DeclaredReviewState::Assessed(report) = &review.state else {
+        let DeclaredReviewState::Assessed(report) = &review.reviews[0].state else {
             panic!("actual native axis unavailable")
         };
         assert_eq!(report.assessment.profile_id, PHYTOBRICK_2015_ID);
         assert_eq!(report.assessment.outcome, Outcome::Conforms);
         assert!(report.assessment.complete);
         assert!(
-            matches!(&review.coordinates[0], CoordinateBinding::PreparedStrand {strand:s,source_length:7,..} if *s == strand)
+            matches!(&review.reviews[0].coordinates[0], CoordinateBinding::PreparedStrand {strand:s,source_length:7,..} if *s == strand)
         );
         assert_eq!(
-            review.map_interval(0, 0, 7).unwrap(),
+            review.map_interval(0, 0, 0, 7).unwrap(),
             vec![MappedInterval {
-                part_index: 0,
+                review_index: 0,
+                item_index: Some(0),
+                view_id: "view-0".into(),
                 axis,
                 start: 0,
                 end: 7,
@@ -1061,9 +1106,10 @@ async fn phytobrick_advice_uses_actual_native_pcr_axes_through_generic_sdk_workf
     for field in ["source", "profile"] {
         let mut stale = proposal.clone();
         if field == "source" {
-            stale["standard"]["parts"][0]["source_revision"] = json!("0".repeat(64));
+            stale["standard"]["reviews"][0]["views"][0]["roots"][0]["source_revision"] =
+                json!("0".repeat(64));
         } else {
-            stale["standard"]["profile"]["profile_identity"] = json!("0".repeat(64));
+            stale["standard"]["reviews"][0]["profile"]["profile_identity"] = json!("0".repeat(64));
         }
         let stored = call(&client, "propose_plan", stale).await;
         let response = call(
@@ -1075,7 +1121,7 @@ async fn phytobrick_advice_uses_actual_native_pcr_axes_through_generic_sdk_workf
         let full: VerificationReport =
             serde_json::from_slice(&artifact(&client, &response["artifact_id"]).await).unwrap();
         assert!(matches!(
-            &full.standard_review.as_ref().unwrap().state,
+            &full.standard_review.as_ref().unwrap().reviews[0].state,
             DeclaredReviewState::Unavailable { .. }
         ));
         assert_eq!(full.status, baseline.status);

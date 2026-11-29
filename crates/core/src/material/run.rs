@@ -297,18 +297,10 @@ impl MaterialOrigin {
                 Self::Run(origin) => {
                     let fresh = match capture {
                         Some((replay, budget)) => {
-                            let (fresh, binding, trace, actual_reference) =
-                                crate::material::capsule::replay_scoped(
-                                    origin, source, replay, budget,
-                                )?;
-                            if let Some(trace) = trace {
-                                retained = Some(RetainedReplay {
-                                    binding,
-                                    trace,
-                                    selected_step: origin.selection.step_index,
-                                    actual_reference,
-                                });
-                            }
+                            let mut fresh = crate::material::capsule::replay_scoped(
+                                origin, source, replay, budget,
+                            )?;
+                            retained = fresh.retained.take();
                             fresh
                         }
                         None => crate::material::capsule::replay(origin, source)?,
@@ -723,7 +715,11 @@ pub fn reconstruct(workspace: &Workspace, selection: &Selection) -> Result<Fresh
     let run = run_lineage::load_run(workspace, &selection.run_id)?;
     let reference = selected_reference(workspace, selection, &run)?;
     let target = resolve(workspace, &run.target)?;
-    let (report, mut states) = verification::engine::verify_with_tracked(&run.plan, target);
+    let verification::engine::Evaluation {
+        report,
+        tracked: mut states,
+        ..
+    } = verification::engine::verify_with_tracked(&run.plan, target);
     report.validate_documentary()?;
     report.validate_for_plan(&run.plan)?;
     if report.status == Status::Invalid

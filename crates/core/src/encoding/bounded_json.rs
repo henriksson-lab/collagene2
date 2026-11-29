@@ -6,7 +6,7 @@ use std::io::Write;
 const MAX_BYTES: usize = 32 << 20;
 
 /// Measure a domain's declared byte ceiling before hashing or cloning its DTO.
-pub(crate) fn preflight(value: &impl Serialize, maximum: usize) -> Result<(), Error> {
+pub fn preflight(value: &impl Serialize, maximum: usize) -> Result<(), Error> {
     struct Count(usize);
     impl Write for Count {
         fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {

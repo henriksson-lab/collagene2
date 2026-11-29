@@ -896,7 +896,8 @@ fn typed_reference_action_larger_than_manifest_limit_roundtrips_in_its_own_blob(
 #[test]
 fn current_archive_plan_records_preserve_declared_and_null_standard_and_require_the_field() {
     use collagene_core::cloning::assembly::standards::declaration::{
-        Declaration, DeclaredPart, PartAxis, PartInterval, ProfileRef,
+        Declaration, DeclaredItem, InputAnchor, PartAxis, PartInterval, ProfileRef,
+        ReviewDeclaration, ViewDeclaration,
     };
     let mut workspace = simple();
     let source = workspace.revisions[&workspace.documents[0].head].clone();
@@ -917,23 +918,35 @@ fn current_archive_plan_records_preserve_declared_and_null_standard_and_require_
     };
     let mut declared = ordinary.clone();
     declared.standard = Some(Declaration {
-        // Archive retention is documentary: a well-formed historical profile
-        // pin is retained even when that profile is not installed today.
-        profile: ProfileRef {
-            profile_id: "literal-uninstalled-profile".into(),
-            profile_identity: "1".repeat(64),
-        },
-        parts: vec![DeclaredPart {
-            role: "literal-part".into(),
-            input_id: "source".into(),
-            source_revision: source.revision(),
-            axis: PartAxis::OriginalReference,
-            prepared_source: None,
-            interval: PartInterval::Full,
-            reverse: false,
-            slot: "literal-slot".into(),
-            body_start: 0,
-            body_end: source.sequence.len(),
+        reviews: vec![ReviewDeclaration {
+            id: "literal-review".into(),
+            // Current-format intent is retained even when its profile is unavailable.
+            profile: ProfileRef {
+                profile_id: "literal-uninstalled-profile".into(),
+                profile_identity: "1".repeat(64),
+            },
+            phase_id: "declared-parts".into(),
+            views: vec![ViewDeclaration {
+                id: "literal-view".into(),
+                role: "literal-part".into(),
+                roots: vec![InputAnchor {
+                    input_id: "source".into(),
+                    source_revision: source.revision(),
+                }],
+                axis: PartAxis::OriginalReference,
+                prepared_source: None,
+            }],
+            items: vec![DeclaredItem {
+                id: "literal-item".into(),
+                slot: "literal-slot".into(),
+                view_id: "literal-view".into(),
+                interval: PartInterval::Full,
+                reverse: false,
+                body_start: 0,
+                body_end: source.sequence.len(),
+            }],
+            contexts: vec![],
+            prior_bindings: vec![],
         }],
         limits: Default::default(),
     });

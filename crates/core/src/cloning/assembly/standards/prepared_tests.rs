@@ -60,39 +60,56 @@ fn declaration(
         .find(|profile| profile.profile_id == profile_id)
         .unwrap();
     Declaration {
-        profile: ProfileRef {
-            profile_id: profile.profile_id,
-            profile_identity: profile.profile_identity,
-        },
-        parts: vec![DeclaredPart {
-            role: "explicit-native-part".into(),
-            input_id: plan.inputs[0].id.clone(),
-            source_revision: plan.inputs[0].revision.clone(),
-            axis,
-            prepared_source: Some(Source::Step(0)),
-            interval: PartInterval::Range { start, length },
-            reverse,
-            slot: if profile_id == RFC10_ID {
-                "noncoding"
-            } else {
-                "promoter"
-            }
-            .into(),
-            body_start,
-            body_end,
+        reviews: vec![ReviewDeclaration {
+            id: "format".into(),
+            profile: ProfileRef {
+                profile_id: profile.profile_id,
+                profile_identity: profile.profile_identity,
+            },
+            phase_id: "declared-parts".into(),
+            views: vec![ViewDeclaration {
+                id: "view-0".into(),
+                role: "explicit-native-part".into(),
+                roots: vec![InputAnchor {
+                    input_id: plan.inputs[0].id.clone(),
+                    source_revision: plan.inputs[0].revision.clone(),
+                }],
+                axis,
+                prepared_source: if axis == PartAxis::OriginalReference {
+                    None
+                } else {
+                    Some(Source::Step(0))
+                },
+            }],
+            items: vec![DeclaredItem {
+                id: "item-0".into(),
+                view_id: "view-0".into(),
+                interval: PartInterval::Range { start, length },
+                reverse,
+                slot: if profile_id == RFC10_ID {
+                    "noncoding"
+                } else {
+                    "promoter"
+                }
+                .into(),
+                body_start,
+                body_end,
+            }],
+            contexts: vec![],
+            prior_bindings: vec![],
         }],
         limits: Default::default(),
     }
 }
 fn assessed(report: &VerificationReport) -> &standards::Report {
-    match &report.standard_review.as_ref().unwrap().state {
+    match &report.standard_review.as_ref().unwrap().reviews[0].state {
         DeclaredReviewState::Assessed(report) => report,
         other => panic!("expected actual prepared native sequence format: {other:?}"),
     }
 }
 fn is_unavailable(report: &VerificationReport) {
     assert!(matches!(
-        &report.standard_review.as_ref().unwrap().state,
+        &report.standard_review.as_ref().unwrap().reviews[0].state,
         DeclaredReviewState::Unavailable { .. }
     ));
 }
@@ -100,7 +117,11 @@ fn is_unavailable(report: &VerificationReport) {
 #[test]
 fn literal_pcr_added_prefix_and_suffix_are_checked_in_actual_prepared_top_axis() {
     let (mut plan, target) = fixture();
-    let (baseline, baseline_states) = engine::verify_with_tracked(&plan, &target);
+    let engine::Evaluation {
+        report: baseline,
+        tracked: baseline_states,
+        ..
+    } = engine::verify_with_tracked(&plan, &target);
     assert_eq!(
         baseline.product(0).unwrap().sequence.as_str(),
         format!("{PREFIX}{BODY}{SUFFIX}")
@@ -115,17 +136,23 @@ fn literal_pcr_added_prefix_and_suffix_are_checked_in_actual_prepared_top_axis()
         PREFIX.len(),
         PREFIX.len() + BODY.len(),
     ));
-    plan.standard.as_mut().unwrap().parts[0].interval = PartInterval::Full;
-    let (reviewed, reviewed_states) = engine::verify_with_tracked(&plan, &target);
+    plan.standard.as_mut().unwrap().reviews[0].items[0].interval = PartInterval::Full;
+    let engine::Evaluation {
+        report: reviewed,
+        tracked: reviewed_states,
+        ..
+    } = engine::verify_with_tracked(&plan, &target);
     assert_eq!(
         reviewed
             .standard_review
             .as_ref()
             .unwrap()
-            .map_interval(0, PREFIX.len(), PREFIX.len() + BODY.len())
+            .map_interval(0, 0, PREFIX.len(), PREFIX.len() + BODY.len())
             .unwrap(),
         vec![MappedInterval {
-            part_index: 0,
+            review_index: 0,
+            item_index: Some(0),
+            view_id: "view-0".into(),
             axis: PartAxis::PreparedTop,
             start: PREFIX.len(),
             end: PREFIX.len() + BODY.len(),
@@ -166,7 +193,7 @@ fn literal_pcr_added_prefix_and_suffix_are_checked_in_actual_prepared_top_axis()
         0,
         BODY.len(),
     );
-    original.parts[0].prepared_source = None;
+    original.reviews[0].views[0].prepared_source = None;
     plan.standard = Some(original);
     let original = engine::verify(&plan, &target);
     assert_eq!(assessed(&original).assessment.outcome, Outcome::Violations);
@@ -197,7 +224,7 @@ fn prepared_bottom_is_stored_five_to_three_and_explicit_reverse_restores_top_for
         product_revision,
         geometry,
         ..
-    } = &review.coordinates[0]
+    } = &review.reviews[0].coordinates[0]
     else {
         panic!("missing native stored-strand binding")
     };
@@ -209,10 +236,12 @@ fn prepared_bottom_is_stored_five_to_three_and_explicit_reverse_restores_top_for
     assert_eq!(geometry.bottom_start, 0);
     assert_eq!(
         review
-            .map_interval(0, PREFIX.len(), PREFIX.len() + BODY.len())
+            .map_interval(0, 0, PREFIX.len(), PREFIX.len() + BODY.len())
             .unwrap(),
         vec![MappedInterval {
-            part_index: 0,
+            review_index: 0,
+            item_index: Some(0),
+            view_id: "view-0".into(),
             axis: PartAxis::PreparedBottom,
             start: bottom_start,
             end: bottom_end,
@@ -225,9 +254,9 @@ fn prepared_bottom_is_stored_five_to_three_and_explicit_reverse_restores_top_for
         "ATGCGACT"
     );
     let mut forward_bottom = plan.standard.clone().unwrap();
-    forward_bottom.parts[0].reverse = false;
-    forward_bottom.parts[0].body_start = bottom_start;
-    forward_bottom.parts[0].body_end = bottom_end;
+    forward_bottom.reviews[0].items[0].reverse = false;
+    forward_bottom.reviews[0].items[0].body_start = bottom_start;
+    forward_bottom.reviews[0].items[0].body_end = bottom_end;
     plan.standard = Some(forward_bottom);
     let forward_bottom = engine::verify(&plan, &target);
     assert_eq!(
@@ -307,12 +336,12 @@ fn failed_or_missing_native_slots_and_stale_original_pins_are_unavailable_advice
         PREFIX.len() + BODY.len(),
     ));
     let mut missing = plan.clone();
-    missing.standard.as_mut().unwrap().parts[0].prepared_source = Some(Source::Step(77));
+    missing.standard.as_mut().unwrap().reviews[0].views[0].prepared_source = Some(Source::Step(77));
     let missing = engine::verify(&missing, &target);
     assert!(missing.product(0).is_some());
     is_unavailable(&missing);
     let mut stale = plan.clone();
-    stale.standard.as_mut().unwrap().parts[0].source_revision = "0".repeat(64);
+    stale.standard.as_mut().unwrap().reviews[0].views[0].roots[0].source_revision = "0".repeat(64);
     let stale = engine::verify(&stale, &target);
     assert!(stale.product(0).is_some());
     is_unavailable(&stale);
@@ -416,7 +445,7 @@ fn actual_selected_circular_digest_material_retains_staggered_axis_facts_without
     assert_eq!(assessed(&report).assessment.outcome, Outcome::Conforms);
     let CoordinateBinding::PreparedStrand {
         geometry, strand, ..
-    } = &report.standard_review.as_ref().unwrap().coordinates[0]
+    } = &report.standard_review.as_ref().unwrap().reviews[0].coordinates[0]
     else {
         panic!("no actual native digest axis")
     };
@@ -430,10 +459,12 @@ fn actual_selected_circular_digest_material_retains_staggered_axis_facts_without
             .standard_review
             .as_ref()
             .unwrap()
-            .map_interval(0, 0, 4)
+            .map_interval(0, 0, 0, 4)
             .unwrap(),
         vec![MappedInterval {
-            part_index: 0,
+            review_index: 0,
+            item_index: Some(0),
+            view_id: "view-0".into(),
             axis: PartAxis::PreparedTop,
             start: 0,
             end: 4,
@@ -441,7 +472,9 @@ fn actual_selected_circular_digest_material_retains_staggered_axis_facts_without
         }]
     );
     let mut tampered = report.standard_review.as_ref().unwrap().clone();
-    if let CoordinateBinding::PreparedStrand { state_revision, .. } = &mut tampered.coordinates[0] {
+    if let CoordinateBinding::PreparedStrand { state_revision, .. } =
+        &mut tampered.reviews[0].coordinates[0]
+    {
         *state_revision = "0".repeat(64);
     }
     assert!(
@@ -459,7 +492,7 @@ fn actual_selected_circular_digest_material_retains_staggered_axis_facts_without
         wrong_event
             .standard_review
             .as_ref()
-            .map(|review| &review.state),
+            .map(|review| &review.reviews[0].state),
         Some(DeclaredReviewState::Assessed(_))
     ));
     // A retained stock marker without the actual replay step is not native state.
@@ -468,7 +501,7 @@ fn actual_selected_circular_digest_material_retains_staggered_axis_facts_without
 }
 
 #[test]
-fn repeated_prepared_parts_consume_aggregate_declared_base_bounds_without_changing_products() {
+fn repeated_prepared_items_share_actual_axis_admission_without_changing_products() {
     let (mut plan, target) = fixture();
     let baseline = engine::verify(&plan, &target);
     let mut declared = declaration(
@@ -481,13 +514,15 @@ fn repeated_prepared_parts_consume_aggregate_declared_base_bounds_without_changi
         PREFIX.len(),
         PREFIX.len() + BODY.len(),
     );
-    let part = declared.parts[0].clone();
+    let part = declared.reviews[0].items[0].clone();
     for index in 1..3 {
         let mut additional = part.clone();
-        additional.role = format!("actual-same-prepared-axis-{index}");
-        declared.parts.push(additional);
+        additional.id = format!("actual-same-prepared-occurrence-{index}");
+        declared.reviews[0].items.push(additional);
     }
-    declared.limits.max_bases = target.sequence.len() * 2;
+    // One actual axis is retained, while every selected item still consumes
+    // its own bounded sequence-work allowance.
+    declared.limits.max_bases = 3 * target.sequence.len();
     plan.standard = Some(declared);
     let report = engine::verify(&plan, &target);
     assert_eq!(report.status, baseline.status);
@@ -495,7 +530,17 @@ fn repeated_prepared_parts_consume_aggregate_declared_base_bounds_without_changi
         report.product(0).unwrap().sequence,
         baseline.product(0).unwrap().sequence
     );
-    is_unavailable(&report);
+    assert_eq!(assessed(&report).assessment.input.axes.len(), 1);
+    assert_eq!(assessed(&report).assessment.input.items.len(), 3);
+
+    plan.standard.as_mut().unwrap().limits.max_bases = target.sequence.len();
+    let limited = engine::verify(&plan, &target);
+    assert_eq!(limited.status, baseline.status);
+    assert_eq!(
+        limited.product(0).unwrap().sequence,
+        baseline.product(0).unwrap().sequence
+    );
+    is_unavailable(&limited);
 }
 
 #[test]
@@ -598,7 +643,15 @@ fn native_nicked_prepared_sequence_retains_geometry_without_turning_format_advic
         0,
         10,
     );
-    declared.parts[0].prepared_source = Some(Source::Step(2));
+    declared.reviews[0].views[0].prepared_source = Some(Source::Step(2));
+    declared.reviews[0].views[0].roots = plan
+        .inputs
+        .iter()
+        .map(|input| InputAnchor {
+            input_id: input.id.clone(),
+            source_revision: input.revision.clone(),
+        })
+        .collect();
     plan.standard = Some(declared);
     let report = engine::verify(&plan, &target);
     assert_eq!(report.status, baseline.status);
@@ -608,7 +661,7 @@ fn native_nicked_prepared_sequence_retains_geometry_without_turning_format_advic
     );
     assert_eq!(assessed(&report).assessment.outcome, Outcome::Conforms);
     let CoordinateBinding::PreparedStrand { geometry, .. } =
-        &report.standard_review.as_ref().unwrap().coordinates[0]
+        &report.standard_review.as_ref().unwrap().reviews[0].coordinates[0]
     else {
         panic!("missing actual nicked prepared axis")
     };

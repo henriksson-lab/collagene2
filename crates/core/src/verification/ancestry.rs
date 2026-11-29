@@ -1,6 +1,7 @@
 //! Private receipts of coordinate projections actually performed by native code.
 //! These structures are neither executable plans nor deserializable authority.
 //! Sequence correspondence never asserts physical atom/strand inheritance.
+use crate::cloning::assembly::standards::declaration::NativePhaseWitness;
 use crate::planning::plan::Source;
 use collagene_model::{
     Error, Molecule,
@@ -100,6 +101,9 @@ struct Ledger {
     feature_ordinals: usize,
     namespace_links: usize,
     scanned_bytes: usize,
+    phase_witnesses: usize,
+    phase_descriptor_bytes: usize,
+    phase_witness_limit: bool,
 }
 /// One enclosing native replay job, including all retained-origin replays.
 /// Cloning this capability shares counters; it never resets construction limits.
@@ -125,6 +129,47 @@ impl TraceBudget {
             ledger: Arc::new(Mutex::new(Ledger::default())),
             limits,
         })
+    }
+    /// Shared optional capability admission BEFORE witness descriptor cloning.
+    /// A refusal closes this sidecar ledger, without affecting trace/science caps.
+    pub(crate) fn retain_phase_witness(&self, bytes: usize) -> Result<(), Error> {
+        let mut ledger = self
+            .ledger
+            .lock()
+            .map_err(|_| bad("phase ledger unavailable"))?;
+        let count = ledger.phase_witnesses.checked_add(1);
+        let size = ledger.phase_descriptor_bytes.checked_add(bytes);
+        if ledger.phase_witness_limit
+            || count.is_none_or(|n| n > 128)
+            || size.is_none_or(|n| n > 1024 * 1024)
+        {
+            ledger.phase_witness_limit = true;
+            return Err(Error::TooLarge);
+        }
+        ledger.phase_witnesses = count.unwrap();
+        ledger.phase_descriptor_bytes = size.unwrap();
+        Ok(())
+    }
+    pub(crate) fn phase_witness_limited(&self) -> bool {
+        self.ledger
+            .lock()
+            .map(|ledger| ledger.phase_witness_limit)
+            .unwrap_or(true)
+    }
+    fn extend_phase_witness_scope(&self) -> Result<(), Error> {
+        let mut ledger = self
+            .ledger
+            .lock()
+            .map_err(|_| bad("phase ledger unavailable"))?;
+        let size = ledger
+            .phase_descriptor_bytes
+            .checked_add(std::mem::size_of::<OriginOccurrence>());
+        if ledger.phase_witness_limit || size.is_none_or(|n| n > 1024 * 1024) {
+            ledger.phase_witness_limit = true;
+            return Err(Error::TooLarge);
+        }
+        ledger.phase_descriptor_bytes = size.unwrap();
+        Ok(())
     }
     /// Refuse an unrecordable new replay before invoking scientific engines.
     /// This reads the same monotonic counters; the actual builder charges once.
@@ -434,6 +479,7 @@ pub(crate) struct ReconstructionTrace {
     context: TraceContext,
     steps: Vec<Option<StepTrace>>,
     snapshots: Vec<Snapshot>,
+    phase_witnesses: Vec<NativePhaseWitness>,
     limits: Limits,
     budget: TraceBudget,
 }
@@ -465,6 +511,7 @@ pub(crate) struct StepBuilder<'a> {
     builder: &'a mut TraceBuilder,
     step: usize,
     snapshot_start: usize,
+    witness_start: usize,
     committed: bool,
 }
 fn molecule_bytes(molecule: &Molecule, maximum: usize) -> Result<usize, Error> {
@@ -507,6 +554,7 @@ impl TraceBuilder {
                 context: TraceContext::UnboundNative,
                 steps: vec![None; planned_steps],
                 snapshots: vec![],
+                phase_witnesses: vec![],
                 limits,
                 budget: budget.clone(),
             },
@@ -519,6 +567,26 @@ impl TraceBuilder {
             next_step: 0,
             input_ids: BTreeSet::new(),
         })
+    }
+    pub(crate) fn borrowed_trace(&self) -> &ReconstructionTrace {
+        &self.trace
+    }
+    pub(crate) fn budget(&self) -> TraceBudget {
+        self.budget.clone()
+    }
+    /// Descriptors were admitted by this same job's issue ledger. Only tokens
+    /// from the current actual native trace may be attached to it.
+    pub(crate) fn append_phase_witnesses(&mut self, witnesses: Vec<NativePhaseWitness>) {
+        for witness in witnesses {
+            if self
+                .trace
+                .snapshots
+                .get(witness.receipt().index)
+                .is_some_and(|s| s.token == witness.receipt())
+            {
+                self.trace.phase_witnesses.push(witness);
+            }
+        }
     }
     fn snapshot(&self, token: SnapshotToken) -> Result<&Snapshot, Error> {
         self.trace
@@ -741,10 +809,12 @@ impl TraceBuilder {
         }
         self.next_step = step.checked_add(1).ok_or(Error::TooLarge)?;
         let snapshot_start = self.trace.snapshots.len();
+        let witness_start = self.trace.phase_witnesses.len();
         Ok(StepBuilder {
             builder: self,
             step,
             snapshot_start,
+            witness_start,
             committed: false,
         })
     }
@@ -769,6 +839,13 @@ impl TraceBuilder {
         if let Some(slot) = self.trace.steps.get_mut(index) {
             *slot = None;
         }
+        self.trace.phase_witnesses.retain(|witness| {
+            witness
+                .source()
+                .scope
+                .first()
+                .is_none_or(|scope| scope.step_index != index)
+        });
         // Charges and serials survive rollback; surviving indices never move.
         Ok(())
     }
@@ -1206,6 +1283,21 @@ impl StepBuilder<'_> {
                 rewrite(projection.source)?;
             }
         }
+        let mut witnesses = Vec::with_capacity(trace.phase_witnesses.len());
+        for mut witness in trace.phase_witnesses.drain(..) {
+            let Ok(receipt) = rewrite(witness.receipt()) else {
+                continue;
+            };
+            if witness.source().scope.len() >= 8
+                || self.builder.budget.extend_phase_witness_scope().is_err()
+            {
+                continue;
+            }
+            witness.remap_receipt(receipt);
+            if witness.prepend_scope(prefix.clone()).is_ok() {
+                witnesses.push(witness);
+            }
+        }
         for (offset, mut snapshot) in trace.snapshots.drain(..).enumerate() {
             snapshot.token = translated[offset];
             snapshot.stage = Some(self.step);
@@ -1218,6 +1310,7 @@ impl StepBuilder<'_> {
             }
             self.builder.trace.snapshots.push(snapshot);
         }
+        self.builder.trace.phase_witnesses.extend(witnesses);
         Ok(selected)
     }
     /// Exact native dedup retain-loop remapping, including earlier receipts.
@@ -1340,6 +1433,10 @@ impl Drop for StepBuilder<'_> {
     fn drop(&mut self) {
         if !self.committed {
             self.builder.trace.snapshots.truncate(self.snapshot_start);
+            self.builder
+                .trace
+                .phase_witnesses
+                .truncate(self.witness_start);
         }
         // Ledger charges and serials deliberately survive failed/discarded work.
     }
@@ -1447,6 +1544,67 @@ impl StepTrace {
     }
 }
 impl ReconstructionTrace {
+    pub(crate) fn budget(&self) -> TraceBudget {
+        self.budget.clone()
+    }
+    /// A saved run may change presentation metadata while retaining the SAME
+    /// actual material. Prove that alias through captured identity receipts and
+    /// its genuine event node; an enclosing scope or equal state is insufficient.
+    pub(crate) fn unchanged_presentation_alias(
+        &self,
+        consumer: SnapshotToken,
+        producer: SnapshotToken,
+        event: &crate::material::lineage::EventBinding,
+        mut charge: impl FnMut(usize) -> Result<(), Error>,
+    ) -> Result<bool, Error> {
+        charge(1)?;
+        let length = checked_snapshot(self, producer)?.length;
+        if length == 0 {
+            return Ok(false);
+        }
+        let mut current = consumer;
+        let mut seen = Vec::with_capacity(8);
+        let mut event_seen = false;
+        for _ in 0..64 {
+            charge(1)?;
+            let snapshot = checked_snapshot(self, current)?;
+            if current == producer {
+                return Ok(event_seen);
+            }
+            if seen.contains(&current)
+                || snapshot.length != length
+                || !snapshot.introductions.is_empty()
+                || snapshot.projections.len() != 1
+            {
+                return Ok(false);
+            }
+            seen.push(current);
+            if snapshot.identity.as_ref().is_some_and(|identity|
+                identity.scope.is_empty() && matches!(&identity.source, SourceHandle::ReferenceEvent(actual) if actual == event)) {
+                event_seen = true;
+            }
+            let projection = &snapshot.projections[0];
+            if !matches!(projection.kind, ProjectionKind::ReferenceCorrespondence)
+                || !projection.changes.is_empty()
+                || projection.segments.len() != 1
+            {
+                return Ok(false);
+            }
+            let segment = &projection.segments[0];
+            if segment.source_start != 0
+                || segment.source_end != length
+                || segment.destination_start != 0
+                || segment.reverse
+            {
+                return Ok(false);
+            }
+            current = projection.source;
+        }
+        Ok(false)
+    }
+    pub(crate) fn phase_witnesses(&self) -> &[NativePhaseWitness] {
+        &self.phase_witnesses
+    }
     pub fn lookup_targets(
         &self,
         start: SnapshotToken,
@@ -1462,6 +1620,12 @@ impl ReconstructionTrace {
             mask[token.index / 64] |= 1u64 << (token.index % 64);
         }
         Ok(LookupTargets { start, mask })
+    }
+    pub(crate) fn snapshot_length(&self, token: SnapshotToken) -> Option<usize> {
+        self.snapshots
+            .get(token.index)
+            .filter(|snapshot| snapshot.token == token)
+            .map(|snapshot| snapshot.length)
     }
     pub fn snapshot_scope(&self, token: SnapshotToken) -> Option<&[OriginOccurrence]> {
         self.snapshots

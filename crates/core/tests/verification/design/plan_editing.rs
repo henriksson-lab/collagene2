@@ -507,7 +507,10 @@ fn replacement_can_repair_one_invalid_imported_dependency_without_changing_other
 fn declared_equal_producers() -> DesignPlan {
     use collagene_core::cloning::assembly::standards::{
         self,
-        declaration::{Declaration, DeclaredPart, PartAxis, PartInterval, ProfileRef},
+        declaration::{
+            Declaration, DeclaredItem, InputAnchor, PartAxis, PartInterval, ProfileRef,
+            ReviewDeclaration, ViewDeclaration,
+        },
     };
     let mut result = plan(&[]);
     let producer = Operation::TreatEnds {
@@ -532,26 +535,41 @@ fn declared_equal_producers() -> DesignPlan {
         .find(|profile| profile.profile_id == collagene_assembly_standards::profile::RFC1000_L0_ID)
         .unwrap();
     result.standard = Some(Declaration {
-        profile: ProfileRef {
-            profile_id: profile.profile_id,
-            profile_identity: profile.profile_identity,
-        },
-        parts: [0, 2, 1]
-            .into_iter()
-            .enumerate()
-            .map(|(index, producer)| DeclaredPart {
-                role: format!("declared-physical-occurrence-{index}"),
-                input_id: "original-a".into(),
-                source_revision: result.inputs[0].revision.clone(),
-                axis: PartAxis::PreparedTop,
-                prepared_source: Some(step(producer)),
-                interval: PartInterval::Full,
-                reverse: false,
-                slot: "promoter".into(),
-                body_start: 0,
-                body_end: 4,
-            })
-            .collect(),
+        reviews: vec![ReviewDeclaration {
+            id: "format".into(),
+            profile: ProfileRef {
+                profile_id: profile.profile_id,
+                profile_identity: profile.profile_identity,
+            },
+            phase_id: "declared-parts".into(),
+            views: [0, 2, 1]
+                .into_iter()
+                .enumerate()
+                .map(|(index, producer)| ViewDeclaration {
+                    id: format!("view-{index}"),
+                    role: format!("declared-physical-occurrence-{index}"),
+                    roots: vec![InputAnchor {
+                        input_id: "original-a".into(),
+                        source_revision: result.inputs[0].revision.clone(),
+                    }],
+                    axis: PartAxis::PreparedTop,
+                    prepared_source: Some(step(producer)),
+                })
+                .collect(),
+            items: (0..3)
+                .map(|index| DeclaredItem {
+                    id: format!("part-{index}"),
+                    slot: "promoter".into(),
+                    view_id: format!("view-{index}"),
+                    interval: PartInterval::Full,
+                    reverse: false,
+                    body_start: 0,
+                    body_end: 4,
+                })
+                .collect(),
+            contexts: vec![],
+            prior_bindings: vec![],
+        }],
         limits: Default::default(),
     });
     result
@@ -564,7 +582,7 @@ fn whole_plan_move_and_insert_preserve_exact_prepared_occurrences_among_equal_pr
         serde_json::to_value(&original.steps[1]).unwrap()
     );
     let moved = original.clone().moved(1, 0).unwrap();
-    let parts = &moved.standard.as_ref().unwrap().parts;
+    let parts = &moved.standard.as_ref().unwrap().reviews[0].views;
     assert_eq!(parts[0].prepared_source, Some(step(1)));
     assert_eq!(parts[1].prepared_source, Some(step(2)));
     assert_eq!(parts[2].prepared_source, Some(step(0)));
@@ -581,7 +599,7 @@ fn whole_plan_move_and_insert_preserve_exact_prepared_occurrences_among_equal_pr
         .clone()
         .inserted(0, original.steps[0].clone())
         .unwrap();
-    let parts = &inserted.standard.as_ref().unwrap().parts;
+    let parts = &inserted.standard.as_ref().unwrap().reviews[0].views;
     assert_eq!(
         parts[0].prepared_source,
         Some(step(1)),
@@ -591,13 +609,18 @@ fn whole_plan_move_and_insert_preserve_exact_prepared_occurrences_among_equal_pr
     assert_eq!(parts[2].prepared_source, Some(step(2)));
     assert_eq!(inserted.target_revision, original.target_revision);
     assert_eq!(
+        inserted.standard.as_ref().unwrap().reviews[0].items,
+        original.standard.as_ref().unwrap().reviews[0].items
+    );
+    assert_eq!(
         serde_json::to_value(&inserted.inputs).unwrap(),
         serde_json::to_value(&original.inputs).unwrap()
     );
-    for (actual, expected) in parts.iter().zip(&original.standard.as_ref().unwrap().parts) {
-        assert_eq!(actual.body_start, expected.body_start);
-        assert_eq!(actual.body_end, expected.body_end);
-        assert_eq!(actual.source_revision, expected.source_revision);
+    for (actual, expected) in parts
+        .iter()
+        .zip(&original.standard.as_ref().unwrap().reviews[0].views)
+    {
+        assert_eq!(actual.roots, expected.roots);
     }
 }
 #[test]
@@ -606,17 +629,18 @@ fn removal_clears_deleted_prepared_binding_instead_of_retargeting_the_shifted_sa
     // Remove the independent consumer first, then its producer. The old step2
     // shifts into numerical slot1; it must not inherit deleted producer1's role.
     let edited = original.clone().removed(3).unwrap().removed(1).unwrap();
-    let parts = &edited.standard.as_ref().unwrap().parts;
+    let parts = &edited.standard.as_ref().unwrap().reviews[0].views;
     assert_eq!(parts[0].prepared_source, Some(step(0)));
     assert_eq!(parts[1].prepared_source, Some(step(1)));
     assert_eq!(parts[2].prepared_source, None);
     assert_eq!(
         parts[2].axis,
-        original.standard.as_ref().unwrap().parts[2].axis
+        original.standard.as_ref().unwrap().reviews[0].views[2].axis
     );
-    assert_eq!(parts[2].body_start, 0);
-    assert_eq!(parts[2].body_end, 4);
-    assert_eq!(parts[2].input_id, "original-a");
+    let items = &edited.standard.as_ref().unwrap().reviews[0].items;
+    assert_eq!(items[2].body_start, 0);
+    assert_eq!(items[2].body_end, 4);
+    assert_eq!(parts[2].roots[0].input_id, "original-a");
     let frozen = serde_json::to_vec(&original).unwrap();
     assert!(
         original.clone().removed(0).is_err(),
@@ -635,12 +659,13 @@ fn replacing_even_identical_producer_invalidates_its_actual_descendants_but_keep
         serde_json::to_value(&replaced.steps).unwrap(),
         serde_json::to_value(&original.steps).unwrap()
     );
-    let parts = &replaced.standard.as_ref().unwrap().parts;
+    let parts = &replaced.standard.as_ref().unwrap().reviews[0].views;
     assert_eq!(parts[0].prepared_source, None);
     assert_eq!(parts[1].prepared_source, None);
     assert_eq!(parts[2].prepared_source, Some(step(1)));
     assert!(
-        parts
+        replaced.standard.as_ref().unwrap().reviews[0]
+            .items
             .iter()
             .all(|part| part.body_start == 0 && part.body_end == 4)
     );

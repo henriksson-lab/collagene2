@@ -788,22 +788,23 @@ impl StepAttempt {
                     if !matches!(template, Source::Input(_)) {
                         return Err(Error::Format("Saved material reconstruction requires an explicit saved input event, not an enclosing step projection".into()));
                     }
-                    let (fresh, binding, trace, inner_reference) =
-                        crate::material::capsule::replay_scoped(
-                            origin,
-                            resolve(template)?,
-                            scientific,
-                            ancestry.budget(),
-                        )?;
-                    let native_origin = match (trace, inner_reference) {
-                        (Some(trace), Some(reference)) => Some((binding, trace, reference)),
-                        (Some(_), None) => {
-                            ancestry
-                                .unavailable("saved-run trace omitted its actual native reference");
-                            None
+                    let mut fresh = crate::material::capsule::replay_scoped(
+                        origin,
+                        resolve(template)?,
+                        scientific,
+                        ancestry.budget(),
+                    )?;
+                    let native_origin = fresh.retained.take().and_then(|retained| {
+                        match retained.actual_reference {
+                            Some(reference) => Some((retained.binding, retained.trace, reference)),
+                            None => {
+                                ancestry.unavailable(
+                                    "saved-run trace omitted its actual native reference",
+                                );
+                                None
+                            }
                         }
-                        (None, _) => None,
-                    };
+                    });
                     if let Some((binding, trace, inner_reference)) = native_origin {
                         match trace {
                             Ok(trace) => {

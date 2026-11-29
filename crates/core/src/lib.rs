@@ -6,7 +6,7 @@ pub mod chemistry;
 pub mod cloning;
 pub mod construct_qc;
 pub mod documents;
-pub(crate) mod encoding;
+pub mod encoding;
 pub mod formats;
 pub mod material;
 pub mod output;

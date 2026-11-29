@@ -33,158 +33,58 @@ use std::collections::{BTreeMap, BTreeSet};
 mod execution;
 mod operation;
 mod parental_template;
+pub(crate) mod standard_prior;
 use super::replay_budget::ReplayBudget;
 use execution::Execution;
+pub(crate) struct Evaluation {
+    pub report: VerificationReport,
+    pub tracked: Vec<Option<TrackedDuplex>>,
+    pub trace: Option<Result<super::ancestry::ReconstructionTrace, Error>>,
+    pub golden_gate: Option<crate::cloning::golden_gate::GoldenGateReport>,
+}
+
 pub fn verify(plan: &DesignPlan, target: &Molecule) -> VerificationReport {
-    evaluate(plan, target).0
+    verify_with_tracked(plan, target).report
 }
-
-/// Fresh private material state from the same reconstruction as the report.
-/// Only in-process recipe adapters can access it; serialized product metadata or
-/// imported reports cannot supply this vector. Every slot retains its original
-/// plan-step index; failed/reference-only steps supply no private material.
-pub(crate) fn verify_with_physical(
-    plan: &DesignPlan,
-    target: &Molecule,
-) -> (VerificationReport, Vec<Option<Duplex>>) {
-    let (report, physical) = evaluate(plan, target);
-    (
-        report,
-        physical
-            .into_iter()
-            .map(|state| state.map(|tracked| tracked.duplex))
-            .collect(),
-    )
+/// Same-pass native material and optional receipts. No serialized report can
+/// populate these tracked slots or private phase capabilities.
+pub(crate) fn verify_with_tracked(plan: &DesignPlan, target: &Molecule) -> Evaluation {
+    let mut cleavage =
+        modified_duplex::CleavageBudget::new(100_000_000).expect("fixed native cleavage bound");
+    let mut scientific = ReplayBudget::plan_local(&mut cleavage);
+    evaluate_native(plan, target, &mut scientific, None)
 }
-
-/// Keep the full freshly reconstructed strand-local state for serial cloning.
-/// This is deliberately private to the native core: a saved report, metadata or
-/// deserialized tracked state cannot substitute for this reconstruction pass.
-pub(crate) fn verify_with_tracked(
-    plan: &DesignPlan,
-    target: &Molecule,
-) -> (VerificationReport, Vec<Option<TrackedDuplex>>) {
-    evaluate(plan, target)
-}
-
-/// Capture the actual final Golden Gate enumeration from the same native pass,
-/// including truncated/withheld pools without an established selected product.
-/// This diagnostic receipt is separate from the private material slots and does
-/// not confer product/chemical authority. Serialized reports cannot supply it.
-pub(crate) fn verify_with_golden_gate_trace(
-    plan: &DesignPlan,
-    target: &Molecule,
-) -> (
-    VerificationReport,
-    Vec<Option<Duplex>>,
-    Option<crate::cloning::golden_gate::GoldenGateReport>,
-) {
-    let mut captured = None;
-    let (report, physical) = evaluate_captured(
-        plan,
-        target,
-        &mut captured,
-        &mut modified_duplex::CleavageBudget::new(100_000_000)
-            .expect("fixed native cleavage bound"),
-    );
-    (
-        report,
-        physical.into_iter().map(|s| s.map(|t| t.duplex)).collect(),
-        captured,
-    )
-}
-
-fn evaluate(
-    plan: &DesignPlan,
-    target: &Molecule,
-) -> (VerificationReport, Vec<Option<TrackedDuplex>>) {
-    evaluate_captured(
-        plan,
-        target,
-        &mut None,
-        &mut modified_duplex::CleavageBudget::new(100_000_000)
-            .expect("fixed native cleavage bound"),
-    )
-}
-/// Execute a native scientific scope even when no coordinate receipt is needed.
-/// QC callers retain the same borrowed owner across nested source replays.
 pub(crate) fn verify_with_tracked_scoped(
     plan: &DesignPlan,
     target: &Molecule,
     scientific: &mut ReplayBudget<'_>,
-) -> (VerificationReport, Vec<Option<TrackedDuplex>>) {
-    let (report, material, _) = evaluate_native(plan, target, &mut None, scientific, None);
-    (report, material)
+) -> Evaluation {
+    evaluate_native(plan, target, scientific, None)
 }
-fn evaluate_captured(
-    plan: &DesignPlan,
-    target: &Molecule,
-    final_golden_gate: &mut Option<crate::cloning::golden_gate::GoldenGateReport>,
-    cleavage_budget: &mut modified_duplex::CleavageBudget,
-) -> (VerificationReport, Vec<Option<TrackedDuplex>>) {
-    let mut scientific = ReplayBudget::plan_local(cleavage_budget);
-    let (report, material, _) =
-        evaluate_native(plan, target, final_golden_gate, &mut scientific, None);
-    (report, material)
-}
-
-/// One fresh execution, with private coordinate receipts produced only by its
-/// actual native operations. Receipt refusal never changes ordinary outcomes.
-pub(crate) fn verify_with_ancestry(
-    plan: &DesignPlan,
-    target: &Molecule,
-) -> (
-    VerificationReport,
-    Result<super::ancestry::ReconstructionTrace, Error>,
-) {
+/// Default bounded capture for a fresh native caller.
+pub(crate) fn verify_with_ancestry(plan: &DesignPlan, target: &Molecule) -> Evaluation {
     let mut cleavage =
         modified_duplex::CleavageBudget::new(100_000_000).expect("fixed native cleavage bound");
     let mut scientific = ReplayBudget::plan_local(&mut cleavage);
-    let (report, _, trace) = evaluate_native(
-        plan,
-        target,
-        &mut None,
-        &mut scientific,
-        Some(
-            super::ancestry::TraceBudget::new(super::ancestry::Limits::default())
-                .expect("fixed trace limits"),
-        ),
-    );
-    (report, trace.expect("requested native ancestry result"))
+    let budget = scientific.advice_trace.clone();
+    evaluate_native(plan, target, &mut scientific, Some(budget))
 }
-
-/// Nested retained-origin replay shares the enclosing actual trace budget.
-/// The returned private receipts come from the same pass as tracked material.
+/// Nested retained-origin replay shares the actual enclosing trace ledger.
 pub(crate) fn verify_with_tracked_ancestry_budget(
     plan: &DesignPlan,
     target: &Molecule,
     scientific: &mut ReplayBudget<'_>,
     trace_budget: super::ancestry::TraceBudget,
-) -> (
-    VerificationReport,
-    Vec<Option<TrackedDuplex>>,
-    Result<super::ancestry::ReconstructionTrace, Error>,
-) {
-    let (report, material, trace) =
-        evaluate_native(plan, target, &mut None, scientific, Some(trace_budget));
-    (
-        report,
-        material,
-        trace.expect("requested shared native ancestry result"),
-    )
+) -> Evaluation {
+    evaluate_native(plan, target, scientific, Some(trace_budget))
 }
 
 fn evaluate_native(
     plan: &DesignPlan,
     target: &Molecule,
-    final_golden_gate: &mut Option<crate::cloning::golden_gate::GoldenGateReport>,
     scientific: &mut ReplayBudget<'_>,
     capture_ancestry: Option<super::ancestry::TraceBudget>,
-) -> (
-    VerificationReport,
-    Vec<Option<TrackedDuplex>>,
-    Option<Result<super::ancestry::ReconstructionTrace, Error>>,
-) {
+) -> Evaluation {
     let mut report = VerificationReport {
         standard_review: None,
         plan_revision: String::new(), target_revision: String::new(),
@@ -205,31 +105,37 @@ fn evaluate_native(
             "Single-nucleotide 3′ tailing is an explicit ideal blunt/OH endpoint transform, not predicted polymerase activity. Method-specific overlap recommendations are advisory sequence checks, not proprietary reagent or experimental compatibility evidence.".into(),
             "Product annotations are projected from source coordinates; clipped, interrupted and uncertain features require review. Unmapped annotations remain source-graph evidence. Imported metadata cannot assert end chemistry.".into()],
     };
-    let admission = execution::admit(plan, target);
-    if let Err(error) = admission {
-        let detail = error.to_string();
-        let message = if detail.len() <= 3500 {
-            format!("Request was refused before plan hashing or material reconstruction: {detail}")
-        } else {
-            "Request failed bounded admission before hashing or reconstruction; overlong diagnostic detail was refused explicitly.".into()
-        };
-        report.findings.push(CheckFinding::new(
-            RuleId::Admission,
-            CheckVerdict::Fail,
-            CheckScope::Plan,
-            message,
-        ));
-        report.status = Status::Invalid;
-        return (
-            report,
-            vec![],
-            capture_ancestry.map(|_| {
-                Err(Error::Unsupported(
-                    "Native ancestry request failed bounded plan admission".into(),
-                ))
-            }),
-        );
-    }
+    let admission = match execution::admit(plan, target) {
+        Ok(admission) => admission,
+        Err(error) => {
+            let detail = error.to_string();
+            let message = if detail.len() <= 3500 {
+                format!(
+                    "Request was refused before plan hashing or material reconstruction: {detail}"
+                )
+            } else {
+                "Request failed bounded admission before hashing or reconstruction; overlong diagnostic detail was refused explicitly.".into()
+            };
+            report.findings.push(CheckFinding::new(
+                RuleId::Admission,
+                CheckVerdict::Fail,
+                CheckScope::Plan,
+                message,
+            ));
+            report.status = Status::Invalid;
+            return Evaluation {
+                report,
+                tracked: Vec::new(),
+                golden_gate: None,
+                trace: capture_ancestry.map(|_| {
+                    Err(Error::Unsupported(
+                        "Native ancestry request failed bounded plan admission".into(),
+                    ))
+                }),
+            };
+        }
+    };
+
     report.plan_revision = plan.revision();
     report.target_revision = target.revision();
     report.planned_steps = plan.steps.len();
@@ -241,6 +147,15 @@ fn evaluate_native(
             blocked_by: vec![],
         })
         .collect();
+    let capture_ancestry = capture_ancestry.or_else(|| {
+        plan.standard
+            .as_ref()
+            .filter(|d| d.reviews.iter().any(|r| !r.prior_bindings.is_empty()))
+            .map(|_| scientific.advice_trace.clone())
+    });
+    if let Some(budget) = &capture_ancestry {
+        scientific.advice_trace = budget.clone();
+    }
     let (trace, trace_error) = match capture_ancestry
         .map(|budget| super::ancestry::TraceBuilder::with_budget(plan.steps.len(), budget))
     {
@@ -251,14 +166,7 @@ fn evaluate_native(
         Some(Err(error)) => (None, Some(error)),
         None => (None, None),
     };
-    let mut execution = Execution::new(
-        plan,
-        report,
-        final_golden_gate,
-        scientific,
-        trace,
-        trace_error,
-    );
+    let mut execution = Execution::new(report, admission, scientific, trace, trace_error);
     execution.reconstruct(plan, target);
     if execution.assess_standard(plan).is_err() {
         return execution.refuse_evidence();

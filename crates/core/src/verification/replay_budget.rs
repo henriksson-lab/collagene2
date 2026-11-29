@@ -13,6 +13,7 @@ pub(crate) enum ReplayScope {
 }
 
 pub(crate) struct ReplayBudget<'a> {
+    pub(crate) advice_trace: super::ancestry::TraceBudget,
     pub(crate) standards: crate::cloning::assembly::standards::declaration::DeclarationBudget,
     pub(crate) pcr: ExactSearchBudget,
     /// Shared optional advice cannot consume work reserved for physical operations.
@@ -24,6 +25,8 @@ pub(crate) struct ReplayBudget<'a> {
 impl<'a> ReplayBudget<'a> {
     pub fn plan_local(cleavage: &'a mut CleavageBudget) -> Self {
         Self {
+            advice_trace: super::ancestry::TraceBudget::new(super::ancestry::Limits::default())
+                .expect("fixed native advice trace bound"),
             standards: crate::cloning::assembly::standards::declaration::DeclarationBudget::new(
                 64_000_000,
             )
@@ -37,6 +40,8 @@ impl<'a> ReplayBudget<'a> {
     }
     pub fn shared_job(cleavage: &'a mut CleavageBudget) -> Self {
         Self {
+            advice_trace: super::ancestry::TraceBudget::new(super::ancestry::Limits::default())
+                .expect("fixed native advice trace bound"),
             standards: crate::cloning::assembly::standards::declaration::DeclarationBudget::new(
                 64_000_000,
             )
@@ -47,6 +52,20 @@ impl<'a> ReplayBudget<'a> {
             physical: Default::default(),
             scope: ReplayScope::SharedJob,
         }
+    }
+    /// Native child chemistry retains its ordinary local PCR/cleavage scope,
+    /// while optional phase work and capability retention remain one job ledger.
+    pub(crate) fn nested_local<T>(
+        &mut self,
+        run: impl FnOnce(&mut ReplayBudget<'_>) -> Result<T, collagene_model::Error>,
+    ) -> Result<T, collagene_model::Error> {
+        let mut cleavage = CleavageBudget::new(100_000_000)?;
+        let mut local = ReplayBudget::plan_local(&mut cleavage);
+        local.advice_trace = self.advice_trace.clone();
+        std::mem::swap(&mut self.standards, &mut local.standards);
+        let result = run(&mut local);
+        std::mem::swap(&mut self.standards, &mut local.standards);
+        result
     }
     pub fn is_shared_job(&self) -> bool {
         self.scope == ReplayScope::SharedJob
@@ -111,7 +130,8 @@ mod tests {
         let (plan, target) = fixture();
         let mut cleavage = CleavageBudget::new(100_000_000).unwrap();
         let mut baseline = ReplayBudget::plan_local(&mut cleavage);
-        let (report, _) = engine::verify_with_tracked_scoped(&plan, &target, &mut baseline);
+        let engine::Evaluation { report: report, .. } =
+            engine::verify_with_tracked_scoped(&plan, &target, &mut baseline);
         assert_eq!(report.product(0).unwrap().sequence, target.sequence);
         let first_work = baseline.pcr_used();
         assert!(first_work > 0);
@@ -122,14 +142,17 @@ mod tests {
         // sequence. Each actual kernel charge still follows the production path.
         let limit = first_work + first_work / 2;
         qc.pcr = ExactSearchBudget::new(limit).unwrap();
-        let (first, _) = engine::verify_with_tracked_scoped(&plan, &target, &mut qc);
+        let engine::Evaluation { report: first, .. } =
+            engine::verify_with_tracked_scoped(&plan, &target, &mut qc);
         assert!(first.product(0).is_some());
         assert_eq!(qc.pcr_used(), first_work);
-        let (second, _) = engine::verify_with_tracked_scoped(&plan, &target, &mut qc);
+        let engine::Evaluation { report: second, .. } =
+            engine::verify_with_tracked_scoped(&plan, &target, &mut qc);
         assert!(second.product(0).is_none());
         assert_eq!(qc.pcr_used(), limit);
         assert!(qc.exhausted());
-        let (third, _) = engine::verify_with_tracked_scoped(&plan, &target, &mut qc);
+        let engine::Evaluation { report: third, .. } =
+            engine::verify_with_tracked_scoped(&plan, &target, &mut qc);
         assert!(third.product(0).is_none());
         assert_eq!(qc.pcr_used(), limit);
 

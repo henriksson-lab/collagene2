@@ -858,8 +858,16 @@ pub fn inspect_plan(
     options: &Options,
 ) -> Result<Report, Error> {
     let context_revision = inspection_revision(plan, target, options)?;
-    let (verification, trace, golden_gate) =
-        verification::engine::verify_with_golden_gate_trace(plan, target);
+    let verification::engine::Evaluation {
+        report: verification,
+        tracked,
+        golden_gate,
+        ..
+    } = verification::engine::verify_with_tracked(plan, target);
+    let trace = tracked
+        .into_iter()
+        .map(|state| state.map(|state| state.duplex))
+        .collect::<Vec<_>>();
     let mut report=Report{engine_version:ENGINE_VERSION.into(),context_revision,plan_revision:crate::encoding::bounded_json::hash(plan)?,target_revision:crate::encoding::bounded_json::hash(target)?,options:options.clone(),verification,product_revision:None,product_length:None,product_topology:None,method:None,junctions:vec![],complete:false,omitted_junctions:0,warnings:vec!["Junction DNA is the expected reconstructed product, not measured material. Window-relative translations do not establish a CDS reading frame, fusion function or experimental success.".into(),"Frames0/1/2 skip calls at the beginning of each explicitly oriented WINDOW; they are not product-origin frames. CDS windows, when available, instead use explicit feature-directed coding geometry and the existing genetic-code engine.".into()]};
     if report.verification.final_product().is_none() {
         report.warnings.push("Final operation did not reconstruct a product. Earlier preparation products are retained in verification evidence but are never presented as final junction DNA.".into());

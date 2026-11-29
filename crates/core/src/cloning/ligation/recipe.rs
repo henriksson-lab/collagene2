@@ -254,17 +254,8 @@ pub fn compile(
         recipe.circular,
         recipe.allow_nicked,
     ));
-    let mut standard = recipe.standard.clone();
-    if let Some(declaration) = &mut standard {
-        declaration.bind_prepared_rows(rows.iter().map(|row| {
-            (
-                row.preparation.role.as_str(),
-                row.preparation.input_id.as_str(),
-                &row.prepared_source,
-            )
-        }));
-    }
-    let compiled = Compiled {
+    let standard = recipe.standard.clone();
+    let mut compiled = Compiled {
         plan: DesignPlan {
             standard,
             name: recipe.name.clone(),
@@ -275,6 +266,12 @@ pub fn compile(
         rows,
         ligation_step,
     };
+    compiled.plan.bind_standard_contexts(
+        compiled
+            .rows
+            .iter()
+            .map(|row| (row.preparation.role.as_str(), &row.prepared_source)),
+    )?;
     crate::encoding::bounded_json::hash(&compiled)?;
     Ok(compiled)
 }
@@ -337,8 +334,11 @@ pub(crate) fn preview_with_tracked(
     let context_revision = preview_revision(inputs, target, recipe, policy)?;
     let compiled = compile(inputs, target, recipe, policy)?;
     let mut scientific = verification::replay_budget::ReplayBudget::plan_local(budget);
-    let (verification, mut trace) =
-        verification::engine::verify_with_tracked_scoped(&compiled.plan, target, &mut scientific);
+    let verification::engine::Evaluation {
+        report: verification,
+        tracked: mut trace,
+        ..
+    } = verification::engine::verify_with_tracked_scoped(&compiled.plan, target, &mut scientific);
     let available = compiled
         .rows
         .iter()
@@ -441,13 +441,13 @@ impl Preview {
         self.verification.validate_documentary()?;
         self.verification.validate_for_plan(&self.compiled.plan)?;
         if let Some(declaration) = &self.compiled.plan.standard {
-            declaration.validate_prepared_rows(self.compiled.rows.iter().map(|row| {
-                (
-                    row.preparation.role.as_str(),
-                    row.preparation.input_id.as_str(),
-                    &row.prepared_source,
-                )
-            }))?;
+            declaration.validate_prepared_rows(
+                &self.compiled.plan,
+                self.compiled
+                    .rows
+                    .iter()
+                    .map(|row| (row.preparation.role.as_str(), &row.prepared_source)),
+            )?;
         }
         let rows = self.compiled.rows.len();
         let steps = self.compiled.plan.steps.len();

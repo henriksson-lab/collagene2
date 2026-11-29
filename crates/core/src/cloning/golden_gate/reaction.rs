@@ -278,24 +278,16 @@ fn compile(
         options: r.options.clone(),
         candidate_index: 0,
     });
-    let mut standard = r.standard.clone();
-    if let Some(declaration) = &mut standard {
-        declaration.bind_prepared_rows(
-            materials
-                .iter()
-                .map(|row| (row.role.as_str(), row.input_id.as_str(), &row.source)),
-        );
-    }
-    Ok((
-        DesignPlan {
-            standard,
-            name: r.name.clone(),
-            inputs: inputs.to_vec(),
-            target_revision: target.revision(),
-            steps,
-        },
-        materials,
-    ))
+    let standard = r.standard.clone();
+    let mut plan = DesignPlan {
+        standard,
+        name: r.name.clone(),
+        inputs: inputs.to_vec(),
+        target_revision: target.revision(),
+        steps,
+    };
+    plan.bind_standard_contexts(materials.iter().map(|row| (row.role.as_str(), &row.source)))?;
+    Ok((plan, materials))
 }
 /// Compile explicit reaction intent without enumerating or accepting imported reports.
 /// Native verification must check both keys against its own fresh enumeration.
@@ -378,8 +370,11 @@ fn assessments(
 pub fn inspect(inputs: &[PlanInput], target: &Molecule, r: &Request) -> Result<Report, Error> {
     let context_revision = inspect_revision(inputs, target, r)?;
     let (probe_plan, materials) = compile(inputs, target, r)?;
-    let (verification, _, pool) =
-        verification::engine::verify_with_golden_gate_trace(&probe_plan, target);
+    let verification::engine::Evaluation {
+        report: verification,
+        golden_gate: pool,
+        ..
+    } = verification::engine::verify_with_tracked(&probe_plan, target);
     let assessments = pool
         .as_ref()
         .map(|p| assessments(&probe_plan, target, p))

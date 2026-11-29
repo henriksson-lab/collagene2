@@ -9,7 +9,9 @@ use crate::{
 use collagene_assembly_standards::{
     assessment::{Certainty, FindingKind, Outcome, Severity},
     grammar::GrammarIssue,
+    input::{Item, Span},
     profile::PHYTOBRICK_2015_ID,
+    rules::RuleIssue,
 };
 use collagene_model::{Molecule, Topology};
 
@@ -22,20 +24,32 @@ fn request(slots: &[&str], dna: &str) -> standards::Request {
     standards::Request {
         profile_id: profile.profile_id,
         profile_identity: profile.profile_identity,
-        parts: slots
+        phase_id: "declared-parts".into(),
+        axes: slots
             .iter()
             .enumerate()
-            .map(|(i, slot)| standards::SourcePart {
-                id: format!("independent-part-{i}"),
+            .map(|(index, _)| standards::SourceAxis {
+                id: format!("axis-{index}"),
                 molecule: Molecule::dna("Literal declared body", dna, Topology::Linear).unwrap(),
-                start: 0,
-                length: dna.len(),
-                reverse: false,
+            })
+            .collect(),
+        items: slots
+            .iter()
+            .enumerate()
+            .map(|(index, slot)| Item {
+                id: format!("independent-part-{index}"),
                 slot: (*slot).into(),
+                axis_id: format!("axis-{index}"),
+                interval: Span {
+                    start: 0,
+                    length: dna.len(),
+                },
+                reverse: false,
                 body_start: 0,
                 body_end: dna.len(),
             })
             .collect(),
+        contexts: Vec::new(),
         limits: Default::default(),
     }
 }
@@ -88,36 +102,41 @@ fn pictured_three_composites_and_exact_alternative_boundary_have_literal_success
         "ACGTTAC",
     ))
     .unwrap();
-    assert!(wrong.assessment.findings.iter().any(|f| matches!(&f.kind, FindingKind::Grammar(GrammarIssue::InvalidTransition { from, to, .. }) if from == "span-aatg-agcc" && to == "span-aggt-gctt")));
+    assert!(wrong.assessment.findings.iter().any(|finding| {
+        matches!(
+            &finding.kind,
+            FindingKind::Grammar(GrammarIssue::InvalidTransition { from, to, .. })
+                if from == "span-aatg-agcc" && to == "span-aggt-gctt"
+        )
+    }));
     assert!(
-        !full
-            .profile
-            .definition
+        !full.profile.definition.phases[0]
             .grammar
             .slots
             .iter()
             .any(|s| s.id == "span-agcc-aggt")
     );
-    let utr = full
-        .profile
-        .definition
+    let utr = full.profile.definition.phases[0]
         .grammar
         .slots
         .iter()
         .find(|s| s.id == "span-tact-ccat")
         .unwrap();
     assert_eq!(
-        (&*utr.left_overhang, &*utr.right_overhang),
+        (
+            &*utr.interface.as_ref().unwrap().left_overhang,
+            &*utr.interface.as_ref().unwrap().right_overhang
+        ),
         ("TACT", "CCAT")
     );
     assert!(utr.name.contains("B1") && utr.name.contains("A4"));
     assert_eq!(
-        full.profile
-            .definition
+        full.profile.definition.phases[0]
             .grammar
             .slots
             .iter()
-            .filter(|s| s.left_overhang == "TACT" && s.right_overhang == "CCAT")
+            .filter(|s| s.interface.as_ref().unwrap().left_overhang == "TACT"
+                && s.interface.as_ref().unwrap().right_overhang == "CCAT")
             .count(),
         1
     );
@@ -135,7 +154,26 @@ fn baseline_bsai_sites_and_additional_compatibility_sites_have_distinct_authorit
     ] {
         let report = standards::assess(&request(&["span-ggag-cgct"], dna)).unwrap();
         assert!(report.assessment.complete);
-        assert!(report.assessment.findings.iter().any(|f| f.severity == severity && matches!(&f.kind, FindingKind::AvoidedSite {rule_id,start:3,end:9,reverse:r,certainty:Certainty::Certain} if rule_id == rule && *r == reverse)), "{dna}: {:?}", report.assessment.findings);
+        assert!(
+            report.assessment.findings.iter().any(|finding| {
+                finding.severity == severity
+                    && matches!(
+                        &finding.kind,
+                        FindingKind::Rule {
+                            rule_id,
+                            issue: RuleIssue::Site {
+                                start: 3,
+                                end: 9,
+                                reverse: orientation,
+                                certainty: Certainty::Certain,
+                                ..
+                            }
+                        } if rule_id == rule && *orientation == reverse
+                    )
+            }),
+            "{dna}: {:?}",
+            report.assessment.findings
+        );
         assert_eq!(
             report.assessment.outcome,
             if rule == "bsai" {
@@ -147,7 +185,15 @@ fn baseline_bsai_sites_and_additional_compatibility_sites_have_distinct_authorit
     }
     let possible = standards::assess(&request(&["span-ggag-cgct"], "AACGGTNTCTT")).unwrap();
     assert_eq!(possible.assessment.outcome, Outcome::Indeterminate);
-    assert!(possible.assessment.findings.iter().any(|f| matches!(&f.kind, FindingKind::AvoidedSite {rule_id,certainty:Certainty::Possible,..} if rule_id == "bsai")));
+    assert!(possible.assessment.findings.iter().any(|finding| {
+        matches!(
+            &finding.kind,
+            FindingKind::Rule {
+                rule_id,
+                issue: RuleIssue::Site { certainty: Certainty::Possible, .. }
+            } if rule_id == "bsai"
+        )
+    }));
     let mut limited = request(&["span-ggag-cgct"], "ACGTTAC");
     limited.limits.max_comparisons = 1;
     let limited_report = standards::assess(&limited).unwrap();
@@ -157,7 +203,7 @@ fn baseline_bsai_sites_and_additional_compatibility_sites_have_distinct_authorit
     changed.profile_identity = "0".repeat(64);
     assert!(standards::assess(&changed).is_err());
     changed = limited.clone();
-    changed.parts[0]
+    changed.axes[0]
         .molecule
         .name
         .push_str(" changed source identity");
@@ -185,14 +231,14 @@ fn original_reverse_and_origin_crossing_intervals_retain_actual_source_coordinat
         ),
     ] {
         let mut req = request(&["span-ggag-cgct"], "ACGTTAC");
-        req.parts[0].molecule = Molecule::dna("Actual original axis", dna, topology).unwrap();
-        req.parts[0].start = start;
-        req.parts[0].reverse = reverse;
+        req.axes[0].molecule = Molecule::dna("Actual original axis", dna, topology).unwrap();
+        req.items[0].interval.start = start;
+        req.items[0].reverse = reverse;
         let report = standards::assess(&req).unwrap();
         assert_eq!(report.assessment.outcome, Outcome::Conforms);
-        assert_eq!(report.sources[0].map_interval(0, 7).unwrap(), expected);
-        assert_eq!(report.sources[0].reverse, reverse);
-        assert_eq!(report.sources[0].revision, req.parts[0].molecule.revision());
+        assert_eq!(report.map_interval(0, 0, 7).unwrap(), expected);
+        assert_eq!(report.assessment.input.items[0].reverse, reverse);
+        assert_eq!(report.sources[0].revision, req.axes[0].molecule.revision());
     }
 }
 
@@ -218,7 +264,11 @@ fn actual_pcr_literal_additions_and_stored_bottom_axis_leave_cloning_unchanged()
             parental_template_treatment: None,
         }],
     };
-    let (baseline, original_states) = engine::verify_with_tracked(&plan, &target);
+    let engine::Evaluation {
+        report: baseline,
+        tracked: original_states,
+        ..
+    } = engine::verify_with_tracked(&plan, &target);
     assert_eq!(baseline.product(0).unwrap().sequence.as_str(), "ACGCTAC");
     let profile = request(&["span-ggag-cgct"], "ACGCTAC");
     for (axis, reverse, strand) in [
@@ -226,25 +276,42 @@ fn actual_pcr_literal_additions_and_stored_bottom_axis_leave_cloning_unchanged()
         (PartAxis::PreparedBottom, true, Strand::Bottom),
     ] {
         plan.standard = Some(Declaration {
-            profile: ProfileRef {
-                profile_id: profile.profile_id.clone(),
-                profile_identity: profile.profile_identity.clone(),
-            },
-            parts: vec![DeclaredPart {
-                role: "explicit whole syntax body".into(),
-                input_id: "body".into(),
-                source_revision: plan.inputs[0].revision.clone(),
-                axis,
-                prepared_source: Some(Source::Step(0)),
-                interval: PartInterval::Full,
-                reverse,
-                slot: "span-ggag-cgct".into(),
-                body_start: 0,
-                body_end: 7,
+            reviews: vec![ReviewDeclaration {
+                id: "literal-prepared-advice".into(),
+                profile: ProfileRef {
+                    profile_id: profile.profile_id.clone(),
+                    profile_identity: profile.profile_identity.clone(),
+                },
+                phase_id: "declared-parts".into(),
+                views: vec![ViewDeclaration {
+                    id: "prepared-body".into(),
+                    role: "explicit whole syntax body".into(),
+                    roots: vec![InputAnchor {
+                        input_id: "body".into(),
+                        source_revision: plan.inputs[0].revision.clone(),
+                    }],
+                    axis,
+                    prepared_source: Some(Source::Step(0)),
+                }],
+                items: vec![DeclaredItem {
+                    id: "whole-body".into(),
+                    slot: "span-ggag-cgct".into(),
+                    view_id: "prepared-body".into(),
+                    interval: PartInterval::Full,
+                    reverse,
+                    body_start: 0,
+                    body_end: 7,
+                }],
+                contexts: Vec::new(),
+                prior_bindings: Vec::new(),
             }],
             limits: Default::default(),
         });
-        let (reviewed, states) = engine::verify_with_tracked(&plan, &target);
+        let engine::Evaluation {
+            report: reviewed,
+            tracked: states,
+            ..
+        } = engine::verify_with_tracked(&plan, &target);
         assert_eq!(reviewed.status, baseline.status);
         assert_eq!(reviewed.findings, baseline.findings);
         assert_eq!(
@@ -260,17 +327,24 @@ fn actual_pcr_literal_additions_and_stored_bottom_axis_leave_cloning_unchanged()
                 .unwrap()
         );
         let advice = reviewed.standard_review.as_ref().unwrap();
-        let DeclaredReviewState::Assessed(report) = &advice.state else {
+        let DeclaredReviewState::Assessed(report) = &advice.reviews[0].state else {
             panic!("actual prepared axis unavailable")
         };
         assert_eq!(report.assessment.outcome, Outcome::Conforms);
-        assert!(
-            matches!(&advice.coordinates[0], CoordinateBinding::PreparedStrand {strand:s,source_length:7,..} if *s == strand)
-        );
+        assert!(matches!(
+            &advice.reviews[0].coordinates[0],
+            CoordinateBinding::PreparedStrand {
+                strand: actual_strand,
+                source_length: 7,
+                ..
+            } if *actual_strand == strand
+        ));
         assert_eq!(
-            advice.map_interval(0, 0, 7).unwrap(),
+            advice.map_interval(0, 0, 0, 7).unwrap(),
             vec![MappedInterval {
-                part_index: 0,
+                review_index: 0,
+                item_index: Some(0),
+                view_id: "prepared-body".into(),
                 axis,
                 start: 0,
                 end: 7,

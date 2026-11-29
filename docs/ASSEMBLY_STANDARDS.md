@@ -1,0 +1,124 @@
+# Assembly-format phase review
+
+Format advice checks the exact phase you declare. It stays separate from native
+molecular reconstruction, the independent target comparison and biological
+function. A scoped format pass is not full-toolkit compliance or experimental
+verification.
+
+Native/WASM compilation, 154 focused cases and the default memory-only MCP
+stdio check pass. [Execution evidence](audits/contextual-standards-current-integration.json)
+records the exact scope. Graphical acceptance has not been performed.
+
+## Inspect an existing source
+
+Open **Assembly standard format**, choose an installed profile and then an
+explicit phase. There is no default phase.
+
+Add parts in the intended order. Each part names a discovered slot, source start,
+length, orientation and body boundaries. Starts are zero-based and body ends are
+exclusive; body offsets index the oriented selected interval. The active source
+is retained once even when several parts reference it. Names do not establish
+module identity and body boundaries are never inferred or stripped automatically.
+
+For a contextual phase, expand **Contexts**, choose its exact context class and
+list member part IDs. Explicitly choose the interval and orientation, or declare
+the entire actual source. A complete circular layout requires an actual circular
+axis and a complete-turn context; a checkbox cannot turn linear DNA into a circle.
+Site matches crossing the stored origin are mapped by the native coordinate owner.
+
+Run the inspection. Findings and successor hints are limited to the selected
+phase, declared inputs and reported search bounds. An incomplete scan cannot
+establish site absence or conformance. Changing the source event, revision or
+settings invalidates displayed findings and coordinate navigation.
+
+## Retain advice with an assembly design
+
+In the assembly wizard, expand **Assembly format phases (advisory)**. Select a
+profile/phase and bind a review to the current captured sources. You may add
+multiple phase reviews, include or exclude items, or add several items on the
+same source. Excluded items retain their source bindings so later changes still
+require explicit rebinding. Rebinding clears that review's old boundaries.
+
+| Coordinate choice | What the body offsets mean |
+|---|---|
+| Original reference | The explicit original source interval, with its chosen orientation |
+| Prepared top/bottom | The actual stored 5′→3′ strand after the declared preparation, including primer additions and end processing |
+| Final assembled product | The actual final native product, bound by the canonical compiler |
+
+Prepared and final views contain compiler-resolved locators; the UI does not guess
+step numbers, lengths or physical state from a viewer molecule. Each view names
+its complete actual input-root roster. A paired-oligo preparation includes both
+top and bottom input/event bindings. A final view includes those extra operands
+as well as the other source inputs. Even an equal-DNA replacement with a different
+bottom event invalidates an old binding.
+
+Declare contexts on one selected view and provide exact member IDs. Context and
+item interval orientations are independent choices. Choosing another axis,
+interval or orientation clears body offsets; changing source or preparation
+settings requires rebinding. Review the method against the intended reference
+through the normal native workflow. Named-design recovery retains declarations,
+not cached scientific authority. Saved protocols retain fresh phase findings and
+realized coordinates alongside the unchanged molecular plan.
+
+## Prior phases and saved products
+
+A phase may require an earlier producer context. The wizard's prior controls
+explicitly name a requirement, consumer item and another review. The native/MCP
+contract also supports a retained producer selected by an actual plan source;
+there is currently no separate retained-producer picker in this wizard control.
+
+A declaration alone cannot satisfy that requirement. The same fresh native
+execution must supply the exact producer occurrence and supported source/body
+projection. Saved products are replayed through their actual native origins.
+Imported JSON, hashes, equal DNA, dependency labels and recorded pass statements
+cannot supply private proof. Missing, unsupported or capped evidence stays
+unresolved. These checks do not establish isolation, stock availability, enzyme
+activity or biological success.
+
+The full report retains both local format assessment and native prior findings.
+`PhaseReview.outcome` combines them; the local assessment may retain its original
+unassessed-prior finding even after a native proof satisfies that requirement.
+Neither outcome changes the overall cloning verification status.
+
+## Scoped SEVA choices
+
+The profile `seva-default-reference-contexts-jx560321-2-jx560322-1` offers four
+explicit phases:
+
+| Phase ID | Checked scope |
+|---|---|
+| `jx560321-2-default-context` | Exact nongadgeted pSEVA111 JX560321.2 default receiver |
+| `jx560322-1-default-context` | Exact nongadgeted pSEVA121 JX560322.1 default receiver |
+| `jx560321-2-fixed-backbone-variable-cargo` | The pinned R6K backbone with explicitly declared nonempty variable cargo |
+| `jx560322-1-fixed-backbone-variable-cargo` | The pinned RK2 backbone with explicitly declared nonempty variable cargo |
+
+Six structural module intervals cover the complete circle. They have no invented
+fusion interface. Real leading boundary bases stay in the selected item, outside
+its separately declared body. Exact receiver phases bind the deposited whole
+context and body identities; variable-cargo phases bind the five noncargo whole
+items without requiring the deposited cargo or whole-vector identity.
+
+Reserved principal boundaries, layout and fixed sequence identities are checked
+in their stated scopes. Intentional default MCS/NotI sites are permitted. These
+phases do not apply a blanket twenty-site domestication policy to a whole vector,
+and do not certify gadgets, transcription direction, marker/origin function,
+curator endorsement or SEVA Golden Standard. Deposit versions and profile/data
+pins remain distinct. [Source and rights notice](../crates/assembly-standards/data/seva-default-contexts/NOTICE.md).
+
+## MCP and bounds
+
+Use `list_assembly_standards` to discover current profile identities, phases and
+scope. `check_assembly_standard` accepts explicit immutable-document axes plus
+item/context descriptors; it makes no edits. `propose_plan` requires nullable
+`standard`, and `verify_plan.standard_review.reviews` preserves each native phase
+outcome, local findings, prior evidence, limits and pins. Full JSON artifacts
+retain complete evidence. [Exact MCP fields](MCP.md).
+
+Hard limits include 16 declared phase reviews, 128 views and 128 items across reviews, 16
+contexts, two million admitted axis bases, 64 million shared format/projection
+work units and 4,096 local findings. Declarations are bounded to 128 KiB; local
+assessment JSON to 1 MiB, source-bound reports to 2 MiB and native declared review
+envelopes to 2 MiB + 256 KiB. Private native proof retention shares a 128-witness /
+1 MiB descriptor budget across nested replay. Caps remain explicit; phases do
+not multiply whole-job allowances. These are resource limits, not calibrated
+accuracy or experimental-success estimates.

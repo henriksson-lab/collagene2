@@ -518,10 +518,10 @@ pub fn PlanEditingView(
         <h2>"Edit cloning plan"</h2><p class="helper">"Edit declarations, then apply and verify the complete candidate. Existing scientific results are not carried over to the edited plan."</p>
         <p class="helper">{format!("Independent target remains fixed · {}…",short(&target))}</p>
         <Show when=move || standard.with(|standard| standard.as_ref().is_some_and(|standard|
-            standard.parts.iter().any(|part| !matches!(part.axis,
+            standard.reviews.iter().flat_map(|review| &review.views).any(|view| !matches!(view.axis,
                 collagene_core::cloning::assembly::standards::declaration::PartAxis::OriginalReference)
-                && part.prepared_source.is_none())))>
-            <p class="helper">"Prepared-part format advice needs rebinding. Body declarations are retained."</p>
+                && view.prepared_source.is_none())))>
+            <p class="helper">"Prepared-view advice needs rebinding. Item and context declarations are retained."</p>
         </Show>
         <Show when=move||stale.get()><p role="alert">"The workspace changed. Close and reopen this editor before applying changes."</p></Show>
         <fieldset disabled=move||stale.get()>

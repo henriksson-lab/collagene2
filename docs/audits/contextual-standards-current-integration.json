@@ -1,0 +1,606 @@
+{
+  "recorded_at": "2026-11-29T05:29:07.593376+00:00",
+  "scope": "Explicit assembly-standard phases, shared actual axes/items/contexts, native same-invocation producer prerequisites, compiler-bound prepared/final views, web/MCP/HTML/PDF integration, and four scoped SEVA phases.",
+  "source": {
+    "base_commit": "0eee725150625c858e2b5c2dc5feac6dd761499c",
+    "changed_files": {
+      "crates/assembly-standards/README.md": {
+        "sha256": "f50154d9400fa54220a91dca0623f0dceb9068a6d7b594804ba72cb546c90d58",
+        "bytes": 11527
+      },
+      "crates/assembly-standards/data/moclo-l0-2011/profile.json": {
+        "sha256": "f8a3205d53cad88bcad159167291b119ec24c12ed43981c817a7ef14dd144501",
+        "bytes": 10876
+      },
+      "crates/assembly-standards/data/phytobrick-2015/profile.json": {
+        "sha256": "75baa6c9049554c2f41169ac915d8f66a53cf8944156ad216a819c76eee5aca1",
+        "bytes": 63039
+      },
+      "crates/assembly-standards/data/rfc10-2007/profile.json": {
+        "sha256": "8d9950a053ee00cb2194771c89300eea1813b988876465873ca90d5aba0a2201",
+        "bytes": 10253
+      },
+      "crates/assembly-standards/data/rfc1000-l0-2026/profile.json": {
+        "sha256": "28db9c60eb37c625fce91e14f6b267a6d826ae2c2f24710511f5843959806dde",
+        "bytes": 7586
+      },
+      "crates/assembly-standards/data/seva-default-contexts/NOTICE.md": {
+        "sha256": "c0fbf437779e65c15b894fe694523f61f3bd8170082810e86bceba87802e42f1",
+        "bytes": 3768
+      },
+      "crates/assembly-standards/data/seva-default-contexts/profile.json": {
+        "sha256": "f4678ef59b99b950bfb28d458498cd877c9345ffa62e6026b77267fd3818a1e3",
+        "bytes": 88268
+      },
+      "crates/assembly-standards/data/seva-default-contexts/source-provenance.json": {
+        "sha256": "a0b40a624a980aa73edea30fc7f2a6d88072cfc362c2e9ae7ac85d19f838282d",
+        "bytes": 5087
+      },
+      "crates/assembly-standards/data/ytk-2015/profile.json": {
+        "sha256": "a2ed6fb7157e61e28592e6c4bebf747ab93e3352f4aa0961d5f7c03a0b386a7b",
+        "bytes": 14548
+      },
+      "crates/assembly-standards/src/assessment.rs": {
+        "sha256": "e6452bd3f46a2b9d66f7b08691a6cf3199f7f422a75cbc7e9579114ba4add3de",
+        "bytes": 38963
+      },
+      "crates/assembly-standards/src/assessment_seed.rs": {
+        "sha256": "7648d50a2e16e06e3600e47609592713991b13cf570207cb2dd57da8fe01da3a",
+        "bytes": 5421
+      },
+      "crates/assembly-standards/src/grammar.rs": {
+        "sha256": "6eb0accb7d2d945a1e4bfb8ceed11e1e7206985152e4a88e5cb225110b494272",
+        "bytes": 12317
+      },
+      "crates/assembly-standards/src/input.rs": {
+        "sha256": "9e28f7a5ab1313e208f955890372c8914188610b6de1fb1092a32f6b51f15db4",
+        "bytes": 8753
+      },
+      "crates/assembly-standards/src/lib.rs": {
+        "sha256": "80a632fa3e010440398481f8cdbf1c4a96bd5f486fd609b2f7614a159dc0d48d",
+        "bytes": 3193
+      },
+      "crates/assembly-standards/src/profile.rs": {
+        "sha256": "d8888a7416b567a3bd7606ecfc061a5b30560c6968970a45687736cf128d731a",
+        "bytes": 22037
+      },
+      "crates/assembly-standards/src/rules.rs": {
+        "sha256": "472fca64af22e0054511c11d19f16a66bc676e91054368d69c4001063572e2ed",
+        "bytes": 9704
+      },
+      "crates/assembly-standards/tests/fixtures/seva-default-contexts/JX560321.2.dna": {
+        "sha256": "277e20bb1f9697038c488689004e7b38a344d4837001ea711315f50a8f05da4c",
+        "bytes": 2094
+      },
+      "crates/assembly-standards/tests/fixtures/seva-default-contexts/JX560322.1.dna": {
+        "sha256": "99f8bd85fa71fe2336d44c161f4ce4af3d5c671f01021f519e0f8b4af9f4e893",
+        "bytes": 3924
+      },
+      "crates/assembly-standards/tests/fixtures/seva-default-contexts/SOURCE_NOTICE.md": {
+        "sha256": "52cc077136705769b26e488da20fd6d7f2648184a70fca19f78e7adace677fb3",
+        "bytes": 1514
+      },
+      "crates/assembly-standards/tests/moclo2011.rs": {
+        "sha256": "50a7242882144670ce46d96f18c6a7e344ecba88c74e1824e5149bcda8596ebb",
+        "bytes": 12483
+      },
+      "crates/assembly-standards/tests/phase_contexts.rs": {
+        "sha256": "333afb9919e46eb1b2f54a1931153b4ac635544de2b536f3ad704f0abaa26d51",
+        "bytes": 23253
+      },
+      "crates/assembly-standards/tests/phytobrick2015.rs": {
+        "sha256": "1e95c04ef7811a6036710cacc8b4c311978b5e801e347a95d4e3cf58c98d34e3",
+        "bytes": 11422
+      },
+      "crates/assembly-standards/tests/rfc10.rs": {
+        "sha256": "c77acb76c23006f0447efa0d629c298da2f99ec9006e9c29a05b613ca9f0bdf8",
+        "bytes": 12331
+      },
+      "crates/assembly-standards/tests/rfc1000.rs": {
+        "sha256": "099762233927552be3d0cd0ac24ed8207032eb52f0e74f9986b5bfe7bd2a6e59",
+        "bytes": 10701
+      },
+      "crates/assembly-standards/tests/seva_contexts.rs": {
+        "sha256": "8e8c5d96395da81b45379c8282f3616a2c051fcd68438b60180168831fc7cbcc",
+        "bytes": 11902
+      },
+      "crates/assembly-standards/tests/support/mod.rs": {
+        "sha256": "a0bf2c84e2b50b3bd56c2841ef94d4f035d5f9b2a672ad0d8df35206f83c8c3e",
+        "bytes": 1908
+      },
+      "crates/assembly-standards/tests/ytk2015.rs": {
+        "sha256": "e0f686f14157fefef956f9db3e6bfdeac57567d41a7c16ba06dd1645eb37d431",
+        "bytes": 7106
+      },
+      "crates/core/src/cloning/assembly/junctions.rs": {
+        "sha256": "3192ff5157db9478a2aa59e7f183cfcd102b569bfdd1d9f3e4ededa78faf63d8",
+        "bytes": 53062
+      },
+      "crates/core/src/cloning/assembly/library_history.rs": {
+        "sha256": "cfeb2c12662c86e6716c9babe373083451ab3ef49d39569e3cdf773f790d7726",
+        "bytes": 19404
+      },
+      "crates/core/src/cloning/assembly/recipe.rs": {
+        "sha256": "2ed2b1b1ab9e6ca8ac1ef3b4e0ab7cf2cd2ecc56cb357f652978fb12ed200e4d",
+        "bytes": 93486
+      },
+      "crates/core/src/cloning/assembly/standards.rs": {
+        "sha256": "2c28c2b4bcb57df11ba02f709d811c527b42c0de3c5a04ffefb96fd27e6de299",
+        "bytes": 25111
+      },
+      "crates/core/src/cloning/assembly/standards/declaration.rs": {
+        "sha256": "9e4e9541dc28371dc24285ce5224ad41433b1f819fb83b99d7f605ef39447afd",
+        "bytes": 3303
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/assessment.rs": {
+        "sha256": "a9ba12f45723ab8f9c1e553f34b8b422cff7d3a56cc4077fca8c1178dcf85872",
+        "bytes": 24161
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/budget.rs": {
+        "sha256": "017b3fe3274c362cfd54cb6645d8c3813e20bb8c84e29de81e646cb7323293dd",
+        "bytes": 3238
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/model.rs": {
+        "sha256": "173640b964dc8e63db5a291d3f6bf05cb4d3a6b4fb30187d661827df20e369fd",
+        "bytes": 21396
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/phase_tests.rs": {
+        "sha256": "8beb159cacdb82d523b99cead271343ca0146600a6169386f7b967f97be587ba",
+        "bytes": 27428
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/phase_tests/retained.rs": {
+        "sha256": "b877f8e9055473084f3f791f2097fe1122eefdaad300e4563addfe2460daccdb",
+        "bytes": 39704
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/resolve.rs": {
+        "sha256": "22c5fc72cca2f1a4f40c15f0eb61371e92c545d2f478b19f8fecfe09b0871621",
+        "bytes": 17102
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/review.rs": {
+        "sha256": "30e63a9706c819e9a852b43ec19d76f97c8a1ff9641d8069cadb4ed35e169f09",
+        "bytes": 29479
+      },
+      "crates/core/src/cloning/assembly/standards/declaration/witness.rs": {
+        "sha256": "a0f67b9d9025732a75ee79ccca30828a7199e2def4b985add07de2203faecfc9",
+        "bytes": 14818
+      },
+      "crates/core/src/cloning/assembly/standards/declared_tests.rs": {
+        "sha256": "db3c29af5b54e2f3afcbefd6c2e40a0133ab627b40916c7b4880dea7f79d222b",
+        "bytes": 21610
+      },
+      "crates/core/src/cloning/assembly/standards/mapping_tests.rs": {
+        "sha256": "0b15dccb46aba062cc7778a203a4f6fbe0f7f02afd5ceac01e597d1d590b9de8",
+        "bytes": 7087
+      },
+      "crates/core/src/cloning/assembly/standards/phyto_tests.rs": {
+        "sha256": "7e2d2ef815d42649922d2d43540402067a4a9c49a44a6dc5e4feac7008d8da0a",
+        "bytes": 12780
+      },
+      "crates/core/src/cloning/assembly/standards/prepared_tests.rs": {
+        "sha256": "b16921f2c4717b131a3405ca3d8f7a34ca58baf167304a13f2295178bf1346b4",
+        "bytes": 22312
+      },
+      "crates/core/src/cloning/golden_gate/reaction.rs": {
+        "sha256": "740f7b31ba8753617a03ef4423b46fd51984aff6c71796c8db18267cf9181d6b",
+        "bytes": 23794
+      },
+      "crates/core/src/cloning/ligation/recipe.rs": {
+        "sha256": "ab834dc8b84f07bf1f249a65343e7eb1306fef4e07f5a5741e4f1a01d0bc5a27",
+        "bytes": 24072
+      },
+      "crates/core/src/cloning/ligation/tailing_recipe.rs": {
+        "sha256": "04ec7ccfbe4d4f08ecb7b1bf94b2028f4608e8f3030a6a8b00290589fb860063",
+        "bytes": 21420
+      },
+      "crates/core/src/cloning/restriction/ivt_linearization.rs": {
+        "sha256": "c103ae6bfba34c6264503bf42279809c3fd0a165ae6d146aa59b498761152d98",
+        "bytes": 37501
+      },
+      "crates/core/src/construct_qc/causal/history.rs": {
+        "sha256": "94b6c7dc0d4cda017285527fd8c4c2ad021dc6540de54c6fad02c8e67cfc44ab",
+        "bytes": 48838
+      },
+      "crates/core/src/documents/workspace.rs": {
+        "sha256": "35766c6c8593aebc6e9311f8b0c609c3e9069c84e96d818a42844fb060ce5470",
+        "bytes": 54931
+      },
+      "crates/core/src/encoding/bounded_json.rs": {
+        "sha256": "3a3c24fac8a62dffb0f6495ae019858f6d76255f6b6d2f8724524444cc5a746b",
+        "bytes": 1641
+      },
+      "crates/core/src/encoding/mod.rs": {
+        "sha256": "7b10072815bf436feb9e25d7652a46e595ebe4f4fb07e1b775be9a577d243a77",
+        "bytes": 384
+      },
+      "crates/core/src/lib.rs": {
+        "sha256": "ffff19b9b34ba386d93a6e59233b63214725f10725da8e3b5a42ff07c72c7eb9",
+        "bytes": 618
+      },
+      "crates/core/src/material/capsule.rs": {
+        "sha256": "921073154f3ef3a66646d029fb0ed11b3256f728659a2ff986a0905689eaa5eb",
+        "bytes": 72986
+      },
+      "crates/core/src/material/run.rs": {
+        "sha256": "812377f4e72a85295d99bbbe82dea6f660550b1ca69b016372152b0da9f5582c",
+        "bytes": 29122
+      },
+      "crates/core/src/output/standard_review.rs": {
+        "sha256": "da6c1652b66106155df0f32a64d8dfd556be84a6817398a68fc83d3e170bc8bd",
+        "bytes": 7102
+      },
+      "crates/core/src/planning/combinatorial/mod.rs": {
+        "sha256": "bff5455a247cfb7bfe77d986112c333156fefb6ed1806df6ea02c8609180038c",
+        "bytes": 91538
+      },
+      "crates/core/src/planning/combinatorial/recombination.rs": {
+        "sha256": "f916d922c8ba2e305b2be2461bada9a367ec7c93c1e1ddde3e6fbf552c748b35",
+        "bytes": 5657
+      },
+      "crates/core/src/planning/editing.rs": {
+        "sha256": "0f0d26b1f1a745f7377462fba9cbae94a601cd9a6273caec5e8310e763971613",
+        "bytes": 12855
+      },
+      "crates/core/src/protocol/schema.rs": {
+        "sha256": "97abcbc8f442c0819b6749bfa6a245d613b25f05f8eb58e00fbdc251ab0e063a",
+        "bytes": 53331
+      },
+      "crates/core/src/verification/ancestry.rs": {
+        "sha256": "69eedeb94a3efdee9696536ae22799af54bd4fc13eb131485f09f34b17c2e725",
+        "bytes": 81177
+      },
+      "crates/core/src/verification/ancestry/tests.rs": {
+        "sha256": "2c14ac6b396e1d1124d341c6666158cfda1b5924afd42e7d53fe368d152194e0",
+        "bytes": 39022
+      },
+      "crates/core/src/verification/engine.rs": {
+        "sha256": "b3e0958395455f17aa1f120ca81822e7428e7df120b179cc3196c82175988353",
+        "bytes": 16130
+      },
+      "crates/core/src/verification/engine/execution.rs": {
+        "sha256": "a291834a63d0ba6ea0e6d40c3153248baf16eff0c01d3aae5c14a6d3c91de70a",
+        "bytes": 35801
+      },
+      "crates/core/src/verification/engine/operation.rs": {
+        "sha256": "477c64ee64818f61ed583e5ecd4d803b90923f26a77b2e6ae0a2722730189dff",
+        "bytes": 142095
+      },
+      "crates/core/src/verification/engine/standard_prior.rs": {
+        "sha256": "37d0ea6407188b17f9052ad2514522594f71eb120be94cf21d86ad4a7ca2527b",
+        "bytes": 19077
+      },
+      "crates/core/src/verification/mod.rs": {
+        "sha256": "443bb63463abd5244cbaa913b1a25c320f183c2c406a057aa2d6258a64136da8",
+        "bytes": 364
+      },
+      "crates/core/src/verification/replay_budget.rs": {
+        "sha256": "cadc1c8519b6c1e8ca0a5c32c2622d5ee4bf2bf93b1d7759b3f3f5c37ff8637c",
+        "bytes": 6886
+      },
+      "crates/core/tests/analysis/design_checks.rs": {
+        "sha256": "caa3d19d0af8e40bb8200f7a1fd89999ec972fd05a28abad0f89300f6248ae16",
+        "bytes": 10686
+      },
+      "crates/core/tests/history/workspace/workspace.rs": {
+        "sha256": "1b76d3fd544106ccfa8fa7219b6b6ca884ad50c0c75855197866a1d49f969125",
+        "bytes": 38684
+      },
+      "crates/core/tests/verification/design/plan_editing.rs": {
+        "sha256": "75bf0590a01f13699daea3b56fa9151bc09dc8d5c65711f6dbba40ad3c5e12ed",
+        "bytes": 22064
+      },
+      "crates/mcp/src/tools/analysis/design_checks.rs": {
+        "sha256": "89c1065ad4f3fd3e1e0db7e21ad26aa8f5b997d96e5f853f61ccee8428551086",
+        "bytes": 16948
+      },
+      "crates/mcp/src/tools/assembly/intents.rs": {
+        "sha256": "dfd2a9586348d49a9209a0182b97889e8dc4b84c4b600451bfb12c807ed11140",
+        "bytes": 44208
+      },
+      "crates/mcp/tests/analysis/design_checks.rs": {
+        "sha256": "c68b51ff8338acac1490274a1879995d5fd865617a0dbf9b153f4a524ac1aa1e",
+        "bytes": 30258
+      },
+      "crates/mcp/tests/workspace/workspace_read_tools.rs": {
+        "sha256": "85079722c5420e74f0d7e0b55f503c737229a49b962ebef834642b3467904b85",
+        "bytes": 40735
+      },
+      "crates/web/src/assembly/draft/assembly_standard_context_view.rs": {
+        "sha256": "eca7c10036e31e291663eeaae39c9a078f6cb923467377ae6f2556aa2ce6498c",
+        "bytes": 15011
+      },
+      "crates/web/src/assembly/draft/assembly_standard_model.rs": {
+        "sha256": "81e191e7d03d5bdfab4b10e12e5fc588097003f6433550ddcc93c24b447463ae",
+        "bytes": 27956
+      },
+      "crates/web/src/assembly/draft/assembly_standard_view.rs": {
+        "sha256": "911000fb22f0680274ad0b9bbb3161476aeca6d15edb09f83a1fcf390e118b2f",
+        "bytes": 30066
+      },
+      "crates/web/src/assembly/draft/mod.rs": {
+        "sha256": "49a4dbde057c92cb9ab98e44359e0e5929d37f4fcd0a63f0fc4512c36adc9005",
+        "bytes": 1050
+      },
+      "crates/web/src/assembly/draft/model/tests/standard_tests.rs": {
+        "sha256": "b0e1ca884cb34cd188ea33e9742e17c1eb75c70f5608642a81c3a900a41a6a41",
+        "bytes": 29171
+      },
+      "crates/web/src/assembly/library/assembly_saved_designs_model.rs": {
+        "sha256": "3d3253817f3adb74597f826cf54ed6f5d47af47945b612da7208c0f174b4269d",
+        "bytes": 52706
+      },
+      "crates/web/src/assembly/standards_view.rs": {
+        "sha256": "15395272199122710eb4472ee95a1ad7c7d1750ec7eac4842ed9cd7737c41d3f",
+        "bytes": 11843
+      },
+      "crates/web/src/assembly/standards_view/controls.rs": {
+        "sha256": "19580d85c3eb05e4adb40df7f54438b5c3f24c5a72593f774b1d8dc8bfabdc38",
+        "bytes": 12446
+      },
+      "crates/web/src/assembly/standards_view/model.rs": {
+        "sha256": "e4c8473819eec4889f7834b6254e2a610b4286adee062a08e3ef13e4d9feb3ac",
+        "bytes": 6114
+      },
+      "crates/web/src/protocol/plan_editing_view.rs": {
+        "sha256": "a390ed69193d474d057eace59769496f2aef2376162df997a3299c9387affefc",
+        "bytes": 50371
+      },
+      "crates/web/src/protocol/verification_view.rs": {
+        "sha256": "5ba98382484297abf727b5f23d846ba0355782918987c7fba82f7be389a23d90",
+        "bytes": 11218
+      },
+      "docs/ASSEMBLY_STANDARDS.md": {
+        "sha256": "6a94efd2cc851af0065cbda9b783d31195d4483e217378752a1c93c236bd83be",
+        "bytes": 7321
+      },
+      "docs/ASSEMBLY_WORKFLOW.md": {
+        "sha256": "f0fade9a0d9ddb8a61f3f7e8c4f7ea020c94cdf268806cc216d129d06766c1df",
+        "bytes": 8102
+      },
+      "docs/DELIVERY_AUDIT.md": {
+        "sha256": "81065eecd37ce189486926d0c9fd2190b40b9ca752965876a43561c02c9f47cb",
+        "bytes": 36330
+      },
+      "docs/DESIGN_CHECKS.md": {
+        "sha256": "47be3e0fcf19152f6fc7eceec1f6c32295754f4c2495121710097a4be44b08d8",
+        "bytes": 9966
+      },
+      "docs/MCP.md": {
+        "sha256": "4d4cf4d62a591b92a41c89033603b2da39ac23a057cab91116f1499c8df490da",
+        "bytes": 169500
+      },
+      "docs/PROJECT_PLAN.md": {
+        "sha256": "bf22f32ef374d18595e83597a203958a9f8149815c1e74f81b1f52a5a415bc83",
+        "bytes": 455196
+      },
+      "docs/audits/assembly-standard-remaining-profiles-current.md": {
+        "sha256": "ac4bc82f6ce3f80468cc43bc996a85d2d7c53c861bfe6625eb680869f6dcb266",
+        "bytes": 4866
+      },
+      "docs/audits/contextual-standards-admission-current.md": {
+        "sha256": "7f11d43c977a81c0aa40030eae574aea7b10f127711fa9e6b68b98f4e5f37cdb",
+        "bytes": 3678
+      }
+    }
+  },
+  "current_formats": {
+    "worker": 149,
+    "candidate": 41,
+    "plan": 39,
+    "science": 45,
+    "active_draft": 30,
+    "active_draft_kind": "assembly-draft-v30",
+    "combinatorial_design": 7,
+    "profile_schema": 2,
+    "local_assessment_engine": "assembly-standard-assessment-2",
+    "native_declared_engine": "declared-source-standard-review-3"
+  },
+  "compilation": {
+    "native": {
+      "exit_code": 0,
+      "seconds": 105.79021215438843,
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-core",
+        "-p",
+        "collagene-mcp",
+        "-p",
+        "collagene-web",
+        "-p",
+        "collagene-recombination",
+        "-p",
+        "collagene-assembly-standards",
+        "-p",
+        "collagene-desktop-host",
+        "-p",
+        "collagene-desktop-mcp",
+        "-p",
+        "collagene-desktop-sync-host",
+        "-p",
+        "collagene-library-host",
+        "-p",
+        "collagene-library-sharing",
+        "-p",
+        "collagene-repository",
+        "-p",
+        "collagene-design-exchange",
+        "--features",
+        "collagene-core/json-schema",
+        "--no-run",
+        "--message-format=json"
+      ],
+      "env": {
+        "TMPDIR": "/big/temp/collagene2-tmp",
+        "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_TEST_DEBUG": "0"
+      }
+    },
+    "wasm": {
+      "exit_code": 0,
+      "seconds": 549.0578982830048,
+      "command": [
+        "cargo",
+        "check",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-web",
+        "--bins",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--message-format=json"
+      ],
+      "env": {
+        "TMPDIR": "/big/temp/collagene2-tmp",
+        "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_TEST_DEBUG": "0"
+      },
+      "retained_after_test_only_corrections": [
+        "crates/core/src/cloning/assembly/standards/declaration/phase_tests.rs",
+        "crates/core/src/cloning/assembly/standards/declaration/phase_tests/retained.rs",
+        "crates/core/src/cloning/assembly/standards/declared_tests.rs",
+        "crates/core/src/cloning/assembly/standards/prepared_tests.rs",
+        "crates/web/src/assembly/draft/model/tests/standard_tests.rs"
+      ]
+    }
+  },
+  "execution": {
+    "effective": {
+      "unique_cases": 154,
+      "passed": 154,
+      "failed": 0,
+      "first_passed": 145,
+      "first_failed": 9,
+      "first_retry_cases": 13,
+      "last_retry_cases": 1,
+      "reason": "Corrected fixture flanks/limits/presentation assertions and actual generated-call component selection; passing unaffected cases retained. Production/WASM inputs unchanged after their passing check."
+    },
+    "case_inventory": "docs/audits/contextual-standards-current-cases.tsv",
+    "case_inventory_sha256": "16065fc43f6c290415bd0751bb8814bdad67aa3287ed3feb9eaf31b81ed8f721",
+    "by_harness": [
+      {
+        "package": "collagene-assembly-standards",
+        "target": "moclo2011",
+        "selected": 6
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "phase_contexts",
+        "selected": 10
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "phytobrick2015",
+        "selected": 7
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "rfc10",
+        "selected": 7
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "rfc1000",
+        "selected": 6
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "seva_contexts",
+        "selected": 5
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "ytk2015",
+        "selected": 4
+      },
+      {
+        "package": "collagene-core",
+        "target": "analysis",
+        "selected": 1
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "selected": 70
+      },
+      {
+        "package": "collagene-core",
+        "target": "history",
+        "selected": 10
+      },
+      {
+        "package": "collagene-core",
+        "target": "verification",
+        "selected": 11
+      },
+      {
+        "package": "collagene-mcp",
+        "target": "analysis",
+        "selected": 2
+      },
+      {
+        "package": "collagene-mcp",
+        "target": "workspace",
+        "selected": 3
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "selected": 12
+      }
+    ],
+    "stdio": {
+      "exit_code": 0,
+      "seconds": 2.8922293186187744,
+      "command": [
+        "python3",
+        "scripts/mcp_smoke.py",
+        "/big/temp/collagene2-lean-target/debug/collagene-mcp"
+      ],
+      "binary_sha256": "b673d30941977eb99706ef3902f8f286ac15b1e11782ae101c688167fecddc80",
+      "tool_count": 237,
+      "configuration": "Default memory-only stdio; no external storage/provider flags."
+    }
+  },
+  "corrections": {
+    "compiler": "Direct lifetime/owned-source index, exact Profile catalog-pin arguments and Result/Option trace caller fixes; browser-only module guard; cloned option label ownership.",
+    "security": "Explicit extra priors must match the resolved requirement and actual consumer slot; same-snapshot aliases honor explicit producer locator; retained aliases prove actual sealed whole-source event-presentation paths instead of equal state/scope.",
+    "fixtures": "Actual PCR AAA/GGG flanks explicitly declared, whole-body declarations explicitly have no outside flanks; requested part/base budgets match actual selected-item work. Removed superseded wording assertions. Genuine disconnected PCR consumes the unselected saved origin; actual generated source-call/component selection replaces stale hardcoded component index.",
+    "retries": "Initial154 selected cases:145pass/9fail.13affectedcases retried (including4passed shared-factory callers):12pass/1fail. One diagnostic-only replay identified SeedOutsideComponent, followed by successful single-case replay. Unchanged passing cases were retained."
+  },
+  "resource_layout": {
+    "rust_files": 1564,
+    "directories": 281,
+    "violations": 0,
+    "size_warnings": 0,
+    "command": [
+      "python3",
+      "scripts/check_rust_layout.py"
+    ],
+    "limits": "At most20 direct Rust files per directory, max5000lines/file, review at3000; authored source only."
+  },
+  "disk_recovery": {
+    "obsolete_static_ci_copies_removed": 3,
+    "obsolete_nested_build_output_directories_removed": 10,
+    "nested_build_allocated_bytes_reclaimed": 5238419456,
+    "root_free_at_checkpoint": "about5.3GiB",
+    "preserved": "All source directories, active previews, runtime databases, current evidence and the existing shared Collagene Cargo cache."
+  },
+  "not_established": [
+    "Full-toolkit or biological/experimental compliance",
+    "EMMA/current next-batch rules or full YTK/SEVA hierarchy",
+    "Large/staged GUI authoring",
+    "Browser/application HTTP/live-provider/installed-platform acceptance",
+    "Exact-source remote CI before publication"
+  ],
+  "goal_status": "Active; full product scope and final user review remain."
+}

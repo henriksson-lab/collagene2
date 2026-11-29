@@ -1624,6 +1624,7 @@ impl ReplayEvidence {
 }
 
 pub(crate) struct Replayed {
+    pub retained: Option<crate::material::run::RetainedReplay>,
     pub reference: Molecule,
     pub tracked: TrackedDuplex,
     pub evidence: ReplayEvidence,
@@ -1631,7 +1632,7 @@ pub(crate) struct Replayed {
 }
 /// Native operation implementation: every use performs a new scoped evaluation.
 pub(crate) fn replay(origin: &Capsule, source: &Molecule) -> Result<Replayed, Error> {
-    replay_native(origin, source, None).map(|(fresh, _, _, _)| fresh)
+    replay_native(origin, source, None)
 }
 /// Retained run receipts are produced by the same pass that proves tracked state.
 pub(crate) fn replay_scoped(
@@ -1639,15 +1640,7 @@ pub(crate) fn replay_scoped(
     source: &Molecule,
     replay: &mut crate::verification::replay_budget::ReplayBudget<'_>,
     trace: Option<crate::verification::ancestry::TraceBudget>,
-) -> Result<
-    (
-        Replayed,
-        crate::verification::ancestry::OriginBinding,
-        Option<Result<crate::verification::ancestry::ReconstructionTrace, Error>>,
-        Option<Molecule>,
-    ),
-    Error,
-> {
+) -> Result<Replayed, Error> {
     replay_native(origin, source, Some((replay, trace)))
 }
 fn replay_native(
@@ -1657,15 +1650,7 @@ fn replay_native(
         &mut crate::verification::replay_budget::ReplayBudget<'_>,
         Option<crate::verification::ancestry::TraceBudget>,
     )>,
-) -> Result<
-    (
-        Replayed,
-        crate::verification::ancestry::OriginBinding,
-        Option<Result<crate::verification::ancestry::ReconstructionTrace, Error>>,
-        Option<Molecule>,
-    ),
-    Error,
-> {
+) -> Result<Replayed, Error> {
     origin.validate_documentary()?;
     if source.revision() != origin.selection.event.revision {
         return Err(Error::Format(
@@ -1680,61 +1665,37 @@ fn replay_native(
         inputs: origin.inputs.clone(),
         products: origin.products.clone(),
     };
-    let (mut report, mut states, trace) = match capture {
+    let evaluation = match capture {
         Some((replay, trace_budget)) => {
+            let run = |scope: &mut crate::verification::replay_budget::ReplayBudget<'_>| {
+                Ok(match trace_budget {
+                    Some(budget) => verification::engine::verify_with_tracked_ancestry_budget(
+                        &candidate.plan,
+                        &origin.target,
+                        scope,
+                        budget,
+                    ),
+                    None => verification::engine::verify_with_tracked_scoped(
+                        &candidate.plan,
+                        &origin.target,
+                        scope,
+                    ),
+                })
+            };
             if replay.is_shared_job() {
-                match trace_budget {
-                    Some(trace_budget) => {
-                        let (report, states, trace) =
-                            verification::engine::verify_with_tracked_ancestry_budget(
-                                &candidate.plan,
-                                &origin.target,
-                                replay,
-                                trace_budget,
-                            );
-                        (report, states, Some(trace))
-                    }
-                    None => {
-                        let (report, states) = verification::engine::verify_with_tracked_scoped(
-                            &candidate.plan,
-                            &origin.target,
-                            replay,
-                        );
-                        (report, states, None)
-                    }
-                }
+                run(replay)?
             } else {
-                let mut cleavage =
-                    crate::chemistry::tracked_duplex::CleavageBudget::new(100_000_000)?;
-                let mut local =
-                    crate::verification::replay_budget::ReplayBudget::plan_local(&mut cleavage);
-                match trace_budget {
-                    Some(trace_budget) => {
-                        let (report, states, trace) =
-                            verification::engine::verify_with_tracked_ancestry_budget(
-                                &candidate.plan,
-                                &origin.target,
-                                &mut local,
-                                trace_budget,
-                            );
-                        (report, states, Some(trace))
-                    }
-                    None => {
-                        let (report, states) = verification::engine::verify_with_tracked(
-                            &candidate.plan,
-                            &origin.target,
-                        );
-                        (report, states, None)
-                    }
-                }
+                replay.nested_local(run)?
             }
         }
-        None => {
-            let (report, states) =
-                verification::engine::verify_with_tracked(&candidate.plan, &origin.target);
-            (report, states, None)
-        }
+        None => verification::engine::verify_with_tracked(&candidate.plan, &origin.target),
     };
+    let verification::engine::Evaluation {
+        mut report,
+        tracked: mut states,
+        trace,
+        ..
+    } = evaluation;
     report.validate_documentary()?;
     report.validate_for_plan(&candidate.plan)?;
     if report.status == Status::Invalid
@@ -1780,21 +1741,22 @@ fn replay_native(
             .take()
             .expect("validated selected native product")
     });
-    Ok((
-        Replayed {
-            reference: source.clone(),
-            tracked,
-            incomplete,
-            evidence: ReplayEvidence {
-                origin: origin.clone(),
-                current_report: writer.0,
-                material_revision,
-            },
+    Ok(Replayed {
+        retained: trace.map(|trace| crate::material::run::RetainedReplay {
+            binding,
+            trace,
+            selected_step: origin.selection.step_index,
+            actual_reference: actual,
+        }),
+        reference: source.clone(),
+        tracked,
+        incomplete,
+        evidence: ReplayEvidence {
+            origin: origin.clone(),
+            current_report: writer.0,
+            material_revision,
         },
-        binding,
-        trace,
-        actual,
-    ))
+    })
 }
 
 #[cfg(test)]
@@ -1873,10 +1835,9 @@ mod scoped_replay_tests {
             .clone();
         let mut cleavage = CleavageBudget::new(100_000_000).unwrap();
         let mut baseline = ReplayBudget::shared_job(&mut cleavage);
-        let (fresh, _, trace, actual) =
-            replay_scoped(&origin, &saved, &mut baseline, None).unwrap();
+        let fresh = replay_scoped(&origin, &saved, &mut baseline, None).unwrap();
         assert_eq!(fresh.reference, saved);
-        assert!(trace.is_none() && actual.is_none());
+        assert!(fresh.retained.is_none());
         let work = baseline.pcr_used();
         assert!(work > 0);
 

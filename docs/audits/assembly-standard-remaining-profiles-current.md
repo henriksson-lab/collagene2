@@ -1,44 +1,66 @@
-# Remaining assembly-standard profiles
+# Remaining assembly-standard delivery
 
-Reviewed 2026-11-29 against published source through `33632d3`. This updates the
-superseded profile inventory. Source details below remain useful research
-boundaries; they do not grant a licence to redistribute source assets.
+Reviewed 2026-11-29 against the current source. This is the current feature queue,
+not a claim of full toolkit compliance. Source citations do not relicense figures,
+prose, upstream software or complete reference collections as MIT assets.
 
-## Installed versus missing
+## Implemented scope and actual remaining work
 
-RFC10 part sequence, RFC1000 Level-0 documented body, original MoClo2011 Level-0
-and PhytoBrick2015 contiguous body syntax are installed. PhytoBrick supports 65
-forward span variants and 210 exact-label transitions, with original and native
-prepared-strand bindings. [Verified current integration](phyto-checked-current-integration.json).
-It does not establish vector/backbone, coding/function or full toolkit compliance.
-
-| Requested toolkit | Current next scope | Remaining admission gap |
+| Toolkit | Current source scope | Remaining delivery |
 |---|---|---|
-| YTK 2015 | Source-part/cassette grammar with split and composite classes | Complete literal branch/overhang table and connector/backbone separation |
-| EMMA 2017 | Mammalian modular assembly grammar | Primary detailed slot/flank facts not yet admitted |
-| Canonical SEVA | Circular vector/module boundaries and oriented constraints | Exact vector-context checks; not a four-base slot grammar |
+| RFC10 | Documented part-sequence format | Broader vector and functional requirements |
+| RFC1000 | Level-0 documented bodies and declared fusion paths | Higher levels and complete vector context |
+| MoClo 2011 | Two original Level-0 role paths | Other modules/levels and full hierarchy |
+| PhytoBrick 2015 | All 65 forward contiguous-span variants and 210 exact-label transitions, including actual prepared-strand bindings | Destination-backbone and broader hierarchy/function checks |
+| YTK 2015 | Sixteen named BsaI part-interface classes, 19 edges and 15 admitted paths | Source-to-part and cassette-to-multigene context, positional connector/scaffold checks and hierarchy |
+| Canonical SEVA | Four phases: two exact version-pinned default contexts and two fixed-backbone/variable-cargo contexts for JX560321.2 and JX560322.1 | Other backbones/modules, contributed-module policies, gadgets and SEVA Golden Standard |
+| EMMA 2017 | Detailed primary-source phase/data implementation is being prepared separately | Entry receivers/sources, actual circular Level-I and hierarchy-ready products, constrained released-cassette contexts and native Level-II prerequisites |
 
-## Primary evidence and rights
+The current contextual batch replaces flat declarations with explicit phases,
+actual source axes, items, contexts and native prerequisite evidence. Existing
+part profiles migrate directly. The new SEVA phases and contextual representation
+pass native/WASM compilation and 154 focused cases
+([execution evidence](contextual-standards-current-integration.json)). See [phase controls and scopes](../ASSEMBLY_STANDARDS.md)
+and [current admission review](contextual-standards-admission-current.md).
 
-**YTK.** Lee et al. describe BsmBI source-to-part assembly, BsaI part-to-cassette assembly, and BsmBI cassette-to-multigene assembly. Figure 2 includes eight main part types, split types such as 3a/3b, and combined types such as 234. BsaI, BsmBI and NotI are required for the complete described scheme; other removed sites must not automatically become mandatory. The author-hosted paper explicitly permits article/adaptation redistribution for **noncommercial** purposes under ACS AuthorChoice. That is not permission to redistribute its figures or copied tables as MIT assets. [Author-hosted primary paper, Definition of Assembly Standard and Fig. 2](https://dueberlab.berkeley.edu/wp-content/uploads/Pub_2015_Highly-Characterized.pdf).
+## Source facts and boundaries
 
-The complete original supplementary table was not retrieved in this audit. In particular, do not manufacture a p4a→p4b→p5 path by assuming the intermediate `CGAC` junction rejoins the ordinary `GCTG` boundary. Require literal primary evidence for both ends of every accepted branch before installing it. Connector ordering and complete destination-vector compliance need their own explicit scope.
+YTK forward 4a/4b interfaces are ATCC→TGGC→GCTG. The opposite-strand CGAC label
+must not become an extra forward boundary. Existing interface syntax does not
+waive intentional connector BsmBI or scaffold NotI sites. Full contextual rules
+must distinguish source, released part, cassette and destination backbone.
+[Primary paper, Figure 2](https://dueberlab.berkeley.edu/wp-content/uploads/Pub_2015_Highly-Characterized.pdf).
 
-**PhytoBrick.** Patron et al. define 12 fusion sites and 10 syntax parts; permitted composite parts span multiple boundaries. BsaI domestication is baseline; BpiI/BsmBI removal adds compatibility with the named multigene systems. Compatible backbones also have requirements that cannot be proved from a body-only part. Figure 3 is the required exact fusion-label source. The retrieved publisher page says Free Access but does not establish a Creative Commons license; no figures or full tables are admitted for redistribution here. The published corrigendum changes an author affiliation, not the fusion-site syntax. [Primary standard, Figs. 2–3](https://nph.onlinelibrary.wiley.com/doi/full/10.1111/nph.13532), [corrigendum](https://nph.onlinelibrary.wiley.com/doi/10.1111/nph.13773).
+SEVA checks use actual deposited versioned sequences and independently established
+module boundaries. Whole item spans partition the circle; smaller body windows
+cannot hide extra scaffold DNA. Principal recognition boundaries and default
+intentional MCS/NotI sites have distinct scopes. Exact default identities and
+variable-cargo phases are separate choices. Biological function, stock identity,
+host range and general gadget compatibility are not established by those phases.
+[Current source and rights notice](../../crates/assembly-standards/data/seva-default-contexts/NOTICE.md).
 
-**EMMA.** The authors document standardized Golden Gate mammalian parts and hierarchical multigene assembly. The accessible institutional record supplies no detailed slot table or redistribution license. The original supplementary asset and author-approved sequence/reference records remain necessary; an abstract cannot establish overhangs, split classes, flanks or mandatory forbidden sites. [Author institutional publication record, DOI 10.1021/acssynbio.7b00016](https://www.research.ed.ac.uk/en/publications/emma-an-extensible-mammalian-modular-assembly-toolkit-for-the-rap/). No EMMA numeric table is admitted by this audit.
+EMMA primary supplementary figures and the original spreadsheet are now inspected.
+The actual L boundary is CGTC, while Q is GCTC; an earlier scratch conflict was a
+transcription error. A spreadsheet row labeled B-F emits B/E interfaces ATGG/TCCG;
+the authors' deposited B-E connector independently corroborates those endpoints.
+No fictional B-F or corrected CCAG sequence is admitted. The supplied hierarchy
+connectors establish GGAC→ATCC→TCCG; an additional abstract junction in a schematic
+does not establish another literal sequence. Exact deposited receiver/stock
+sequence equality remains unverified. [Primary supplementary information](https://doi.org/10.1021/acssynbio.7b00016.s001),
+[original sequence table](https://doi.org/10.1021/acssynbio.7b00016.s002),
+[author-deposited B-E connector](https://www.addgene.org/100644/).
 
-**SEVA.** The official specification gives three module pairs: origin FseI/AscI, marker SwaI/PshAI, cargo PacI/SpeI; major cargo transcription runs PacI→SpeI. Its prose abbreviates one marker site as “PshA”; the same page names PshAI in the elimination list. Verify that discrepancy against the primary vector figure/reference sequence before pinning geometry. The specification also names internal sites to remove; this is a vector/module constraint, not evidence of actual oriV, marker or host functionality. [Official structure and contribution rules](https://seva-plasmids.com/description/).
+## Connected workflow requirements
 
-The original SEVA article is CC BY-NC 3.0, not an MIT asset source. The official database website is copyright-reserved; free material distribution is not a blanket sequence-database license. Canonical SEVA and the separately listed SEVA Golden Standard collection must not share an inferred grammar. [Primary article and rights statement](https://www.pure.ed.ac.uk/ws/portalfiles/portal/11473973/The_Standard_European_Vector_Architecture_SEVA_.pdf), [official collection separation](https://seva-plasmids.com/find-your-plasmid/).
+Complete toolkit delivery needs source-bound context rules and actual native
+producer correspondence. A flat overhang table is insufficient. In particular,
+a released-cassette output context must be tied to its actual release boundaries;
+an arbitrary selected substring of a conforming vector cannot mint a full-cassette
+claim. Native private capabilities must follow actual reconstruction receipts,
+not equal DNA/state, imported reports or an unused input in the same step.
 
-## Concrete remaining curation
-
-PhytoBrick curation is delivered; do not repeat it as a missing feature. Admit YTK
-only after complete literal branch facts are independently verified. EMMA still
-needs primary detailed evidence. Treat canonical SEVA as vector-layout capability.
-Record source revision/locator/hash, independently authored functional facts and
-source rights separately from our MIT implementation. Retain positive/negative
-paths and reverse-coordinate fixtures. No publisher figures, upstream prose,
-application code or unlicensed datasets should be bundled. Broader toolkit
-physical/function claims require their own explicitly implemented scope.
+The wizard still needs an explicit retained-producer source picker; its current
+prior controls choose another declared review. Native/MCP declarations already
+support exact retained producer locators. Global hierarchical optimization remains
+separate unfinished work. Keep source rights, exact data pins, physical chemistry,
+format advice and experimental success distinct throughout these workflows.

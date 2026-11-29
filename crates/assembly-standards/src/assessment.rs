@@ -1,23 +1,14 @@
-//! Part-format examiner with explicit sequence, output and comparison budgets.
-use crate::grammar::{BodyRule, GrammarIssue};
-use crate::profile::{AvoidedSite, Profile, ProfileKind, Requirement, Source};
-use crate::{Error, MAX_REPORT_BYTES, Result, bounded_json, mask, require, text};
-use collagene_model::{Alphabet, Sequence, complement};
+//! One source-bound phase assessment with shared work and retained-output budgets.
+use crate::{Error, MAX_REPORT_BYTES, Result, bounded_json, mask, require};
+use crate::{
+    grammar::{BodyRule, GrammarIssue, Order},
+    input::{Context, Input, Item, View},
+    profile::{Profile, ProfileKind, Requirement, Source},
+    rules::*,
+};
+use collagene_model::{Alphabet, Topology, complement};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
-pub struct Part {
-    pub id: String,
-    pub slot: String,
-    /// Oriented formatted linear part; not a whole vector. No origin is inferred.
-    pub sequence: Sequence,
-    /// Zero-based half-open body interval, excluding declared format additions.
-    pub body_start: usize,
-    pub body_end: usize,
-}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -77,24 +68,35 @@ pub enum FindingKind {
     Addition {
         side: Side,
         expected: String,
+        #[serde(deserialize_with = "crate::required_option")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
         certainty: Option<Certainty>,
     },
     BodyRule {
         rule: BodyRule,
+        #[serde(deserialize_with = "crate::required_option")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
         certainty: Option<Certainty>,
     },
-    AvoidedSite {
+    Rule {
         rule_id: String,
-        start: usize,
-        end: usize,
-        reverse: bool,
-        certainty: Certainty,
+        issue: RuleIssue,
+    },
+    Context {
+        class_id: String,
+        issue: ContextIssue,
+    },
+    UnresolvedFact {
+        index: usize,
+        message: String,
     },
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Finding {
+    #[serde(deserialize_with = "crate::required_option")]
+    #[cfg_attr(feature = "json-schema", schemars(required))]
     pub part_index: Option<usize>,
     pub severity: Severity,
     pub kind: FindingKind,
@@ -116,13 +118,23 @@ pub enum Outcome {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct PartBinding {
+pub struct AxisBinding {
     pub id: String,
-    pub slot: String,
     pub sequence_blake3: String,
     pub sequence_length: usize,
-    pub body_start: usize,
-    pub body_end: usize,
+    pub topology: Topology,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct InputBinding {
+    pub phase_id: String,
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, AxisBinding, 128>")]
+    pub axes: Vec<AxisBinding>,
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Item, 128>")]
+    pub items: Vec<Item>,
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Context, 16>")]
+    pub contexts: Vec<Context>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
@@ -142,8 +154,8 @@ pub struct Assessment {
     pub scope: String,
     pub authority: String,
     pub request_revision: String,
-    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PartBinding, 128>")]
-    pub parts: Vec<PartBinding>,
+    pub phase_id: String,
+    pub input: InputBinding,
     pub limits: Limits,
     pub outcome: Outcome,
     pub complete: bool,
@@ -157,6 +169,7 @@ pub struct Assessment {
     pub budgets_hit: Vec<BudgetHit>,
 }
 impl Assessment {
+    /// Documentary content digest only; it does not authenticate a native source.
     pub fn identity(&self) -> Result<String> {
         Ok(blake3::hash(&bounded_json(
             self,
@@ -165,10 +178,8 @@ impl Assessment {
         .to_hex()
         .to_string())
     }
-    /// Fresh replay is required; a self-reported checksum is not evidence.
-    pub fn validate_for(&self, profile: &Profile, parts: &[Part], limits: &Limits) -> Result<()> {
-        let fresh = profile.assess(parts, limits)?;
-        if &fresh != self {
+    pub fn validate_for(&self, profile: &Profile, input: &Input, limits: &Limits) -> Result<()> {
+        if profile.assess(input, limits)? != *self {
             return Err(Error::Invalid("assessment source/profile/options changed"));
         }
         Ok(())
@@ -176,257 +187,306 @@ impl Assessment {
 }
 pub(crate) struct Examiner {
     report: Assessment,
+    retained: usize,
 }
 impl Examiner {
-    pub(crate) fn assess(profile: &Profile, parts: &[Part], limits: &Limits) -> Result<Assessment> {
-        limits.validate()?;
-        if parts.len() > limits.max_parts {
-            return Err(Error::Limit("part count"));
-        }
-        let mut ids = BTreeSet::new();
-        let mut bases = 0_usize;
-        for part in parts {
-            require(
-                text(&part.id, 96)
-                    && ids.insert(part.id.as_str())
-                    && text(&part.slot, 96)
-                    && part.sequence.alphabet() == Alphabet::Dna
-                    && part.body_start < part.body_end
-                    && part.body_end <= part.sequence.len(),
-                "part identity/alphabet/body interval",
-            )?;
-            bases = bases
-                .checked_add(part.sequence.len())
-                .ok_or(Error::Limit("base count overflow"))?;
-            if bases > limits.max_bases {
-                return Err(Error::Limit("aggregate source bases"));
-            }
-        }
-        let bindings = parts
-            .iter()
-            .map(|p| PartBinding {
-                id: p.id.clone(),
-                slot: p.slot.clone(),
-                sequence_blake3: blake3::hash(p.sequence.as_str().as_bytes())
-                    .to_hex()
-                    .to_string(),
-                sequence_length: p.sequence.len(),
-                body_start: p.body_start,
-                body_end: p.body_end,
-            })
-            .collect::<Vec<_>>();
-        let request = bounded_json(&(profile.identity(), &bindings, limits), 128 * 1024)?;
-        let mut examiner = Self { report: Assessment {
-            engine: crate::ENGINE_VERSION.into(), profile_identity: profile.identity().into(),
-            profile_id: profile.definition().id.clone(), profile_revision: profile.definition().revision.clone(),
-            profile_kind: profile.kind(),
-            source_evidence: profile.definition().sources.clone(), limitations: profile.definition().limitations.clone(),
-            catalog_edition: profile.catalog_pin().edition.clone(), catalog_content_hash: profile.catalog_pin().content_hash.clone(),
-            scope: profile.definition().scope.clone(), request_revision: blake3::hash(&request).to_hex().to_string(),
-            authority: match profile.kind() {
-                ProfileKind::Builtin => "Exact installed part-sequence profile only; citations and hashes are documentary provenance, not experimental verification or complete-standard compliance",
-                ProfileKind::Custom => "Declared custom grammar; source URIs, labels and asserted standard names do not authenticate its rules as a supported built-in standard",
-            }.into(),
-            parts: bindings, limits: limits.clone(), outcome: Outcome::Indeterminate, complete: true,
-            comparisons: 0, violations_observed: 0, indeterminate_observed: 0, advisories_observed: 0,
-            findings: Vec::new(), budgets_hit: Vec::new(),
-        }};
-        let slots = parts.iter().map(|p| p.slot.clone()).collect::<Vec<_>>();
-        for issue in profile.definition().grammar.violations(&slots)? {
-            examiner.add(Finding {
-                part_index: None,
-                severity: Severity::Violation,
-                kind: FindingKind::Grammar(issue),
-            });
-            if !examiner.report.complete {
-                break;
-            }
-        }
-        for (index, part) in parts.iter().enumerate() {
-            if !examiner.report.complete {
-                break;
-            }
-            let Some(slot) = profile.definition().grammar.slot(&part.slot) else {
-                continue;
-            };
-            let dna = part.sequence.as_str().as_bytes();
-            examiner.addition(
-                index,
-                Side::Left,
-                &dna[..part.body_start],
-                &slot.left_addition,
-            );
-            examiner.addition(
-                index,
-                Side::Right,
-                &dna[part.body_end..],
-                &slot.right_addition,
-            );
-            let body = &dna[part.body_start..part.body_end];
-            for rule in &slot.body_rules {
-                if !examiner.report.complete {
-                    break;
-                }
-                examiner.body_rule(index, body, rule);
-            }
-            let mut seen = BTreeSet::new();
-            for id in profile
-                .definition()
-                .default_avoided_sites
+    pub(crate) fn assess(profile: &Profile, input: &Input, limits: &Limits) -> Result<Assessment> {
+        input.validate(limits)?;
+        let phase = profile.phase(&input.phase_id)?;
+        require(
+            input
+                .contexts
                 .iter()
-                .chain(&slot.extra_avoided_sites)
-            {
-                if !examiner.report.complete {
-                    break;
+                .all(|c| phase.contexts.iter().any(|class| class.id == c.class_id)),
+            "unknown context class",
+        )?;
+        bounded_json(&(&input.items, &input.contexts), 128 * 1024)?;
+        let (report, retained) = crate::assessment_seed::create(profile, input, limits)?;
+        let mut this = Self { report, retained };
+        let slots = input
+            .items
+            .iter()
+            .map(|item| item.slot.clone())
+            .collect::<Vec<_>>();
+        for issue in phase.grammar.violations(&slots)? {
+            this.add(None, Severity::Violation, FindingKind::Grammar(issue));
+        }
+        for (index, item) in input.items.iter().enumerate() {
+            if !this.report.complete {
+                break;
+            }
+            if let Some(slot) = phase.grammar.slot(&item.slot) {
+                let view = input.item_view(item);
+                this.addition(
+                    index,
+                    Side::Left,
+                    view.sub(0, item.body_start),
+                    &slot.left_addition,
+                );
+                this.addition(
+                    index,
+                    Side::Right,
+                    view.sub(item.body_end, view.length),
+                    &slot.right_addition,
+                );
+                for rule in &slot.body_rules {
+                    this.body_rule(index, view.sub(item.body_start, item.body_end), rule);
                 }
-                if !seen.insert(id.as_str()) {
-                    continue;
-                }
-                let site = profile
-                    .definition()
-                    .avoided_sites
-                    .iter()
-                    .find(|s| &s.id == id)
-                    .ok_or(Error::Invalid("missing installed site rule"))?;
-                examiner.site(index, body, part.body_start, site);
             }
         }
-        examiner.finish()
+        this.contexts(input, phase);
+        if matches!(phase.grammar.order, Order::Circular) {
+            let bound = phase.contexts.iter().any(|class| {
+                class.topology == Topology::Circular
+                    && class.coverage == Coverage::FullAxis
+                    && input.context(&class.id).is_some_and(|context| {
+                        let view = input.context_view(context);
+                        view.circular
+                            && context.members.len() == input.items.len()
+                            && input.items.iter().all(|item| {
+                                context.members.contains(&item.id)
+                                    && input.placed(context, item, false).is_some()
+                            })
+                    })
+            });
+            if !bound {
+                this.add(
+                    None,
+                    Severity::Indeterminate,
+                    FindingKind::Context {
+                        class_id: String::new(),
+                        issue: ContextIssue::CircularGrammarUnbound,
+                    },
+                );
+            }
+        }
+        for rule in &phase.rules {
+            if !this.report.complete {
+                break;
+            }
+            this.rule(input, rule, profile);
+        }
+        for (index, message) in phase.unresolved_facts.iter().enumerate() {
+            this.add(
+                None,
+                Severity::Indeterminate,
+                FindingKind::UnresolvedFact {
+                    index,
+                    message: message.clone(),
+                },
+            );
+        }
+        for prior in &phase.prior_requirements {
+            this.issue(
+                None,
+                Severity::Indeterminate,
+                &prior.id,
+                RuleIssue::PriorUnassessed {
+                    requirement_id: prior.id.clone(),
+                },
+            );
+        }
+        this.finish()
     }
-    fn limit(&mut self, reason: BudgetHit) {
+    fn charge(&mut self, count: usize) -> bool {
+        if !self.report.complete {
+            return false;
+        }
+        if count
+            > self
+                .report
+                .limits
+                .max_comparisons
+                .saturating_sub(self.report.comparisons)
+        {
+            self.limit(BudgetHit::Comparisons);
+            return false;
+        }
+        self.report.comparisons += count;
+        true
+    }
+    fn limit(&mut self, hit: BudgetHit) {
         self.report.complete = false;
-        if !self.report.budgets_hit.contains(&reason) {
-            self.report.budgets_hit.push(reason);
+        if !self.report.budgets_hit.contains(&hit) {
+            self.report.budgets_hit.push(hit);
         }
     }
-    fn add(&mut self, finding: Finding) {
-        match finding.severity {
+    fn add(&mut self, part_index: Option<usize>, severity: Severity, kind: FindingKind) {
+        if !self.report.complete {
+            return;
+        }
+        match severity {
             Severity::Violation => self.report.violations_observed += 1,
             Severity::Indeterminate => self.report.indeterminate_observed += 1,
             Severity::Advisory => self.report.advisories_observed += 1,
         }
-        if self.report.findings.len() == self.report.limits.max_findings {
+        if self.report.findings.len() >= self.report.limits.max_findings {
             self.limit(BudgetHit::Findings);
-        } else {
-            self.report.findings.push(finding);
+            return;
+        }
+        let finding = Finding {
+            part_index,
+            severity,
+            kind,
+        };
+        match bounded_json(
+            &finding,
+            self.report
+                .limits
+                .max_report_bytes
+                .saturating_sub(self.retained + 256),
+        ) {
+            Ok(bytes) => {
+                self.retained += bytes.len() + 1;
+                self.report.findings.push(finding);
+            }
+            Err(_) => self.limit(BudgetHit::ReportBytes),
         }
     }
-    fn matched(&mut self, observed: &[u8], expected: &[u8]) -> Option<Certainty> {
-        if observed.len() != expected.len() {
-            return None;
-        }
+    fn issue(&mut self, index: Option<usize>, severity: Severity, id: &str, issue: RuleIssue) {
+        self.add(
+            index,
+            severity,
+            FindingKind::Rule {
+                rule_id: id.into(),
+                issue,
+            },
+        );
+    }
+    fn matched(
+        &mut self,
+        view: View<'_>,
+        start: usize,
+        motif: &[u8],
+        reversed: bool,
+    ) -> Option<Certainty> {
         let mut certainty = Certainty::Certain;
-        for (&a, &b) in observed.iter().zip(expected) {
-            if self.report.comparisons == self.report.limits.max_comparisons {
-                self.limit(BudgetHit::Comparisons);
+        for i in 0..motif.len() {
+            if !self.charge(1) {
                 return None;
             }
-            self.report.comparisons += 1;
-            let (a, b) = (mask(a), mask(b));
-            if a & b == 0 {
+            let source = mask(view.at(start + i));
+            let expected = mask(if reversed {
+                complement(motif[motif.len() - 1 - i], Alphabet::Dna)
+            } else {
+                motif[i]
+            });
+            if source & expected == 0 {
                 return None;
             }
-            if a & !b != 0 {
+            if source & !expected != 0 {
                 certainty = Certainty::Possible;
             }
         }
         Some(certainty)
     }
-    fn addition(&mut self, index: usize, side: Side, observed: &[u8], expected: &str) {
+    fn addition(&mut self, index: usize, side: Side, view: View<'_>, expected: &str) {
+        let certainty = if view.length != expected.len() {
+            None
+        } else if expected.is_empty() {
+            return;
+        } else {
+            self.matched(view, 0, expected.as_bytes(), false)
+        };
         if !self.report.complete {
             return;
         }
-        let certainty = self.matched(observed, expected.as_bytes());
-        if !self.report.complete || certainty == Some(Certainty::Certain) {
-            return;
+        if certainty != Some(Certainty::Certain) {
+            self.add(
+                Some(index),
+                if certainty.is_some() {
+                    Severity::Indeterminate
+                } else {
+                    Severity::Violation
+                },
+                FindingKind::Addition {
+                    side,
+                    expected: expected.into(),
+                    certainty,
+                },
+            );
         }
-        self.add(Finding {
-            part_index: Some(index),
-            severity: if certainty.is_some() {
-                Severity::Indeterminate
-            } else {
-                Severity::Violation
-            },
-            kind: FindingKind::Addition {
-                side,
-                expected: expected.into(),
-                certainty,
-            },
-        });
     }
-    fn body_rule(&mut self, index: usize, body: &[u8], rule: &BodyRule) {
-        let (observed, expected, advisory) = match rule {
-            BodyRule::RequiredPrefix(dna) => (body.get(..dna.len()), dna.as_bytes(), false),
-            BodyRule::PreferredInFrameSuffix(dna) => (
-                body.len()
-                    .is_multiple_of(3)
-                    .then(|| body.get(body.len().saturating_sub(dna.len())..))
-                    .flatten(),
-                dna.as_bytes(),
-                true,
-            ),
+    fn body_rule(&mut self, index: usize, view: View<'_>, rule: &BodyRule) {
+        let (dna, start, preferred) = match rule {
+            BodyRule::RequiredPrefix(dna) => (dna, 0, false),
+            BodyRule::PreferredInFrameSuffix(dna) => {
+                (dna, view.length.saturating_sub(dna.len()), true)
+            }
         };
-        let certainty = observed.and_then(|s| self.matched(s, expected));
+        let certainty = if view.length < dna.len() || (preferred && view.length % 3 != 0) {
+            None
+        } else {
+            self.matched(view, start, dna.as_bytes(), false)
+        };
         if !self.report.complete || certainty == Some(Certainty::Certain) {
             return;
         }
-        let severity = if advisory {
+        let severity = if preferred {
             Severity::Advisory
         } else if certainty.is_some() {
             Severity::Indeterminate
         } else {
             Severity::Violation
         };
-        self.add(Finding {
-            part_index: Some(index),
+        self.add(
+            Some(index),
             severity,
-            kind: FindingKind::BodyRule {
+            FindingKind::BodyRule {
                 rule: rule.clone(),
                 certainty,
             },
-        });
+        );
     }
-    fn site(&mut self, index: usize, body: &[u8], offset: usize, site: &AvoidedSite) {
-        if body.len() < site.recognition.len() {
-            return;
-        }
-        let forward = site.recognition.as_bytes();
-        let reverse = forward
-            .iter()
-            .rev()
-            .map(|&b| complement(b, Alphabet::Dna))
-            .collect::<Vec<_>>();
-        for (reversed, motif) in [(false, forward), (true, reverse.as_slice())] {
-            if reversed && reverse.as_slice() == forward {
+    fn contexts(&mut self, input: &Input, phase: &crate::profile::Phase) {
+        for class in &phase.contexts {
+            let mut emit = |issue| {
+                self.add(
+                    None,
+                    Severity::Violation,
+                    FindingKind::Context {
+                        class_id: class.id.clone(),
+                        issue,
+                    },
+                )
+            };
+            let Some(context) = input.context(&class.id) else {
+                self.add(
+                    None,
+                    Severity::Indeterminate,
+                    FindingKind::Context {
+                        class_id: class.id.clone(),
+                        issue: ContextIssue::Missing,
+                    },
+                );
                 continue;
+            };
+            let view = input.context_view(context);
+            if view.axis.topology != class.topology {
+                emit(ContextIssue::Topology);
             }
-            for start in 0..=body.len() - motif.len() {
-                let certainty = self.matched(&body[start..start + motif.len()], motif);
-                if !self.report.complete {
-                    return;
-                }
-                if let Some(certainty) = certainty {
-                    let severity = match (site.requirement, certainty) {
-                        (Requirement::Required, Certainty::Certain) => Severity::Violation,
-                        (Requirement::Required, Certainty::Possible) => Severity::Indeterminate,
-                        (Requirement::Advisory, _) => Severity::Advisory,
-                    };
-                    self.add(Finding {
-                        part_index: Some(index),
-                        severity,
-                        kind: FindingKind::AvoidedSite {
-                            rule_id: site.id.clone(),
-                            start: offset + start,
-                            end: offset + start + motif.len(),
-                            reverse: reversed,
-                            certainty,
-                        },
+            if class.coverage == Coverage::FullAxis && view.length != view.axis.sequence.len() {
+                emit(ContextIssue::IncompleteCoverage);
+            }
+            for id in &context.members {
+                let item = input.item(id).unwrap();
+                if item.axis_id != context.axis_id {
+                    emit(ContextIssue::MemberAxisMismatch {
+                        item_id: id.clone(),
                     });
-                    if !self.report.complete {
-                        return;
-                    }
+                } else if input.placed(context, item, false).is_none() {
+                    emit(ContextIssue::MemberOutside {
+                        item_id: id.clone(),
+                    });
                 }
             }
+        }
+    }
+    fn severity(requirement: Requirement, possible: bool) -> Severity {
+        match (requirement, possible) {
+            (Requirement::Advisory, _) => Severity::Advisory,
+            (_, true) => Severity::Indeterminate,
+            (_, false) => Severity::Violation,
         }
     }
     fn finish(mut self) -> Result<Assessment> {
@@ -444,6 +504,562 @@ impl Examiner {
             self.limit(BudgetHit::ReportBytes);
             if self.report.findings.pop().is_none() {
                 return Err(Error::Limit("report metadata exceeds byte budget"));
+            }
+        }
+    }
+}
+
+impl Examiner {
+    fn position(
+        &mut self,
+        input: &Input,
+        context: Option<&Context>,
+        view: View<'_>,
+        position: &Position,
+        keep_terminal_boundary: bool,
+    ) -> std::result::Result<Option<usize>, ()> {
+        let base = match &position.landmark {
+            Landmark::SubjectStart => 0,
+            Landmark::SubjectEnd => view.length,
+            Landmark::MemberBoundary { slot_id, side } => {
+                let Some(context) = context else {
+                    return Ok(None);
+                };
+                let mut found = None;
+                for id in &context.members {
+                    if !self.charge(1) {
+                        return Ok(None);
+                    }
+                    let item = input.item(id).unwrap();
+                    if item.slot != *slot_id {
+                        continue;
+                    }
+                    if found.is_some() {
+                        return Ok(None);
+                    }
+                    let Some((start, length)) = input.placed(context, item, false) else {
+                        return Ok(None);
+                    };
+                    found = Some(match side {
+                        crate::rules::Side::Left => start,
+                        crate::rules::Side::Right => start + length,
+                    });
+                }
+                let Some(found) = found else {
+                    return Ok(None);
+                };
+                found
+            }
+        };
+        let at = i64::try_from(base)
+            .map_err(|_| ())?
+            .checked_add(i64::from(position.offset))
+            .ok_or(())?;
+        if view.circular {
+            if keep_terminal_boundary && at == view.length as i64 {
+                Ok(Some(view.length))
+            } else {
+                Ok(Some(at.rem_euclid(view.length as i64) as usize))
+            }
+        } else if at < 0 || at > view.length as i64 {
+            Err(())
+        } else {
+            Ok(Some(at as usize))
+        }
+    }
+    fn rule(&mut self, input: &Input, rule: &Rule, profile: &Profile) {
+        match &rule.predicate {
+            Predicate::ExactSequence {
+                subject,
+                length,
+                blake3,
+            } => {
+                self.subjects(input, subject, |this, view, index, _| {
+                    this.exact_sequence(view, index, rule, *length, blake3);
+                });
+            }
+            Predicate::Sites {
+                subject,
+                motif_id,
+                occurrences,
+            } => {
+                let motif = profile
+                    .definition()
+                    .motifs
+                    .iter()
+                    .find(|motif| motif.id == *motif_id)
+                    .unwrap();
+                self.subjects(input, subject, |this, view, index, context| {
+                    this.sites(input, context, view, index, rule, motif, occurrences);
+                });
+            }
+            Predicate::Spacing {
+                context_id,
+                from,
+                to,
+                direction,
+                minimum,
+                maximum,
+            } => {
+                let Some(context) = input.context(context_id) else {
+                    return;
+                };
+                let view = input.context_view(context);
+                let start = self.position(input, Some(context), view, from, true);
+                let end = self.position(input, Some(context), view, to, true);
+                let severity = Self::severity(rule.requirement, false);
+                match (start, end) {
+                    (Ok(Some(a)), Ok(Some(b))) => {
+                        let (a, b) = if *direction == Direction::Forward {
+                            (a, b)
+                        } else {
+                            (b, a)
+                        };
+                        let distance = if view.circular {
+                            Some(if b >= a { b - a } else { view.length - a + b })
+                        } else {
+                            b.checked_sub(a)
+                        };
+                        if let Some(actual) = distance {
+                            if actual < *minimum || actual > *maximum {
+                                self.issue(
+                                    None,
+                                    severity,
+                                    &rule.id,
+                                    RuleIssue::Spacing {
+                                        actual,
+                                        minimum: *minimum,
+                                        maximum: *maximum,
+                                    },
+                                );
+                            }
+                        } else {
+                            self.issue(None, severity, &rule.id, RuleIssue::LandmarkOutOfBounds);
+                        }
+                    }
+                    (Err(_), _) | (_, Err(_)) => {
+                        self.issue(None, severity, &rule.id, RuleIssue::LandmarkOutOfBounds)
+                    }
+                    _ => self.issue(
+                        None,
+                        Severity::Indeterminate,
+                        &rule.id,
+                        RuleIssue::LandmarkUnavailable,
+                    ),
+                }
+            }
+            Predicate::Layout {
+                context_id,
+                require_disjoint_bodies,
+                coverage,
+            } => {
+                if let Some(context) = input.context(context_id) {
+                    self.layout(input, context, rule, *require_disjoint_bodies, coverage);
+                }
+            }
+        }
+    }
+    fn subjects<'a>(
+        &mut self,
+        input: &'a Input,
+        subject: &Subject,
+        mut apply: impl FnMut(&mut Self, View<'a>, Option<usize>, Option<&'a Context>),
+    ) {
+        match subject {
+            Subject::AllSlotBodies => {
+                for (index, item) in input.items.iter().enumerate() {
+                    if !self.report.complete {
+                        break;
+                    }
+                    apply(
+                        self,
+                        input.item_view(item).sub(item.body_start, item.body_end),
+                        Some(index),
+                        None,
+                    );
+                }
+            }
+            Subject::SlotBody { slot_id } | Subject::SlotWhole { slot_id } => {
+                for (index, item) in input
+                    .items
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, item)| item.slot == *slot_id)
+                {
+                    if !self.report.complete {
+                        break;
+                    }
+                    let view = input.item_view(item);
+                    let view = if matches!(subject, Subject::SlotBody { .. }) {
+                        view.sub(item.body_start, item.body_end)
+                    } else {
+                        view
+                    };
+                    apply(self, view, Some(index), None);
+                }
+            }
+            Subject::Context { context_id } => {
+                if let Some(context) = input.context(context_id) {
+                    apply(self, input.context_view(context), None, Some(context));
+                }
+            }
+        }
+    }
+    fn exact_sequence(
+        &mut self,
+        view: View<'_>,
+        index: Option<usize>,
+        rule: &Rule,
+        expected_length: usize,
+        expected: &str,
+    ) {
+        if view.length != expected_length {
+            self.issue(
+                index,
+                Self::severity(rule.requirement, false),
+                &rule.id,
+                RuleIssue::SequenceLength {
+                    actual: view.length,
+                    expected: expected_length,
+                },
+            );
+            return;
+        }
+        // This deterministic hash consumes every selected call exactly once.
+        // Admit the actual byte work before hashing or retaining a digest.
+        if !self.charge(view.length) {
+            return;
+        }
+        let mut hash = blake3::Hasher::new();
+        let mut ambiguous = false;
+        let mut buffer = [0u8; 4096];
+        let mut offset = 0;
+        while offset < view.length {
+            let length = (view.length - offset).min(buffer.len());
+            for (index, byte) in buffer[..length].iter_mut().enumerate() {
+                *byte = view.at(offset + index);
+                ambiguous |= mask(*byte).count_ones() != 1;
+            }
+            hash.update(&buffer[..length]);
+            offset += length;
+        }
+        let actual = hash.finalize().to_hex();
+        if ambiguous || actual.as_str() != expected {
+            self.issue(
+                index,
+                Self::severity(rule.requirement, ambiguous),
+                &rule.id,
+                RuleIssue::SequenceDigest {
+                    actual: actual.to_string(),
+                    expected: expected.into(),
+                    ambiguous,
+                },
+            );
+        }
+    }
+    fn sites(
+        &mut self,
+        input: &Input,
+        context: Option<&Context>,
+        view: View<'_>,
+        index: Option<usize>,
+        rule: &Rule,
+        motif: &Motif,
+        policy: &Occurrences,
+    ) {
+        let dna = motif.recognition.as_bytes();
+        let palindrome = dna
+            .iter()
+            .copied()
+            .eq(dna.iter().rev().map(|&b| complement(b, Alphabet::Dna)));
+        let mut positions = Vec::new();
+        if let Occurrences::ExactlyAt { reserved } = policy {
+            for site in reserved {
+                match self.position(input, context, view, &site.position, false) {
+                    Ok(Some(at))
+                        if dna.len() <= view.length
+                            && (view.circular
+                                || at
+                                    .checked_add(dna.len())
+                                    .is_some_and(|end| end <= view.length)) =>
+                    {
+                        positions.push(at)
+                    }
+                    Ok(None) => {
+                        self.issue(
+                            index,
+                            Severity::Indeterminate,
+                            &rule.id,
+                            RuleIssue::LandmarkUnavailable,
+                        );
+                        return;
+                    }
+                    _ => {
+                        self.issue(
+                            index,
+                            Self::severity(rule.requirement, false),
+                            &rule.id,
+                            RuleIssue::LandmarkOutOfBounds,
+                        );
+                        return;
+                    }
+                }
+            }
+        }
+        let mut certain = 0usize;
+        let mut possible = 0usize;
+        let mut eligible = Vec::<(usize, bool, u16)>::new();
+        let mut possible_reserved = 0u16;
+        let maximum_start = if dna.len() > view.length {
+            0
+        } else if view.circular {
+            view.length
+        } else {
+            view.length - dna.len() + 1
+        };
+        for reverse in [false, true] {
+            if reverse && palindrome {
+                continue;
+            }
+            for start in 0..maximum_start {
+                let Some(certainty) = self.matched(view, start, dna, reverse) else {
+                    if !self.report.complete {
+                        return;
+                    }
+                    continue;
+                };
+                if certainty == Certainty::Certain {
+                    certain += 1;
+                } else {
+                    possible += 1;
+                }
+                let mut unexpected = matches!(policy, Occurrences::Absent);
+                match policy {
+                    Occurrences::Absent => {}
+                    Occurrences::Count { .. } => continue,
+                    Occurrences::ExactlyAt { reserved } => {
+                        let bits = reserved.iter().zip(&positions).enumerate().fold(
+                            0u16,
+                            |bits, (r, (site, at))| {
+                                let orientation = site.orientation == MotifOrientation::Either
+                                    || (reverse && site.orientation == MotifOrientation::Reverse)
+                                    || (!reverse && site.orientation == MotifOrientation::Forward);
+                                if *at == start && orientation {
+                                    bits | (1u16 << r)
+                                } else {
+                                    bits
+                                }
+                            },
+                        );
+                        if certainty == Certainty::Possible {
+                            possible_reserved |= bits;
+                        }
+                        if certainty == Certainty::Certain && bits != 0 && eligible.len() < 16 {
+                            eligible.push((start, reverse, bits));
+                            continue;
+                        }
+                        unexpected = bits == 0 || certainty == Certainty::Certain;
+                    }
+                }
+                self.issue(
+                    index,
+                    Self::severity(rule.requirement, certainty == Certainty::Possible),
+                    &rule.id,
+                    RuleIssue::Site {
+                        start,
+                        end: start + dna.len(),
+                        reverse,
+                        certainty,
+                        wraps: start + dna.len() > view.length,
+                        unexpected,
+                    },
+                );
+                if !self.report.complete {
+                    return;
+                }
+            }
+        }
+        match policy {
+            Occurrences::Absent => {}
+            Occurrences::Count { minimum, maximum } => {
+                if certain > *maximum || certain + possible < *minimum || possible > 0 {
+                    self.issue(
+                        index,
+                        Self::severity(
+                            rule.requirement,
+                            !(certain > *maximum || certain + possible < *minimum),
+                        ),
+                        &rule.id,
+                        RuleIssue::Count {
+                            certain,
+                            possible,
+                            minimum: *minimum,
+                            maximum: *maximum,
+                        },
+                    );
+                }
+            }
+            Occurrences::ExactlyAt { reserved } => {
+                let mut owners = [None; 16];
+                let mut assigned = [None; 16];
+                for hit in 0..eligible.len() {
+                    let mut queue = vec![hit];
+                    let mut head = 0;
+                    let mut seen = [false; 16];
+                    let mut parent = [None; 16];
+                    let mut free = None;
+                    while head < queue.len() && free.is_none() {
+                        let current = queue[head];
+                        head += 1;
+                        for slot in 0..reserved.len() {
+                            if !self.charge(1) {
+                                return;
+                            }
+                            if seen[slot] || eligible[current].2 & (1u16 << slot) == 0 {
+                                continue;
+                            }
+                            seen[slot] = true;
+                            parent[slot] = Some(current);
+                            if let Some(owner) = owners[slot] {
+                                queue.push(owner);
+                            } else {
+                                free = Some(slot);
+                                break;
+                            }
+                        }
+                    }
+                    if let Some(mut slot) = free {
+                        loop {
+                            let current = parent[slot].unwrap();
+                            let previous = assigned[current];
+                            owners[slot] = Some(current);
+                            assigned[current] = Some(slot);
+                            if let Some(previous) = previous {
+                                slot = previous;
+                            } else {
+                                break;
+                            }
+                        }
+                    } else {
+                        let (start, reverse, _) = eligible[hit];
+                        self.issue(
+                            index,
+                            Self::severity(rule.requirement, false),
+                            &rule.id,
+                            RuleIssue::Site {
+                                start,
+                                end: start + dna.len(),
+                                reverse,
+                                certainty: Certainty::Certain,
+                                wraps: start + dna.len() > view.length,
+                                unexpected: true,
+                            },
+                        );
+                    }
+                }
+                for slot in 0..reserved.len() {
+                    if owners[slot].is_none() {
+                        self.issue(
+                            index,
+                            Self::severity(
+                                rule.requirement,
+                                possible_reserved & (1u16 << slot) != 0,
+                            ),
+                            &rule.id,
+                            RuleIssue::MissingReserved { index: slot },
+                        );
+                    }
+                }
+            }
+        }
+    }
+    fn layout(
+        &mut self,
+        input: &Input,
+        context: &Context,
+        rule: &Rule,
+        disjoint: bool,
+        coverage: &LayoutCoverage,
+    ) {
+        let view = input.context_view(context);
+        let severity = Self::severity(rule.requirement, false);
+        let mut spans = Vec::new();
+        let mut bodies = Vec::new();
+        for item in &input.items {
+            if !context.members.contains(&item.id) {
+                continue;
+            }
+            if !self.charge(1) {
+                return;
+            }
+            let Some((start, length)) = input.placed(context, item, false) else {
+                continue;
+            };
+            spans.push((start, length, item.id.as_str()));
+            let (start, length) = input.placed(context, item, true).unwrap();
+            bodies.push((start, length, item.id.as_str()));
+        }
+        // Compare sequence positions, not names or DNA; the first listed member
+        // fixes only a display anchor on a circular axis.
+        let mut previous = 0usize;
+        if let Some(&(anchor, _, _)) = spans.first() {
+            for (position, &(start, _, _)) in spans.iter().enumerate() {
+                let distance = if view.circular {
+                    (start + view.length - anchor) % view.length
+                } else {
+                    start
+                };
+                if position > 0 && distance <= previous {
+                    self.issue(None, severity, &rule.id, RuleIssue::LandmarkOutOfBounds);
+                }
+                previous = distance;
+            }
+        }
+        let check = if *coverage == LayoutCoverage::CompletePartition {
+            &spans
+        } else {
+            &bodies
+        };
+        if disjoint || *coverage == LayoutCoverage::CompletePartition {
+            for left in 0..check.len() {
+                for right in left + 1..check.len() {
+                    if !self.charge(1) {
+                        return;
+                    }
+                    let (a, al, aid) = check[left];
+                    let (b, bl, bid) = check[right];
+                    let overlap = if view.circular {
+                        (b + view.length - a) % view.length < al
+                            || (a + view.length - b) % view.length < bl
+                    } else {
+                        a < b + bl && b < a + al
+                    };
+                    if overlap {
+                        self.issue(
+                            None,
+                            severity,
+                            &rule.id,
+                            RuleIssue::OverlappingBodies {
+                                left: aid.into(),
+                                right: bid.into(),
+                            },
+                        );
+                    }
+                }
+            }
+        }
+        if *coverage == LayoutCoverage::CompletePartition {
+            let covered = spans.iter().map(|(_, length, _)| *length).sum::<usize>();
+            if covered != view.length {
+                self.issue(
+                    None,
+                    severity,
+                    &rule.id,
+                    RuleIssue::Partition {
+                        covered,
+                        expected: view.length,
+                    },
+                );
             }
         }
     }

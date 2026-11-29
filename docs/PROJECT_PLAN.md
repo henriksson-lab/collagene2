@@ -6059,3 +6059,65 @@ records the current scientific cases, wire contracts and correction scope.
 The consumer review found no actionable source/event/epoch, quota, injection or
 report-authority defect in this route path. Browser/platform acceptance remains
 deferred and the full product goal remains active.
+
+### Current batch: contextual standards and native phase prerequisites
+
+Replace the flat internal standard declaration with one explicit phase/context
+representation across the independent checker, canonical compiler, native
+verification, binary worker, web controls, MCP and HTML/PDF. Source axes are retained
+once; items and contexts refer to those exact axes. Linear/circular order,
+reserved-site counts/positions, directed spacing, complete partitions and fixed
+literal identities are distinct predicates. Fusion interfaces are required-nullable:
+structural vector modules must not invent Type IIS junctions or enzyme identities.
+All five installed part-profile facts and scientific fixtures migrate directly.
+
+Multi-review declarations bind original references or actual compiler-issued native
+row/final-product views. Full root rosters, stored Top/Bottom geometry and intended
+body/context extents stay explicit. Native phase prerequisite capabilities are
+private and travel only with the same reconstruction trace; opaque snapshot tokens
+and actual import occurrences distinguish identical data from another execution.
+Imported positive reports cannot mint them. Nested reconstruction shares the same
+advisory work and bounded witness-retention ledgers. Missing/limited receipts keep
+prerequisites indeterminate while base chemistry and target verification remain
+independent. No second replay, hierarchy executor or old-format decoder is added.
+The current wizard can bind another declared review; selecting a retained producer
+through an explicit source control remains a concrete GUI follow-up. Native/MCP
+declarations already support exact retained producer locators.
+
+Version-pinned SEVA prototype contexts use admitted NCBI deposits, exact independent
+boundary oracles and fixed connector identity facts. Intentional default cargo sites
+remain allowed at their real positions. This does not establish universal gadget,
+module-function or all-SEVA compliance. Conflicting EMMA connector facts remain
+withheld. Full contextual toolkit/hierarchical delivery remains part of the goal.
+
+Source review also identified a concrete retained-origin false positive: an unused
+reviewed native origin in the same TOPO step could qualify an equal-state product
+through the imported-source alias shortcut. Require an actual whole-source
+presentation receipt path; matching scope, event and state are guards, never
+provenance. The correction and actual unused-origin/full-length PCR regressions
+are now in the batch; both compiler checks have resumed after the web guard and
+option-ownership corrections. No standalone worker builds or browser checks ran.
+
+Current batch gates are worker149/candidate41/plan39/science45/active draft30 and
+combinatorial design7; unsupported internal formats reject directly. Native/WASM
+compilation, 154 distinct focused cases and the default 237-tool memory-only MCP
+stdio check pass. The initial compiler pass exposed direct caller, module guard
+and option-ownership errors. Nine fixture failures were corrected by declaring
+actual PCR flanks, admitting the stated item-work/part counts, removing stale
+wording assertions and binding the actual generated call/component. Unaffected
+passing cases were retained; affected shared-fixture callers were reexecuted.
+[Source and execution evidence](audits/contextual-standards-current-integration.json).
+No browser/application HTTP or installed-GUI acceptance has been performed. The
+full product goal remains active.
+
+Next source batches remain separate: full-context EMMA rules and native two-stage
+fixtures; shared assessment payloads with one exact profile table and measured
+whole-workflow limits; explicit saved-producer views and paged MCP discovery.
+Large/staged GUI authoring and shared raw source bindings remain concrete feature
+work, not a claim established by a native byte-shape measurement.
+
+Temporary disk recovery removed three obsolete Collagene CI extraction copies
+and ten old reproducible temporary Cargo output directories (about 5.3 GiB in
+total). Source, active previews, databases, current evidence and the shared
+Collagene Cargo cache were preserved. The root filesystem has about 5.3 GiB free
+at this checkpoint; builds continue to use `/big/temp`.

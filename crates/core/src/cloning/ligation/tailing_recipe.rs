@@ -227,17 +227,8 @@ fn compile_bound(
         recipe.circular,
         recipe.allow_nicked,
     ));
-    let mut standard = recipe.standard.clone();
-    if let Some(declaration) = &mut standard {
-        declaration.bind_prepared_rows(rows.iter().map(|row| {
-            (
-                row.preparation.role.as_str(),
-                row.preparation.input_id.as_str(),
-                &row.prepared_source,
-            )
-        }));
-    }
-    let result = Compiled {
+    let standard = recipe.standard.clone();
+    let mut result = Compiled {
         plan: DesignPlan {
             standard,
             name: recipe.name.clone(),
@@ -248,6 +239,12 @@ fn compile_bound(
         rows,
         ligation_step,
     };
+    result.plan.bind_standard_contexts(
+        result
+            .rows
+            .iter()
+            .map(|row| (row.preparation.role.as_str(), &row.prepared_source)),
+    )?;
     crate::encoding::bounded_json::hash(&result)?;
     Ok(result)
 }
@@ -351,7 +348,15 @@ fn profile_assessment(
 pub fn preview(inputs: &[PlanInput], target: &Molecule, recipe: &Recipe) -> Result<Preview, Error> {
     let context_revision = preview_revision(inputs, target, recipe)?;
     let compiled = compile(inputs, target, recipe)?;
-    let (verification, trace) = verification::engine::verify_with_physical(&compiled.plan, target);
+    let verification::engine::Evaluation {
+        report: verification,
+        tracked,
+        ..
+    } = verification::engine::verify_with_tracked(&compiled.plan, target);
+    let trace = tracked
+        .into_iter()
+        .map(|state| state.map(|state| state.duplex))
+        .collect::<Vec<_>>();
     let mut prepared = Vec::new();
     let mut physical = Vec::new();
     let mut bases = 0usize;
@@ -411,13 +416,13 @@ impl Preview {
         self.verification.validate_documentary()?;
         self.verification.validate_for_plan(&self.compiled.plan)?;
         if let Some(declaration) = &self.compiled.plan.standard {
-            declaration.validate_prepared_rows(self.compiled.rows.iter().map(|row| {
-                (
-                    row.preparation.role.as_str(),
-                    row.preparation.input_id.as_str(),
-                    &row.prepared_source,
-                )
-            }))?;
+            declaration.validate_prepared_rows(
+                &self.compiled.plan,
+                self.compiled
+                    .rows
+                    .iter()
+                    .map(|row| (row.preparation.role.as_str(), &row.prepared_source)),
+            )?;
         }
         let recipe = &self.recipe;
         let inputs = &self.compiled.plan.inputs;

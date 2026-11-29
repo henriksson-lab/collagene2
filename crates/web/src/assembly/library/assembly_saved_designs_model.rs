@@ -323,7 +323,12 @@ fn standard_events(
         }
         let standard: crate::assembly::draft::assembly_standard_model::StandardDraft =
             serde_json::from_value(value.clone()).map_err(|e| e.to_string())?;
-        output.extend(standard.rows.into_iter().map(|row| row.event));
+        output.extend(standard.reviews.into_iter().flat_map(|review| {
+            review.rows.into_iter().flat_map(|row| {
+                std::iter::once(row.event)
+                    .chain(row.extra_sources.into_iter().map(|source| source.event))
+            })
+        }));
         Ok(())
     }
     let mut pins = Vec::new();

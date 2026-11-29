@@ -161,38 +161,48 @@ async fn standard_discovery_and_fragment_checks_preserve_profile_scope_and_origi
     assert_eq!(advertised, installed.iter().copied().collect());
     let profile = &catalogue["profiles"][0];
     assert_eq!(profile["profile_id"], "biobrick-rfc10-part-sequence-2007");
-    let parts = json!([{"id":"selected-part","document":document,"start":4,"length":formatted.len(),"reverse":false,"slot":"noncoding","body_start":22,"body_end":34}]);
-    let arguments = json!({"profile_id":profile["profile_id"],"profile_identity":profile["profile_identity"],"parts":parts,"limits":collagene_assembly_standards::assessment::Limits::default(),"max_findings":100});
+    let items = json!([{"id":"selected-part","axis_id":"source-axis","interval":{"start":4,"length":formatted.len()},"reverse":false,"slot":"noncoding","body_start":22,"body_end":34}]);
+    let arguments = json!({"profile_id":profile["profile_id"],"profile_identity":profile["profile_identity"],
+        "phase_id":"declared-parts","axes":[{"id":"source-axis","document":document}],"items":items,"contexts":[],
+        "limits":collagene_assembly_standards::assessment::Limits::default(),"max_findings":100});
     let result = call(&client, "check_assembly_standard", arguments.clone()).await;
     assert_eq!(result["outcome"], "Violations");
     assert_eq!(result["complete"], true);
     assert_eq!(result["sources"][0]["revision"], molecule.revision());
-    assert!(
-        result["findings"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|f| f["finding"]["kind"]["AvoidedSite"]["rule_id"] == "noti"
-                && f["source_spans"] == json!([[28, 36]]))
-    );
+    assert!(result["findings"].as_array().unwrap().iter().any(|f| {
+        f["finding"]["kind"]["Rule"]["rule_id"]
+            .as_str()
+            .is_some_and(|id| id.contains("noti"))
+            && f["source_spans"]
+                == json!([{"axis_id":"source-axis","start":28,"end":36,"reverse":false}])
+    }));
     let report: standards::Report =
         serde_json::from_value(artifact(&client, &result["artifact_id"]).await).unwrap();
     let request = standards::Request {
         profile_id: profile["profile_id"].as_str().unwrap().into(),
         profile_identity: profile["profile_identity"].as_str().unwrap().into(),
-        parts: vec![standards::SourcePart {
-            id: "selected-part".into(),
+        phase_id: "declared-parts".into(),
+        axes: vec![standards::SourceAxis {
+            id: "source-axis".into(),
             molecule: molecule.clone(),
-            start: 4,
-            length: formatted.len(),
-            reverse: false,
-            slot: "noncoding".into(),
-            body_start: 22,
-            body_end: 34,
         }],
+        items: serde_json::from_value(items).unwrap(),
+        contexts: vec![],
         limits: collagene_assembly_standards::assessment::Limits::default(),
     };
     report.validate_for(&request).unwrap();
+    assert_eq!(report.assessment.input.phase_id, "declared-parts");
+    assert_eq!(report.assessment.input.axes.len(), 1);
+    assert_eq!(report.assessment.input.items[0].axis_id, "source-axis");
+    let mut missing_phase = arguments.clone();
+    missing_phase.as_object_mut().unwrap().remove("phase_id");
+    reject(&client, "check_assembly_standard", missing_phase).await;
+    let mut wrong_phase = arguments.clone();
+    wrong_phase["phase_id"] = json!("unknown-current-phase");
+    reject(&client, "check_assembly_standard", wrong_phase).await;
+    let mut missing_axis = arguments.clone();
+    missing_axis["items"][0]["axis_id"] = json!("unretained-axis");
+    reject(&client, "check_assembly_standard", missing_axis).await;
     report
         .validate_binding(result["context_revision"].as_str().unwrap())
         .unwrap();
@@ -203,10 +213,10 @@ async fn standard_discovery_and_fragment_checks_preserve_profile_scope_and_origi
     unknown["profile_id"] = json!("unverified-moclo");
     reject(&client, "check_assembly_standard", unknown).await;
     let mut forged_source = arguments.clone();
-    forged_source["parts"][0]["document"]["revision"] = json!("0".repeat(64));
+    forged_source["axes"][0]["document"]["revision"] = json!("0".repeat(64));
     reject(&client, "check_assembly_standard", forged_source).await;
     let mut inline_source = arguments;
-    inline_source["parts"][0]["molecule"] = json!(molecule);
+    inline_source["axes"][0]["molecule"] = json!(molecule);
     reject(&client, "check_assembly_standard", inline_source).await;
     assert_eq!(call(&client, "list_documents", json!({})).await, before);
     client.cancel().await.unwrap();
@@ -670,6 +680,50 @@ async fn declared_context_and_orf_sdk_keep_individual_evidence_and_exact_source_
             .all(|f| f.verdict != construct_qc::Verdict::Pass
                 && f.verdict != construct_qc::Verdict::Fail)
     );
+    assert_eq!(call(&client, "list_documents", json!({})).await, before);
+    client.cancel().await.unwrap();
+    service.await.unwrap();
+}
+
+#[tokio::test]
+async fn contextual_standard_query_reuses_one_actual_axis_for_two_explicit_ordered_items() {
+    let molecule = Molecule::dna(
+        "two source bodies on one axis",
+        "ACACACCACACA",
+        Topology::Linear,
+    )
+    .unwrap();
+    let (client, service, document) = setup(&molecule).await;
+    let before = call(&client, "list_documents", json!({})).await;
+    let catalogue = call(&client, "list_assembly_standards", json!({})).await;
+    let profile = catalogue["profiles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["profile_id"] == collagene_assembly_standards::profile::RFC1000_L0_ID)
+        .unwrap();
+    let request = json!({"profile_id":profile["profile_id"],"profile_identity":profile["profile_identity"],
+        "phase_id":"declared-parts","axes":[{"id":"actual-source","document":document}],
+        "items":[
+            {"id":"promoter-body","slot":"promoter","axis_id":"actual-source","interval":{"start":0,"length":6},"reverse":false,"body_start":0,"body_end":6},
+            {"id":"utr-body","slot":"five-prime-utr","axis_id":"actual-source","interval":{"start":6,"length":6},"reverse":false,"body_start":0,"body_end":6}
+        ],"contexts":[],"limits":collagene_assembly_standards::assessment::Limits::default()});
+    let response = call(&client, "check_assembly_standard", request.clone()).await;
+    assert_eq!(response["phase_id"], "declared-parts");
+    assert_eq!(response["outcome"], "Conforms");
+    let full: standards::Report =
+        serde_json::from_value(artifact(&client, &response["artifact_id"]).await).unwrap();
+    assert_eq!(full.assessment.input.axes.len(), 1);
+    assert_eq!(full.assessment.input.items.len(), 2);
+    assert_eq!(full.sources.len(), 1);
+    assert_eq!(full.sources[0].revision, molecule.revision());
+    assert_eq!(full.map_interval(1, 0, 6).unwrap(), vec![(6, 12)]);
+    let mut missing_contexts = request.clone();
+    missing_contexts.as_object_mut().unwrap().remove("contexts");
+    reject(&client, "check_assembly_standard", missing_contexts).await;
+    let mut duplicate_axes = request;
+    duplicate_axes["axes"] = json!([{"id":"actual-source","document":document},{"id":"actual-source","document":document}]);
+    reject(&client, "check_assembly_standard", duplicate_axes).await;
     assert_eq!(call(&client, "list_documents", json!({})).await, before);
     client.cancel().await.unwrap();
     service.await.unwrap();

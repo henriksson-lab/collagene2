@@ -15,6 +15,15 @@ pub enum Status {
     ConsistentUnderAssumptions,
     Incomplete,
 }
+impl Status {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Invalid => "Invalid",
+            Self::ConsistentUnderAssumptions => "Consistent with declared assumptions",
+            Self::Incomplete => "Incomplete",
+        }
+    }
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -52,6 +61,17 @@ pub enum StepState {
     Withheld,
     Blocked,
     NotEvaluated,
+}
+impl StepState {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Reconstructed => "Reconstructed",
+            Self::Rejected => "Rejected",
+            Self::Withheld => "Not reconstructed",
+            Self::Blocked => "Blocked by an earlier step",
+            Self::NotEvaluated => "Not evaluated",
+        }
+    }
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
@@ -165,6 +185,44 @@ impl VerificationReport {
                 return Err(Error::Format(
                     "reconstructed Golden Gate lacks its actual accepted path evidence".into(),
                 ));
+            }
+        }
+        for entry in &self.physical_processing_reports {
+            if let PhysicalProcessingEvidence::StagedDigest(report) = &entry.evidence {
+                let Some(crate::planning::plan::Operation::StagedDigest { template, request }) =
+                    plan.steps.get(entry.step_index)
+                else {
+                    return Err(Error::Format(
+                        "staged digest evidence names another operation".into(),
+                    ));
+                };
+                let source = match template {
+                    Source::Input(id) => plan
+                        .inputs
+                        .iter()
+                        .find(|input| &input.id == id)
+                        .map(|input| &input.molecule),
+                    Source::Step(index) => self.product(*index),
+                }
+                .ok_or_else(|| Error::Format("staged digest source is unavailable".into()))?;
+                report.validate_request(&source.revision(), request)?;
+                if let Some(actual) = self.product(entry.step_index) {
+                    let selected = report
+                        .selected
+                        .and_then(|index| report.products.get(index))
+                        .ok_or_else(|| {
+                            Error::Format(
+                                "staged digest product lacks selected pool evidence".into(),
+                            )
+                        })?;
+                    if actual.sequence != selected.state.duplex.top
+                        || actual.topology != selected.fragment.duplex.topology
+                    {
+                        return Err(Error::Format(
+                            "staged digest selected product differs".into(),
+                        ));
+                    }
+                }
             }
         }
         match (&plan.standard, &self.standard_review) {
@@ -502,6 +560,7 @@ impl VerificationReport {
                     ));
                 }
                 match &step.evidence {
+                crate::verification::evidence::PhysicalProcessingEvidence::StagedDigest(report) => { report.validate_documentary()?; }
                 crate::verification::evidence::PhysicalProcessingEvidence::LigationOutcomes(r) => {
                     r.validate_documentary()?;
                 }
@@ -618,6 +677,7 @@ impl StepReport {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub enum PhysicalProcessingEvidence {
+    StagedDigest(crate::cloning::restriction::stages::Report),
     TopoActions(crate::cloning::topo::actions::Report),
     RunProduct(crate::material::capsule::ReplayEvidence),
     OverlapExtension(crate::cloning::overlap::extension::Geometry),

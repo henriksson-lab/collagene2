@@ -31,10 +31,10 @@ impl Default for Form {
         Self {
             minimum: options.primer_options.min_length.to_string(),
             maximum: options.primer_options.max_length.to_string(),
-            tm: options.primer_options.target_tm_c.to_string(),
+            tm: options.primer_options.criteria.target_tm_c.to_string(),
             flank: options.homology_flank.to_string(),
             max_oligo: options.max_oligo_length.to_string(),
-            pairs: options.primer_options.max_pairs.to_string(),
+            pairs: options.primer_options.criteria.max_pairs.to_string(),
             min_paired: options.min_paired_bases.to_string(),
             comparisons: options.max_comparisons.to_string(),
             candidates: options.max_candidates.to_string(),
@@ -82,14 +82,14 @@ impl Form {
         let mut options = Options::default();
         options.primer_options.min_length = number(&self.minimum, "minimum annealing length")?;
         options.primer_options.max_length = number(&self.maximum, "maximum annealing length")?;
-        options.primer_options.target_tm_c = self
+        options.primer_options.criteria.target_tm_c = self
             .tm
             .parse()
             .map_err(|_| "Enter a target annealing Tm.")?;
-        if !options.primer_options.target_tm_c.is_finite() {
+        if !options.primer_options.criteria.target_tm_c.is_finite() {
             return Err("Target annealing Tm must be finite.".into());
         }
-        options.primer_options.max_pairs = number(&self.pairs, "ranked primer pairs")?;
+        options.primer_options.criteria.max_pairs = number(&self.pairs, "ranked primer pairs")?;
         options.homology_flank = number(&self.flank, "unchanged OE flank")?;
         options.max_oligo_length = number(&self.max_oligo, "maximum oligo length")?;
         options.min_paired_bases = number(&self.min_paired, "minimum terminal pairing")?;

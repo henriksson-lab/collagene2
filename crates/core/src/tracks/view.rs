@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-pub const TRACK_ENGINE_VERSION: &str = "browser-tracks-1";
+pub const TRACK_ENGINE_VERSION: &str = "browser-tracks-2";
 pub const MAX_TRACK_ITEMS: usize = 1000;
 pub const MAX_TRACK_RESIDUES: usize = 10000;
 pub const MAX_TRACK_WINDOW: usize = 100000;
@@ -106,14 +106,6 @@ pub struct ResidueMapping {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct CutPositions {
-    /// Reference strand boundaries, not recognition starts. Missing means outside a linear molecule.
-    pub top: Option<usize>,
-    pub bottom: Option<usize>,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
 pub struct TrackItem {
     pub id: String,
     pub kind: TrackKind,
@@ -124,7 +116,10 @@ pub struct TrackItem {
     pub source_feature: Option<usize>,
     pub enzyme: Option<String>,
     pub certain: bool,
-    pub cuts: Option<CutPositions>,
+    #[serde(
+        deserialize_with = "collagene_model::decode::bounded_vec::<_, collagene_model::restriction::CutPlacement, 8>"
+    )]
+    pub cuts: Vec<collagene_model::restriction::CutPlacement>,
     pub frame: Option<u8>,
     /// Visible residues only; each residue retains its full-source index and codon coordinates.
     pub protein: Option<String>,
@@ -475,7 +470,7 @@ fn item(
         source_feature: None,
         enzyme: None,
         certain: true,
-        cuts: None,
+        cuts: vec![],
         frame: None,
         protein: None,
         residues: vec![],
@@ -636,9 +631,13 @@ impl PreparedTracks {
                 // Include upstream recognition context and Type IIS sites whose cuts fall in the window.
                 let halo = len
                     + enzyme
-                        .top_cut
-                        .unsigned_abs()
-                        .max(enzyme.bottom_cut.unsigned_abs()) as usize;
+                        .mechanism
+                        .require_cuts()?
+                        .iter()
+                        .flat_map(|cut| cut.bonds())
+                        .map(|(_, at)| at.unsigned_abs() as usize)
+                        .max()
+                        .unwrap_or(0);
                 let mut starts = BTreeSet::new();
                 for part in window_parts(out.window, n) {
                     for raw in part.start as i64 - halo as i64..part.end as i64 + halo as i64 {
@@ -671,34 +670,26 @@ impl PreparedTracks {
                         &(0..len).map(|j| (start + j) % n).collect::<Vec<_>>(),
                         false,
                     );
-                    let (top, bottom) = if reverse {
-                        (
-                            start as i64 + len as i64 - i64::from(enzyme.bottom_cut),
-                            start as i64 + len as i64 - i64::from(enzyme.top_cut),
+                    let cuts: Vec<_> = enzyme
+                        .mechanism
+                        .placed(len, start, reverse)?
+                        .into_iter()
+                        .enumerate()
+                        .map(
+                            |(cut_index, raw)| collagene_model::restriction::CutPlacement {
+                                cut_index,
+                                raw,
+                                bounded: raw.bounded(n, m.topology),
+                            },
                         )
-                    } else {
-                        (
-                            start as i64 + i64::from(enzyme.top_cut),
-                            start as i64 + i64::from(enzyme.bottom_cut),
-                        )
-                    };
-                    let cut = |p: i64| {
-                        if circular {
-                            Some(p.rem_euclid(n as i64) as usize)
-                        } else {
-                            (p >= 0 && p <= n as i64).then_some(p as usize)
-                        }
-                    };
-                    let cuts = CutPositions {
-                        top: cut(top),
-                        bottom: cut(bottom),
-                    };
+                        .collect();
                     let show = (out.options.enzyme_recognition && overlaps(&parts, out.window, n))
                         || (out.options.enzyme_cuts
-                            && [cuts.top, cuts.bottom]
-                                .into_iter()
-                                .flatten()
-                                .any(|p| visible_boundary(p, out.window, n)));
+                            && cuts
+                                .iter()
+                                .filter_map(|cut| cut.bounded)
+                                .flat_map(|cut| cut.bonds())
+                                .any(|(_, at)| visible_boundary(at as usize, out.window, n)));
                     if !show {
                         continue;
                     }
@@ -712,13 +703,13 @@ impl PreparedTracks {
                     t.enzyme = Some(enzyme.name.clone());
                     t.certain = certain;
                     if out.options.enzyme_cuts {
-                        if cuts.top.is_none() || cuts.bottom.is_none() {
+                        if cuts.iter().any(|cut| cut.bounded.is_none()) {
                             out.warnings.push(format!(
                                 "{} at {} lacks sequence for both modeled cuts.",
                                 enzyme.name, start
                             ));
                         }
-                        t.cuts = Some(cuts);
+                        t.cuts = cuts;
                     }
                     if !emit(out, t) {
                         return Ok(());
@@ -1132,10 +1123,12 @@ impl TrackReport {
                 || !ids.insert(&item.id)
                 || !valid_parts(&item.parts)
                 || item.frame.is_some_and(|f| f > 2)
+                || item.cuts.len() > collagene_model::restriction::MAX_CUTS
                 || item
                     .cuts
-                    .as_ref()
-                    .is_some_and(|c| [c.top, c.bottom].into_iter().flatten().any(|p| p > n))
+                    .iter()
+                    .enumerate()
+                    .any(|(index, cut)| cut.cut_index != index || cut.validate_shape(n).is_err())
                 || item
                     .source_feature
                     .is_some_and(|f| f >= crate::tracks::MAX_INDEX_SPANS)
@@ -1147,12 +1140,12 @@ impl TrackReport {
                     .enzyme
                     .as_ref()
                     .is_none_or(|name| !self.options.enzyme_names.contains(name))
-                    || item.cuts.is_some() != self.options.enzyme_cuts
+                    || !item.cuts.is_empty() != self.options.enzyme_cuts
                     || (!self.options.enzyme_recognition && !self.options.enzyme_cuts)
                 {
                     return Err(bad());
                 }
-            } else if item.enzyme.is_some() || item.cuts.is_some() {
+            } else if item.enzyme.is_some() || !item.cuts.is_empty() {
                 return Err(bad());
             }
             if (item.kind == TrackKind::Feature && !self.options.features)

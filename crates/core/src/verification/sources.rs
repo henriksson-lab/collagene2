@@ -290,6 +290,7 @@ impl ReferenceChecks {
                 matches!(
                     step,
                     Operation::ResectThreePrime { .. }
+                        | Operation::StagedDigest { .. }
                         | Operation::HomologyAnnealing { .. }
                         | Operation::HomologyAssembly { .. }
                         | Operation::Topo { .. }
@@ -316,7 +317,9 @@ impl ReferenceChecks {
         let pinned_catalog = if plan.steps.iter().any(|step| {
             matches!(
                 step,
-                Operation::CatalogDigest { .. } | Operation::CheckedDigest { .. }
+                Operation::CatalogDigest { .. }
+                    | Operation::CheckedDigest { .. }
+                    | Operation::StagedDigest { .. }
             )
         }) {
             Some(crate::cloning::restriction::catalog::builtin_catalog()?)
@@ -328,6 +331,17 @@ impl ReferenceChecks {
         })
     }
     pub(super) fn validate_step(&self, step: &Operation, rule: &Cell<RuleId>) -> Result<(), Error> {
+        if let Operation::StagedDigest { request, .. } = step {
+            rule.set(RuleId::RestrictionProfile);
+            match &self.catalogue {
+                CatalogueCheck::Retained => request.validate()?,
+                CatalogueCheck::Current(Some(catalogue)) => request.validate_for(catalogue)?,
+                CatalogueCheck::Current(None) => {
+                    return Err(Error::Format("staged digest catalogue unavailable".into()));
+                }
+            }
+        }
+
         if let Operation::CatalogDigest {
             selection,
             conditions: Some(conditions),

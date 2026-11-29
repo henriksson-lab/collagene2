@@ -1,4 +1,4 @@
-use collagene_enzyme_catalog::{Edition, seal};
+use collagene_enzyme_catalog::{Catalog, Edition, seal};
 use std::io::Read;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let path = std::env::args()
@@ -13,6 +13,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let proposal: Edition = serde_json::from_slice(&bytes)?;
     let sealed = seal(proposal)?;
-    std::fs::write(path, serde_json::to_vec(&sealed)?)?;
+    let bytes = serde_json::to_vec(&sealed)?;
+    let catalog = Catalog::from_json(&bytes)?;
+    std::fs::write(path, &bytes)?;
+    println!("{} {}", catalog.edition().edition, catalog.content_hash());
     Ok(())
 }

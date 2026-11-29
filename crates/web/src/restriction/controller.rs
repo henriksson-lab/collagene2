@@ -343,8 +343,7 @@ impl RestrictionController {
                                     collagene_core::cloning::restriction::inspection::EnzymeSpec {
                                         name: enzyme.name.clone(),
                                         recognition: enzyme.recognition.clone(),
-                                        top_cut: enzyme.top_cut,
-                                        bottom_cut: enzyme.bottom_cut,
+                                        mechanism: enzyme.mechanism.clone(),
                                     }
                                 })
                         });
@@ -423,10 +422,7 @@ impl RestrictionController {
                 .map_err(|e| e.to_string())?;
                 staged.validate().map_err(|e| e.to_string())?;
                 attachments.set(staged.attachments);
-                message.set(
-                "Named digest setup retained with its exact source event and historical evidence."
-                    .into(),
-            );
+                message.set("Digest setup saved.".into());
                 Ok(())
             },
         )

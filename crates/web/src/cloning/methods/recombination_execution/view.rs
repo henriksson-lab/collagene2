@@ -31,9 +31,9 @@ pub(crate) fn ExecutionControls(
                             rationale: event_target_value(&event),
                         })/>
                 </label>
-                <p class="helper">"This explicitly assumes completed BP/LR exchange and active declared substrates. Native strand, terminal, nick and modification checks still apply. No yield, purification, substrate depletion or experimental success is established."</p>
+                <p class="helper">"Assumes completed BP/LR exchange with active substrates."</p>
             </Show>
-            <p class="helper">"Reference-only output stays reference-only. A physical refusal never falls back to reference sequence output."</p>
+
         </details>
     }
 }
@@ -62,9 +62,7 @@ pub(crate) fn evidence(
     let page = RwSignal::new(0usize);
     (count>0).then(||view! {
         <details class="physical-recombination-evidence">
-            <summary>"Completed BP/LR exchange assumptions and native evidence"</summary>
-            <p class="helper">"Declared completed exchange is conditional. Reciprocal components, strand maps and modification calls do not establish yield, purification or experimental success."</p>
-            <p>{format!("{count} exchange steps; complete evidence is retained in the report and protocol.")}</p>
+            <summary>"BP/LR products"</summary>
             {move || rows.with_value(|rows|rows.iter().skip(page.get()*10).take(10).map(|(index,lines)|{
                 let lines=StoredValue::new(lines.clone());let line_page=RwSignal::new(0usize);let count=lines.with_value(Vec::len);
                 view! {
@@ -72,14 +70,14 @@ pub(crate) fn evidence(
                         {move ||lines.with_value(|lines|lines.iter().skip(line_page.get()*25).take(25).map(|line|view!{<p>{line.clone()}</p>}).collect_view())}
                         <button class="text-tool" disabled=move ||line_page.get()==0
                             on:click=move |_|line_page.update(|page|*page=page.saturating_sub(1))>"Previous details"</button>
-                        <button class="text-tool" disabled=move ||(line_page.get()+1)*25>=count
+                        <button class="text-tool" disabled=move || { (line_page.get()+1)*25>=count }
                             on:click=move |_|line_page.update(|page|*page+=1)>"Next details"</button>
                     </details>
                 }
             }).collect_view())}
             <button class="text-tool" disabled=move ||page.get()==0
                 on:click=move |_|page.update(|page|*page=page.saturating_sub(1))>"Previous exchanges"</button>
-            <button class="text-tool" disabled=move ||(page.get()+1)*10>=count
+            <button class="text-tool" disabled=move || { (page.get()+1)*10>=count }
                 on:click=move |_|page.update(|page|*page+=1)>"Next exchanges"</button>
         </details>
     })

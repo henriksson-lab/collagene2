@@ -185,47 +185,18 @@ pub fn PrimerEvidenceView(
             Err(error) => error,
         });
     });
-    let export_alive = RwSignal::new(());
-    let download = move |_| {
-        let result = guard
-            .run(())
-            .and_then(|()| {
-                report.with_value(|report| {
-                    serde_json::to_vec_pretty(report.as_ref()).map_err(|e| e.to_string())
-                })
-            })
-            .and_then(|bytes| {
-                crate::io::download::ExportArtifact::prepare(
-                    "primer-evidence.json",
-                    "application/json",
-                    &bytes,
-                )
-            });
-        match result {
-            Ok(artifact) => {
-                let check = move || {
-                    if export_alive.try_get_untracked().is_none() {
-                        return Err("Primer review closed.".into());
-                    }
-                    guard.run(())
-                };
-                artifact.complete_guarded(check, move |result| {
-                    if export_alive.try_get_untracked().is_none() || guard.run(()).is_err() {
-                        return;
-                    }
-                    if let Err(error) = result {
-                        on_message.run(error);
-                    }
-                });
-            }
-            Err(error) => on_message.run(error),
-        }
-    };
     let metadata = report.with_value(|r| {
         let a = &r.analysis;
         let tm =
             a.tm.as_ref()
-                .map(|t| format!("Tm {:.2} °C · {}", t.tm_c, t.model))
+                .map(|t| {
+                    format!(
+                        "Tm {:.2} °C · {} · {}",
+                        t.tm_c,
+                        t.model,
+                        t.applicability.label()
+                    )
+                })
                 .unwrap_or_else(|| {
                     a.tm_unavailable
                         .clone()
@@ -255,7 +226,7 @@ pub fn PrimerEvidenceView(
     });
     view! {<section class="primer-evidence"><h3>"Oligo evidence"</h3>
         <pre>{metadata.0}</pre>
-        <details><summary>"Exact binding source"</summary><p>{source.with_value(|s|format!("Document {} · event {} · revision {}",s.document_id,s.event_id,s.revision))}</p></details>
+        <details><summary>"Exact binding source"</summary><p>{source.with_value(|s|format!("Source {} · event {}",s.document_id,s.event_id))}</p></details>
         <crate::primers::primer_orders::PrimerOrdersPanel primers=vec![primer.get_value()] guard on_collection/>
         <div class="primer-actions"><button class="button secondary" on:click=move|_|copy_unanchored.run(false)>"Keep as forward primer without placement"</button><button class="button secondary" on:click=move|_|copy_unanchored.run(true)>"Keep as reverse primer without placement"</button></div>
         <p>{metadata.1}</p><p class="primer-tm">{metadata.2}</p><p>{metadata.3}</p>
@@ -290,6 +261,5 @@ pub fn PrimerEvidenceView(
             }).collect_view())
         }}
         <p class="helper">"Every returned hit is reachable through the pages. Copying a hit updates one editable pair slot and retains a source comparison, not a verified PCR result. The slot name does not change the selected hit's strand. Apply the pair separately; all alternative placements and search limits still apply."</p>
-        <button class="button secondary full" on:click=download>"Download complete primer evidence"</button>
     </section>}.into_any()
 }

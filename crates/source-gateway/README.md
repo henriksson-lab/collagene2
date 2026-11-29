@@ -34,7 +34,7 @@ Origin but still require the correct Host, media type and configured capability.
 
 `wire` compiles independently of the native listener on WASM. Request/reply
 payloads use postcard inside a 42-byte integrity envelope: `CGSQ`/`CGSR` magic,
-little-endian schema version and body length, and BLAKE3 checksum. Version1 rejects
+little-endian schema version and body length, and BLAKE3 checksum. Version2 rejects
 future versions, changed hashes, trailing bytes and oversized payloads.
 Serialization is bounded while allocating, not after an unbounded intermediate.
 The checksum establishes integrity, not identity; use the owning same-origin TLS
@@ -110,3 +110,72 @@ same-origin document exchange, rejected generic/private URLs and authorization.
 They use only fake backends and in-process HTTP values. Frontend/controller
 integration, serving-host integration and deployment remain outstanding; these
 checks do not complete the browser-import workflow.
+
+## Connected web preview
+
+Online sequence import always uses this backend in the web application and the
+existing native bridge in Tauri. There is no direct browser provider download.
+
+Serve the full web origin with the existing `collagene-server serve` command,
+which serves both the immutable compiled assets and authenticated API routes.
+Its index enables the source gateway automatically. Users connect through the
+Lab library with their existing member credentials; URL import reuses that
+session. Tauri needs no web lab login.
+
+Replacing the static preview deployment with this existing server is pending.
+Use its existing explicit asset snapshot, separate lab storage, lab ID, member
+registry and exact origin policy. Do not create credentials, relax access rules
+or change storage merely to enable a preview. No proxy is needed. The static
+`scripts/serve_preview.py` remains an asset-only helper without online import.
+No running service, database or credentials were changed for this update.
+
+## Benchling acquisition boundary
+
+`collagene_sources::benchling::SequenceClient` supplies a native-only read-only
+API-v2 sequence reader for a host-configured exact `https://tenant.benchling.com`
+origin and a host-private personal API key or already issued access token.
+Authentication follows the official [authentication guide](https://docs.benchling.com/docs/authentication);
+[API guidance](https://docs.benchling.com/docs/getting-started-1) confirms v2 accepts
+the same API key or OAuth token. The reader constructs only GET
+`/api/v2/dna-sequences/{seq_id}` or `/api/v2/rna-sequences/{seq_id}`. It reuses the
+existing native public-DNS resolver, TLS client, timeout and disabled proxy/redirect
+policy. It checks response type/encoding/length and streams at most 2 MiB into the
+current Benchling file parser. The returned ID and API URL must match the exact
+configured tenant endpoint. Original bytes remain documentary reference evidence;
+authenticated retrieval does not create reusable native chemistry or stock.
+
+The existing source-import route now supports a typed session connection followed
+by exact DNA/RNA ID import. Source wire schema 2 rejects schema 1 directly; the
+same route and native IPC lane remain in use. `Gateway::execute` takes a trusted,
+nonserialized `Access` in addition to its request and cancellation token. The
+hosted server derives that identity from the authenticated lab/member registry;
+the desktop host derives it from its validated private host scope. Ordinary
+standalone gateway HTTP has no individual identity and cannot create/use these
+private connections. A client nonce or connection handle never supplies identity.
+
+`ConnectBenchling` accepts an exact tenant origin plus an API key or already
+issued access token. This creates a private native session, not an access test;
+Benchling checks the credential on the subsequent `ImportBenchling` GET. There
+is one current connection per principal, at most 32 per gateway, each expiring
+15 minutes after connection. Replacement, `DisconnectBenchling`, expiry or host
+shutdown releases the retained native credential and revokes active reads. One
+weakly owned expiry timer covers all connections. Input and retained native
+credential strings are zeroized on Rust drop; HTTP/browser libraries manage
+their own transient copies. No secret is returned, logged, exported or saved in
+a document, local browser storage or an OS-vault record. Existing OS-vault scopes
+are specifically repository remotes and are not impersonated for provider keys.
+
+The existing source dialog contains private Connect/import-by-ID/Disconnect
+controls. They submit keys only through trusted desktop IPC or same-origin HTTPS
+(or literal loopback development transport), never to a provider from the
+browser. Plain remote HTTP connections cannot authorize source credentials.
+Closing the dialog requests disconnection; interrupted delivery still expires.
+Hosted requests reauthenticate the exact member after provider work before
+returning a response, and the gateway rechecks the exact connection handle before
+publishing imported data. Expired/replaced connections require explicit reconnect.
+
+This scope adds no OAuth token issuance/refresh, saved passwords, tenant/project
+listing, ELN/inventory hierarchy, attachment download, unrestricted proxy or MCP
+credential fields. Credentials need the user's existing Benchling permission for
+the requested sequence. Acquisition still grants no reusable stock/chemistry or
+experimental-success authority.

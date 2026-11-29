@@ -83,8 +83,11 @@ fn profile(request: &Request) -> Result<profiles::Summary, Error> {
         return Err(bad("published profile identity or version changed"));
     }
     let geometry = request.design.base.enzyme.profile();
-    let length =
-        usize::try_from(geometry.bottom_cut - geometry.top_cut).map_err(|_| Error::TooLarge)?;
+    let length = usize::try_from(
+        geometry.mechanism.require_single_pair()?.bottom
+            - geometry.mechanism.require_single_pair()?.top,
+    )
+    .map_err(|_| Error::TooLarge)?;
     if metadata.enzyme_formulation != request.enzyme_formulation {
         return Err(bad(
             "the explicit formulation assumption differs from the selected published profile; formulations are not silently substituted",

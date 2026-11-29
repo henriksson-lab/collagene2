@@ -149,8 +149,11 @@ impl<'a> BoundReaction<'a> {
             ));
         }
         let profile = options.enzyme.profile();
-        let overhang =
-            usize::try_from(profile.bottom_cut - profile.top_cut).map_err(|_| Error::TooLarge)?;
+        let overhang = usize::try_from(
+            profile.mechanism.require_single_pair()?.bottom
+                - profile.mechanism.require_single_pair()?.top,
+        )
+        .map_err(|_| Error::TooLarge)?;
         let mutable: BTreeSet<_> = request.mutable_preparations.iter().copied().collect();
         let mut rows = Vec::new();
         let mut offset = 0usize;

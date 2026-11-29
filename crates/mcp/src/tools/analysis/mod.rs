@@ -10,6 +10,7 @@ mod ivt;
 mod ivt_linearization;
 mod linked_translation;
 mod prime_editing;
+mod primers;
 mod protein_design;
 mod screening;
 mod variant_guides;

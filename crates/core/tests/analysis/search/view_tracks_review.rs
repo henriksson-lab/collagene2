@@ -242,11 +242,16 @@ fn palindromic_recognition_is_retained_once_under_reverse_orientation() {
         );
         assert_eq!(sites[0].parts, vec![ReferencePart { start: 2, end: 8 }]);
         assert_eq!(
-            sites[0].cuts.as_ref().unwrap(),
-            &CutPositions {
-                top: Some(3),
-                bottom: Some(7)
-            }
+            &sites[0].cuts,
+            &vec![collagene_model::restriction::CutPlacement {
+                cut_index: 0,
+                raw: collagene_model::restriction::Cleavage::Paired(
+                    collagene_model::restriction::PairedBreak { top: 3, bottom: 7 }
+                ),
+                bounded: Some(collagene_model::restriction::Cleavage::Paired(
+                    collagene_model::restriction::PairedBreak { top: 3, bottom: 7 }
+                ))
+            }]
         );
     }
 }

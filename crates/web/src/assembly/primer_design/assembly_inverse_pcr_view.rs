@@ -298,7 +298,7 @@ pub fn InversePcrPreparationView(
             })();
             match checked {
                 Ok(result) => {
-                    status.set("Review both ordered primers and the proposed preparation, then open fresh candidate verification.".into());
+                    status.set("Inverse-PCR proposal ready.".into());
                     proposal.set(Some(Arc::new(result)));
                 }
                 Err(error) => status.set(error),
@@ -327,8 +327,8 @@ pub fn InversePcrPreparationView(
         Ok::<_, String>(saved.candidate.clone())
     });
     view! {<details class="assembly-fragment-options"><summary>"Prepare an internal edit by inverse PCR"</summary>
-        <p class="helper">{move||draft.with(|d|d.methods.rows.first().and_then(|r|r.run_origin.as_ref()).map(|p|format!("Source provenance: {} · exact event {}…",p.label(),p.event().event_id.chars().take(12).collect::<String>())).unwrap_or_else(||"Source provenance: explicit original reference".into()))}</p>
-        <p class="helper">"For one whole forward circular source and one declared edit. Saved Run/Derived sources are freshly reconstructed first. The proposed steps amplify the retained source DNA, phosphorylate its ends and close the circle. Your intended sequence stays fixed. More complex designs need explicitly staged preparations."</p>
+        <p class="helper">{move||draft.with(|d|d.methods.rows.first().and_then(|r|r.run_origin.as_ref()).map(|p|format!("Source: {}",p.label())).unwrap_or_else(||"Source: original reference".into()))}</p>
+        <p class="helper">"Amplify the circular source, phosphorylate the ends and ligate. Supports one edit in a whole forward circular source."</p>
         <Show when=move||!single_edit.get()><p class="helper">"This draft needs staged preparation. Direct inverse PCR requires a single whole forward circular contribution and a single internal edit."</p></Show>
         <div class="primer-grid">
             <label>"Forward annealing length"<input type="number" min="8" max="80" prop:value=move||forward.get() on:input=move|e|forward.set(event_target_value(&e))/></label>
@@ -352,12 +352,12 @@ pub fn InversePcrPreparationView(
                 Status::Invalid => "The preparation does not satisfy the intended design.",
                 Status::Incomplete => "The preparation could not be fully checked.",
             };
-            let text=format!("{result} Review the assembly candidate for its current source-bound verification.");
+            let text=result;
             let saved=StoredValue::new(saved);
             view!{<section class="assembly-inverse-pcr-proposal"><p>{text}</p>
-                <ol><li>"PCR from the exact pinned circular material (saved origins reconstructed first)"</li><li>"Phosphorylate both amplicon 5′ ends"</li><li>"Ligate the amplicon into a circle"</li></ol>
+                <ol><li>"PCR from the circular source"</li><li>"Phosphorylate both amplicon 5′ ends"</li><li>"Ligate the amplicon into a circle"</li></ol>
                 {saved.with_value(|proposal| crate::cloning::preparation::template_treatment::view::evidence(&proposal.verification))}
-                <table><thead><tr><th>"Primer"</th><th>"Ordered sequence · 5′→3′"</th></tr></thead><tbody>
+                <table><thead><tr><th>"Primer"</th><th>"Primer sequence"</th></tr></thead><tbody>
                     <tr><td>"Forward"</td><td><pre>{saved.with_value(|p|p.preparation.forward.ordered_sequence())}</pre></td></tr>
                     <tr><td>"Reverse"</td><td><pre>{saved.with_value(|p|p.preparation.reverse.ordered_sequence())}</pre></td></tr>
                 </tbody></table>
@@ -370,10 +370,10 @@ pub fn InversePcrPreparationView(
                 }>"Review cloning candidate"</button>
                 <button class="button secondary" disabled=move||invalid||!current.get() on:click=move|_|{
                     match checked_candidate.run(saved.get_value()).and_then(|c|on_finalize.run(c)) {
-                        Ok(())=>status.set("Preparation submitted to the reviewed output workflow.".into()),Err(error)=>status.set(error),
+                        Ok(())=>status.set("Preparation ready for output review.".into()),Err(error)=>status.set(error),
                     }
                 }>"Review outputs"</button>
-                {invalid.then(||view!{<p class="dialog-error">"The proposed preparation is invalid against the intended sequence. Inspect its candidate findings before changing the design."</p>})}
+                {invalid.then(||view!{<p class="dialog-error">"The preparation does not match the intended design. See the findings."</p>})}
             </section>}
         })}
     </details>}

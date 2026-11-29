@@ -9,7 +9,7 @@ use crate::{
 use collagene_model::{Alphabet, Error, Molecule};
 use serde::{Deserialize, Serialize};
 
-pub const ENGINE_VERSION: &str = "pcr-outputs-1";
+pub const ENGINE_VERSION: &str = "pcr-outputs-2";
 macro_rules! dto {($($t:tt)*)=>{#[derive(Clone,Debug,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
 dto! {pub struct Options {pub name:String,pub save_product:bool,pub save_primers:bool}}
 dto! {pub struct Request {pub source:Molecule,pub forward:Primer,pub reverse:Primer,pub template_strand:crate::chemistry::Strand,pub selected_index:usize,pub expected_product_revision:String,pub options:Options}}

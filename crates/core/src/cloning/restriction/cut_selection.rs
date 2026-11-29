@@ -9,9 +9,9 @@ use crate::cloning::restriction::{
 };
 use collagene_model::{Error, Molecule, Topology};
 use serde::{Deserialize, Serialize};
-pub const ENGINE_VERSION: &str = "digest-cut-selection-1";
+pub const ENGINE_VERSION: &str = "digest-cut-selection-2";
 macro_rules! dto{($($t:tt)*)=>{#[derive(Clone,Debug,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
-dto! {#[derive(PartialEq,Eq)] pub enum Boundary {SourceStart,SourceEnd,Cut{site_index:usize}}}
+dto! {#[derive(PartialEq,Eq)] pub enum Boundary {SourceStart,SourceEnd,Cut{site_index:usize,cut_index:usize}}}
 dto! {#[derive(PartialEq,Eq)] pub struct Choice {pub first:Boundary,pub second:Boundary,pub complement:bool}}
 dto! {pub struct Report {pub context_revision:String,pub choice:Choice,pub inspection:CatalogRestrictionInspection,pub product:CatalogDigestProduct}}
 fn bad(s: &str) -> Error {
@@ -25,7 +25,13 @@ fn hex(s: &str) -> bool {
 fn choice_shape(choice: &Choice, topology: Topology, max_sites: usize) -> Result<(), Error> {
     for b in [&choice.first, &choice.second] {
         match b {
-            Boundary::Cut { site_index } if *site_index >= max_sites || *site_index >= 100_000 => {
+            Boundary::Cut {
+                site_index,
+                cut_index,
+            } if *site_index >= max_sites
+                || *site_index >= 100_000
+                || *cut_index >= collagene_model::restriction::MAX_CUTS =>
+            {
                 return Err(Error::TooLarge);
             }
             Boundary::SourceStart | Boundary::SourceEnd if topology != Topology::Linear => {
@@ -98,7 +104,10 @@ fn endpoint(
                 None => i64::try_from(r.source_length).map_err(|_| Error::TooLarge)?,
             },
         }),
-        Boundary::Cut { site_index } => {
+        Boundary::Cut {
+            site_index,
+            cut_index,
+        } => {
             let s = r
                 .sites
                 .get(*site_index)
@@ -109,15 +118,16 @@ fn endpoint(
                     "selected site is possible, outside substrate or has ambiguous strand geometry; no physical boundary is assigned",
                 ));
             }
-            let top = s
-                .top_cut
-                .ok_or_else(|| bad("selected site has no determined top-strand cut"))?;
-            s.bottom_cut
-                .ok_or_else(|| bad("selected site has no determined bottom-strand cut"))?;
-            let stagger = s
-                .bottom_boundary
-                .checked_sub(s.top_boundary)
-                .ok_or(Error::TooLarge)?;
+            let selected = s
+                .cuts
+                .get(*cut_index)
+                .filter(|cut| cut.cut_index == *cut_index)
+                .ok_or_else(|| {
+                    bad("selected mechanism cut is absent from this recognition instance")
+                })?;
+            let (raw, bounded) = selected.require_pair()?;
+            let top = usize::try_from(bounded.top).map_err(|_| Error::TooLarge)?;
+            let stagger = i64::from(raw.bottom) - i64::from(raw.top);
             let bottom = i64::try_from(top)
                 .map_err(|_| Error::TooLarge)?
                 .checked_add(stagger)

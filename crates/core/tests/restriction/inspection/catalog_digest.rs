@@ -42,8 +42,24 @@ fn original_twelve_use_identical_science_without_replacing_algorithms() {
         let s = selected(&c, &[&e.name.to_ascii_lowercase()]);
         assert_eq!(s.enzymes[0].enzyme.recognition, e.recognition);
         assert_eq!(
-            (s.enzymes[0].enzyme.top_cut, s.enzymes[0].enzyme.bottom_cut),
-            (e.top_cut, e.bottom_cut)
+            (
+                s.enzymes[0]
+                    .enzyme
+                    .mechanism
+                    .require_single_pair()
+                    .unwrap()
+                    .top,
+                s.enzymes[0]
+                    .enzyme
+                    .mechanism
+                    .require_single_pair()
+                    .unwrap()
+                    .bottom
+            ),
+            (
+                e.mechanism.require_single_pair().unwrap().top,
+                e.mechanism.require_single_pair().unwrap().bottom
+            )
         );
         let m = dna(
             &format!("AAA{}AAAAAAAAAAAAAAAA", e.recognition),
@@ -78,8 +94,12 @@ fn added_blunt_and_degenerate_identity_have_literal_cuts_and_real_ends() {
     let r = inspect(&c, &s, "source", &m, &o).unwrap();
     assert_eq!(
         (
-            r.inspection.sites[0].top_cut,
-            r.inspection.sites[0].bottom_cut
+            r.inspection.sites[0].cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().top as usize),
+            r.inspection.sites[0].cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().bottom as usize)
         ),
         (Some(5), Some(5))
     );
@@ -97,8 +117,12 @@ fn added_blunt_and_degenerate_identity_have_literal_cuts_and_real_ends() {
     assert!(r.inspection.sites[0].certain);
     assert_eq!(
         (
-            r.inspection.sites[0].top_cut,
-            r.inspection.sites[0].bottom_cut
+            r.inspection.sites[0].cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().top as usize),
+            r.inspection.sites[0].cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().bottom as usize)
         ),
         (Some(4), Some(7))
     );
@@ -159,7 +183,13 @@ fn ordered_identity_pin_rejects_forgery_changed_editions_and_stale_sources() {
     );
     let r = inspect(&c, &s, "source", &m, &o).unwrap();
     let mut forged = s.clone();
-    forged.enzymes[0].enzyme.top_cut += 1;
+    let pair = forged.enzymes[0]
+        .enzyme
+        .mechanism
+        .require_single_pair()
+        .unwrap();
+    forged.enzymes[0].enzyme.mechanism =
+        collagene_model::restriction::Mechanism::paired(pair.top + (1), pair.bottom);
     assert!(source_preflight(&c, &forged, "source", &m, &o).is_err());
     let mut e = c.edition().clone();
     e.edition = "independent future fixture edition".into();

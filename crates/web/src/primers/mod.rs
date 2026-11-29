@@ -25,3 +25,15 @@ pub(crate) mod primers;
 pub(crate) mod collection_binding_model;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod collection_binding_view;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod conditions;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod pool;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod design_form;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod structures;

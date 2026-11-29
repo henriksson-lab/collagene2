@@ -332,6 +332,7 @@ impl Session {
             limit: request.limits.max_work,
             materialized: 0,
             material_limit: request.limits.max_materialized_bases,
+            design_bytes: 0,
             work_refusals: 0,
             material_refusals: 0,
         };

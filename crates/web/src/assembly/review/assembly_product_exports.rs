@@ -51,7 +51,7 @@ pub fn AssemblyProductExports(
             Err(error) => status.set(error),
         }
     });
-    let save = Callback::new(move |loss_report: bool| {
+    let save = Callback::new(move |(): ()| {
         let Some(bound) = prepared.get_untracked() else {
             return;
         };
@@ -60,20 +60,11 @@ pub fn AssemblyProductExports(
                 return Err("The product review changed; prepare its export again.".into());
             }
             bound.export.require_source(&capture.run(())?)?;
-            if loss_report {
-                let bytes = bound.export.loss_report(&bound.identity)?;
-                ExportArtifact::prepare(
-                    &format!("{}.losses.json", bound.export.filename),
-                    "application/json",
-                    &bytes,
-                )
-            } else {
-                ExportArtifact::prepare(
-                    &bound.export.filename,
-                    "text/plain;charset=utf-8",
-                    bound.export.text.as_bytes(),
-                )
-            }
+            ExportArtifact::prepare(
+                &bound.export.filename,
+                "text/plain;charset=utf-8",
+                bound.export.text.as_bytes(),
+            )
         })();
         let dispatch_bound = bound.clone();
         crate::io::download::complete_download_guarded(
@@ -94,14 +85,7 @@ pub fn AssemblyProductExports(
                     return;
                 }
                 match result {
-                    Ok(()) => status.set(
-                        if loss_report {
-                            "Export loss report downloaded."
-                        } else {
-                            "Actual product reference downloaded."
-                        }
-                        .into(),
-                    ),
+                    Ok(()) => status.set("Actual product reference downloaded.".into()),
                     Err(error) => {
                         prepared.set(None);
                         status.set(error);
@@ -126,8 +110,8 @@ pub fn AssemblyProductExports(
                         <p>{details}</p>
                         <ul>{bound.export.warnings.iter().cloned().map(|warning| view! { <li>{warning}</li> }).collect_view()}</ul>
                         <div class="assembly-actions">
-                            <button type="button" on:click=move |_| save.run(false)>{label}</button>
-                            <button type="button" on:click=move |_| save.run(true)>"Download export loss report"</button>
+                            <button type="button" on:click=move |_| save.run(())>{label}</button>
+
                         </div>
                     </div>
                 }

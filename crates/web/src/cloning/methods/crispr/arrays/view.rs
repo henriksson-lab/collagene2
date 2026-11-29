@@ -34,7 +34,6 @@ struct Evidence {
 }
 fn chosen_format(value: &str) -> Result<ExportFormat, String> {
     match value {
-        "json" => Ok(ExportFormat::Json),
         "rna" => Ok(ExportFormat::RnaFasta),
         "dna" => Ok(ExportFormat::DnaFasta),
         "csv" => Ok(ExportFormat::Csv),
@@ -59,7 +58,7 @@ pub(crate) fn ArraysPanel(
     let profiles = StoredValue::new(native::profiles().map_err(|error| error.to_string()));
     let status = RwSignal::new(String::new());
     let report = RwSignal::new(None::<Arc<Evidence>>);
-    let format = RwSignal::new("json".to_string());
+    let format = RwSignal::new("html".to_string());
     let page = RwSignal::new(0usize);
     let job = JobSlot::new();
     let alive = Arc::new(AtomicBool::new(true));
@@ -318,7 +317,7 @@ pub(crate) fn ArraysPanel(
                                 current.occurrences.remove(index);
                             }
                         })>"Remove"</button>
-                        <details><summary>"Source event"</summary><p>{format!("{} · event {} · {}", row.source.document_id, row.source.event_id, row.id)}</p></details>
+                        <details><summary>"Source event"</summary><p>{format!("{} · saved event {}", row.source.document_id, row.source.event_id)}</p></details>
                     </li>
                 }
             }).collect_view()}</ol>
@@ -336,7 +335,6 @@ pub(crate) fn ArraysPanel(
             <p role="status">{move || status.get()}</p>
             {move || report.get().map(|evidence| view! { <ArrayEvidence evidence page navigate/> })}
             <label>"Export"<select prop:value=move || format.get() on:change=move |event| format.set(event_target_value(&event))>
-                <option value="json">"Full JSON evidence"</option>
                 <option value="rna">"RNA FASTA"</option>
                 <option value="dna">"DNA encoding FASTA"</option>
                 <option value="csv">"DNA sequence-design CSV"</option>
@@ -345,7 +343,7 @@ pub(crate) fn ArraysPanel(
                 <option value="pdf">"PDF"</option>
             </select></label>
             <button class="button secondary" disabled=move || job.busy.get() || report.get().is_none() on:click=export>"Export array design"</button>
-            <p class="helper">"Without a complete sequence, only JSON, HTML and PDF diagnostics can be exported. No promoter, terminator, vector or physical material is inferred."</p>
+            <p class="helper">"Without a complete sequence, only HTML and PDF diagnostics can be exported. No promoter, terminator, vector or physical material is inferred."</p>
         </details>
     }
 }
@@ -392,7 +390,7 @@ fn ArrayEvidence(
                     }
                 }).collect_view().into_any(),
             })}
-            <p>{format!("Profile {} · {} · repeat {} · terminal repeat {:?}", report.profile.pin.id, report.profile.pin.revision, report.profile.repeat_rna, report.profile.terminal_repeat)}</p>
+            <p>{format!("Profile {} · repeat {} · {}", report.profile.pin.id, report.profile.repeat_rna, match report.profile.terminal_repeat {native::TerminalRepeat::Absent => "no terminal repeat"})}</p>
             {report.profile.citations.iter().map(|citation| view! { <p><a href=citation.url.clone() target="_blank" rel="noopener noreferrer">{citation.locator.clone()}</a>" · "{citation.scope.clone()}</p> }).collect_view()}
         </details>
     }

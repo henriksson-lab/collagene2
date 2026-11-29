@@ -3,9 +3,7 @@ use super::{
     model::Capture,
     selection::{self, EventChoice, Form},
 };
-use crate::{
-    io::download::ExportArtifact, platform::worker::CachedWorker, sources::identity::SourceInfo,
-};
+use crate::{platform::worker::CachedWorker, sources::identity::SourceInfo};
 use collagene_core::{
     construct_qc::causal,
     documents::workspace::Workspace,
@@ -225,42 +223,6 @@ pub(crate) fn CausalQcPanel(
             });
         })
     };
-    let export = {
-        let alive = alive.clone();
-        Callback::new(move |(): ()| {
-            let Some((capture, value)) = report.get_untracked() else {
-                return;
-            };
-            let prepared = (|| {
-                guard.run(capture.clone())?;
-                let bytes =
-                    serde_json::to_vec(value.as_ref()).map_err(|error| error.to_string())?;
-                if bytes.len() > causal::MAX_REPORT_BYTES {
-                    return Err("The comparison exceeds its bounded export size.".into());
-                }
-                ExportArtifact::prepare("causal-cds-qc.json", "application/json", &bytes)
-            })();
-            match prepared {
-                Ok(artifact) => {
-                    let alive = alive.clone();
-                    artifact.complete_guarded(
-                        move || {
-                            if !alive.load(Ordering::Relaxed) {
-                                return Err("The comparison panel was closed.".into());
-                            }
-                            guard.run(capture.clone())
-                        },
-                        move |result| {
-                            if let Err(error) = result {
-                                let _ = status.try_set(error);
-                            }
-                        },
-                    );
-                }
-                Err(error) => status.set(error),
-            }
-        })
-    };
     let select_alive = alive.clone();
     let select = Callback::new(move |(capture, ranges): (Capture, Vec<(usize, usize)>)| {
         if !select_alive.load(Ordering::Relaxed) {
@@ -290,7 +252,7 @@ pub(crate) fn CausalQcPanel(
                 "Load retained history"
             </button>
             <Show when=move ||loaded.with(Option::is_some)>
-                <p class="helper">{move ||format!("Product: {} · {}",source.get().name,source.get().binding.event_id)}</p>
+                <p class="helper">{move ||format!("Product: {}",source.get().name)}</p>
                 <label>
                     "Find source version"
                     <input maxlength="128" prop:value=move ||filter.get()
@@ -378,7 +340,7 @@ pub(crate) fn CausalQcPanel(
             }))}
             <Show when=move ||report.with(Option::is_some)>
                 <p class="helper">{move ||format!(
-                    "Evidence page {} (20 frame segments and stop comparisons per page). Full details and recorded causes are included in JSON.",
+                    "Page {} · 20 frame segments and stop comparisons per page.",
                     page.get()+1)}</p>
                 <button class="text-tool" disabled=move ||page.get()==0
                     on:click=move |_|page.update(|page|*page=page.saturating_sub(1))>
@@ -391,7 +353,7 @@ pub(crate) fn CausalQcPanel(
                 }) on:click=move |_|page.update(|page|*page+=1)>
                     "Next evidence"
                 </button>
-                <button class="button" on:click=move |_|export.run(())>"Export full history comparison JSON"</button>
+
                 {move ||report.with(|stored|stored.as_ref().map(|(_,report)|view! {
                     <p class="helper">{report.statement.clone()}</p>
                 }))}

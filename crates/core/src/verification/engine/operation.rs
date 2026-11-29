@@ -1789,6 +1789,81 @@ impl StepAttempt {
                     next_physical = Some(tracked);
                     product
                 }
+                Operation::StagedDigest { template, request } => {
+                    rule.set(RuleId::RestrictionProfile);
+                    let substrate = resolve(template)?;
+                    let tracked = resolve_tracked(template)?;
+                    let declared_generation = !tracked.generation.is_empty();
+                    let mut fresh = crate::cloning::restriction::stages::simulate(
+                        substrate,
+                        tracked,
+                        request,
+                        scientific.cleavage,
+                    )?;
+                    let complete = fresh.report.complete;
+                    let conditional_assumed = declared_generation
+                        && request.mode
+                            == crate::cloning::restriction::stages::Mode::AssumedComplete
+                        && fresh.report.products.iter().any(|product| {
+                            product.fragment.modifications.known_modified > 0
+                                || product.fragment.modifications.unknown_eligible > 0
+                        });
+                    let assay_unresolved = !fresh.report.conditions_resolved
+                        && request
+                            .stages
+                            .iter()
+                            .any(|stage| stage.conditions.is_some());
+                    rule.set(RuleId::EvidenceBudget);
+                    step_evidence_bytes = step_evidence_bytes
+                        .checked_add(evidence_bytes(
+                            &fresh.report,
+                            request.limits.max_report_bytes,
+                        )?)
+                        .filter(|n| *n <= 32 << 20)
+                        .ok_or(Error::TooLarge)?;
+                    physical_processing_reports.push(PhysicalProcessingStepReport {
+                        step_index: index,
+                        evidence: PhysicalProcessingEvidence::StagedDigest(fresh.report),
+                    });
+                    if !complete {
+                        return Err(Error::Unsupported("Staged digest pool is incomplete; unresolved, unsupported or bounded branches are not absent alternatives".into()));
+                    }
+                    rule.set(RuleId::DigestSelection);
+                    let selected = fresh.selected.take().ok_or_else(|| Error::Unsupported("Choose an exact fragment path from the retained complete staged digest pool; no fragment was selected implicitly".into()))?;
+                    let start = fresh.source_top_start.ok_or_else(|| {
+                        Error::Format("selected digest correspondence missing".into())
+                    })?;
+                    if conditional_assumed {
+                        incomplete.push("Assumed-complete staged cleavage of declared modified/unknown source material does not establish positional susceptibility; choose modification-checked stages where applicable".into());
+                    }
+                    if assay_unresolved {
+                        incomplete.push("Declared staged digest assay constraints remain unresolved; product geometry does not prove laboratory compatibility".into());
+                    }
+                    let mut product = selected
+                        .duplex
+                        .molecule(format!("Staged digest {}", index + 1))?;
+                    let map = region_map(
+                        substrate.sequence.len(),
+                        start,
+                        selected.duplex.top.len(),
+                        0,
+                    )?;
+                    rule.set(RuleId::AnnotationProjection);
+                    let projection = project_into(substrate, &map, &mut product, findings)?;
+                    let token = ancestry.source(template);
+                    ancestry.project(
+                        token,
+                        substrate,
+                        &mut product_token,
+                        &product,
+                        &map,
+                        &projection,
+                        ProjectionKind::ReferenceCorrespondence,
+                        &[],
+                    );
+                    next_physical = Some(selected);
+                    product
+                }
                 Operation::CheckedDigest {
                     template,
                     selection,
@@ -2606,7 +2681,9 @@ pub(super) fn operation_rule(step: &Operation) -> RuleId {
         Operation::Overlap { .. } => RuleId::OverlapGeometry,
         Operation::DeclareSourceTermini { .. } => RuleId::SourceChemistry,
         Operation::DeclareSourceModifications { .. } => RuleId::SourceChemistry,
-        Operation::CheckedDigest { .. } => RuleId::RestrictionProfile,
+        Operation::CheckedDigest { .. } | Operation::StagedDigest { .. } => {
+            RuleId::RestrictionProfile
+        }
         Operation::Digest { .. } => RuleId::RestrictionProfile,
         Operation::TreatEnds { .. } => RuleId::EndTreatment,
         Operation::Tail3Prime { .. } => RuleId::TailAddition,

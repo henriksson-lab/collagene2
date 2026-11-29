@@ -15,7 +15,10 @@ fn select(id: &str) -> (c::catalog::Catalog, c::CatalogSelection) {
     (catalog, selection)
 }
 fn cut(site_index: usize) -> B {
-    B::Cut { site_index }
+    B::Cut {
+        site_index,
+        cut_index: 0,
+    }
 }
 fn preview(
     m: &Molecule,

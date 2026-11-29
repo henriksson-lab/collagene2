@@ -1,9 +1,9 @@
 //! Large-reference browser adapter: bounded Blob slices and private worker sessions.
+use crate::genomes::expected_components::{ComponentsForm, ExpectedComponentsEditor};
 use crate::genomes::genome_store;
 use crate::genomes::genome_store::DatasetRecord;
 use crate::genomes::genome_view::GenomeWindowView;
 use crate::genomes::genome_view::WindowDisplay;
-use crate::io::download::ExportArtifact;
 use crate::platform::worker::CachedWorker;
 use collagene_core::{
     protocol::{
@@ -14,19 +14,17 @@ use collagene_core::{
     tracks::{
         crispr::{
             self as genome_crispr, BlockRequest, GenomeGuideOptions, GenomeGuideReport,
-            GenomeIntended, GenomeIntervalReadOptions, GenomeOffTargetHit, GenomeSearchOptions,
-            GenomeSearchProgress,
+            GenomeIntended, GenomeIntervalReadOptions, GenomeSearchOptions, GenomeSearchProgress,
         },
         genome::{
-            self, BuildInfo, EncodedBlock, ExpectedComponent, FinishedReference, GenomicInterval,
-            IngestOptions, Provenance, ReferenceLink,
+            self, BuildInfo, EncodedBlock, FinishedReference, GenomicInterval, IngestOptions,
+            Provenance, ReferenceLink,
         },
         genome_session::{self, GenomeRef, ImportStarted, RegisteredGenome, SearchPage},
     },
 };
 use collagene_model::Topology;
 use leptos::{html, prelude::*};
-use serde::Serialize;
 use std::{
     cell::Cell,
     rc::Rc,
@@ -445,30 +443,6 @@ async fn file_manifest(file: &File, w: &Connection) -> Result<ImportStarted, Str
     }
     begin_native(w, header, tail, length, manifest).await
 }
-struct Json(Vec<u8>);
-impl std::io::Write for Json {
-    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
-        if b.len() > 32 * 1024 * 1024 - self.0.len() {
-            return Err(std::io::Error::other(
-                "Genome review JSON exceeds the 32 MiB browser bound",
-            ));
-        }
-        self.0.extend_from_slice(b);
-        Ok(b.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-fn json_download(
-    name: &str,
-    value: &impl Serialize,
-) -> Result<crate::io::download::ExportArtifact, String> {
-    let mut bytes = Json(vec![]);
-    serde_json::to_writer_pretty(&mut bytes, value).map_err(|e| e.to_string())?;
-    ExportArtifact::prepare(name, "application/json", &bytes.0)
-}
-
 #[component]
 pub fn GenomePanel(
     links: Memo<Vec<ReferenceLink>>,
@@ -507,7 +481,7 @@ pub fn GenomePanel(
     let assembly = RwSignal::new(String::new());
     let build_version = RwSignal::new(String::new());
     let provenance = RwSignal::new(String::new());
-    let expected = RwSignal::new("[]".to_string());
+    let expected = ComponentsForm::new();
     let total_limit = RwSignal::new("16000000000".to_string());
     let source_limit = RwSignal::new("34359738368".to_string());
     let ingest_status = RwSignal::new(String::new());
@@ -671,7 +645,9 @@ pub fn GenomePanel(
                 return;
             };
             let Some(record) = record else {
-                loading_status.set("Bulk cache missing for this linked reference. Reattach a .cgref matching both hashes; no verification state is restored by the link.".into());
+                loading_status.set(
+                    "Reference file is missing. Choose the original .cgref to reconnect.".into(),
+                );
                 return;
             };
             let Some(database) = db.get_value() else {
@@ -794,9 +770,7 @@ pub fn GenomePanel(
             }
             let desired = reattach.get_untracked();
             let prepared = (|| -> Result<_, String> {
-                let expected_components: Vec<ExpectedComponent> =
-                    serde_json::from_str(&expected.get_untracked())
-                        .map_err(|e| format!("Expected-component JSON: {e}"))?;
+                let expected_components = expected.components()?;
                 let build = BuildInfo {
                     name: build_name.get_untracked(),
                     assembly_accession: optional(&assembly.get_untracked()),
@@ -1178,7 +1152,7 @@ pub fn GenomePanel(
             };
             search.set(None);
             hit_page.set(None);
-            search_status.set("Starting a fresh private owner-block cursor. Serialized progress cannot resume or establish coverage.".into());
+            search_status.set("Searching the reference…".into());
             let view_alive = view_alive.clone();
             spawn_local(async move {
                 let result=async{let metadata=cached_metadata(&database,&w,&record,&reference.link).await?;let genome=register(&w,&metadata).await?;let AnalysisResult::GenomeSearchState(mut state)=w.ask(&genome.manifest_hash,AnalysisJob::StartGenomeSearch{genome:genome.clone(),query:query.clone(),options:opts.clone()}).await?else{return Err("Unexpected whole-reference search start.".into());};if state.binding!=genome.manifest_hash||state.genome!=genome{return Err("Search start is not bound to this private dataset session.".into());}state.progress.validate_bindings_for(&metadata.manifest,&query,&opts).map_err(|e|e.to_string())?;
@@ -1304,10 +1278,7 @@ pub fn GenomePanel(
                 }
             };
             let expected_epoch = epoch.get_untracked();
-            storage_status.set(
-                "Verifying stored Blob snapshots before constructing a streaming .cgref download…"
-                    .into(),
-            );
+            storage_status.set("Verifying the reference for export…".into());
             let view_alive = view_alive.clone();
             spawn_local(async move {
                 let result=async{let parts=js_sys::Array::new();parts.push(genome_store::blob(&genome::HEADER)?.as_ref());let progress=Callback::new({let view_alive=view_alive.clone();move|(done,total):(u64,u64)|if view_alive.load(Ordering::Relaxed)&&export_op.current(generation){storage_status.set(format!("Native export semantic readback {done}/{total} blocks; byte buffers stay bounded."));}});let _=verify_cached(&database,&w,&data.key.cache_id,&data.reference,&alive,progress,Some(&parts)).await?;genome_store::ensure_alive(&alive)?;parts.push(genome_store::blob(&genome::encode_manifest(&data.reference.manifest).map_err(|e|e.to_string())?)?.as_ref());parts.push(genome_store::blob(&genome::encode_tail(&data.reference).map_err(|e|e.to_string())?)?.as_ref());let output=Blob::new_with_blob_sequence(&parts).map_err(|_|"Cannot construct native reference Blob from immutable backing parts.")?;if output.size()as u64!=data.reference.file_length{return Err("Exported native file length differs from verified manifest framing.".into());}Ok::<_,String>(output)}.await;
@@ -1534,149 +1505,7 @@ pub fn GenomePanel(
             });
         })
     };
-    let export_guides = move |_| {
-        if let Some(data) = guides.get_untracked() {
-            if data.epoch != epoch.get_untracked()
-                || source_link.get_untracked() != Some(data.key.link.clone())
-                || source_record.get_untracked().map(|r| r.cache_id)
-                    != Some(data.key.cache_id.clone())
-                || guide_options.get_untracked() != Ok(data.report.options.clone())
-            {
-                guide_status
-                    .set("Guide reference role, cache or options changed. Enumerate again.".into());
-                return;
-            }
-            #[derive(Serialize)]
-            struct Artifact<'a> {
-                kind: &'static str,
-                reference: &'a ReferenceLink,
-                report: &'a GenomeGuideReport,
-            }
-            crate::io::download::complete_download(
-                json_download(
-                    "genome-guides.json",
-                    &Artifact {
-                        kind: "genome-guide-review-v1",
-                        reference: &data.key.link,
-                        report: &data.report,
-                    },
-                ),
-                move |result| {
-                    if guide_status.try_get_untracked().is_none() {
-                        return;
-                    }
-                    if let Err(e) = result {
-                        guide_status.set(e);
-                    }
-                },
-            );
-        }
-    };
-    let export_search = {
-        let view_alive = view_alive.clone();
-        move |_| {
-            let Some(state) = search.get_untracked() else {
-                return;
-            };
-            if state.interrupted
-                || search_op.busy.get_untracked()
-                || fetch_busy.get_untracked()
-                || state.epoch != epoch.get_untracked()
-                || source_link.get_untracked() != Some(state.source.link.clone())
-                || reference_link.get_untracked() != Some(state.reference.link.clone())
-            {
-                search_status.set("Finish a current live search before exporting full retained evidence; cancelled state cannot resume from JSON.".into());
-                return;
-            }
-            let Some(w) = search_op.worker.get_value() else {
-                return;
-            };
-            let generation = search_op.generation.get_untracked();
-            fetch_busy.set(true);
-            let view_alive = view_alive.clone();
-            spawn_local(async move {
-                let result = async {
-                    let mut hits = Vec::with_capacity(state.progress.hits_retained);
-                    let mut offset = 0;
-                    loop {
-                        let AnalysisResult::GenomeSearchPage(page) = w
-                            .ask(
-                                &state.job_id,
-                                AnalysisJob::PageGenomeSearch {
-                                    job_id: state.job_id.clone(),
-                                    offset,
-                                    limit: 256,
-                                },
-                            )
-                            .await?
-                        else {
-                            return Err("Unexpected full search evidence page.".into());
-                        };
-                        if page.job_id != state.job_id
-                            || page.genome != state.genome
-                            || page.progress != state.progress
-                            || page.offset != offset
-                            || page.hits.len() > 256
-                        {
-                            return Err("Search evidence page binding mismatch.".into());
-                        }
-                        hits.extend(page.hits);
-                        if page.done {
-                            break;
-                        }
-                        if page.next_offset <= offset {
-                            return Err("Search evidence pagination did not advance.".into());
-                        }
-                        offset = page.next_offset;
-                    }
-                    if hits.len() != state.progress.hits_retained {
-                        return Err("Retained search evidence count mismatch.".into());
-                    }
-                    Ok::<_, String>(hits)
-                }
-                .await;
-                if !view_alive.load(Ordering::Relaxed) || !search_op.current(generation) {
-                    return;
-                }
-                fetch_busy.set(false);
-                match result {
-                    Ok(hits) => {
-                        #[derive(Serialize)]
-                        struct Artifact<'a> {
-                            kind: &'static str,
-                            authority: &'static str,
-                            source: &'a ReferenceLink,
-                            reference: &'a ReferenceLink,
-                            progress: &'a GenomeSearchProgress,
-                            hits: &'a [GenomeOffTargetHit],
-                        }
-                        crate::io::download::complete_download(
-                            json_download(
-                                "genome-search.json",
-                                &Artifact {
-                                    kind: "genome-search-review-v1",
-                                    authority: "Historical evidence only; serialized progress cannot restore a private coverage cursor",
-                                    source: &state.source.link,
-                                    reference: &state.reference.link,
-                                    progress: &state.progress,
-                                    hits: &hits,
-                                },
-                            ),
-                            move |result| {
-                                if search_status.try_get_untracked().is_none() {
-                                    return;
-                                }
-                                if let Err(e) = result {
-                                    search_status.set(e);
-                                }
-                            },
-                        );
-                    }
-                    Err(e) => search_status.set(e),
-                }
-            });
-        }
-    };
+
     let position_notice = Callback::new(move |(role, cache, position): (String, String, u64)| {
         if window.with_untracked(|v| {
             v.as_ref().is_some_and(|v| {
@@ -1692,14 +1521,14 @@ pub fn GenomePanel(
     view! {
         <section class="inspector-content genome-panel" class:genome-expanded=move||expanded.get()>
         <div class="genome-heading"><h2>"Genome references"</h2><button class="button secondary" on:click=move|_|expanded.update(|v|*v=!*v)>{move||if expanded.get(){"Compact panel"}else{"Expand workspace"}}</button></div>
-        <p class="helper">"Large DNA references live in a separate browser cache. Windows and guide coordinates refer to original contigs; a chromosome is never opened as a small sequence document. Build labels are declarations, not verified provider releases."</p>
+        <p class="helper">"Import large references here, then search or inspect their contigs."</p>
         <details class="genome-import" open><summary>"Stream FASTA or native .cgref"</summary>
         <label>"Build / collection name"<input aria-label="Genome build name" prop:value=move||build_name.get() on:input=move|e|build_name.set(event_target_value(&e))/></label>
         <div class="genome-fields"><label>"Assembly accession (optional)"<input aria-label="Genome assembly accession" prop:value=move||assembly.get() on:input=move|e|assembly.set(event_target_value(&e))/></label><label>"Version (optional)"<input aria-label="Genome build version" prop:value=move||build_version.get() on:input=move|e|build_version.set(event_target_value(&e))/></label></div>
         <label>"Source / provenance (optional)"<input aria-label="Genome provenance" prop:value=move||provenance.get() on:input=move|e|provenance.set(event_target_value(&e))/></label>
-        <details><summary>"Declared expected components and import limits"</summary><p class="helper">"Without an expected-component list, exhaustive searches cover this imported collection only. Expected components require id, source_id, accession (or null), length, sequence_hash (or null), and topology (Linear or Circular). A native file retains its own immutable declaration."</p>
-        <label>"Expected components (JSON)"<textarea aria-label="Genome expected components" prop:value=move||expected.get() on:input=move|e|expected.set(event_target_value(&e))/></label>
-        <label>"Maximum source bytes"<input aria-label="Genome source byte limit" prop:value=move||source_limit.get() on:input=move|e|source_limit.set(event_target_value(&e))/></label><label>"Maximum canonical bases"<input aria-label="Genome total base limit" prop:value=move||total_limit.get() on:input=move|e|total_limit.set(event_target_value(&e))/></label><p class="helper">"One MiB source slices; 65,536-base immutable packed blocks. Up to 10,000 contigs and 250,000 blocks. Quota, malformed input or readback failure prevents publication."</p></details>
+        <details><summary>"Expected components and import limits"</summary>
+        <ExpectedComponentsEditor form=expected/>
+        <label>"Maximum source bytes"<input aria-label="Genome source byte limit" prop:value=move||source_limit.get() on:input=move|e|source_limit.set(event_target_value(&e))/></label><label>"Maximum canonical bases"<input aria-label="Genome total base limit" prop:value=move||total_limit.get() on:input=move|e|total_limit.set(event_target_value(&e))/></label><p class="helper">"Files exceeding these limits are not imported."</p></details>
         <Show when=move||reattach.get().is_some()><p class="genome-warning">{move||reattach.get().map(|l|format!("Reattach exact .cgref for retained role {}. Both content and manifest hashes must match.",l.role))}</p><button class="button secondary" on:click=move|_|reattach.set(None)>"Cancel reattachment choice"</button></Show>
         <label class="genome-file">"Choose reference file"<input type="file" aria-label="Genome reference file" node_ref=file_input accept=".fa,.fasta,.fna,.ffn,.cgref,text/plain" disabled=move||import_op.busy.get() on:change=ingest/></label>
         <progress max=move||ingest_total.get().max(1).to_string() value=move||ingest_bytes.get().to_string()/><p class="helper genome-ingest-status" role="status">{move||ingest_status.get()}</p>
@@ -1719,15 +1548,15 @@ pub fn GenomePanel(
         <details><summary>"Guide resource limits"</summary><label>"Maximum retained candidates"<input aria-label="Genome guide candidate limit" prop:value=move||guide_limit.get() on:input=move|e|guide_limit.set(event_target_value(&e))/></label><label>"Maximum guide comparisons"<input aria-label="Genome guide comparison limit" prop:value=move||guide_budget.get() on:input=move|e|guide_budget.set(event_target_value(&e))/></label></details>
         <button class="button primary" disabled=move||guide_op.busy.get()||loaded.get().is_none() on:click=design_guides>"Enumerate interval guides"</button><button class="button secondary" disabled=move||!guide_op.busy.get() on:click=move|_|{guide_op.stop();guides.set(None);guide_status.set("Guide enumeration cancelled.".into());}>"Cancel guide enumeration"</button><p class="helper genome-guide-status" role="status">{move||guide_status.get()}</p>
         <label class="checkbox-label"><input type="checkbox" aria-label="Genome show rejected guides" prop:checked=move||include_rejected.get() on:change=move|e|{include_rejected.set(event_target_checked(&e));guide_page.set(0);}/>"Show rejected or ambiguous candidates"</label>
-        {move||guides.get().map(|data|{let visible=data.report.candidates.iter().filter(|g|include_rejected.get()||g.passes_filters).cloned().collect::<Vec<_>>();let count=visible.len();view!{<div class="genome-guide-results"><p>{format!("{} visible candidates · enumeration {}",count,if data.report.complete{"finished under declared scope"}else{"incomplete"})}</p>{data.report.warnings.iter().map(|w|view!{<p class="genome-warning">{w.clone()}</p>}).collect_view()}{data.report.limits.iter().map(|w|view!{<p class="genome-warning">{w.clone()}</p>}).collect_view()}{visible.into_iter().skip(guide_page.get()*25).take(25).map(|g|{let choose=g.id.clone();let key=data.key.clone();let navigation_epoch=data.epoch;let navcontig=g.contig_id.clone();let position=g.guide_positions.first().copied().unwrap_or(0);view!{<div class="genome-guide-entry" class:selected=move||selected.get().as_deref()==Some(choose.as_str())><button class="result-entry" disabled=!g.passes_filters on:click={let id=g.id.clone();move|_|selected.set(Some(id.clone()))}><strong>{g.guide_sequence.clone()}</strong>{format!(" · PAM {} · {} · {}",g.pam_sequence,if g.reverse{"reverse"}else{"forward"},if g.passes_filters{"eligible"}else{"rejected"})}</button><p class="helper">"DNA spacer (5′→3′), not a complete guide RNA/scaffold"</p><p>{format!("{} · original global guide bases {} · PAM bases {}",g.contig_id,coords(&g.guide_positions),coords(&g.pam_positions))}</p><p>{format!("Nominal top / bottom boundaries: {} / {}",boundary(g.nominal_top_cut),boundary(g.nominal_bottom_cut))}</p><p class="genome-warning">{g.rejections.join("; ")}</p><button class="button secondary" on:click=move|_|browse_position.run((key.clone(),navcontig.clone(),position,navigation_epoch))>"Browse original guide locus"</button></div>}}).collect_view()}<div class="genome-actions"><button class="button secondary" disabled=move||guide_page.get()==0 on:click=move|_|guide_page.update(|p|*p=p.saturating_sub(1))>"Previous guides"</button><button class="button secondary" disabled={move||(guide_page.get()+1)*25>=count} on:click=move|_|guide_page.update(|p|*p+=1)>"Next guides"</button><button class="button secondary" on:click=export_guides>"Export genome guides JSON"</button></div></div>}})}
+        {move||guides.get().map(|data|{let visible=data.report.candidates.iter().filter(|g|include_rejected.get()||g.passes_filters).cloned().collect::<Vec<_>>();let count=visible.len();view!{<div class="genome-guide-results"><p>{format!("{} visible candidates · enumeration {}",count,if data.report.complete{"finished under declared scope"}else{"incomplete"})}</p>{data.report.warnings.iter().map(|w|view!{<p class="genome-warning">{w.clone()}</p>}).collect_view()}{data.report.limits.iter().map(|w|view!{<p class="genome-warning">{w.clone()}</p>}).collect_view()}{visible.into_iter().skip(guide_page.get()*25).take(25).map(|g|{let choose=g.id.clone();let key=data.key.clone();let navigation_epoch=data.epoch;let navcontig=g.contig_id.clone();let position=g.guide_positions.first().copied().unwrap_or(0);view!{<div class="genome-guide-entry" class:selected=move||selected.get().as_deref()==Some(choose.as_str())><button class="result-entry" disabled=!g.passes_filters on:click={let id=g.id.clone();move|_|selected.set(Some(id.clone()))}><strong>{g.guide_sequence.clone()}</strong>{format!(" · PAM {} · {} · {}",g.pam_sequence,if g.reverse{"reverse"}else{"forward"},if g.passes_filters{"eligible"}else{"rejected"})}</button><p class="helper">"DNA spacer (5′→3′), not a complete guide RNA/scaffold"</p><p>{format!("{} · original global guide bases {} · PAM bases {}",g.contig_id,coords(&g.guide_positions),coords(&g.pam_positions))}</p><p>{format!("Nominal top / bottom boundaries: {} / {}",boundary(g.nominal_top_cut),boundary(g.nominal_bottom_cut))}</p><p class="genome-warning">{g.rejections.join("; ")}</p><button class="button secondary" on:click=move|_|browse_position.run((key.clone(),navcontig.clone(),position,navigation_epoch))>"Browse original guide locus"</button></div>}}).collect_view()}<div class="genome-actions"><button class="button secondary" disabled=move||guide_page.get()==0 on:click=move|_|guide_page.update(|p|*p=p.saturating_sub(1))>"Previous guides"</button><button class="button secondary" disabled={move||(guide_page.get()+1)*25>=count} on:click=move|_|guide_page.update(|p|*p+=1)>"Next guides"</button></div></div>}})}
         <h3>"Whole imported-reference search"</h3><p class="helper">"Hamming mismatches only; no bulges or PAMs outside the selected profile. Ambiguous reference bases retain a mismatch range and uncertainty. No efficacy or cellular editing predictions. Every owner block and canonical contig hash must be checked before exhaustive imported-collection coverage can be reported."</p>
         <label>"Explicit search reference role"<select aria-label="Genome search reference" prop:value=move||reference_role.get() on:change=move|e|reference_role.set(event_target_value(&e))><option value="">"Choose search reference"</option>{move||links.get().into_iter().map(|l|view!{<option value=l.role.clone()>{format!("{} · {}",l.name,l.role)}</option>}).collect_view()}</select></label><label>"Maximum Hamming mismatches"<input aria-label="Genome maximum mismatches" prop:value=move||mismatch.get() on:input=move|e|mismatch.set(event_target_value(&e))/></label><label class="checkbox-label"><input type="checkbox" aria-label="Genome tag exact intended locus" prop:checked=move||intended.get() on:change=move|e|intended.set(event_target_checked(&e))/>"Tag the exact source-role locus as intended (retain the hit)"</label>
         <details><summary>"Search resource limits"</summary><label>"Total comparisons"<input aria-label="Genome search comparison limit" prop:value=move||search_budget.get() on:input=move|e|search_budget.set(event_target_value(&e))/></label><label>"Index entries per owner block"<input aria-label="Genome search index limit" prop:value=move||index_limit.get() on:input=move|e|index_limit.set(event_target_value(&e))/></label><label>"Retained hit limit"<input aria-label="Genome search hit limit" prop:value=move||hit_limit.get() on:input=move|e|hit_limit.set(event_target_value(&e))/></label></details>
         <div class="genome-actions"><button class="button primary" disabled=move||search_op.busy.get()||selected_guide.get().is_none() on:click=start_search>"Search all imported contigs"</button><button class="button secondary" disabled=move||!search_op.busy.get() on:click=cancel_search>"Cancel genome search"</button></div><p class="helper genome-search-status" role="status">{move||search_status.get()}</p>
         {move||search.get().map(|s|view!{<div class="genome-search-progress" data-interrupted=s.interrupted.to_string()><progress max=s.progress.blocks_total.max(1).to_string() value=s.progress.blocks_processed.to_string()/><p>{format!("Owner blocks {}/{} · canonical bases verified {} · comparisons {} · retained hits {}",s.progress.blocks_processed,s.progress.blocks_total,s.progress.bases_verified,s.progress.comparisons,s.progress.hits_retained)}</p><p>{format!("Exhaustive for imported manifest: {} · canonical source integrity verified: {} · declared expected components complete: {} · complete under all declared conditions: {}",s.progress.exhaustive_for_manifest&&!s.interrupted,s.progress.source_integrity_verified&&!s.interrupted,s.progress.expected_components_complete,s.progress.complete&&!s.interrupted)}</p>{s.progress.warnings.iter().chain(s.progress.limits.iter()).map(|w|view!{<p class="genome-warning">{w.clone()}</p>}).collect_view()}<Show when={let interrupted=s.interrupted;move||interrupted}><p class="genome-warning">"Interrupted evidence cannot establish absence or resume a private search cursor."</p></Show></div>})}
         {move||hit_page.get().map(|page|{let offset=page.offset;let next=page.next_offset;let done=page.done;view!{<div class="genome-hit-results">{page.hits.iter().cloned().map(|hit|{let key=search.get_untracked().map(|s|(s.reference.clone(),s.epoch));let contig=hit.contig_id.clone();let position=hit.guide_positions.first().copied().unwrap_or(0);view!{<div class="genome-hit-entry"><strong>{format!("{} · {} · mismatches {}–{}{}",hit.contig_id,if hit.reverse{"reverse"}else{"forward"},hit.min_mismatches,hit.max_mismatches,if hit.is_intended{" · exact intended locus"}else{""})}</strong><p>{format!("DNA spacer {} · PAM {} · {}",hit.reference_guide,hit.pam_sequence,if hit.definite{"certain match"}else{"possible match / ambiguous evidence"})}</p><p>{format!("Original global guide bases {} · PAM bases {}",coords(&hit.guide_positions),coords(&hit.pam_positions))}</p><button class="button secondary" on:click=move|_|if let Some((key,navigation_epoch))=&key{browse_position.run((key.clone(),contig.clone(),position,*navigation_epoch));}>"Browse original hit locus"</button></div>}}).collect_view()}<div class="genome-actions"><button class="button secondary" disabled=move||offset==0||fetch_busy.get() on:click=move|_|page_search.run(offset.saturating_sub(25))>"Previous hits"</button><button class="button secondary" disabled=move||done||fetch_busy.get() on:click=move|_|page_search.run(next)>"Next hits"</button></div></div>}})}
-        <button class="button secondary" disabled=move||search_op.busy.get()||fetch_busy.get()||search.with(|s|s.as_ref().is_none_or(|s|s.interrupted)) on:click=export_search>"Export genome search JSON"</button>
-        <h3>"Portable reference cache"</h3><p class="helper">"Workspace/native archives contain only small reference links. Export .cgref separately to retain bulk blocks. Reopening a link or a report restores no current verified search authority."</p><button class="button secondary" disabled=move||export_op.busy.get()||loaded.get().is_none() on:click=export_native>"Export reference .cgref"</button><button class="button secondary" disabled=move||!export_op.busy.get() on:click=move|_|{export_op.stop();storage_status.set("Reference export cancelled; no verified download was committed.".into());}>"Cancel reference export"</button>
+
+        <h3>"Portable reference cache"</h3><p class="helper">"Reference files are stored separately. Export .cgref to keep an offline copy."</p><button class="button secondary" disabled=move||export_op.busy.get()||loaded.get().is_none() on:click=export_native>"Export reference .cgref"</button><button class="button secondary" disabled=move||!export_op.busy.get() on:click=move|_|{export_op.stop();storage_status.set("Reference export cancelled; no verified download was committed.".into());}>"Cancel reference export"</button>
         </section>
     }
 }

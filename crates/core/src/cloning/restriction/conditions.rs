@@ -1,6 +1,7 @@
 //! Exact formulation/unit-assay documentary assessment. This does not validate
 //! digestion, predict kinetics/products or assess methylation. `source_revision`
 //! binds catalogue source evidence, never a molecule or experimental sample.
+pub mod recommendation;
 pub mod setup;
 pub mod source;
 
@@ -9,11 +10,10 @@ use collagene_model::Error;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, io::Write};
 
-pub const ENGINE_VERSION: &str = "restriction-conditions-2";
+pub const ENGINE_VERSION: &str = "restriction-conditions-3";
 pub const MAX_OPTIONS_BYTES: usize = 32 * 1024;
 pub const MAX_REPORT_BYTES: usize = 512 * 1024;
 const MAX_WITNESS_BYTES: usize = 64 * 1024;
-const MAX_SUGGESTIONS: usize = 256;
 macro_rules! dto { ($($item:tt)*) => {
     #[derive(Debug,Clone,PartialEq,Eq,Serialize,Deserialize)]
     #[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]
@@ -47,9 +47,23 @@ pub enum EvidenceStatus {
     Known,
     BelowThreshold,
     Unknown,
+    Untested,
     Conflict,
     ContextRequired,
     TemperatureMismatch,
+}
+impl EvidenceStatus {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Known => "Matches recorded conditions",
+            Self::BelowThreshold => "Below the requested activity threshold",
+            Self::Unknown => "Unknown",
+            Self::Untested => "Not tested in this context",
+            Self::Conflict => "Conflicting records",
+            Self::ContextRequired => "Choose an assay context",
+            Self::TemperatureMismatch => "Recorded temperature differs",
+        }
+    }
 }
 dto! {
     pub struct EvidenceAssessment {
@@ -124,14 +138,9 @@ dto! {
             deserialize_with = "collagene_model::decode::bounded_vec::<_, FormulationAssessment, 64>"
         )]
         pub formulations: Vec<FormulationAssessment>,
-        /// Combined unit-assay/temperature evidence only. Even Known leaves star
-        /// risk and duration unknown and does not establish reaction compatibility.
+        /// Combined evidence for the explicitly requested single stage.
         pub documentary_status: EvidenceStatus,
-        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, CommonCondition, 256>")]
-        pub common_conditions: Vec<CommonCondition>,
-        /// Completeness of the recorded candidate enumeration only. An empty list
-        /// does not establish that no real reaction conditions could work.
-        pub suggestions_complete: bool,
+        pub recommendations: recommendation::Report,
         #[serde(deserialize_with = "crate::encoding::required_option")]
         #[cfg_attr(feature = "json-schema", schemars(required))]
         pub setup: Option<setup::Report>,
@@ -262,10 +271,23 @@ fn assessment(
     let known = evidence_indices
         .iter()
         .map(|&i| &f.evidence[i].value)
-        .filter(|v| !matches!(v, catalog::FactValue::Unknown(_)))
+        .filter(|v| {
+            !matches!(
+                v,
+                catalog::FactValue::Unknown(_) | catalog::FactValue::Untested
+            )
+        })
         .collect::<Vec<_>>();
     let status = if known.is_empty() {
-        EvidenceStatus::Unknown
+        if !evidence_indices.is_empty()
+            && evidence_indices
+                .iter()
+                .all(|index| f.evidence[*index].value == catalog::FactValue::Untested)
+        {
+            EvidenceStatus::Untested
+        } else {
+            EvidenceStatus::Unknown
+        }
     } else if known.iter().any(|v| *v != known[0]) {
         EvidenceStatus::Conflict
     } else {
@@ -299,6 +321,7 @@ fn combined(statuses: impl Iterator<Item = EvidenceStatus>) -> EvidenceStatus {
         EvidenceStatus::TemperatureMismatch,
         EvidenceStatus::ContextRequired,
         EvidenceStatus::Unknown,
+        EvidenceStatus::Untested,
     ]
     .into_iter()
     .find(|x| all.contains(x))
@@ -315,8 +338,7 @@ impl ConditionsReport {
             &self.source_revision,
             &self.formulations,
             &self.documentary_status,
-            &self.common_conditions,
-            self.suggestions_complete,
+            &self.recommendations,
             &self.setup,
         ))
     }
@@ -333,7 +355,6 @@ impl ConditionsReport {
             || self.catalog_edition != self.selection.catalog_edition
             || self.catalog_content_hash != self.selection.catalog_content_hash
             || self.sources.len() > 128
-            || self.common_conditions.len() > MAX_SUGGESTIONS
             || self.request_revision != documentary_revision(&self.selection, &self.options)?
             || self.selection_revision != hash(&self.selection)?
             || self.options_revision != hash(&self.options)?
@@ -342,6 +363,21 @@ impl ConditionsReport {
         {
             return Err(bad("report shape/version/binding mismatch"));
         }
+        for guidance in &self.recommendations.transition_guidance {
+            guidance
+                .validate()
+                .map_err(|error| bad(&error.to_string()))?;
+            if guidance.citations.iter().any(|citation| {
+                !self
+                    .sources
+                    .iter()
+                    .any(|source| source.id == citation.source)
+            }) {
+                return Err(bad("transition guidance source is missing"));
+            }
+        }
+        self.recommendations
+            .validate(&self.formulations, &self.options)?;
         match (&self.options.setup, &self.setup) {
             (Some(context), Some(report)) => {
                 report.validate_for(context, &self.options.formulations)?
@@ -361,6 +397,16 @@ impl ConditionsReport {
                 .as_ref()
                 .and_then(|formulation| formulation.setup.as_ref())
             {
+                for heat in &setup.heat_inactivation {
+                    if heat.citations.iter().any(|citation| {
+                        !self
+                            .sources
+                            .iter()
+                            .any(|source| source.id == citation.source)
+                    }) {
+                        return Err(bad("heat-inactivation source is missing"));
+                    }
+                }
                 setup
                     .validate()
                     .map_err(|_| bad("invalid retained formulation setup evidence"))?;
@@ -523,6 +569,11 @@ pub fn assess(
             source_ids.insert(citation.source.as_str());
         }
     }
+    for guidance in &c.edition().sequential_guidance {
+        for citation in &guidance.citations {
+            source_ids.insert(citation.source.as_str());
+        }
+    }
     let sources = c
         .edition()
         .sources
@@ -563,71 +614,7 @@ pub fn assess(
             .iter()
             .flat_map(|f| [f.activity.status, f.temperature.status]),
     );
-    // Every common candidate is a literal buffer/temp/context triple from the
-    // first formulation and is then independently checked in every formulation.
-    let candidates = forms[0]
-        .into_iter()
-        .flat_map(|f| f.evidence.iter())
-        .filter_map(|e| match &e.condition {
-            catalog::Condition::BufferActivity {
-                buffer,
-                temperature_milli_c,
-            } if o
-                .activity_context
-                .as_ref()
-                .is_none_or(|ctx| ctx == &e.context) =>
-            {
-                Some((buffer.as_str(), *temperature_milli_c, e.context.as_str()))
-            }
-            _ => None,
-        })
-        .collect::<BTreeSet<_>>();
-    let mut common_conditions = Vec::new();
-    let mut suggestions_complete = true;
-    let temperature_context = o.temperature_context.as_deref().or_else(|| {
-        let contexts = &formulations[0].temperature.available_contexts;
-        (contexts.len() == 1).then(|| contexts[0].as_str())
-    });
-    for (buffer, temperature, context) in candidates {
-        let Some(temperature_context) = temperature_context else {
-            continue;
-        };
-        let candidate = ReactionConditions {
-            buffer: buffer.into(),
-            temperature_milli_c: temperature,
-            activity_context: Some(context.into()),
-            temperature_context: Some(temperature_context.into()),
-            ..o.clone()
-        };
-        let condition = catalog::Condition::BufferActivity {
-            buffer: buffer.into(),
-            temperature_milli_c: temperature,
-        };
-        if forms.iter().all(|f| {
-            f.is_some_and(|f| {
-                assessment(f, &condition, Some(context), &candidate).status == EvidenceStatus::Known
-                    && assessment(
-                        f,
-                        &catalog::Condition::IncubationTemperature,
-                        Some(temperature_context),
-                        &candidate,
-                    )
-                    .status
-                        == EvidenceStatus::Known
-            })
-        }) {
-            if common_conditions.len() == MAX_SUGGESTIONS {
-                suggestions_complete = false;
-                break;
-            }
-            common_conditions.push(CommonCondition {
-                buffer: buffer.into(),
-                temperature_milli_c: temperature,
-                activity_context: context.into(),
-                temperature_context: temperature_context.into(),
-            });
-        }
-    }
+    let recommendations = recommendation::generate(&forms, o, &c.edition().sequential_guidance);
     let sources = sources.into_iter().cloned().collect::<Vec<_>>();
     let mut report = ConditionsReport {
         engine_version: ENGINE_VERSION.into(),
@@ -642,8 +629,7 @@ pub fn assess(
         sources,
         formulations,
         documentary_status,
-        common_conditions,
-        suggestions_complete,
+        recommendations,
         setup: o
             .setup
             .as_ref()
@@ -659,3 +645,6 @@ pub fn assess(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod recommendation_tests;

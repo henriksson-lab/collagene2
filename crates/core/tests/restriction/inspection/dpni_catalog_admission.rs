@@ -18,7 +18,14 @@ fn dpni_recognition_is_available_but_cannot_enter_assumed_complete_product_paths
     assert_eq!(scan.sites.len(), 1);
     assert_eq!(scan.sites[0].recognition_start, 2);
     assert_eq!(
-        (scan.sites[0].top_cut, scan.sites[0].bottom_cut),
+        (
+            scan.sites[0].cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().top as usize),
+            scan.sites[0].cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().bottom as usize)
+        ),
         (Some(4), Some(4))
     );
     assert!(!scan.products_determined);

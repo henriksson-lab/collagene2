@@ -273,7 +273,7 @@ pub fn NativeSbolExport(
                     on:click=move |_| page.update(|value| *value = value.saturating_sub(1))>
                     "Previous rows"
                 </button>
-                <button class="text-tool" disabled=move || (page.get() + 1) * 20 >= rows.with(Vec::len)
+                <button class="text-tool" disabled=move || { (page.get() + 1) * 20 >= rows.with(Vec::len) }
                     on:click=move |_| page.update(|value| *value += 1)>
                     "Next rows"
                 </button>
@@ -318,7 +318,7 @@ pub fn NativeSbolExport(
                             on:click=move |_| issue_page.update(|value| *value = value.saturating_sub(1))>
                             "Previous limitations"
                         </button>
-                        <button class="text-tool" disabled=move || (issue_page.get() + 1) * 20 >= total
+                        <button class="text-tool" disabled=move || { (issue_page.get() + 1) * 20 >= total }
                             on:click=move |_| issue_page.update(|value| *value += 1)>
                             "Next limitations"
                         </button>

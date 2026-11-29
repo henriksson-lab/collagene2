@@ -92,26 +92,67 @@ impl SourceReport {
     pub fn protocol_lines(&self) -> Result<Vec<String>, Error> {
         self.validate_historical()?;
         let mut lines = vec![
-            format!("Documentary reaction-condition evidence: {:?}. Source {}; material {}; context {}.", self.report.documentary_status, self.source_revision, self.material_revision, self.context_revision),
-            format!("Catalogue edition {}; content {}; request {}; report {}.", self.report.catalog_edition, self.report.catalog_content_hash, self.report.request_revision, self.report.batch_revision),
-            format!("Requested buffer {}; temperature {}.{:03} C; incubation {} minutes; minimum documentary activity {} percent; activity context {:?}; temperature context {:?}.", self.report.options.buffer, self.report.options.temperature_milli_c / 1000, self.report.options.temperature_milli_c % 1000, self.report.options.incubation_minutes, self.report.options.minimum_activity_percent, self.report.options.activity_context, self.report.options.temperature_context),
-            format!("Explicit reaction choices: {}", serde_json::to_string(&self.report.options).map_err(|e| Error::Format(e.to_string()))?),
-            "Known satisfies only the exact requested documentary activity/temperature constraint. Star risk remains Unknown. Duration predicates apply only to the recorded exact formulation, buffer and temperature; cleavage, PCR, completion and experimental success are not established.".into(),
+            format!("Reaction conditions: {}.", self.report.documentary_status.label()),
+            format!("Catalogue edition {}.", self.report.catalog_edition),
+            format!("{} at {}.{:03} °C for {} minutes; minimum recorded activity {}%; activity assay {}; temperature assay {}.", self.report.options.buffer, self.report.options.temperature_milli_c / 1000, self.report.options.temperature_milli_c % 1000, self.report.options.incubation_minutes, self.report.options.minimum_activity_percent, self.report.options.activity_context.as_deref().unwrap_or("not selected"), self.report.options.temperature_context.as_deref().unwrap_or("not selected")),
+            "Assay activity does not predict digestion yield; methylation and star activity require separate review.".into(),
         ];
+        let names = self
+            .report
+            .formulations
+            .iter()
+            .map(|row| {
+                row.formulation
+                    .as_ref()
+                    .map(|form| form.name.clone())
+                    .unwrap_or_else(|| row.enzyme_id.clone())
+            })
+            .collect::<Vec<_>>();
+        lines.extend(self.report.recommendations.protocol_lines(&names));
         for formulation in &self.report.formulations {
             lines.push(format!(
-                "Formulation documentary record: {}",
-                serde_json::to_string(formulation).map_err(|e| Error::Format(e.to_string()))?
+                "{}: activity {}; incubation temperature {}.",
+                formulation
+                    .formulation
+                    .as_ref()
+                    .map(|form| form.name.as_str())
+                    .unwrap_or(&formulation.enzyme_id),
+                formulation.activity.status.label(),
+                formulation.temperature.status.label()
             ));
+            if let Some(form) = &formulation.formulation {
+                if let Some(setup) = &form.setup {
+                    for instruction in &setup.heat_inactivation {
+                        lines.push(format!("Heat-inactivation guidance for {}: {} °C for {} minutes; complete inactivation in this mixture is not established.", form.name, instruction.temperature_milli_c as f64 / 1000.0, instruction.minutes));
+                    }
+                }
+                for index in &formulation.activity.evidence_indices {
+                    let fact = &form.evidence[*index];
+                    lines.push(format!(
+                        "Activity assay {}: {}.",
+                        fact.context,
+                        match &fact.value {
+                            catalog::FactValue::Percent(value) =>
+                                format!("{value}% relative activity"),
+                            catalog::FactValue::LessThanPercent(value) =>
+                                format!("<{value}% relative activity"),
+                            catalog::FactValue::Untested => "Not tested".into(),
+                            catalog::FactValue::Unknown(reason) => reason.clone(),
+                            _ => "No relative activity value".into(),
+                        }
+                    ));
+                    lines.extend(fact.qualifiers.iter().cloned());
+                }
+            }
         }
         if let Some(setup) = &self.report.setup {
             lines.extend(setup.protocol_lines()?);
         }
         for formulation in &self.report.formulations {
             lines.push(format!(
-                "Duration evidence for {}: {:?}. {}",
+                "Incubation guidance for {}: {}. {}",
                 formulation.enzyme_id,
-                formulation.incubation_duration.status,
+                formulation.incubation_duration.status.label(),
                 formulation.incubation_duration.explanation
             ));
             lines.extend(
@@ -125,8 +166,8 @@ impl SourceReport {
         }
         for source in &self.report.sources {
             lines.push(format!(
-                "Documentary source provenance: {}",
-                serde_json::to_string(source).map_err(|e| Error::Format(e.to_string()))?
+                "Source: {} — {} ({}; reviewed {}).",
+                source.publisher, source.url, source.edition, source.retrieved_on
             ));
         }
         Ok(lines)

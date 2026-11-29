@@ -55,7 +55,7 @@ pub struct PrimerQuery {
 #[serde(deny_unknown_fields)]
 pub struct PrimerDesignQuery {
     pub document: DocumentRef,
-    pub options: primers::DesignOptions,
+    pub options: primers::design::DesignOptions,
 }
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -207,7 +207,7 @@ pub struct RestrictionInspectionQuery {
     pub workspace: Option<WorkspaceRef>,
     /// One to 64 exact catalog enzyme IDs or uniquely resolved names/aliases. Formulations are separate.
     pub enzymes: Vec<String>,
-    /// Optional exact current catalog edition/hash/ordered-ID/geometry pin; stale or changed pins fail.
+    /// Optional exact current catalog edition/hash/ordered-ID/mechanism pin; stale or changed pins fail.
     pub catalog_pin: Option<collagene_core::cloning::restriction::catalog::CatalogSelection>,
     #[serde(default)]
     pub options: collagene_core::cloning::restriction::inspection::InspectionOptions,
@@ -229,7 +229,7 @@ pub struct RestrictionScanQuery {
     pub source_role: String,
     /// One to 64 exact catalog IDs or uniquely resolved names/aliases, in order.
     pub enzymes: Vec<String>,
-    /// Optional exact edition/hash/ordered-ID/geometry pin; changed pins fail.
+    /// Optional exact edition/hash/ordered-ID/mechanism pin; changed pins fail.
     pub catalog_pin: Option<collagene_core::cloning::restriction::catalog::CatalogSelection>,
     #[serde(default)]
     pub options: collagene_core::cloning::restriction::inspection::InspectionOptions,
@@ -586,7 +586,7 @@ impl CollageneServer {
         }).await
     }
     #[tool(
-        description = "Analyze a tailed DNA primer under explicit concentration/sodium conditions, screen contiguous self/partner complementarity, and find bounded binding sites on an immutable template. Certain 3-prime matches, mismatches and ambiguous compatibility remain separate. This is not Primer3, empirical structure prediction or genome-wide specificity. Full JSON evidence artifact included."
+        description = "Explicit typed salt conditions select sodium entropy or mixed-ion perfect-duplex correction, with a parameter pin and applicability. Mixed-ion mismatch and folding energetics remain unsupported. Analyze a tailed DNA primer under explicit concentration and salt conditions, screen contiguous self/partner complementarity, and find bounded binding sites on an immutable template. Certain 3-prime matches, mismatches and ambiguous compatibility remain separate. This is not Primer3, empirical structure prediction or genome-wide specificity. Full JSON evidence artifact included."
     )]
     pub(crate) async fn analyze_primer(
         &self,
@@ -603,7 +603,7 @@ impl CollageneServer {
         }).await
     }
     #[tool(
-        description = "Design bounded PCR primer pairs anchored to an explicit reference interval (circular end may be unwrapped). Uses recorded nearest-neighbor conditions, GC/length/homopolymer/complementarity filters and separated synthetic tails. Candidates require binding-alternative/PCR and laboratory review; no automatic verification status or document edits. Full JSON artifact retains source/options and ranked pairs."
+        description = "Design bounded PCR primer pairs with explicit search regions, variable positions, fixed primers, binding-region/junction constraints and template or ordered-product length limits. Uses recorded nearest-neighbor conditions and declared filters; circular coordinates cover at most one source turn. Candidates require binding-alternative/PCR and laboratory review; no automatic verification status or document edits. Full JSON artifact retains source/options and ranked pairs."
     )]
     pub(crate) async fn design_primers(
         &self,
@@ -611,14 +611,21 @@ impl CollageneServer {
     ) -> Result<CallToolResult, ErrorData> {
         let server = self.clone();
         self.compute(move||{
-            let source=server.session.store.lock().unwrap().document(&args.document)?.clone();
-            let report=primers::design_primers(&source,&args.options).map_err(bad)?;
+            let (source, expected) = {
+                let store = server.session.store.lock().unwrap();
+                let source = store.document(&args.document)?;
+                let expected = primers::design::revision(source, &args.options).map_err(bad)?;
+                (source.clone(), expected)
+            };
+            let report = primers::design::design_primers(&source, &args.options).map_err(bad)?;
+            report.validate_binding(&expected).map_err(bad)?;
+            report.validate_request(&source, &args.options).map_err(bad)?;
             let artifact=server.session.analysis_artifact(&json!({"document":args.document,"engine_version":verification::ENGINE_VERSION,"design":report}))?;
-            output(json!({"document":args.document,"options":report.options,"pairs":report.pairs.iter().take(20).collect::<Vec<_>>(),"count":report.pairs.len(),"display_truncated":report.pairs.len()>20,"evaluated_pairs":report.evaluated_pairs,"rejected_pairs":report.rejected_pairs,"warnings":report.warnings,"artifact_id":artifact}))
+            output(json!({"document":args.document,"options":report.options,"pairs":report.pairs.iter().take(20).collect::<Vec<_>>(),"count":report.pairs.len(),"display_truncated":report.pairs.len()>20,"context_revision":report.context_revision,"report_revision":report.report_revision,"search_complete":report.search_complete,"limit":report.limit,"placements_examined":report.placements_examined,"evaluated_pairs":report.evaluated_pairs,"rejected_pairs":report.rejected_pairs,"rejection_counts":report.rejection_counts,"warnings":report.warnings,"artifact_id":artifact}))
         }).await
     }
     #[tool(
-        description = "Scan an immutable DNA source for restriction recognition spans and reference top/bottom cut boundaries without constructing duplexes, fragments or products. Select ordered exact catalog IDs or uniquely resolved names/aliases, optionally pinning edition/hash/full geometry. Certain and possible recognition are separate; unavailable cuts retain raw boundary diagnostics. Returns bounded site pages, validated source/geometry/options evidence and full JSON artifact. Per-enzyme observed counts are lower bounds when scan_complete=false; exact counts and single-cutter classification are null on incomplete scans, and possible recognition withholds single-cutter certainty. Scan completion describes sequence search only, not enzyme activity, methylation, buffer compatibility or empirical cleavage. Use inspect_restriction separately only when assumed-complete physical digest summaries are wanted."
+        description = "Scan an immutable DNA source for restriction recognition spans and typed paired-break/nick cut rosters without constructing duplexes, fragments or products. Select ordered exact catalog IDs or uniquely resolved names/aliases, optionally pinning edition/hash/full geometry. Certain and possible recognition are separate; unavailable cuts retain raw boundary diagnostics. Returns bounded site pages, validated source/geometry/options evidence and full JSON artifact. Per-enzyme observed counts are lower bounds when scan_complete=false; exact counts are null on incomplete scans or example-only recognition definitions. Possible recognition withholds count certainty. Single-cutter classification additionally requires one paired break with bounded unambiguous source placements; nicks, multiple breaks and unsupported mechanisms never become a cut pair. Scan completion describes sequence search only, not enzyme activity, methylation, buffer compatibility or empirical cleavage. Use inspect_restriction separately only when assumed-complete physical digest summaries are wanted."
     )]
     pub(crate) async fn scan_restriction(
         &self,
@@ -664,19 +671,35 @@ impl CollageneServer {
             let report=collagene_core::cloning::restriction::inspection::scan(&args.source_role,&molecule,&enzymes,&args.options).map_err(bad)?;
             report.validate_bindings_for(&args.source_role,&molecule,&enzymes,&args.options).map_err(bad)?;
             if args.site_start>report.sites.len() {return Err(bad("restriction page offset exceeds retained evidence count"));}
-            let mut counts=vec![(0usize,0usize);enzymes.len()];
+            let mut counts=vec![(0usize,0usize,true);enzymes.len()];
             for site in &report.sites {
                 let entry=&mut counts[site.enzyme_index];
                 if site.certain {entry.0+=1;}else{entry.1+=1;}
+                entry.2 &= site.cuts.len() == 1
+                    && site.cuts[0].require_pair().is_ok()
+                    && !site.diagnostics.contains(&collagene_core::cloning::restriction::inspection::SiteDiagnostic::AmbiguousStrandGeometry);
             }
-            let counts:Vec<_>=counts.into_iter().enumerate().map(|(i,(certain,possible))|json!({
-                "enzyme_index":i,"catalog_id":selection.enzymes[i].id,"enzyme":enzymes[i].name,
-                "counts_complete":report.scan_complete,"certain_observed":certain,"possible_observed":possible,
-                "observed_site_count":certain+possible,
-                "exact_site_count":(report.scan_complete && possible==0).then_some(certain),
-                "single_cutter":if report.scan_complete && possible==0 {Some(certain==1)}else{None},
-            })).collect();
-            let authority="Recognition/cut-coordinate search evidence only; no duplex or fragment construction, no experimental cleavage or reaction-condition authority. Observed counts are lower bounds when scan is incomplete; possible IUPAC matches do not establish exact biological site counts.";
+            let counts: Vec<_> = counts.into_iter().enumerate().map(|(i, (certain, possible, paired_placements))| {
+                let recognition_complete = enzymes[i].mechanism.has_complete_recognition_definition();
+                let counts_complete = report.scan_complete && recognition_complete;
+                let exact = counts_complete && possible == 0;
+                let single_pair = enzymes[i].mechanism.require_single_pair().is_ok();
+                json!({
+                    "enzyme_index": i,
+                    "catalog_id": selection.enzymes[i].id,
+                    "enzyme": enzymes[i].name,
+                    "recognition_definition_complete": recognition_complete,
+                    "single_paired_break_capable": single_pair,
+                    "counts_complete": counts_complete,
+                    "certain_observed": certain,
+                    "possible_observed": possible,
+                    "observed_site_count": certain + possible,
+                    "exact_site_count": exact.then_some(certain),
+                    "single_recognition_occurrence": exact.then_some(certain == 1),
+                    "single_cutter": (exact && single_pair && paired_placements).then_some(certain == 1),
+                })
+            }).collect();
+            let authority="Recognition/cut-coordinate search evidence only; no duplex or fragment construction, no experimental cleavage or reaction-condition authority. Observed counts are lower bounds when scan or recognition definition is incomplete; example-only homing footprints and possible IUPAC matches do not establish exhaustive biological site counts. Single-cutter classification requires exactly one paired-break mechanism, never a nick/multiple-break projection.";
             let artifact_id=server.session.text_artifact(bounded_json(&json!({"catalog_pin":selection,"report":report,"enzyme_counts":counts,"authority":authority}))?,"application/json","restriction-scan.json")?;
             let end=args.site_start.saturating_add(args.max_sites).min(report.sites.len());
             output(json!({
@@ -684,7 +707,7 @@ impl CollageneServer {
                 "source_length":report.source_length,"topology":report.topology,"engine_version":report.engine_version,
                 "batch_revision":report.batch_revision,"geometry_revision":report.geometry_revision,
                 "options_revision":report.options_revision,"options":report.options,"enzymes":report.enzymes,
-                "catalog_pin":selection,"scan_complete":report.scan_complete,"products_determined":false,
+                "catalog_pin":selection,"scan_complete":report.scan_complete,"recognition_coverage_complete":report.recognition_coverage_complete(),"products_determined":false,
                 "fragment_count":0,"ref_top_lengths":null,"comparisons":report.comparisons,
                 "limits":report.limits,"diagnostics":report.diagnostics,"site_count":report.sites.len(),
                 "enzyme_counts":counts,"site_start":args.site_start,"next_site_start":end,
@@ -834,7 +857,7 @@ impl CollageneServer {
         }).await
     }
     #[tool(
-        description = "Inspect an immutable DNA source with one or more exact catalog enzyme identities or uniquely resolved names. One artifact_id contains complete tagged Original or SavedRun evidence with full edition/hash/ordered-identity/geometry binding; inline pages remain bounded summaries. Preserves certain/possible recognition sites, exact origin-split spans, cuts outside substrate, bounded-scan limits and separate scan_complete/products_determined flags. Returns paged site and duplex-fragment summaries plus a complete immutable JSON artifact, bound to source role/revision, exact enzyme geometry and options. Products assume complete cleavage without blocking methylation or conditions; reports are evidence, not experimental activity or permission to release imported products."
+        description = "Inspect an immutable DNA source with one or more exact catalog enzyme identities or uniquely resolved names. One artifact_id contains complete tagged Original or SavedRun evidence with full edition/hash/ordered-identity/geometry binding; inline pages remain bounded summaries. Preserves certain/possible recognition sites, exact origin-split spans, typed paired-break/nick cut rosters, unsupported mechanisms, cuts outside substrate, bounded-scan limits and separate scan_complete/products_determined flags. Returns paged site and duplex-fragment summaries plus a complete immutable JSON artifact, bound to source role/revision, exact enzyme geometry and options. Products conditionally assume complete cleavage without blocking methylation and with required cofactors/coupled-site prerequisites satisfied; these conditions are not freshly established. Nicks, multiple breaks and unsupported mechanisms are never reduced to one paired cut; reports are evidence, not experimental activity or permission to release imported products."
     )]
     pub(crate) async fn inspect_restriction(
         &self,
@@ -904,7 +927,7 @@ impl CollageneServer {
                 "source_revision":report.source_revision,"source_length":report.source_length,"topology":report.topology,
                 "batch_revision":report.batch_revision,"geometry_revision":report.geometry_revision,
                 "options_revision":report.options_revision,"enzymes":report.enzymes,"options":report.options,
-                "scan_complete":report.scan_complete,"products_determined":report.products_determined,
+                "scan_complete":report.scan_complete,"recognition_coverage_complete":report.recognition_coverage_complete(),"products_determined":report.products_determined,
                 "comparisons":report.comparisons,"limits":report.limits,"diagnostics":report.diagnostics,
                 "ref_top_lengths":report.ref_top_lengths,"site_count":report.sites.len(),
                 "site_start":args.site_start,"next_site_start":site_end,"sites_done":site_end==report.sites.len(),

@@ -289,7 +289,7 @@ pub fn AssemblyLibraryView(
             snapshot=snapshot validate=validate on_restore=on_restore db=db workspace_busy=workspace_busy
             loaded=loaded save_generation=save_generation message=message/>
         <details class="assembly-library-edit"><summary>"Edit source-bin layout and recover drafts"</summary>
-        <p class="helper">"Add, remove or reorder bins across the selected construct library. Source identities and literal preparations are retained. Changed neighbors require primer/junction review; exact previous raw work is saved before publication."</p>
+        <p class="helper">"Add or reorder source bins. Review primers and junctions after changing adjacent parts."</p>
         <fieldset disabled=move||edit_locked.get() style="border:0;margin:0;padding:0;min-width:0">
             {move||{
                 let saved=Arc::new(draft.get());let saved_epoch=epoch.get();
@@ -378,6 +378,6 @@ fn LibraryImpacts(proposal: Arc<Proposal>) -> impl IntoView {
         <p>{format!("Overlap text changed {} · source-role order changed {} · previous candidate declaration cleared {}",row.overlap_text_changed,row.role_order_changed,row.candidate_cleared)}</p>
     </article>}).collect_view())}<p>{move||format!("Impact page {} of {pages} · {count} construct records",page.get().min(pages-1)+1)}</p>
     <button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|value|*value=value.saturating_sub(1))>"Previous impacts"</button>
-    <button class="text-tool" disabled=move||page.get()+1>=pages on:click=move|_|page.update(|value|*value+=1)>"Next impacts"</button>
+    <button class="text-tool" disabled=move|| { page.get()+1>=pages } on:click=move|_|page.update(|value|*value+=1)>"Next impacts"</button>
     </section>}.into_any()
 }

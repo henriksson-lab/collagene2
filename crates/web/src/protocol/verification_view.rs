@@ -43,9 +43,50 @@ pub(crate) fn findings(values: &[CheckFinding]) -> impl IntoView + use<> {
                 .map(finding).collect_view())}
             <button class = "text-tool" disabled = move || page.get() == 0
                 on:click=move |_| page.update(|index| *index = index.saturating_sub(1))>"Previous checks"</button>
-            <button class = "text-tool" disabled = move ||(page.get() + 1)*25 >= count
+            <button class = "text-tool" disabled = move || { (page.get() + 1)*25 >= count }
                 on:click=move |_| page.update(|index| *index += 1)>"Next checks"</button>
         </section>
+    }
+}
+
+fn coordinate_label(
+    value: &collagene_core::cloning::assembly::standards::declaration::CoordinateBinding,
+) -> String {
+    use collagene_core::cloning::assembly::standards::declaration::CoordinateBinding;
+    match value {
+        CoordinateBinding::OriginalReference {
+            roots,
+            source_length,
+            topology,
+            ..
+        } => format!(
+            "Original reference: {} · {} symbols · {:?}",
+            roots
+                .iter()
+                .map(|root| root.input_id.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
+            source_length,
+            topology,
+        ),
+        CoordinateBinding::PreparedStrand {
+            step_index,
+            strand,
+            source_length,
+            topology,
+            geometry,
+            ..
+        } => format!(
+            "Prepared {:?} strand from step {} · {} symbols · {:?}; duplex lengths {} / {}, bottom offset {}, {} nicks",
+            strand,
+            step_index + 1,
+            source_length,
+            topology,
+            geometry.top_length,
+            geometry.bottom_length,
+            geometry.bottom_start,
+            geometry.nick_count,
+        ),
     }
 }
 
@@ -63,10 +104,6 @@ pub(crate) fn standard_review(
                 <p class = "helper"> {review.scope.clone()}</p>
                 <p class = "helper"> {format!("{} declared phase reviews · observed comparisons {} · reserved/observed charge {}",
                     review.reviews.len(), review.observed_comparisons(), review.charged_comparisons())}</p>
-                <details><summary>"Exact declaration and report identity"</summary>
-                    <p> {format!("Declaration {} · review {} · retained allowance {} bytes",
-                        review.declaration_revision, review.review_revision, review.maximum_review_bytes)}</p>
-                </details>
                 {
                     move || retained.with_value(|review| review.reviews.iter().enumerate()
                     .skip(review_page.get()*4).take(4).map(|(review_index, phase)| {
@@ -96,41 +133,40 @@ pub(crate) fn standard_review(
                                                 report.assessment.advisories_observed, report.assessment.budgets_hit)}</p>
                                             <details><summary>"Declared items, contexts and realized axes"</summary>
                                                 {report.assessment.input.items.iter().take(128).map(|item| view! {
-                                                    <p> {format!("{} · slot {} · view {} · interval {} + {} · reverse {} · oriented body [{}..{})",
-                                                        item.id, item.slot, item.axis_id, item.interval.start, item.interval.length, item.reverse, item.body_start, item.body_end)}</p>
+                                                    <p> {format!("{} · slot {} · interval {} + {} · reverse {} · oriented body [{}..{})",
+                                                        item.id, item.slot, item.interval.start, item.interval.length, item.reverse, item.body_start, item.body_end)}</p>
                                                 }).collect_view()}
                                                 {report.assessment.input.contexts.iter().take(16)
                                                     .map(|context| view! {
-                                                    <p> {format!("Context {} · view {} · interval {} + {} · reverse {} · members {}",
-                                                        context.class_id, context.axis_id, context.interval.start, context.interval.length,
+                                                    <p> {format!("Context {} · interval {} + {} · reverse {} · members {}",
+                                                        context.class_id, context.interval.start, context.interval.length,
                                                         context.reverse, context.members.join(", "))}</p>
                                                 }).collect_view()}
                                                 {phase.coordinates.iter().take(128)
-                                                    .map(|coordinate| view! {<p> {format!("{coordinate:?}")}</p>}).collect_view()}
+                                                    .map(|coordinate| view! {<p>{coordinate_label(coordinate)}</p>}).collect_view()}
                                             </details>
                                             {
                                                 move || findings.with_value(|values| values.iter().enumerate().skip(page.get()*25).take(25)
                                                     .map(|(index, finding)| {
                                                     let coordinates = retained.with_value(|review| review.map_finding(review_index, index).ok())
                                                     .map(|spans| spans.into_iter()
-                                                        .map(|span| format!("view {} · {:?} · [{}..{}) · reverse {}",
-                                                        span.view_id, span.axis, span.start, span.end, span.reverse))
+                                                        .map(|span| format!("{:?} · [{}..{}) · reverse {}",
+                                                        span.axis, span.start, span.end, span.reverse))
                                                             .collect::<Vec<_>>().join("; ")).unwrap_or_default();
                                                     view! {<p> {format!("{:?} · {:?}. {}", finding.severity, finding.kind, coordinates)}</p>}
                                                 }).collect_view())
                                             }
                                             <button class = "text-tool" disabled = move || page.get() == 0
                                                 on:click=move |_| page.update(|p| *p = p.saturating_sub(1))>"Previous findings"</button>
-                                            <button class = "text-tool" disabled = move ||(page.get() + 1)*25 >= count
+                                            <button class = "text-tool" disabled = move || { (page.get() + 1)*25 >= count }
                                                 on:click=move |_| page.update(|p| *p += 1)>"Next findings"</button>
                                             <p class = "helper"> {format!("Allowed next slots {:?} · may finish {} · {}", report.successors.allowed_slots,
                                                 report.successors.may_finish, report.successors.scope)}</p>
-                                            <details><summary>"Profile pins and sources"</summary>
-                                                <p> {format!("{} · profile {} · data {} · request {} · report {}", profile.profile_id,
-                                                    profile.profile_identity, profile.definition.revision, report.context_revision, report.report_revision)}</p>
-                                                {profile.definition.sources.iter()
-                                                    .map(|s| view! {<p> {format!("{} · {} · {} · {}", s.id, s.url, s.revision,
-                                                    s.locator)}</p>}).collect_view()}
+                                            <details><summary>"Standard and sources"</summary>
+                                                <p>{format!("{} · catalogue edition {}", profile.name, profile.catalog_pin.edition)}</p>
+                                                {profile.definition.sources.iter().map(|source| view! {
+                                                    <p>{format!("{} · {}", source.author, source.locator)}</p>
+                                                }).collect_view()}
                                             </details>
                                         }.into_any()
                                     }
@@ -165,6 +201,11 @@ pub(crate) fn report(
         {standard_review(report.standard_review.as_ref())}
         {crate::cloning::preparation::template_treatment::view::evidence(report)}
         {crate::cloning::methods::recombination_execution::view::evidence(report)}
+        {report.physical_processing_reports.iter().filter_map(|step| match &step.evidence {
+            collagene_core::verification::evidence::PhysicalProcessingEvidence::StagedDigest(report) =>
+                Some(crate::protocol::staged_digest_edit::evidence(step.step_index,report)),
+            _=>None,
+        }).collect_view()}
         {findings(&report.findings)}
     }
 }

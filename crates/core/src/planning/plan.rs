@@ -63,6 +63,11 @@ pub enum Operation {
         overlaps: Vec<usize>,
         circular: bool,
     },
+    /// Sequential full-DNA-pool stages; a single stage is simultaneous digestion.
+    StagedDigest {
+        template: Source,
+        request: crate::cloning::restriction::stages::Request,
+    },
     /// Complete digestion; select a zero-based fragment in ascending top-cut order.
     Digest {
         template: Source,
@@ -282,6 +287,41 @@ pub struct DesignPlan {
 }
 
 impl Operation {
+    /// Concise human method name; details remain in the typed operation.
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Pcr { .. } => "PCR",
+            Self::Overlap { .. } => "Overlap assembly",
+            Self::Digest { .. } => "Restriction digest",
+            Self::TreatEnds { .. } => "End treatment",
+            Self::Ligate { .. } => "Ligation",
+            Self::PcrWithMismatches { .. } => "Mismatch PCR",
+            Self::GoldenGate { .. } => "Golden Gate",
+            Self::RepairEnds { .. } => "End repair",
+            Self::AnnealOligos { .. } => "Oligo annealing",
+            Self::Tail3Prime { .. } => "3′ tailing",
+            Self::ProfiledOverlap { .. } => "Overlap assembly",
+            Self::DeclareSourceModifications { .. } => "Source modifications",
+            Self::CheckedDigest { .. } => "Checked digest",
+            Self::RecombineReference { .. } => "Reference recombination",
+            Self::Topo { .. } => "TOPO",
+            Self::CheckedTopo { .. } => "Checked TOPO",
+            Self::DeclareSourceTermini { .. } => "Source termini",
+            Self::CatalogDigest { .. } => "Restriction digest",
+            Self::SelectedGoldenGate { .. } => "Golden Gate",
+            Self::MultiSiteRecombineReference { .. } => "Multi-site reference recombination",
+            Self::PhysicalRecombine { .. } => "BP/LR recombination",
+            Self::TopoActions { .. } => "TOPO processing",
+            Self::ResectThreePrime { .. } => "3′ resection",
+            Self::HomologyAnnealing { .. } => "Homology annealing",
+            Self::HomologyAssembly { .. } => "Homology assembly",
+            Self::OverlapExtension { .. } => "Overlap extension",
+            Self::ReconstructRunProduct { .. } => "Saved product",
+            Self::ReconstructMaterial { .. } => "Saved material",
+            Self::StagedDigest { .. } => "Staged digest",
+        }
+    }
+
     /// Actual typed dependencies; producer metadata never supplies graph authority.
     pub fn sources(&self) -> Vec<&Source> {
         match self {
@@ -298,6 +338,7 @@ impl Operation {
             | Operation::Digest { template, .. }
             | Operation::CatalogDigest { template, .. }
             | Operation::CheckedDigest { template, .. }
+            | Operation::StagedDigest { template, .. }
             | Operation::DeclareSourceModifications { template, .. }
             | Operation::DeclareSourceTermini { template, .. }
             | Operation::TreatEnds { template, .. }
@@ -343,6 +384,7 @@ impl Operation {
             | Operation::Digest { template, .. }
             | Operation::CatalogDigest { template, .. }
             | Operation::CheckedDigest { template, .. }
+            | Operation::StagedDigest { template, .. }
             | Operation::DeclareSourceModifications { template, .. }
             | Operation::DeclareSourceTermini { template, .. }
             | Operation::TreatEnds { template, .. }

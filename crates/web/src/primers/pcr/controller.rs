@@ -1,18 +1,9 @@
 use crate::platform::worker;
 use collagene_core::documents::history::transition::{AnalysisOrigin, AnalysisProducer};
 use collagene_core::documents::transfer;
-use collagene_core::material::lineage::EventBinding;
+use collagene_core::documents::workspace;
 use collagene_core::protocol;
 use collagene_core::sequence::analysis::Primer;
-use collagene_core::verification;
-use collagene_core::{
-    chemistry,
-    cloning::pcr::{material as material_pcr, mutagenesis, outputs as pcr_outputs, primers},
-    documents::{history, workspace},
-    formats::oligos as oligo_formats,
-    material::lineage as run_lineage,
-    sequence::analysis,
-};
 
 use leptos::prelude::*;
 
@@ -664,7 +655,7 @@ impl PcrController {
                     "product":product_event,"primer_attachment":primer_asset,
                     "geometry":{"forward_start":prepared.geometry.forward_start,
                         "reverse_start":prepared.geometry.reverse_start,"crosses_origin":prepared.geometry.crosses_origin,
-                        "forward_primer":prepared.geometry.forward_primer,"reverse_primer":prepared.geometry.reverse_primer},
+                        "primer_witnesses":prepared.geometry.primer_witnesses},
                     "forward":choice.review.forward,"reverse":choice.review.reverse,
                     "output_name":choice.name,"save_product":choice.save_product,"save_primers":choice.save_primers,
                     "model":"Exact-annealing reference preview; no independent target verification or experimental success asserted"

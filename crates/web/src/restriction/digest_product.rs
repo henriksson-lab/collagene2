@@ -315,7 +315,7 @@ pub fn MaterialOpenPanel(
                 match result {
                     Ok(next) => {
                         loaded.set(true);
-                        message.set("Opened reusable material with its exact source-event derivation record. No independent target verification or experimental success is asserted.".into());
+                        message.set("Fragment opened.".into());
                         on_restore.run(next);
                     }
                     Err(e) => {

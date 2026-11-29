@@ -69,7 +69,7 @@ fn tag(value: &impl serde::Serialize) -> u32 {
 #[test]
 fn ligation_and_evidence_keep_intended_and_extractable_alternatives() {
     let (plan, target) = fixture();
-    assert_eq!(tag(&plan.steps[2]), 4);
+    assert_eq!(tag(&plan.steps[2]), 5);
     let report = verification::engine::verify(&plan, &target);
     assert_eq!(
         report.status,
@@ -86,7 +86,7 @@ fn ligation_and_evidence_keep_intended_and_extractable_alternatives() {
         "AAAACCCC"
     );
     let evidence = &report.physical_processing_reports[0].evidence;
-    assert_eq!(tag(evidence), 7);
+    assert_eq!(tag(evidence), 8);
     let PhysicalProcessingEvidence::LigationOutcomes(evidence) = evidence else {
         panic!("outcomes")
     };

@@ -416,40 +416,6 @@ impl Capture {
             .validate_binding(&self.revision)
             .map_err(|e| e.to_string())
     }
-    pub fn export_json(&self, report: &native::Report) -> Result<Vec<u8>, String> {
-        self.validate_report(report)?;
-        #[derive(serde::Serialize)]
-        struct ExportEvent<'a> {
-            component_id: &'a str,
-            event: &'a EventBinding,
-        }
-        #[derive(serde::Serialize)]
-        struct Export<'a> {
-            format: &'static str,
-            workspace_fingerprint: &'a str,
-            active_source: &'a EventBinding,
-            component_events: Vec<ExportEvent<'a>>,
-            report: &'a native::Report,
-        }
-        let value = Export {
-            format: "collagene-screening-ui-evidence-1",
-            workspace_fingerprint: &self.fingerprint,
-            active_source: &self.source,
-            component_events: self
-                .draft
-                .components
-                .iter()
-                .map(|c| ExportEvent {
-                    component_id: c.id.as_str(),
-                    event: &c.binding,
-                })
-                .collect(),
-            report,
-        };
-        let mut remaining = native::MAX_REPORT_BYTES;
-        preclone(&value, &mut remaining)?;
-        serde_json::to_vec(&value).map_err(|error| error.to_string())
-    }
     /// Only genuine retained native recognition coordinates on the active reference
     /// are navigated. A different source must be opened by the document owner first.
     pub fn recognition_ranges(

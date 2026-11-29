@@ -1,3 +1,4 @@
+use collagene_core::cloning::pcr::primers::thermodynamics::SaltModel;
 use collagene_core::{
     cloning::{
         assembly::standards,
@@ -27,7 +28,7 @@ fn public_perfect_duplex_model_rejects_non_dna_before_dinucleotide_lookup() {
     let estimate = conditions.perfect_duplex_tm("ACGTACGT").unwrap();
     estimate.validate_for_conditions(&conditions).unwrap();
     let mut changed = conditions;
-    changed.sodium_molar = 0.1;
+    changed.model = SaltModel::SodiumEntropy1998 { sodium_molar: 0.1 };
     assert!(estimate.validate_for_conditions(&changed).is_err());
 }
 
@@ -283,4 +284,73 @@ fn collection_worker_keeps_distinct_footprint_and_hypothetical_whole_oligo_tm() 
     let mut forged = uncertain;
     forged.thermodynamics[0].annealing = collection_binding::TmValue::Available(a.clone());
     assert!(forged.validate_binding(&forged.context_revision).is_err());
+}
+
+#[test]
+fn collection_mixed_ions_keep_perfect_hits_but_do_not_relabel_mismatch_parameters() {
+    use collagene_core::cloning::pcr::primers::thermodynamics::Magnesium;
+    let mut request = binding();
+    request.source = Molecule::dna(
+        "literal perfect and one mismatch",
+        "AAGGCGAGTCAGGCTCAGTG",
+        Topology::Linear,
+    )
+    .unwrap();
+    request.collection.oligos = ["AAGGCGAGTCAGGCTCAGTG", "AAGGCGAGTAAGGCTCAGTG"]
+        .into_iter()
+        .enumerate()
+        .map(|(index, s)| Oligo {
+            id: format!("literal-{index}"),
+            name: format!("literal {index}"),
+            ordered: Sequence::dna(s).unwrap(),
+            declared_tail_length: 0,
+        })
+        .collect();
+    request.options.minimum_annealing_length = 20;
+    request.options.maximum_mismatches = 1;
+    request.conditions.model = SaltModel::Owczarzy2008 {
+        sodium_molar: 0.0,
+        potassium_molar: 0.05,
+        protonated_tris_molar: 0.005,
+        magnesium: Magnesium::Free { molar: 0.0015 },
+    };
+    let report = collection_binding::assess(&request).unwrap();
+    report
+        .validate_binding(&collection_binding::revision(&request).unwrap())
+        .unwrap();
+    let exact = report
+        .search
+        .hits
+        .iter()
+        .position(|hit| hit.oligo_index == 0 && hit.maximum_mismatches == 0)
+        .unwrap();
+    assert!(matches!(
+        report.thermodynamics[exact].annealing,
+        collection_binding::TmValue::Available(_)
+    ));
+    let mismatch = report
+        .search
+        .hits
+        .iter()
+        .position(|hit| hit.oligo_index == 1 && hit.maximum_mismatches == 1)
+        .unwrap();
+    assert!(
+        matches!(&report.thermodynamics[mismatch].annealing,collection_binding::TmValue::Unavailable(reason) if reason.contains("Mixed-ion mismatch"))
+    );
+    assert!(matches!(
+        report.thermodynamics[mismatch].whole_oligo,
+        collection_binding::TmValue::Available(_)
+    ));
+    request.conditions = ThermoConditions::default();
+    let sodium = collection_binding::assess(&request).unwrap();
+    let mismatch = sodium
+        .search
+        .hits
+        .iter()
+        .position(|hit| hit.oligo_index == 1 && hit.maximum_mismatches == 1)
+        .unwrap();
+    assert!(matches!(
+        sodium.thermodynamics[mismatch].annealing,
+        collection_binding::TmValue::MismatchAvailable(_)
+    ));
 }

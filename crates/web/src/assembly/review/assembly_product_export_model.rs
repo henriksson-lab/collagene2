@@ -34,22 +34,6 @@ impl Prepared {
         }
         Ok(())
     }
-    pub(crate) fn loss_report(&self, review_identity: &str) -> Result<Vec<u8>, String> {
-        if review_identity.len() > 16 * 1024 {
-            return Err("Review identity exceeds the export report limit.".into());
-        }
-        serde_json::to_vec_pretty(&serde_json::json!({
-            "schema_version": 1,
-            "scope": "Actual reconstructed product reference; may be diagnostic. Text export does not install material or accept an intended target.",
-            "review_identity": review_identity,
-            "product_revision": self.source_revision,
-            "format": self.format.name(),
-            "filename": self.filename,
-            "bytes": self.text.len(),
-            "warnings": self.warnings,
-        }))
-        .map_err(|e| e.to_string())
-    }
 }
 
 pub(crate) fn prepare(source: &Molecule, format: Format) -> Result<Prepared, String> {
@@ -149,7 +133,7 @@ mod tests {
     }
 
     #[test]
-    fn fasta_discloses_real_losses_and_loss_report_binds_the_actual_product() {
+    fn fasta_discloses_real_losses_and_exports_remain_bound_to_actual_product() {
         let product = actual_product();
         let prepared = prepare(&product, Format::Fasta).unwrap();
         let reread = formats::import_text(&prepared.text)
@@ -165,15 +149,8 @@ mod tests {
                 .iter()
                 .any(|w| w.contains("FASTA exports sequence only"))
         );
-        let json: serde_json::Value =
-            serde_json::from_slice(&prepared.loss_report("plan+target").unwrap()).unwrap();
-        assert_eq!(json["product_revision"], product.revision());
-        assert_eq!(json["bytes"], prepared.text.len());
-        assert_eq!(
-            json["warnings"].as_array().unwrap().len(),
-            prepared.warnings.len()
-        );
-        assert!(json.get("text").is_none());
+        assert_eq!(prepared.source_revision, product.revision());
+        assert!(!prepared.text.is_empty());
         let mut changed = product.clone();
         changed.features[0].needs_review = false;
         assert!(prepared.require_source(&changed).is_err());

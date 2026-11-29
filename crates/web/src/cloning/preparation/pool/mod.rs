@@ -6,7 +6,7 @@ use crate::cloning::preparation::{
     golden_gate_pool_form::PoolForm,
     review::TargetContext,
 };
-use crate::{io::download::ExportArtifact, platform::worker::CachedWorker};
+use crate::platform::worker::CachedWorker;
 use collagene_core::planning::combinatorial::MAX_BINS;
 use collagene_core::{
     chemistry::EndTreatment,
@@ -256,13 +256,6 @@ impl PoolReceipt {
                 selection: s,
             },
         }
-    }
-    fn json(&self) -> Result<Vec<u8>, String> {
-        match self {
-            Self::Prepared(r) => serde_json::to_vec_pretty(r),
-            Self::Reaction(r) => serde_json::to_vec_pretty(r),
-        }
-        .map_err(|e| e.to_string())
     }
 }
 /// A projection into the saved draft. Reading or editing options never stores
@@ -661,7 +654,7 @@ fn PreparedPool(
                 </article>}}).collect_view()}
                 <p>{format!("Page {} of {} · candidates {}–{} of {}",page.get().min(pages-1)+1,pages,if count==0{0}else{start+1},(start+50).min(count),count)}</p><button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous pool candidates"</button><button class="text-tool" disabled=move||{page.get()+1>=pages} on:click=move|_|page.update(|p|*p=(*p+1).min(pages-1))>"Next pool candidates"</button>
             }})}
-            <button class="button secondary" on:click=move|_|{let saved=request.get_value();let result=pool_guard.run(saved.clone()).and_then(|()|saved.report.json()).and_then(|bytes|ExportArtifact::prepare("prepared-golden-gate-pool.json","application/json",&bytes));crate::io::download::complete_download_guarded(result,move||pool_guard.run(saved.clone()),move|result|{if status.try_get_untracked().is_some(){if let Err(error)=result{status.set(error);}}});}>"Download full prepared-pool evidence"</button>
+
         </section>}})}
     </section>}
 }
@@ -686,8 +679,8 @@ fn CheckedCleavageDetails(
     let saved = StoredValue::new(evidence);
     view! {<details><summary>{label}</summary>
         {saved.with_value(|e|view!{<p>{format!("Source {} · scan complete {} · products determined {} · {} comparisons",e.source_revision,e.complete,e.products_determined,e.comparisons)}</p><p>{format!("Pinned positional profile {} · {} · catalog {}",e.profile_version,e.profile_revision,e.options.selection.catalog_content_hash)}</p><ul>{e.warnings.iter().chain(&e.limits).map(|s|view!{<li>{s.clone()}</li>}).collect_view()}</ul>})}
-        {move||saved.with_value(|e|e.sites.iter().skip(page.get()*25).take(25).map(|site|view!{<p>{format!("{} at source base {}{} · {} · top/bottom cuts {:?}/{:?} · {}",site.enzyme,site.recognition_start+1,if site.reverse{" reverse"}else{" forward"},cleavage_label(site.outcome),site.top_cut,site.bottom_cut,site.reason)}</p>}).collect_view())}
-        <p>{move||format!("{} recognition observations · page {} of {}. Full positional evidence is retained in JSON.",total,page.get()+1,pages)}</p>
+        {move||saved.with_value(|e|e.sites.iter().skip(page.get()*25).take(25).map(|site|view!{<p>{format!("{} at source base {}{} · {} · {} · {}",site.enzyme,site.recognition_start+1,if site.reverse{" reverse"}else{" forward"},cleavage_label(site.outcome),crate::restriction::cut_display::placements(&site.cuts),site.reason)}</p>}).collect_view())}
+        <p>{move||format!("{} recognition observations · page {} of {}. Full positional evidence is retained in the native workspace.",total,page.get()+1,pages)}</p>
         <button class="text-tool" disabled={move||page.get()==0} on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous cleavage observations"</button><button class="text-tool" disabled={move||page.get()+1>=pages} on:click=move|_|page.update(|p|*p=(*p+1).min(pages-1))>"Next cleavage observations"</button>
     </details>}
 }

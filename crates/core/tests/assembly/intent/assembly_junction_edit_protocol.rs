@@ -4,7 +4,7 @@ use collagene_core::{
             intent::{self as assembly_intent, Contribution, Selector},
             junction_edit as edit,
         },
-        pcr::primers::DesignOptions,
+        pcr::primers::design::PrimerSearchSettings,
     },
     planning::plan::PlanInput,
     protocol::{
@@ -51,15 +51,15 @@ fn fixture() -> (Vec<PlanInput>, edit::Request) {
         circular: false,
         material_bindings: vec![],
     };
-    let mut options = DesignOptions::default();
+    let mut options = PrimerSearchSettings::default();
     options.min_length = 8;
     options.max_length = 8;
-    options.max_tm_difference_c = 100.;
-    options.min_gc_fraction = 0.;
-    options.max_gc_fraction = 1.;
-    options.max_homopolymer = 200;
-    options.max_three_prime_complementarity = 200;
-    options.max_pairs = 1;
+    options.criteria.max_tm_difference_c = 100.;
+    options.criteria.min_gc_fraction = 0.;
+    options.criteria.max_gc_fraction = 1.;
+    options.criteria.max_homopolymer = 200;
+    options.criteria.max_three_prime_complementarity = 200;
+    options.criteria.max_pairs = 1;
     (
         inputs,
         edit::Request {

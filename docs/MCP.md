@@ -49,10 +49,11 @@ evidence for disrupted claims and explicit request/model admission limits.
 Sequence-file exchange uses `import_compat_sequence` for explicit FASTA, GCG
 and original Collagene XML text profiles, and `import_sequence_file` for binary
 files. The binary tool requires `data_base64` and an explicit `format`:
-`SnapGene`, `Abif`, `Scf`, `NativeDocument`, or `{"XdnaV0":{"name":"Chosen name"}}`.
+`SnapGene`, `Geneious`, `Abif`, `Scf`, `NativeDocument`, or `{"XdnaV0":{"name":"Chosen name"}}`.
 It accepts at most 8 MiB decoded, checks the selected format without text fallback,
 uses the existing core parsers and atomically installs immutable session documents.
 Supported source bytes, trace evidence, annotations and parser warnings are retained.
+The `Geneious` choice admits the measured 10.0.5 DNA sequence-container profile, using full stored sequence calls rather than summary caches. Source operations/history remain documentary, with exact originals retained; see [Geneious import scope and bounds](GENEIOUS_FORMAT.md).
 Neither import tool accepts filesystem paths or starts external programs.
 
 `export_snapgene`, `export_gcg` and `export_xdna` use the existing reference writers.
@@ -474,7 +475,7 @@ The tool enumerates antiparallel placements, retaining competing offsets and com
 
 Physical preview documents carry documentary evidence only. HTML/PDF protocols include the explicit end-repair and annealing operations, actual strand/terminal state and stated assumptions. See [end repair and annealing models](END_REPAIR.md).
 
-Original Collagene XML is accepted by `import_document` through the shared text parser, subject to the 4 MiB MCP text limit and explicit external-format profile guards. Binary XDNA can pass through the web/native workspace exchange; a direct generic binary-file upload tool is not yet provided. Original external-file attachments remain source data and cannot grant duplex chemistry.
+Original Collagene XML is accepted by `import_document` through the shared text parser, subject to the 4 MiB MCP text limit and explicit external-format profile guards. Binary XDNA uses `import_sequence_file` with an explicit `XdnaV0` profile and fallback name. Original external-file attachments remain source data and cannot grant duplex chemistry.
 
 
 ## Unified search and browser tracks
@@ -1413,7 +1414,7 @@ This brings the regular native tool inventory to190. [Scientific profile](SEQUEN
 Responses retain the selected phase, exact input descriptors, paged typed findings, observed counts, completeness/limits, phase-specific successor hints and the complete bounded `assembly-standard.json` artifact. Each `{finding, source_spans}` row uses native subject-aware coordinate mapping; spans contain `{axis_id,start,end,reverse}` and are empty for nonspatial findings. Body offsets and wrapped context matches are mapped by the same native owner. A complete display page is separate from a complete scientific search. Prior requirements remain unresolved unless the native plan's same execution supplies an exact producer occurrence; submitted reports cannot supply that authority. No edits or persistence occur. [Scope and grammar](../crates/assembly-standards/README.md).
 
 
-`search_oligo_collection {document, collection, options, budget, conditions, hit_start?, max_hits?}` searches a declared bounded `collagene_oligo_binding::Collection` against an immutable DNA source. Each oligo retains its ordered sequence and explicit nonannealing 5′ tail. Options specify the ungapped 3′-anchored annealing-suffix model, extra unpaired bases, mismatch/terminal-pairing policy and scores; unsupported gap fields are refused. `conditions` supplies the existing sodium-molar/total-strand-molar perfect-duplex thermodynamic assumptions. Native work/hit/output budgets and completion remain visible. Inline rows contain original-coordinate footprints, orientation, origin crossing, annealing/tail boundaries, mismatch/score envelopes and certainty; per-base columns remain in the complete `oligo-collection-binding.json` artifact (at most 24 MiB). Actual mismatch or mixture binding does not receive a perfect-duplex annealing Tm. A whole-oligo value is explicitly hypothetical perfect-duplex thermodynamics, not evidence that its tail anneals or that PCR succeeds.
+`search_oligo_collection {document, collection, options, budget, conditions, hit_start?, max_hits?}` searches a declared bounded `collagene_oligo_binding::Collection` against an immutable DNA source. Each oligo retains its ordered sequence and explicit nonannealing 5′ tail. Options specify the ungapped 3′-anchored annealing-suffix model, extra unpaired bases, mismatch/terminal-pairing policy and scores; unsupported gap fields are refused. `conditions` requires an explicit tagged `model` and `total_strand_molar` (the sum of equal-concentration strands). For example, `{"model":{"SodiumEntropy1998":{"sodium_molar":0.05}},"total_strand_molar":5e-7}` intentionally selects the sodium model. The mixed-ion alternative is `{"model":{"Owczarzy2008":{"sodium_molar":0.01,"potassium_molar":0.04,"protonated_tris_molar":0.005,"magnesium":{"Free":{"molar":0.001}}}},"total_strand_molar":5e-7}`. Free magnesium must be explicit, or use the separately declared limited-condition dNTP estimation model. The previous flat conditions object is unsupported. Reports distinguish reciprocal-temperature correction from sodium entropy correction, reference nearest-neighbor totals, model applicability and unavailable mismatch thermodynamics. Mixed-ion correction applies to supported perfect DNA duplexes, not folding structures. Native work/hit/output budgets and completion remain visible. Inline rows contain original-coordinate footprints, orientation, origin crossing, annealing/tail boundaries, mismatch/score envelopes and certainty; per-base columns remain in the complete `oligo-collection-binding.json` artifact (at most 24 MiB). Actual mismatch or mixture binding does not receive a perfect-duplex annealing Tm. A whole-oligo value is explicitly hypothetical perfect-duplex thermodynamics, not evidence that its tail anneals or that PCR succeeds.
 
 All finding/hit pages default to 25 and permit 1–100 entries; an offset beyond the retained result count is rejected. Each page freshly invokes the native owner and identical complete evidence deduplicates to the same immutable artifact. Store/source guards run before owned source snapshots. Reports bind exact sources and declared request/profile/options/conditions; artifacts remain historical producer evidence, requiring their original request and fresh native replay for scientific reuse. These tools create no sequence, plan, workspace or library record, and do not write to the joint lab database.
 
@@ -1481,3 +1482,45 @@ material, record a run or change the independently selected target.
 ## Ordered CRISPR arrays
 
 `list_crispr_array_profiles` returns exact installed source-backed architecture pins. `design_crispr_array` requires `sources` (operator `id` plus immutable `document` reference), the native ordered occurrence `request`, `row_start`/`max_rows` and `component_start`/`max_components` (each page1–64), and explicit seven-format `format`. The source roster must exactly match used roles; duplicate guides remain separate uniquely named occurrences. It returns native row/component pages and exact source-call mappings, plus complete JSON and requested export artifacts published atomically. Unsupported/unresolved rows retain their indices and suppress the entire sequence. Diagnostic JSON/HTML/PDF remain available; sequence/table export refuses without a complete output. RNA keeps U and DNA tables use SequenceDesign purpose. No promoter, terminator, vector, source mutation or physical material is inferred. See [Ordered arrays](CRISPR_ARRAYS.md). Source integration awaits combined verification.
+
+## Reviewed file and folder batches
+
+`migrate_sequence_files` uses the same native sequence-migration session as the
+reviewed application importer. Its typed `action` is `Begin`, `Advance`,
+`Inspect`, `Apply` or `Close`; every action includes an exact immutable
+`workspace: {id, revision}`. There is one live or pending job per MCP client
+session, bound to that workspace. Clients have independent stores; a job handle
+from another client grants no access.
+
+`Begin` accepts `files: [{id, relative_name, data_base64}]` and optional native
+`limits`. The complete batch may decode to at most 8 MiB; names are relative
+provenance labels, never filesystem paths or URLs. The private job reserves its
+source, retained-parser-result, report and job-metadata budgets before initialization. It
+returns `job: {id, context_revision}` and progress. `Advance` takes that job,
+`index` and a typed native import `profile`; `Inspect` returns the actual row and
+record summaries without creating artifacts. FASTA/GCG alphabet and original
+Collagene lower-strand options require explicit review. Clone Manager native
+files remain unsupported.
+
+`Apply` takes a complete original-order decision roster:
+`[{entry_id, entry_revision, action: "Import" | "Skip"}]`. Revisions must come
+from the current inspection; only Ready entries can be imported. A stale
+workspace, changed options, missing decision or quota failure publishes no
+partial workspace or artifact. Successful application atomically returns a new
+immutable workspace plus an import receipt artifact, retains exact original
+files and closes the job. The old workspace remains unchanged. Imported records
+are independent sequence references; recorded foreign history cannot become
+verified native material or preparation authority.
+
+`Close` releases the job without publishing. Idle jobs expire after ten minutes;
+the next lifecycle operation reclaims expired memory before a new reservation.
+Expiry defers reclamation while a native job lease is active; Close waits for
+that lease before releasing its quota. An
+inspection or serialized report cannot recreate a job. JSON here is machine
+transport and retained evidence, not a GUI editor or export-to-AI action.
+
+## Supplied primer-pool review
+
+`analyze_primer_pool {workspace, request}` uses the exact immutable workspace reference, an ordered oligo collection, selected retained reference events, explicit intended pair/interval roster, current typed conditions, binding options and shared limits. Every single/homo/cross screen, reference and exact PCR pair has a status; an exhausted or unsupported scan never proves absence. The default 4 MiB report and 40 million shared work allowance are bounded independently. Reports distinguish conservative advisory reservations, actual matcher work and exact-PCR charges.
+
+Full ordered sequences are screened for contiguous complementarity, including physical 3′ runs. These values are not hairpin/dimer folding energies. Reference binding uses declared annealing domains and reports supported or unavailable thermodynamics. Native exact-PCR products include synthesized tails, both primer roles, circular one-turn coordinates and all retained occurrence-role witnesses per deduplicated sequence. Intended labels require the declared reference, role IDs and exact template interval; an unlisted prediction is not automatically an undesired genomic off-target. A complete machine artifact includes all statuses, footprints and extractable predicted sequences. No source, plan or physical material is published.

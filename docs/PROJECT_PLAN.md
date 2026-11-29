@@ -1,6 +1,6 @@
 # Collagene 2 product and architecture plan
 
-Planning baseline: 23 November 2026.
+Current implementation priorities updated: 29 November 2026.
 
 Related research: [Open source molecular cloning software comparison](OPEN_SOURCE_LANDSCAPE.md). The survey is retained for context; its projects are not implementation foundations.
 
@@ -11,6 +11,276 @@ Collagene 2 will be a Rust molecular cloning and sequence design application, de
 The foundation comprises shared `collagene-model` document/location types, a Rust scientific core, a WebGL2 sequence renderer, background analysis workers and versioned binary application messages. Existing libraries supply parsing, alignment primitives, UI infrastructure, and serialization. The molecule model, cloning chemistry, annotation transformations, design verification, and interactive sequence layout require substantial application code.
 
 This is a target specification and implementation proposal. Priority controls delivery order within the agreed scope. Library candidates below need dependency, license, target-build, and correctness checks before adoption.
+
+## Next implementation phase — primers, migration and restriction enzymes
+
+This is the current implementation queue, updated on 29 November 2026. It governs
+execution ahead of dated checkpoint notes below. Deliver connected functionality;
+the user's review of the finished application remains primary product acceptance.
+
+**GUI planning checkpoint (29 November):** finish the currently integrated
+primer/import/restriction batch and its necessary checks to a reviewable stopping
+point, then discuss a unified GUI before further broad interface expansion.
+[MAYBEDESIGN.md](../MAYBEDESIGN.md) records the alternatives. Small collapsible
+annotation/inspector sections are authorized now; a new workspace system, tool
+rail, full shell replacement or wholesale movement of features is not yet chosen.
+Add one shared selection-oriented right-click menu to sequence and map, opening
+existing panels with selection-derived defaults for feature creation, unwanted
+restriction-site removal and other applicable actions. Keep further choices in
+those panels. The assembly design view requires a substantial later redesign.
+All cloning methods must ultimately share one GUI; an inspectable workflow graph
+is a candidate, using the existing native plan. Defer that redesign until the
+current implementation batch is finished.
+
+**Current goal acceptance, clarified by the user:** prioritize the foldable
+right-hand menu and finish this integrated batch to a stable state. Stop further
+GUI cleanup and defer the larger redesign. Once the batch passes its necessary
+native/WASM and focused correctness checks, close this goal. Remaining scientific,
+format and redesign work stays queued below; closing the batch does not claim
+that every future feature or external format is implemented.
+
+### A. User-facing cleanup and backend-only downloads
+
+Start here, before the three larger scientific/import tracks.
+
+- **One download path per platform:** remove the browser-provider downloader,
+  CORS branch and fallback in `web::io::source_import`. Every remote web download,
+  including the preview, uses the server; Tauri uses its native backend. Reuse
+  `collagene-source-gateway` and `collagene-sources`, not another proxy/parser.
+  Connect the deployed preview to the existing authenticated backend route.
+  Missing configuration is a connection problem to fix, not advice to use MCP.
+- **Audit equivalent problems throughout the app:** remote sequence/reference,
+  collection, structure, attachment and connector retrieval wherever present.
+  The browser talks to Collagene; remote acquisition belongs to the appropriate
+  backend owner. Local file selection and normal application RPC are unaffected.
+  Delete CORS workarounds rather than merely rewording them.
+- Preserve existing bounded streaming, cancellation, timeouts, public-address DNS
+  checks on every connection/redirect and provider-scoped credentials. Hosted
+  direct file URLs need deployment-owned permitted-host policy in the same
+  adapter, never a client-selected unrestricted fetch proxy.
+- **Make virtual digest discoverable:** obvious Virtual digest entry; searchable
+  enzyme picker; cut-count filters (including zero/one/two/multiple cutters);
+  visible selected-enzyme list with remove/clear; recognition/cut indications;
+  and resulting fragments/lengths. Sequence, circular map and results share one
+  selection owner. Present buffer/methylation review alongside this workflow,
+  without requiring users to discover an unrelated panel first.
+- Remove **Download RE evidence** and **Export for AI** from normal UI. Keep
+  sourced enzyme references in enzyme details. AI interaction uses MCP/WebMCP;
+  no manual JSON/export-to-chat workflow. Proposed designs enter normal review.
+  Remove the separate **Catalog and formulation evidence** data dump, including
+  renamed equivalents. Present buffer compatibility, methylation sensitivity
+  and heat-inactivation instructions directly with the digest controls; catalogue
+  versions, curated observation rosters and internal provenance are not tasks
+  users need to manage.
+  Treat these enzyme properties as table data, keyed by enzyme/product and buffer.
+  Show the applicable values for the selected enzymes, with missing values marked
+  unknown. Do not make catalogue evidence a separate user workflow.
+- Replace the vague **Biology** menu with task-specific navigation. Group actual
+  commands under clear sequence/protein/RNA/structure analysis labels as relevant;
+  review the full command inventory before choosing the final grouping.
+- Audit dialogs, menus, helpers, tooltips, errors and report text for developer
+  notes, debug identifiers and internal implementation language. Source comparisons
+  show document names and readable revisions, never `document-demo:event-...`
+  or hash dumps. No raw JSON editors, viewers or payloads in ordinary user flows;
+  replace them with typed controls and readable summaries. This also applies to
+  candidate/plan review, comparisons, imports and saved-workspace interactions.
+  Machine formats may remain transport/export capabilities without exposing their
+  contents as product UI. Technical diagnostics belong in developer logs/tooling.
+  Concrete typed-editor follow-ups include genome expected components,
+  Golden Gate fidelity matrices and imported/custom recombination profiles.
+  Replace raw JSON fields with component rows, matrix tables and profile forms
+  or reviewed file-import actions; preserve functionality and provenance rather
+  than simply deleting a feature. Audit raw evidence download controls across
+  primers, reads, cloning, assembly, reference transfer and specialized analysis.
+  Keep meaningful scientific limitations and actionable errors.
+- **Concise interface text:** remove repetitive explanatory paragraphs, policy
+  prose and implementation commentary. Prefer clear labels, a short contextual
+  status and optional detail. Remove “Saved results reopen as historical
+  evidence. They never restore a current verification result.” as permanent
+  helper text. Label the result “Saved result”; show “Verify again” only when
+  verification is required for the user's next action. Keep the underlying
+  verification safeguards without explaining internal state rules everywhere.
+  Review similar saved-result and verification messages throughout the app;
+  show a brief warning only when it changes an available action, with further
+  explanation available on demand.
+  Assume users know standard molecular-biology conventions: remove blanket
+  5′→3′/annealing-domain tutorials and generic “predictions do not establish
+  laboratory success” disclaimers. Use labels for inputs; show messages for an
+  actual error, unusual assumption, incomplete result or required next action.
+
+Done when these concrete controls/copy are removed or replaced and remote web
+retrieval has no provider-fetch fallback. Complete source changes before any
+permitted final application checks; no intermediate browser checks.
+
+### B. Richer primer analysis and constrained design
+
+Existing capabilities include annealing-domain/5′-tail separation, sodium-only
+SantaLucia nearest-neighbor Tm, contiguous hairpin/homo-/heterodimer screens,
+endpoint-anchored pair ranking, bounded collection binding and one admitted
+internal-mismatch parameter family. Extend these owners rather than redo them.
+
+| Deliverable | Required behavior |
+| --- | --- |
+| Single primer | Length/GC, repeats/homopolymers, 3′ composition/stability, binding and explicit model/conditions. Distinguish initial annealing domain from the full ordered oligo, tails and intentional mismatches. |
+| Reaction chemistry | Explicit monovalent ions, total/free magnesium, dNTPs, strand concentration/convention and temperature with units. Add an independently implemented mixed-ion model; retain sodium-only as an intentional scientific choice. Add solvent corrections such as DMSO/formamide only under separately admitted conditions/coefficients. Unknown inputs are not zero. |
+| Structures | Actual bounded energy-based hairpin, homodimer and heterodimer search with inspectable paired bases and energy terms. Distinguish ANY interactions from physical-3′-extendable interactions, intramolecular from intermolecular conditions, ΔG at temperature from structure Tm. |
+| Parameters | Individually sourced/pinned canonical stacks, loop, bulge, dangle and terminal/internal mismatch families. Multiple mismatches and uncurated motifs remain explicitly unsupported until admitted; never substitute perfect-match Tm. Initial profile excludes pseudoknots and uncurated modified oligos. |
+| Pair/pool analysis | Joint Tm/structure review, intended amplicons, cross-primer interactions and cross-pair products against a chosen reference roster. Show limited/unsearched interactions; selected references do not establish genome-wide specificity. |
+| Constrained design | Allowed/required/excluded regions, product-size ranges, forced/manual primers, junction constraints and added bases; variable placement as well as length, explainable rankings/rejections, explicit selection before application. |
+| Connected workflow | Compact existing primer controls, structures, reusable settings, source/revision guards, worker/MCP actions and retained HTML/PDF/oligo output. Use existing PCR/assembly application owners. |
+
+Use [Primer3's manual](https://primer3.org/manual.html) and
+[methods paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC3424584/) for capability
+inspiration; primary models include [SantaLucia 1998](https://doi.org/10.1073/pnas.95.4.1460),
+[Owczarzy 2008](https://doi.org/10.1021/bi702363u) and
+[DNA dangling ends](https://pmc.ncbi.nlm.nih.gov/articles/PMC103285/).
+Primer3 is GPL-2.0-or-later: write original MIT Rust, without copying/linking its
+engine or configuration tables. Parameter data need their own usable terms,
+source citations and versions. No external runtime scientific programs.
+
+Keep **one thermodynamics owner**, extending `core::cloning::pcr::primers` with
+cohesive parameter/structure children and its existing sequence solver. Matching
+remains in `oligo-binding`; all callers consume the same thermodynamic models.
+Extract a lower-level crate only if actual dependencies justify moving the owner
+and callers directly, never to introduce a second solver. Presets/cutoffs are
+explicit choices; Tm is neither PCR-success probability nor a universal annealing
+temperature recommendation.
+
+Order: connected pair/pool review over current kernels; mixed-ion chemistry;
+curated motif families and genuine structures; constrained placement. Run parameter
+curation/independent fixture work alongside core/UI work. Check new structures
+against a short-sequence exhaustive enumerator and separate motif-energy checker,
+plus primary examples at identical conditions. No expanding calibration project.
+
+### C. Broader import and migration
+
+First add shared bounded folder/archive migration over existing importers: dry-run,
+content/version detection, chosen records/folder destinations, duplicate review
+and per-file/record fidelity report. Preserve exact originals, source paths and
+object occurrences; identical DNA is not document identity. Reserve resources
+before atomic bounded publication; cancellation reports committed batches honestly.
+Include ambiguous extensions, multi-record files, corruption, path traversal and
+decompression/entry-count limits.
+
+| Order | Format work | Scope |
+| --- | --- | --- |
+| First | Clone Manager `.cx5`, then `.cm5` | XML inventory from authentic paired native/GenBank files, then independent binary-version characterization. Preserve primers/features/notes; GenBank alone is not full migration. |
+| First | Expanded SnapGene `.dna`/`.prot`; RNA separately | Measured compressed/version profiles, primers/binding, ancestors/history and attachments. Foreign history remains documentary, never verified native chemistry. Missing/trimmed ancestry stays explicit. |
+| Next | Vector NTI `.ma4`/`.pa4`, oligo archives and database export | Distinguish sequence archives, oligo `.oa4`/`.oar` grammars and database layouts using actual files. |
+| Next | Geneious native sequence/list documents and folder exports | Object/dependency inventory, duplicated references, skipped records and exact native versions; containers are not single sequences. |
+| Next | Benchling sequence JSON and read-only acquisition | Versioned DNA/RNA/annotation/primer mapping, authentication/pagination and selected scope; no ELN/inventory migration. |
+| Then | CLC, MacVector, DNASTAR/Lasergene | Separate sequence/list/project profiles; Mac forks/AppleDouble and ambiguous `.seq`/`.pro`; exact producer versions from representative files. |
+
+Reorder independent adapters when actual lab files make another format useful.
+Keep delivered GenBank/FASTA/EMBL, original Collagene and other profiles. Update
+[the format matrix](FORMAT_DELIVERY_MATRIX.md) with measured versions, import/export
+scope and retained-only/lost fields, not just extension counts.
+
+Published specs first; independently reverse engineer missing details with
+controlled paired files differing in one field and documented observations.
+Narrow parser inspection for format clues is allowed, code copying is not.
+Acquire authentic versioned fixtures with usable terms; unknown/encrypted profiles
+stay explicit. Ask vendors for schemas where useful without blocking independent
+work. Preserve compound/circular/strand locations, qualifiers/colors, primer tails,
+translations and provenance where representable; report losses and distinguish
+foreign chemistry/history assertions from verified native material.
+
+Family parsers, core projection/evidence and migration lifecycle have separate
+owners. A cohesive `sequence-files` crate is appropriate if native containers
+warrant extraction: move owners/callers directly, no duplicate parsers, forwarding
+facades or second internal plan. Reuse existing model/location and fidelity owners.
+
+Primary references: [Clone Manager](https://scied.com/downloads/CM12_Help.pdf),
+[SnapGene developer information](https://www.snapgene.com/features/convert-file-formats),
+[Vector NTI](https://tools.thermofisher.com/content/sfs/manuals/VectorNTIExpressUG.pdf),
+[Geneious import/export](https://manual.geneious.com/en/latest/ImportExport.html),
+[Geneious workspace export](https://help.geneious.com/hc/en-us/articles/39212920623636-Workspace-Export),
+[DNASTAR formats](https://www.dnastar.com/resources/file-formats/) and
+[Benchling API](https://docs.benchling.com/docs/getting-started-1).
+
+### D. Full NEB catalogue and multi-enzyme digests
+
+Working edition `2026-11-29.4` contains **41 identities / 47 exact formulations**.
+This is a subset, not complete NEB coverage.
+
+- Establish a dated roster of **every currently supplied NEB restriction enzyme**
+  and exact ordinary/HF/v2/HFv2 formulation. Pack sizes may share identity;
+  discontinued products are historical. Include nickases, homing and
+  modification-dependent enzymes with explicit mechanism/capability status.
+  Reconcile the product roster and charts, not marketing counts.
+- Curate recognition/cut geometry, product identity, buffers and measured activity,
+  temperature, duration/substrate context, heat-inactivation **time and temperature**,
+  cofactors/additives, multisite and end-flanking requirements, contextual star
+  warnings and formulation-specific exceptions/footnotes.
+- Extend current single top/bottom-cut geometry for both-sided excision, nicking,
+  variable/contextual cuts and coupled sites. Catalogue visibility distinguishes
+  unsupported simulation from working digest mechanisms; implement the required
+  chemistry owners rather than claim table-only entries as complete virtual digest.
+- Complete **CpG, Dam and Dcm** rules including overlapping/some-overlap contexts,
+  actual flanks, both strands and circular origins. Separate required methylation
+  from inhibition (DpnI and further admitted modification-dependent enzymes).
+  Unknown, hemi-/mixed and known-unmodified are distinct; host presets do not prove
+  state. Use these rules in actual cleavage predicates, not only details tables.
+- For arbitrary admitted enzyme sets, show simultaneous common-buffer/temperature
+  choices and per-enzyme activity/context; propose bounded sequential alternatives
+  when needed. Retain each stage's exact products, buffer, temperature, duration,
+  quantities and cleanup/buffer-adjustment/heat transitions in the existing plan
+  and HTML/PDF protocol. Reconstruct material through existing chemistry owners.
+- Show actionable recommendations in the discoverable digest/assembly flow.
+  Activity percentages are assay-relative, not cleavage probability or yield.
+  Do not infer complete enzyme removal, substitute HF products, extrapolate
+  time/temperature or infer star safety from missing warnings. Unknown, untested,
+  conflicted and unsupported remain separate.
+
+Extend `enzyme-catalog`, setup data and existing restriction/methylation/material
+owners, not another reaction executor. Separate recognition occurrences, resolved
+strand-break events and unresolved mechanism findings. Deliver deterministic
+both-sided cuts first, then nickases with actual nick-end chemistry, then admitted
+positive-modification/coupled/variable rules. Current nick records do not retain
+both exposed groups and existing digest rejects nicks; catalogue-only nickases
+cannot be described as simulated products. Update catalogue/selection/setup,
+material recipes, plan/worker/science versions and standard-profile pins as one
+coherent representation change, explicitly rejecting superseded internal versions.
+Golden Gate and other fixed-duplex consumers require suitable mechanisms rather
+than taking the first two events. Keep shared chemical primitives under one owner.
+The first stage-recommendation report does not complete native multistage
+application. Complete that through the existing plan/material owners, including
+per-formulation assay contexts where products have different observations;
+replace global-context assumptions directly rather than inventing a shared assay
+or keeping an adapter. A physically suitable buffer recommendation does not
+require every enzyme's nominal optimum temperature to be identical when measured
+activity at the proposed temperature exists. Preserve source context and timing
+limitations when applying stages.
+Curate/publish atomic dated editions with
+field citations, hashes, reviewed changes and a reconciled coverage report.
+Measure larger catalogue resources while keeping explicit bounds.
+
+Official references: [NEBuffer performance](https://www.neb.com/en/tools-and-resources/usage-guidelines/nebuffer-performance-chart-with-restriction-enzymes),
+[double digests](https://www.neb.com/en/tools-and-resources/usage-guidelines/double-digests),
+[methylation](https://www.neb.com/en/tools-and-resources/selection-charts/dam-dcm-and-cpg-methylation),
+[heat inactivation](https://www.neb.com/en/tools-and-resources/usage-guidelines/heat-inactivation)
+and exact product pages. NEB's [reuse terms](https://www.neb.com/terms-of-use) do
+not provide an open-data grant; resolve a usable feed/export or reuse basis before
+bulk redistribution. MIT code does not license supplier tables. Inventory/schema
+and mechanism implementation can proceed independently of that dependency.
+
+### Execution and retained scope
+
+After A, primer, migration and restriction work can run in parallel with separate
+file ownership. Delegate authentic-fixture/parameter/evidence curation separately
+when capacity permits. One integration owner handles shared schema/transport.
+Finish connected core/UI/MCP/output edits before focused native/WASM checks;
+workers do not each trigger a build. Relevant formatting and the Rust size/count
+audit remain mandatory. No intermediate browser/screenshot/application HTTP checks;
+user review follows completion. Do not turn acceptance into another open-ended
+project.
+
+Retain broader outstanding work after these priorities: protein-to-DNA annotation
+projection, additional codon hosts, intent-generated new control constructs,
+partial-homology annotation transfer and further explicitly supported antibody
+profiles. Do not reopen mobile, BAM/BAI, OpenGel, ELN/inventory or external
+Primer3/MSA ports. Rich independently authored primer analysis is now in scope;
+a literal Primer3 port remains deferred.
 
 ## Implementation workflow — user instruction, 24 November 2026
 
@@ -417,7 +687,7 @@ Deferred pending a future scope decision:
 
 - Mobile product scope, dedicated interaction/layout work and mobile acceptance testing, until desktop completion followed by user review and edits; select limited mobile workflows afterward.
 - OpenGel integration, predicted-versus-observed comparison, and OpenGel file formats including `.gel.zip`.
-- Primer3 integration or translation, including its bindings and derived thermodynamics ports. Basic primer annotation, PCR simulation and independently implemented calculations remain in scope; advanced design/thermodynamics requiring this work are deferred.
+- Primer3 integration or translation, including its bindings and derived code ports. Independently authored richer primer analysis, thermodynamics and constrained design are now in scope under the next-phase section above. A literal port or external runtime executable remains deferred.
 - MAFFT/MUSCLE/Clustal-style multiple alignment engines or translations. Pairwise alignment and alignment file exchange remain in scope. Future Rust translations can be evaluated separately and must satisfy the embedded-code requirement.
 
 ## Product baseline and scope
@@ -527,7 +797,7 @@ P0 is the foundation and first usable cloning release. P1 supplies everyday mole
 | F09 | P0 | MCP tools for reading documents, proposing plans and running deterministic checks | An external MCP client can propose, inspect and verify without bypassing checks |
 | F10 | P0 | HTML protocol export and browser print-to-PDF | Every step and product links to the same plan revision and verification report |
 | F11 | P0 | Native project save/load, import/export, autosave and recovery | Reload preserves all supported semantics; format loss produces an explicit report |
-| F12 | P1 | Basic primer selection/reuse, annealing oligos, GC/Tm calculations and binding checks | Embedded calculations have reference cases and recorded conditions; advanced thermodynamics/design engines remain deferred |
+| F12 | P1 | Primer selection/reuse, single/pair/pool analysis and constrained design | Extend the existing thermodynamics owner with explicit chemistry, admitted structure models and supplied-reference scope; original MIT Rust, no external Primer3 runtime/port |
 | F13 | P1 | Golden Gate/Type IIS and combinatorial assembly libraries | Cleavage outside recognition sites, overhang orientation and recutting are checked |
 | F14 | P1 | Site-directed, inverse-PCR and overlap-extension mutagenesis | Intended substitutions/indels and junction translations match the target |
 | F15 | P1 | Gateway, In-Fusion cloning, Gibson/HiFi-style overlaps, TA/GC, TOPO and end repair | Each method has explicit rules, test fixtures and unsupported-state diagnostics; In-Fusion has its own preparation/annealing/host-rescue interpretation |
@@ -854,7 +1124,7 @@ MCP uses standard UTF-8 JSON-RPC over its standard transports, as specified in t
 
 URL import is an explicit required everyday workflow (F35), brought forward from the broader F33 connector work. Support Addgene plasmid page URLs/IDs, NCBI nuccore/GenBank URLs and accession.version identifiers, then direct supported sequence-file URLs and additional provider adapters. Resolve catalog pages to actual sequence records; never feed HTML or a login page into a DNA parser. A plasmid with multiple deposited/Addgene-verified sequence records presents those choices and their provenance instead of silently picking one. Incomplete or partial sequences stay visibly distinct from complete plasmids.
 
-Use embedded Rust HTTP/adapters in native/server builds and browser fetch where CORS permits. Web imports that need protected provider access or lack CORS use an authenticated local/native or hosted adapter. Tauri later reuses the same adapters; no external downloader, shell command or installed scientific tool is invoked. Keep credentials in the relevant credential store/session, never in molecule metadata, exported URLs, logs or shared snapshots. Bound downloads, enforce timeouts/rate limits, respect retry hints and cache by canonical identifier plus content hash. Test redirects, expired links, absent records, multiple sequences, partial downloads and provider schema/page changes.
+Use the existing embedded Rust HTTP/adapters in the server for every web download and in the native backend for Tauri. Remove browser-provider fetching entirely, including static-preview fallbacks; apply the same backend-only policy to other remote data acquisition. The preview must connect to the hosted backend; no external downloader, shell command or installed scientific tool is invoked. Keep credentials in the relevant credential store/session, never in molecule metadata, exported URLs, logs or shared snapshots. Bound downloads, enforce timeouts/rate limits, respect retry hints and cache by canonical identifier plus content hash. Test redirects, expired links, absent records, multiple sequences, partial downloads and provider schema/page changes.
 
 Every imported document records the canonical provider URL, provider identifier, accession/version or provider sequence ID, retrieval time, actual file format and fetched-content hash. Retain the original sequence evidence. Re-import creates a new revision rather than overwriting an existing design without review.
 

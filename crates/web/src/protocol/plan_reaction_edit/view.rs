@@ -379,7 +379,7 @@ pub(crate) fn GoldenGateStepEditor(
                     <p class="helper">"One-copy fragment and orientation bounds do not establish a unique real mixture or experimental success. Recuttable and unsearched products remain explicit."</p>
                     {rows}
                     <div class="plan-edit-actions"><button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|value|*value=value.saturating_sub(1))>"Previous products"</button>
-                    <button class="text-tool" disabled=move||(page.get()+1)*10>=count on:click=move|_|page.update(|value|*value+=1)>"Next products"</button></div>
+                    <button class="text-tool" disabled=move|| { (page.get()+1)*10>=count } on:click=move|_|page.update(|value|*value+=1)>"Next products"</button></div>
                     {findings}
                 }
             })}

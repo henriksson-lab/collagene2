@@ -11,7 +11,8 @@ A molecular cloning workspace in Rust, WebAssembly and Leptos, with WebGL2 maps 
 These tables summarize implemented capabilities; see the linked profiles for limitations and [implementation status](docs/IMPLEMENTATION_STATUS.md) for remaining acceptance work.
 
 - Sequence editing, annotation merges with source provenance, translations and synchronized circular/linear maps.
-- Restriction-site filtering, virtual digests, primer design and named-outcome screening.
+- Restriction-site filtering, virtual digests and named-outcome screening.
+- [Primer chemistry, hairpin/dimer analysis and constrained pair design](docs/PRIMERS.md).
 - Bounded pairwise comparison, circular-origin search and conditional design/consensus CDS review.
 - Source-bound CRISPR/VCF guide assessment, pegRNA/repeat-array design and degenerate-codon libraries.
 - [Structural construct checks, assembly-standard checks and oligo collection binding](docs/DESIGN_CHECKS.md).
@@ -41,6 +42,8 @@ These tables summarize implemented capabilities; see the linked profiles for lim
 | GenBank/ApE, FASTA, EMBL | Import/export |
 | GenPept, UniProt | Annotated protein import/export |
 | SnapGene DNA/protein, XDNA v0, GCG | Selected import/export profiles |
+| Geneious 10.0.5 DNA containers | Selected import profile and exact-original download |
+| Benchling API-v2 DNA/RNA responses | Sequence/annotation import, account connection and exact-original download |
 | ABIF, SCF | Trace import, original download; SCF regeneration |
 | JPEG, PNG, TIFF/BigTIFF | Documentary workspace attachments, previews and exact-original download |
 | Original Collagene XML | Import and original download |

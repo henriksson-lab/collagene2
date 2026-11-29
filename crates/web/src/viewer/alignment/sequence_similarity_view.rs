@@ -247,46 +247,6 @@ pub fn SimilaritySearchPanel(
         report.set(None);
         status.set("Search cancelled. Documents are unchanged.".into());
     };
-    let download = {
-        let alive = alive.clone();
-        move |_| {
-            let Some(r) = report.get_untracked() else {
-                return;
-            };
-            if let Err(e) = guard.run(r.capture.clone()) {
-                status.set(e);
-                return;
-            }
-            let bytes = match serde_json::to_vec_pretty(
-                &serde_json::json!({"capture":r.capture,"report":r.report}),
-            ) {
-                Ok(b) => b,
-                Err(e) => {
-                    status.set(e.to_string());
-                    return;
-                }
-            };
-            let token = generation.get_untracked();
-            let alive = alive.clone();
-            let capture = r.capture.clone();
-            crate::io::download::download_with_completion_guarded(
-                "sequence-similarity.json",
-                "application/json",
-                &bytes,
-                move || {
-                    if !alive.load(Ordering::Relaxed) || generation.get_untracked() != token {
-                        return Err("Search context changed; export cancelled.".into());
-                    }
-                    guard.run(capture.clone())
-                },
-                move |result| {
-                    if let Err(e) = result {
-                        status.set(e);
-                    }
-                },
-            );
-        }
-    };
     view! {
         <details class="similarity-search"><summary>"Search similar sequences in this workspace"</summary>
             <p class="helper">"DNA/RNA: one best local match per document. This compares reference sequences; it does not verify a cloning plan or sample."</p>
@@ -326,22 +286,23 @@ pub fn SimilaritySearchPanel(
             <p class="helper">{move||options.get().err().unwrap_or_default()}</p>
             <p role="status" aria-live="polite">{move||status.get()}</p>
             {move||report.get().map(|review|{
+                let count=review.report.hits.len();
                 let result=review.report.clone();let pins=review.capture.subjects.clone();let captured_epoch=review.capture.epoch;
                 view!{
                     <ol class="similarity-hits">{result.hits.into_iter().skip(page.get()*20).take(20).map(|hit|{
                         let pin=pins.iter().find(|p|p.binding.document_id==hit.subject_key).expect("validated result subject").binding.clone();
-                        let name=choices.get_untracked().iter().find(|(_,s)|s.binding.document_id==hit.subject_key).map(|(_,s)|s.name.clone()).unwrap_or_else(||hit.subject_key.clone());
+                        let name=choices.get_untracked().iter().find(|(_,s)|s.binding.document_id==hit.subject_key).map(|(_,s)|s.name.clone()).unwrap_or_else(||"Unavailable document".into());
                         let spans=hit.reference_spans.iter().map(|s|(s.start,s.end)).collect::<Vec<_>>();let capture=review.capture.clone();
                         let label=format!("{} · score {} · {:.1}% query paired · {}{}",name,hit.score,hit.statistics.query_coverage*100.0,if hit.query_reversed{"reverse"}else{"forward"},if hit.reference_spans.len()>1{" · crosses origin"}else{""});
                         view!{<li><button class="text-tool" on:click=move|_|{
                             let result=guard.run(capture.clone()).and_then(|_|on_navigate.run(crate::viewer::alignment::compare::Navigation{event:pin.clone(),epoch:captured_epoch,spans:spans.clone()}));if let Err(e)=result{status.set(e);}
                         }>{label}</button><small>{format!("{} certain matches; {} ambiguous-compatible columns",hit.statistics.certain_matches,hit.statistics.ambiguous_compatible)}</small></li>}
                     }).collect_view()}</ol>
-                    <div><button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous matches"</button><button class="text-tool" disabled=move||(page.get()+1)*20>=count on:click=move|_|page.update(|p|*p+=1)>"Next matches"</button></div>
-                    <details><summary>"Search evidence and limits"</summary><ul>{result.subjects.into_iter().filter(|s|!s.limits.is_empty()).map(|s|view!{<li>{format!("{}: {}",s.key,s.limits.iter().map(limit_label).collect::<Vec<_>>().join(", "))}</li>}).collect_view()}</ul><p class="helper">{result.warnings.join(" ")}</p></details>
+                    <div><button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous matches"</button><button class="text-tool" disabled=move|| { (page.get()+1)*20>=count } on:click=move|_|page.update(|p|*p+=1)>"Next matches"</button></div>
+                    <details><summary>"Search evidence and limits"</summary><ul>{result.subjects.into_iter().filter(|s|!s.limits.is_empty()).map(|s|view!{<li>{format!("{}: {}", choices.get_untracked().iter().find(|(_, source)| source.binding.document_id == s.key).map(|(_, source)| source.name.clone()).unwrap_or_else(|| "Source document".into()),s.limits.iter().map(limit_label).collect::<Vec<_>>().join(", "))}</li>}).collect_view()}</ul><p class="helper">{result.warnings.join(" ")}</p></details>
                 }
             })}
-            <button class="text-tool" disabled=move||report.with(Option::is_none) on:click=download>"Download search evidence"</button>
+
         </details>
     }
 }

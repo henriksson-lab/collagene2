@@ -24,14 +24,14 @@ fn known<'a>(catalog: &'a Catalog, code: &str, condition: &Condition) -> &'a Fac
 #[test]
 fn all_known_identities_have_a_product_without_merging_ordinary_and_hf_forms() {
     let catalog = Catalog::builtin().unwrap();
-    assert_eq!(catalog.edition().edition, "2026-11-29.3");
-    assert_eq!(catalog.edition().enzymes.len(), 41);
-    assert_eq!(catalog.edition().formulations.len(), 47);
-    assert_eq!(catalog.edition().sources.len(), 61);
+    assert_eq!(catalog.edition().edition, "2026-11-29.5");
+    assert_eq!(catalog.edition().enzymes.len(), 250);
+    assert_eq!(catalog.edition().formulations.len(), 267);
+    assert_eq!(catalog.edition().sources.len(), 286);
     assert_eq!(catalog.edition().hosts.len(), 8);
     assert_eq!(
         catalog.content_hash(),
-        "b043e4fa8268326202be0c7be685b91de280ef279dc6104fe396bc0222d07777"
+        "e81ffc5c088b61d6f3b24ca4f50e6acc1ae620ff9280d81c7e9d9b643023d874"
     );
     for enzyme in &catalog.edition().enzymes {
         assert!(
@@ -52,8 +52,26 @@ fn all_known_identities_have_a_product_without_merging_ordinary_and_hf_forms() {
     ] {
         assert_eq!(product(&catalog, hf).enzyme, enzyme);
     }
-    // No ordinary formulation is manufactured from its HF counterpart.
-    for ordinary in ["R0162", "R0150", "R0151", "R0122", "R0182", "R0132"] {
+    // These ordinary products now have independently captured current source facts.
+    // Shared nominal cutting identity does not merge exact supplier formulations.
+    for (ordinary, hf, enzyme) in [("R0151", "R3151", "pvuii"), ("R0182", "R3182", "sphi")] {
+        let ordinary = product(&catalog, ordinary);
+        let hf = product(&catalog, hf);
+        assert_eq!(ordinary.enzyme, enzyme);
+        assert_eq!(ordinary.enzyme, hf.enzyme);
+        assert_ne!(ordinary.id, hf.id);
+        assert_ne!(ordinary.product_code, hf.product_code);
+        for form in [ordinary, hf] {
+            assert!(form.citations.iter().any(|citation| {
+                catalog.edition().sources.iter().any(|source| {
+                    source.id == citation.source
+                        && source.url.contains(&form.product_code.to_ascii_lowercase())
+                })
+            }));
+        }
+    }
+    // These four ordinary products still have no separately curated catalogue record.
+    for ordinary in ["R0162", "R0150", "R0122", "R0132"] {
         assert!(matches!(
             catalog.lookup_formulation(ordinary),
             Lookup::Missing

@@ -313,7 +313,7 @@ pub(crate) fn ProteinDesignPanel(
                     <p class="helper">{format!("{} AA symbols · {} source occurrences/linkers · {} projected annotations. Full sequence and mapping are exported without preview truncation.",held.target.sequence.len(),held.segments.len(),held.target.features.len())}</p>
                     <button disabled=move||stale.get()||busy.get() on:click=move|_|open.run(native::OutputSelection::TargetProtein)>"Open declared protein reference"</button>
                     <button on:click=move|_|export.run(native::ExportFormat::TargetFasta)>"Save target FASTA"</button>
-                    <button on:click=move|_|export.run(native::ExportFormat::ReportJson)>"Save complete JSON"</button>
+
                     <button on:click=move|_|export.run(native::ExportFormat::MappingTsv)>"Save source mapping"</button>
                     <button on:click=move|_|export.run(native::ExportFormat::Html)>"Save printable HTML"</button>
                     {held.variants.iter().map(|variant| {

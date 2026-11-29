@@ -16,6 +16,8 @@ pub use addgene::{
 };
 
 #[cfg(not(target_arch = "wasm32"))]
+pub mod benchling;
+#[cfg(not(target_arch = "wasm32"))]
 mod native;
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::SourceClient;
@@ -35,7 +37,7 @@ pub enum SourceError {
     )]
     UnsupportedSelection,
     #[error(
-        "Addgene plasmid {plasmid_id} requires approved API/MCP sequence access. Configure an approved Addgene API token, or provide an official GenBank download link or export instead"
+        "Addgene plasmid {plasmid_id} requires approved sequence access. Configure an approved Addgene API token, or import an official GenBank export"
     )]
     AddgeneAccessRequired { plasmid_id: u64 },
     #[error(
@@ -564,7 +566,8 @@ fn validate_genbank_lengths(molecules: &[Molecule]) -> Result<(), SourceError> {
     Ok(())
 }
 /// Apply the shared parser and attach non-secret provenance after a completed download.
-/// Browser callers perform their own fetch/CORS handling and pass an actual UTC retrieval time.
+/// Hosted/native acquisition supplies the completed response and actual UTC retrieval time.
+/// Browser source controls use the source gateway rather than provider fetches.
 pub fn annotate_import(
     report: &mut ImportReport,
     source: &Source,

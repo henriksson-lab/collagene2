@@ -149,7 +149,11 @@ fn capture(
         return Err(Error::TooLarge);
     }
     let profile = report.options.enzyme.profile();
-    let k = usize::try_from(profile.bottom_cut - profile.top_cut).map_err(|_| Error::TooLarge)?;
+    let k = usize::try_from(
+        profile.mechanism.require_single_pair()?.bottom
+            - profile.mechanism.require_single_pair()?.top,
+    )
+    .map_err(|_| Error::TooLarge)?;
     let mut scope = Scope {
         checked_profile_revision: report.profile_revision.clone(),
         enzyme: report.options.enzyme,
@@ -181,27 +185,39 @@ fn capture(
         .source_cleavage
         .iter()
         .enumerate()
-        .map(|(source_index, cleavage)| SourceGeometry {
-            source_index,
-            reference_revision: report.sources[source_index].revision.clone(),
-            state_revision: cleavage.source_revision.clone(),
-            site_count: cleavage.sites.len(),
-            two_cuts: if cleavage.sites.len() == 2 {
+        .map(|(source_index, cleavage)| {
+            let two_cuts = if cleavage.sites.len() == 2 {
                 cleavage
                     .sites
                     .iter()
-                    .map(|site| CutGeometry {
-                        recognition_start: site.recognition_start,
-                        reverse: site.reverse,
-                        top_cut: site.top_cut,
-                        bottom_cut: site.bottom_cut,
+                    .map(|site| {
+                        let [cut] = site.cuts.as_slice() else {
+                            return Err(unavailable(
+                                "Golden Gate requires one paired break per recognition occurrence",
+                            ));
+                        };
+                        cut.raw.require_pair()?;
+                        let pair = cut.bounded.map(|cut| cut.require_pair()).transpose()?;
+                        Ok(CutGeometry {
+                            recognition_start: site.recognition_start,
+                            reverse: site.reverse,
+                            top_cut: pair.map(|pair| pair.top as usize),
+                            bottom_cut: pair.map(|pair| pair.bottom as usize),
+                        })
                     })
-                    .collect()
+                    .collect::<Result<Vec<_>, Error>>()?
             } else {
                 Vec::new()
-            },
+            };
+            Ok(SourceGeometry {
+                source_index,
+                reference_revision: report.sources[source_index].revision.clone(),
+                state_revision: cleavage.source_revision.clone(),
+                site_count: cleavage.sites.len(),
+                two_cuts,
+            })
         })
-        .collect();
+        .collect::<Result<Vec<_>, Error>>()?;
     let mut physical = BTreeSet::new();
     for (fragment_index, fragment) in report.fragments.iter().enumerate() {
         scope.fragments.push(FragmentGeometry {
@@ -425,9 +441,12 @@ impl Capture {
             return;
         }
         let receipt = if forward.name == reverse.name
-            || geometry.product.forward_primer != forward.name
-            || geometry.product.reverse_primer != reverse.name
-        {
+            || !geometry.product.primer_witnesses.iter().any(|w| {
+                w.forward_index == 0
+                    && w.reverse_index == 1
+                    && w.forward_primer == forward.name
+                    && w.reverse_primer == reverse.name
+            }) {
             Err(unavailable(
                 "alternate/self oligo role cannot provide the declared mutable producer geometry",
             ))
@@ -552,8 +571,15 @@ impl Scope {
         if self.selected_path.is_empty() {
             return Ok((Vec::new(), false));
         }
-        let k = usize::try_from(self.enzyme.profile().bottom_cut - self.enzyme.profile().top_cut)
-            .map_err(|_| Error::TooLarge)?;
+        let k = usize::try_from(
+            self.enzyme
+                .profile()
+                .mechanism
+                .require_single_pair()?
+                .bottom
+                - self.enzyme.profile().mechanism.require_single_pair()?.top,
+        )
+        .map_err(|_| Error::TooLarge)?;
         let count = self.selected_path.len() - usize::from(!self.circular);
         let mut joins = Vec::new();
         let mut unsupported = count == 0;
@@ -597,8 +623,15 @@ impl Scope {
         {
             return Err(Error::TooLarge);
         }
-        let k = usize::try_from(self.enzyme.profile().bottom_cut - self.enzyme.profile().top_cut)
-            .map_err(|_| Error::TooLarge)?;
+        let k = usize::try_from(
+            self.enzyme
+                .profile()
+                .mechanism
+                .require_single_pair()?
+                .bottom
+                - self.enzyme.profile().mechanism.require_single_pair()?.top,
+        )
+        .map_err(|_| Error::TooLarge)?;
         let mut positions = BTreeSet::new();
         let mut physical = BTreeSet::new();
         let mut uncertain = false;

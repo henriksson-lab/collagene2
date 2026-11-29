@@ -62,14 +62,6 @@ impl Kind {
             Self::TerminalProcessing => "Preview terminal processing",
         }
     }
-    fn evidence_name(self) -> &'static str {
-        match self {
-            Self::MismatchPcr => "material-mismatch-pcr.json",
-            Self::EndRepair => "material-end-repair.json",
-            Self::OverlapExtensionPcr => "material-overlap-extension-pcr.json",
-            Self::TerminalProcessing => "material-terminal-processing.json",
-        }
-    }
 }
 #[derive(Clone, Serialize)]
 pub enum Settings {
@@ -496,55 +488,6 @@ pub fn ReusableMaterialView(
             status.set(e);
         }
     };
-    let download_alive = alive.clone();
-    let download = move |_| {
-        let result = (|| -> Result<_, String> {
-            let review = reviewed
-                .get_untracked()
-                .ok_or("Compute a material preview first.")?;
-            guard.run((review.source.clone(), review.settings_revision.clone()))?;
-            let bytes = match &review.preview {
-                Preview::Mismatch(p) => serde_json::to_vec_pretty(p),
-                Preview::Repair(p) => serde_json::to_vec_pretty(p),
-                Preview::OverlapExtension(p) => serde_json::to_vec_pretty(p),
-                Preview::TerminalProcessing(p) => serde_json::to_vec_pretty(p),
-            }
-            .map_err(|e| e.to_string())?;
-            Ok((
-                crate::io::download::ExportArtifact::prepare(
-                    kind.evidence_name(),
-                    "application/json",
-                    &bytes,
-                )?,
-                review,
-            ))
-        })();
-        match result {
-            Ok((artifact, review)) => {
-                let alive = download_alive.clone();
-                let completion_pin = review.source.clone();
-                let completion_key = review.settings_revision.clone();
-                artifact.complete_guarded(
-                    move || {
-                        if !alive.load(Ordering::Relaxed) {
-                            return Err("The preview was closed.".into());
-                        }
-                        guard.run((review.source.clone(), review.settings_revision.clone()))
-                    },
-                    move |result| {
-                        if status.try_get_untracked().is_some()
-                            && guard.run((completion_pin, completion_key)).is_ok()
-                        {
-                            if let Err(e) = result {
-                                status.set(e);
-                            }
-                        }
-                    },
-                );
-            }
-            Err(e) => status.set(e),
-        }
-    };
     view! {<details class="physical-evidence"><summary>{kind.title()}</summary>
         <p class="helper">"Reconstruct the exact selected source and its retained chemistry. This creates a target-free material product; it does not verify or replace an intended assembly target."</p>
         <crate::history::run_origin_view::SourceOriginPicker source=source_info epoch get_workspace selected=Memo::new(move|_|origin.get()) on_select=select_origin/>
@@ -576,8 +519,8 @@ pub fn ReusableMaterialView(
                 },
                 Preview::Repair(p)=>(format!("{} bases after explicit repair",p.molecule.sequence.len()),format!("Source chemistry:\n{}\n\nResult chemistry:\n{}\n\nTop 3′ added '{}' / removed '{}'; bottom 3′ added '{}' / removed '{}'\nResult DNA:\n{}\n\n{}",p.source_duplex.describe(),p.repair.duplex.summary().map(|v|v.describe()).unwrap_or_else(|e|e.to_string()),p.repair.top_added_3prime,p.repair.top_removed_3prime,p.repair.bottom_added_3prime,p.repair.bottom_removed_3prime,snippet(p.molecule.sequence.as_str()),p.findings.join("\n")),p.incomplete,p.findings_total,p.findings_truncated)
             };
-            view!{<section><h4>{summary}</h4><pre>{details}</pre><p class="helper">{format!("Inherited/operation incompleteness: {incomplete}. {total} findings; excerpt truncated: {truncated}. At most 100 geometries and 240 bases per sequence are shown; the evidence download retains the full native preview.")}</p></section>}
+            view!{<section><h4>{summary}</h4><pre>{details}</pre><p class="helper">{format!("Inherited/operation incompleteness: {incomplete}. {total} findings; excerpt truncated: {truncated}. At most 100 geometries and 240 bases per sequence are shown; the native workspace retains the source history.")}</p></section>}
         })}
-        <Show when=move||reviewed.get().is_some()><Show when=move||kind==Kind::MismatchPcr><label>"Geometry number"<input aria-label="Reusable mismatch PCR geometry" type="number" min="1" prop:value=move||selected.get() on:input=move|e|selected.set(event_target_value(&e))/></label></Show><Show when=move||matches!(kind,Kind::MismatchPcr|Kind::OverlapExtensionPcr)><label class="checkbox-label"><input type="checkbox" prop:checked=move||save_primers.get() on:change=move|e|save_primers.set(event_target_checked(&e))/>"Save ordered primer collection"</label></Show><label>"Material product name"<input aria-label="Reusable material name" prop:value=move||name.get() on:input=move|e|name.set(event_target_value(&e))/></label><button class="button secondary full" on:click=download.clone()>"Download full material evidence"</button><button class="button primary full" disabled=move||busy.get()||reviewed.with(|r|r.as_ref().is_none_or(|r|match &r.preview {Preview::Mismatch(p)=>!p.reusable(),Preview::Repair(_)=>false,Preview::OverlapExtension(p)=>!p.reusable(),Preview::TerminalProcessing(_)=>false})) on:click=open.clone()>"Review reusable material installation"</button></Show>
+        <Show when=move||reviewed.get().is_some()><Show when=move||kind==Kind::MismatchPcr><label>"Geometry number"<input aria-label="Reusable mismatch PCR geometry" type="number" min="1" prop:value=move||selected.get() on:input=move|e|selected.set(event_target_value(&e))/></label></Show><Show when=move||matches!(kind,Kind::MismatchPcr|Kind::OverlapExtensionPcr)><label class="checkbox-label"><input type="checkbox" prop:checked=move||save_primers.get() on:change=move|e|save_primers.set(event_target_checked(&e))/>"Save ordered primer collection"</label></Show><label>"Material product name"<input aria-label="Reusable material name" prop:value=move||name.get() on:input=move|e|name.set(event_target_value(&e))/></label><button class="button primary full" disabled=move||busy.get()||reviewed.with(|r|r.as_ref().is_none_or(|r|match &r.preview {Preview::Mismatch(p)=>!p.reusable(),Preview::Repair(_)=>false,Preview::OverlapExtension(p)=>!p.reusable(),Preview::TerminalProcessing(_)=>false})) on:click=open.clone()>"Review reusable material installation"</button></Show>
     </details>}
 }

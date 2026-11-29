@@ -288,6 +288,13 @@ impl Budget {
     pub fn limits(&self) -> BudgetLimits {
         self.limits
     }
+    /// Tighten only unspent work for an enclosing shared job; preserve all charges.
+    pub fn restrict_remaining_work(&mut self, maximum_remaining: u64) {
+        self.limits.work = self
+            .limits
+            .work
+            .min(self.used.work.saturating_add(maximum_remaining));
+    }
     pub fn used(&self) -> Usage {
         self.used
     }

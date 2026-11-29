@@ -205,7 +205,7 @@ fn intended_and_alternative_stay_extractable_after_real_run_capture_reload_and_n
         html.contains(INTENDED)
             && html.contains(ALTERNATIVE)
             && html.contains("alternative_1")
-            && html.contains("Full typed outcome")
+            && html.contains("Alternative 1")
     );
     // A new attachment hash alone cannot replace alternative evidence under an
     // unchanged product/run identity, even if the forged duplex is paired.

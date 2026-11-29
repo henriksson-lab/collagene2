@@ -32,7 +32,7 @@ const MAX_ENTRIES: usize = 50_000;
 const MAX_STACK: usize = 1000;
 const FORMAT: &str = "collagene-workspace";
 const VERSION: u32 = 2;
-pub const PLAN_SCHEMA_VERSION: u32 = 41;
+pub const PLAN_SCHEMA_VERSION: u32 = 44;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -200,9 +200,10 @@ impl Workspace {
             .collect()
     }
     pub fn validate(&self) -> Result<(), Error> {
-        self.validated_expanded_bytes().map(|_| ())
+        self.expanded_bytes().map(|_| ())
     }
-    fn validated_expanded_bytes(&self) -> Result<usize, Error> {
+    /// Validate the complete current workspace and report its admitted expanded payload size.
+    pub fn expanded_bytes(&self) -> Result<usize, Error> {
         if self.name.trim().is_empty()
             || self.name.len() > 1024
             || self.name.chars().any(char::is_control)

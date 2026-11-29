@@ -131,6 +131,7 @@ pub(crate) fn geometry(
             return Err("An internal nick is bridgeable only with explicit 3′OH/5′P chemistry. Unknown, blocked, 5′OH, phosphate or adduct states remain in the retained graph.".into());
         }
         nicks.push(chemistry::Nick {
+            chemistry: chemistry::Terminus::CLEAVED,
             strand: match n.strand {
                 projection::ReferenceStrand::Top => chemistry::Strand::Top,
                 projection::ReferenceStrand::Bottom => chemistry::Strand::Bottom,

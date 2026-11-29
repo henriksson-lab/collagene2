@@ -19,6 +19,8 @@ pub struct Evidence {
     pub unit_assay: Option<UnitAssay>,
     #[serde(deserialize_with = "bounded_vec::<_, DurationGuidance, MAX_DURATION_GUIDANCE>")]
     pub duration: Vec<DurationGuidance>,
+    #[serde(deserialize_with = "bounded_vec::<_, HeatInactivation, 8>")]
+    pub heat_inactivation: Vec<HeatInactivation>,
     #[serde(deserialize_with = "bounded_vec::<_, Citation, 16>")]
     pub citations: Vec<Citation>,
 }
@@ -45,6 +47,60 @@ pub enum DurationGuidance {
         buffer: String,
         temperature_milli_c: i32,
     },
+}
+/// Exact supplier instruction, not proof of removal in an arbitrary mixture.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct HeatInactivation {
+    pub temperature_milli_c: i32,
+    pub minutes: u32,
+    pub citations: Vec<Citation>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct SequentialGuidance {
+    pub vendor: String,
+    pub action: SequentialAction,
+    pub citations: Vec<Citation>,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub enum SequentialAction {
+    CleanupAndRebuffer,
+}
+impl HeatInactivation {
+    pub fn validate(&self) -> Result<(), Error> {
+        if !(0..=100_000).contains(&self.temperature_milli_c)
+            || !(1..=100_800).contains(&self.minutes)
+        {
+            return fail("invalid heat-inactivation instruction");
+        }
+        valid_citations(&self.citations)
+    }
+}
+impl SequentialGuidance {
+    pub fn validate(&self) -> Result<(), Error> {
+        if !bounded(&self.vendor, 128) {
+            return fail("invalid sequential guidance vendor");
+        }
+        valid_citations(&self.citations)
+    }
+}
+fn valid_citations(citations: &[Citation]) -> Result<(), Error> {
+    if citations.is_empty() || citations.len() > 16 {
+        return fail("invalid setup citations");
+    }
+    for (index, citation) in citations.iter().enumerate() {
+        if !bounded(&citation.source, 96)
+            || !bounded(&citation.locator, 512)
+            || citations[..index].contains(citation)
+        {
+            return fail("invalid setup citation");
+        }
+    }
+    Ok(())
 }
 impl UnitAssay {
     pub fn validate(&self) -> Result<(), Error> {
@@ -87,11 +143,13 @@ impl Evidence {
     pub fn validate(&self) -> Result<(), Error> {
         if self.storage_glycerol_percent.is_some_and(|p| p > 100)
             || self.duration.len() > MAX_DURATION_GUIDANCE
+            || self.heat_inactivation.len() > 8
             || self.citations.is_empty()
             || self.citations.len() > 16
             || (self.storage_glycerol_percent.is_none()
                 && self.unit_assay.is_none()
-                && self.duration.is_empty())
+                && self.duration.is_empty()
+                && self.heat_inactivation.is_empty())
         {
             return fail("invalid formulation setup evidence");
         }
@@ -102,6 +160,12 @@ impl Evidence {
             guidance.validate()?;
             if self.duration[..index].contains(guidance) {
                 return fail("duplicate formulation duration guidance");
+            }
+        }
+        for (index, heat) in self.heat_inactivation.iter().enumerate() {
+            heat.validate()?;
+            if self.heat_inactivation[..index].contains(heat) {
+                return fail("duplicate heat-inactivation instruction");
             }
         }
         for (index, citation) in self.citations.iter().enumerate() {
@@ -116,6 +180,12 @@ impl Evidence {
             .map_err(|_| Error("formulation setup exceeds byte limit".into()))
     }
     pub(crate) fn canonicalize(&mut self) {
+        for heat in &mut self.heat_inactivation {
+            heat.citations
+                .sort_by_key(|c| (c.source.clone(), c.locator.clone()));
+        }
+        self.heat_inactivation
+            .sort_by_key(|heat| (heat.temperature_milli_c, heat.minutes));
         self.citations
             .sort_by_key(|c| (c.source.clone(), c.locator.clone()));
         self.duration

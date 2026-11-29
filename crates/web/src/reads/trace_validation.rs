@@ -434,37 +434,13 @@ fn EvidenceView(
         });
         match outcome {Ok(())=>on_message.run("Fresh source-bound check recording requested. Saved evidence does not restore current verification after reopening.".into()),Err(error)=>on_message.run(error)}
     };
-    let download = move |_| {
-        let result = bound.with_value(|b| {
-            guard.run(b.clone())?;
-            // Preserve the existing top-level scientific report fields while
-            // adding exact document identities for this current display.
-            let mut value = serde_json::to_value(&b.report).map_err(|e| e.to_string())?;
-            if let Some(object) = value.as_object_mut() {
-                object.insert(
-                    "source_events".into(),
-                    serde_json::json!({"reference":b.reference,"reads":b.reads}),
-                );
-            }
-            let bytes = serde_json::to_vec_pretty(&value).map_err(|e| e.to_string())?;
-            crate::io::download::ExportArtifact::prepare(
-                "read-validation.json",
-                "application/json",
-                &bytes,
-            )
-        });
-        crate::io::download::complete_download(result, move |result| {
-            if let Err(error) = result {
-                on_message.run(error);
-            }
-        });
-    };
+
     view! {<section class="read-validation-result">
         <h3>{bound.with_value(|b|format!("{:?}",b.report.status))}</h3>
         <p>{bound.with_value(|b|format!("Eligible coverage {} / {} bases ({:.2}%)",b.report.eligible_coverage,b.report.consensus.len(),b.report.reference_coverage_fraction*100.))}</p>
-        <p class="helper">"Evidence is bound to the exact reference and ordered read document events. Distinct files do not establish distinct biological samples. Saving recomputes the check from retained originals."</p>
+        <p class="helper">"Save this check with the construct. Distinct files may come from the same sample."</p>
         <button class="button primary full" on:click=save>"Save check on this construct"</button>
-        <details><summary>"Bound source events"</summary>{bound.with_value(|b|view!{<p>{format!("Reference document {} · event {}",b.reference.document_id,b.reference.event_id)}</p><ol>{b.reads.iter().map(|r|view!{<li>{format!("Document {} · event {} · revision {}",r.document_id,r.event_id,r.revision)}</li>}).collect_view()}</ol>})}</details>
+        <p class="helper">{bound.with_value(|b|format!("{} reads compared with the selected reference.", b.reads.len()))}</p>
         <ul>{bound.with_value(|b|b.report.warnings.iter().cloned().map(|warning|view!{<li>{warning}</li>}).collect_view())}</ul>
         <h4>"Uncovered / insufficiently supported ranges"</h4>
         {move||bound.with_value(|b|view!{<ul>{b.report.uncovered_ranges.iter().skip(uncovered_page.get()*50).take(50).map(|&(start,end)|view!{<li><button class="text-tool" on:click=move|_|reference.run((start,end))>{format!("{}–{} (1-based inclusive)",start+1,end)}</button></li>}).collect_view()}</ul>})}
@@ -473,7 +449,7 @@ fn EvidenceView(
         <p class="helper">"Uncovered and unresolved positions remain explicit. This reference does not assert experimental sample identity or physical end/strand chemistry."</p>
         <button class="button secondary full" on:click=move|_|match consensus.run(()).and_then(|m|on_consensus.run(m)){Ok(())=>on_message.run("Support-only consensus reference opened; original read evidence remains separate.".into()),Err(error)=>on_message.run(error)}>"Open support-only consensus"</button>
         <button class="button secondary full" on:click=move|_|{let outcome=consensus.run(()).and_then(|m|crate::io::download::ExportArtifact::prepare("read-consensus.fasta","text/plain",collagene_core::formats::sequence::export_fasta(&m).as_bytes()));crate::io::download::complete_download(outcome,move|result|if let Err(error)=result{on_message.run(error);});}>"Download consensus FASTA"</button>
-        <button class="button secondary full" on:click=download>"Download read validation JSON"</button>
+
         <h4>"Read mapping and native evidence"</h4>
         {bound.with_value(|b|(0..b.report.reads.len()).map(|index|view!{<ReadEvidence bound=b.clone() index reference read_call/>}).collect_view())}
         <h4>"Insertion observations"</h4>

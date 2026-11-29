@@ -28,8 +28,10 @@ fn input(id: &str, dna: &str) -> PlanInput {
 fn fixture(enzyme: GoldenGateEnzyme) -> (Vec<PlanInput>, Request) {
     let inputs = vec![input("a", A), input("b", B)];
     let p = enzyme.profile();
-    let k = (p.bottom_cut - p.top_cut) as usize;
-    let spacer = "A".repeat(p.top_cut as usize - p.recognition.len());
+    let k = (p.mechanism.require_single_pair().unwrap().bottom
+        - p.mechanism.require_single_pair().unwrap().top) as usize;
+    let spacer =
+        "A".repeat(p.mechanism.require_single_pair().unwrap().top as usize - p.recognition.len());
     let t = format!("ACGT{}{}", p.recognition, spacer);
     let closing = if k == 3 { "CAT" } else { "TCAT" };
     let retained = ligation_recipe::Fragment {

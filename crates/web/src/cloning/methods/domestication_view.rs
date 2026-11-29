@@ -822,10 +822,23 @@ fn OverlapControls(route: RwSignal<RouteForm>, pending: RwSignal<bool>) -> impl 
         "Minimum paired overlap bases",
         "Extension comparison limit",
         "Extension candidate limit",
-        "Sodium concentration (M)",
-        "Total strand concentration (M)",
     ];
-    view! {<details><summary>"Overlap-extension primer and search settings"</summary><fieldset disabled=move||pending.get()>{labels.into_iter().enumerate().map(|(index,label)|view!{<label>{label}<input maxlength="64" prop:value=move||route.with(|r|r.overlap_extension.values[index].clone()) on:input=move|e|route.update(|r|r.overlap_extension.values[index]=event_target_value(&e))/></label>}).collect_view()}</fieldset><p class="helper">"Tm and complementarity are bounded sequence models, not empirical amplification predictions. Search limits and incomplete evidence remain visible. No declared outer tails are discarded."</p></details>}
+    view! {
+        <details><summary>"Overlap-extension primer and search settings"</summary>
+            <fieldset disabled=move || pending.get()>
+                {labels.into_iter().enumerate().map(|(index,label)| view! {
+                    <label>{label}<input maxlength="64"
+                        prop:value=move || route.with(|r|r.overlap_extension.values[index].clone())
+                        on:input=move |event| route.update(|r|r.overlap_extension.values[index]=event_target_value(&event))/>
+                    </label>
+                }).collect_view()}
+                <crate::primers::conditions::view::ConditionsEditor
+                    value=Memo::new(move |_|route.with(|r|r.overlap_extension.thermo.clone()))
+                    on_change=Callback::new(move |value|route.update(|r|r.overlap_extension.thermo=value))/>
+            </fieldset>
+            <p class="helper">"Tm and complementarity are bounded sequence models, not empirical amplification predictions. Search limits and incomplete evidence remain visible. No declared outer tails are discarded."</p>
+        </details>
+    }
 }
 fn primer_text(primer: &collagene_core::sequence::analysis::Primer) -> String {
     format!(

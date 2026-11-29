@@ -375,12 +375,16 @@ fn complement(base: u8) -> Option<u8> {
         _ => None,
     }
 }
-fn parameter(stack: Stack) -> Option<(i16, i16)> {
-    let key = stack.key();
-    let rotated = stack.rotated().key();
-    parameters::PARAMETERS
-        .iter()
-        .find_map(|&(k, h, s)| (k == key || k == rotated).then_some((h, s)))
+impl Stack {
+    /// Published isolated-mismatch absolute H/S increments, in source tenths.
+    /// This lookup alone does not admit a duplex, folded motif or biochemical use.
+    pub fn enthalpy_entropy_tenths(self) -> Option<(i16, i16)> {
+        let key = self.key();
+        let rotated = self.rotated().key();
+        parameters::PARAMETERS
+            .iter()
+            .find_map(|&(k, h, s)| (k == key || k == rotated).then_some((h, s)))
+    }
 }
 fn evaluate(top: &[u8], bottom: &[u8]) -> Outcome {
     if top.iter().chain(bottom).any(|&b| complement(b).is_none()) {
@@ -420,7 +424,7 @@ fn evaluate(top: &[u8], bottom: &[u8]) -> Outcome {
                 complement(top[start + 1])? as char,
             ],
         };
-        let (h, s) = parameter(actual)?;
+        let (h, s) = actual.enthalpy_entropy_tenths()?;
         Some(Replacement {
             column_start: start,
             actual,

@@ -51,8 +51,7 @@ fn validate(report: &formats::ImportReport, provider: &str) -> Result<(String, V
     let enzyme = Enzyme {
         name: "HaeIII".into(),
         recognition: "GGCC".into(),
-        top_cut: 2,
-        bottom_cut: 2,
+        mechanism: collagene_model::restriction::Mechanism::paired(2, 2),
     };
     let sites = restriction_sites(molecule, &enzyme).map_err(|e| e.to_string())?;
     let mut lengths = digest_lengths(molecule, &sites).map_err(|e| e.to_string())?;

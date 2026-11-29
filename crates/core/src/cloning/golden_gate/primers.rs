@@ -51,11 +51,14 @@ fn rc(s: &str) -> Result<String, Error> {
 fn dimensions(r: &Request) -> Result<(usize, usize), Error> {
     text(&r.name, 1024)?;
     let p = r.enzyme.profile();
-    let spacer = usize::try_from(p.top_cut)
+    let spacer = usize::try_from(p.mechanism.require_single_pair()?.top)
         .map_err(|_| Error::TooLarge)?
         .checked_sub(p.recognition.len())
         .ok_or_else(|| bad("unsupported cut geometry"))?;
-    let k = usize::try_from(p.bottom_cut - p.top_cut).map_err(|_| Error::TooLarge)?;
+    let k = usize::try_from(
+        p.mechanism.require_single_pair()?.bottom - p.mechanism.require_single_pair()?.top,
+    )
+    .map_err(|_| Error::TooLarge)?;
     if r.fragments.is_empty()
         || r.fragments.len() > MAX_ROWS
         || r.clamp.len() > 12
@@ -297,8 +300,12 @@ pub(crate) struct ConstructedPair {
 fn pair_options(config: &TailConfig<'_>, geometry: &PairGeometry<'_>) -> Result<usize, Error> {
     let f = geometry;
     let profile = config.enzyme.profile();
-    let k = usize::try_from(profile.bottom_cut - profile.top_cut).map_err(|_| Error::TooLarge)?;
-    let spacer = usize::try_from(profile.top_cut)
+    let k = usize::try_from(
+        profile.mechanism.require_single_pair()?.bottom
+            - profile.mechanism.require_single_pair()?.top,
+    )
+    .map_err(|_| Error::TooLarge)?;
+    let spacer = usize::try_from(profile.mechanism.require_single_pair()?.top)
         .map_err(|_| Error::TooLarge)?
         .checked_sub(profile.recognition.len())
         .ok_or(Error::TooLarge)?;
@@ -548,12 +555,18 @@ pub(crate) fn design_row_with_flanks(
     let right = left + prefix.len() + core.len() + inserted.len();
     if sites.len() != 2
         || sites.iter().any(|s| !s.certain)
-        || !sites
-            .iter()
-            .any(|s| !s.reverse && s.top_cut == left && s.bottom_cut == left + k)
-        || !sites
-            .iter()
-            .any(|s| s.reverse && s.top_cut == right && s.bottom_cut == right + k)
+        || !sites.iter().any(|s| {
+            !s.reverse
+                && s.cleavage
+                    .require_pair()
+                    .is_ok_and(|pair| pair.top as usize == left && pair.bottom as usize == left + k)
+        })
+        || !sites.iter().any(|s| {
+            s.reverse
+                && s.cleavage.require_pair().is_ok_and(|pair| {
+                    pair.top as usize == right && pair.bottom as usize == right + k
+                })
+        })
     {
         return Err(bad(
             "requires exactly the two eligible added Type IIS cuts; internal/extra sites are unsupported",
@@ -679,8 +692,7 @@ impl Report {
             if selected.id != profile.name.to_ascii_lowercase()
                 || selected.enzyme.name != profile.name
                 || selected.enzyme.recognition != profile.recognition
-                || selected.enzyme.top_cut != profile.top_cut
-                || selected.enzyme.bottom_cut != profile.bottom_cut
+                || selected.enzyme.mechanism != profile.mechanism
             {
                 return Err(bad("selected catalog enzyme geometry changed"));
             }

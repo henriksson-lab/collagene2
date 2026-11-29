@@ -1,18 +1,6 @@
 use crate::platform::worker;
 use collagene_core::documents::transfer;
-use collagene_core::material::lineage::EventBinding;
 use collagene_core::protocol;
-use collagene_core::sequence::analysis::Primer;
-use collagene_core::verification;
-use collagene_core::{
-    alignment,
-    cloning::{pcr::primers, restriction::setups as digest_setups},
-    documents::{history, workspace},
-    formats::oligos as oligo_formats,
-    material::{lineage as run_lineage, outputs as cloning_outputs},
-    review::contigs::history as contig_history,
-    sequence::{analysis, annotations::library as feature_library},
-};
 use collagene_model::Molecule;
 use leptos::prelude::*;
 

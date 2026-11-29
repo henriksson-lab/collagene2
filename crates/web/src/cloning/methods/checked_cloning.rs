@@ -84,33 +84,6 @@ pub fn modification_summary(molecule: &Molecule) -> Option<String> {
     ))
 }
 
-pub fn prepare_report_export(
-    report: &collagene_core::verification::evidence::VerificationReport,
-) -> Result<crate::io::download::ExportArtifact, String> {
-    struct Json(Vec<u8>);
-    impl std::io::Write for Json {
-        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            if bytes.len() > 32 * 1024 * 1024 - self.0.len() {
-                return Err(std::io::Error::other(
-                    "Reconstruction JSON exceeds the 32 MiB browser output bound",
-                ));
-            }
-            self.0.extend_from_slice(bytes);
-            Ok(bytes.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let mut bytes = Json(vec![]);
-    serde_json::to_writer_pretty(&mut bytes, report).map_err(|e| e.to_string())?;
-    crate::io::download::ExportArtifact::prepare(
-        "cloning-reconstruction.json",
-        "application/json",
-        &bytes.0,
-    )
-}
-
 /// A documentary choice never changes the independent chemical-state controls.
 #[component]
 pub(crate) fn HostChoice(
@@ -147,11 +120,11 @@ pub(crate) fn HostChoice(
                     }).collect_view())}
                 </select>
             </label>
-            <p class="helper">"Host expectations are documentary. Choose Dam, Dcm and CpG chemical assumptions separately; strain identity does not establish measured methylation or a complete modification system."</p>
+
             {move || selected.get().map(|host| view! {
                 <div>
                     <p class="helper">{format!("{} · {} · Dam {:?}, Dcm {:?}, CpG {:?}. {}", host.preset.species, host.preset.host_scope, host.preset.dam, host.preset.dcm, host.preset.cpg, host.preset.qualifiers.join(" "))}</p>
-                    <p class="helper">{format!("Catalogue {} · {}", host.catalog_edition, host.catalog_content_hash)}</p>
+
                     <details><summary>"Host evidence sources"</summary>
                         {host.sources.iter().map(|source| view! {
                             <p class="helper"><a href=source.url.clone() target="_blank" rel="noopener noreferrer">{source.publisher.clone()}</a>

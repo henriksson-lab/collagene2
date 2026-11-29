@@ -179,7 +179,7 @@ pub fn PairwiseExportView(
         }
     };
     view!{<details class="pairwise-export"><summary>"Export aligned sequences or printable review"</summary>
-        <p class="helper">"Standard alignment files retain the displayed orientation, gaps and aligned segment. HTML/PDF retain the source-event and comparison context. Original source coordinates can differ from displayed coordinates. Complete native evidence remains available as JSON."</p>
+        <p class="helper">"Standard alignment files retain the displayed orientation, gaps and aligned segment. HTML/PDF retain the source-event and comparison context. Original source coordinates can differ from displayed coordinates. Comparison settings remain in the saved result."</p>
         <label>"Export format"<select prop:value=move||match format.get(){Format::AlignedFasta=>"fasta",Format::Clustal=>"clustal",Format::Html=>"html",Format::Pdf=>"pdf"} on:change=move|event|format.set(match event_target_value(&event).as_str(){"clustal"=>Format::Clustal,"html"=>Format::Html,"pdf"=>Format::Pdf,_=>Format::AlignedFasta})><option value="fasta">"Aligned FASTA"</option><option value="clustal">"Clustal"</option><option value="html">"Printable HTML"</option><option value="pdf">"PDF review"</option></select></label>
         <button class="button secondary" disabled=move||busy.get() on:click=create>"Prepare comparison export"</button>
         <button class="text-tool" disabled=move||!busy.get() on:click=move|_|{generation.update(|v|*v=v.wrapping_add(1));if let Some(w)=worker.get_value(){w.close();}worker.set_value(None);busy.set(false);status.set("Export preparation cancelled. No download was created.".into());}>"Cancel export"</button>

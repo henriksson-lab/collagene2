@@ -985,7 +985,13 @@ mod preparation_and_receipt_tests {
         else {
             unreachable!()
         };
-        selection.enzymes[0].enzyme.top_cut += 1;
+        let pair = selection.enzymes[0]
+            .enzyme
+            .mechanism
+            .require_single_pair()
+            .unwrap();
+        selection.enzymes[0].enzyme.mechanism =
+            collagene_model::restriction::Mechanism::paired(pair.top + 1, pair.bottom);
         assert!(t::preflight(&inputs, &target, &forged).is_err());
     }
     #[test]

@@ -103,7 +103,12 @@ fn native_parent_product_binding_survives_current_candidate_worker_and_protocols
     };
     assert_eq!(parent.sites.len(), 1);
     assert_eq!(parent.sites[0].recognition_start, 5);
-    assert_eq!(parent.sites[0].top_cut, Some(7));
+    assert_eq!(
+        parent.sites[0].cuts[0]
+            .bounded
+            .map(|cut| cut.require_pair().unwrap().top as usize),
+        Some(7)
+    );
     assert_eq!(parent.sites[0].outcome, Outcome::PermittedUnderProfile);
     assert_eq!(product.sites[0].recognition_start, 7);
     assert_eq!(product.sites[0].outcome, Outcome::Blocked);

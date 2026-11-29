@@ -32,12 +32,15 @@ pub struct SiteCount {
     pub complete: bool,
 }
 impl SiteCount {
-    fn label(&self) -> String {
+    pub(super) fn label(&self) -> String {
         if !self.complete {
             return if self.certain + self.possible == 0 {
                 "Unknown".into()
             } else {
-                format!("≥{} · incomplete", self.certain + self.possible)
+                format!(
+                    "{} certain + {} possible · coverage incomplete",
+                    self.certain, self.possible
+                )
             };
         }
         if self.possible > 0 {
@@ -70,7 +73,6 @@ pub struct Scan {
     pub revision: String,
     pub sites: Arc<Vec<InspectionSite>>,
     pub counts: BTreeMap<String, SiteCount>,
-    pub reports: Arc<Vec<restriction_inspection::RestrictionInspection>>,
 }
 struct Timer {
     id: i32,
@@ -147,9 +149,8 @@ pub fn use_restrictions(
                 .iter()
                 .map(|e| Enzyme {
                     name: e.name.clone(),
-                    recognition: e.geometry.recognition.clone(),
-                    top_cut: e.geometry.top_cut,
-                    bottom_cut: e.geometry.bottom_cut,
+                    recognition: e.recognition.clone(),
+                    mechanism: e.mechanism.clone(),
                 })
                 .collect::<Vec<_>>();
             enzymes.sort_by(|a, b| a.name.cmp(&b.name));
@@ -205,7 +206,7 @@ pub fn use_restrictions(
     });
     let region_status = Memo::new(move |_| {
         if region_filter.get() == "all" {
-            return "Counts cover the whole source.".into();
+            return "Site counts cover the whole source.".into();
         }
         match region.get() {
             Some(r) => format!("Pinned bases {}. Counts cover the chosen relation; site navigation keeps this region.", r.spans().iter().map(|(a,b)|format!("{}–{}",a+1,b)).collect::<Vec<_>>().join(", ")),
@@ -346,7 +347,7 @@ pub fn use_restrictions(
             status.set("Restriction enzymes apply to DNA documents.".into());
             return;
         }
-        status.set("Scanning restriction recognition and strand-cut positions…".into());
+        status.set("Finding restriction sites…".into());
         busy.set(true);
         let active = effect_alive.clone();
         let callback = Closure::<dyn FnMut()>::new(move || {
@@ -369,7 +370,6 @@ pub fn use_restrictions(
             let active = active.clone();
             spawn_local(async move {
                 let mut sites = Vec::new();
-                let mut reports = Vec::new();
                 let mut counts = enzymes
                     .iter()
                     .map(|e| (e.name.clone(), SiteCount::default()))
@@ -449,10 +449,11 @@ pub fn use_restrictions(
                         failure = Some(e.to_string());
                         break;
                     }
-                    complete &= report.scan_complete;
+                    complete &= report.recognition_coverage_complete();
                     for e in chunk {
                         if let Some(n) = counts.get_mut(&e.name) {
-                            n.complete = report.scan_complete;
+                            n.complete = report.scan_complete
+                                && e.mechanism.has_complete_recognition_definition();
                         }
                     }
                     for mut site in report.sites.iter().cloned() {
@@ -467,7 +468,6 @@ pub fn use_restrictions(
                         site.enzyme_index += batch * 64;
                         sites.push(site);
                     }
-                    reports.push(report);
                 }
                 w.close();
                 if !active.load(Ordering::Relaxed) || generation.try_get_untracked() != Some(next) {
@@ -485,7 +485,6 @@ pub fn use_restrictions(
                     revision: requested_revision,
                     sites: Arc::new(sites),
                     counts,
-                    reports: Arc::new(reports),
                 })));
             });
         });
@@ -527,21 +526,15 @@ pub fn use_restrictions(
     }
 }
 
-#[derive(Clone, PartialEq, Eq)]
-struct Choice {
-    name: String,
-    recognition: String,
-}
-
 #[component]
 pub fn RestrictionPanel(
     state: Restrictions,
+    on_digest: Callback<()>,
     on_navigate: Callback<InspectionSite>,
     saved: Memo<Vec<(String, enzyme_sets::Set)>>,
     on_save: Callback<enzyme_sets::Set, Result<(), String>>,
     on_delete: Callback<String, Result<(), String>>,
 ) -> impl IntoView {
-    let search = RwSignal::new(String::new());
     let set_name = RwSignal::new(String::new());
     let set_status = RwSignal::new(String::new());
     let site_page = RwSignal::new(0usize);
@@ -549,27 +542,11 @@ pub fn RestrictionPanel(
         let _ = state.displayed.get();
         site_page.set(0);
     });
-    let choices = Memo::new(move |_| {
-        let needle = search.get().trim().to_ascii_lowercase();
-        state
-            .catalog
-            .get_value()
-            .into_iter()
-            .filter(|e| {
-                (e.name.to_ascii_lowercase().contains(&needle)
-                    || e.recognition.to_ascii_lowercase().contains(&needle))
-                    && state.accepts(&e.name)
-            })
-            .map(|e| Choice {
-                name: e.name,
-                recognition: e.recognition,
-            })
-            .collect::<Vec<_>>()
-    });
     view! {<section class="inspector-content restriction-panel"><h2>"Restriction sites"</h2>
         <label class="restriction-visibility"><input type="checkbox" aria-label="Show restriction sites" prop:checked=move||state.visible.get() on:change=move|e|state.visible.set(event_target_checked(&e))/><span>"Show in sequence and map"</span></label>
-        <label>"Find an enzyme"<input aria-label="Find restriction enzyme" placeholder="Name or recognition sequence" prop:value=move||search.get() on:input=move|e|search.set(event_target_value(&e))/></label>
-        <label>"Number of sites"<select aria-label="Restriction site count" prop:value=move||state.count_filter.get() on:change=move|e|{state.count_filter.set(match event_target_value(&e).as_str(){"0"=>"0","1"=>"1","2"=>"2","many"=>"many","uncertain"=>"uncertain",_=>"all"});}><option value="all">"All counts"</option><option value="0">"0 sites"</option><option value="1">"1 site"</option><option value="2">"2 sites"</option><option value="many">"3+ sites"</option><option value="uncertain">"Uncertain / incomplete"</option></select></label>
+        <button class="button primary full" on:click=move |_| on_digest.run(())>"Virtual digest…"</button>
+        <p class="helper">"Choose enzymes below, then predict fragments in Virtual digest."</p>
+        <crate::restriction::enzyme_picker::EnzymePicker state on_change=Callback::new(move |()| {})/>
         <details class="restriction-advanced"><summary>{move||if state.region_filter.get()=="all"{"Region and advanced filters"}else{"Region filter active"}}</summary>
         <label>"Region relation"<select aria-label="Restriction region relation" prop:value=move||state.region_filter.get() on:change=move|e|{
             let value=event_target_value(&e);
@@ -580,9 +557,8 @@ pub fn RestrictionPanel(
         <label>"Classify using"<select aria-label="Restriction region geometry" prop:value=move||{match state.basis.get(){Basis::RecognitionBases=>"recognition",Basis::StrandCuts=>"cuts"}} on:change=move|e|{state.basis.set(if event_target_value(&e)=="cuts"{Basis::StrandCuts}else{Basis::RecognitionBases});}><option value="recognition">"Recognition bases"</option><option value="cuts">"Both strand-cut boundaries"</option></select></label>
         <button class="text-tool" on:click=move|_|{state.capture_selection();}>"Use current selection"</button>
         <p class="helper" role="status">{move||state.region_status.get()}</p>
-        <p class="helper">"Recognition: all bases inside, none outside, overlap crossing. Cuts: both inside, both outside, mixed crossing; endpoints count as inside. Type IIS cuts can lie outside their recognition sequence. Missing or ambiguous cuts are undetermined; exact relation counts stay unavailable when such sites could change the count."</p>
+        <p class="helper">"Choose recognition bases or both cut boundaries. Type IIS cuts can fall outside the recognition sequence. Ambiguous or unavailable cuts leave exact counts unknown."</p>
         </details>
-        <div class="restriction-picker-actions"><button class="text-tool" on:click=move|_|state.names.set(choices.with_untracked(|v|v.iter().map(|e|e.name.clone()).collect()))>"Select shown"</button><button class="text-tool" on:click=move|_|state.names.set(Vec::new())>"Clear"</button><button class="text-tool" disabled=move||state.busy.get() on:click=move|_|state.refresh.update(|v|*v=v.wrapping_add(1))>"Rescan"</button></div>
         <details><summary>"Named enzyme sets"</summary>
             <label>"Set name"<input aria-label="Enzyme set name" prop:value=move||set_name.get() on:input=move|e|{set_name.set(event_target_value(&e));}/></label>
             <button class="button secondary full" on:click=move|_|{
@@ -590,12 +566,12 @@ pub fn RestrictionPanel(
                     let catalog=catalog_digest::builtin_catalog().map_err(|e|e.to_string())?;
                     let selected=state.names.get_untracked();
                     let available=state.catalog.get_value();
-                    let choices=selected.iter().filter_map(|name|available.iter().find(|e|&e.name==name)).map(|e|restriction_inspection::EnzymeSpec{name:e.name.clone(),recognition:e.recognition.clone(),top_cut:e.top_cut,bottom_cut:e.bottom_cut}).collect::<Vec<_>>();
+                    let choices=selected.iter().filter_map(|name|available.iter().find(|e|&e.name==name)).map(|e|restriction_inspection::EnzymeSpec{name:e.name.clone(),recognition:e.recognition.clone(),mechanism:e.mechanism.clone()}).collect::<Vec<_>>();
                     if choices.len()!=selected.len(){return Err("Some selected enzyme names are unavailable; resolve them before saving.".into());}
                     let set=enzyme_sets::build_for_catalog(&set_name.get_untracked(),&choices,&catalog).map_err(|e|e.to_string())?;
                     on_save.run(set)
                 })();
-                set_status.set(match result{Ok(())=>"Saved the checked enzymes with their exact geometry. An existing set with this name is replaced.".into(),Err(e)=>e});
+                set_status.set(match result{Ok(())=>"Saved selected enzymes. Replaced any set with this name.".into(),Err(e)=>e});
             }>"Save / replace checked enzymes"</button>
             {move||saved.get().into_iter().map(|(key,set)|{
                 let delete_key=key.clone();
@@ -622,20 +598,7 @@ pub fn RestrictionPanel(
             <p class="helper" role="status">{move||set_status.get()}</p>
         </details>
         <p class="helper restriction-status" role="status">{move||state.status.get()}</p>
-        <div class="restriction-enzyme-list">{move||choices.get().into_iter().map(|e|{let name=e.name.clone();let change=e.name.clone();let count=e.name.clone();view!{<label class="restriction-enzyme"><input type="checkbox" aria-label=format!("Show enzyme {}",e.name) prop:checked=move||state.names.with(|v|v.contains(&name)) on:change=move|event|{let checked=event_target_checked(&event);state.names.update(|v|{v.retain(|n|n!=&change);if checked{v.push(change.clone());}});}/><span><strong>{e.name}</strong><small>{e.recognition}</small></span><span class="restriction-count">{move||state.count(&count).label()}</span></label>}}).collect_view()}</div>
-        <Show when=move||choices.with(Vec::is_empty)><p class="helper">"No enzymes match this filter. Incomplete scans do not establish zero sites."</p></Show>
-        {move||state.selected.get().and_then(|index|state.scan.with(|s|s.as_ref().and_then(|s|s.sites.iter().find(|site|site.index==index).cloned()))).map(|site|view!{<article class="restriction-site-details"><h3>{site.enzyme.clone()}</h3><p>{format!("Recognition: {}{}",site.spans.iter().map(|p|format!("{}–{}",p.start+1,p.end)).collect::<Vec<_>>().join(", "),if site.certain{""}else{" · possible match"})}</p><p>{format!("Top cut: {} · bottom cut: {}",cut_label(site.top_cut,site.top_boundary),cut_label(site.bottom_cut,site.bottom_boundary))}</p><button class="text-tool" on:click=move|_|on_navigate.run(site.clone())>"Select recognition sequence"</button></article>})}
-        <button class="button secondary full" disabled=move||state.scan.with(|s|s.is_none()) on:click=move|_|{
-            if let Some(scan)=state.scan.get_untracked(){
-                let evidence=serde_json::json!({"schema_version":1,"kind":"restriction-recognition-scan","source_context":scan.context,"source_revision":scan.revision,"counts":scan.counts,"reports":scan.reports.as_ref(),"interpretation":"Recognition/cut geometry evidence only. Not a digest product or an experimental cleavage claim."});
-                match serde_json::to_vec_pretty(&evidence){Ok(bytes)=>crate::io::download::download_with_completion("restriction-sites.json","application/json",&bytes,move|result|{if state.status.try_get_untracked().is_none(){return;}if let Err(e)=result {state.status.set(e);}}),Err(e)=>state.status.set(e.to_string())}
-            }
-        }>"Download RE evidence"</button>
+        {move||state.selected.get().and_then(|index|state.scan.with(|s|s.as_ref().and_then(|s|s.sites.iter().find(|site|site.index==index).cloned()))).map(|site|view!{<article class="restriction-site-details"><h3>{site.enzyme.clone()}</h3><p>{format!("Recognition: {}{}",site.spans.iter().map(|p|format!("{}–{}",p.start+1,p.end)).collect::<Vec<_>>().join(", "),if site.certain{""}else{" · possible match"})}</p><p>{crate::restriction::cut_display::placements(&site.cuts)}</p><button class="text-tool" on:click=move|_|on_navigate.run(site.clone())>"Select recognition sequence"</button></article>})}
         <details class="restriction-site-list"><summary>"Shown recognition sites"</summary>{move||state.displayed.get().map(|sites|sites.iter().skip(site_page.get()*100).take(100).cloned().map(|site|{let label=format!("{} · {}{}",site.enzyme,site.spans.iter().map(|p|format!("{}–{}",p.start+1,p.end)).collect::<Vec<_>>().join(", "),if site.certain{""}else{" · possible"});view!{<button class="result-entry" on:click=move|_|{state.selected.set(Some(site.index));on_navigate.run(site.clone());}>{label}</button>}}).collect_view())}<div class="restriction-picker-actions"><button class="text-tool" disabled=move||site_page.get()==0 on:click=move|_|site_page.update(|p|*p=p.saturating_sub(1))>"Previous sites"</button><span>{move||state.displayed.with(|sites|{let total=sites.as_ref().map_or(0,|s|s.len());if total==0{"0 sites".into()}else{format!("{}–{} of {}",site_page.get()*100+1,((site_page.get()+1)*100).min(total),total)}})}</span><button class="text-tool" disabled=move||{state.displayed.with(|sites|sites.as_ref().is_none_or(|s|(site_page.get()+1)*100>=s.len()))} on:click=move|_|site_page.update(|p|*p+=1)>"Next sites"</button></div></details>
     </section>}.into_any()
-}
-fn cut_label(value: Option<usize>, raw: i64) -> String {
-    value
-        .map(|n| format!("boundary {n}"))
-        .unwrap_or_else(|| format!("outside substrate ({raw})"))
 }

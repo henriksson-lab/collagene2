@@ -696,6 +696,7 @@ mod tests {
         }
         let mut nicked = left.clone();
         nicked.nicks.push(Nick {
+            chemistry: crate::chemistry::Terminus::UNKNOWN,
             strand: Strand::Top,
             position: 3,
         });

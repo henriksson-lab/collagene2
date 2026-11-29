@@ -16,7 +16,7 @@ pub struct Response {
 
 const LARGE_REPLY_SELECTORS: &[u32] = &[
     20, 21, 24, 40, 41, 62, 65, 92, 95, 98, 120, 124, 125, 157, 158, 159, 160, 161, 162, 163, 165,
-    166, 168, 169, 171, 174, 176, 178, 179, 180, 182, 187, 188, 204, 205, 207, 208, 209, 210,
+    166, 168, 169, 171, 174, 176, 178, 179, 180, 182, 187, 188, 204, 205, 207, 208, 209, 210, 233,
 ];
 /// Bounded serialization of only the id/revision/selector prefix. Bulk fields
 /// are never serialized into a temporary full-size buffer to choose a budget.
@@ -52,6 +52,39 @@ impl Response {
     }
     pub fn encode(&self) -> Result<Vec<u8>, Error> {
         match &self.result {
+            AnalysisResult::PrimerDesign(report) => {
+                report.validate_source_binding(&self.revision)?
+            }
+            AnalysisResult::OligoStructureAnalysis(report) => {
+                report.validate_binding(&self.revision)?;
+            }
+            AnalysisResult::SnapGeneSourceEvidence(value) => {
+                value.validate_binding(&self.revision)?
+            }
+            AnalysisResult::PrimerPoolAnalysis(report) => {
+                report.validate_binding(&self.revision)?
+            }
+            AnalysisResult::SequenceMigrationProgress(value) => {
+                value.validate_binding(&self.revision)?
+            }
+            AnalysisResult::SequenceMigrationInspection(value) => {
+                value.validate_binding(&self.revision)?
+            }
+            AnalysisResult::SequenceMigrationApplied(value) => {
+                value.validate_binding(&self.revision)?
+            }
+            AnalysisResult::SequenceMigrationClosed { context_revision } => {
+                if context_revision != &self.revision
+                    || context_revision.len() != 64
+                    || !context_revision
+                        .bytes()
+                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                {
+                    return Err(Error::Format(
+                        "Sequence import close context changed".into(),
+                    ));
+                }
+            }
             AnalysisResult::ProteinDesign(report) => report.validate_binding(&self.revision)?,
             AnalysisResult::ProteinDesignExport(export) => {
                 export.validate_binding(&self.revision)?
@@ -86,6 +119,39 @@ impl Response {
         let maximum = Self::admitted_frame_limit(bytes, bytes.len())?;
         let response: Response = decode_with_limit(b"CGR\0", bytes, maximum)?;
         match &response.result {
+            AnalysisResult::PrimerDesign(report) => {
+                report.validate_source_binding(&response.revision)?
+            }
+            AnalysisResult::OligoStructureAnalysis(report) => {
+                report.validate_binding(&response.revision)?;
+            }
+            AnalysisResult::SnapGeneSourceEvidence(value) => {
+                value.validate_binding(&response.revision)?
+            }
+            AnalysisResult::PrimerPoolAnalysis(report) => {
+                report.validate_binding(&response.revision)?
+            }
+            AnalysisResult::SequenceMigrationProgress(value) => {
+                value.validate_binding(&response.revision)?
+            }
+            AnalysisResult::SequenceMigrationInspection(value) => {
+                value.validate_binding(&response.revision)?
+            }
+            AnalysisResult::SequenceMigrationApplied(value) => {
+                value.validate_binding(&response.revision)?
+            }
+            AnalysisResult::SequenceMigrationClosed { context_revision } => {
+                if context_revision != &response.revision
+                    || context_revision.len() != 64
+                    || !context_revision
+                        .bytes()
+                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                {
+                    return Err(Error::Format(
+                        "Sequence import close context changed".into(),
+                    ));
+                }
+            }
             AnalysisResult::ProteinDesign(report) => report.validate_binding(&response.revision)?,
             AnalysisResult::ProteinDesignExport(export) => {
                 export.validate_binding(&response.revision)?

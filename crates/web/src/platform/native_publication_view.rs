@@ -50,62 +50,64 @@ fn discard(client: Client, id: wire::ReviewId) {
             .await;
     });
 }
-fn description(action: &wire::MetadataAction) -> String {
-    fn parent(id: &Option<base::FolderId>) -> String {
-        id.as_ref()
-            .map(|id| format!("folder {}", id.as_str()))
-            .unwrap_or_else(|| "the remote root".into())
-    }
-    match action {
-        wire::MetadataAction::CreateFolder { parent: p, name } => {
-            format!("Create remote folder “{}” in {}.", name.as_str(), parent(p))
+fn description(action: &wire::MetadataAction, source_name: Option<&str>) -> String {
+    fn destination(id: &Option<base::FolderId>) -> &'static str {
+        if id.is_some() {
+            "the selected remote folder"
+        } else {
+            "the remote root"
         }
+    }
+    let source = source_name.unwrap_or("the saved plasmid");
+    match action {
+        wire::MetadataAction::CreateFolder { parent, name } => format!(
+            "Create remote folder “{}” in {}.",
+            name.as_str(),
+            destination(parent)
+        ),
         wire::MetadataAction::RenameFolder {
-            id,
             expected_generation,
             name,
+            ..
         } => format!(
-            "Rename remote folder {} to “{}”, only at generation {}.",
-            id.as_str(),
+            "Rename the selected remote folder to “{}” (version {}).",
             name.as_str(),
             expected_generation
         ),
         wire::MetadataAction::MoveFolder {
-            id,
             expected_generation,
-            parent: p,
+            parent,
+            ..
         } => format!(
-            "Move remote folder {} to {}, only at generation {}.",
-            id.as_str(),
-            parent(p),
+            "Move the selected remote folder to {} (version {}).",
+            destination(parent),
             expected_generation
         ),
         wire::MetadataAction::RenameDocument {
-            id,
             expected_generation,
             name,
+            ..
         } => format!(
-            "Rename remote plasmid {} to “{}”, only at generation {}.",
-            id.as_str(),
+            "Rename “{}” to “{}” (version {}).",
+            source,
             name.as_str(),
             expected_generation
         ),
         wire::MetadataAction::MoveDocument {
-            id,
             expected_generation,
             folder,
+            ..
         } => format!(
-            "Move remote plasmid {} to {}, only at generation {}.",
-            id.as_str(),
-            parent(folder),
+            "Move “{}” to {} (version {}).",
+            source,
+            destination(folder),
             expected_generation
         ),
         wire::MetadataAction::DeleteEmptyFolder {
-            id,
             expected_generation,
+            ..
         } => format!(
-            "Delete empty remote folder {} only at generation {}.",
-            id.as_str(),
+            "Delete this empty remote folder (version {}).",
             expected_generation
         ),
     }
@@ -305,7 +307,7 @@ pub fn NativePublicationControls(
                         context: pin,
                         review,
                     }));
-                    status.set("Review the original/subset hashes and omission counts before explicitly queueing this publication.".into());
+                    status.set("Review the selected source objects and omissions before queueing publication.".into());
                 }
                 Ok(wire::Success::Queued(_)) => {
                     metadata.set(None);
@@ -332,27 +334,27 @@ pub fn NativePublicationControls(
         });
     });
     view! {<Show when=crate::platform::desktop_rpc::is_desktop><details class="native-publication-controls"><summary>"Publish folders, names and SBOL sources"</summary>
-        <p class="helper">"Each action prepares a review for the selected remote. Confirming queues one durable job; it does not send it. Resume jobs explicitly from Pending pushes."</p>
+        <p class="helper">"Review each change before queueing it. Send queued changes from Pending pushes when ready."</p>
         <div class="method-row-actions"><button class="text-tool" disabled=move||busy.get()||locked.get()||selected.with(Option::is_none)||destination.with(Option::is_none) on:click=move|_|send.run(Action::Folder)>"Review selected local folder"</button><button class="text-tool" disabled=move||busy.get()||locked.get()||selected.with(Option::is_none)||saved.with(|s|s.as_ref().is_none_or(|s|s.dirty)) on:click=move|_|send.run(Action::Document)>"Review saved plasmid name or folder"</button></div>
-        {move||metadata.get().map(|state|{let d=state.review.description;view!{<section class="native-metadata-publication"><h4>"Confirm one remote metadata change"</h4>{state.deleted_name.map(|name|view!{<p>{format!("Delete the empty remote folder last synchronized as “{name}”.")}</p>})}<p>{format!("{} · {} · lab {}",d.remote.name.as_str(),d.remote.endpoint.as_str(),d.remote.lab.as_str())}</p><p>{description(&d.action)}</p><p class="helper">"Local folder placement does not imply a remote move for an unchanged mounted root. The native host will recheck the exact binding and generations before queueing. Additional changes need a separate review."</p><button class="button secondary" disabled=move||busy.get()||locked.get() on:click=move|_|send.run(Action::QueueMetadata)>"Confirm and queue this change"</button><button class="text-tool" disabled=move||busy.get() on:click=move|_|metadata.set(None)>"Cancel review"</button></section>}})}
-        <details><summary>"Publish a local folder deletion"</summary><p class="helper">"Only known folder bindings deleted locally are listed. Choose by the last synchronized remote name, then review the exact empty-folder deletion. A nonempty or changed remote folder is protected by native checks and generation conflict handling."</p>
+        {move||metadata.get().map(|state|{let d=state.review.description;view!{<section class="native-metadata-publication"><h4>"Confirm one remote metadata change"</h4>{state.deleted_name.map(|name|view!{<p>{format!("Delete the empty remote folder last synchronized as “{name}”.")}</p>})}<p>{format!("{} · {}",d.remote.name.as_str(),d.remote.endpoint.as_str())}</p><p>{description(&d.action,state.context.source.as_ref().map(|s|s.name.as_str()))}</p><p class="helper">"Only the reviewed change is queued. The source and destination are checked again first."</p><button class="button secondary" disabled=move||busy.get()||locked.get() on:click=move|_|send.run(Action::QueueMetadata)>"Confirm and queue this change"</button><button class="text-tool" disabled=move||busy.get() on:click=move|_|metadata.set(None)>"Cancel review"</button></section>}})}
+        <details><summary>"Publish a local folder deletion"</summary><p class="helper">"Choose a locally deleted folder by its last synchronized name. Only an unchanged, empty remote folder can be deleted."</p>
             <button class="text-tool" disabled=move||busy.get()||locked.get()||selected.with(Option::is_none) on:click=move|_|send.run(Action::DeletedList{offset:0,refresh:true})>"Refresh deleted folder choices"</button>
             {move||deleted.get().map(|state|{let previous=state.offset.saturating_sub(25);let next=state.page.next_offset;view!{<section>
                 {state.page.items.is_empty().then(||view!{<p class="helper">"No known deleted folder bindings on this page."</p>})}
-                <ul>{state.page.items.iter().enumerate().map(|(index,item)|view!{<li><button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|send.run(Action::DeletedReview{index})>{format!("Review deletion of “{}”",item.remote_folder.name.as_str())}</button><small>{format!("Remote folder {} · last synchronized generation {}",item.remote_folder.id.as_str(),item.remote_folder.generation)}</small></li>}).collect_view()}</ul>
+                <ul>{state.page.items.iter().enumerate().map(|(index,item)|view!{<li><button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|send.run(Action::DeletedReview{index})>{format!("Review deletion of “{}”",item.remote_folder.name.as_str())}</button><small>{format!("Last synchronized version {}",item.remote_folder.generation)}</small></li>}).collect_view()}</ul>
                 <div class="method-row-actions"><button class="text-tool" disabled=move||busy.get()||locked.get()||state.offset==0 on:click=move|_|send.run(Action::DeletedList{offset:previous,refresh:false})>"Previous choices"</button><button class="text-tool" disabled=move||busy.get()||locked.get()||next.is_none() on:click=move|_|if let Some(offset)=next{send.run(Action::DeletedList{offset,refresh:false});}>"Next choices"</button></div>
             </section>}})}
         </details>
         <details><summary>"Review SBOL documentary publication"</summary><p class="helper">"Use this when the saved native plasmid carries an SBOL source graph that ordinary Push cannot publish. The exact original stays in your private local library. Save dirty editor changes locally before preparing a review."</p>
             <button class="button secondary" disabled=move||busy.get()||locked.get()||context.with(|c|c.as_ref().is_none_or(|c|c.clean_source().is_err())) on:click=move|_|send.run(Action::Inspect)>"Inspect saved source choices"</button>
-            {move||alternatives.get().map(|state|view!{<section><p>{format!("Saved library revision {}",state.requirements.local_revision.as_str())}</p>
+            {move||alternatives.get().map(|state|view!{<section><p>{state.context.source.as_ref().map(|s|format!("Saved source: {}",s.name)).unwrap_or_else(||"Saved source selection".into())}</p>
                 {state.requirements.requirements.is_empty().then(||view!{<p>"No reachable component requires an alternative choice. Prepare the documentary subset review to inspect its exact scope."</p>})}
-                {state.requirements.requirements.iter().map(|requirement|{let key=(requirement.original_hash.as_str().to_owned(),requirement.component_iri.as_str().to_owned());view!{<fieldset disabled=move||busy.get()||locked.get()><legend>{requirement.component_iri.as_str().to_owned()}</legend><small>{format!("Original file hash {}",requirement.original_hash.as_str())}</small>{requirement.available_sequences.iter().map(|sequence|{let id=sequence.as_str().to_owned();let value=id.clone();let required=requirement.required_sequences.iter().any(|s|s==sequence);let check_key=key.clone();let update_key=key.clone();view!{<label class="checkbox-label"><input type="checkbox" disabled=required prop:checked=move||required||chosen.with(|all|all.get(&check_key).is_some_and(|all|all.contains(&value))) on:change=move|event|{let checked=event_target_checked(&event);chosen.update(|all|{let set=all.entry(update_key.clone()).or_default();if checked{set.insert(id.clone());}else{set.remove(&id);}});if let Some(old)=publication.get_untracked(){discard(client.get_value(),old.review.id);publication.set(None);}}/>{sequence.as_str().to_owned()}{required.then_some(" · required by retained native source")}</label>}}).collect_view()}</fieldset>}}).collect_view()}
+                {state.requirements.requirements.iter().map(|requirement|{let key=(requirement.original_hash.as_str().to_owned(),requirement.component_iri.as_str().to_owned());view!{<fieldset disabled=move||busy.get()||locked.get()><legend>{requirement.component_iri.as_str().to_owned()}</legend>{requirement.available_sequences.iter().map(|sequence|{let id=sequence.as_str().to_owned();let value=id.clone();let required=requirement.required_sequences.iter().any(|s|s==sequence);let check_key=key.clone();let update_key=key.clone();view!{<label class="checkbox-label"><input type="checkbox" disabled=required prop:checked=move||required||chosen.with(|all|all.get(&check_key).is_some_and(|all|all.contains(&value))) on:change=move|event|{let checked=event_target_checked(&event);chosen.update(|all|{let set=all.entry(update_key.clone()).or_default();if checked{set.insert(id.clone());}else{set.remove(&id);}});if let Some(old)=publication.get_untracked(){discard(client.get_value(),old.review.id);publication.set(None);}}/>{sequence.as_str().to_owned()}{required.then_some(" · required by retained native source")}</label>}}).collect_view()}</fieldset>}}).collect_view()}
                 <button class="button secondary" disabled=move||busy.get()||locked.get() on:click=move|_|send.run(Action::Prepare)>"Prepare subset publication review"</button>
             </section>})}
-            {move||publication.get().map(|state|view!{<section class="native-sbol-publication"><h4>"Approve this documentary subset"</h4><p>{format!("{} · {} · saved library revision {}",state.context.remote.name.as_str(),state.context.remote.endpoint.as_str(),state.review.local_revision.as_str())}</p>
-                {state.review.entries.iter().map(|entry|view!{<div><p>"Original omitted: "<code>{entry.original_hash.as_str().to_owned()}</code></p><p>"Published subset: "<code>{entry.subset_hash.as_str().to_owned()}</code></p><p>{format!("{} retained objects · {} unrelated objects omitted · {} alternative sequence edges omitted",entry.retained_objects,entry.omitted_objects,entry.omitted_sequence_edges)}</p></div>}).collect_view()}
-                <p class="helper">"Complete originals remain retained locally. The reviewed selected native history and structural source evidence will be queued; the entries above identify source-file omissions and their receipts. Retained annotations and descriptions remain included. Native source/event identities and physical history are unchanged; this documentary projection adds no scientific authority. The native host rechecks the saved head, source bytes and remote binding."</p>
+            {move||publication.get().map(|state|view!{<section class="native-sbol-publication"><h4>"Approve this documentary subset"</h4><p>{format!("{} · {}",state.context.remote.name.as_str(),state.context.source.as_ref().map(|s|s.name.as_str()).unwrap_or("Saved source selection"))}</p>
+                {state.review.entries.iter().enumerate().map(|(index,entry)|view!{<div><p>{format!("Source file {} · {} retained objects · {} unrelated objects omitted · {} alternative sequences omitted",index+1,entry.retained_objects,entry.omitted_objects,entry.omitted_sequence_edges)}</p></div>}).collect_view()}
+                <p class="helper">"Complete originals stay local. Publication includes the reviewed subset, annotations and descriptions. The saved source and destination are checked again before queueing; publication adds no experimental validation."</p>
                 <button class="button secondary" disabled=move||busy.get()||locked.get() on:click=move|_|send.run(Action::QueuePush)>"Approve subset and queue push"</button><button class="text-tool" disabled=move||busy.get() on:click=move|_|{if let Some(old)=publication.get_untracked(){discard(client.get_value(),old.review.id);}publication.set(None);}>"Cancel review"</button>
             </section>})}
         </details><p role="status" aria-live="polite">{move||status.get()}</p>

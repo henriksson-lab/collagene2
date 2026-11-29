@@ -257,46 +257,6 @@ pub(crate) fn JointFusionEditor(
             }
         });
     };
-    let export = Callback::new(move |()| {
-        let captured = (|| -> Result<_, String> {
-            let held = evidence
-                .get_untracked()
-                .ok_or("Inspect current settings first.")?;
-            guard.run(held.clone())?;
-            collagene_core::encoding::bounded_json::preflight(
-                &held.report,
-                native::MAX_REPORT_BYTES,
-            )
-            .map_err(|error| error.to_string())?;
-            let bytes = serde_json::to_vec(&held.report).map_err(|error| error.to_string())?;
-            let artifact = crate::io::download::ExportArtifact::prepare(
-                "joint-junction-placements.json",
-                "application/json",
-                &bytes,
-            )?;
-            Ok((held, artifact))
-        })();
-        match captured {
-            Err(error) => status.set(error),
-            Ok((held, artifact)) => {
-                let check = move || {
-                    if status.try_get_untracked().is_none() {
-                        return Err("Junction review closed.".into());
-                    }
-                    guard.run(held.clone())
-                };
-                let complete = check.clone();
-                artifact.complete_guarded(check, move |result| {
-                    if complete().is_ok() {
-                        status.set(match result {
-                            Ok(()) => "Placement report saved.".into(),
-                            Err(error) => error,
-                        });
-                    }
-                });
-            }
-        }
-    });
     view! {
         <section class="plan-edit-panel">
             <h3>"Review junction placements across stages"</h3>
@@ -392,7 +352,7 @@ pub(crate) fn JointFusionEditor(
                 }).collect_view();
                 let diagnostic_scope = format!("{} retained diagnostics (up to 10 shown), {} omitted by native bounds", report.diagnostics.len(), report.diagnostics_omitted);
                 let profile_rows = report.profiles.iter().map(|profile| {
-                    view! {<p>{format!("{} · {} · profile {} · source SHA256 {}", profile.name, profile.enzyme_formulation, profile.profile.profile_revision, profile.source_sha256)}</p>}
+                    view! {<p>{format!("{} · {}", profile.name, profile.enzyme_formulation)}</p>}
                 }).collect_view();
                 let rows = report.candidates.iter().enumerate().skip(page.get() * 10).take(10).map(|(index, candidate)| {
                     let placements = candidate.selection.placements.iter()
@@ -432,16 +392,14 @@ pub(crate) fn JointFusionEditor(
                             disabled=move || page.get() == 0 || pending.get()
                             on:click=move |_| page.update(|page| *page = page.saturating_sub(1))>"Previous alternatives"</button>
                         <button
-                            disabled=move || (page.get() + 1) * 10 >= count || pending.get()
+                            disabled=move || { (page.get() + 1) * 10 >= count || pending.get() }
                             on:click=move |_| page.update(|page| *page += 1)>"Next alternatives"</button>
                     </div>
                     <details><summary>"Search scope and documentary details"</summary>
                         <p>{diagnostic_scope}</p>{diagnostics}{profile_rows}
                         <p class="helper">{statement}</p>
                     </details>
-                    <button class="text-tool"
-                        disabled=move || pending.get()
-                        on:click=move |_| export.run(())>"Export placement report"</button>
+
                     <label><input type="checkbox"
                         disabled=move || pending.get()
                         prop:checked=move || acknowledged.get()

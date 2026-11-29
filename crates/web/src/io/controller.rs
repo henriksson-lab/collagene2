@@ -1,28 +1,10 @@
 use collagene_core::documents::history::transition::{AnalysisOrigin, AnalysisProducer};
 use collagene_core::documents::transfer;
+use collagene_core::formats::oligos as oligo_formats;
 use collagene_core::formats::sequence as formats;
-use collagene_core::material::lineage::EventBinding;
 use collagene_core::planning::plan::DesignPlan;
 use collagene_core::protocol;
-use collagene_core::verification;
 use collagene_core::verification::evidence::VerificationReport;
-use collagene_core::{
-    alignment,
-    documents::workspace,
-    formats::{
-        alignment as alignment_formats, annotations as annotation_formats, oligos as oligo_formats,
-        original::{self as legacy_formats, collagene_lower_strand as collagene_xml_compat},
-        sequence::gcg as gcg_sequence,
-    },
-    material::lineage as run_lineage,
-    review::{
-        reads::{
-            archive as read_alignment_archive, session as read_alignment_session,
-            store as read_alignment_store,
-        },
-        variants::session as variants_session,
-    },
-};
 use collagene_model::Alphabet;
 use collagene_model::Molecule;
 use leptos::prelude::*;

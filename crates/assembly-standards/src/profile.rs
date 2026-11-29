@@ -6,7 +6,8 @@ use crate::{
     input::Input,
     rules::{ContextClass, Motif, PriorRequirement, ProducerRef, Rule},
 };
-use collagene_enzyme_catalog::{Catalog, Geometry};
+use collagene_enzyme_catalog::Catalog;
+use collagene_model::restriction::Mechanism;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -239,7 +240,8 @@ impl CatalogPin {
 #[serde(deny_unknown_fields)]
 pub struct EnzymeBinding {
     pub id: String,
-    pub geometry: Geometry,
+    pub recognition: String,
+    pub mechanism: Mechanism,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
@@ -289,11 +291,21 @@ pub struct Definition {
     pub phases: Vec<Phase>,
 }
 impl Definition {
+    /// Current serialized identity for curation and dependency pins. This is a
+    /// checksum, not validation or proof of an installed/supplier identity.
+    pub fn content_identity(&self, kind: ProfileKind, pin: &CatalogPin) -> Result<String> {
+        let bytes = bounded_json(&(kind, self, pin), MAX_PROFILE_BYTES)?;
+        let mut hash = blake3::Hasher::new();
+        hash.update(b"assembly-standard-profile-5\0");
+        hash.update(&bytes);
+        Ok(hash.finalize().to_hex().to_string())
+    }
+
     pub fn validate(&self, catalog: &Catalog) -> Result<()> {
         // Native DTO proposals receive the same bounded serialization before
         // normalization, hashing or any installation clone.
         bounded_json(self, MAX_PROFILE_BYTES)?;
-        if self.schema_version != 4 {
+        if self.schema_version != 5 {
             return Err(Error::UnsupportedVersion);
         }
         require(
@@ -344,7 +356,9 @@ impl Definition {
                 .iter()
                 .find(|e| e.id == binding.id)
                 .ok_or(Error::CatalogMismatch)?;
-            if installed.geometry != binding.geometry {
+            if installed.recognition != binding.recognition
+                || installed.mechanism != binding.mechanism
+            {
                 return Err(Error::CatalogMismatch);
             }
         }
@@ -371,7 +385,7 @@ impl Definition {
                 require(enzymes.contains(id.as_str()), "motif enzyme")?;
                 let installed = self.enzymes.iter().find(|enzyme| enzyme.id == *id).unwrap();
                 require(
-                    installed.geometry.recognition == motif.recognition,
+                    installed.recognition == motif.recognition,
                     "motif enzyme recognition",
                 )?;
             }
@@ -542,14 +556,11 @@ impl Profile {
         } else {
             ProfileKind::Custom
         };
-        let bytes = bounded_json(&(kind, &definition, &pin), MAX_PROFILE_BYTES)?;
-        let mut h = blake3::Hasher::new();
-        h.update(b"assembly-standard-profile-4\0");
-        h.update(&bytes);
+        let identity = definition.content_identity(kind, &pin)?;
         Ok(Self {
             definition,
             catalog_pin: pin,
-            identity: h.finalize().to_hex().to_string(),
+            identity,
             kind,
         })
     }
@@ -612,14 +623,10 @@ impl Profile {
                     retained_bytes = retained_bytes
                         .checked_add(bytes.len())
                         .ok_or(Error::Limit("profile dependency bytes"))?;
-                    let identity_bytes = bounded_json(
-                        &(ProfileKind::Builtin, &loaded, &catalog_pin),
-                        MAX_PROFILE_BYTES,
-                    )?;
-                    let mut hash = blake3::Hasher::new();
-                    hash.update(b"assembly-standard-profile-4\0");
-                    hash.update(&identity_bytes);
-                    identities.insert(profile_id.clone(), hash.finalize().to_hex().to_string());
+                    identities.insert(
+                        profile_id.clone(),
+                        loaded.content_identity(ProfileKind::Builtin, &catalog_pin)?,
+                    );
                     definitions.insert(profile_id.clone(), loaded);
                 }
                 let loaded = &definitions[&profile_id];
@@ -667,7 +674,7 @@ impl Profile {
         }
         let version: Version =
             serde_json::from_slice(bytes).map_err(|_| Error::Invalid("profile JSON"))?;
-        if version.schema_version != 4 {
+        if version.schema_version != 5 {
             return Err(Error::UnsupportedVersion);
         }
         let definition =

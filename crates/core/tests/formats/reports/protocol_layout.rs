@@ -239,8 +239,8 @@ fn boundary_wells_replicates_capture_restart_and_all_three_exports_preserve_exac
                 assert!(
                     text.contains("H12")
                         && text.contains("quantities")
-                        && text.contains("Layout")
-                        && text.contains("Context")
+                        && text.contains("Reviewed layout")
+                        && text.contains("Explicit replicate")
                 );
             }
         }

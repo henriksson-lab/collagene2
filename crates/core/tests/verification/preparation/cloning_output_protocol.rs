@@ -61,8 +61,14 @@ fn two_cut_choice_reconstructs_exact_fragment_and_binds_the_selected_path() {
     )
     .unwrap();
     let choice = Choice {
-        first: Boundary::Cut { site_index: 0 },
-        second: Boundary::Cut { site_index: 1 },
+        first: Boundary::Cut {
+            site_index: 0,
+            cut_index: 0,
+        },
+        second: Boundary::Cut {
+            site_index: 1,
+            cut_index: 0,
+        },
         complement: false,
     };
     let revision = cuts::selection_revision(

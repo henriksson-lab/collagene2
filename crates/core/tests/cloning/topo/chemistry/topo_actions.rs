@@ -277,8 +277,7 @@ fn actual_restriction_digest_consumes_the_bridged_duplex_and_keeps_modifications
     let enzyme = collagene_core::sequence::analysis::Enzyme {
         name: "literal-CATG".into(),
         recognition: "CATG".into(),
-        top_cut: 1,
-        bottom_cut: 3,
+        mechanism: collagene_model::restriction::Mechanism::paired(1, 3),
     };
     let fragments = modified_duplex::digest(out.tracked.as_ref().unwrap(), &[enzyme]).unwrap();
     assert!(!fragments.is_empty());

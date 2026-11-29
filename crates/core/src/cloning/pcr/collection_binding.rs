@@ -1,5 +1,5 @@
 //! Source/event adapter and existing perfect-duplex thermodynamics for collection hits.
-use super::primers::{ThermoConditions, TmReport, canonical_dna_stack};
+use super::primers::{ThermoConditions, TmReport};
 use crate::encoding::bounded_json;
 use collagene_model::{Alphabet, Error, Molecule};
 use collagene_oligo_binding::{
@@ -7,7 +7,7 @@ use collagene_oligo_binding::{
 };
 use serde::{Deserialize, Serialize};
 
-pub const ENGINE_VERSION: &str = "oligo-collection-review-2";
+pub const ENGINE_VERSION: &str = "oligo-collection-review-3";
 pub const MAX_REPORT_BYTES: usize = 24 * 1024 * 1024;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
@@ -38,6 +38,7 @@ impl MismatchTm {
         parameters: mismatch::Assessment,
         conditions: &ThermoConditions,
     ) -> Result<Self, Error> {
+        conditions.model.sodium_for_mismatch()?;
         parameters.validate()?;
         let mismatch::Outcome::Replacements(plan) = &parameters.outcome else {
             return Err(bad("mismatch parameter replacements required"));
@@ -52,7 +53,9 @@ impl MismatchTm {
         }
         for replacement in &plan.replacements {
             let pair = replacement.canonical.top.map(|base| base as u8);
-            let (canonical_h, canonical_s) = canonical_dna_stack(&pair)?;
+            let (canonical_h, canonical_s) =
+                super::primers::thermodynamics::canonical::Profile::SantaLucia1998
+                    .enthalpy_entropy(&pair)?;
             h += f64::from(replacement.delta_h_tenths_kcal) / 10.0 - canonical_h;
             s += f64::from(replacement.delta_s_tenths_cal_per_kelvin) / 10.0 - canonical_s;
         }
@@ -60,6 +63,7 @@ impl MismatchTm {
             MISMATCH_TM_MODEL,
             conditions,
             parameters.top_5_to_3.len(),
+            baseline.gc_fraction,
             h,
             s,
             false,
@@ -73,7 +77,7 @@ impl MismatchTm {
         self.parameters.validate()?;
         if self.parameters.engine != mismatch::ENGINE
             || self.parameters.profile_revision != mismatch::profile_revision()
-            || self.parameters.assumptions != mismatch_assumptions(conditions)
+            || self.parameters.assumptions != mismatch_assumptions(conditions)?
             || !matches!(self.parameters.outcome, mismatch::Outcome::Replacements(_))
         {
             return Err(bad("mismatch thermodynamics profile/assumptions differ"));
@@ -85,14 +89,14 @@ impl MismatchTm {
         Ok(())
     }
 }
-fn mismatch_assumptions(conditions: &ThermoConditions) -> mismatch::Assumptions {
-    mismatch::Assumptions {
-        sodium_molar: conditions.sodium_molar,
+fn mismatch_assumptions(conditions: &ThermoConditions) -> Result<mismatch::Assumptions, Error> {
+    Ok(mismatch::Assumptions {
+        sodium_molar: conditions.model.sodium_for_mismatch()?,
         total_strand_molar: conditions.total_strand_molar,
         concentration: mismatch::ConcentrationConvention::EqualConcentrationTotalStrands,
         salt: mismatch::SaltConvention::SodiumEntropy1998,
         ph: mismatch::PhConvention::Ph7,
-    }
+    })
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -156,13 +160,20 @@ fn tm(sequence: &str, conditions: &ThermoConditions) -> TmValue {
     }
 }
 pub fn assess(request: &Request) -> Result<Report, Error> {
+    assess_with_budget(request, &mut Budget::new(request.budget)?)
+}
+/// Same assessment with a genuine shared native matcher ledger across sources.
+pub(crate) fn assess_with_budget(request: &Request, budget: &mut Budget) -> Result<Report, Error> {
+    if budget.limits() != request.budget {
+        return Err(bad("shared matcher limits differ"));
+    }
     let context_revision = revision(request)?;
     let search = collagene_oligo_binding::search(
         &request.source.sequence,
         request.source.topology,
         &request.collection,
         &request.options,
-        &mut Budget::new(request.budget)?,
+        budget,
     )?;
     let mismatch_context =
         mismatch::DuplexContext::new(&request.source.sequence, request.source.topology)?;
@@ -180,24 +191,37 @@ pub fn assess(request: &Request) -> Result<Report, Error> {
             oligo,
             &request.options,
         )?;
-        let parameters = mismatch_context.assess(
-            oligo,
-            &request.options,
-            hit,
-            mismatch_assumptions(&request.conditions),
-        )?;
-        let annealing = match parameters.outcome {
-            mismatch::Outcome::PerfectDuplex => tm(&parameters.top_5_to_3, &request.conditions),
-            mismatch::Outcome::Replacements(_) => {
-                match MismatchTm::from_parameters(parameters, &request.conditions) {
-                    Ok(value) => TmValue::MismatchAvailable(value),
-                    Err(error) => TmValue::Unavailable(error.to_string()),
-                }
+        let annealing = if matches!(
+            &request.conditions.model,
+            super::primers::thermodynamics::SaltModel::Owczarzy2008 { .. }
+        ) {
+            if hit.maximum_mismatches == 0 && hit.certainly_admissible {
+                let sequence: String = hit.columns.iter().map(|c| c.oligo_base).collect();
+                tm(&sequence, &request.conditions)
+            } else {
+                TmValue::Unavailable("Mixed-ion mismatch/ambiguous footprint thermodynamics is not admitted; select the sodium model for the supported single internal mismatch family.".into())
             }
-            mismatch::Outcome::Unsupported(reason) => TmValue::Unavailable(format!(
-                "Mismatch thermodynamics unsupported for this footprint: {reason:?}."
-            )),
+        } else {
+            let parameters = mismatch_context.assess(
+                oligo,
+                &request.options,
+                hit,
+                mismatch_assumptions(&request.conditions)?,
+            )?;
+            match parameters.outcome {
+                mismatch::Outcome::PerfectDuplex => tm(&parameters.top_5_to_3, &request.conditions),
+                mismatch::Outcome::Replacements(_) => {
+                    match MismatchTm::from_parameters(parameters, &request.conditions) {
+                        Ok(value) => TmValue::MismatchAvailable(value),
+                        Err(error) => TmValue::Unavailable(error.to_string()),
+                    }
+                }
+                mismatch::Outcome::Unsupported(reason) => TmValue::Unavailable(format!(
+                    "Mismatch thermodynamics unsupported for this footprint: {reason:?}."
+                )),
+            }
         };
+
         thermodynamics.push(HitThermodynamics {
             hit_index: index,
             annealing,
@@ -216,7 +240,7 @@ pub fn assess(request: &Request) -> Result<Report, Error> {
         report_revision: String::new(),
         warnings: vec![
             "Binding evidence uses a declared ungapped suffix alignment model, not PCR extension, amplification, experimental annealing or absence beyond the actually completed search.".into(),
-            "Annealing Tm uses either the concrete perfect-duplex model or the admitted single internal DNA-mismatch parameter profile (pH7, two distinct equal-concentration strands and sodium-only entropy correction). Unsupported footprints remain unavailable. Whole-oligo Tm is a hypothetical perfect complement of the entire ordered oligo, including its tail, not the current template-binding Tm or a recommended PCR temperature. Magnesium, additives, modifications, multiple or near-end mismatches and competing self-association are not modeled.".into(),
+            "Annealing Tm uses either the concrete perfect-duplex model or the admitted single internal DNA-mismatch parameter profile (pH7, two distinct equal-concentration strands and sodium-only entropy correction). Unsupported footprints remain unavailable. Whole-oligo Tm is a hypothetical perfect complement of the entire ordered oligo, including its tail, not the current template-binding Tm or a recommended PCR temperature. Perfect-duplex salt corrections use only the explicitly selected model; mixed-ion mismatch, additives, modifications, multiple or near-end mismatches and competing self-association remain unsupported.".into(),
         ],
     };
     report.report_revision = report.content_revision()?;

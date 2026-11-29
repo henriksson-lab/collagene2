@@ -8,7 +8,10 @@ use crate::{
             recipe::{self as assembly_recipe, FragmentSpec, Preparation},
         },
         overlap::{primer_design as overlap_primer_design, profiles::ProfileOptions},
-        pcr::primers::{self, DesignOptions, DesignReport},
+        pcr::primers::{
+            self,
+            design::{self, DesignReport, PrimerSearchSettings},
+        },
     },
     planning::plan::PlanInput,
 };
@@ -19,7 +22,7 @@ pub const ENGINE_VERSION: &str = "selective-junction-edit-1";
 const MAX_ROWS: usize = 32;
 macro_rules! dto{($($t:tt)*)=>{#[derive(Clone,Debug,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
 dto! {pub enum Row {Retain(FragmentSpec),DesignPcr{role:String,input_id:String,reverse:bool}}}
-dto! {pub struct Request {pub base:assembly_intent::Request,pub edits:Vec<Edit>,pub rows:Vec<Row>,pub overlaps:Vec<usize>,pub primer_options:DesignOptions,pub profile_options:ProfileOptions}}
+dto! {pub struct Request {pub base:assembly_intent::Request,pub edits:Vec<Edit>,pub rows:Vec<Row>,pub overlaps:Vec<usize>,pub primer_options:PrimerSearchSettings,pub profile_options:ProfileOptions}}
 dto! {pub struct Report {pub context_revision:String,pub request:Request,pub intent:Intent,pub recipe:assembly_recipe::Recipe,#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))] pub designs:Vec<Option<DesignReport>>,pub retained_rows:Vec<usize>,pub warnings:Vec<String>}}
 fn bad(s: &str) -> Error {
     Error::Unsupported(format!("selective junction edit: {s}"))
@@ -121,13 +124,13 @@ fn shape(r: &Request) -> Result<(), Error> {
     }
     r.profile_options.validate()?;
     let o = &r.primer_options;
+    o.validate()?;
+    o.validate()?;
     if [
-        o.target_tm_c,
-        o.max_tm_difference_c,
-        o.min_gc_fraction,
-        o.max_gc_fraction,
-        o.conditions.sodium_molar,
-        o.conditions.total_strand_molar,
+        o.criteria.target_tm_c,
+        o.criteria.max_tm_difference_c,
+        o.criteria.min_gc_fraction,
+        o.criteria.max_gc_fraction,
     ]
     .iter()
     .any(|v| !v.is_finite())
@@ -163,9 +166,7 @@ fn shape(r: &Request) -> Result<(), Error> {
             ));
         }
     }
-    if r.primer_options.forward_tail.len() > 1000 || r.primer_options.reverse_tail.len() > 1000 {
-        return Err(Error::TooLarge);
-    }
+
     Ok(())
 }
 fn lens(
@@ -185,11 +186,6 @@ fn lens(
 }
 fn options(r: &Request, adjusted: &[overlap_primer_design::Fragment]) -> Result<(), Error> {
     if r.rows.iter().any(|r| matches!(r, Row::DesignPcr { .. })) {
-        if !r.primer_options.forward_tail.is_empty() || !r.primer_options.reverse_tail.is_empty() {
-            return Err(bad(
-                "selected PCR designs require empty option-tail slots; declared user bases cannot be silently replaced",
-            ));
-        }
         overlap_primer_design::options(&overlap_primer_design::Request {
             name: r.base.name.clone(),
             fragments: adjusted.to_vec(),
@@ -370,6 +366,10 @@ pub fn design(inputs: &[PlanInput], r: &Request) -> Result<Report, Error> {
     let mut fragments = Vec::with_capacity(r.rows.len());
     let mut designs = Vec::with_capacity(r.rows.len());
     let mut retained_rows = Vec::new();
+    let mut primer_budget = design::DesignBudget {
+        max_work: 100_000_000,
+        ..Default::default()
+    };
     for (i, (row, f)) in r.rows.iter().zip(&adjusted).enumerate() {
         match row {
             Row::Retain(spec) => {
@@ -383,10 +383,13 @@ pub fn design(inputs: &[PlanInput], r: &Request) -> Result<Report, Error> {
                     .find(|s| s.id == f.input_id)
                     .ok_or_else(|| bad("missing selected source"))?
                     .molecule;
-                let mut options = r.primer_options.clone();
-                options.target_start = f.start;
-                options.target_end = f.end;
-                options.max_pairs = 1;
+                let mut options = r.primer_options.fixed_interval(
+                    f.start,
+                    f.end,
+                    String::new(),
+                    String::new(),
+                )?;
+                options.criteria.max_pairs = 1;
                 if i < r.overlaps.len() {
                     let next = &adjusted[(i + 1) % intent.fragments.len()];
                     let next_source = &inputs
@@ -404,17 +407,27 @@ pub fn design(inputs: &[PlanInput], r: &Request) -> Result<Report, Error> {
                         .as_str()
                         .to_owned();
                     if f.reverse {
-                        options.forward_tail = tail;
+                        options.forward.set_tail(tail)?;
                     } else {
-                        options.reverse_tail = tail;
+                        options.reverse.set_tail(tail)?;
                     }
                 }
-                let mut report = primers::design_primers(source, &options)?;
+                let mut report = design::design_primers_view(
+                    crate::sequence::analysis::TemplateView::reference(source),
+                    &options,
+                    &source.revision(),
+                    &mut primer_budget,
+                )?;
+                if !report.search_complete {
+                    return Err(Error::TooLarge);
+                }
+                report.rename_pair(
+                    0,
+                    format!("{}-forward", f.role),
+                    format!("{}-reverse", f.role),
+                )?;
                 let pair=report.pairs.first_mut().ok_or_else(||bad("no selected anchored pair passes the full-tail filters; retained rows were not changed"))?;
-                pair.forward.primer.name = format!("{}-forward", f.role);
-                pair.reverse.primer.name = format!("{}-reverse", f.role);
-                pair.forward.analysis.name = pair.forward.primer.name.clone();
-                pair.reverse.analysis.name = pair.reverse.primer.name.clone();
+
                 fragments.push(FragmentSpec {
                     generation: None,
                     role: f.role.clone(),
@@ -524,11 +537,12 @@ impl Report {
                     let d = design
                         .as_ref()
                         .ok_or_else(|| bad("selected design evidence missing"))?;
+                    d.validate_binding(&d.context_revision)?;
                     if d.pairs.len() != 1
                         || d.source_revision != self.intent.fragments[i].input_revision
-                        || d.options.max_pairs != 1
-                        || d.options.target_start != f.start
-                        || d.options.target_end != f.end
+                        || d.options.criteria.max_pairs != 1
+                        || d.options.window.start != f.start
+                        || d.options.window.end()? != f.end
                         || row.role != f.role
                         || row.input_id != f.input_id
                         || row.reverse != f.reverse
@@ -545,12 +559,15 @@ impl Report {
                         return Err(bad("selected row must remain original-source exact PCR"));
                     };
                     let pair = &d.pairs[0];
-                    let mut options = self.request.primer_options.clone();
-                    options.target_start = f.start;
-                    options.target_end = f.end;
-                    options.max_pairs = 1;
-                    options.forward_tail = forward.tail.clone();
-                    options.reverse_tail = reverse.tail.clone();
+                    let mut options = self.request.primer_options.fixed_interval(
+                        f.start,
+                        f.end,
+                        String::new(),
+                        String::new(),
+                    )?;
+                    options.criteria.max_pairs = 1;
+                    options.forward.set_tail(forward.tail.clone())?;
+                    options.reverse.set_tail(reverse.tail.clone())?;
                     if options != d.options
                         || crate::encoding::bounded_json::hash(forward)?
                             != crate::encoding::bounded_json::hash(&pair.forward.primer)?
@@ -603,7 +620,7 @@ impl Report {
                     };
                     if actual != &tail
                         || !empty.is_empty()
-                        || pair.product_length
+                        || pair.ordered_product_length
                             != f.end - f.start + forward.tail.len() + reverse.tail.len()
                     {
                         return Err(bad("selected actual tail geometry changed"));

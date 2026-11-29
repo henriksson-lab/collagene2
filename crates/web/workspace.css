@@ -96,9 +96,9 @@
 .workspace-shell .mvp-inspector-tabs .more-tools>summary { font-size:11px; padding-left:6px; padding-right:6px; }
 .restriction-panel { overflow-wrap:anywhere; }
 .restriction-panel .restriction-visibility { flex-direction:row; align-items:center; gap:7px; }
-.restriction-panel input[type=checkbox] { width:14px; height:14px; margin:0; padding:0; flex:none; }
+.restriction-panel input[type=checkbox], .enzyme-picker input[type=checkbox] { width:14px; height:14px; margin:0; padding:0; flex:none; }
 .restriction-enzyme-list { border-top:1px solid #dfe7e2; }
-.restriction-panel .restriction-enzyme { display:flex; flex-direction:row; align-items:center; gap:8px; margin:0; padding:8px 2px; border-bottom:1px solid #edf1ee; font-size:12px; }
+.enzyme-picker .restriction-enzyme { display:flex; flex-direction:row; align-items:center; gap:8px; margin:0; padding:8px 2px; border-bottom:1px solid #edf1ee; font-size:12px; }
 .restriction-enzyme>span:first-of-type { flex:1; min-width:0; }
 .restriction-enzyme strong { display:block; color:#3d5b4d; font-weight:550; }
 .restriction-enzyme small { display:block; color:#87958b; font-size:10px; margin-top:3px; font-family:monospace; }
@@ -305,8 +305,8 @@
 .viewer-inspector input,.viewer-inspector select { padding:6px 8px; font-size:12px; }
 .viewer-tools-menu { position:relative; margin:0; padding:0; border:0; }
 .viewer-tool-menu-content { position:absolute; right:39px; top:0; width:285px; max-height:min(70vh,720px); overflow:auto; border:1px solid #dce2e9; border-radius:4px; background:#fff; box-shadow:0 3px 13px #17283c24; padding:6px; }
-.viewer-tool-menu-content section { margin:0; padding:5px 0; border-top:1px solid #edf0f4; }
-.viewer-tool-menu-content h3 { margin:4px 7px; font-size:10px; text-transform:uppercase; letter-spacing:.6px; color:#8a929d; }
+.viewer-tool-group { margin:0; padding:5px 0; border:0; border-top:1px solid #edf0f4; border-radius:0; }
+.viewer-tool-group > summary { padding:6px 7px; font-size:12px; font-weight:600; color:#354052; cursor:pointer; }
 .viewer-tool-menu-content .secondary-tool { display:block; width:100%; border:0; border-radius:3px; background:#fff; color:#354052; padding:7px 10px; text-align:left; font-size:12px; }
 .viewer-tool-menu-content .secondary-tool:hover { background:#edf2fc; }
 @media(min-width:1100px) {
@@ -577,3 +577,20 @@
 .live-reaction-product > span,
 .live-reaction-product > small { grid-column: 2; overflow-wrap: anywhere; }
 .live-reaction-product > small { color: var(--muted, #596773); }
+
+.restriction-selected-list { display:flex; flex-wrap:wrap; gap:5px; margin:7px 0 12px; }
+.restriction-selected-enzyme { border:1px solid #cbd9d0; border-radius:4px; background:#f1f6f3; color:#365844; padding:4px 7px; font-size:12px; cursor:pointer; }
+.restriction-selected-enzyme:hover { background:#e3ede7; }
+.enzyme-picker h3 { margin:12px 0 5px; font-size:13px; }
+.enzyme-picker .restriction-enzyme-list { max-height:280px; overflow:auto; }
+.restriction-enzyme-sources { margin:10px 0; font-size:12px; }
+.restriction-enzyme-sources summary { cursor:pointer; }
+.restriction-enzyme-sources ul { margin:4px 0 9px; padding-left:18px; }
+
+.modal.migration-modal { width: min(960px, calc(100vw - 48px)); max-width: 960px; }
+
+.oligo-structure-drawing,.oligo-structure-table{max-width:100%;overflow:auto}
+.oligo-structure-evidence table{border-collapse:collapse;font-size:11px}
+.oligo-structure-evidence th,.oligo-structure-evidence td{padding:5px;text-align:left;border-bottom:1px solid #dce5de;vertical-align:top;overflow-wrap:anywhere}
+.oligo-structure-state{margin:8px 0}
+.oligo-structure-evidence summary{cursor:pointer}

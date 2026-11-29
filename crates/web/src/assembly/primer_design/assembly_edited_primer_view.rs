@@ -132,7 +132,7 @@ pub fn EditedAssemblyPrimerView(
         let saved_settings = settings.get_untracked();
         pending.set(true);
         proposal.set(None);
-        status.set("Proposing all original-source oligos, including edited insert preparations, and checking the complete assembly…".into());
+        status.set("Designing primers and checking the assembly…".into());
         let alive = alive.clone();
         spawn_local(async move {
             let revision = capture.design_revision.clone();
@@ -196,7 +196,7 @@ pub fn EditedAssemblyPrimerView(
             })();
             match checked {
                 Ok(p) => {
-                    status.set("Review every ordered oligo and the complete assembly check. Applying changes preparations and the requested uniform overlap; sources and intended DNA stay fixed.".into());
+                    status.set("Primer proposal ready.".into());
                     proposal.set(Some(Arc::new(p)));
                 }
                 Err(error) => status.set(error),
@@ -223,8 +223,8 @@ pub fn EditedAssemblyPrimerView(
         Ok::<_, String>(())
     });
     view! {<Show when=move||draft.with(|d|d.methods.mode==crate::cloning::preparation::cloning_methods_model::Mode::Overlap)><details class="assembly-fragment-options"><summary>"Propose primers for this construct"</summary>
-        <p class="helper">"Design every contribution together. Edited contributions use two source PCRs, reciprocal extension and outer PCR; other contributions use exact PCR. Junction tails use your literal inserts and the next edited contribution’s homology. Original sources and intended DNA remain unchanged."</p>
-        <Show when=move||!eligible.get()><p class="helper">"Use two to twelve overlap contributions. Keep active digest, paired-oligo and declared-chemistry preparations in their existing workflow, or explicitly choose plain PCR before using this proposal."</p></Show>
+        <p class="helper">"Edited fragments use two PCRs, overlap extension and outer PCR."</p>
+        <Show when=move||!eligible.get()><p class="helper">"Requires 2–32 overlap fragments with PCR or whole-source preparations. Change digest, paired-oligo or declared-chemistry rows explicitly to use this proposal."</p></Show>
         <div class="primer-grid">
             <label>"Uniform junction homology (bp)"<input type="number" min="1" max="80" prop:value=move||overlap.get() on:input=move|e|overlap.set(event_target_value(&e))/></label>
         </div>
@@ -240,15 +240,15 @@ pub fn EditedAssemblyPrimerView(
                 {saved.with_value(|p|p.recipe.fragments.iter().enumerate().map(|(index,fragment)|{
                     let primers=oligos(&fragment.preparation);let count=primers.len();
                     view!{<details><summary>{format!("Fragment {} · {} · {} ordered oligos",index+1,fragment.role,count)}</summary>
-                        <table><thead><tr><th>"Stage"</th><th>"Primer"</th><th>"Ordered sequence · 5′→3′"</th></tr></thead><tbody>{primers.into_iter().map(|(stage,primer)|view!{<tr><td>{stage}</td><td>{primer.name.clone()}</td><td><pre>{primer.ordered_sequence()}</pre></td></tr>}).collect_view()}</tbody></table>
+                        <table><thead><tr><th>"Stage"</th><th>"Primer"</th><th>"Primer sequence"</th></tr></thead><tbody>{primers.into_iter().map(|(stage,primer)|view!{<tr><td>{stage}</td><td>{primer.name.clone()}</td><td><pre>{primer.ordered_sequence()}</pre></td></tr>}).collect_view()}</tbody></table>
                         {p.rows().get(index).map(|row|view!{<p>{format!("PCR source frame: {:?}",row.template_strand)}</p>})}{p.tails().get(index).map(|tail|view!{<p class="helper">{format!("Declared junction insert {} bp · outgoing homology {} bp{}",tail.outgoing_insert.len(),tail.homology.len(),tail.downstream_role.as_ref().map(|role|format!(" toward {role}")).unwrap_or_default())}</p>})}
                         {p.rows().get(index).map(|row|view!{<details><summary>"Primer search notes"</summary>{row.search.iter().map(|search|view!{<section><p>{format!("{} · examined {} · candidates {} · rejected {} · capped {} · unique geometry {}",search.call,search.examined,search.candidates,search.rejected,search.capped,search.unique_geometry)}</p><p>{format!("Showing {} of {} notes",search.notes.len().min(20),search.notes.len())}</p>{search.notes.iter().take(20).map(|note|view!{<p class="helper">{note.clone()}</p>}).collect_view()}</section>}).collect_view()}</details>})}
-                        {p.source_frame(&fragment.input_id).map(|frame|view!{<details><summary>{format!("Actual {:?} template · {} calls",frame.template_strand,frame.sequence.len())}</summary><pre>{frame.sequence.as_str().chars().take(200).collect::<String>()}</pre><p class="helper">{format!("{} of {} native template calls shown. Original top-reference positions exist only where mapped by the source evidence.",frame.sequence.len().min(200),frame.sequence.len())}</p><code>{frame.state_revision.clone()}</code></details>})}
+                        {p.source_frame(&fragment.input_id).map(|frame|view!{<details><summary>{format!("Actual {:?} template · {} calls",frame.template_strand,frame.sequence.len())}</summary><pre>{frame.sequence.as_str().chars().take(200).collect::<String>()}</pre><p class="helper">{format!("{} of {} template bases shown.",frame.sequence.len().min(200),frame.sequence.len())}</p></details>})}
                     </details>}
                 }).collect_view())}
                 {saved.with_value(|p|p.warnings.iter().take(24).map(|warning|view!{<p class="helper">{warning.clone()}</p>}).collect_view())}
                 <details><summary>"Whole-recipe findings"</summary>{saved.with_value(|p| crate::protocol::verification_view::report(&p.verification))}</details>
-                <button class="button primary" disabled=move||invalid||!current.get() on:click=move|_|match apply.run(saved.get_value()){Ok(())=>status.set("All proposed oligos entered. Reconstruct and verify the complete assembly against the unchanged intended construct.".into()),Err(error)=>status.set(error)}>"Use all proposed oligos"</button>
+                <button class="button primary" disabled=move||invalid||!current.get() on:click=move|_|match apply.run(saved.get_value()){Ok(())=>status.set("Primers updated.".into()),Err(error)=>status.set(error)}>"Use all proposed oligos"</button>
             </section>}
         })}
     </details></Show>}

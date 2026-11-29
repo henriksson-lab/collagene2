@@ -37,15 +37,17 @@ pub fn fixture(topology: Topology) -> (PlanInput, physical::Request) {
         patches,
     };
     let options = overlap_extension_primer_design::Options {
-        primer_options: collagene_core::cloning::pcr::primers::DesignOptions {
+        primer_options: collagene_core::cloning::pcr::primers::design::PrimerSearchSettings {
             min_length: 8,
             max_length: 8,
-            min_gc_fraction: 0.,
-            max_gc_fraction: 1.,
-            max_tm_difference_c: 100.,
-            max_homopolymer: 200,
-            max_three_prime_complementarity: 200,
-            ..Default::default()
+            criteria: collagene_core::cloning::pcr::primers::design::Criteria {
+                min_gc_fraction: 0.,
+                max_gc_fraction: 1.,
+                max_tm_difference_c: 100.,
+                max_homopolymer: 200,
+                max_three_prime_complementarity: 200,
+                ..Default::default()
+            },
         },
         homology_flank: 8,
         min_paired_bases: 8,

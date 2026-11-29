@@ -161,7 +161,7 @@ pub(crate) fn DonorAnnotations(
             </label>
             <button class="text-tool" disabled=move || event_page.get() == 0
                 on:click=move |_| event_page.update(|page| *page=page.saturating_sub(1))>"Previous donors"</button>
-            <button class="text-tool" disabled=move || event_page.get()+1 >= events.get().len().div_ceil(100)
+            <button class="text-tool" disabled=move || { event_page.get()+1 >= events.get().len().div_ceil(100) }
                 on:click=move |_| event_page.update(|page| *page+=1)>"Next donors"</button>
             <label>
                 <input type="checkbox" prop:checked=move || reverse.get()

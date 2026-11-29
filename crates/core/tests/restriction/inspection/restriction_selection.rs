@@ -72,7 +72,17 @@ fn union_overlap_counts_each_base_once_and_preserves_crossing() {
 #[test]
 fn cuts_include_both_selection_endpoints() {
     let site = linear_site();
-    assert_eq!((site.top_cut, site.bottom_cut), (Some(4), Some(8)));
+    assert_eq!(
+        (
+            site.cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().top as usize),
+            site.cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().bottom as usize)
+        ),
+        (Some(4), Some(8))
+    );
     assert_eq!(
         selection::classify(&site, &Region::new(12, [(4, 8)]).unwrap(), &StrandCuts).unwrap(),
         Inside
@@ -99,7 +109,12 @@ fn circular_origin_wrapping_footprint_and_selection() {
         Inside
     );
     // EcoRI top cut is exactly the origin, included by the final base interval.
-    assert_eq!(site.top_cut, Some(0));
+    assert_eq!(
+        site.cuts[0]
+            .bounded
+            .map(|cut| cut.require_pair().unwrap().top as usize),
+        Some(0)
+    );
     let flank = Region::circular(8, [(7, 8)]).unwrap();
     assert_eq!(
         selection::classify(&site, &flank, &StrandCuts).unwrap(),
@@ -136,7 +151,7 @@ fn outside_linear_and_missing_cuts_are_undetermined() {
         Undetermined
     );
     let mut missing = linear_site();
-    missing.top_cut = None;
+    missing.cuts[0].bounded = None;
     assert_eq!(
         selection::classify(&missing, &Region::new(12, [(0, 12)]).unwrap(), &StrandCuts).unwrap(),
         Undetermined
@@ -164,7 +179,8 @@ fn possible_recognition_never_becomes_certain() {
 #[test]
 fn ambiguous_declared_strand_geometry_is_not_a_cut_claim() {
     let mut unusual = enzyme("EcoRI");
-    unusual.bottom_cut = 6;
+    let pair = unusual.mechanism.require_single_pair().unwrap();
+    unusual.mechanism = collagene_model::restriction::Mechanism::paired(pair.top, 6);
     let site = sites("TTTGAATTCAAA", Topology::Linear, unusual).remove(0);
     assert!(
         site.diagnostics
@@ -240,17 +256,36 @@ fn malformed_borrowed_site_is_rejected_before_classification() {
     s.recognition_length = usize::MAX;
     cases.push(s);
     let mut s = original.clone();
-    s.top_cut = Some(13);
+    let pair = s.cuts[0].bounded.unwrap().require_pair().unwrap();
+    s.cuts[0].bounded = Some(collagene_model::restriction::Cleavage::Paired(
+        collagene_model::restriction::PairedBreak {
+            top: 13,
+            bottom: pair.bottom,
+        },
+    ));
     cases.push(s);
     let mut s = original.clone();
-    s.top_cut = Some(3);
+    let pair = s.cuts[0].bounded.unwrap().require_pair().unwrap();
+    s.cuts[0].bounded = Some(collagene_model::restriction::Cleavage::Paired(
+        collagene_model::restriction::PairedBreak {
+            top: 3,
+            bottom: pair.bottom,
+        },
+    ));
     cases.push(s);
     let mut s = original;
     s.diagnostics = vec![SiteDiagnostic::PossibleRecognition; 4];
     cases.push(s);
-    for site in cases {
+    // Duplicate diagnostics are malformed even below the four-variant cap.
+    let mut s = linear_site();
+    s.diagnostics = vec![SiteDiagnostic::CutsOutsideSubstrate; 2];
+    cases.push(s);
+    for (index, site) in cases.into_iter().enumerate() {
         for basis in [RecognitionBases, StrandCuts] {
-            assert!(selection::classify(&site, &region, &basis).is_err());
+            assert!(
+                selection::classify(&site, &region, &basis).is_err(),
+                "malformed site case {index}"
+            );
         }
     }
 }

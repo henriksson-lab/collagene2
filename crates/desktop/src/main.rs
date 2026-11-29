@@ -136,7 +136,9 @@ impl NativeState {
         }
         let control = matches!(
             request.operation,
-            source_wire::Operation::Cancel { .. } | source_wire::Operation::DisposeCatalog { .. }
+            source_wire::Operation::Cancel { .. }
+                | source_wire::Operation::DisposeCatalog { .. }
+                | source_wire::Operation::DisconnectBenchling { .. }
         );
         let _lease = if control {
             None
@@ -148,7 +150,17 @@ impl NativeState {
         request.client = *blake3::keyed_hash(&self.source_scope, &request.client).as_bytes();
         let cancellation = sources::Cancellation::default();
         let _cancel_on_drop = CancelSourceOnDrop(cancellation.clone());
-        let response = self.sources.execute(request, cancellation).await;
+        let response = self
+            .sources
+            .execute(
+                request,
+                Some(
+                    sources::Access::desktop(self.source_scope)
+                        .map_err(|_| "Native source identity unavailable")?,
+                ),
+                cancellation,
+            )
+            .await;
         let frame =
             tauri::async_runtime::spawn_blocking(move || source_wire::encode_response(&response))
                 .await

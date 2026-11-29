@@ -99,6 +99,41 @@ fn origin_spanning_reverse_compound_features_and_duplicate_qualifiers() {
 }
 
 #[test]
+fn measured_database_namespace_pairs_preserve_order_and_reject_unmapped_composites() {
+    let feature = |values: &str| {
+        format!(
+            "<Features><Feature><Segment range=\"1-4\"/><Q name=\"db_xref\">{values}</Q></Feature></Features>"
+        )
+    };
+    let xml = feature(
+        r#"<V text="90819331" predef="GeneID"/><V text="SPNCRNA.2846" predef="PomBase"/><V text="90819331" predef="GeneID"/>"#,
+    );
+    let report = import_snapgene(&file(2, "ACGT", &[(10, xml.as_bytes())])).unwrap();
+    let refs = report.molecules[0].features[0]
+        .qualifiers
+        .iter()
+        .filter(|(key, _)| key == "db_xref")
+        .map(|(_, value)| value.as_deref().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        refs,
+        ["GeneID:90819331", "PomBase:SPNCRNA.2846", "GeneID:90819331"]
+    );
+    for values in [
+        r#"<V text="1" predef="Unknown"/>"#,
+        r#"<V text="GeneID:1" predef="GeneID"/>"#,
+        r#"<V text="1" int="1"/>"#,
+        r#"<V text="1" predef="GeneID" int="1"/>"#,
+        r#"<V text="" predef="GeneID"/>"#,
+        r#"<V text="1" predef="GeneID" other="unmapped"/>"#,
+    ] {
+        assert!(import_snapgene(&file(2, "ACGT", &[(10, feature(values).as_bytes())])).is_err());
+    }
+    let other = xml.replace("db_xref", "note");
+    assert!(import_snapgene(&file(2, "ACGT", &[(10, other.as_bytes())])).is_err());
+}
+
+#[test]
 fn notes_are_untrusted_source_assertions_and_do_not_grant_verified_status() {
     let notes=br#"<Notes><AccessionNumber>ACC123</AccessionNumber><UseCustomMapLabel>1</UseCustomMapLabel><CustomMapLabel>my plasmid</CustomMapLabel><Description>&lt;script&gt;data only&lt;/script&gt;</Description><ConfirmedExperimentally>1</ConfirmedExperimentally><Custom>unmapped</Custom></Notes>"#;
     let report = import_snapgene(&file(

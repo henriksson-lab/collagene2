@@ -301,7 +301,10 @@ fn nested_capture_final_run_and_protocols_keep_all_calls_without_historical_olig
     let orders = plan_oligos::build(&plan, &target, &Default::default()).unwrap();
     assert!(orders.oligos.records.is_empty());
     let html = verification::output::export_protocol_html(&plan, &target);
-    assert!(html.contains("retained source steps"));
+    assert!(html.contains("execution steps are retained source history"));
+    for chain in &product.projection.physical.product.chains {
+        assert!(html.contains(chain.sequence.as_str()));
+    }
     assert!(html.contains(literal::FINAL));
     assert!(!html.contains("record_bytes"));
     let pdf = collagene_core::output::pdf::export_protocol_pdf(&plan, &target).unwrap();

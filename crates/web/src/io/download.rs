@@ -1,8 +1,5 @@
-use collagene_core::verification;
-
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
-use wasm_bindgen_futures::spawn_local;
 
 thread_local! { static EXPORT_NOTICE: std::cell::RefCell<Option<RwSignal<String>>> = const { std::cell::RefCell::new(None) }; }
 /// An owned, bounded export snapshot. Native admission precedes its byte copy.

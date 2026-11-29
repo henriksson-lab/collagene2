@@ -38,7 +38,7 @@ dto! {pub struct RoundEvidence {
 dto! {pub struct Request {pub design:domestication::Request,pub selection:domestication::Selection,pub route:Route,#[serde(deserialize_with="crate::encoding::required_option")]pub origin:Option<MaterialOrigin>}}
 dto! {pub enum MethodEvidence {
     InversePcr {options:InversePcrOptions,forward:crate::sequence::analysis::Primer,reverse:crate::sequence::analysis::Primer,forward_location:collagene_model::Location,reverse_location:collagene_model::Location,retained_template_length:usize},
-    OverlapExtension {context_revision:String,source_frame:crate::cloning::overlap::extension::primers::SourceFrame,preparation:crate::cloning::overlap::extension::pcr::Request,#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))]designs:Vec<crate::cloning::pcr::primers::DesignReport>,search:Vec<crate::cloning::overlap::extension::primers::PairSearch>},
+    OverlapExtension {context_revision:String,source_frame:crate::cloning::overlap::extension::primers::SourceFrame,preparation:crate::cloning::overlap::extension::pcr::Request,#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))]designs:Vec<crate::cloning::pcr::primers::design::DesignReport>,search:Vec<crate::cloning::overlap::extension::primers::PairSearch>},
     InversePcrRounds {rounds:Vec<RoundEvidence>},
 }}
 dto! {pub struct Prepared {
@@ -466,6 +466,7 @@ pub fn materialize(
                 limit: 100_000_000,
                 materialized: extra,
                 material_limit: 64 << 20,
+                design_bytes: 0,
                 work_refusals: 0,
                 material_refusals: 0,
             };

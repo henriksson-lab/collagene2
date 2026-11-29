@@ -13,7 +13,7 @@ fn formulation(catalog: &Catalog, id: &str) -> Formulation {
 #[test]
 fn literal_unit_assays_keep_product_substrates_buffers_and_storage_separate() {
     let catalog = Catalog::builtin().unwrap();
-    assert_eq!(catalog.edition().formulations.len(), 47);
+    assert_eq!(catalog.edition().formulations.len(), 267);
     for (id, substrate, buffer) in [
         ("R0104", "lambda DNA", "NEBuffer r2.1"),
         ("R3104", "lambda DNA", "rCutSmart"),
@@ -135,7 +135,11 @@ fn current_nullable_fields_are_required_and_unknown_setup_versions_are_not_decod
         assert_eq!(postcard::from_bytes::<Formulation>(&bytes).unwrap(), record);
     }
     let setup = formulation(&catalog, "R0569").setup.unwrap();
-    for field in ["storage_glycerol_percent", "unit_assay"] {
+    for field in [
+        "storage_glycerol_percent",
+        "unit_assay",
+        "heat_inactivation",
+    ] {
         let mut value = serde_json::to_value(&setup).unwrap();
         value.as_object_mut().unwrap().remove(field);
         assert!(serde_json::from_value::<Evidence>(value).is_err());
@@ -221,5 +225,37 @@ fn literal_new_activity_matrices_preserve_censored_values_and_product_specific_b
         );
     }
     assert_eq!(formulation(&catalog, "R0734").enzyme, "bsmbi");
-    assert_eq!(formulation(&catalog, "R0739").setup, None);
+    assert!(
+        formulation(&catalog, "R0739")
+            .setup
+            .unwrap()
+            .unit_assay
+            .is_none()
+    );
+}
+
+#[test]
+fn exact_product_heat_instructions_and_sequential_guidance_are_separate_facts() {
+    let catalog = Catalog::builtin().unwrap();
+    for (product, temperature) in [
+        ("R3101", 65000),
+        ("R0195", 80000),
+        ("R0141", 65000),
+        ("R0739", 80000),
+    ] {
+        let form = formulation(&catalog, product);
+        let setup = form.setup.unwrap();
+        assert_eq!(setup.heat_inactivation.len(), 1);
+        assert_eq!(setup.heat_inactivation[0].temperature_milli_c, temperature);
+        assert_eq!(setup.heat_inactivation[0].minutes, 20);
+        assert!(!setup.heat_inactivation[0].citations.is_empty());
+    }
+    assert_eq!(catalog.edition().sequential_guidance.len(), 1);
+    assert_eq!(
+        catalog.edition().sequential_guidance[0].vendor,
+        "New England Biolabs"
+    );
+    let mut stale = catalog.edition().clone();
+    stale.sequential_guidance[0].vendor = "other vendor".into();
+    assert!(Catalog::from_edition(stale).is_err());
 }

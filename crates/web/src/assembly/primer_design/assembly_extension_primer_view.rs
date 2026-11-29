@@ -54,13 +54,13 @@ pub fn ExtensionPrimerProposalView(
     let defaults = native::Options::default();
     let minimum = RwSignal::new(defaults.primer_options.min_length.to_string());
     let maximum = RwSignal::new(defaults.primer_options.max_length.to_string());
-    let tm = RwSignal::new(defaults.primer_options.target_tm_c.to_string());
+    let tm = RwSignal::new(defaults.primer_options.criteria.target_tm_c.to_string());
     let flank = RwSignal::new(defaults.homology_flank.to_string());
     let max_oligo = RwSignal::new(defaults.max_oligo_length.to_string());
     let min_paired = RwSignal::new(defaults.min_paired_bases.to_string());
     let comparisons = RwSignal::new(defaults.max_comparisons.to_string());
     let candidates = RwSignal::new(defaults.max_candidates.to_string());
-    let pairs = RwSignal::new(defaults.primer_options.max_pairs.to_string());
+    let pairs = RwSignal::new(defaults.primer_options.criteria.max_pairs.to_string());
     let status = RwSignal::new(String::new());
     let pending = RwSignal::new(false);
     let proposal = RwSignal::new(None::<Arc<model::Proposal>>);
@@ -138,8 +138,8 @@ pub fn ExtensionPrimerProposalView(
             integer(&minimum.get_untracked(), "minimum annealing length")?;
         options.primer_options.max_length =
             integer(&maximum.get_untracked(), "maximum annealing length")?;
-        options.primer_options.target_tm_c = temperature(&tm.get_untracked())?;
-        options.primer_options.max_pairs =
+        options.primer_options.criteria.target_tm_c = temperature(&tm.get_untracked())?;
+        options.primer_options.criteria.max_pairs =
             integer(&pairs.get_untracked(), "ranked pairs per native call")?;
         options.homology_flank = integer(&flank.get_untracked(), "unchanged flank length")?;
         options.max_oligo_length =

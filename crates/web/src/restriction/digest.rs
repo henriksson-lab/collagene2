@@ -1,6 +1,5 @@
 //! Exact-source virtual restriction inspection. Scientific work stays in the worker.
 use crate::history::run_origin_model::PinnedOrigin;
-use crate::io::download::ExportArtifact;
 use crate::platform::worker::CachedWorker;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
@@ -25,7 +24,6 @@ use collagene_core::{
 };
 use collagene_model::{Alphabet, Molecule, Topology};
 use leptos::prelude::*;
-use serde::Serialize;
 use std::{
     rc::Rc,
     sync::{
@@ -131,11 +129,7 @@ fn span_label(site: &InspectionSite) -> String {
         .collect::<Vec<_>>()
         .join(", ")
 }
-fn cut_label(value: Option<usize>, raw: i64) -> String {
-    value
-        .map(|n| format!("{n}"))
-        .unwrap_or_else(|| format!("outside substrate ({raw})"))
-}
+
 fn limit_label(limit: InspectionLimit) -> &'static str {
     match limit {
         InspectionLimit::Comparisons => "Comparison limit",
@@ -150,24 +144,10 @@ fn site_diagnostic(d: SiteDiagnostic) -> &'static str {
         SiteDiagnostic::AmbiguousStrandGeometry => {
             "Palindromic recognition cannot resolve the declared asymmetric strand cuts"
         }
+        SiteDiagnostic::UnsupportedMechanism => "Recognition shown; cut mechanism is unavailable",
         SiteDiagnostic::CutsOutsideSubstrate => {
             "Recognition found; modeled cuts extend outside this linear substrate"
         }
-    }
-}
-struct Json(Vec<u8>);
-impl std::io::Write for Json {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        if bytes.len() > 32 * 1024 * 1024 - self.0.len() {
-            return Err(std::io::Error::other(
-                "Digest evidence exceeds the 32 MiB export bound",
-            ));
-        }
-        self.0.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
     }
 }
 #[component]
@@ -181,7 +161,7 @@ pub fn DigestPanel(
     on_open: Callback<crate::restriction::digest_product::DigestOpenRequest, Result<(), String>>,
     on_assembly: Callback<AssemblyFragment, Result<(), String>>,
     boundary_pick: RwSignal<Option<BoundaryPick>>,
-    initial_enzymes: Vec<String>,
+    restrictions: crate::restriction::restriction_view::Restrictions,
     on_methylation: Callback<()>,
     saved: Memo<Vec<SavedSummary>>,
     on_save: Callback<
@@ -220,13 +200,21 @@ pub fn DigestPanel(
             })
             .unwrap_or_default()
     }));
-    let names = RwSignal::new(if initial_enzymes.is_empty() {
-        vec!["EcoRI".to_string()]
-    } else {
-        initial_enzymes
-    });
-    let filter = RwSignal::new(String::new());
+    let names = restrictions.names;
     let pinned_selection = RwSignal::new(None::<CatalogSelection>);
+    Effect::new(move |_| {
+        let selected = names.get();
+        if pinned_selection.with_untracked(|pin| {
+            pin.as_ref().is_some_and(|pin| {
+                pin.enzymes
+                    .iter()
+                    .map(|enzyme| &enzyme.enzyme.name)
+                    .ne(selected.iter())
+            })
+        }) {
+            pinned_selection.set(None);
+        }
+    });
     let setup_name = RwSignal::new(String::new());
     let historical = RwSignal::new(None::<Arc<SavedDigest>>);
     let historical_hash = RwSignal::new(None::<String>);
@@ -300,7 +288,7 @@ pub fn DigestPanel(
         })
     });
     let bound = RwSignal::new(None::<Arc<Bound>>);
-    let status = RwSignal::new("Choose enzymes and run a virtual digest.".to_string());
+    let status = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let product_busy = RwSignal::new(None::<usize>);
     let generation = RwSignal::new(0u64);
@@ -343,10 +331,7 @@ pub fn DigestPanel(
         site_page.set(0);
         fragment_page.set(0);
         origin_finding_page.set(0);
-        status.set(
-            "Choose enzymes and run a virtual digest. Results refresh only after an explicit run."
-                .into(),
-        );
+        status.set("".into());
     });
     let current = Callback::new(move |data: Arc<Bound>| {
         data.origin == origin.get_untracked()
@@ -381,7 +366,10 @@ pub fn DigestPanel(
                 Boundary::SourceStart | Boundary::SourceEnd => {
                     data.source.topology == Topology::Linear
                 }
-                Boundary::Cut { site_index } => data
+                Boundary::Cut {
+                    site_index,
+                    cut_index,
+                } => data
                     .inspection
                     .inspection
                     .sites
@@ -389,8 +377,9 @@ pub fn DigestPanel(
                     .is_some_and(|s| {
                         s.index == *site_index
                             && s.certain
-                            && s.top_cut.is_some()
-                            && s.bottom_cut.is_some()
+                            && s.cuts.get(*cut_index).is_some_and(|cut| {
+                                cut.cut_index == *cut_index && cut.require_pair().is_ok()
+                            })
                     }),
             };
             if !available {
@@ -450,12 +439,33 @@ pub fn DigestPanel(
             status.set(format!("The picked {} site is not in this digest. Select the enzyme and explicitly run the digest.",pick.enzyme.name));
             return;
         };
+        let [cut] = site.cuts.as_slice() else {
+            status.set("This recognition site has multiple or unavailable cuts. Choose the exact paired break in the site list.".into());
+            on_navigate.run(Navigation {
+                source: data.source.binding.clone(),
+                epoch: data.epoch,
+                spans: site
+                    .spans
+                    .iter()
+                    .map(|span| (span.start, span.end))
+                    .collect(),
+            });
+            boundary_pick.set(None);
+            return;
+        };
+        if cut.require_pair().is_err() {
+            status.set("This site does not provide an available paired break. Nicks cannot bound a duplex fragment.".into());
+            boundary_pick.set(None);
+            return;
+        }
+        let cut_index = cut.cut_index;
         stop.run(());
         if first_boundary.get_untracked().is_none() {
             choose_boundary.run((
                 true,
                 collagene_core::cloning::restriction::cut_selection::Boundary::Cut {
                     site_index: site.index,
+                    cut_index,
                 },
             ));
         } else if second_boundary.get_untracked().is_none() {
@@ -463,6 +473,7 @@ pub fn DigestPanel(
                 false,
                 collagene_core::cloning::restriction::cut_selection::Boundary::Cut {
                     site_index: site.index,
+                    cut_index,
                 },
             ));
         } else {
@@ -611,7 +622,17 @@ pub fn DigestPanel(
                     }
                 };
                 let report = &inspection.inspection;
-                status.set(if report.products_determined{format!("{} recognition sites · {} virtual fragment(s), assuming complete cleavage.",report.sites.len(),report.fragments.len())}else if report.scan_complete{"Recognition scan finished; a unique complete product set is not determined. Review the evidence below.".into()}else{"Recognition scan is incomplete. Unsearched sequence cannot establish absence or a complete product set.".into()});
+                status.set(if report.products_determined {
+                    format!(
+                        "{} sites · {} fragments",
+                        report.sites.len(),
+                        report.fragments.len()
+                    )
+                } else if report.scan_complete {
+                    "Fragment prediction unavailable. Review the warnings below.".into()
+                } else {
+                    "Search incomplete. Review the limits below.".into()
+                });
                 bound.set(Some(Arc::new(Bound {
                     origin: origin_snapshot,
                     inspection,
@@ -1028,9 +1049,16 @@ pub fn DigestPanel(
             status.set("Digest source/options changed. Recompute before saving.".into());
             return;
         }
-        status.set(match on_save.run((setup_name.get_untracked(), data.recipe(), (*data.inspection).clone())) {
-            Ok(()) => "Saved the exact-origin digest recipe and historical evidence. Reopening requires an explicit fresh run.".into(), Err(error)=>error,
-        });
+        status.set(
+            match on_save.run((
+                setup_name.get_untracked(),
+                data.recipe(),
+                (*data.inspection).clone(),
+            )) {
+                Ok(()) => "Digest recipe saved.".into(),
+                Err(error) => error,
+            },
+        );
     });
     let add_current_to_gel = Callback::new(move |()| {
         let result = (|| -> Result<(), String> {
@@ -1154,55 +1182,12 @@ pub fn DigestPanel(
             format!("The source fork exists, but saved settings were not applied: {error}")
         })
     });
-    let export_report = move |_| {
-        let Some(data) = bound.get_untracked() else {
-            return;
-        };
-        if !current.run(data.clone()) {
-            status
-                .set("Digest source/options changed. Recompute before exporting evidence.".into());
-            return;
-        }
-        #[derive(Serialize)]
-        struct Evidence<'a> {
-            kind: &'static str,
-            authority: &'static str,
-            source: &'a SourceInfo,
-            recipe: &'a SavedRecipe,
-            inspection: &'a collagene_core::material::derivation::digest::DigestPreview,
-        }
-        let recipe = data.recipe();
-        let artifact = Evidence {
-            kind: "virtual-digest-review-v4",
-            authority: "Historical source-bound prediction; not measured cleavage or reusable verification authority",
-            source: &data.source,
-            recipe: &recipe,
-            inspection: &data.inspection,
-        };
-        let mut bytes = Json(vec![]);
-        match serde_json::to_writer_pretty(&mut bytes, &artifact) {
-            Ok(()) => crate::io::download::download_with_completion(
-                "virtual-digest.json",
-                "application/json",
-                &bytes.0,
-                move |result| {
-                    if status.try_get_untracked().is_none() {
-                        return;
-                    }
-                    if let Err(e) = result {
-                        status.set(e)
-                    }
-                },
-            ),
-            Err(e) => status.set(e.to_string()),
-        }
-    };
     view! {
-            <section class="inspector-content digest-panel"><h2>"Virtual digest"</h2><crate::history::run_origin_view::SourceOriginPicker source=Memo::new(move |_|Some(source.get())) epoch get_workspace selected=Memo::new(move |_|origin.get()) on_select=Callback::new(move |pin:Option<PinnedOrigin>|{if pin.as_ref().is_some_and(|p|*p.event()!=source.get_untracked().binding){return Err("Saved origin source changed.".into());}origin.set(pin);Ok(())})/><Show when=move||origin.with(Option::is_some)><p class="helper">"Saved-material mode: opening, assembly handoff, named digest setups and predicted gels retain the exact origin. Fragment GenBank exports preserve a reference view; full strand chemistry and ancestry stay in the native workspace."</p></Show><p class="helper">"Choose enzymes to inspect recognition sites and predicted fragments. Products assume complete cleavage. Optional reaction-condition evidence is reviewed separately; predicted cleavage does not establish laboratory success."</p>
+            <section class="inspector-content digest-panel"><h2>"Virtual digest"</h2><crate::history::run_origin_view::SourceOriginPicker source=Memo::new(move |_|Some(source.get())) epoch get_workspace selected=Memo::new(move |_|origin.get()) on_select=Callback::new(move |pin:Option<PinnedOrigin>|{if pin.as_ref().is_some_and(|p|*p.event()!=source.get_untracked().binding){return Err("Saved origin source changed.".into());}origin.set(pin);Ok(())})/>
             <details class="saved-digest-setups"><summary>"Named digest setups"</summary>
-                <p class="helper">"Save the exact source event, ordered catalog geometry, cleavage assumption, optional reaction setup, limits and historical evidence together. Reopening a saved setup does not move document heads or restore a current result."</p>
+                <p class="helper">"Save the source, enzymes and settings together. Reopen a setup to inspect its saved results or run it again."</p>
                 <label>"Digest name"<input aria-label="Saved digest setup name" maxlength="256" placeholder="Name this digest" prop:value=move||setup_name.get() on:input=move|e|{setup_name.set(event_target_value(&e));}/></label>
-                <button class="button secondary full" disabled=move||{busy.get()||bound.with(Option::is_none)} on:click=move|_|{save_setup.run(());}>"Save fresh digest setup and evidence"</button>
+                <button class="button secondary full" disabled=move||{busy.get()||bound.with(Option::is_none)} on:click=move|_|{save_setup.run(());}>"Save digest setup"</button>
                 <button class="button secondary full" disabled=move||{busy.get()||bound.with(Option::is_none)} on:click=move|_|{add_current_to_gel.run(());}>"Add current digest to predicted gel"</button>
                 <p class="helper">"A saved setup is optional for gel prediction. The exact current recipe is reconstructed again; incomplete or undetermined products cannot supply trusted band lengths."</p>
                 {move||{
@@ -1218,23 +1203,57 @@ pub fn DigestPanel(
                 }}
                 {move||historical.get().map(|record|view!{<SavedDigestView record on_settings=use_saved_settings on_gel on_fork=fork_saved_source/>})}
             </details>
-            <label>"Find an enzyme"<input aria-label="Find digest enzyme" prop:value=move||filter.get() on:input=move|e|filter.set(event_target_value(&e)) placeholder="Name or recognition sequence"/></label>
-            <div class="digest-enzyme-picker">{move||{let needle=filter.get().trim().to_ascii_lowercase();enzyme_choices.get_value().into_iter().filter(|e|e.name.to_ascii_lowercase().contains(&needle)||e.geometry.recognition.to_ascii_lowercase().contains(&needle)).map(|enzyme|{let name=enzyme.name.clone();let change=enzyme.name.clone();view!{<label class="checkbox-label digest-enzyme-choice"><input type="checkbox" data-enzyme=enzyme.name.clone() data-catalog-id=enzyme.id.clone() aria-label=format!("Digest enzyme {}",enzyme.name) prop:checked=move||names.with(|names|names.contains(&name)) on:change=move|e|{let checked=event_target_checked(&e);pinned_selection.set(None);names.update(|names|{names.retain(|n|n!=&change);if checked{names.push(change.clone());}});}/><span><strong>{enzyme.name}</strong><small>{enzyme.geometry.recognition}</small></span></label>}}).collect_view()}}</div>
-            <p class="helper">{move||format!("Selected: {}",names.get().join(", "))}</p>
+            <crate::restriction::enzyme_picker::EnzymePicker
+                state=restrictions
+                on_change=Callback::new(move |()| pinned_selection.set(None))
+            />
             <crate::restriction::reaction_conditions::ReactionConditionsPanel
                 catalog selection=condition_selection source=condition_source epoch
                 origin=condition_origin draft=Signal::from(condition_draft)
                 on_change=Callback::new(move |value| condition_draft.set(value))
                 conditions error=conditions_error
             />
-            <details class="digest-catalog" data-catalog-edition=move||catalog.with_value(|c|c.as_ref().map(|c|c.edition().edition.clone()).unwrap_or_default()) data-catalog-hash=move||catalog.with_value(|c|c.as_ref().map(|c|c.content_hash().to_string()).unwrap_or_default())><summary>"Catalog and formulation evidence"</summary><p class="helper">{move||catalog.with_value(|c|match c {Ok(c)=>format!("{} enzyme identities · edition {} · content hash {}",c.edition().enzymes.len(),c.edition().edition,c.content_hash()),Err(e)=>format!("Catalog unavailable: {e}")})}</p><p class="helper">"Recognition and strand-cut geometry determine the virtual digest. Same-cut enzymes remain distinct identities; vendor formulations and their documentary conditions are reviewed separately and never change or validate predicted cleavage."</p>{move||catalog.with_value(|c|c.as_ref().ok().map(|c|catalog_evidence(c,&names.get())))}</details><div class="digest-actions"><button class="button primary" disabled=move||busy.get()||names.with(Vec::is_empty)||source.get().alphabet!=Alphabet::Dna on:click=run>"Run virtual digest"</button><button class="button secondary" disabled=move||!busy.get() on:click=move|_|{stop.run(());status.set("Digest request cancelled; no pending result or product was accepted.".into());}>"Cancel digest"</button></div>
+            <div class="digest-actions"><button class="button primary" disabled=move||busy.get()||names.with(Vec::is_empty)||source.get().alphabet!=Alphabet::Dna on:click=run>"Run virtual digest"</button><button class="button secondary" disabled=move||!busy.get() on:click=move|_|{stop.run(());status.set("Digest cancelled.".into());}>"Cancel digest"</button></div>
             <p class="digest-status helper" role="status">{move||status.get()}</p>
-            <details class="digest-options"><summary>"Assumptions and analysis limits"</summary><p class="helper">"The pinned catalog selection describes recognition and strand-cut geometry. Documentary vendor formulation evidence is separate and is not a reaction-compatibility assessment. Recognition can be certain while cuts lack sufficient substrate, and ambiguous sites can prevent a complete product set."</p><button class="text-tool" on:click=move|_|on_methylation.run(())>"Review methylation assumptions"</button><label>"Maximum comparisons"<input aria-label="Digest comparison limit" prop:value=move||comparisons.get() on:input=move|e|comparisons.set(event_target_value(&e))/></label><label>"Maximum recognition sites"<input aria-label="Digest site limit" prop:value=move||max_sites.get() on:input=move|e|max_sites.set(event_target_value(&e))/></label><label>"Maximum fragments"<input aria-label="Digest fragment limit" prop:value=move||max_fragments.get() on:input=move|e|max_fragments.set(event_target_value(&e))/></label><label>"Maximum report bytes"<input aria-label="Digest report byte limit" prop:value=move||report_bytes.get() on:input=move|e|report_bytes.set(event_target_value(&e))/></label></details>
-            {move||bound.get().map(|data|{let sites=data.inspection.inspection.sites.len();let fragments=data.inspection.inspection.fragments.len();let first_report=data.inspection.inspection.clone();let second_report=data.inspection.inspection.clone();let linear_source=data.source.topology==Topology::Linear;view!{<div class="digest-results" data-scan-complete=data.inspection.inspection.scan_complete.to_string() data-products-determined=data.inspection.inspection.products_determined.to_string()>{data.saved_inspection().map(|saved|{let saved=saved.clone();let total=saved.findings.len();view!{<section class="saved-digest-material"><h3>"Fresh saved-material reconstruction"</h3>{saved.source_material.as_ref().map(|material|view!{<div>{crate::cloning::preparation::end_view::summary(&material.duplex)}<p>{format!("Inherited incomplete assessment: {}. Original source modifications: {} known modified · {} eligible unknown · {} known unmodified.",saved.incomplete,material.modifications.known_modified,material.modifications.unknown_eligible,material.modifications.known_unmodified)}</p></div>})}<p class="helper">"Cleavage geometry assumes complete digestion; modification susceptibility and reaction performance remain unassessed. Origin limitations remain applicable."</p>{move||saved.findings.iter().skip(origin_finding_page.get()*20).take(20).map(|finding|view!{<p class="digest-warning">{finding.clone()}</p>}).collect_view()}<div class="digest-actions"><button class="text-tool" disabled=move||origin_finding_page.get()==0 on:click=move|_|origin_finding_page.update(|page|*page=page.saturating_sub(1))>"Previous origin findings"</button><button class="text-tool" disabled={move||(origin_finding_page.get()+1)*20>=total} on:click=move|_|origin_finding_page.update(|page|*page+=1)>"Next origin findings"</button></div></section>}})}{data.inspection.source_material.is_none().then(||view!{<aside class="digest-warning"><p>"Recognition-only inspection: sequence ambiguity or unsupported source chemistry prevents physical duplex reconstruction. Recognition sites remain available; fragment products, material opening and assembly are withheld."</p>{data.inspection.findings.iter().take(20).map(|finding|view!{<p>{finding.clone()}</p>}).collect_view()}<p class="helper">{format!("Showing {} of {} source findings; download digest evidence for the retained report.",data.inspection.findings.len().min(20),data.inspection.findings_total)}</p></aside>})}<h3>"Recognition and products"</h3><p>{format!("Recognition scan: {}. Product set: {}.",if data.inspection.inspection.scan_complete{"finished"}else{"incomplete"},if data.inspection.inspection.products_determined{"determined under complete-cleavage assumptions"}else{"not determined"})}</p>{data.inspection.inspection.limits.iter().map(|limit|view!{<p class="digest-warning">{format!("{} reached. Incomplete evidence cannot establish absence or complete products.",limit_label(*limit))}</p>}).collect_view()}{data.inspection.inspection.diagnostics.iter().map(|d|view!{<p class="digest-warning">{d.clone()}</p>}).collect_view()}
+            <details class="digest-options"><summary>"Assumptions and analysis limits"</summary><p class="helper">"Ambiguous sites or cuts outside the available DNA can prevent complete fragment prediction."</p><button class="text-tool" on:click=move|_|on_methylation.run(())>"Review methylation assumptions"</button><label>"Maximum comparisons"<input aria-label="Digest comparison limit" prop:value=move||comparisons.get() on:input=move|e|comparisons.set(event_target_value(&e))/></label><label>"Maximum recognition sites"<input aria-label="Digest site limit" prop:value=move||max_sites.get() on:input=move|e|max_sites.set(event_target_value(&e))/></label><label>"Maximum fragments"<input aria-label="Digest fragment limit" prop:value=move||max_fragments.get() on:input=move|e|max_fragments.set(event_target_value(&e))/></label><label>"Maximum report bytes"<input aria-label="Digest report byte limit" prop:value=move||report_bytes.get() on:input=move|e|report_bytes.set(event_target_value(&e))/></label></details>
+            {move||bound.get().map(|data|{let sites=data.inspection.inspection.sites.len();let fragments=data.inspection.inspection.fragments.len();let first_report=data.inspection.inspection.clone();let second_report=data.inspection.inspection.clone();let linear_source=data.source.topology==Topology::Linear;view!{<div class="digest-results" data-scan-complete=data.inspection.inspection.scan_complete.to_string() data-products-determined=data.inspection.inspection.products_determined.to_string()>{data.saved_inspection().map(|saved|{let saved=saved.clone();let total=saved.findings.len();view!{<section class="saved-digest-material"><h3>"Fresh saved-material reconstruction"</h3>{saved.source_material.as_ref().map(|material|view!{<div>{crate::cloning::preparation::end_view::summary(&material.duplex)}<p>{format!("Inherited incomplete assessment: {}. Original source modifications: {} known modified · {} eligible unknown · {} known unmodified.",saved.incomplete,material.modifications.known_modified,material.modifications.unknown_eligible,material.modifications.known_unmodified)}</p></div>})}{move||saved.findings.iter().skip(origin_finding_page.get()*20).take(20).map(|finding|view!{<p class="digest-warning">{finding.clone()}</p>}).collect_view()}<div class="digest-actions"><button class="text-tool" disabled=move||origin_finding_page.get()==0 on:click=move|_|origin_finding_page.update(|page|*page=page.saturating_sub(1))>"Previous origin findings"</button><button class="text-tool" disabled={move||(origin_finding_page.get()+1)*20>=total} on:click=move|_|origin_finding_page.update(|page|*page+=1)>"Next origin findings"</button></div></section>}})}{data.inspection.source_material.is_none().then(||view!{<aside class="digest-warning"><p>"Recognition-only inspection: sequence ambiguity or unsupported source chemistry prevents physical duplex reconstruction. Recognition sites remain available; fragment products, material opening and assembly are withheld."</p>{data.inspection.findings.iter().take(20).map(|finding|view!{<p>{finding.clone()}</p>}).collect_view()}<p class="helper">{format!("Showing {} of {} source findings; additional findings remain in the native workspace.",data.inspection.findings.len().min(20),data.inspection.findings_total)}</p></aside>})}<h3>"Recognition and products"</h3><p>{format!("Recognition scan: {}. Product set: {}.",if data.inspection.inspection.recognition_coverage_complete(){"complete nominal specificity"}else{"incomplete or example-only specificity"},if data.inspection.inspection.products_determined{"predicted"}else{"not determined"})}</p>{data.inspection.inspection.limits.iter().map(|limit|view!{<p class="digest-warning">{format!("{} reached. Incomplete evidence cannot establish absence or complete products.",limit_label(*limit))}</p>}).collect_view()}{data.inspection.inspection.diagnostics.iter().map(|d|view!{<p class="digest-warning">{d.clone()}</p>}).collect_view()}
             <section class="digest-cut-selection"><h3>"Choose a cut-defined assembly fragment"</h3><p class="helper">"Pick the first cut, then the second in the source sequence/map, or use the buttons below. Circular paths follow first → second; keep the opposite path for a retained backbone. A same-cut pair can describe a full circle opened at that cut. Internal selected-enzyme cuts must not split the retained path."</p><p>{move||cut_boundary_label(first_boundary.get().as_ref(),&first_report,"First")}</p><p>{move||cut_boundary_label(second_boundary.get().as_ref(),&second_report,"Second")}</p><Show when=move||linear_source><div class="digest-actions"><button class="text-tool" disabled=move||busy.get() on:click=move|_|choose_boundary.run((true,collagene_core::cloning::restriction::cut_selection::Boundary::SourceStart))>"First: source start"</button><button class="text-tool" disabled=move||busy.get() on:click=move|_|choose_boundary.run((true,collagene_core::cloning::restriction::cut_selection::Boundary::SourceEnd))>"First: source end"</button><button class="text-tool" disabled=move||busy.get() on:click=move|_|choose_boundary.run((false,collagene_core::cloning::restriction::cut_selection::Boundary::SourceStart))>"Second: source start"</button><button class="text-tool" disabled=move||busy.get() on:click=move|_|choose_boundary.run((false,collagene_core::cloning::restriction::cut_selection::Boundary::SourceEnd))>"Second: source end"</button></div></Show><Show when=move||!linear_source><label class="checkbox-label"><input type="checkbox" aria-label="Keep complementary digest cut path" prop:checked=move||complement.get() on:change=move|e|{stop.run(());complement.set(event_target_checked(&e));}/>"Keep opposite path (outside selected cut interval)"</label></Show><div class="digest-actions"><button class="text-tool" on:click=clear_boundaries>"Clear boundaries / start new pair"</button><button class="button primary" disabled=move||busy.get()||first_boundary.with(Option::is_none)||second_boundary.with(Option::is_none) on:click=move|_|use_boundaries.run(())>"Use selected cut boundaries in assembly"</button></div></section>
-    <h3>{format!("{sites} recognition sites")}</h3><p class="helper">"Recognition ranges are original source bases, 1-based inclusive. Strand cuts are boundaries measured from the source origin; 0 is before the first base."</p>{data.inspection.inspection.sites.iter().skip(site_page.get()*25).take(25).map(|site|{let index=site.index;view!{<article class="digest-site"><button class="result-entry" on:click=move|_|navigate.run(index)>{format!("{} · {} · {}{}",site.enzyme,span_label(site),if site.reverse{"reverse"}else{"forward"},if site.certain{""}else{" · possible"})}</button><p>{format!("Top / bottom cut boundaries: {} / {}",cut_label(site.top_cut,site.top_boundary),cut_label(site.bottom_cut,site.bottom_boundary))}</p><div class="digest-actions"><button class="text-tool" disabled=move||busy.get() on:click=move|_|{choose_boundary.run((true,collagene_core::cloning::restriction::cut_selection::Boundary::Cut{site_index:index}));navigate.run(index);}>"Use as first boundary"</button><button class="text-tool" disabled=move||busy.get() on:click=move|_|{choose_boundary.run((false,collagene_core::cloning::restriction::cut_selection::Boundary::Cut{site_index:index}));navigate.run(index);}>"Use as second boundary"</button></div>{site.diagnostics.iter().map(|d|view!{<p class="digest-warning">{site_diagnostic(*d)}</p>}).collect_view()}</article>}}).collect_view()}<div class="digest-actions"><button class="button secondary" disabled=move||site_page.get()==0 on:click=move|_|site_page.update(|p|*p=p.saturating_sub(1))>"Previous digest sites"</button><button class="button secondary" disabled={move||(site_page.get()+1)*25>=sites} on:click=move|_|site_page.update(|p|*p+=1)>"Next digest sites"</button></div>
-            <h3>"Reference-strand fragment lengths"</h3><p class="fragment-sizes">{data.inspection.inspection.ref_top_lengths.as_ref().map(|lengths|lengths.iter().take(100).map(|n|format!("{n} nt")).collect::<Vec<_>>().join(" · ")).unwrap_or_else(||"Not determined from this recognition evidence.".into())}</p><p class="helper">"First 100 lengths shown, following the reference/top strand and sorted by size. The JSON evidence retains every determined length. Physical summaries below use ascending reference cut order; staggered ends can give different top and bottom lengths."</p>
-            <h3>{format!("{fragments} virtual fragment(s)")}</h3>{data.inspection.inspection.fragments.iter().skip(fragment_page.get()*25).take(25).map(|fragment|{let index=fragment.index;let circular=fragment.duplex.topology==Topology::Circular;let ends=fragment.duplex.ends.as_ref().map(|(a,b)|format!("Left: {} · right: {}",end_label(a),end_label(b))).unwrap_or_else(||"Uncut circular substrate: no free ends".into());view!{<article class="digest-fragment"><h4>{format!("Fragment {} · {}",index+1,if fragment.duplex.topology==Topology::Circular{"circular"}else{"linear"})}</h4><p>{format!("{} nt top / {} nt bottom · original reference start {}",fragment.duplex.top_length,fragment.duplex.bottom_length,fragment.top_start+1)}</p><p>{ends}</p>{data.saved_inspection().and_then(|saved|saved.fragment_modifications.get(index)).map(|mods|view!{<p class="helper">{format!("Retained positional calls: {} modified · {} eligible unknown · {} unmodified",mods.known_modified,mods.unknown_eligible,mods.known_unmodified)}</p>})}<div class="digest-actions"><button class="button secondary" disabled=move||busy.get() on:click=move|_|navigate_fragment.run(index)>"View fragment in source"</button><button class="button primary" disabled=move||busy.get()||circular on:click=move|_|use_in_assembly.run(index)>"Use in active assembly slot"</button><button class="button secondary" disabled=move||busy.get() on:click=move|_|open.run(index)>"Open fragment"</button><button class="button secondary" disabled=move||busy.get() on:click=move|_|export_product.run(index)>{move||if product_busy.get()==Some(index){"Reconstructing…"}else{"Export fragment GenBank"}}</button></div></article>}}).collect_view()}<div class="digest-actions"><button class="button secondary" disabled=move||fragment_page.get()==0 on:click=move|_|fragment_page.update(|p|*p=p.saturating_sub(1))>"Previous digest fragments"</button><button class="button secondary" disabled={move||(fragment_page.get()+1)*25>=fragments} on:click=move|_|fragment_page.update(|p|*p+=1)>"Next digest fragments"</button></div><button class="button secondary full" on:click=export_report>"Download digest evidence"</button><p class="helper">"Opening reconstructs the fragment again and retains its exact source event in the workspace. GenBank preserves a reference/annotation view. Exact duplex termini, modifications, retained source ancestry and reaction limitations require the native workspace."</p></div>}})}
+    <h3>{format!("{sites} observed recognition sites")}</h3>
+    <p class="helper">"Recognition uses 1-based source bases; cuts are boundaries, with 0 before the first base. Choose a paired break to bound a duplex fragment."</p>
+    {data.inspection.inspection.sites.iter().skip(site_page.get() * 25).take(25).map(|site| {
+        let index = site.index;
+        view! {
+            <article class="digest-site">
+                <button class="result-entry" on:click=move |_| navigate.run(index)>
+                    {format!("{} · {} · {}{}", site.enzyme, span_label(site), if site.reverse { "reverse" } else { "forward" }, if site.certain { "" } else { " · possible" })}
+                </button>
+                <p>{crate::restriction::cut_display::placements(&site.cuts)}</p>
+                {site.cuts.iter().filter(|cut| cut.require_pair().is_ok()).map(|cut| {
+                    let cut_index = cut.cut_index;
+                    view! {
+                        <div class="digest-actions">
+                            <span>{format!("Paired break {}", cut_index + 1)}</span>
+                            <button class="text-tool" disabled=move || busy.get() on:click=move |_| {
+                                choose_boundary.run((true, collagene_core::cloning::restriction::cut_selection::Boundary::Cut { site_index: index, cut_index }));
+                                navigate.run(index);
+                            }>"Use as first boundary"</button>
+                            <button class="text-tool" disabled=move || busy.get() on:click=move |_| {
+                                choose_boundary.run((false, collagene_core::cloning::restriction::cut_selection::Boundary::Cut { site_index: index, cut_index }));
+                                navigate.run(index);
+                            }>"Use as second boundary"</button>
+                        </div>
+                    }
+                }).collect_view()}
+                {site.diagnostics.iter().map(|diagnostic| view! { <p class="digest-warning">{site_diagnostic(*diagnostic)}</p> }).collect_view()}
+            </article>
+        }
+    }).collect_view()}
+    <div class="digest-actions">
+        <button class="button secondary" disabled=move || site_page.get() == 0 on:click=move |_| site_page.update(|page| *page = page.saturating_sub(1))>"Previous digest sites"</button>
+        <button class="button secondary" disabled={move || (site_page.get() + 1) * 25 >= sites} on:click=move |_| site_page.update(|page| *page += 1)>"Next digest sites"</button>
+    </div>
+            <h3>"Reference-strand fragment lengths"</h3><p class="fragment-sizes">{data.inspection.inspection.ref_top_lengths.as_ref().map(|lengths|lengths.iter().take(100).map(|n|format!("{n} nt")).collect::<Vec<_>>().join(" · ")).unwrap_or_else(||"Not determined from this recognition evidence.".into())}</p><p class="helper">"First 100 lengths shown, following the reference/top strand and sorted by size. Physical summaries below use ascending reference cut order; staggered ends can give different top and bottom lengths."</p>
+            <h3>{format!("{fragments} virtual fragment(s)")}</h3>{data.inspection.inspection.fragments.iter().skip(fragment_page.get()*25).take(25).map(|fragment|{let index=fragment.index;let circular=fragment.duplex.topology==Topology::Circular;let ends=fragment.duplex.ends.as_ref().map(|(a,b)|format!("Left: {} · right: {}",end_label(a),end_label(b))).unwrap_or_else(||"Uncut circular substrate: no free ends".into());view!{<article class="digest-fragment"><h4>{format!("Fragment {} · {}",index+1,if fragment.duplex.topology==Topology::Circular{"circular"}else{"linear"})}</h4><p>{format!("{} nt top / {} nt bottom · original reference start {}",fragment.duplex.top_length,fragment.duplex.bottom_length,fragment.top_start+1)}</p><p>{ends}</p>{data.saved_inspection().and_then(|saved|saved.fragment_modifications.get(index)).map(|mods|view!{<p class="helper">{format!("Retained positional calls: {} modified · {} eligible unknown · {} unmodified",mods.known_modified,mods.unknown_eligible,mods.known_unmodified)}</p>})}<div class="digest-actions"><button class="button secondary" disabled=move||busy.get() on:click=move|_|navigate_fragment.run(index)>"View fragment in source"</button><button class="button primary" disabled=move||busy.get()||circular on:click=move|_|use_in_assembly.run(index)>"Use in active assembly slot"</button><button class="button secondary" disabled=move||busy.get() on:click=move|_|open.run(index)>"Open fragment"</button><button class="button secondary" disabled=move||busy.get() on:click=move|_|export_product.run(index)>{move||if product_busy.get()==Some(index){"Reconstructing…"}else{"Export fragment GenBank"}}</button></div></article>}}).collect_view()}<div class="digest-actions"><button class="button secondary" disabled=move||fragment_page.get()==0 on:click=move|_|fragment_page.update(|p|*p=p.saturating_sub(1))>"Previous digest fragments"</button><button class="button secondary" disabled={move||(fragment_page.get()+1)*25>=fragments} on:click=move|_|fragment_page.update(|p|*p+=1)>"Next digest fragments"</button></div><p class="helper">"Opening reconstructs the fragment again and retains its exact source event in the workspace. GenBank preserves a reference/annotation view. Exact duplex termini, modifications, retained source ancestry and reaction limitations require the native workspace."</p></div>}})}
             </section>
         }.into_any()
 }
@@ -1265,12 +1284,12 @@ fn SavedDigestView(
     view! {
         <section class="saved-digest-review">
             <h3>{bound.with_value(|r|format!("{} · saved historical digest",r.name))}</h3>
-            <p class="helper">"Historical inspection evidence only. This view does not establish current freshness, measured cleavage or a verified cloning product. Source heads and current digest results are unchanged."</p>
+            <p class="helper">"Saved prediction. Run again for current results; this does not establish experimental cleavage."</p>
             <details><summary>"Exact source, catalog and options"</summary>
-                <p>{bound.with_value(|r|format!("Document {} · event {} · revision {}",r.recipe.source.document_id,r.recipe.source.event_id,r.recipe.source.revision))}</p>
-                <p>{bound.with_value(|r|format!("Catalog {} · content {} · saved engine {} · batch {}",r.recipe.selection.catalog_edition,r.recipe.selection.catalog_content_hash,r.report.engine_version,r.report.context_revision))}</p>
+                <p>{bound.with_value(|r|format!("Source {} · event {}",r.recipe.source.document_id,r.recipe.source.event_id))}</p>
+                <p>{bound.with_value(|r|format!("Catalogue {}",r.recipe.selection.catalog_edition))}</p>
                 <p>{bound.with_value(|r|format!("Assumed complete cleavage; reaction setup is documentary and methylation remains unassessed. Limits: {} comparisons · {} sites · {} fragments · {} report bytes.",r.recipe.options.max_comparisons,r.recipe.options.max_sites,r.recipe.options.max_fragments,r.recipe.options.max_report_bytes))}</p>
-                <ul>{bound.with_value(|r|r.recipe.selection.enzymes.iter().map(|enzyme|view!{<li>{format!("{} [{}] · {} · top cut {} · bottom cut {}",enzyme.enzyme.name,enzyme.id,enzyme.enzyme.recognition,enzyme.enzyme.top_cut,enzyme.enzyme.bottom_cut)}</li>}).collect_view())}</ul>
+                <ul>{bound.with_value(|r|r.recipe.selection.enzymes.iter().map(|enzyme|view!{<li>{format!("{} · {} · {}",enzyme.enzyme.name,enzyme.enzyme.recognition,crate::restriction::cut_display::mechanism(&enzyme.enzyme.mechanism))}</li>}).collect_view())}</ul>
             </details>
             {bound.with_value(|r| r.recipe.conditions.as_ref().map(|options| view! {
                 <details><summary>"Saved reaction conditions · historical"</summary>
@@ -1280,7 +1299,7 @@ fn SavedDigestView(
                 </details>
             }))}
             {catalog_status.map(|error|view!{<p class="digest-warning">{format!("The saved catalog pin cannot currently be replayed: {error}. Historical evidence remains inspectable; no enzyme substitution is made.")}</p>})}
-            <p class="helper">{bound.with_value(|r|format!("Saved recognition scan: {} · saved product set: {} · {} sites · {} fragments.",if r.report.inspection.scan_complete{"complete"}else{"incomplete"},if r.report.inspection.products_determined{"determined under its stated model"}else{"undetermined"},r.report.inspection.sites.len(),r.report.inspection.fragments.len()))}</p>
+            <p class="helper">{bound.with_value(|r|format!("Saved recognition scan: {} · saved product set: {} · {} sites · {} fragments.",if r.report.inspection.recognition_coverage_complete(){"complete nominal specificity"}else{"incomplete or example-only specificity"},if r.report.inspection.products_determined{"determined under its stated model"}else{"undetermined"},r.report.inspection.sites.len(),r.report.inspection.fragments.len()))}</p>
             {bound.with_value(|r|r.report.inspection.limits.iter().map(|limit|view!{<p class="digest-warning">{format!("Saved limit reached: {}",limit_label(*limit))}</p>}).collect_view())}
             {bound.with_value(|r|r.report.inspection.diagnostics.iter().map(|diagnostic|view!{<p class="digest-warning">{diagnostic.clone()}</p>}).collect_view())}
             <div class="digest-actions">
@@ -1292,7 +1311,7 @@ fn SavedDigestView(
             <details><summary>"Saved recognition-site evidence"</summary>
                 {move||{
                     let count=bound.with_value(|r|r.report.inspection.sites.len());let pages=count.div_ceil(100).max(1);let page=site_page.get().min(pages-1);
-                    let sites=bound.with_value(|r|r.report.inspection.sites.iter().skip(page*100).take(100).map(|site|view!{<article><strong>{site.enzyme.clone()}</strong><p>{format!("{} · {} · top boundary {} · bottom boundary {}",span_label(site),if site.certain{"certain recognition"}else{"possible recognition"},cut_label(site.top_cut,site.top_boundary),cut_label(site.bottom_cut,site.bottom_boundary))}</p>{site.diagnostics.iter().map(|diagnostic|view!{<p class="digest-warning">{site_diagnostic(*diagnostic)}</p>}).collect_view()}</article>}).collect_view());
+                    let sites=bound.with_value(|r|r.report.inspection.sites.iter().skip(page*100).take(100).map(|site|view!{<article><strong>{site.enzyme.clone()}</strong><p>{format!("{} · {} · {}",span_label(site),if site.certain{"certain recognition"}else{"possible recognition"},crate::restriction::cut_display::placements(&site.cuts))}</p>{site.diagnostics.iter().map(|diagnostic|view!{<p class="digest-warning">{site_diagnostic(*diagnostic)}</p>}).collect_view()}</article>}).collect_view());
                     view!{<div>{sites}<p class="helper">{format!("{} saved sites · page {} of {}",count,page+1,pages)}</p><div class="digest-actions"><button class="text-tool" disabled={page==0} on:click=move|_|{site_page.set(page.saturating_sub(1));}>"Previous saved sites"</button><button class="text-tool" disabled={page+1>=pages} on:click=move|_|{site_page.set((page+1).min(pages-1));}>"Next saved sites"</button></div></div>}
                 }}
             </details>
@@ -1306,11 +1325,6 @@ fn SavedDigestView(
                     view!{<div>{fragments}<p class="helper">{format!("{} saved fragments · page {} of {}",count,page+1,pages)}</p><div class="digest-actions"><button class="text-tool" disabled={page==0} on:click=move|_|{fragment_page.set(page.saturating_sub(1));}>"Previous saved fragments"</button><button class="text-tool" disabled={page+1>=pages} on:click=move|_|{fragment_page.set((page+1).min(pages-1));}>"Next saved fragments"</button></div></div>}
                 }}
             </details>
-            <button class="text-tool" on:click=move|_|{
-                let mut bytes=Json(Vec::new());
-                let result=bound.with_value(|record|serde_json::to_writer_pretty(&mut bytes,record.as_ref()).map_err(|e|e.to_string())).and_then(|()|ExportArtifact::prepare("saved-digest.json","application/json",&bytes.0));
-                crate::io::download::complete_download(result,move|result|{if status.try_get_untracked().is_some(){if let Err(error)=result{status.set(error);}}});
-            }>"Download historical digest recipe and evidence"</button>
             <p class="helper" role="status">{move||status.get()}</p>
         </section>
     }.into_any()
@@ -1328,122 +1342,26 @@ pub fn DigestProvenance(molecule: Memo<Molecule>) -> impl IntoView {
                     .contains_key("source:restriction_inspection:recipe")
         })
     });
-    let recipe = Memo::new(move |_| {
+    let error = Memo::new(move |_| {
         molecule.with(|m| {
             restriction_inspection::unverified_recipe(m)
-                .map(|r| {
-                    r.and_then(|_| m.metadata.get(restriction_inspection::RECIPE_KEY).cloned())
+                .map_err(|error| error.to_string())
+                .and_then(|_| {
+                    catalog_digest::unverified_selection(m).map_err(|error| error.to_string())
                 })
-                .map_err(|e| e.to_string())
+                .err()
+                .unwrap_or_default()
         })
     });
-    let catalog_recipe = Memo::new(move |_| -> Result<Option<String>, String> {
-        molecule.with(|m| {
-            let Some(raw) = m
-                .metadata
-                .get(catalog_digest::RECIPE_KEY)
-                .or_else(|| m.metadata.get(catalog_digest::IMPORTED_RECIPE_KEY))
-            else {
-                return Ok(None);
-            };
-            catalog_digest::unverified_selection(m).map_err(|e| e.to_string())?;
-            Ok(Some(raw.clone()))
-        })
-    });
-    let status = RwSignal::new(String::new());
-    view! {<Show when=move||retained.get()><details class="digest-provenance"><summary>"Saved virtual-digest provenance · unverified"</summary><p>"Saved recipes and end summaries do not restore a current digest or prove experimental cleavage. Open the original source from workspace history and run a new digest before reusing its predictions. Text exports may retain only bounded producer comments; keep the native workspace for exact source history."</p><Show when=move||recipe.get().is_ok_and(|r|r.is_some())><button class="button secondary" on:click=move|_|match recipe.get_untracked(){Ok(Some(raw))=>crate::io::download::download_with_completion("digest-retained-recipe.json","application/json",raw.as_bytes(),move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e)}}),Err(e)=>status.set(e),_=>status.set("A complete native producer recipe is not present.".into())}>"Download retained digest recipe"</button></Show><Show when=move||catalog_recipe.get().is_ok_and(|r|r.is_some())><p class="helper">"The retained catalog edition, content hash, ordered enzyme identities and geometry are unverified producer claims. They do not select current enzymes or restore a current result."</p><button class="button secondary" on:click=move|_|match catalog_recipe.get_untracked(){Ok(Some(raw))=>crate::io::download::download_with_completion("digest-retained-catalog.json","application/json",raw.as_bytes(),move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e)}}),Err(e)=>status.set(e),_=>{}}>"Download retained catalog selection"</button></Show><p class="digest-warning">{move||catalog_recipe.get().err().unwrap_or_default()}</p><p class="helper" role="status">{move||status.get()}</p></details></Show>}
-}
+    view! {
+        <Show when=move || retained.get()>
+            <details class="digest-provenance">
+                <summary>"Saved virtual digest"</summary>
 
-fn catalog_temperature_label(t: i32) -> String {
-    if t % 1000 == 0 {
-        format!("{} °C", t / 1000)
-    } else {
-        format!("{}.{:03} °C", t / 1000, t % 1000)
+                <p class="digest-warning">{move || error.get()}</p>
+            </details>
+        </Show>
     }
-}
-fn catalog_condition_label(condition: &catalog::Condition) -> String {
-    match condition {
-        catalog::Condition::IncubationTemperature => "Incubation temperature".into(),
-        catalog::Condition::BufferActivity {
-            buffer,
-            temperature_milli_c,
-        } => {
-            format!(
-                "{buffer} activity at {}",
-                catalog_temperature_label(*temperature_milli_c)
-            )
-        }
-        catalog::Condition::Methylation { system } => format!(
-            "{} methylation sensitivity",
-            match system {
-                catalog::MethylationSystem::Dam => "Dam",
-                catalog::MethylationSystem::Dcm => "Dcm",
-                catalog::MethylationSystem::CpG => "CpG",
-            }
-        ),
-    }
-}
-fn catalog_value_label(value: &catalog::FactValue) -> String {
-    match value {
-        catalog::FactValue::TemperatureMilliC(t) => catalog_temperature_label(*t),
-        catalog::FactValue::Percent(p) => format!("{p}% relative activity"),
-        catalog::FactValue::LessThanPercent(p) => format!("<{p}% relative activity"),
-        catalog::FactValue::Unknown(reason) => format!("Unknown: {reason}"),
-        catalog::FactValue::Methylation(sensitivity) => match sensitivity {
-            catalog::Sensitivity::NotSensitive => "Not sensitive under the documentary profile",
-            catalog::Sensitivity::Blocked => "Blocked",
-            catalog::Sensitivity::Impaired => "Impaired",
-            catalog::Sensitivity::BlockedOverlapping => "Blocked by overlapping methylation",
-            catalog::Sensitivity::ImpairedOverlapping => "Impaired by overlapping methylation",
-            catalog::Sensitivity::BlockedSomeOverlappingCombinations => {
-                "Blocked in some overlapping combinations"
-            }
-            catalog::Sensitivity::ImpairedSomeOverlappingCombinations => {
-                "Impaired in some overlapping combinations"
-            }
-        }
-        .into(),
-    }
-}
-fn catalog_citations(
-    catalog: &catalog::Catalog,
-    citations: &[catalog::Citation],
-) -> impl IntoView + use<> {
-    citations.iter().filter_map(|citation| {
-        let source = catalog.edition().sources.iter().find(|s| s.id == citation.source)?;
-        Some(view!{<li><a href=source.url.clone() target="_blank" rel="noopener noreferrer">{format!("{} · {}",source.publisher,source.edition)}</a><span>{format!(" — {} · reviewed {}",citation.locator,source.retrieved_on)}</span></li>})
-    }).collect_view()
-}
-fn catalog_evidence(catalog: &catalog::Catalog, names: &[String]) -> impl IntoView + use<> {
-    catalog.edition().enzymes.iter().filter(|enzyme| names.contains(&enzyme.name)).map(|enzyme| {
-        let forms = catalog.edition().formulations.iter().filter(|f|f.enzyme==enzyme.id).collect::<Vec<_>>();
-        let geometry = &enzyme.geometry;
-        let form_views = forms.iter().map(|formulation| {
-            let mut conditions = formulation.evidence.iter().map(|v|v.condition.clone()).collect::<Vec<_>>();
-            conditions.sort();conditions.dedup();
-            let observations = conditions.into_iter().map(|condition| {
-                let mut contexts = formulation.evidence.iter().filter(|v|v.condition==condition).map(|v|v.context.clone()).collect::<Vec<_>>();
-                contexts.sort();contexts.dedup();
-                let context_notice = if contexts.len()>1 { "Multiple documentary contexts: review each separately." } else { "" };
-                let context_views = contexts.into_iter().map(|context| {
-                    let (state, value) = match catalog.resolve(&formulation.id, &condition, Some(&context)) {
-                        Ok(catalog::Resolution::Known { value, .. }) => ("Known documentary observation",catalog_value_label(value)),
-                        Ok(catalog::Resolution::Unknown(_)) => ("Unknown", "No known value in this context.".into()),
-                        Ok(catalog::Resolution::Conflict(_)) => ("Conflicting evidence", "The observations disagree; no single value is selected.".into()),
-                        Ok(catalog::Resolution::ContextRequired(_)) => ("Context required", "Choose an exact documentary context.".into()),
-                        Err(error) => ("Unavailable",error.to_string()),
-                    };
-                    let evidence = formulation.evidence.iter().filter(|v|v.condition==condition&&v.context==context).map(|fact| {
-                        view!{<div class="digest-catalog-observation"><p>{catalog_value_label(&fact.value)}</p>{fact.qualifiers.iter().map(|q|view!{<p class="digest-warning">{q.clone()}</p>}).collect_view()}<ul class="digest-catalog-citations">{catalog_citations(catalog,&fact.citations)}</ul></div>}
-                    }).collect_view();
-                    view!{<div class="digest-catalog-context" data-evidence-state=state><p><strong>{state}</strong>{format!(" · {value}")}</p><p class="helper">{format!("Context: {context}")}</p>{evidence}</div>}
-                }).collect_view();
-                view!{<section class="digest-catalog-fact"><h5>{catalog_condition_label(&condition)}</h5><p class="helper">{context_notice}</p>{context_views}</section>}
-            }).collect_view();
-            view!{<details class="digest-formulation" data-formulation-id=formulation.id.clone()><summary>{format!("{} · {} {}",formulation.name,formulation.vendor,formulation.product_code)}</summary><p class="helper">{formulation.formulation_scope.clone()}</p><p class="helper">"Documentary values apply to this formulation and context. They do not establish cleavage, buffer compatibility or reaction success for this digest."</p>{observations}</details>}
-        }).collect_view();
-        view!{<section class="digest-catalog-identity" data-catalog-enzyme=enzyme.id.clone()><h4>{enzyme.name.clone()}</h4><p>{format!("{} · strand-cut boundaries {} / {} relative to recognition start",geometry.recognition,geometry.top_cut,geometry.bottom_cut)}</p><ul class="digest-catalog-citations">{catalog_citations(catalog,&enzyme.citations)}</ul>{if forms.is_empty(){Some(view!{<p class="digest-catalog-unknown">"Unknown: no vendor formulation or condition evidence has been curated for this identity. Geometry alone does not supply reaction conditions."</p>})}else{None}}{form_views}</section>}
-    }).collect_view()
 }
 
 fn cut_boundary_label(
@@ -1454,28 +1372,35 @@ fn cut_boundary_label(
     use collagene_core::cloning::restriction::cut_selection::Boundary;
     match boundary {
         None => format!("{label} boundary: not selected"),
-        Some(Boundary::SourceStart) => format!("{label}: source start · top/bottom boundary 0"),
-        Some(Boundary::SourceEnd) => format!(
-            "{label}: source end · top/bottom boundary {}",
-            report.source_length
-        ),
-        Some(Boundary::Cut { site_index }) => report
+        Some(Boundary::SourceStart) => format!("{label}: source start"),
+        Some(Boundary::SourceEnd) => {
+            format!("{label}: source end · boundary {}", report.source_length)
+        }
+        Some(Boundary::Cut {
+            site_index,
+            cut_index,
+        }) => report
             .sites
             .get(*site_index)
-            .map(|s| {
-                format!(
-                    "{label}: {} at {} · top/bottom cuts {} / {}{}",
-                    s.enzyme,
-                    span_label(s),
-                    cut_label(s.top_cut, s.top_boundary),
-                    cut_label(s.bottom_cut, s.bottom_boundary),
-                    if s.certain {
-                        ""
-                    } else {
-                        " · possible recognition"
-                    }
-                )
+            .filter(|site| site.index == *site_index)
+            .and_then(|site| {
+                site.cuts
+                    .get(*cut_index)
+                    .filter(|cut| cut.cut_index == *cut_index)
+                    .map(|cut| {
+                        format!(
+                            "{label}: {} at {} · {}{}",
+                            site.enzyme,
+                            span_label(site),
+                            crate::restriction::cut_display::placements(std::slice::from_ref(cut)),
+                            if site.certain {
+                                ""
+                            } else {
+                                " · possible recognition"
+                            }
+                        )
+                    })
             })
-            .unwrap_or_else(|| format!("{label}: site no longer available; choose again")),
+            .unwrap_or_else(|| format!("{label}: cut no longer available; choose again")),
     }
 }

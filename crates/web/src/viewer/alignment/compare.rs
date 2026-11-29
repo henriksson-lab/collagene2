@@ -518,7 +518,7 @@ pub fn ComparePanel(
                 <button class="text-tool" disabled=move || query_page.get()==0
                     on:click=move |_| query_page.update(|page| *page=page.saturating_sub(1))>"Previous query documents"</button>
                 <span>{move || format!("Document page {}",query_page.get()+1)}</span>
-                <button class="text-tool" disabled=move || query_page.get()+1>=query_options.get().len().div_ceil(100)
+                <button class="text-tool" disabled=move || { query_page.get()+1>=query_options.get().len().div_ceil(100) }
                     on:click=move |_| query_page.update(|page| *page+=1)>"Next query documents"</button>
             </div>
             {move||saved_query.get().map(|query|view!{<p class="helper">{format!("Pinned saved query: {}. Choosing a query document switches to its current version.",query.molecule.name)}</p>})}
@@ -549,9 +549,9 @@ pub fn ComparePanel(
                     design=design_binding consensus_options=query_options source_info
                     get_workspace workspace_busy epoch comparison=semantic_comparison on_save on_navigate/>
             </Show>
-            <details><summary>"Saved comparisons"</summary><p class="helper">"Saved results reopen as historical evidence. They never restore a current verification result."</p>{move||{
+            <details><summary>"Saved comparisons"</summary><p class="helper">"Saved comparisons use the recorded sequences. Recompute after changes."</p>{move||{
                 let all=saved.get();let pages=all.len().div_ceil(10).max(1);let current=saved_page.get().min(pages-1);
-                let rows=all.into_iter().skip(current*10).take(10).map(|summary|{let hash=summary.attachment_hash;view!{<article><p>{format!("{} → {}",summary.reference_name,summary.query_name)}</p><button class="text-tool" on:click=move|_|reopen.run(hash.clone())>"Open historical comparison"</button></article>}}).collect_view();
+                let rows=all.into_iter().skip(current*10).take(10).map(|summary|{let hash=summary.attachment_hash;view!{<article><p>{format!("{} → {}",summary.reference_name,summary.query_name)}</p><button class="text-tool" on:click=move|_|reopen.run(hash.clone())>"Open saved comparison"</button></article>}}).collect_view();
                 view!{<div>{rows}</div><div class="method-row-actions"><button class="text-tool" disabled=current==0 on:click=move|_|saved_page.set(current.saturating_sub(1))>"Previous comparisons"</button><span>{format!("Page {} of {pages}",current+1)}</span><button class="text-tool" disabled={current+1>=pages} on:click=move|_|saved_page.set((current+1).min(pages-1))>"Next comparisons"</button></div>}
             }}</details>
         </div>

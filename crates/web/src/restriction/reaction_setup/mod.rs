@@ -3,4 +3,4 @@ pub(crate) mod model;
 #[cfg(target_arch = "wasm32")]
 pub(super) mod results;
 #[cfg(target_arch = "wasm32")]
-pub(super) mod view;
+pub(crate) mod view;

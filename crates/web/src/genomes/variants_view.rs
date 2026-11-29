@@ -14,9 +14,7 @@ use collagene_core::{
 };
 use collagene_model::{Alphabet, Molecule};
 use leptos::prelude::*;
-use serde::Serialize;
 use std::{
-    io::{self, Write},
     rc::Rc,
     sync::{
         Arc,
@@ -67,29 +65,6 @@ fn coordinates(report: &reference::Report) -> Vec<(usize, usize)> {
         .filter(|(a, b)| a < b)
         .into_iter()
         .collect()
-}
-struct JsonBytes(Vec<u8>);
-impl Write for JsonBytes {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        if self
-            .0
-            .len()
-            .checked_add(bytes.len())
-            .is_none_or(|n| n > session::MAX_EXPORT_BYTES)
-        {
-            return Err(io::Error::other(
-                "Variant evidence download exceeds byte limit",
-            ));
-        }
-        self.0
-            .try_reserve(bytes.len())
-            .map_err(|_| io::Error::other("Variant evidence allocation"))?;
-        self.0.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
 }
 #[derive(Clone)]
 struct Mapping {
@@ -703,42 +678,7 @@ pub fn VariantPanel(
             }
         });
     });
-    let download_evidence = Callback::new(move |()| {
-        let Some(fresh) = current_check() else {
-            return;
-        };
-        let design = current_preview();
-        #[derive(Serialize)]
-        struct Evidence<'a> {
-            interpretation: &'static str,
-            document_event: &'a str,
-            checked: &'a session::Checked,
-            preview: Option<&'a session::Previewed>,
-        }
-        let value = Evidence {
-            interpretation: "Saved source checking and literal-design evidence only. Recompute from the original file and actual current DNA/event. No allele presence, genotype, clinical meaning, build identity or inherited chemistry is established.",
-            document_event: &fresh.mapping.event,
-            checked: fresh.value.as_ref(),
-            preview: design.as_ref().map(|p| p.value.as_ref()),
-        };
-        let mut bytes = JsonBytes(vec![]);
-        match serde_json::to_writer(&mut bytes, &value) {
-            Ok(()) => crate::io::download::download_with_completion(
-                "variant-reference-evidence.json",
-                "application/json",
-                &bytes.0,
-                move |result| {
-                    if status.try_get_untracked().is_none() {
-                        return;
-                    }
-                    if let Err(error) = result {
-                        status.set(error)
-                    }
-                },
-            ),
-            Err(error) => status.set(error.to_string()),
-        }
-    });
+
     let batch_source = Memo::new(move |_| {
         prepared.with(|value| value.as_ref().map(|p| p.summary.source_hash.clone()))
     });
@@ -818,47 +758,7 @@ pub fn VariantPanel(
         },
     );
     let batch_export_alive = alive.clone();
-    let export_batch = Callback::new(move |(report, done): super::variant_guides::Export| {
-        if busy.get_untracked() {
-            done.run(Err("Variant worker is busy".into()));
-            return;
-        }
-        let Some(worker) = client.get_value() else {
-            done.run(Err("Variant worker has closed".into()));
-            return;
-        };
-        let revision = match collagene_core::review::variants::guides::export_revision(&report) {
-            Ok(value) => value,
-            Err(error) => {
-                done.run(Err(error.to_string()));
-                return;
-            }
-        };
-        let ticket = generation.get_untracked();
-        let id = next_id();
-        let alive = batch_export_alive.clone();
-        busy.set(true);
-        spawn_local(async move {
-            let result = ask(
-                worker,
-                id,
-                revision,
-                AnalysisJob::ExportVariantGuideBatch {
-                    report: (*report).clone(),
-                },
-            )
-            .await;
-            if !alive.load(Ordering::Relaxed) || generation.get_untracked() != ticket {
-                return;
-            }
-            busy.set(false);
-            done.run(match result {
-                Ok(AnalysisResult::VariantGuideBatchExport(value)) => Ok(value),
-                Ok(_) => Err("Unexpected collection-guide export response".into()),
-                Err(error) => Err(error),
-            });
-        });
-    });
+
     prepare.run(());
     view! {<section class="variants-panel" aria-label="VCF/BCF variant evidence">
         <h2>{format!("{} · {} variant evidence",name,format_name(format))}</h2>
@@ -870,7 +770,7 @@ pub fn VariantPanel(
         <div class="variant-table-wrap"><table class="variant-rows"><thead><tr><th>"Record"</th><th>"Reported chromosome"</th><th>"POS (1-based)"</th><th>"Declared REF"</th><th>"Declared ALT"</th><th>"QUAL / FILTER"</th></tr></thead><tbody><For each=move||page.with(|p|p.as_ref().map(|p|p.rows.iter().cloned().map(Arc::new).collect::<Vec<_>>()).unwrap_or_default()) key=|row|row.index children={move|row:Arc<session::Row>|{let index=row.index;let chosen=row.clone();view!{<tr data-variant-index=index class:active=move||selected.with(|row|row.as_ref().is_some_and(|row|row.index==index))><td><button class="text-tool" disabled=move||busy.get() on:click=move|_|{selected.set(Some(chosen.clone()));alternate.set(String::new());checked.set(None);preview.set(None);}>{format!("Select {}",index+1)}</button></td><td>{row.reference_name.clone()}</td><td>{row.position_1based.map(|p|p.to_string()).unwrap_or_else(||"unavailable".into())}</td><td>{field(&row,3,80)}</td><td>{field(&row,4,80)}</td><td>{format!("{} / {}",field(&row,5,40),field(&row,6,80))}</td></tr>}}}/></tbody></table></div>
         {move||selected.get().map(|row|view!{<details open class="variant-record"><summary>{format!("Canonical VCF record {} · bounded text preview",row.index+1)}</summary><pre>{clip(&row.vcf)}</pre><p class="helper">"Columns are CHROM POS ID REF ALT QUAL FILTER INFO FORMAT followed by header-ordered sample/genotype columns. Preview clips long fields; this is normalized syntax, not the original lexical byte artifact. Genotypes never select an alternate here."</p><p>{format!("INFO (prefix): {}",field(&row,7,500))}</p><p>{format!("FORMAT (prefix): {}",field(&row,8,500))}</p><pre>{clip(&row.vcf.trim_end().split('\t').skip(9).take(8).enumerate().map(|(i,value)|format!("Sample column {}: {}\n",i+1,value.chars().take(180).collect::<String>())).collect::<String>())}</pre></details>})}
         <div class="variant-mapping"><label>"Actual DNA reference"<select aria-label="Variant DNA reference" prop:value=move||document.get().map(|index|index.to_string()).unwrap_or_default() on:change=move|event|document.set(event_target_value(&event).parse().ok())><option value="">"Choose an actual DNA document…"</option>{move||documents.get().into_iter().map(|(index,label,_)|view!{<option value=index.to_string()>{label}</option>}).collect_view()}</select></label><label>"Explicit reported chromosome mapping"<input aria-label="Variant chromosome mapping" maxlength="1024" placeholder="Enter the selected record's exact chromosome label" prop:value=move||chromosome.get() on:input=move|event|chromosome.set(event_target_value(&event))/></label><label>"Selected ALT index (one based)"<input type="number" min="1" max="64" aria-label="Variant alternate index" placeholder="1 selects first ALT, independently of genotype" prop:value=move||alternate.get() on:input=move|event|alternate.set(event_target_value(&event))/></label><button class="button primary" disabled=move||busy.get()||selected.with(Option::is_none)||context.with(Option::is_none)||chromosome.with(String::is_empty)||alternate.with(String::is_empty) on:click=move|_|check.run(())>"Check selected REF against DNA"</button></div>
-        {move||current_check().map(|fresh|{let report=&fresh.value.report;let matches=report.outcome==Outcome::ReferenceAlleleMatches;let nav=fresh.clone();let parts=coordinates(report);view!{<section class="variant-reference-check"><h3>"Fresh actual-reference check"</h3><p>{format!("{:?}",report.outcome)}</p><p>{format!("Checked forward reference interval {:?}..{:?} (zero based); explicitly selected ALT {}",report.start,report.end,fresh.options.alternate_index)}</p><details><summary>"Reference binding"</summary><code>{fresh.mapping.event.clone()}</code></details><p>"Declared REF"</p><pre>{clip(&report.declared_reference)}</pre><p>"Actual mapped DNA"</p><pre>{report.actual_reference.as_deref().map(clip).unwrap_or_else(||"Unavailable; no usable forward span inferred.".into())}</pre><p>"Declared selected ALT"</p><pre>{clip(&report.declared_alternative)}</pre><p class="helper">{report.interpretation.clone()}</p><button class="text-tool" disabled=parts.is_empty() on:click=move|_|if current_mapping(&nav.mapping){on_navigate.run((nav.mapping.document,parts.clone()));}>"Show checked reference interval"</button><button class="button secondary" disabled=move||busy.get()||!matches on:click=move|_|make_preview.run(())>"Construct fresh alternate design preview"</button><button class="text-tool" on:click=move|_|download_evidence.run(())>"Download variant checking evidence"</button></section>}})}
+        {move||current_check().map(|fresh|{let report=&fresh.value.report;let matches=report.outcome==Outcome::ReferenceAlleleMatches;let nav=fresh.clone();let parts=coordinates(report);view!{<section class="variant-reference-check"><h3>"Fresh actual-reference check"</h3><p>{format!("{:?}",report.outcome)}</p><p>{format!("Checked forward reference interval {:?}..{:?} (zero based); explicitly selected ALT {}",report.start,report.end,fresh.options.alternate_index)}</p><details><summary>"Reference binding"</summary><code>{fresh.mapping.event.clone()}</code></details><p>"Declared REF"</p><pre>{clip(&report.declared_reference)}</pre><p>"Actual mapped DNA"</p><pre>{report.actual_reference.as_deref().map(clip).unwrap_or_else(||"Unavailable; no usable forward span inferred.".into())}</pre><p>"Declared selected ALT"</p><pre>{clip(&report.declared_alternative)}</pre><p class="helper">{report.interpretation.clone()}</p><button class="text-tool" disabled=parts.is_empty() on:click=move|_|if current_mapping(&nav.mapping){on_navigate.run((nav.mapping.document,parts.clone()));}>"Show checked reference interval"</button><button class="button secondary" disabled=move||busy.get()||!matches on:click=move|_|make_preview.run(())>"Construct fresh alternate design preview"</button></section>}})}
         {move||current_preview().map(|design|{let open=design.clone();let molecule=&design.value.preview.molecule;view!{<section class="variant-design-preview"><h3>"Literal alternate design preview"</h3><p>{format!("{} bases · {:?} · {} annotations",molecule.sequence.len(),molecule.topology,molecule.features.len())}</p><p class="helper">"This is a newly derived reference-only design. It is not prepared DNA, an observed genotype, a confirmed variant or inherited chemical state. Opening it never changes the source reference document."</p><button class="button secondary" disabled=move||busy.get() on:click=move|_|{if !current_mapping(&open.checked.mapping){return;}let molecule=&open.value.preview.molecule;if molecule.metadata.get("source:legacy:chemistry_unmapped").map(String::as_str)!=Some("true")||molecule.metadata.get("variant:reference_only").map(String::as_str)!=Some("true"){status.set("Preview lost its reference-only chemistry guards.".into());return;}if let Err(error)=on_preview.run((molecule.clone(),open.checked.mapping.event.clone())){status.set(error);}}>"Open alternate design preview"</button></section>}})}
         <VariantGuideBatch
             source_hash=batch_source
@@ -880,7 +780,6 @@ pub fn VariantPanel(
             get_document=get_document
             busy=busy.read_only()
             on_assess=assess_batch
-            on_export=export_batch
         />
         <div class="variant-export"><label>"Normalized exchange format"<select aria-label="Variant export format" prop:value=move||export_name(output_format.get()) on:change=move|event|{output_format.set(if event_target_value(&event)=="BCF"{ExportFormat::Bcf}else{ExportFormat::Vcf});converted.set(None);}><option value="VCF">"VCF"</option><option value="BCF">"BCF"</option></select></label><button class="button secondary" disabled=move||busy.get()||prepared.with(Option::is_none) on:click=move|_|convert.run(())>"Prepare normalized variant export"</button>{move||converted.get().map(|value|{let artifact=value.clone();view!{<div class="variant-export-notices"><p>"Normalized exchange may change lexical formatting. Original is the byte-preserving artifact; no calls or genotypes are added to force conversion."</p>{value.notices.iter().take(20).map(|notice|view!{<p>{notice.clone()}</p>}).collect_view()}<button class="text-tool" on:click=move|_|{if artifact.source_hash!=source_hash.get_value(){return;}let filename=format!("variants.normalized.{}",if artifact.format==ExportFormat::Bcf{"bcf"}else{"vcf"});crate::io::download::download_with_completion(&filename,"application/octet-stream",&artifact.bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(error)=result {status.set(error);}})}>"Download normalized variant file"</button></div>}})}</div>
     </section>}

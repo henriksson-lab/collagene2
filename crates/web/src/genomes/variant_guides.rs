@@ -9,10 +9,7 @@ pub(super) type Launch = (
     native::Request,
     Callback<Result<native::Report, String>>,
 );
-pub(super) type Export = (
-    Arc<native::Report>,
-    Callback<Result<native::Exported, String>>,
-);
+
 fn records(
     text: &str,
     phased: bool,
@@ -77,7 +74,6 @@ pub(super) fn VariantGuideBatch(
     get_document: Callback<usize, Option<Molecule>>,
     busy: ReadSignal<bool>,
     on_assess: Callback<Launch>,
-    on_export: Callback<Export>,
 ) -> impl IntoView {
     let phased = RwSignal::new(false);
     let implicit = RwSignal::new(false);
@@ -233,48 +229,7 @@ pub(super) fn VariantGuideBatch(
         });
         on_assess.run((references, request, completion));
     };
-    let download = move |_| {
-        let Some(value) = report.get_untracked() else {
-            return;
-        };
-        let expected = match native::export_revision(&value) {
-            Ok(value) => value,
-            Err(error) => {
-                status.set(error.to_string());
-                return;
-            }
-        };
-        let ticket = epoch.get_untracked();
-        on_export.run((
-            value,
-            Callback::new(move |result: Result<native::Exported, String>| {
-                if epoch.try_get_untracked() != Some(ticket) {
-                    return;
-                }
-                match result {
-                    Ok(value) => {
-                        if let Err(error) = value.validate_binding(&expected) {
-                            status.set(error.to_string());
-                            return;
-                        }
-                        crate::io::download::download_with_completion(
-                            "variant-guide-batch.json",
-                            "application/json",
-                            &value.bytes,
-                            move |result| {
-                                if let Err(error) = result {
-                                    if status.try_get_untracked().is_some() {
-                                        status.set(error);
-                                    }
-                                }
-                            },
-                        );
-                    }
-                    Err(error) => status.set(error),
-                }
-            }),
-        ));
-    };
+
     view! {
         <details class="variant-guide-batch">
             <summary>"Collection guide/PAM assessment"</summary>
@@ -362,7 +317,7 @@ pub(super) fn VariantGuideBatch(
                     }).collect_view()}
                     <button class="text-tool" disabled=start==0 on:click=move |_| page.set(start.saturating_sub(8))>"Previous contexts"</button>
                     <button class="text-tool" disabled=start+8>=value.contexts.len() on:click=move |_| page.set(start+8)>"Next contexts"</button>
-                    <button class="text-tool" disabled=move || busy.get() on:click=download>"Download full assessment JSON"</button>
+
                 }
             })}
         </details>

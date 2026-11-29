@@ -1,6 +1,6 @@
 # Format delivery matrix
 
-Source audit, 26 November 2026. “Implemented” here means code paths exist, not
+Source audit, 29 November 2026. “Implemented” here means code paths exist, not
 that all dialects, every foreign field or GUI acceptance are complete. Read,
 regenerated write and exact-original download are different capabilities. This
 matrix supersedes older plan paragraphs that describe an entire format family
@@ -20,7 +20,10 @@ ELN/inventory, external alignment engines, OpenGel or further BAM/index work.
 | FASTA/plain DNA/RNA/protein | Yes | Yes, sequence-only | File/paste/URL import; File FASTA export | Generic text import; native artifact export | No annotations/history in FASTA; explicit alphabet/declaration review is now available in File/Paste and MCP, and contradictory literal labels cannot override actual export type |
 | Native single document `.cg2` | Versioned parser | Versioned writer | File save/open; native durable export | `import_sequence_file` current NativeDocument profile; `export_document`; desktop catalog preload | Single molecule is not whole workspace/history closure |
 | Native workspace/history `.collagene` ZIP and design/candidate envelopes | Yes, bounded schemas and immutable graph validation | Yes | Working autosave, workspace open/save, selected sharing, native catalog | Dedicated candidate/design/run surfaces; not a generic filesystem importer | Preserve exact schema/version capability floors; history closure and whole-workspace sharing remain separate intentions |
-| SnapGene `.dna` / selected `.prot` | Bounded DNA reader and NEW strict uncompressed linear protein packet21 reader | NEW selected DNA/protein reference writer with strict/explicit-loss policy | File DNA/protein import, supported DNA URL import, original download, NEW guarded File SnapGene export | `import_sequence_file` explicit SnapGene profile; `export_snapgene` | Compressed data, broader packets/history/version fidelity and vendor-produced corpus/application acceptance remain unverified |
+| SnapGene `.dna` / selected `.prot` | Selected DNA/linear-protein profiles; measured primers and bounded XZ history snapshots | Selected reference writer with explicit loss review | File/URL import, original download, source inspector with oligo/FASTA extraction | `import_sequence_file`, `export_snapgene`, `inspect_snapgene_source` | Compressed primary DNA packets, other snapshot encodings, RNA and broader version fidelity remain work; foreign history is documentary. [Profile](SNAPGENE_FORMAT.md) |
+| Geneious `.geneious` | Observed 10.0.5 single-XML-member ZIP; full DNA, topology and selected annotations | Exact original only | File import, reviewed batch import and original download | `import_sequence_file` explicit Geneious profile; batch migration | Other producers/classes, folder/project dependencies and richer annotation fields remain work. [Profile](GENEIOUS_FORMAT.md) |
+| Benchling API-v2 DNA/RNA responses | Bounded sequence and selected annotation projection; exact response retained | Exact original only | File/batch import and principal-bound account connection | Explicit Benchling profile and batch migration | Supplied page/record only; no whole-project, history or native chemistry reconstruction. New source awaits shared checks. |
+| Reviewed file/folder migration | Existing bounded parsers; exact originals and distinct record occurrences | Atomic current-workspace publication | File → Import files or folder; explicit per-file review/import/skip | `migrate_sequence_files` private review lifecycle | Foreign folder destinations, project dependencies and broader archive migration remain work; no arbitrary filesystem paths or recursive extraction |
 | ABI/ABIF, SCF traces | Yes, channels/calls/qualities/peaks | Exact original; NEW selected SCF3 writer from retained real channels/calls/qualities | Trace file import/view/original export; NEW reviewed SCF export menu | `import_sequence_file` explicit ABIF/SCF profiles; `export_trace_scf` with precision/loss review | Selected regenerated SCF3 writer has native fixtures and MCP exchange; ABIF scores are not converted to four-channel SCF accuracies, and no signal is invented from sequence |
 | Original Collagene XML | Yes, independent migration profile plus NEW explicit lower-only reference projection | Exact original only | Generic file/paste, original download, explicit lower-only migration review | Generic XML import; NEW `import_compat_sequence` explicit reference policy | Regenerated legacy XML writer and broader schema corpus; lower-only source is reviewed reference correspondence, never reconstructed material |
 | DNA Strider/Serial Cloner XDNA v0 | Yes, explicit v0 binary profile | NEW reviewed v0 DNA/linear-protein reference writer | Generic file import, original legacy download; NEW reviewed File XDNA export | `import_sequence_file` explicit XDNA v0 profile; `export_xdna` with loss review | Binary writer fixtures and worker-backed controls have focused validation. Names/unsupported annotations require explicit loss review. Other versions need separate identification; filenames do not prove format |
@@ -78,8 +81,9 @@ Surface evidence: [App File/import flows](../crates/web/src/app/mod.rs),
    useful independent bridge, but `.seq` is ambiguous: never select this adapter
    solely by that suffix. Next work: representative annotated GenBank and native
    version-signature fixtures, followed by a documented native profile if needed.
-4. **Geneious, CLC, MacVector and other containers**: native database/project formats
-   are ABSENT; prioritize their GenBank/FASTA/EMBL exports and original evidence.
+4. **Geneious, CLC, MacVector and other containers**: the observed Geneious10.0.5
+   sequence-container profile is implemented; native database/project migration
+   and CLC/MacVector profiles remain absent. Retain standard exports and originals.
    A safe intermediate export does not establish annotation/history completeness.
    Files with a shared extension must be identified by content/version/profile.
 5. **Consolidate delivery surfaces**: provide one explicit compatibility import/

@@ -1340,8 +1340,7 @@ pub(crate) fn ligation_request(
             if selection.enzymes.len() != 1
                 || !selection.enzymes.iter().all(|entry| {
                     entry.enzyme.recognition == geometry.recognition
-                        && entry.enzyme.top_cut == geometry.top_cut
-                        && entry.enzyme.bottom_cut == geometry.bottom_cut
+                        && entry.enzyme.mechanism == geometry.mechanism
                 })
             {
                 return Err("A row's pinned enzyme geometry differs from the chosen Type IIS enzyme. Choose the matching existing digest fragment or apply fresh PCR-site proposals.".into());

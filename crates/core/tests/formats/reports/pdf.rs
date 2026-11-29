@@ -51,6 +51,51 @@ fn fixture() -> (DesignPlan, Molecule) {
 }
 
 #[test]
+fn rejected_digest_coordinates_still_export_as_drafts_without_overflow() {
+    use collagene_core::cloning::restriction::{catalog, stages};
+    let (mut plan, target) = fixture();
+    let catalogue = catalog::builtin_catalog().unwrap();
+    let selection = catalog::select(&catalogue, &["haeiii".into()]).unwrap();
+    for (operation, expected_status) in [
+        (
+            Operation::Digest {
+                template: Source::Input("L".into()),
+                enzymes: vec!["EcoRI".into()],
+                fragment_index: usize::MAX,
+            },
+            Status::Invalid,
+        ),
+        (
+            Operation::StagedDigest {
+                template: Source::Input("L".into()),
+                request: stages::Request {
+                    mode: stages::Mode::AssumedComplete,
+                    stages: vec![stages::Stage {
+                        selection: selection.clone(),
+                        conditions: None,
+                        after: vec![],
+                    }],
+                    selected_path: vec![usize::MAX],
+                    limits: stages::Limits::default(),
+                },
+            },
+            Status::Invalid,
+        ),
+    ] {
+        plan.steps = vec![operation];
+        let html = verification::output::export_protocol_html(&plan, &target);
+        assert!(html.contains("out of range"), "{html}");
+        let pdf = pdf::export_protocol_pdf(&plan, &target).unwrap();
+        assert_eq!(pdf.status, expected_status);
+        assert_eq!(
+            verification::engine::verify(&plan, &target).reconstructed_count(),
+            0
+        );
+        assert!(extracted(&pdf.bytes).contains("out of range"));
+    }
+}
+
+#[test]
 fn verified_embedded_pdf_has_unicode_font_vector_map_and_independent_cross_reference() {
     let (plan, target) = fixture();
     let output = pdf::export_protocol_pdf(&plan, &target).unwrap();
@@ -255,7 +300,7 @@ fn physical_pcr_and_ligation_steps_print_oligos_tails_chemistry_nicks_and_source
     let text = extracted(&output.bytes);
     assert!(text.contains("F: TTACGA (annealing ACGA; 5′ tail TT)"));
     assert!(text.contains("R: CCGTTA (annealing GTTA; 5′ tail CC)"));
-    assert!(text.contains("source:accession_version: SYN000001.1"));
+    assert!(text.contains("Accession version: SYN000001.1"));
     assert!(text.contains("Top strand:"));
     assert!(text.contains("5′ terminus Hydroxyl"));
     assert!(text.contains("Retained nicks"));

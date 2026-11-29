@@ -15,7 +15,10 @@ use crate::{
             primer_design::{self as overlap_primer_design, Fragment},
             profiles::ProfileOptions,
         },
-        pcr::primers::{self, DesignOptions, DesignReport},
+        pcr::primers::{
+            self,
+            design::{self, DesignOptions, DesignReport, PrimerSearchSettings},
+        },
     },
     documents::workspace::Workspace,
     material::run::MaterialOrigin,
@@ -94,18 +97,17 @@ fn size(value: &impl Serialize) -> Result<(), Error> {
     serde_json::to_writer(Count(0), value).map_err(|_| Error::TooLarge)
 }
 fn shape(r: &Request) -> Result<(), Error> {
+    r.options.primer_options.validate()?;
     let base = &r.intent.base.base;
     if base.fragments.is_empty()
         || base.fragments.len() > MAX_ROWS
         || base.name.len() > 1024
         || r.overlap == 0
         || r.overlap > 80
-        || r.options.primer_options.max_pairs == 0
-        || r.options.primer_options.max_pairs > 20
+        || r.options.primer_options.criteria.max_pairs == 0
+        || r.options.primer_options.criteria.max_pairs > 20
         || !r.options.outer_forward_tail.is_empty()
         || !r.options.outer_reverse_tail.is_empty()
-        || !r.options.primer_options.forward_tail.is_empty()
-        || !r.options.primer_options.reverse_tail.is_empty()
     {
         return Err(bad(
             "declare1..32 source roles, overlap1..80, bounded native pairs and empty global tails; derived assembly tails cannot silently replace declared extra DNA",
@@ -555,34 +557,33 @@ fn exact_options(
     row: &RowGeometry,
     tail: &TailDeclaration,
 ) -> Result<DesignOptions, Error> {
-    let mut o = r.options.primer_options.clone();
     let length = row.fragment.end - row.fragment.start;
-    if length < o.min_length.checked_mul(2).ok_or(Error::TooLarge)? {
+    let settings = &r.options.primer_options;
+    if length < settings.min_length.checked_mul(2).ok_or(Error::TooLarge)? {
         return Err(bad(
-            "ordinary PCR core cannot fit both nonoverlapping annealing domains",
+            "ordinary PCR core cannot fit nonoverlapping annealing domains",
         ));
     }
-    o.target_start = row.fragment.start;
-    o.target_end = row.fragment.end;
-    o.forward_tail = tail.forward_tail.clone();
-    o.reverse_tail = tail.reverse_tail.clone();
-    o.max_length = o
-        .max_length
-        .min(length - o.min_length)
-        .min(r.options.max_oligo_length - o.forward_tail.len().max(o.reverse_tail.len()));
-    if o.max_length < o.min_length {
-        return Err(bad(
-            "actual assembly tail leaves no oligo length satisfying the native minimum",
-        ));
-    }
-    Ok(o)
+    let mut options = settings.fixed_interval(
+        row.fragment.start,
+        row.fragment.end,
+        tail.forward_tail.clone(),
+        tail.reverse_tail.clone(),
+    )?;
+    options.limit_maximum_length(
+        settings
+            .max_length
+            .min(length - settings.min_length)
+            .min(r.options.max_oligo_length - tail.forward_tail.len().max(tail.reverse_tail.len())),
+    )?;
+    Ok(options)
 }
 fn exact_work(
     source: crate::cloning::pcr::source::Template<'_>,
     o: &DesignOptions,
 ) -> Result<(usize, usize), Error> {
-    let count = o.max_length - o.min_length + 1;
-    let width = o.max_length + o.forward_tail.len().max(o.reverse_tail.len());
+    let count = o.maximum_length() - o.minimum_length() + 1;
+    let width = o.maximum_length() + o.forward.tail().len().max(o.reverse.tail().len());
     let pair = count
         .checked_mul(count)
         .and_then(|n| n.checked_mul(width))
@@ -601,11 +602,11 @@ fn exact_work(
         .ok_or(Error::TooLarge)?;
     let scan = source
         .comparison_bases()?
-        .checked_mul(o.max_length)
+        .checked_mul(o.maximum_length())
         .and_then(|n| n.checked_mul(8))
         .ok_or(Error::TooLarge)?;
-    let material = (o.target_end - o.target_start)
-        .checked_add(o.forward_tail.len() + o.reverse_tail.len())
+    let material = (o.window.end()? - o.window.start)
+        .checked_add(o.forward.tail().len() + o.reverse.tail().len())
         .and_then(|n| n.checked_mul(2))
         .ok_or(Error::TooLarge)?;
     Ok((
@@ -805,13 +806,13 @@ fn ordinary(
     if !budget.reserve(work) || !budget.reserve_material(material) {
         return Err(Error::TooLarge);
     }
-    let design = extension::propose(source, &options, "exact", &row.fragment.role)?;
+    let design = extension::propose(source, &options, "exact", &row.fragment.role, budget)?;
     let (search, _) = extension::select(
         source,
         &design,
         "exact",
-        options.target_start,
-        options.target_end - options.target_start,
+        options.window.start,
+        options.window.end()? - options.window.start,
         budget,
     );
     let pair = design
@@ -878,6 +879,7 @@ pub fn design(
         limit: MAX_WORK,
         materialized: 0,
         material_limit: 64 << 20,
+        design_bytes: 0,
         work_refusals: 0,
         material_refusals: 0,
     };
@@ -1099,38 +1101,54 @@ fn call_options(
             "native unchanged flanks do not fit the explicit edited bridge",
         ));
     }
-    let mut left = r.options.primer_options.clone();
-    let mut right = left.clone();
-    let mut outer = left.clone();
-    left.target_start = row.fragment.start;
-    left.target_end = row.fragment.start + s;
-    right.target_start = (row.fragment.start + e) % source.sequence.len();
-    right.target_end = right.target_start + len - e;
-    outer.target_start = row.fragment.start;
-    outer.target_end = row.fragment.end;
-    left.reverse_tail = rc(&format!(
+    let settings = &r.options.primer_options;
+    let right_start = (row.fragment.start + e) % source.sequence.len();
+    let mut left = settings.fixed_interval(
+        row.fragment.start,
+        row.fragment.start + s,
+        String::new(),
+        String::new(),
+    )?;
+    let mut right = settings.fixed_interval(
+        right_start,
+        right_start + len - e,
+        String::new(),
+        String::new(),
+    )?;
+    let mut outer = settings.fixed_interval(
+        row.fragment.start,
+        row.fragment.end,
+        String::new(),
+        String::new(),
+    )?;
+    left.reverse.set_tail(rc(&format!(
         "{insert}{}",
         stored_segment(source, &row.fragment, e, e + h)
-    ))?;
-    right.forward_tail = format!(
+    ))?)?;
+    right.forward.set_tail(format!(
         "{}{insert}",
         stored_segment(source, &row.fragment, s - h, s)
-    );
-    outer.forward_tail = tail.forward_tail.clone();
-    outer.reverse_tail = tail.reverse_tail.clone();
-    left.max_length = left
-        .max_length
-        .min(s - left.min_length)
-        .min(r.options.max_oligo_length - inner);
-    right.max_length = right
-        .max_length
-        .min(len - e - right.min_length)
-        .min(r.options.max_oligo_length - inner);
-    outer.max_length = outer
-        .max_length
-        .min(s)
-        .min(len - e)
-        .min(r.options.max_oligo_length - tail.forward_tail.len().max(tail.reverse_tail.len()));
+    ))?;
+    outer.forward.set_tail(tail.forward_tail.clone())?;
+    outer.reverse.set_tail(tail.reverse_tail.clone())?;
+    left.limit_maximum_length(
+        left.maximum_length()
+            .min(s - left.minimum_length())
+            .min(r.options.max_oligo_length - inner),
+    )?;
+    right.limit_maximum_length(
+        right
+            .maximum_length()
+            .min(len - e - right.minimum_length())
+            .min(r.options.max_oligo_length - inner),
+    )?;
+    outer.limit_maximum_length(
+        outer
+            .maximum_length()
+            .min(s)
+            .min(len - e)
+            .min(r.options.max_oligo_length - tail.forward_tail.len().max(tail.reverse_tail.len())),
+    )?;
     Ok(vec![left, right, outer])
 }
 fn location_guard(
@@ -1178,11 +1196,12 @@ fn validate_design(
     call: &str,
     maximum: usize,
 ) -> Result<(), Error> {
+    d.validate_view(*source, source_revision, o)?;
     if d.source_revision != source_revision
         || d.template_strand != source.template_strand
         || d.options != *o
         || d.pairs.is_empty()
-        || d.pairs.len() > o.max_pairs
+        || d.pairs.len() > o.criteria.max_pairs
         || d.evaluated_pairs > 4096
         || d.rejected_pairs > d.evaluated_pairs
         || d.warnings.len() > 32
@@ -1209,20 +1228,22 @@ fn validate_design(
         if !pair.score.is_finite()
             || !pair.tm_difference_c.is_finite()
             || pair.forward.primer.annealing.len() + pair.reverse.primer.annealing.len()
-                > o.target_end - o.target_start
-            || pair.product_length
-                != (o.target_end - o.target_start) + o.forward_tail.len() + o.reverse_tail.len()
+                > o.window.end()? - o.window.start
+            || pair.ordered_product_length
+                != (o.window.end()? - o.window.start)
+                    + o.forward.tail().len()
+                    + o.reverse.tail().len()
         {
             return Err(bad("invalid native ranked pair geometry"));
         }
         for (candidate, reverse, tail) in [
-            (&pair.forward, false, &o.forward_tail),
-            (&pair.reverse, true, &o.reverse_tail),
+            (&pair.forward, false, &o.forward.tail()),
+            (&pair.reverse, true, &o.reverse.tail()),
         ] {
             let p = &candidate.primer;
             overlap_extension_pcr::primer(p)?;
-            if p.annealing.len() < o.min_length
-                || p.annealing.len() > o.max_length
+            if p.annealing.len() < o.minimum_length()
+                || p.annealing.len() > o.maximum_length()
                 || p.tail != *tail
                 || p.ordered_sequence().len() > maximum
                 || candidate.analysis.name != p.name
@@ -1240,9 +1261,9 @@ fn validate_design(
                 p.annealing.len(),
             )?;
             let start = if reverse {
-                o.target_end - p.annealing.len()
+                o.window.end()? - p.annealing.len()
             } else {
-                o.target_start
+                o.window.start
             };
             let actual = stored_segment(
                 source,

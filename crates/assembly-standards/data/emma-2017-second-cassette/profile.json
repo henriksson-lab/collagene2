@@ -1,7 +1,7 @@
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "id": "emma-2017-second-cassette",
-  "revision": "Martella2017-contexts-2026-11-29.3",
+  "revision": "Martella2017-contexts-2026-11-29.5",
   "name": "EMMA hierarchy-ready second cassette",
   "scope": "Source-bound EMMA contextual phase facts, including actual full-circle structure and native prerequisite declarations. Not authenticated stock identity or experimental verification.",
   "limitations": [
@@ -14,7 +14,7 @@
     "Overlap-based hierarchy remains a separately explicit native overlap workflow. No universal overlap length/sequence or arbitrary cassette closure is supplied."
   ],
   "curation_license": "MIT (independent minimal factual encoding; citations do not relicense source assets)",
-  "expected_catalog_edition": "2026-11-29.3",
+  "expected_catalog_edition": "2026-11-29.5",
   "sources": [
     {
       "id": "martella-si",
@@ -53,18 +53,34 @@
   "enzymes": [
     {
       "id": "bsai",
-      "geometry": {
-        "recognition": "GGTCTC",
-        "top_cut": 7,
-        "bottom_cut": 11
+      "recognition": "GGTCTC",
+      "mechanism": {
+        "Deterministic": {
+          "cuts": [
+            {
+              "Paired": {
+                "top": 7,
+                "bottom": 11
+              }
+            }
+          ]
+        }
       }
     },
     {
       "id": "bsmbi",
-      "geometry": {
-        "recognition": "CGTCTC",
-        "top_cut": 7,
-        "bottom_cut": 11
+      "recognition": "CGTCTC",
+      "mechanism": {
+        "Deterministic": {
+          "cuts": [
+            {
+              "Paired": {
+                "top": 7,
+                "bottom": 11
+              }
+            }
+          ]
+        }
       }
     }
   ],
@@ -3971,7 +3987,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-a-upstream",
-                "profile_identity": "eebebfe667178105d0a2f53a734b0371e76d9f5006ca511eb5d3bec52b63bc10",
+                "profile_identity": "781c2cdf3f95c04ffa3f4608fcbe3c02bafeb4060716fd83b82d5510ae13b7f6",
                 "phase_id": "part-2-source",
                 "output_context_id": "part-output"
               }
@@ -3995,7 +4011,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-a-upstream",
-                "profile_identity": "eebebfe667178105d0a2f53a734b0371e76d9f5006ca511eb5d3bec52b63bc10",
+                "profile_identity": "781c2cdf3f95c04ffa3f4608fcbe3c02bafeb4060716fd83b82d5510ae13b7f6",
                 "phase_id": "part-3-source",
                 "output_context_id": "part-output"
               }
@@ -4019,7 +4035,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-a-upstream",
-                "profile_identity": "eebebfe667178105d0a2f53a734b0371e76d9f5006ca511eb5d3bec52b63bc10",
+                "profile_identity": "781c2cdf3f95c04ffa3f4608fcbe3c02bafeb4060716fd83b82d5510ae13b7f6",
                 "phase_id": "part-4-source",
                 "output_context_id": "part-output"
               }
@@ -4043,7 +4059,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-a-upstream",
-                "profile_identity": "eebebfe667178105d0a2f53a734b0371e76d9f5006ca511eb5d3bec52b63bc10",
+                "profile_identity": "781c2cdf3f95c04ffa3f4608fcbe3c02bafeb4060716fd83b82d5510ae13b7f6",
                 "phase_id": "part-5-source",
                 "output_context_id": "part-output"
               }
@@ -4067,7 +4083,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-a-upstream",
-                "profile_identity": "eebebfe667178105d0a2f53a734b0371e76d9f5006ca511eb5d3bec52b63bc10",
+                "profile_identity": "781c2cdf3f95c04ffa3f4608fcbe3c02bafeb4060716fd83b82d5510ae13b7f6",
                 "phase_id": "part-6-source",
                 "output_context_id": "part-output"
               }
@@ -4091,7 +4107,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-a-protein",
-                "profile_identity": "19616230958d656e9f42285830d7ad6896f9efdf8bfc87c11ba475c8b0399750",
+                "profile_identity": "aedf2e091ef3aa32f521013b50f81035826c2260a5590e92dce17cd7a68184d5",
                 "phase_id": "part-7-source",
                 "output_context_id": "part-output"
               }
@@ -4115,7 +4131,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-a-protein",
-                "profile_identity": "19616230958d656e9f42285830d7ad6896f9efdf8bfc87c11ba475c8b0399750",
+                "profile_identity": "aedf2e091ef3aa32f521013b50f81035826c2260a5590e92dce17cd7a68184d5",
                 "phase_id": "part-8-source",
                 "output_context_id": "part-output"
               }
@@ -4139,7 +4155,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-a-protein",
-                "profile_identity": "19616230958d656e9f42285830d7ad6896f9efdf8bfc87c11ba475c8b0399750",
+                "profile_identity": "aedf2e091ef3aa32f521013b50f81035826c2260a5590e92dce17cd7a68184d5",
                 "phase_id": "part-8a-source",
                 "output_context_id": "part-output"
               }
@@ -4163,7 +4179,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-a-protein",
-                "profile_identity": "19616230958d656e9f42285830d7ad6896f9efdf8bfc87c11ba475c8b0399750",
+                "profile_identity": "aedf2e091ef3aa32f521013b50f81035826c2260a5590e92dce17cd7a68184d5",
                 "phase_id": "part-8b-source",
                 "output_context_id": "part-output"
               }
@@ -4187,7 +4203,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-a-protein",
-                "profile_identity": "19616230958d656e9f42285830d7ad6896f9efdf8bfc87c11ba475c8b0399750",
+                "profile_identity": "aedf2e091ef3aa32f521013b50f81035826c2260a5590e92dce17cd7a68184d5",
                 "phase_id": "part-9-source",
                 "output_context_id": "part-output"
               }
@@ -4211,7 +4227,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-a-output",
-                "profile_identity": "6b4b9d341ec1de9b2449714c9a1694818265be49c5e17a5973ef77c0c98e196d",
+                "profile_identity": "781aad64c0eb2dccdbe82121c42fbb1a657ca815c6b9c43e248dfbc3c3f3dfb8",
                 "phase_id": "part-10-source",
                 "output_context_id": "part-output"
               }
@@ -4235,7 +4251,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-a-output",
-                "profile_identity": "6b4b9d341ec1de9b2449714c9a1694818265be49c5e17a5973ef77c0c98e196d",
+                "profile_identity": "781aad64c0eb2dccdbe82121c42fbb1a657ca815c6b9c43e248dfbc3c3f3dfb8",
                 "phase_id": "part-11-source",
                 "output_context_id": "part-output"
               }
@@ -4259,7 +4275,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-a-output",
-                "profile_identity": "6b4b9d341ec1de9b2449714c9a1694818265be49c5e17a5973ef77c0c98e196d",
+                "profile_identity": "781aad64c0eb2dccdbe82121c42fbb1a657ca815c6b9c43e248dfbc3c3f3dfb8",
                 "phase_id": "part-12-source",
                 "output_context_id": "part-output"
               }
@@ -4283,7 +4299,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-b",
-                "profile_identity": "2da0919258371e720c37c4785ea98431042065e191aef32ea56186762a5ea56f",
+                "profile_identity": "862dc06bf484b5ce44fe46408a141e01a8f95ed8a7c7ba2044f4778412b138bf",
                 "phase_id": "part-13-source",
                 "output_context_id": "part-output"
               }
@@ -4307,7 +4323,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-b",
-                "profile_identity": "2da0919258371e720c37c4785ea98431042065e191aef32ea56186762a5ea56f",
+                "profile_identity": "862dc06bf484b5ce44fe46408a141e01a8f95ed8a7c7ba2044f4778412b138bf",
                 "phase_id": "part-14-source",
                 "output_context_id": "part-output"
               }
@@ -4331,7 +4347,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-b",
-                "profile_identity": "2da0919258371e720c37c4785ea98431042065e191aef32ea56186762a5ea56f",
+                "profile_identity": "862dc06bf484b5ce44fe46408a141e01a8f95ed8a7c7ba2044f4778412b138bf",
                 "phase_id": "part-15-source",
                 "output_context_id": "part-output"
               }
@@ -4355,7 +4371,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-b",
-                "profile_identity": "2da0919258371e720c37c4785ea98431042065e191aef32ea56186762a5ea56f",
+                "profile_identity": "862dc06bf484b5ce44fe46408a141e01a8f95ed8a7c7ba2044f4778412b138bf",
                 "phase_id": "part-16-source",
                 "output_context_id": "part-output"
               }
@@ -4379,7 +4395,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-b",
-                "profile_identity": "2da0919258371e720c37c4785ea98431042065e191aef32ea56186762a5ea56f",
+                "profile_identity": "862dc06bf484b5ce44fe46408a141e01a8f95ed8a7c7ba2044f4778412b138bf",
                 "phase_id": "part-17-source",
                 "output_context_id": "part-output"
               }
@@ -4403,7 +4419,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-c-terminal",
-                "profile_identity": "63d06206e15c7f1560fca16478d232ac683563bd4b0dcfe8b73970cf6fbc639d",
+                "profile_identity": "21496b8b48e69107ede0763a8dd724dee6f49cfbd58ee0ca3f4dcb332e63801b",
                 "phase_id": "part-18-source",
                 "output_context_id": "part-output"
               }
@@ -4427,7 +4443,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-c-terminal",
-                "profile_identity": "63d06206e15c7f1560fca16478d232ac683563bd4b0dcfe8b73970cf6fbc639d",
+                "profile_identity": "21496b8b48e69107ede0763a8dd724dee6f49cfbd58ee0ca3f4dcb332e63801b",
                 "phase_id": "part-19-source",
                 "output_context_id": "part-output"
               }
@@ -4451,7 +4467,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-c-terminal",
-                "profile_identity": "63d06206e15c7f1560fca16478d232ac683563bd4b0dcfe8b73970cf6fbc639d",
+                "profile_identity": "21496b8b48e69107ede0763a8dd724dee6f49cfbd58ee0ca3f4dcb332e63801b",
                 "phase_id": "part-20-source",
                 "output_context_id": "part-output"
               }
@@ -4475,7 +4491,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-c-terminal",
-                "profile_identity": "63d06206e15c7f1560fca16478d232ac683563bd4b0dcfe8b73970cf6fbc639d",
+                "profile_identity": "21496b8b48e69107ede0763a8dd724dee6f49cfbd58ee0ca3f4dcb332e63801b",
                 "phase_id": "part-21-source",
                 "output_context_id": "part-output"
               }
@@ -4499,7 +4515,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-c-terminal",
-                "profile_identity": "63d06206e15c7f1560fca16478d232ac683563bd4b0dcfe8b73970cf6fbc639d",
+                "profile_identity": "21496b8b48e69107ede0763a8dd724dee6f49cfbd58ee0ca3f4dcb332e63801b",
                 "phase_id": "part-22-source",
                 "output_context_id": "part-output"
               }
@@ -4523,7 +4539,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-c-terminal",
-                "profile_identity": "63d06206e15c7f1560fca16478d232ac683563bd4b0dcfe8b73970cf6fbc639d",
+                "profile_identity": "21496b8b48e69107ede0763a8dd724dee6f49cfbd58ee0ca3f4dcb332e63801b",
                 "phase_id": "part-23-source",
                 "output_context_id": "part-output"
               }
@@ -4547,7 +4563,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-tu-c-terminal",
-                "profile_identity": "63d06206e15c7f1560fca16478d232ac683563bd4b0dcfe8b73970cf6fbc639d",
+                "profile_identity": "21496b8b48e69107ede0763a8dd724dee6f49cfbd58ee0ca3f4dcb332e63801b",
                 "phase_id": "part-24-source",
                 "output_context_id": "part-output"
               }
@@ -4571,7 +4587,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-boundaries",
-                "profile_identity": "e0e39063d8b525b4882bf2da89a38efa6004de0eca65bc2e770917f450f7bb43",
+                "profile_identity": "c71e7d39ba27368815fa6988b8a737e78af16b793a1bdc880a0970c10760230a",
                 "phase_id": "part-hierarchy-one-left-source",
                 "output_context_id": "part-output"
               }
@@ -4595,7 +4611,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-entry-boundaries",
-                "profile_identity": "e0e39063d8b525b4882bf2da89a38efa6004de0eca65bc2e770917f450f7bb43",
+                "profile_identity": "c71e7d39ba27368815fa6988b8a737e78af16b793a1bdc880a0970c10760230a",
                 "phase_id": "part-hierarchy-y-source",
                 "output_context_id": "part-output"
               }
@@ -4619,7 +4635,7 @@
             {
               "Installed": {
                 "profile_id": "emma-2017-expression-receiver",
-                "profile_identity": "986704c7b9ab21f23dbb09c12cdf0bc3c0ef2cde8103dea0efc1eff73c71683e",
+                "profile_identity": "0b5880e7eb99c286b60e16116b38a9e8e27c0e8345b672dee4d1b84c09349592",
                 "phase_id": "expression-receiver",
                 "output_context_id": "backbone-output"
               }

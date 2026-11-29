@@ -1,8 +1,8 @@
 //! Collapsed vector-graph controls beneath the shared construct-QC declarations.
 use super::model::{BindingDraft, Capture, Form, SpacingDraft};
 use crate::{
-    biology::construct_qc_model::Draft as QcDraft, io::download::ExportArtifact,
-    platform::worker::CachedWorker, sources::identity::SourceInfo,
+    biology::construct_qc_model::Draft as QcDraft, platform::worker::CachedWorker,
+    sources::identity::SourceInfo,
 };
 use collagene_core::{
     construct_qc::vector_class as vector,
@@ -294,37 +294,6 @@ pub(crate) fn VectorClassPanel(
             });
         }
     };
-    let export_alive = alive.clone();
-    let export = move |_| {
-        let Some((capture, value)) = report.get_untracked() else {
-            return;
-        };
-        let prepared = (|| {
-            guard.run(capture.clone())?;
-            let bytes =
-                serde_json::to_vec_pretty(value.as_ref()).map_err(|error| error.to_string())?;
-            ExportArtifact::prepare("vector-class-qc.json", "application/json", &bytes)
-        })();
-        match prepared {
-            Ok(artifact) => {
-                let alive = export_alive.clone();
-                artifact.complete_guarded(
-                    move || {
-                        if !alive.load(Ordering::Relaxed) {
-                            return Err("The vector-check panel was closed.".into());
-                        }
-                        guard.run(capture.clone())
-                    },
-                    move |result| {
-                        if let Err(error) = result {
-                            let _ = status.try_set(error);
-                        }
-                    },
-                );
-            }
-            Err(error) => status.set(error),
-        }
-    };
     let navigate =
         Callback::new(move |(capture, spans): (Capture, Vec<(usize, usize)>)| {
             match guard.run(capture) {
@@ -404,13 +373,13 @@ pub(crate) fn VectorClassPanel(
                 view!{<div><p class="helper">{value.statement.clone()}</p>{boundaries}
                     <p class="helper">{format!("{} typed graph findings · {} exact reference premises",total,value.bindings.len())}</p>{findings}
                     <div class="pagination"><button class="text-tool" disabled=move ||page.get()==0 on:click=move |_|page.update(|page|*page=page.saturating_sub(1))>"Previous findings"</button>
-                        <button class="text-tool" disabled=move ||page.get().saturating_add(1).saturating_mul(25)>=total on:click=move |_|page.update(|page|*page+=1)>"Next findings"</button></div>
+                        <button class="text-tool" disabled=move || { page.get().saturating_add(1).saturating_mul(25)>=total } on:click=move |_|page.update(|page|*page+=1)>"Next findings"</button></div>
                     <details><summary>"Literal-copy checks and descriptive size context"</summary>
                         {value.literal_parts.iter().map(|part|view!{<p>{format!("{:?} · {}: {}",part.verdict,part.id,part.reason)}</p>}).collect_view()}
                         {value.literal_searches.iter().map(|search|view!{<p class="helper">{format!("Reference {} · search complete {} · {} retained intervals · work {}",search.reference_id,search.complete,search.matches.len(),search.work)}</p>}).collect_view()}
                         {value.profile.definition.numeric_context.iter().map(|context|view!{<p class="helper">{format!("{}: {}–{} {}. {} {}",context.metric,context.minimum,context.maximum,context.unit,context.population,context.interpretation)}</p>}).collect_view()}
                     </details>
-                    <button class="text-tool" disabled=move ||workspace_busy.get() on:click=export.clone()>"Export full vector-check evidence (JSON)"</button>
+
                 </div>}
             })}
         </details>

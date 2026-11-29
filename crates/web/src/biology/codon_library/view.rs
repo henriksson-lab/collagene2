@@ -194,46 +194,6 @@ pub(crate) fn CodonLibraryPanel(
         })();
         status.set(match result {Ok(())=>"Alternative copied to this position's explicit pool. Assess again to refresh counts and oligos.".into(),Err(error)=>error});
     });
-    let download_json = Callback::new(move |()| {
-        let prepared = (|| -> Result<_, String> {
-            let held = evidence
-                .get_untracked()
-                .ok_or("Assess current settings first.")?;
-            guard.run(held.clone())?;
-            collagene_core::encoding::bounded_json::preflight(
-                &held.report,
-                native::MAX_REPORT_BYTES,
-            )
-            .map_err(|error| error.to_string())?;
-            let bytes = serde_json::to_vec(&held.report).map_err(|error| error.to_string())?;
-            let artifact = crate::io::download::ExportArtifact::prepare(
-                "codon-library.json",
-                "application/json",
-                &bytes,
-            )?;
-            Ok((held, artifact))
-        })();
-        match prepared {
-            Err(error) => status.set(error),
-            Ok((held, artifact)) => {
-                let check = move || {
-                    if status.try_get_untracked().is_none() {
-                        return Err("Codon-library section closed.".into());
-                    }
-                    guard.run(held.clone())
-                };
-                let completion = check.clone();
-                artifact.complete_guarded(check, move |result| {
-                    if completion().is_ok() {
-                        status.set(match result {
-                            Ok(()) => "Codon-library report saved.".into(),
-                            Err(error) => error,
-                        });
-                    }
-                });
-            }
-        }
-    });
     let export_alive = alive.clone();
     let export = move |_| {
         if busy.get_untracked() {
@@ -426,7 +386,7 @@ pub(crate) fn CodonLibraryPanel(
             </fieldset>
             <p role="status">{move || status.get()}</p>
             {move || evidence.get().map(|held| held.render(
-                position_page,oligo_page,busy,use_alternative,download_json,
+                position_page,oligo_page,busy,use_alternative,
             ))}
             <label>"Oligo table format"<select prop:value=move || format.get() on:change=move |event|format.set(event_target_value(&event))><option value="csv">"Spreadsheet-safe CSV"</option><option value="tsv">"Spreadsheet-safe TSV"</option></select></label>
             <button class="button secondary" disabled=move || busy.get() || evidence.with(Option::is_none) || stale.get() on:click=export>"Export mixture oligos"</button>
@@ -476,7 +436,6 @@ impl Evidence {
         oligo_page: RwSignal<usize>,
         busy: RwSignal<bool>,
         use_alternative: Callback<(usize, usize)>,
-        download_json: Callback<()>,
     ) -> AnyView {
         let totals = &self.report.totals;
         let totals_line = format!(
@@ -580,14 +539,7 @@ impl Evidence {
                 ),
             ),
         };
-        let source_details = format!(
-            "{} · code {} / {} · context {} · {} membership/ranking work",
-            self.stamp.identity,
-            self.report.code.descriptor.id,
-            self.report.code.revision,
-            self.report.context_revision,
-            self.report.work_used
-        );
+        let source_details = format!("Genetic code {}", self.report.code.descriptor.id);
         let duplicate_details = format!(
             "{} requested pool-template occurrences · {} distinct oligo templates · {} identical template occurrences merged. {} requested concrete expansion memberships include {} duplicates; these are counts, not mixture frequencies.",
             totals.requested_template_occurrences,
@@ -600,13 +552,13 @@ impl Evidence {
         view! {
                     <h4>"Finite coverage"</h4><p>{totals_line}</p><p>{targets_line}</p>{rows}
                     <button disabled=move || position_page.get()==0 on:click=move |_|position_page.update(|page|*page=page.saturating_sub(1))>"Previous positions"</button>
-                    <button disabled=move || (position_page.get()+1)*5>=count on:click=move |_|position_page.update(|page|*page+=1)>"Next positions"</button>
+                    <button disabled=move || { (position_page.get()+1)*5>=count } on:click=move |_|position_page.update(|page|*page+=1)>"Next positions"</button>
                     <details><summary>{format!("Mixture oligos · {oligo_count} retained templates")}</summary><p>{refusal}</p>{oligos}
                         <button disabled=move || oligo_page.get()==0 on:click=move |_|oligo_page.update(|page|*page=page.saturating_sub(1))>"Previous oligos"</button>
-                        <button disabled=move || (oligo_page.get()+1)*10>=oligo_count on:click=move |_|oligo_page.update(|page|*page+=1)>"Next oligos"</button>
+                        <button disabled=move || { (oligo_page.get()+1)*10>=oligo_count } on:click=move |_|oligo_page.update(|page|*page+=1)>"Next oligos"</button>
                     </details>
                     <details><summary>"Scope and source evidence"</summary><p>{source_details}</p><p>{duplicate_details}</p><p>{native::STATEMENT}</p>{citations}</details>
-                    <button class="button secondary" disabled=move || busy.get() on:click=move |_|download_json.run(())>"Download complete JSON"</button>
+
                 }.into_any()
     }
 }

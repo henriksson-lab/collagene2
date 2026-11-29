@@ -30,11 +30,11 @@ fn options() -> oe::Options {
     };
     o.primer_options.min_length = 8;
     o.primer_options.max_length = 8;
-    o.primer_options.min_gc_fraction = 0.;
-    o.primer_options.max_gc_fraction = 1.;
-    o.primer_options.max_tm_difference_c = 100.;
-    o.primer_options.max_homopolymer = 200;
-    o.primer_options.max_three_prime_complementarity = 200;
+    o.primer_options.criteria.min_gc_fraction = 0.;
+    o.primer_options.criteria.max_gc_fraction = 1.;
+    o.primer_options.criteria.max_tm_difference_c = 100.;
+    o.primer_options.criteria.max_homopolymer = 200;
+    o.primer_options.criteria.max_three_prime_complementarity = 200;
     o
 }
 fn fixture(topology: Topology) -> (PlanInput, physical::Request) {
@@ -255,7 +255,7 @@ fn source_method_target_and_pair_tampering_do_not_become_checked_preparations() 
     assert!(changed.validate_binding(&context).is_err());
     let mut changed = report.clone();
     if let physical::MethodEvidence::OverlapExtension { designs, .. } = &mut changed.method {
-        designs[0].options.forward_tail = "TT".into();
+        designs[0].options.forward.set_tail("TT".into()).unwrap();
     }
     assert!(changed.validate_binding(&context).is_err());
     let mut stale = input.clone();
@@ -405,8 +405,8 @@ fn native_options_literals_markers_and_boundary_limits_fail_without_a_recoded_st
             0 => options.outer_forward_tail = "AC".into(),
             1 => options.max_candidates = 0,
             2 => options.max_oligo_length = 8,
-            3 => options.primer_options.max_pairs = 21,
-            4 => options.primer_options.forward_tail = "AC".into(),
+            3 => options.primer_options.criteria.max_pairs = 21,
+            4 => options.primer_options.min_length = 0,
             _ => options.max_comparisons = 0,
         };
         assert!(

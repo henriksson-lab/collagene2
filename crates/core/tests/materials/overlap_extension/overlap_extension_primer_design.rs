@@ -1,4 +1,5 @@
 //! Independent literal-edit expectations and source-geometry-selected oligos.
+use collagene_core::cloning::pcr::primers::thermodynamics::SaltModel;
 use collagene_core::{
     cloning::{
         assembly::edit_intent::Edit,
@@ -24,11 +25,14 @@ fn options() -> Options {
     };
     options.primer_options.min_length = 8;
     options.primer_options.max_length = 8;
-    options.primer_options.min_gc_fraction = 0.;
-    options.primer_options.max_gc_fraction = 1.;
-    options.primer_options.max_tm_difference_c = 100.;
-    options.primer_options.max_homopolymer = 200;
-    options.primer_options.max_three_prime_complementarity = 200;
+    options.primer_options.criteria.min_gc_fraction = 0.;
+    options.primer_options.criteria.max_gc_fraction = 1.;
+    options.primer_options.criteria.max_tm_difference_c = 100.;
+    options.primer_options.criteria.max_homopolymer = 200;
+    options
+        .primer_options
+        .criteria
+        .max_three_prime_complementarity = 200;
     options
 }
 fn edit(start: usize, end: usize, expected: &str, replacement: &str) -> Edit {
@@ -105,18 +109,18 @@ fn literal_replacement_selects_three_native_calls_and_verifies_actual_four_step_
     assert_eq!(report.preparation.left.reverse.tail, "GGTCTGAAAA");
     assert_eq!(report.preparation.right.forward.tail, "GCTACGTATT");
     assert_eq!(report.preparation.extension.overlap, 18);
-    assert_eq!(report.designs[0].options.target_start, 0);
-    assert_eq!(report.designs[0].options.target_end, 16);
-    assert_eq!(report.designs[1].options.target_start, 20);
-    assert_eq!(report.designs[1].options.target_end, 40);
-    assert_eq!(report.designs[2].options.target_start, 0);
-    assert_eq!(report.designs[2].options.target_end, 40);
+    assert_eq!(report.designs[0].options.window.start, 0);
+    assert_eq!(report.designs[0].options.window.end().unwrap(), 16);
+    assert_eq!(report.designs[1].options.window.start, 20);
+    assert_eq!(report.designs[1].options.window.end().unwrap(), 40);
+    assert_eq!(report.designs[2].options.window.start, 0);
+    assert_eq!(report.designs[2].options.window.end().unwrap(), 40);
     assert!(
         report
             .designs
             .iter()
             .all(|d| d.source_revision == source.revision()
-                && d.options.conditions == req.options.primer_options.conditions)
+                && d.options.criteria.conditions == req.options.primer_options.criteria.conditions)
     );
     assert!(
         matches!(&report.plan.steps[0],Operation::Pcr{template:Source::Input(id),..}if id=="original")
@@ -199,7 +203,7 @@ fn partial_and_origin_wrapping_intervals_copy_only_the_declared_original_contrib
     req.fragment.end = 74;
     let report = design::design(&circular, &req, None).unwrap();
     consistent(&report, EDITED);
-    assert!(report.designs[1].options.target_end > circular.sequence.len());
+    assert!(report.designs[1].options.window.end().unwrap() > circular.sequence.len());
     assert_eq!(report.plan.inputs[0].molecule.topology, Topology::Circular);
     assert_eq!(report.expected.topology, Topology::Linear);
 }
@@ -244,7 +248,7 @@ fn native_ranked_search_skips_competing_short_domains_without_reading_expected_p
     req.fragment.end = text.len();
     req.edits = vec![edit(left.len(), left.len() + 4, "GGAC", "TT")];
     req.options.primer_options.max_length = 10;
-    req.options.primer_options.target_tm_c = -50.;
+    req.options.primer_options.criteria.target_tm_c = -50.;
     let report = design::design(&source, &req, None).unwrap();
     consistent(&report, &format!("{left}TTTTCAGACCTGTAGATCGTCA"));
     assert!(report.search[0].examined > 1, "{:?}", report.search);
@@ -299,8 +303,13 @@ fn wrong_literals_insertion_conflicts_boundary_edits_oligo_and_work_limits_fail_
             1 => req.edits.push(edit(16, 16, "", "A")),
             2 => req.edits = vec![edit(0, 1, "A", "T")],
             3 => req.options.max_oligo_length = 16,
-            4 => req.options.primer_options.forward_tail = "AC".into(),
-            5 => req.options.primer_options.conditions.sodium_molar = f64::NAN,
+            4 => req.options.primer_options.min_length = 0,
+            5 => {
+                req.options.primer_options.criteria.conditions.model =
+                    SaltModel::SodiumEntropy1998 {
+                        sodium_molar: f64::NAN,
+                    }
+            }
             6 => req.options.outer_reverse_tail = "NNNN".into(),
             _ => req.options.max_candidates = 0,
         }
@@ -310,8 +319,8 @@ fn wrong_literals_insertion_conflicts_boundary_edits_oligo_and_work_limits_fail_
         );
     }
     let mut req = request();
-    req.options.primer_options.min_gc_fraction = 1.;
-    req.options.primer_options.max_gc_fraction = 1.;
+    req.options.primer_options.criteria.min_gc_fraction = 1.;
+    req.options.primer_options.criteria.max_gc_fraction = 1.;
     assert!(design::design(&source, &req, None).is_err());
     let big = Molecule::dna(
         "Huge original search outside the requested contribution",
@@ -333,7 +342,7 @@ fn documentary_context_shape_and_selected_pair_tampering_cannot_rebind_a_worker_
             0 => bad.expected.sequence = Sequence::dna(ORIGINAL).unwrap(),
             1 => bad.preparation.right.forward.tail.push('A'),
             2 => bad.search[0].selected_index = usize::MAX,
-            3 => bad.designs[1].options.target_start += 1,
+            3 => bad.designs[1].options.window.start += 1,
             4 => bad.plan.inputs[0]
                 .molecule
                 .name

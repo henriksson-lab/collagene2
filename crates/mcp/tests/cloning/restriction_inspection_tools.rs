@@ -73,6 +73,14 @@ async fn scan_sdk_preserves_recognition_uncertainty_and_never_constructs_product
     assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     let tool = tools.iter().find(|t| t.name == "scan_restriction").unwrap();
     assert_eq!(tool.input_schema["additionalProperties"], false);
+    let schema = serde_json::to_string(&tool.input_schema).unwrap();
+    assert!(schema.contains("\"mechanism\""));
+    assert!(
+        schema.contains("\"Deterministic\"")
+            && schema.contains("\"Nick\"")
+            && schema.contains("\"Unsupported\"")
+    );
+    assert!(!schema.contains("\"top_cut\"") && !schema.contains("\"bottom_cut\""));
     assert!(
         tool.input_schema["properties"]
             .get("fragment_start")
@@ -91,8 +99,10 @@ async fn scan_sdk_preserves_recognition_uncertainty_and_never_constructs_product
     assert_eq!(first["site_count"], 2);
     assert_eq!(first["sites_done"], false);
     assert_eq!(first["sites"][0]["recognition_start"], 4);
-    assert_eq!(first["sites"][0]["top_cut"], 5);
-    assert_eq!(first["sites"][0]["bottom_cut"], 9);
+    assert_eq!(
+        first["sites"][0]["cuts"],
+        json!([{"cut_index":0,"raw":{"Paired":{"top":5,"bottom":9}},"bounded":{"Paired":{"top":5,"bottom":9}}}])
+    );
     assert_eq!(first["enzyme_counts"][0]["certain_observed"], 1);
     assert_eq!(first["enzyme_counts"][0]["possible_observed"], 0);
     assert_eq!(first["enzyme_counts"][0]["single_cutter"], true);
@@ -134,9 +144,15 @@ async fn scan_sdk_preserves_recognition_uncertainty_and_never_constructs_product
     )
     .await;
     assert_eq!(edge["scan_complete"], true);
-    assert_eq!(edge["sites"][0]["top_cut"], 7);
-    assert_eq!(edge["sites"][0]["bottom_cut"], Value::Null);
-    assert_eq!(edge["sites"][0]["bottom_boundary"], 11);
+    assert_eq!(
+        edge["enzyme_counts"][0]["single_recognition_occurrence"],
+        true
+    );
+    assert_eq!(edge["enzyme_counts"][0]["single_cutter"], Value::Null);
+    assert_eq!(
+        edge["sites"][0]["cuts"],
+        json!([{"cut_index":0,"raw":{"Paired":{"top":7,"bottom":11}},"bounded":null}])
+    );
     let mut partial = args.clone();
     let mut options = InspectionOptions::default();
     options.max_comparisons = 1;
@@ -164,7 +180,8 @@ async fn scan_sdk_preserves_recognition_uncertainty_and_never_constructs_product
     reject(&c, "scan_restriction", stale).await;
     let mut forged = args;
     forged["catalog_pin"] = first["catalog_pin"].clone();
-    forged["catalog_pin"]["enzymes"][0]["enzyme"]["top_cut"] = json!(2);
+    forged["catalog_pin"]["enzymes"][0]["enzyme"]["mechanism"]["Deterministic"]["cuts"][0]["Paired"]
+        ["top"] = json!(2);
     reject(&c, "scan_restriction", forged).await;
     assert_eq!(call(&c, "list_documents", json!({})).await, before);
     c.cancel().await.unwrap();
@@ -318,6 +335,78 @@ async fn possible_edge_and_incomplete_evidence_survive_while_legacy_tool_stays_s
     assert_eq!(r["scan_complete"], false);
     assert_eq!(r["products_determined"], false);
     assert_eq!(r["limits"][0], "Comparisons");
+    c.cancel().await.unwrap();
+    s.await.unwrap();
+}
+
+#[tokio::test]
+async fn mechanism_rosters_and_example_only_coverage_stay_explicit_through_sdk() {
+    let (c, s) = setup().await;
+    let nick = import(&c, "AACCTCAGCTT").await;
+    let both_sides = import(&c, "AAAAAAAAAAAAAAAAAAAACGAAAAAAATGCAAAAAAAAAAAAAAAAAAAA").await;
+    let exemplar = import(&c, "AATAGGGATAACAGGGTAATTT").await;
+    let unknown_geometry = import(&c, "AAAAAGGCGCCAAAAA").await;
+    let before = call(&c, "list_documents", json!({})).await;
+    let nick = call(
+        &c,
+        "scan_restriction",
+        json!({"document":nick,"source_role":"nick","enzymes":["ntbbvci"]}),
+    )
+    .await;
+    assert_eq!(nick["recognition_coverage_complete"], true);
+    assert_eq!(
+        nick["sites"][0]["cuts"],
+        json!([{
+            "cut_index":0,
+            "raw":{"Nick":{"strand":"Top","boundary":4}},
+            "bounded":{"Nick":{"strand":"Top","boundary":4}}
+        }])
+    );
+    assert_eq!(
+        nick["enzyme_counts"][0]["single_recognition_occurrence"],
+        true
+    );
+    assert_eq!(
+        nick["enzyme_counts"][0]["single_paired_break_capable"],
+        false
+    );
+    assert_eq!(nick["enzyme_counts"][0]["single_cutter"], Value::Null);
+    assert_eq!(nick["products_determined"], false);
+    let multi = call(
+        &c,
+        "scan_restriction",
+        json!({"document":both_sides,"source_role":"both-sides","enzymes":["bcgi"]}),
+    )
+    .await;
+    assert_eq!(multi["sites"][0]["cuts"].as_array().unwrap().len(), 2);
+    assert_eq!(multi["sites"][0]["cuts"][0]["cut_index"], 0);
+    assert_eq!(multi["sites"][0]["cuts"][1]["cut_index"], 1);
+    assert_eq!(multi["enzyme_counts"][0]["exact_site_count"], 1);
+    assert_eq!(multi["enzyme_counts"][0]["single_cutter"], Value::Null);
+    let limited = call(
+        &c,
+        "scan_restriction",
+        json!({"document":exemplar,"source_role":"exemplar","enzymes":["iscei"]}),
+    )
+    .await;
+    assert_eq!(limited["scan_complete"], true);
+    assert_eq!(limited["recognition_coverage_complete"], false);
+    assert_eq!(limited["enzyme_counts"][0]["certain_observed"], 1);
+    assert_eq!(limited["enzyme_counts"][0]["counts_complete"], false);
+    assert_eq!(limited["enzyme_counts"][0]["exact_site_count"], Value::Null);
+    assert_eq!(limited["enzyme_counts"][0]["single_cutter"], Value::Null);
+    assert_eq!(limited["sites"][0]["cuts"], json!([]));
+    let unknown = call(
+        &c,
+        "scan_restriction",
+        json!({"document":unknown_geometry,"source_role":"unknown-geometry","enzymes":["pluti"]}),
+    )
+    .await;
+    assert_eq!(unknown["recognition_coverage_complete"], true);
+    assert_eq!(unknown["enzyme_counts"][0]["exact_site_count"], 1);
+    assert_eq!(unknown["enzyme_counts"][0]["single_cutter"], Value::Null);
+    assert_eq!(unknown["sites"][0]["cuts"], json!([]));
+    assert_eq!(call(&c, "list_documents", json!({})).await, before);
     c.cancel().await.unwrap();
     s.await.unwrap();
 }

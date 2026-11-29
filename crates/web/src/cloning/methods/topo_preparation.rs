@@ -353,7 +353,6 @@ pub fn capture(
 ) -> Result<Captured, String> {
     use collagene_core::{
         cloning::topo::run_preparation::{self as topo_run_preparation, BoundTemplate},
-        material::run as run_material,
         planning::plan::{Source, TopoSource},
     };
     use collagene_model::Alphabet;

@@ -130,17 +130,15 @@ fn literal_both_components_match_only_as_reference_models_and_protocols_retain_p
         );
         let html = verification::output::export_protocol_html(&plan, &target);
         assert!(
-            html.contains("reference")
-                && html.contains("candidate_id")
-                && html.contains("max_comparisons")
-                && html.contains("raw_sha256")
+            html.contains("Reference-only BP exchange")
+                && html.contains("PCR (source 1)")
+                && html.contains("donor (source 2)")
+                && html.contains(&format!("{} bases", target.sequence.len()))
         );
-        assert!(
-            collagene_core::output::pdf::export_protocol_pdf(&plan, &target)
-                .unwrap()
-                .bytes
-                .starts_with(b"%PDF")
-        );
+        let pdf = collagene_core::output::pdf::export_protocol_pdf(&plan, &target).unwrap();
+        assert!(pdf.bytes.starts_with(b"%PDF"));
+        assert_eq!(pdf.plan_revision, r.plan_revision);
+        assert_eq!(pdf.target_revision, target.revision());
     }
 }
 #[test]

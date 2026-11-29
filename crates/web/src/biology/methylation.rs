@@ -1,5 +1,4 @@
 //! Explicit-assumption restriction planning review, bound to one source event.
-use crate::io::download::ExportArtifact;
 use crate::platform::worker::CachedWorker;
 use crate::reads::contigs::ReadBinding;
 use crate::reads::contigs::ReadNavigation;
@@ -14,7 +13,6 @@ use collagene_core::{
 };
 use collagene_model::{Alphabet, Molecule};
 use leptos::prelude::*;
-use serde::Serialize;
 use std::{
     rc::Rc,
     sync::{
@@ -80,11 +78,7 @@ fn sensitivity_label(sensitivity: Sensitivity) -> &'static str {
         Sensitivity::Unsupported => "Unsupported / conflicting profile",
     }
 }
-fn boundary_label(boundary: Option<usize>) -> String {
-    boundary
-        .map(|n| format!("{n} bases from source start"))
-        .unwrap_or_else(|| "unavailable in this source".into())
-}
+
 fn alphabet_label(alphabet: Alphabet) -> &'static str {
     match alphabet {
         Alphabet::Dna => "DNA",
@@ -98,30 +92,6 @@ fn whole(value: &str, label: &str) -> Result<usize, String> {
         .parse()
         .map_err(|_| format!("Enter a whole number for {label}."))
 }
-struct Json(Vec<u8>);
-impl std::io::Write for Json {
-    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
-        if b.len() > 32 * 1024 * 1024 - self.0.len() {
-            return Err(std::io::Error::other(
-                "Methylation JSON exceeds the 32 MiB browser output bound",
-            ));
-        }
-        self.0.extend_from_slice(b);
-        Ok(b.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-#[derive(Serialize)]
-struct ExportReview<'a> {
-    kind: &'static str,
-    source_document_id: &'a str,
-    source_event_id: &'a str,
-    source_revision: &'a str,
-    report: &'a MethylationReport,
-}
-
 #[component]
 fn StateField(category: &'static str, value: RwSignal<MethylationState>) -> impl IntoView {
     view! {<label>{format!("{category} source assumption")}<select aria-label=format!("Methylation {category} assumption") prop:value=move||state_key(value.get()) on:change=move|e|value.set(parse_state(&event_target_value(&e)))>{[MethylationState::Unknown,MethylationState::Unmodified,MethylationState::FullyModified,MethylationState::HemiOrMixed].into_iter().map(|state|view!{<option value=state_key(state)>{state_label(state)}</option>}).collect_view()}</select></label>}
@@ -304,35 +274,6 @@ pub fn MethylationPanel(
         busy.set(false);
         status.set("Methylation review cancelled.".into());
     };
-    let export = move |_| {
-        let Some(bound) = data.get_untracked() else {
-            return;
-        };
-        if let Err(e) = guard.run(bound.clone()) {
-            status.set(e);
-            return;
-        }
-        let mut bytes = Json(vec![]);
-        let export = ExportReview {
-            kind: "methylation-assessment-review-v1",
-            source_document_id: &bound.source.binding.document_id,
-            source_event_id: &bound.source.binding.event_id,
-            source_revision: &bound.source.binding.revision,
-            report: &bound.report,
-        };
-        let result = serde_json::to_writer_pretty(&mut bytes, &export)
-            .map_err(|e| e.to_string())
-            .and_then(|_| {
-                ExportArtifact::prepare("methylation-assessment.json", "application/json", &bytes.0)
-            });
-        crate::io::download::complete_download(result, move |result| {
-            if status.try_get_untracked().is_some() {
-                if let Err(e) = result {
-                    status.set(e);
-                }
-            }
-        });
-    };
     let filtered = Memo::new(move |_| {
         data.with(|bound| {
             bound
@@ -387,8 +328,8 @@ pub fn MethylationPanel(
             <h3>"Restriction planning review"</h3><p class="helper">"Permitted under a profile means no modeled methylation restriction was established under these assumptions. It does not predict complete cleavage, reaction yield, reagent conditions, star activity or experimental success. Existing cleavage-based plans and gels retain their own assumptions."</p>
             <p>{format!("{} sites · {} comparisons · {} context scan",bound.report.sites.len(),bound.report.comparisons,if complete{"complete"}else{"incomplete"})}</p>
             <div class="methylation-summary">{[Outcome::PermittedUnderProfile,Outcome::Blocked,Outcome::Impaired,Outcome::Unknown].into_iter().map(|outcome|{let count=bound.report.sites.iter().filter(|s|s.outcome==outcome).count();view!{<p>{format!("{}: {}",outcome_label(outcome),count)}</p>}}).collect_view()}</div>
-            <button class="button secondary" on:click=export>"Download methylation report"</button><button class="button secondary" on:click=move|_|on_digest.run(())>"Review cleavage assumptions"</button>
-            <details><summary>"Source binding and assumptions"</summary><p>{format!("Document {} · event {} · source revision {}",bound.source.binding.document_id,bound.source.binding.event_id,bound.source.binding.revision)}</p><p>{format!("Dam: {} · Dcm: {} · CpG: {}",state_label(bound.report.options.dam),state_label(bound.report.options.dcm),state_label(bound.report.options.cpg))}</p><p>{format!("Engine {} · profiles {} · profile revision {} · options {}",bound.report.engine_version,bound.report.profile_version,bound.report.profile_revision,bound.report.options_revision)}</p></details>
+            <button class="button secondary" on:click=move|_|on_digest.run(())>"Review cleavage assumptions"</button>
+            <details><summary>"Source binding and assumptions"</summary><p>{bound.source.name.clone()}</p><p>{format!("Dam: {} · Dcm: {} · CpG: {}",state_label(bound.report.options.dam),state_label(bound.report.options.dcm),state_label(bound.report.options.cpg))}</p></details>
             <details><summary>"Profile identities and references"</summary>{bound.report.profiles.iter().map(|p|view!{<article class="methylation-profile"><strong>{p.enzyme.clone()}</strong><p>{format!("{} · {} · Dam / Dcm / CpG sensitivity: {}",p.supplier_identity,p.recognition,p.sensitivities.iter().map(|s|sensitivity_label(*s)).collect::<Vec<_>>().join(" / "))}</p>{p.notes.iter().cloned().map(|n|view!{<p>{n}</p>}).collect_view()}{p.sources.iter().cloned().map(|url|view!{<a href=url.clone() target="_blank" rel="noopener noreferrer">{url.clone()}</a>}).collect_view()}</article>}).collect_view()}</details>
             <h3>"Recognition sites and context evidence"</h3>
             <label>"Site enzyme filter"<select aria-label="Methylation site enzyme" prop:value=move||enzyme_filter.get() on:change=move|e|enzyme_filter.set(event_target_value(&e))><option value="">"All assessed enzymes"</option>{bound.report.profiles.iter().map(|p|view!{<option value=p.enzyme.clone()>{p.enzyme.clone()}</option>}).collect_view()}</select></label>
@@ -396,7 +337,7 @@ pub fn MethylationPanel(
             <p>{move||format!("{} matching sites · page {}",filtered.with(Vec::len),page.get()+1)}</p>
             {move||data.get().map(|b|filtered.get().into_iter().skip(page.get()*25).take(25).filter_map(|index|b.report.sites.get(index).map(|s|{let index=index;view!{<button class="button secondary methylation-site-entry" data-site-index=s.index on:click=move|_|focus.set(Some(index))>{format!("{} · base {}{} · {} · {}",s.enzyme,s.recognition_start+1,if s.reverse{" reverse"}else{" forward"},if s.certain{"certain recognition"}else{"possible recognition"},outcome_label(s.outcome))}</button>}})).collect_view())}
             <div class="methylation-actions"><button class="button secondary" disabled=move||page.get()==0 on:click=move|_|page.update(|v|*v=v.saturating_sub(1))>"Previous methylation sites"</button><button class="button secondary" disabled=move||{(page.get()+1)*25>=filtered.with(Vec::len)} on:click=move|_|page.update(|v|*v+=1)>"Next methylation sites"</button></div>
-            {move||data.get().and_then(|b|focus.get().and_then(|i|b.report.sites.get(i).cloned())).map(|s|{let start=s.recognition_start;view!{<article class="methylation-site-detail"><h4>{format!("{} · {}",s.enzyme,outcome_label(s.outcome))}</h4><p>{format!("Recognition starts at source base {} (1-based) · length {} · {} · {}. Top cut boundary: {}; bottom cut boundary: {}. Cut coordinates count bases before each boundary, not base numbers.",s.recognition_start+1,s.recognition_length,if s.reverse{"reverse strand"}else{"forward strand"},if s.certain{"certain recognition"}else{"possible recognition"},boundary_label(s.top_cut),boundary_label(s.bottom_cut))}</p><button class="button secondary" on:click=move|_|navigate.run(start)>"Open recognition start"</button>{s.effects.into_iter().map(|effect|view!{<section class="methylation-effect"><h4>{format!("{:?}: {}",effect.category,outcome_label(effect.outcome))}</h4><p>{format!("{} · profile sensitivity: {}",state_label(effect.state),sensitivity_label(effect.sensitivity))}</p><p>{effect.reason}</p>{effect.overlaps.into_iter().map(|o|view!{<div class="methylation-context"><p>{format!("Motif {} · starts at source base {} · {} · original source bases {} (1-based)",o.motif,o.start+1,if o.certain{"certain motif"}else{"possible motif"},o.positions.iter().map(|p|(p+1).to_string()).collect::<Vec<_>>().join(", "))}</p>{o.modified_bases.into_iter().map(|base|{let position=base.position;view!{<p>{format!("Modeled target {} · original source base {} · {} strand",base.base,base.position+1,if base.reverse{"reverse"}else{"forward"})}<button class="text-tool" on:click=move|_|navigate.run(position)>"Open target base"</button></p>}}).collect_view()}</div>}).collect_view()}</section>}).collect_view()}</article>}})}
+            {move||data.get().and_then(|b|focus.get().and_then(|i|b.report.sites.get(i).cloned())).map(|s|{let start=s.recognition_start;view!{<article class="methylation-site-detail"><h4>{format!("{} · {}",s.enzyme,outcome_label(s.outcome))}</h4><p>{format!("Recognition starts at source base {} (1-based) · length {} · {} · {}. {}. Cut coordinates count bases before each boundary, not base numbers.",s.recognition_start+1,s.recognition_length,if s.reverse{"reverse strand"}else{"forward strand"},if s.certain{"certain recognition"}else{"possible recognition"},crate::restriction::cut_display::placements(&s.cuts))}</p><button class="button secondary" on:click=move|_|navigate.run(start)>"Open recognition start"</button>{s.effects.into_iter().map(|effect|view!{<section class="methylation-effect"><h4>{format!("{:?}: {}",effect.category,outcome_label(effect.outcome))}</h4><p>{format!("{} · profile sensitivity: {}",state_label(effect.state),sensitivity_label(effect.sensitivity))}</p><p>{effect.reason}</p>{effect.overlaps.into_iter().map(|o|view!{<div class="methylation-context"><p>{format!("Motif {} · starts at source base {} · {} · original source bases {} (1-based)",o.motif,o.start+1,if o.certain{"certain motif"}else{"possible motif"},o.positions.iter().map(|p|(p+1).to_string()).collect::<Vec<_>>().join(", "))}</p>{o.modified_bases.into_iter().map(|base|{let position=base.position;view!{<p>{format!("Modeled target {} · original source base {} · {} strand",base.base,base.position+1,if base.reverse{"reverse"}else{"forward"})}<button class="text-tool" on:click=move|_|navigate.run(position)>"Open target base"</button></p>}}).collect_view()}</div>}).collect_view()}</section>}).collect_view()}</article>}})}
             {bound.report.limits.iter().map(|v|view!{<p class="methylation-limit" role="alert">{v.clone()}</p>}).collect_view()}{bound.report.warnings.iter().map(|v|view!{<p class="helper">{v.replace("PermittedUnderProfile","Permitted under profile")}</p>}).collect_view()}
         </div>}})}
     </section>}

@@ -291,7 +291,7 @@ pub(crate) fn DesignConsensusPanel(
                 </button>
                 <span>{move || format!("Document page {}", source_page.get() + 1)}</span>
                 <button class="text-tool"
-                    disabled=move || source_page.get() + 1 >= consensus_options.get().len().div_ceil(100)
+                    disabled=move || { source_page.get() + 1 >= consensus_options.get().len().div_ceil(100) }
                     on:click=move |_| source_page.update(|page| *page += 1)>
                     "Next documents"
                 </button>

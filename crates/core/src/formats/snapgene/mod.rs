@@ -1,5 +1,8 @@
 //! Independently implemented, deliberately limited SnapGene DNA/protein packet/XML import.
 //! See docs/SNAPGENE_FORMAT.md for layout provenance, unsupported semantics and limits.
+mod compression;
+pub mod evidence;
+pub mod inspection;
 use crate::formats::sequence::{ImportReport, MAX_IMPORT_BYTES};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use collagene_model::{Alphabet, Error, Feature, Location, Molecule, Sequence, Topology};
@@ -226,19 +229,34 @@ fn parse_features(
                 if !value.has_tag_name("V") {
                     return Err(unsupported("unmapped SnapGene qualifier element"));
                 }
-                let mut found = None;
-                for attribute in ["text", "int", "predef"] {
-                    if let Some(text) = value.attribute(attribute) {
-                        if found.is_some() {
-                            return Err(malformed(
-                                "SnapGene qualifier has conflicting value attributes",
-                            ));
-                        }
-                        found = Some(text.to_string());
+                let value = match (
+                    value.attribute("text"),
+                    value.attribute("int"),
+                    value.attribute("predef"),
+                ) {
+                    (Some(identifier), None, Some(namespace @ ("GeneID" | "PomBase")))
+                        if qname == "db_xref"
+                            && !identifier.is_empty()
+                            && !identifier.contains(':')
+                            && !identifier.chars().any(char::is_whitespace)
+                            && value.attributes().len() == 2 =>
+                    {
+                        // Measured native pairs independently match NCBI/INSDC
+                        // database:identifier records; predef is the namespace.
+                        format!("{namespace}:{identifier}")
                     }
-                }
-                let value = found
-                    .ok_or_else(|| unsupported("unmapped SnapGene qualifier value encoding"))?;
+                    (Some(text), None, None)
+                    | (None, Some(text), None)
+                    | (None, None, Some(text)) => text.to_owned(),
+                    (None, None, None) => {
+                        return Err(unsupported("unmapped SnapGene qualifier value encoding"));
+                    }
+                    _ => {
+                        return Err(unsupported(
+                            "unmapped or conflicting SnapGene qualifier value attributes",
+                        ));
+                    }
+                };
                 if value.contains('<') || value.contains('>') {
                     warn(
                         warnings,
@@ -388,9 +406,11 @@ pub fn import_snapgene(bytes: &[u8]) -> Result<ImportReport, Error> {
     let protein = sequence_type == 2;
     let export_version = u16::from_be_bytes([bytes[15], bytes[16]]);
     let import_version = u16::from_be_bytes([bytes[17], bytes[18]]);
-    if export_version > 15 || import_version > 15 {
+    if (export_version > 15 || import_version > 15)
+        && !matches!((export_version, import_version), (15, 19 | 20))
+    {
         return Err(unsupported(
-            "SnapGene producer/import revisions above 15 have not been audited by this import profile",
+            "SnapGene cookie revisions are outside the admitted import profile (base revisions through15, plus measured15/19 and15/20)",
         ));
     }
     let mut packets = vec![];
@@ -411,7 +431,7 @@ pub fn import_snapgene(bytes: &[u8]) -> Result<ImportReport, Error> {
         let payload = bytes
             .get(start..end)
             .ok_or_else(|| malformed("SnapGene packet length exceeds remaining file"))?;
-        if matches!(kind, 0 | 1 | 6 | 9 | 10 | 21 | 32) && !seen.insert(kind) {
+        if matches!(kind, 0 | 1 | 5 | 6 | 7 | 9 | 10 | 21 | 32) && !seen.insert(kind) {
             return Err(malformed(format!(
                 "duplicate singleton SnapGene packet {kind}"
             )));
@@ -542,8 +562,26 @@ pub fn import_snapgene(bytes: &[u8]) -> Result<ImportReport, Error> {
             _ => {}
         }
     }
+    let documentary = evidence::parse(&packets, bytes, bases, molecule.topology, export_version)?;
+    if !documentary.primers.is_empty()
+        || !documentary.history.is_empty()
+        || !documentary.snapshots.is_empty()
+        || !documentary.losses.is_empty()
+    {
+        for loss in &documentary.losses {
+            warn(&mut warnings, loss.clone());
+        }
+        warn(
+            &mut warnings,
+            "SnapGene primers and oligo/binding/history records are mapped documentary source data only; they do not authorize PCR, material selection or native causal replay.",
+        );
+    }
+    molecule.metadata.insert(
+        evidence::METADATA_KEY.into(),
+        serde_json::to_string(&documentary).map_err(|e| malformed(e.to_string()))?,
+    );
     for (kind, count) in &packet_counts {
-        if !matches!(kind, 0 | 6 | 10 | 21) {
+        if !matches!(kind, 0 | 5 | 6 | 7 | 10 | 11 | 21) {
             let meaning = match kind {
                 5 => "primers and binding predictions",
                 7 | 11 | 29 | 30 => "cloning history",

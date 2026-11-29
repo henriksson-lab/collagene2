@@ -116,25 +116,60 @@ fn bottom_seventeen_seeds_native_pcr_and_maps_only_real_original_top_annotations
     assert_eq!(fresh.tracked().duplex.top.as_str(), TOP);
     assert_eq!(fresh.tracked().duplex.bottom.as_str(), BOTTOM);
     assert_eq!(fresh.tracked().duplex.bottom_start, 0);
-    let ranked = collagene_core::cloning::pcr::primers::design_primers_view(
+    let ranked = collagene_core::cloning::pcr::primers::design::design_primers_view(
         collagene_core::sequence::analysis::TemplateView {
             sequence: &fresh.tracked().duplex.bottom,
             topology: Topology::Linear,
             template_strand: Strand::Bottom,
         },
-        &collagene_core::cloning::pcr::primers::DesignOptions {
-            target_start: 0,
-            target_end: 17,
-            min_length: 8,
-            max_length: 8,
-            min_gc_fraction: 0.,
-            max_gc_fraction: 1.,
-            max_tm_difference_c: 100.,
-            max_homopolymer: 200,
-            max_three_prime_complementarity: 200,
+        &collagene_core::cloning::pcr::primers::design::DesignOptions {
+            window: collagene_core::cloning::pcr::primers::design::Span {
+                start: 0,
+                length: (17usize).saturating_sub(0),
+            },
+            forward: collagene_core::cloning::pcr::primers::design::EndDesign {
+                choice: collagene_core::cloning::pcr::primers::design::AnnealingChoice::Search {
+                    five_prime_boundaries:
+                        collagene_core::cloning::pcr::primers::design::BoundaryRange {
+                            min: 0,
+                            max: 0,
+                        },
+                    min_length: 8,
+                    max_length: 8,
+                    tail: String::new(),
+                },
+                ..collagene_core::cloning::pcr::primers::design::EndDesign::search(0, 8, 8)
+            },
+            reverse: collagene_core::cloning::pcr::primers::design::EndDesign {
+                choice: collagene_core::cloning::pcr::primers::design::AnnealingChoice::Search {
+                    five_prime_boundaries:
+                        collagene_core::cloning::pcr::primers::design::BoundaryRange {
+                            min: 17,
+                            max: 17,
+                        },
+                    min_length: 8,
+                    max_length: 8,
+                    tail: String::new(),
+                },
+                ..collagene_core::cloning::pcr::primers::design::EndDesign::search(17, 8, 8)
+            },
+            product_size: collagene_core::cloning::pcr::primers::design::ProductSize {
+                scope: collagene_core::cloning::pcr::primers::design::LengthScope::TemplateSpan,
+                min: (17usize).saturating_sub(0),
+                max: (17usize).saturating_sub(0),
+            },
+            criteria: collagene_core::cloning::pcr::primers::design::Criteria {
+                min_gc_fraction: 0.,
+                max_gc_fraction: 1.,
+                max_tm_difference_c: 100.,
+                max_homopolymer: 200,
+                max_three_prime_complementarity: 200,
+                ..Default::default()
+            },
             ..Default::default()
         },
         &source.revision(),
+        &mut collagene_core::cloning::pcr::primers::design::DesignBudget::default(),
     )
     .unwrap();
     assert_eq!(ranked.pairs.len(), 1);

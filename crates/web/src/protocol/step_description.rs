@@ -1,7 +1,6 @@
-use collagene_core::documents::transfer;
-use collagene_core::planning::plan::Operation;
+use collagene_core::cloning::topo;
 use collagene_core::planning::plan::Source;
-use collagene_core::{chemistry::tracked_duplex as modified_duplex, verification};
+use collagene_core::planning::plan::{Operation, PlanInput, TopoSource};
 
 use leptos::prelude::*;
 
@@ -9,40 +8,256 @@ fn conditions_description(
     options: Option<&collagene_core::cloning::restriction::conditions::ReactionConditions>,
 ) -> String {
     let Some(options) = options else {
-        return "No supplier reaction setup declared; formulation, buffer, temperature and duration remain unassessed.".into();
+        return "No supplier reaction setup declared.".into();
     };
+    let catalogue = collagene_core::cloning::restriction::catalog::builtin_catalog().ok();
     let choices = options
         .formulations
         .iter()
         .map(|choice| {
-            format!(
-                "{}: {}",
-                choice.enzyme_id,
-                choice
-                    .formulation_id
-                    .as_deref()
-                    .unwrap_or("no formulation selected")
-            )
+            let enzyme = catalogue.as_ref().and_then(|catalogue| {
+                catalogue
+                    .edition()
+                    .enzymes
+                    .iter()
+                    .find(|enzyme| enzyme.id == choice.enzyme_id)
+            });
+            let stock = catalogue.as_ref().and_then(|catalogue| {
+                catalogue.edition().formulations.iter().find(|stock| {
+                    Some(stock.id.as_str()) == choice.formulation_id.as_deref()
+                        && stock.enzyme == choice.enzyme_id
+                })
+            });
+            match (enzyme, stock) {
+                (_, Some(stock)) => format!("{} ({})", stock.name, stock.product_code),
+                (Some(enzyme), None) => format!("{}: unspecified formulation", enzyme.name),
+                (None, None) => "unspecified enzyme formulation".into(),
+            }
         })
         .collect::<Vec<_>>()
         .join(", ");
     format!(
-        "Declared setup: {choices}; {} at {:.3} °C for {} minutes; minimum recorded activity {}%. Fresh verification assesses the exact request. Star activity, duration suitability and actual cleavage are not established.",
+        "{choices} · {} · {:.3} °C · {} min",
         options.buffer,
         options.temperature_milli_c as f64 / 1000.0,
         options.incubation_minutes,
-        options.minimum_activity_percent
     )
 }
 
-pub(crate) fn describe_step(step: &Operation) -> String {
-    let source = |s: &Source| match s {
-        Source::Input(id) => format!("input {id}"),
-        Source::Step(i) => i
-            .checked_add(1)
-            .map(|number| format!("product of step {number}"))
-            .unwrap_or_else(|| format!("invalid step index {i}")),
+fn number(index: usize) -> String {
+    index
+        .checked_add(1)
+        .map(|n| n.to_string())
+        .unwrap_or_else(|| "out of range".into())
+}
+fn call_description(call: topo::physical::Call) -> String {
+    format!(
+        "prepared strand {}, base {}",
+        number(call.strand),
+        number(call.index)
+    )
+}
+fn source_description(s: &Source, inputs: &[PlanInput]) -> String {
+    match s {
+        Source::Input(id) => {
+            let mut matches = inputs
+                .iter()
+                .enumerate()
+                .filter(|(_, input)| input.id == *id);
+            let resolved = matches.next();
+            if matches.next().is_some() {
+                "saved source".into()
+            } else {
+                resolved
+                    .map(|(index, input)| {
+                        format!("source {}: {}", number(index), input.molecule.name)
+                    })
+                    .unwrap_or_else(|| "saved source".into())
+            }
+        }
+        Source::Step(index) => format!("product of step {}", number(*index)),
+    }
+}
+fn topo_description(
+    request: &topo::Request,
+    sources: &[TopoSource],
+    inputs: &[PlanInput],
+) -> String {
+    let label = |role: &str| {
+        sources
+            .iter()
+            .find(|s| s.role == role)
+            .map(|s| source_description(&s.source, inputs))
+            .unwrap_or_else(|| "saved source".into())
     };
+    let mut lines = Vec::new();
+    for (index, material) in request.recipe.materials.iter().enumerate() {
+        match material {
+            topo::MaterialRecipe::Prepared {
+                assumption,
+                strands,
+                pairing,
+                ..
+            } => {
+                lines.push(format!(
+                    "Declared material {}: {} strands · {} paired spans. {}",
+                    index + 1,
+                    strands.len(),
+                    pairing.len(),
+                    assumption
+                ));
+                for (strand_index, strand) in strands.iter().enumerate() {
+                    let intervals = strand
+                        .segments
+                        .iter()
+                        .map(|interval| {
+                            format!(
+                                "{}: start {}, {} bases{}",
+                                label(&interval.source_role),
+                                number(interval.start),
+                                interval.length,
+                                if interval.reverse {
+                                    " · reverse complement"
+                                } else {
+                                    ""
+                                }
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join("; ");
+                    let five=match strand.five_prime {
+                        topo::physical::FivePrime::Hydroxyl=>"5′ hydroxyl",
+                        topo::physical::FivePrime::Phosphate=>"5′ phosphate",
+                        topo::physical::FivePrime::Blocked=>"blocked 5′ end",
+                        topo::physical::FivePrime::Unknown=>"unknown 5′ chemistry",
+                    };
+                    let three=match &strand.three_prime {
+                        topo::physical::ThreePrime::Hydroxyl=>"3′ hydroxyl",
+                        topo::physical::ThreePrime::Phosphate=>"3′ phosphate",
+                        topo::physical::ThreePrime::Blocked=>"blocked 3′ end",
+                        topo::physical::ThreePrime::Unknown=>"unknown 3′ chemistry",
+                        topo::physical::ThreePrime::Phosphotyrosyl{enzyme:topo::physical::Enzyme::VacciniaTypeIBTyr274,..}=>"3′ vaccinia type-IB phosphotyrosyl activation",
+                        topo::physical::ThreePrime::Phosphotyrosyl{..}=>"3′ activation with uncharacterized enzyme",
+                    };
+                    lines.push(format!("Declared strand {}: {} · {} / {}", strand_index + 1, intervals,five,three));
+                }
+                for pair in pairing {
+                    lines.push(format!("Declared pairing: strand {} from base {} ↔ strand {} from base {}, {} antiparallel bases",number(pair.strand_a),number(pair.start_a),number(pair.strand_b),number(pair.start_b),pair.length));
+                }
+            }
+            topo::MaterialRecipe::ExactPcr {
+                template_role,
+                forward,
+                reverse,
+                tail,
+                ..
+            } => lines.push(format!(
+                "PCR material {} from {}: F annealing {} / 5′ tail {} · R annealing {} / 5′ tail {}{}",
+                index + 1,
+                label(template_role),
+                forward.annealing.as_str(),
+                if forward.tail.is_empty() {"none"} else {&forward.tail},
+                reverse.annealing.as_str(),
+                if reverse.tail.is_empty() {"none"} else {&reverse.tail},
+                tail.as_ref()
+                    .map(|base| format!(" · declared {} tailing", base.as_str()))
+                    .unwrap_or_default()
+            )),
+            topo::MaterialRecipe::SavedGraph { .. } => lines.push(format!(
+                "Material {}: reuse the retained whole graph, including its byproducts.",
+                index + 1
+            )),
+        }
+    }
+    for (index, step) in request.steps.iter().enumerate() {
+        let action = match step {
+            topo::physical::Step::Transfer(transfer) => format!(
+                "Transfer {} to {} · {}",
+                call_description(transfer.donor),
+                call_description(transfer.acceptor),
+                match transfer.geometry {
+                    topo::physical::Geometry::NickReseal => "reseal a templated nick",
+                    topo::physical::Geometry::Flush => "flush ends",
+                    topo::physical::Geometry::ThreePrimeTA => "3′ T/A ends",
+                    topo::physical::Geometry::DirectionalCacc => "directional CACC geometry",
+                }
+            ),
+            topo::physical::Step::Process(
+                topo::physical::processing::Action::CleaveThreePrimeFlap {
+                    bond,
+                    displacement_step,
+                    assumption,
+                    ..
+                },
+            ) => format!(
+                "Cleave the 3′ flap between {} and {} after transfer {}. {}",
+                call_description(bond.upstream),
+                call_description(bond.downstream),
+                number(*displacement_step),
+                assumption
+            ),
+            topo::physical::Step::Process(topo::physical::processing::Action::SealNick {
+                selection,
+                ligase_assumption,
+            }) => format!(
+                "Seal the nick between {} and {}. {}",
+                call_description(selection.three),
+                call_description(selection.five),
+                ligase_assumption
+            ),
+        };
+        lines.push(format!("Action {}: {}", index + 1, action));
+    }
+    lines.push(
+        if request
+            .projection_options
+            .require_all_requested_steps_applied
+        {
+            "Every requested action must apply before accepting the component."
+        } else {
+            "A component may retain unapplied actions."
+        }
+        .into(),
+    );
+    lines.push(
+        if request.projection_options.require_known_terminal_chemistry {
+            "Component acceptance requires known terminal chemistry."
+        } else {
+            "Unknown terminal chemistry may remain."
+        }
+        .into(),
+    );
+    lines.join("\n")
+}
+fn acceptance_description(policy: &topo::AcceptancePolicy) -> String {
+    let mut allowances = Vec::new();
+    if policy.allow_nicks {
+        allowances.push("nicks");
+    }
+    if policy.allow_unknown_terminal_chemistry {
+        allowances.push("unknown terminal chemistry");
+    }
+    if policy.allow_unapplied_steps {
+        allowances.push("unapplied actions");
+    }
+    if policy.allow_other_components {
+        allowances.push("other retained components");
+    }
+    if policy.allow_circular_rotation {
+        allowances.push("circular reference rotation");
+    }
+    if policy.allow_reverse_complement {
+        allowances.push("reverse-complement reference orientation");
+    }
+    if allowances.is_empty() {
+        "No additional target-check allowances declared.".into()
+    } else {
+        format!("Target-check allowances: {}.", allowances.join(", "))
+    }
+}
+
+pub(crate) fn describe_step(step: &Operation, inputs: &[PlanInput]) -> String {
+    let source = |s: &Source| source_description(s, inputs);
     match step {
         Operation::PhysicalRecombine { sources, request } => {
             let family = match &request.exchange {
@@ -55,17 +270,20 @@ pub(crate) fn describe_step(step: &Operation) -> String {
             };
             let collagene_core::cloning::recombination::physical::ActivityAssumption::DeclaredActive { rationale } = &request.hypothesis.substrate_activity;
             format!(
-                "Completed {family} BP/LR exchange under declared assumptions\n{}\nModel {}\nActivity rationale: {}\nSelected candidate {}, component {} · geometry {}\nNo yield, purification or experimental success is established.",
+                "Completed {family} BP/LR exchange under declared assumptions\n{}\nActivity rationale: {}\nSelected path {}, component {}",
                 sources
                     .iter()
-                    .map(|parent| format!("{} = {}", parent.role, source(&parent.source)))
+                    .enumerate()
+                    .map(|(index, parent)| format!(
+                        "Parent {}: {}",
+                        index + 1,
+                        source(&parent.source)
+                    ))
                     .collect::<Vec<_>>()
                     .join("\n"),
-                request.hypothesis.model_version,
                 rationale,
-                request.selection.candidate_id + 1,
-                request.selection.component_id + 1,
-                request.selection.batch_revision
+                number(request.selection.candidate_id),
+                number(request.selection.component_id)
             )
         }
         Operation::OverlapExtension {
@@ -88,17 +306,31 @@ pub(crate) fn describe_step(step: &Operation) -> String {
             },
             options.overlap
         ),
-        Operation::ReconstructMaterial { template, origin } => format!(
-            "Reconstruct reusable PCR/digest material from {} · exact event {}",
-            source(template),
-            origin.product.event_id
+        Operation::ReconstructMaterial { template, .. } => format!(
+            "Reconstruct the saved PCR/digest preparation from {}.",
+            source(template)
         ),
 
         Operation::ReconstructRunProduct { template, origin } => format!(
-            "Reconstruct saved material from {}\nOrigin run: {} · product {}\nUse the unchanged originating recipe and target; retain nicks, termini, positional modifications and all incomplete findings.",
+            "Reconstruct saved material from {} · product from step {}.\nRetain its recorded recipe, target, ends, modifications and incomplete findings.",
             source(template),
-            origin.selection.run_id,
-            origin.selection.step_index + 1
+            number(origin.selection.step_index)
+        ),
+        Operation::StagedDigest { template, request } => format!(
+            "{}-stage full-pool digest of {}\nMode: {}\nIntended path: {}\nAll fragments continue to the next stage.",
+            request.stages.len(),
+            source(template),
+            request.mode.label(),
+            if request.selected_path.is_empty() {
+                "not selected".into()
+            } else {
+                request
+                    .selected_path
+                    .iter()
+                    .map(|index| (index + 1).to_string())
+                    .collect::<Vec<_>>()
+                    .join(" → ")
+            },
         ),
         Operation::CatalogDigest {
             conditions,
@@ -106,7 +338,7 @@ pub(crate) fn describe_step(step: &Operation) -> String {
             selection,
             fragment_index,
         } => format!(
-            "Catalog-pinned complete digest of {}\nEnzymes: {}\nCatalog edition: {}\nZero-based fragment: {}\nCleavage assumes compatible conditions and no blocking methylation; no experimental success is asserted.\n{}",
+            "Catalog-pinned complete digest of {}\nEnzymes: {}\nCatalog edition: {}\nSelected fragment: {}\nCleavage assumes compatible conditions and no blocking methylation.\n{}",
             source(template),
             selection
                 .enzymes
@@ -115,7 +347,7 @@ pub(crate) fn describe_step(step: &Operation) -> String {
                 .collect::<Vec<_>>()
                 .join(", "),
             selection.catalog_edition,
-            fragment_index,
+            number(*fragment_index),
             conditions_description(conditions.as_ref()),
         ),
         Operation::DeclareSourceTermini {
@@ -123,19 +355,22 @@ pub(crate) fn describe_step(step: &Operation) -> String {
             left,
             right,
         } => format!(
-            "Original intact linear duplex: {}\nDeclared left terminus: {:?}\nDeclared right terminus: {:?}\nOperator assumptions only; no measurement, synthesis or physical graph repair is inferred.",
+            "Original intact linear duplex: {}\nDeclared left terminus: {:?}\nDeclared right terminus: {:?}",
             source(template),
             left,
             right
         ),
         Operation::TopoActions { sources, request } => format!(
-            "Accounted TOPO chemical actions\n{}\nLiteral declarations: {}\nIdeal hydrolytic profiles are explicit model assumptions; excised material remains evidence, not a claimed isolated product.",
+            "TOPO cleavage and nick processing\n{}\n{}\nSelected component {} · reference seed {}",
             sources
                 .iter()
-                .map(|s| format!("{} = {}", s.role, source(&s.source)))
+                .enumerate()
+                .map(|(i, s)| format!("Source {}: {}", i + 1, source(&s.source)))
                 .collect::<Vec<_>>()
                 .join("\n"),
-            serde_json::to_string_pretty(request).unwrap_or_default()
+            topo_description(&request.preparation, sources, inputs),
+            number(request.selection.component),
+            call_description(request.selection.reference_seed),
         ),
         Operation::CheckedTopo {
             sources,
@@ -143,70 +378,72 @@ pub(crate) fn describe_step(step: &Operation) -> String {
             selection,
             policy,
         } => format!(
-            "Final source-backed TOPO graph with explicit independent-target acceptance\n{}\nPreparation/transfers: {}\nSelected component/seed: {}\nAcceptance policy: {}\nAccepted allowances do not repair nicks, eliminate other components or establish experimental success. The sequence view remains chemically restricted.",
+            "TOPO reconstruction with independent-target check\n{}\n{}\nSelected component {} · reference seed {}\n{}",
             sources
                 .iter()
-                .map(|entry| format!("{} = {}", entry.role, source(&entry.source)))
+                .enumerate()
+                .map(|(i, s)| format!("Source {}: {}", i + 1, source(&s.source)))
                 .collect::<Vec<_>>()
                 .join("\n"),
-            serde_json::to_string_pretty(request).unwrap_or_default(),
-            serde_json::to_string(selection).unwrap_or_default(),
-            serde_json::to_string_pretty(policy).unwrap_or_default()
+            topo_description(request, sources, inputs),
+            number(selection.component),
+            call_description(selection.reference_seed),
+            acceptance_description(policy),
         ),
         Operation::Topo {
             sources,
             request,
             selection,
         } => format!(
-            "Source-backed TOPO strand transfers\n{}\nPreparation and transfer recipe: {}\nSelected component: {}\nPhysical graph and paired-contour evidence are retained in the reconstruction report. A reference preview does not establish repaired, intact duplex chemistry or experimental success.",
+            "TOPO strand-transfer reconstruction\n{}\n{}\nSelected component {} · reference seed {}",
             sources
                 .iter()
-                .map(|s| format!("{} = {}", s.role, source(&s.source)))
+                .enumerate()
+                .map(|(i, s)| format!("Source {}: {}", i + 1, source(&s.source)))
                 .collect::<Vec<_>>()
                 .join("\n"),
-            serde_json::to_string_pretty(request).unwrap_or_default(),
-            serde_json::to_string(selection).unwrap_or_default()
+            topo_description(request, sources, inputs),
+            number(selection.component),
+            call_description(selection.reference_seed),
         ),
         Operation::MultiSiteRecombineReference {
             sources,
             request,
             selection,
         } => format!(
-            "Multi-parent {:?} reference exchange\n{}\nProfile {} / {}\nSpecificities {:?}\nSelected candidate {}, component {} from batch {}. All reciprocal components retained; no chemical strand authority.",
+            "Multi-parent {:?} reference exchange\n{}\nProfile {} / {}\nSpecificities {:?}\nSelected path {}, component {}. Reciprocal components retained.",
             request.reaction.reaction,
             sources
                 .iter()
-                .map(|s| format!("{} = {}", s.role, source(&s.source)))
+                .enumerate()
+                .map(|(index, s)| format!("Parent {}: {}", index + 1, source(&s.source)))
                 .collect::<Vec<_>>()
                 .join("\n"),
             request.reaction.profile.id,
             request.reaction.profile.edition,
             request.reaction.specificities,
-            selection.candidate_id + 1,
-            selection.component_id + 1,
-            selection.batch_revision
+            number(selection.candidate_id),
+            number(selection.component_id)
         ),
         Operation::RecombineReference {
             sources,
             request,
             selection,
         } => format!(
-            "Reference-only {:?} exchange of {} and {}\nExplicit profile {} / {} (revision {})\nSelected candidate {}, component {} from batch {}.\nAll reciprocal components are computed under the declared full-site profile and bounded limits. Selection does not establish physical strand state, biological repair, efficacy or an experimental winner.",
+            "Reference-only {:?} exchange of {} and {}\nProfile {} / {}\nSelected path {}, component {}.\nReciprocal components retained. Reference-only mode.",
             request.reaction,
             source(&sources[0]),
             source(&sources[1]),
             request.profile.profile.id,
             request.profile.profile.edition,
-            request.profile.revision,
-            selection.candidate_id,
-            selection.component_id,
-            selection.batch_revision
+            number(selection.candidate_id),
+            number(selection.component_id)
         ),
         Operation::DeclareSourceModifications {
             template,
             assumptions,
         } => format!(
-            "Declare source generation for {}\nDam: {}\nDcm: {}\nCpG: {}\nClosed Dam/Dcm/CpG model: modification is assigned only to eligible positions in the original source motifs. Other original positions and newly synthesized bases are unmodified under this scope. Descendant motifs are not rescanned to infer inheritance. This is an assumption, not imported physical evidence.",
+            "Declare source generation for {}\nDam: {}\nDcm: {}\nCpG: {}",
             source(template),
             crate::cloning::methods::checked_cloning::state_label(assumptions.dam),
             crate::cloning::methods::checked_cloning::state_label(assumptions.dcm),
@@ -219,7 +456,7 @@ pub(crate) fn describe_step(step: &Operation) -> String {
             options,
             fragment_index,
         } => format!(
-            "Checked restriction digest of {}\nEnzymes: {}\nPinned positional supplier profile revision: {}\nSelect fragment {} in ascending reference top-cut order. Unknown or impaired sites withhold undetermined products; blocked sites remain uncut under this model. Supplier conditions are assessed as separate documentary evidence; experimental success remains unestablished.\n{}",
+            "Checked restriction digest of {}\nEnzymes: {}\nEnzyme catalog and review limits: {}\nSelect fragment {} in ascending reference top-cut order. Unknown or impaired sites withhold undetermined products; blocked sites remain uncut under this model. \n{}",
             source(template),
             selection
                 .enzymes
@@ -228,11 +465,8 @@ pub(crate) fn describe_step(step: &Operation) -> String {
                 .collect::<Vec<_>>()
                 .join(", "),
             format!(
-                "{} · catalog {} · {} comparisons / {} sites",
-                modified_duplex::profile_revision(),
-                selection.catalog_content_hash,
-                options.max_comparisons,
-                options.max_sites
+                "{} · {} comparisons / {} sites",
+                selection.catalog_edition, options.max_comparisons, options.max_sites
             ),
             fragment_index
                 .checked_add(1)
@@ -257,7 +491,7 @@ pub(crate) fn describe_step(step: &Operation) -> String {
         Operation::HomologyAnnealing {
             fragments, policy, ..
         } => format!(
-            "3′ resection and homology annealing\n{} oriented fragments · {:?}\nJoining homology: {:?} bp\nExplicit cuts: {:?}\nThe joined reference remains incomplete. Unfilled gaps and unsealed nicks are retained; no reusable assembled material or host processing is inferred.",
+            "3′ resection and homology annealing\n{} oriented fragments · {:?}\nJoining homology: {:?} bp\nExplicit cuts: {:?}\nIncomplete joined reference: gaps and nicks remain.",
             fragments.len(),
             policy.topology,
             policy.overlaps,
@@ -266,7 +500,7 @@ pub(crate) fn describe_step(step: &Operation) -> String {
         Operation::HomologyAssembly {
             fragments, policy, ..
         } => format!(
-            "Physical homology assembly\n{} oriented fragments · {:?}\nJoining homology: {:?} bp\n5′ resection: {:?}\nOuter-end policy: {:?}\nGeneric resection/annealing/gap-fill/ligation assumptions; inspect processing evidence before saving reusable material.",
+            "Physical homology assembly\n{} oriented fragments · {:?}\nJoining homology: {:?} bp\n5′ resection: {:?}\nOuter-end policy: {:?}\n",
             fragments.len(),
             policy.topology,
             policy.overlaps,
@@ -279,7 +513,7 @@ pub(crate) fn describe_step(step: &Operation) -> String {
             circular,
             options,
         } => format!(
-            "{:?} overlap profile\nOrdered fragments: {}\nJunction homology: {:?}bp\nTopology: {}\nPublished length guidance is advisory; unique reaction outcomes and reagent activity are not established.",
+            "{:?} overlap profile\nOrdered fragments: {}\nJunction homology: {:?}bp\nTopology: {}",
             options.method,
             fragments
                 .iter()
@@ -308,7 +542,7 @@ pub(crate) fn describe_step(step: &Operation) -> String {
             options,
             candidate_index,
         } => format!(
-            "Ordered 5′→3′ oligos: {} / {}\nExplicit zero-based annealing candidate {}\nDeclared chemistry/search policy: {:?}\nAnnealing creates no new phosphodiester bonds.",
+            "Oligos: {} / {}\nExplicit zero-based annealing candidate {}\nDeclared chemistry/search policy: {:?}\nAnnealing creates no new phosphodiester bonds.",
             source(top),
             source(bottom),
             candidate_index,
@@ -320,7 +554,7 @@ pub(crate) fn describe_step(step: &Operation) -> String {
             reverse,
             options,
         } => format!(
-            "Template: {}\nOligos 5′→3′: {} / {}\nBinding/search policy: {:?}",
+            "Template: {}\nOligos: {} / {}\nBinding/search policy: {:?}",
             source(template),
             forward.ordered_sequence(),
             reverse.ordered_sequence(),
@@ -357,7 +591,7 @@ pub(crate) fn describe_step(step: &Operation) -> String {
             reverse,
             ..
         } => format!(
-            "Template: {} · {:?} strand frame\nForward primer {} (5′→3′): {}\nReverse primer {} (5′→3′): {}",
+            "Template: {} · {:?} strand frame\nForward primer {}: {}\nReverse primer {}: {}",
             source(template),
             template_strand,
             forward.name,

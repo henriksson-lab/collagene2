@@ -29,3 +29,9 @@ pub(crate) mod reaction_conditions_model;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod reaction_setup;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod enzyme_picker;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod cut_display;

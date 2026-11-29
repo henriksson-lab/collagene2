@@ -1,6 +1,4 @@
 use collagene_core::documents::transfer;
-use collagene_core::documents::workspace;
-use collagene_core::verification;
 
 use leptos::prelude::*;
 

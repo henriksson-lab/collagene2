@@ -145,10 +145,12 @@ fn nicked_sources_keep_exact_boundaries_and_five_prime_states() {
     source.left.five_prime = FivePrime::Unknown;
     source.nicks = vec![
         Nick {
+            chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
             strand: Strand::Top,
             position: 1,
         },
         Nick {
+            chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
             strand: Strand::Bottom,
             position: 3,
         },
@@ -214,10 +216,12 @@ fn gc_junctions_and_dephosphorylated_vector_keep_physical_nicks() {
         nicked.nicks,
         vec![
             Nick {
+                chemistry: collagene_core::chemistry::Terminus::PCR,
                 strand: Strand::Bottom,
                 position: 4
             },
             Nick {
+                chemistry: collagene_core::chemistry::Terminus::PCR,
                 strand: Strand::Top,
                 position: 0
             }
@@ -294,6 +298,7 @@ fn staggered_circular_unpaired_and_inaccessible_ends_never_silently_repair() {
     assert!(tail_blunt_duplex(&unpaired, TailingBase::A).is_err());
     let mut invalid_nick = phosphorylated("ACGC");
     invalid_nick.nicks.push(Nick {
+        chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
         strand: Strand::Top,
         position: 0,
     });

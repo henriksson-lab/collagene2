@@ -112,9 +112,29 @@ const TOOLS: &[Tool] = &[
         target: Target::Panel("crispr"),
     },
     Tool {
-        label: "Biology",
+        label: "Translate / find ORFs",
         group: "Sequence analysis",
-        target: Target::Panel("biology"),
+        target: Target::Panel("translation"),
+    },
+    Tool {
+        label: "Protein analysis and design",
+        group: "Sequence analysis",
+        target: Target::Panel("protein"),
+    },
+    Tool {
+        label: "Antibody analysis",
+        group: "Sequence analysis",
+        target: Target::Panel("antibody"),
+    },
+    Tool {
+        label: "RNA chemistry",
+        group: "Sequence analysis",
+        target: Target::Panel("rna"),
+    },
+    Tool {
+        label: "In vitro transcription",
+        group: "Cloning",
+        target: Target::Panel("ivt"),
     },
     Tool {
         label: "Codon design",
@@ -233,7 +253,26 @@ pub fn InspectorNavigation(
             }).collect_view()}
             <details class="viewer-tools-menu" data-transient-menu="" node_ref=menu><summary class="viewer-rail-button" title="More sequence tools" aria-label="More sequence tools"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg></summary><div class="viewer-tool-menu-content">
                 <button class="secondary-tool" on:click=move |_|{on_assemble.run(());if let Some(menu)=menu.get(){menu.set_open(false);}}>"Assembly workspace"</button>
-                {GROUPS.iter().map(|group|view!{<section><h3>{*group}</h3>{TOOLS.iter().filter(|tool|tool.group==*group).map(|tool|{let target=tool.target;view!{<button class="secondary-tool" data-tool-id=target.id() on:click=move |_|{match target{Target::Panel(id)=>panel.set(id),Target::Auxiliary(action)=>on_auxiliary.run(action)}if let Some(menu)=menu.get(){menu.set_open(false);}}>{tool.label}</button>}}).collect_view()}</section>}).collect_view()}
+                {GROUPS.iter().map(|group| view! {
+                    <details class="viewer-tool-group">
+                        <summary>{*group}</summary>
+                        {TOOLS.iter().filter(|tool| tool.group == *group).map(|tool| {
+                            let target = tool.target;
+                            view! {
+                                <button class="secondary-tool" data-tool-id=target.id()
+                                    on:click=move |_| {
+                                        match target {
+                                            Target::Panel(id) => panel.set(id),
+                                            Target::Auxiliary(action) => on_auxiliary.run(action),
+                                        }
+                                        if let Some(menu) = menu.get() {
+                                            menu.set_open(false);
+                                        }
+                                    }>{tool.label}</button>
+                            }
+                        }).collect_view()}
+                    </details>
+                }).collect_view()}
             </div></details>
         </nav>
     }

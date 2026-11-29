@@ -128,9 +128,9 @@ pub(super) fn results(
                         {cell.cleavage.as_ref().map(|evidence| view! {
                             {evidence.sites.iter().enumerate().map(|(site_index, site)| {
                                 let text = format!(
-                                    "{} · recognition starts at base {} · top bond {:?} / bottom bond {:?} · {:?}",
+                                    "{} · recognition starts at base {} · {} · {:?}",
                                     site.enzyme, site.recognition_start + 1,
-                                    site.top_cut, site.bottom_cut, site.outcome,
+                                    crate::restriction::cut_display::placements(&site.cuts), site.outcome,
                                 );
                                 view! {
                                     <p>{text}

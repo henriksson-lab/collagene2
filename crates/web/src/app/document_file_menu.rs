@@ -1,7 +1,7 @@
 //! The active document's File menu and its current export actions.
 use crate::workspace::{session::WorkspaceSession, shell_state::ShellState};
 use collagene_core::{
-    formats::{sequence as formats, snapgene},
+    formats::{benchling, geneious, sequence as formats, snapgene},
     protocol,
     review::reads::traces,
 };
@@ -210,6 +210,49 @@ pub(super) fn DocumentFileMenu(
             ),
             Err(e) => message.set(e.to_string()),
         };
+    let original_geneious = move |_| {
+        let guard = session.export_context_guard();
+        let original = molecule.with_untracked(geneious::original_geneious_bytes);
+        match original {
+            Ok(bytes) => crate::io::download::download_with_completion_guarded(
+                "original.geneious",
+                "application/octet-stream",
+                &bytes,
+                move || guard.run(()),
+                move |result| {
+                    if message.try_get_untracked().is_some() {
+                        match result {
+                            Ok(()) => message.set(
+                                "Original Geneious input saved, before subsequent edits.".into(),
+                            ),
+                            Err(error) => message.set(error),
+                        }
+                    }
+                },
+            ),
+            Err(error) => message.set(error.to_string()),
+        }
+    };
+    let original_benchling = move |_| {
+        let guard = session.export_context_guard();
+        match molecule.with_untracked(benchling::original_bytes) {
+            Ok(bytes) => crate::io::download::download_with_completion_guarded(
+                "original-benchling.json",
+                "application/json",
+                &bytes,
+                move || guard.run(()),
+                move |result| {
+                    if message.try_get_untracked().is_some() {
+                        match result {
+                            Ok(()) => message.set("Original Benchling response saved.".into()),
+                            Err(error) => message.set(error),
+                        }
+                    }
+                },
+            ),
+            Err(error) => message.set(error.to_string()),
+        }
+    };
     let original_trace = move |_| match traces::original_trace_bytes(&molecule.get_untracked()) {
         Ok(bytes) => {
             let extension = if bytes.starts_with(b"ABIF") {
@@ -270,6 +313,7 @@ pub(super) fn DocumentFileMenu(
             <details class="document-file-menu" data-transient-menu="">
                 <summary class="button secondary">"File ▾"</summary>
                 <div class="document-file-menu-content">
+                    <button class="button secondary" disabled=move||workspace_restoring.get() on:click=move|_|{modal_error.set(String::new());modal.set("migration");}>"Import files or folder…"</button>
                     <button class="button secondary" on:click=save_file>"Save .cg2"</button>
                     <button class="button secondary" on:click=export_genbank>{genbank_label}</button>
                     <hr/>
@@ -302,6 +346,17 @@ pub(super) fn DocumentFileMenu(
                         </Show>
                         <Show when=move || molecule.get().metadata.contains_key(snapgene::ORIGINAL_BASE64_KEY)>
                             <button class="button secondary" on:click=original_snapgene>"Original .dna"</button>
+                        </Show>
+                        <Show when=move || molecule.with(|m| m.metadata.contains_key(geneious::ORIGINAL_BASE64_KEY))>
+                            <button class="button secondary"
+                                title="Download the exact original Geneious input, before edits"
+                                disabled=move || workspace_restoring.get() || !has_open_document.get()
+                                on:click=original_geneious>"Original .geneious"</button>
+                        </Show>
+                        <Show when=move || molecule.with(|m| m.metadata.contains_key(benchling::ORIGINAL_BASE64_KEY))>
+                            <button class="button secondary"
+                                disabled=move || workspace_restoring.get() || !has_open_document.get()
+                                on:click=original_benchling>"Original Benchling response"</button>
                         </Show>
                         <Show when=move || molecule.get().metadata.contains_key("trace_original_base64")>
                             <button class="button secondary" on:click=original_trace>"Original trace"</button>

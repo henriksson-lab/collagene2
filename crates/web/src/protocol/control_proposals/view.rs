@@ -27,48 +27,51 @@ struct Evidence {
     report: native::Report,
 }
 
-fn purpose_label(purpose: &native::Purpose) -> String {
+fn source_label(source: &Source, choices: &[(String, String)]) -> String {
+    choices
+        .iter()
+        .find(|(key, _)| parse_source(key).ok().as_ref() == Some(source))
+        .map(|(_, label)| label.clone())
+        .unwrap_or_else(|| match source {
+            Source::Input(_) => "Saved input reference".into(),
+            Source::Step(index) => format!("Product from step {}", index + 1),
+        })
+}
+fn purpose_label(purpose: &native::Purpose, choices: &[(String, String)]) -> String {
     match purpose {
         native::Purpose::UnmodifiedPcrTemplate { step_index } => {
             format!("Unmodified template of PCR step {}", step_index + 1)
         }
         native::Purpose::AssemblyInputBackground { input_id } => {
-            format!("Declared background input {input_id}")
+            format!(
+                "Background input: {}",
+                source_label(&Source::Input(input_id.clone()), choices)
+            )
         }
         native::Purpose::DeclaredReference { source, rationale } => {
-            format!("Reference {source:?} · {rationale}")
+            format!("{} · {rationale}", source_label(source, choices))
         }
     }
 }
 fn outcome_label(outcome: &native::Outcome) -> String {
     match outcome {
-        native::Outcome::Proposed { control_id } => {
-            format!("Proposed reference {}…", &control_id[..12])
-        }
+        native::Outcome::Proposed { .. } => "Control reference proposed".into(),
         native::Outcome::EquivalentReference { .. } => {
             "Equivalent reference sequence/topology; no distinct control proposed.".into()
         }
         native::Outcome::Unavailable { reason } => reason.clone(),
     }
 }
-fn control_label(control: &native::Control) -> String {
-    let source = match &control.source {
-        Source::Input(id) => format!("Input {id}"),
-        Source::Step(index) => format!("Step {}", index + 1),
-    };
+fn control_label(control: &native::Control, choices: &[(String, String)]) -> String {
     format!(
-        "{} · {} · {}…",
-        source,
+        "{} · {}",
         control.molecule.name,
-        &control.id[..12]
+        source_label(&control.source, choices)
     )
 }
 fn export_selection(format: &str, control_id: &str) -> Result<native::export::Selection, String> {
     use native::export::{ReviewFormat, Selection, SequenceFormat};
     Ok(match format {
-        "json" => Selection::Review {
-            format: ReviewFormat::Json,
-        },
         "tsv" => Selection::Review {
             format: ReviewFormat::Tsv,
         },
@@ -524,7 +527,7 @@ pub(crate) fn ControlProposals(
                 <For each=move || comparisons.get() key=|row| row.id.clone() children=move |row| {
                     let id = row.id.clone();
                     view! {
-                        <p>{format!("{} · {}", row.id, purpose_label(&row.purpose))}
+                        <p>{format!("{} · {}", row.id, purpose_label(&row.purpose,&choices.get()))}
                             <button class="text-tool"
                                 on:click=move |_| roster.update(|roster| roster.remove(&id))>
                                 "Remove"
@@ -544,8 +547,8 @@ pub(crate) fn ControlProposals(
             <p class="helper" role="status">{move || status.get()}</p>
             {move || evidence.get().map(|ready| view! {
                 <p class="helper">{format!(
-                    "Intended route: {:?} · {} failed / {} blocked native checks.",
-                    ready.report.intended_status,
+                    "Intended route: {} · {} failed / {} blocked checks.",
+                    ready.report.intended_status.label(),
                     ready.report.intended_failed_checks,
                     ready.report.intended_blocked_checks,
                 )}</p>
@@ -556,10 +559,10 @@ pub(crate) fn ControlProposals(
                 {ready.report.controls.iter().map(|control| view! {
                     <details>
                         <summary>{format!(
-                            "{} · {} bases · {:?}", control_label(control),
+                            "{} · {} bases · {:?}", control_label(control,&choices.get()),
                             control.molecule.sequence.len(), control.molecule.topology,
                         )}</summary>
-                        <p>{format!("{:?} · revision {}", control.source, control.source_revision)}</p>
+                        <p>{source_label(&control.source,&choices.get())}</p>
                         <pre>{control.molecule.sequence.as_str().chars().take(180).collect::<String>()}</pre>
                         <p class="helper">"First 180 bases; use a sequence export for the complete reference."</p>
                     </details>
@@ -574,7 +577,6 @@ pub(crate) fn ControlProposals(
                             <option value="html">"Review (HTML)"</option>
                             <option value="pdf">"Review (PDF)"</option>
                             <option value="tsv">"Comparisons (TSV)"</option>
-                            <option value="json">"Full report (JSON)"</option>
                             <option value="genbank">"Selected DNA reference (GenBank)"</option>
                             <option value="fasta">"Selected DNA reference (FASTA)"</option>
                         </select>
@@ -586,7 +588,7 @@ pub(crate) fn ControlProposals(
                                 <option value="">"Choose a control reference…"</option>
                                 {move || evidence.get().map(|ready| {
                                     ready.report.controls.iter().map(|control| view! {
-                                        <option value=control.id.clone()>{control_label(control)}</option>
+                                        <option value=control.id.clone()>{control_label(control,&choices.get())}</option>
                                     }).collect_view()
                                 })}
                             </select>

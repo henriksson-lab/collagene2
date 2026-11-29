@@ -128,8 +128,7 @@ fn literal_adaptor_annealing_and_actual_backbone_digest_form_the_frozen_circle()
         &[collagene_core::sequence::analysis::Enzyme {
             name: "Literal EcoRI".into(),
             recognition: "GAATTC".into(),
-            top_cut: 1,
-            bottom_cut: 5,
+            mechanism: collagene_model::restriction::Mechanism::paired(1, 5),
         }],
     )
     .unwrap();

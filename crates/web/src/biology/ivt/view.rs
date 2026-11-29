@@ -174,55 +174,6 @@ pub(crate) fn IvtPanel(
             });
         }
     };
-    let export = move |_| {
-        let Some((capture, value)) = report.get_untracked() else {
-            return;
-        };
-        if workspace_busy.get_untracked() {
-            return;
-        }
-        if let Err(error) = capture.guard(
-            &source.get_untracked().binding,
-            epoch.get_untracked(),
-            &draft.get_untracked(),
-        ) {
-            status.set(error);
-            return;
-        }
-        let bytes = match serde_json::to_vec_pretty(value.as_ref()) {
-            Ok(value) => value,
-            Err(error) => {
-                status.set(error.to_string());
-                return;
-            }
-        };
-        wasm_bindgen_futures::spawn_local(async move {
-            let saved = crate::io::download::download_guarded(
-                "ivt-template.json",
-                "application/json",
-                &bytes,
-                move || {
-                    if workspace_busy.try_get_untracked() != Some(false) {
-                        return Err("The workspace is changing; export again afterward.".into());
-                    }
-                    let current = source
-                        .try_get_untracked()
-                        .ok_or("The IVT panel was closed.")?;
-                    let current_epoch = epoch
-                        .try_get_untracked()
-                        .ok_or("The IVT panel was closed.")?;
-                    let current_draft = draft
-                        .try_get_untracked()
-                        .ok_or("The IVT panel was closed.")?;
-                    capture.guard(&current.binding, current_epoch, &current_draft)
-                },
-            )
-            .await;
-            if let Err(error) = saved {
-                let _ = status.try_set(error);
-            }
-        });
-    };
     view! {
         <details class="biology-section">
             <summary>"IVT template"</summary>
@@ -297,13 +248,12 @@ pub(crate) fn IvtPanel(
                         }>"Show region"</button>})}
                     </article>}
                 }).collect_view();
-                let evidence = serde_json::to_string_pretty(r.as_ref()).unwrap_or_else(|e|e.to_string());
                 view! {<div>{checks}
-                    <details><summary>"Assumptions and complete evidence"</summary>
+                    <details><summary>"Assumptions"</summary>
                         {r.assumptions.iter().map(|text|view! {<p class="helper">{text.clone()}</p>}).collect_view()}
-                        <pre>{evidence}</pre>
+
                     </details>
-                    <button class="text-tool" on:click=export>"Export IVT checks (JSON)"</button>
+
                 </div>}
             })}
         </details>

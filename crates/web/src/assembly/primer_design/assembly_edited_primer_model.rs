@@ -296,8 +296,7 @@ pub fn request(
     }
     if !options.preparation.outer_forward_tail.is_empty()
         || !options.preparation.outer_reverse_tail.is_empty()
-        || !options.preparation.primer_options.forward_tail.is_empty()
-        || !options.preparation.primer_options.reverse_tail.is_empty()
+
     {
         return Err("Whole-assembly tails are derived from declared junction inserts and edited source cores; global tail overrides must be empty.".into());
     }
@@ -588,12 +587,12 @@ mod tests {
         let p = &mut options.preparation.primer_options;
         p.min_length = 8;
         p.max_length = 8;
-        p.max_pairs = 1;
-        p.max_tm_difference_c = 100.;
-        p.min_gc_fraction = 0.;
-        p.max_gc_fraction = 1.;
-        p.max_homopolymer = 200;
-        p.max_three_prime_complementarity = 200;
+        p.criteria.max_pairs = 1;
+        p.criteria.max_tm_difference_c = 100.;
+        p.criteria.min_gc_fraction = 0.;
+        p.criteria.max_gc_fraction = 1.;
+        p.criteria.max_homopolymer = 200;
+        p.criteria.max_three_prime_complementarity = 200;
         options.preparation.homology_flank = 4;
         options.preparation.min_paired_bases = 8;
         (draft, frame, options)

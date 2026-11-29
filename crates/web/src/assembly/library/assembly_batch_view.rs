@@ -6,7 +6,7 @@ use crate::platform::worker::CachedWorker;
 use collagene_core::{
     documents::workspace::Workspace,
     material::lineage as run_lineage,
-    planning::combinatorial::batch::{self, Record, RowEvidence, RowRequest},
+    planning::combinatorial::batch::{self, RowEvidence, RowRequest},
     protocol::{
         request::Request,
         schema::{AnalysisJob, AnalysisResult},
@@ -83,7 +83,6 @@ pub fn AssemblyBatchView(
     let status = RwSignal::new(String::new());
     let history = RwSignal::new(Vec::<batch::Summary>::new());
     let layout_batch = RwSignal::new(None::<String>);
-    let historical_record = RwSignal::new(None::<Arc<Record>>);
     let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
     let generation = StoredValue::new_local(Rc::new(Cell::new(0u64)));
     let transaction = StoredValue::new_local(Rc::new(RefCell::new(
@@ -190,7 +189,6 @@ pub fn AssemblyBatchView(
             evaluating.set(true);
             finished.set(false);
             historical.set(false);
-            historical_record.set(None);
             rows.set(vec![]);
             total.set(matrix.rows.len());
             status.set("Starting selected-construct evaluation in the Rust worker…".into());
@@ -453,7 +451,6 @@ pub fn AssemblyBatchView(
                 rows.set(record.rows.clone());
                 total.set(record.rows.len());
                 historical.set(true);
-                historical_record.set(Some(Arc::new(record)));
                 status.set("Historical batch opened without recomputation. Replay explicitly to obtain current row assessments.".into());
             }
             Err(error) => status.set(error),
@@ -513,7 +510,7 @@ pub fn AssemblyBatchView(
         <button class="text-tool" disabled=move||workspace_busy.get() on:click=load_history>"Load saved batch records"</button>
         <BatchHistory history open_record replay on_release on_layout=Callback::new(move|hash:String|layout_batch.set(Some(hash))) busy=workspace_busy/>
         {move||layout_batch.get().map(|batch_hash|view!{<crate::protocol::protocol_layout_view::ProtocolLayoutView batch_hash epoch snapshot validate on_restore db workspace_busy save_generation on_close=Callback::new(move|()|layout_batch.set(None))/>})}
-        {move||historical_record.get().map(|record|view!{<button class="button secondary" on:click=move|_|match serde_json::to_vec(record.as_ref()){Ok(bytes)=>crate::io::download::download_with_completion("combinatorial-batch.json","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(error)=result {status.set(error)}}),Err(error)=>status.set(error.to_string())}>"Download historical batch evidence JSON"</button>})}
+
     </details>}.into_any()
 }
 

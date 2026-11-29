@@ -10,7 +10,7 @@ use collagene_core::{
             substitution_intent as assembly_substitution_intent,
         },
         overlap::extension::primers::Options,
-        pcr::primers::DesignOptions,
+        pcr::primers::design::PrimerSearchSettings,
     },
     documents::{
         transfer::{self, Candidate},
@@ -101,15 +101,17 @@ fn fixture() -> (Vec<PlanInput>, DesignRequest) {
             options: Options {
                 homology_flank: 8,
                 min_paired_bases: 8,
-                primer_options: DesignOptions {
+                primer_options: PrimerSearchSettings {
                     min_length: 8,
                     max_length: 8,
-                    min_gc_fraction: 0.,
-                    max_gc_fraction: 1.,
-                    max_tm_difference_c: 100.,
-                    max_homopolymer: 200,
-                    max_three_prime_complementarity: 200,
-                    ..Default::default()
+                    criteria: collagene_core::cloning::pcr::primers::design::Criteria {
+                        min_gc_fraction: 0.,
+                        max_gc_fraction: 1.,
+                        max_tm_difference_c: 100.,
+                        max_homopolymer: 200,
+                        max_three_prime_complementarity: 200,
+                        ..Default::default()
+                    },
                 },
                 ..Default::default()
             },

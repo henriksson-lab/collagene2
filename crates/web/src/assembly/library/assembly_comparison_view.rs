@@ -210,47 +210,6 @@ pub(crate) fn AssemblyComparison(
             Err(error) => status.set(error),
         }
     });
-    let export = move |_| {
-        let Some(bound) = proof.get_untracked() else {
-            return;
-        };
-        let result = (|| {
-            guard.run(())?;
-            snapshot.with_value(|s| model::validate(s, &bound.capture, &bound.report))?;
-            let data = serde_json::json!({"scope":"Read-only comparison of captured intended and reconstructed DNA; no history events or experimental verification","context_revision":bound.capture.context_revision,"plan_revision":bound.capture.plan_revision,"target_revision":bound.capture.target_revision,"product_revision":bound.capture.product_revision,"comparison":bound.report});
-            let bytes = serde_json::to_vec(&data).map_err(|e| e.to_string())?;
-            if bytes.len() > collagene_core::alignment::history::MAX_SAVED_BYTES {
-                return Err("Comparison export exceeds the native report limit.".into());
-            }
-            crate::io::download::ExportArtifact::prepare(
-                "cloning-target-comparison.json",
-                "application/json",
-                &bytes,
-            )
-        })();
-        match result {
-            Ok(artifact) => {
-                let check = move || {
-                    if status.try_get_untracked().is_none() {
-                        return Err("Export review closed.".into());
-                    }
-                    guard.run(())?;
-                    snapshot.with_value(|s| model::validate(s, &bound.capture, &bound.report))
-                };
-                let completion = check.clone();
-                artifact.complete_guarded(check, move |result| {
-                    if completion().is_err() {
-                        return;
-                    }
-                    status.set(match result {
-                        Ok(()) => "Diagnostic comparison saved.".into(),
-                        Err(error) => error,
-                    });
-                });
-            }
-            Err(error) => status.set(error),
-        }
-    };
     view! {<details class="assembly-product-details"><summary>"Compare actual DNA with intended target"</summary>
         <p>{snapshot.with_value(|s|{let p=s.report.final_product().unwrap();format!("Intended: {} nt / {:?} · actual: {} nt / {:?} · cloning verdict {:?}",s.target.sequence.len(),s.target.topology,p.sequence.len(),p.topology,s.report.status)})}</p>
         <p class="helper">"R is the intended reference; Q is the actual reconstructed product. Global sequence comparison explains differences. It does not change the cloning verdict, establish chemical compatibility or verify an experiment."</p>
@@ -274,7 +233,7 @@ pub(crate) fn AssemblyComparison(
                 <div class="method-row-actions"><button class="text-tool" disabled=p==0 on:click=move|_|page.set(p.saturating_sub(1))>"Previous alignment page"</button><button class="text-tool" disabled={p+1>=pages} on:click=move|_|page.set((p+1).min(pages-1))>"Next alignment page"</button></div>
                 {a.differences.iter().enumerate().skip(d*20).take(20).map(|(i,delta)|view!{<article><button class="text-tool" on:click=move|_|focus.run(i)>{format!("Difference {} · {:?} · R [{}, {}), Q [{}, {})",i+1,delta.kind,delta.reference_start,delta.reference_end,delta.query_start,delta.query_end)}</button><code>{format!("R: {}\nQ: {}",clip(&delta.reference_bases),clip(&delta.query_bases))}</code></article>}).collect_view()}
                 <div class="method-row-actions"><button class="text-tool" disabled=d==0 on:click=move|_|differences_page.set(d.saturating_sub(1))>"Previous differences"</button><button class="text-tool" disabled={d+1>=dp} on:click=move|_|differences_page.set((d+1).min(dp-1))>"Next differences"</button></div>
-                <button class="text-tool" disabled=move||!current.get() on:click=export>"Download diagnostic comparison JSON"</button>
+
             </section>}
         })}
         <For each={move||proof.get().and_then(|b|selected.get().map(|i|(b,i))).into_iter().collect::<Vec<_>>()} key={|(b,i)|(b.capture.context_revision.clone(),*i)} children={move|(bound,index)|{

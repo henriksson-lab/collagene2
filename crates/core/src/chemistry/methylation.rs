@@ -4,7 +4,7 @@ use crate::sequence::analysis;
 use collagene_model::{Alphabet, Error, Location, Molecule, Topology};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, io::Write};
-pub const ENGINE_VERSION: &str = "methylation-1";
+pub const ENGINE_VERSION: &str = "methylation-2";
 pub const PROFILE_VERSION: &str = "neb-starter-2026-11-24-v1";
 const TABLE: &str =
     "https://www.neb.com/en/tools-and-resources/selection-charts/dam-dcm-and-cpg-methylation";
@@ -37,7 +37,20 @@ dto! {pub struct EnzymeProfile{pub enzyme:String,pub recognition:String,pub supp
 dto! {pub struct ModifiedBase{pub position:usize,pub reverse:bool,pub base:char}}
 dto! {pub struct MotifOverlap{pub motif:String,pub start:usize,pub positions:Vec<usize>,pub certain:bool,pub modified_bases:Vec<ModifiedBase>}}
 dto! {pub struct SiteEffect{pub category:Category,pub state:MethylationState,pub sensitivity:Sensitivity,pub outcome:Outcome,pub overlaps:Vec<MotifOverlap>,pub reason:String}}
-dto! {pub struct MethylationSite{pub index:usize,pub enzyme:String,pub recognition_start:usize,pub recognition_length:usize,pub reverse:bool,pub certain:bool,pub top_cut:Option<usize>,pub bottom_cut:Option<usize>,pub effects:Vec<SiteEffect>,pub outcome:Outcome}}
+dto! {
+    pub struct MethylationSite {
+        pub index: usize,
+        pub enzyme: String,
+        pub recognition_start: usize,
+        pub recognition_length: usize,
+        pub reverse: bool,
+        pub certain: bool,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, collagene_model::restriction::CutPlacement, 8>")]
+        pub cuts: Vec<collagene_model::restriction::CutPlacement>,
+        pub effects: Vec<SiteEffect>,
+        pub outcome: Outcome,
+    }
+}
 dto! {pub struct MethylationReport{pub engine_version:String,pub profile_version:String,pub profile_revision:String,pub source_revision:String,pub batch_revision:String,pub options_revision:String,pub options:MethylationOptions,pub source_length:usize,pub circular:bool,pub profiles:Vec<EnzymeProfile>,pub sites:Vec<MethylationSite>,pub complete:bool,pub comparisons:usize,pub limits:Vec<String>,pub warnings:Vec<String>}}
 pub fn profiles() -> Vec<EnzymeProfile> {
     use Sensitivity::*;
@@ -330,37 +343,7 @@ fn aggregate(xs: impl Iterator<Item = Outcome>) -> Outcome {
     }
     outcome
 }
-fn cuts(
-    m: &Molecule,
-    start: usize,
-    len: usize,
-    rev: bool,
-    top: i32,
-    bottom: i32,
-) -> (Option<usize>, Option<usize>) {
-    let n = m.sequence.len() as i64;
-    let (a, b) = if rev {
-        (
-            start as i64 + len as i64 - i64::from(bottom),
-            start as i64 + len as i64 - i64::from(top),
-        )
-    } else {
-        (
-            start as i64 + i64::from(top),
-            start as i64 + i64::from(bottom),
-        )
-    };
-    let cv = |p: i64| {
-        if m.topology == Topology::Circular {
-            Some(p.rem_euclid(n) as usize)
-        } else if (0..=n).contains(&p) {
-            Some(p as usize)
-        } else {
-            None
-        }
-    };
-    (cv(a), cv(b))
-}
+
 pub fn assess(m: &Molecule, o: &MethylationOptions) -> Result<MethylationReport, Error> {
     let batch = batch_revision(m, o)?;
     let selected = profiles()
@@ -441,14 +424,19 @@ pub fn assess(m: &Molecule, o: &MethylationOptions) -> Result<MethylationReport,
                 } else {
                     Outcome::Unknown
                 };
-                let (top_cut, bottom_cut) = cuts(
-                    m,
-                    at,
-                    pattern.len(),
-                    reverse,
-                    enzyme.top_cut,
-                    enzyme.bottom_cut,
-                );
+                let cuts = enzyme
+                    .mechanism
+                    .placed(pattern.len(), at, reverse)?
+                    .into_iter()
+                    .enumerate()
+                    .map(
+                        |(cut_index, raw)| collagene_model::restriction::CutPlacement {
+                            cut_index,
+                            raw,
+                            bounded: raw.bounded(m.sequence.len(), m.topology),
+                        },
+                    )
+                    .collect();
                 let site = MethylationSite {
                     index: r.sites.len(),
                     enzyme: p.enzyme.clone(),
@@ -456,8 +444,7 @@ pub fn assess(m: &Molecule, o: &MethylationOptions) -> Result<MethylationReport,
                     recognition_length: pattern.len(),
                     reverse,
                     certain,
-                    top_cut,
-                    bottom_cut,
+                    cuts,
                     effects,
                     outcome,
                 };
@@ -552,24 +539,38 @@ impl MethylationReport {
                 || l > self.source_length
                 || s.recognition_start >= self.source_length
                 || (!self.circular && s.recognition_start + l > self.source_length)
-                || s.top_cut.is_some_and(|c| {
-                    if self.circular {
-                        c >= self.source_length
-                    } else {
-                        c > self.source_length
-                    }
-                })
-                || s.bottom_cut.is_some_and(|c| {
-                    if self.circular {
-                        c >= self.source_length
-                    } else {
-                        c > self.source_length
-                    }
-                })
+                || s.cuts.len() > collagene_model::restriction::MAX_CUTS
                 || s.effects.len() != 3
                 || !seen.insert((&s.enzyme, s.recognition_start, s.reverse))
             {
                 return Err(err("invalid site geometry"));
+            }
+            let enzyme = analysis::starter_enzymes()
+                .into_iter()
+                .find(|enzyme| enzyme.name == s.enzyme)
+                .ok_or_else(|| err("missing exact native geometry"))?;
+            let topology = if self.circular {
+                Topology::Circular
+            } else {
+                Topology::Linear
+            };
+            let expected: Vec<_> = enzyme
+                .mechanism
+                .placed(l, s.recognition_start, s.reverse)?
+                .into_iter()
+                .enumerate()
+                .map(
+                    |(cut_index, raw)| collagene_model::restriction::CutPlacement {
+                        cut_index,
+                        raw,
+                        bounded: raw.bounded(self.source_length, topology),
+                    },
+                )
+                .collect();
+            if s.cuts != expected {
+                return Err(err(
+                    "methylation cut placements disagree with exact native geometry",
+                ));
             }
             for (j, e) in s.effects.iter().enumerate() {
                 let category = [Category::Dam, Category::Dcm, Category::CpG][j];

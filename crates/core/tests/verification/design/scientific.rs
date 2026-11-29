@@ -200,15 +200,26 @@ fn restriction_cut_offsets_and_fragment_accounting() {
     let eco = starter_enzymes().remove(0);
     let mol = molecule("CCGAATTCAA", Topology::Linear);
     let sites = restriction_sites(&mol, &eco).unwrap();
-    assert_eq!((sites[0].top_cut, sites[0].bottom_cut), (3, 7));
+    let pair = sites[0]
+        .require_pair(mol.sequence.len(), mol.topology)
+        .unwrap();
+    assert_eq!((pair.top, pair.bottom), (3, 7));
     assert_eq!(digest_lengths(&mol, &sites).unwrap(), vec![7, 3]);
     let circle = molecule("ATTCCCGA", Topology::Circular);
     let sites = restriction_sites(&circle, &eco).unwrap();
-    assert_eq!((sites[0].top_cut, sites[0].bottom_cut), (7, 3));
+    let pair = sites[0]
+        .require_pair(circle.sequence.len(), circle.topology)
+        .unwrap();
+    assert_eq!((pair.top, pair.bottom), (7, 3));
     assert_eq!(digest_lengths(&circle, &sites).unwrap(), vec![8]);
     let mut two = sites.clone();
     let mut second = sites[0].clone();
-    second.top_cut = 2;
+    // A second explicitly supplied reference bond pair, not another motif claim.
+    second.cleavage =
+        collagene_model::restriction::Cleavage::Paired(collagene_model::restriction::PairedBreak {
+            top: 2,
+            bottom: 3,
+        });
     two.push(second);
     assert_eq!(digest_lengths(&circle, &two).unwrap(), vec![5, 3]);
 }
@@ -221,7 +232,10 @@ fn type_iis_cuts_are_mirrored_on_reverse_strand() {
         .unwrap();
     let forward = molecule("AAGGTCTCAAAACCCCGGGG", Topology::Linear);
     let sites = restriction_sites(&forward, &bsa).unwrap();
-    assert_eq!((sites[0].top_cut, sites[0].bottom_cut), (9, 13));
+    let pair = sites[0]
+        .require_pair(forward.sequence.len(), forward.topology)
+        .unwrap();
+    assert_eq!((pair.top, pair.bottom), (9, 13));
     let reverse = molecule(
         forward.sequence.reverse_complement().unwrap().as_str(),
         Topology::Linear,
@@ -229,7 +243,16 @@ fn type_iis_cuts_are_mirrored_on_reverse_strand() {
     let rev = restriction_sites(&reverse, &bsa).unwrap();
     assert!(rev[0].reverse);
     assert_eq!(
-        (rev[0].top_cut, rev[0].bottom_cut),
+        (
+            rev[0]
+                .require_pair(reverse.sequence.len(), reverse.topology)
+                .unwrap()
+                .top as usize,
+            rev[0]
+                .require_pair(reverse.sequence.len(), reverse.topology)
+                .unwrap()
+                .bottom as usize
+        ),
         (forward.sequence.len() - 13, forward.sequence.len() - 9)
     );
 }
@@ -274,16 +297,16 @@ fn pcr_enumerates_competing_and_single_oligo_products() {
     let r = Primer::new("R", "AAAA", "GAC").unwrap();
     let products = simulate_pcr(&mol, &f, &r).unwrap();
     assert_eq!(products.len(), 4);
-    assert!(
-        products
+    assert!(products.iter().any(|p| {
+        p.primer_witnesses
             .iter()
-            .any(|p| p.forward_primer == "F" && p.reverse_primer == "F")
-    );
-    assert!(
-        products
+            .any(|w| w.forward_primer == "F" && w.reverse_primer == "F")
+    }));
+    assert!(products.iter().any(|p| {
+        p.primer_witnesses
             .iter()
-            .any(|p| p.forward_primer == "R" && p.reverse_primer == "F")
-    );
+            .any(|w| w.forward_primer == "R" && w.reverse_primer == "F")
+    }));
 }
 
 #[test]

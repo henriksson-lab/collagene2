@@ -200,7 +200,7 @@ impl<B: Backend> Gateway<B> {
         let decoded = wire::decode_request(&body);
         drop(body);
         let packet = match decoded {
-            Ok(request) => self.execute(request, cancel).await,
+            Ok(request) => self.execute(request, None, cancel).await,
             Err(error) => wire::Response {
                 id: 0,
                 result: Err(Failure::new(
@@ -316,6 +316,14 @@ mod tests {
         calls: AtomicUsize,
     }
     impl Backend for Arc<Fake> {
+        async fn benchling(
+            &self,
+            _client: Arc<collagene_sources::benchling::SequenceClient>,
+            _kind: collagene_sources::benchling::SequenceKind,
+            _id: String,
+        ) -> Result<ImportReport, SourceError> {
+            Err(SourceError::InvalidSource)
+        }
         async fn import(
             &self,
             _source: String,

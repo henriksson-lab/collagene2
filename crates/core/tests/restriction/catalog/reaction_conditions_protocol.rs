@@ -139,7 +139,13 @@ fn raw_worker_rejects_stale_context_old_schema_and_invalid_native_options() {
     let AnalysisJob::AssessRestrictionConditions { selection, .. } = &mut forged.job else {
         unreachable!()
     };
-    selection.enzymes[0].enzyme.top_cut += 1;
+    let pair = selection.enzymes[0]
+        .enzyme
+        .mechanism
+        .require_single_pair()
+        .unwrap();
+    selection.enzymes[0].enzyme.mechanism =
+        collagene_model::restriction::Mechanism::paired(pair.top + (1), pair.bottom);
     assert!(protocol::execution::process_request(&wire(b"CGQ\0", version, &forged)).is_err());
     let mut large = request();
     let AnalysisJob::AssessRestrictionConditions { options, .. } = &mut large.job else {

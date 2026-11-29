@@ -4,7 +4,10 @@ use collagene_core::{
     cloning::restriction::inspection::{InspectionSite, ReferenceSpan},
     output::svg::*,
 };
-use collagene_model::{Error, Molecule, Topology};
+use collagene_model::{
+    Error, Molecule, Topology,
+    restriction::{Cleavage, CutPlacement, CutStrand, PairedBreak},
+};
 
 fn molecule(topology: Topology) -> Molecule {
     Molecule::dna("Literal restriction map", "AAAAGAATTCAAAAAA", topology).unwrap()
@@ -19,10 +22,11 @@ fn site() -> InspectionSite {
         reverse: false,
         certain: true,
         spans: vec![ReferenceSpan { start: 4, end: 10 }],
-        top_boundary: 5,
-        bottom_boundary: 9,
-        top_cut: Some(5),
-        bottom_cut: Some(9),
+        cuts: vec![CutPlacement {
+            cut_index: 0,
+            raw: Cleavage::Paired(PairedBreak { top: 5, bottom: 9 }),
+            bounded: Some(Cleavage::Paired(PairedBreak { top: 5, bottom: 9 })),
+        }],
         diagnostics: vec![],
     }
 }
@@ -69,7 +73,7 @@ fn linear_recognition_and_both_strand_boundaries_use_existing_axis_coordinates()
 }
 
 #[test]
-fn circular_origin_split_and_possible_reverse_sites_preserve_optional_cuts() {
+fn circular_origin_split_and_possible_reverse_sites_preserve_actual_single_strand_cut() {
     let m = molecule(Topology::Circular);
     let mut s = site();
     s.recognition_start = 14;
@@ -80,10 +84,18 @@ fn circular_origin_split_and_possible_reverse_sites_preserve_optional_cuts() {
     ];
     s.reverse = true;
     s.certain = false;
-    s.top_boundary = 16;
-    s.top_cut = Some(0);
-    s.bottom_boundary = 18;
-    s.bottom_cut = None;
+    s.enzyme = "Provided top-strand nick".into();
+    s.cuts = vec![CutPlacement {
+        cut_index: 0,
+        raw: Cleavage::Nick {
+            strand: CutStrand::Top,
+            boundary: 16,
+        },
+        bounded: Some(Cleavage::Nick {
+            strand: CutStrand::Top,
+            boundary: 0,
+        }),
+    }];
     let text = render_map_with_restriction_sites(&m, &m.revision(), &[s]).unwrap();
     let document = roxmltree::Document::parse(&text).unwrap();
     let group = document
@@ -120,11 +132,7 @@ fn circular_origin_split_and_possible_reverse_sites_preserve_optional_cuts() {
         .unwrap()
         .text()
         .unwrap();
-    assert!(
-        title.contains("15–16, 1–2")
-            && title.contains("possible recognition")
-            && title.contains("unavailable (raw boundary 18)")
-    );
+    assert!(title.contains("15–16, 1–2") && title.contains("possible recognition"));
 }
 
 #[test]
@@ -136,8 +144,8 @@ fn stale_invalid_and_duplicate_site_evidence_is_rejected() {
         let mut s = site();
         match change {
             0 => s.spans[0].end = 11,
-            1 => s.top_cut = Some(17),
-            2 => s.top_boundary = 6,
+            1 => s.cuts[0].bounded = Some(Cleavage::Paired(PairedBreak { top: 17, bottom: 9 })),
+            2 => s.cuts[0].raw = Cleavage::Paired(PairedBreak { top: 6, bottom: 9 }),
             _ => s.recognition_start = 16,
         }
         assert!(render_map_with_restriction_sites(&m, &m.revision(), &[s]).is_err());
@@ -209,4 +217,20 @@ fn labels_are_evenly_sampled_without_dropping_markers_and_output_cap_fails_close
         Err(Error::TooLarge)
     ));
     assert!(render_map(&m).is_ok());
+}
+
+#[test]
+fn an_unavailable_paired_event_never_becomes_one_visible_fake_nick() {
+    let m = molecule(Topology::Circular);
+    let mut s = site();
+    s.cuts[0].bounded = None;
+    let text = render_map_with_restriction_sites(&m, &m.revision(), &[s]).unwrap();
+    let document = roxmltree::Document::parse(&text).unwrap();
+    assert!(
+        !document
+            .descendants()
+            .any(|node| node.has_attribute("data-restriction-cut"))
+    );
+    assert!(text.contains("unavailable (raw 5)"));
+    assert!(text.contains("unavailable (raw 9)"));
 }

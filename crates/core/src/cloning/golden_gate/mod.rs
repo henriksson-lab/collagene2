@@ -42,8 +42,7 @@ impl GoldenGateEnzyme {
         Enzyme {
             name: name.into(),
             recognition: recognition.into(),
-            top_cut,
-            bottom_cut,
+            mechanism: collagene_model::restriction::Mechanism::paired(top_cut, bottom_cut),
         }
     }
 }
@@ -218,13 +217,13 @@ pub fn assess_product(
         let m = profile.recognition.len() as i64;
         let (mut top, mut bottom) = if hit.reverse {
             (
-                start + m - i64::from(profile.bottom_cut),
-                start + m - i64::from(profile.top_cut),
+                start + m - i64::from(profile.mechanism.require_single_pair()?.bottom),
+                start + m - i64::from(profile.mechanism.require_single_pair()?.top),
             )
         } else {
             (
-                start + i64::from(profile.top_cut),
-                start + i64::from(profile.bottom_cut),
+                start + i64::from(profile.mechanism.require_single_pair()?.top),
+                start + i64::from(profile.mechanism.require_single_pair()?.bottom),
             )
         };
         let circular = duplex.topology == Topology::Circular;

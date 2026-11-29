@@ -141,21 +141,6 @@ fn whole<T: std::str::FromStr>(s: &str, label: &str) -> Result<T, String> {
         .parse()
         .map_err(|_| format!("Enter a whole number for {label}."))
 }
-struct Json(Vec<u8>);
-impl std::io::Write for Json {
-    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
-        if b.len() > 32 * 1024 * 1024 - self.0.len() {
-            return Err(std::io::Error::other(
-                "Dot-plot JSON exceeds this browser's 32 MiB output bound",
-            ));
-        }
-        self.0.extend_from_slice(b);
-        Ok(b.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
 struct Gpu {
     gl: Gl,
     program: WebGlProgram,
@@ -813,28 +798,6 @@ pub fn DotPlotPanel(
             }
         });
     });
-    let export_json = Callback::new(move |()| match guard.run(()) {
-        Ok(b) => {
-            let mut bytes = Json(vec![]);
-            match serde_json::to_writer_pretty(&mut bytes, b.report.as_ref()) {
-                Ok(()) => crate::io::download::download_with_completion(
-                    "sequence-dotplot.json",
-                    "application/json",
-                    &bytes.0,
-                    move |result| {
-                        if status.try_get_untracked().is_none() {
-                            return;
-                        }
-                        if let Err(e) = result {
-                            status.set(e)
-                        }
-                    },
-                ),
-                Err(e) => status.set(e.to_string()),
-            }
-        }
-        Err(e) => status.set(e),
-    });
     let export_svg = Callback::new(move |()| match guard.run(()) {
         Ok(b) => match dotplot::export_svg(&b.report) {
             Ok(svg) => crate::io::download::download_with_completion(
@@ -894,8 +857,15 @@ pub fn DotPlotPanel(
     });
     view! {<section class="dotplot-panel" class:dotplot-expanded=move||expanded.get() role="region" aria-label="Sequence dot plot" on:keydown=move|e|if e.key()=="Escape"{expanded.set(false);}>
         <div class="dotplot-heading"><h2>"Dot plot"</h2><button class="button secondary" on:click=move|_|expanded.update(|v|*v=!*v)>{move||if expanded.get(){"Close expanded plot"}else{"Expand plot"}}</button></div>
-        <p class="helper">"Compare the active reference with an open query. Each dot is the first aligned position of a retained qualifying window, using original source coordinates. This is a window comparison, not a gapped alignment or assembly verification."</p><details class="dotplot-bindings"><summary>"Source identities"</summary><p class="helper">{move||format!("Reference event: {}",source_identity.get())}</p><p class="helper">{move||info.get().map(|i|format!("Query event: {}",i.identity)).unwrap_or_else(||"No query".into())}</p></details>
-        <label>"Query document"<select aria-label="Dot plot query" prop:value=move||query_index.get().to_string() on:change=move|e|query_index.set(event_target_value(&e).parse().unwrap_or(0))>{move||query_options.get().into_iter().map(|(i,name)|view!{<option value=i.to_string()>{name}</option>}).collect_view()}</select></label>
+        <p class="helper">"Compare the active reference with an open query. Each dot is the first aligned position of a retained qualifying window, using original source coordinates. This is a window comparison, not a gapped alignment or assembly verification."</p><details class="dotplot-bindings">
+            <summary>"Compared sequences"</summary>
+            <p>{move || molecule.with(|source| format!("Reference: {} · {} symbols", source.name, source.sequence.len()))}</p>
+            <p>{move || info.get().map(|source| format!("Query: {} · {} symbols", source.name, source.length)).unwrap_or_else(|| "Choose a query sequence.".into())}</p>
+        </details>
+        <label>"Query document"<select aria-label="Dot plot query" prop:value=move||query_index.get().to_string() on:change=move|e|query_index.set(event_target_value(&e).parse().unwrap_or(0))>{move||query_options.get().into_iter().map(|(i, _)| {
+            let label = query_info.run(i).map(|source| format!("{} · sequence {} · {} symbols", source.name, i + 1, source.length)).unwrap_or_else(|| "Unavailable sequence".into());
+            view! { <option value=i.to_string()>{label}</option> }
+        }).collect_view()}</select></label>
         <div class="dotplot-options"><label>"Window length"<input aria-label="Dot plot window" type="number" min="1" prop:value=move||window.get() on:input=move|e|window.set(event_target_value(&e))/></label><label>"Allowed incompatible positions"<input aria-label="Dot plot mismatches" type="number" min="0" prop:value=move||mismatches.get() on:input=move|e|mismatches.set(event_target_value(&e))/></label><label>"Window-start stride"<input aria-label="Dot plot stride" type="number" min="1" prop:value=move||stride.get() on:input=move|e|stride.set(event_target_value(&e))/></label></div>
         <label class="checkbox-label"><input aria-label="Dot plot both strands" type="checkbox" prop:checked=move||both.get()&&!protein.get() disabled=move||protein.get() on:change=move|e|both.set(event_target_checked(&e))/>"Both nucleotide strands"</label><Show when=move||protein.get()><p class="helper">"Protein windows use forward residue coordinates; reverse complement is unavailable."</p></Show><label class="checkbox-label"><input aria-label="Dot plot circular origins" type="checkbox" prop:checked=move||circular.get() on:change=move|e|circular.set(event_target_checked(&e))/>"Include origins of documents declared circular"</label>
         <details class="dotplot-budgets"><summary>"Search limits"</summary><label>"Work budget"<input aria-label="Dot plot work limit" type="number" min="1" prop:value=move||work.get() on:input=move|e|work.set(event_target_value(&e))/></label><label>"Retained windows"<input aria-label="Dot plot hit limit" type="number" min="1" prop:value=move||hits.get() on:input=move|e|hits.set(event_target_value(&e))/></label><label>"Index entries"<input aria-label="Dot plot index limit" type="number" min="1" prop:value=move||index.get() on:input=move|e|index.set(event_target_value(&e))/></label></details>
@@ -908,7 +878,7 @@ pub fn DotPlotPanel(
             <p class="dotplot-legend"><span>"● Forward"</span><span>"● Reverse complement"</span><span>"● Ambiguity-compatible"</span></p><p class="helper">"Drag to pan; wheel to zoom. Arrow keys pan, +/− zoom and Home fits. Coordinates below are one-based inclusive; exported spans are zero-based half-open."</p>
             {move||data.get().and_then(|b|selected.get().and_then(|i|b.report.hits.get(i).cloned().map(|h|(b,h)))).map(|(b,h)|view!{<section class="dotplot-inspection" data-hit-id=h.id data-reference-start=h.reference_start data-query-start=h.query_start data-reverse=h.reverse.to_string()><h3>"Selected window"</h3><p>{hit_label(&h)}</p><p>{format!("Reference spans {} · query spans {}",spans(&h.reference_spans),spans(&h.query_spans))}</p><pre>{format!("Reference: {}\nQuery:     {}",preview(&b.reference,h.reference_start,h.window,false),preview(&b.query,h.query_start,h.window,h.reverse))}</pre><button class="button secondary" on:click=move|_|navigate.run(false)>"Select reference window"</button><button class="button secondary" on:click=move|_|navigate.run(true)>"Open query window"</button></section>})}
             {move||data.get().map(|b|view!{<div class="dotplot-windows"><h3>"Retained windows"</h3><p class="helper">"Every retained window remains accessible here and in the exports, including overlapping dots."</p>{b.report.hits.iter().enumerate().skip(page.get()*25).take(25).map(|(i,h)|{let label=hit_label(h);view!{<button class="dotplot-hit" class:active=move||selected.get()==Some(i) data-hit-id=h.id on:click=move|_|focus.run(i)>{label}</button>}}).collect_view()}<button class="button secondary" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous dot-plot windows"</button><button class="button secondary" disabled=move||{(page.get()+1)*25>=data.with(|d|d.as_ref().map_or(0,|b|b.report.hits.len()))} on:click=move|_|page.update(|p|*p+=1)>"Next dot-plot windows"</button>{b.report.limits.iter().chain(&b.report.warnings).take(100).map(|text|view!{<p class="helper">{text.clone()}</p>}).collect_view()}</div>})}
-            <button class="button secondary full" on:click=move|_|export_json.run(())>"Download dot-plot JSON"</button><button class="button secondary full" on:click=move|_|export_svg.run(())>"Download dot-plot SVG"</button>
+            <button class="button secondary full" on:click=move|_|export_svg.run(())>"Download dot-plot SVG"</button>
         </div></Show>
     </section>}
 }

@@ -206,6 +206,12 @@ pub(crate) fn origin_parts(value: &str) -> Option<(String, String)> {
 /// Injectable only at native host construction; browser requests cannot replace
 /// this implementation. NativeBackend delegates all DNS/redirect/parser policy.
 pub trait Backend: Send + Sync + 'static {
+    fn benchling(
+        &self,
+        client: Arc<collagene_sources::benchling::SequenceClient>,
+        kind: collagene_sources::benchling::SequenceKind,
+        id: String,
+    ) -> impl Future<Output = Result<ImportReport, SourceError>> + Send;
     fn import(
         &self,
         source: String,
@@ -233,6 +239,14 @@ fn client(token: Option<String>) -> Result<SourceClient, SourceError> {
     SourceClient::new(config)
 }
 impl Backend for NativeBackend {
+    async fn benchling(
+        &self,
+        client: Arc<collagene_sources::benchling::SequenceClient>,
+        kind: collagene_sources::benchling::SequenceKind,
+        id: String,
+    ) -> Result<ImportReport, SourceError> {
+        client.import(kind, &id).await
+    }
     async fn import(
         &self,
         source: String,
@@ -300,6 +314,7 @@ fn start_catalog_cleanup(state: &Arc<Mutex<State>>) {
 struct Inner<B> {
     pub(crate) config: Config,
     backend: Arc<B>,
+    connections: crate::connections::Connections,
     permits: Arc<Semaphore>,
     state: Arc<Mutex<State>>,
 }
@@ -331,6 +346,11 @@ impl<T> Drop for AbortOnDrop<T> {
     }
 }
 enum Work {
+    Benchling {
+        read: crate::connections::Read,
+        kind: collagene_sources::benchling::SequenceKind,
+        id: String,
+    },
     Import {
         source: String,
         token: Option<String>,
@@ -355,7 +375,7 @@ fn invalid() -> Failure {
         "Unsupported source-import request.",
     )
 }
-fn internal() -> Failure {
+pub(crate) fn internal() -> Failure {
     Failure::new(
         ErrorCode::Internal,
         "The source-import gateway could not complete this request.",
@@ -419,6 +439,7 @@ impl<B: Backend> Gateway<B> {
             inner: Arc::new(Inner {
                 config,
                 backend: Arc::new(backend),
+                connections: crate::connections::Connections::default(),
                 permits,
                 state: Arc::new(Mutex::new(State::default())),
             }),
@@ -429,14 +450,20 @@ impl<B: Backend> Gateway<B> {
     }
     /// Trusted native/Tauri host entry point. HTTP callers must use handle_http,
     /// which checks host, origin, media type and gateway access capability first.
-    pub async fn execute(&self, request: wire::Request, external: Cancellation) -> wire::Response {
+    pub async fn execute(
+        &self,
+        request: wire::Request,
+        access: Option<crate::Access>,
+        external: Cancellation,
+    ) -> wire::Response {
         let id = request.id;
-        let result = self.execute_inner(request, external).await;
+        let result = self.execute_inner(request, access, external).await;
         wire::Response { id, result }
     }
     async fn execute_inner(
         &self,
         request: wire::Request,
+        access: Option<crate::Access>,
         external: Cancellation,
     ) -> Result<Output, Failure> {
         if request.client == [0; 32] {
@@ -448,9 +475,58 @@ impl<B: Backend> Gateway<B> {
                 "Source request canceled.",
             ));
         }
-        let owner = *blake3::hash(&request.client).as_bytes();
+        let owner = access.map_or_else(
+            || *blake3::hash(&request.client).as_bytes(),
+            |access| access.client_owner(&request.client),
+        );
+        let connection_binding = match &request.operation {
+            Operation::ImportBenchling { connection, .. } => Some(*connection),
+            _ => None,
+        };
         let key = (owner, request.id);
         let work = match request.operation {
+            Operation::ConnectBenchling {
+                tenant_origin,
+                credential,
+            } => {
+                // Native client construction and secret retention share the same
+                // job admission as provider work, even though Connect performs no I/O.
+                let _permit = self
+                    .inner
+                    .permits
+                    .clone()
+                    .try_acquire_owned()
+                    .map_err(|_| Failure::new(ErrorCode::Busy, "Source capacity is in use."))?;
+                return self
+                    .inner
+                    .connections
+                    .connect(access, &tenant_origin, credential)
+                    .map(Output::BenchlingConnected);
+            }
+            Operation::DisconnectBenchling { connection } => {
+                return self
+                    .inner
+                    .connections
+                    .disconnect(access, connection)
+                    .map(|found| Output::BenchlingDisconnected { found });
+            }
+            Operation::ImportBenchling {
+                connection,
+                kind,
+                sequence_id,
+            } => {
+                if sequence_id.len() > 128 {
+                    return Err(invalid());
+                }
+                Work::Benchling {
+                    read: self.inner.connections.read(access, connection)?,
+                    kind: match kind {
+                        wire::SequenceKind::Dna => collagene_sources::benchling::SequenceKind::Dna,
+                        wire::SequenceKind::Rna => collagene_sources::benchling::SequenceKind::Rna,
+                    },
+                    id: sequence_id,
+                }
+            }
             Operation::Cancel { request_id } => {
                 let state = self.inner.state.lock().map_err(|_| internal())?;
                 let found = state.active.get(&(owner, request_id));
@@ -564,6 +640,14 @@ impl<B: Backend> Gateway<B> {
             // input limits; its permit is not released early by HTTP cancellation.
             let _permit = permit;
             match work {
+                Work::Benchling { read, kind, id } => {
+                    let crate::connections::Read { client, revoked } = read;
+                    tokio::select! {
+                        biased;
+                        _ = revoked.cancelled() => Err(SourceError::DownloadFailed),
+                        result = backend.benchling(client, kind, id) => result.map(Finished::Import),
+                    }
+                }
                 Work::Import { source, token } => {
                     backend.import(source, token).await.map(Finished::Import)
                 }
@@ -596,6 +680,10 @@ impl<B: Backend> Gateway<B> {
                 ErrorCode::Canceled,
                 "Source request canceled.",
             ));
+        }
+        if let Some(connection) = connection_binding {
+            // Disconnect/replacement/expiry during I/O cannot publish an old reply.
+            self.inner.connections.read(access, connection)?;
         }
         match finished {
             Finished::Import(report) => {
@@ -710,6 +798,14 @@ mod tests {
         selection_calls: AtomicUsize,
     }
     impl Backend for Arc<FixtureBackend> {
+        async fn benchling(
+            &self,
+            _client: Arc<collagene_sources::benchling::SequenceClient>,
+            _kind: collagene_sources::benchling::SequenceKind,
+            _id: String,
+        ) -> Result<ImportReport, SourceError> {
+            Err(SourceError::InvalidSource)
+        }
         async fn import(
             &self,
             _source: String,
@@ -764,6 +860,7 @@ mod tests {
                         addgene_token: Some("PRIVATE_SOURCE_TOKEN".into()),
                     },
                 ),
+                None,
                 Cancellation::default(),
             )
             .await;
@@ -795,6 +892,7 @@ mod tests {
                             addgene_token: Some("PRIVATE_SOURCE_TOKEN".into()),
                         },
                     ),
+                    None,
                     Cancellation::default(),
                 )
                 .await;
@@ -812,6 +910,7 @@ mod tests {
                         addgene_token: Some("PRIVATE_SOURCE_TOKEN".into()),
                     },
                 ),
+                None,
                 Cancellation::default(),
             )
             .await;
@@ -831,6 +930,7 @@ mod tests {
                         handle: catalog.handle,
                     },
                 ),
+                None,
                 Cancellation::default(),
             )
             .await;
@@ -850,6 +950,7 @@ mod tests {
                         addgene_token: None,
                     },
                 ),
+                None,
                 Cancellation::default(),
             )
             .await;
@@ -866,6 +967,14 @@ mod tests {
         }
     }
     impl Backend for Arc<Blocking> {
+        async fn benchling(
+            &self,
+            _client: Arc<collagene_sources::benchling::SequenceClient>,
+            _kind: collagene_sources::benchling::SequenceKind,
+            _id: String,
+        ) -> Result<ImportReport, SourceError> {
+            Err(SourceError::InvalidSource)
+        }
         async fn import(
             &self,
             _source: String,
@@ -917,6 +1026,7 @@ mod tests {
                             addgene_token: None,
                         },
                     ),
+                    None,
                     Cancellation::default(),
                 )
                 .await
@@ -932,6 +1042,7 @@ mod tests {
                         addgene_token: None,
                     },
                 ),
+                None,
                 Cancellation::default(),
             )
             .await;
@@ -939,6 +1050,7 @@ mod tests {
         let wrong = gateway
             .execute(
                 request(8, 3, Operation::Cancel { request_id: 1 }),
+                None,
                 Cancellation::default(),
             )
             .await;
@@ -949,6 +1061,7 @@ mod tests {
         let canceled = gateway
             .execute(
                 request(7, 4, Operation::Cancel { request_id: 1 }),
+                None,
                 Cancellation::default(),
             )
             .await;

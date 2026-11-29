@@ -16,8 +16,8 @@ pub use collagene_enzyme_catalog as catalog;
 use collagene_model::{Error, Molecule};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, io::Write};
-pub const ENGINE_VERSION: &str = "catalog-digest-2";
-pub const SCHEMA_VERSION: u16 = 2;
+pub const ENGINE_VERSION: &str = "catalog-digest-3";
+pub const SCHEMA_VERSION: u16 = 3;
 pub const MAX_SELECTION_BYTES: usize = 32 * 1024;
 pub const RECIPE_KEY: &str = "restriction_catalog:selection";
 pub const IMPORTED_RECIPE_KEY: &str = "source:restriction_catalog:selection";
@@ -78,9 +78,8 @@ fn selection_size(s: &CatalogSelection) -> Result<(), Error> {
 fn spec(e: &catalog::Enzyme) -> EnzymeSpec {
     EnzymeSpec {
         name: e.name.clone(),
-        recognition: e.geometry.recognition.clone(),
-        top_cut: e.geometry.top_cut,
-        bottom_cut: e.geometry.bottom_cut,
+        recognition: e.recognition.clone(),
+        mechanism: e.mechanism.clone(),
     }
 }
 impl CatalogSelection {
@@ -98,15 +97,10 @@ impl CatalogSelection {
         let mut names = BTreeSet::new();
         for selected in &self.enzymes {
             let e = &selected.enzyme;
+            e.mechanism.validate()?;
             selected
                 .requirement
-                .validate_for(
-                    &selected.id,
-                    &e.name,
-                    &e.recognition,
-                    e.top_cut,
-                    e.bottom_cut,
-                )
+                .validate_for(&selected.id, &e.name, &e.recognition, &e.mechanism)
                 .map_err(|error| Error::Format(format!("catalog digest: {error}")))?;
             if !text(&selected.id, 96)
                 || !ids.insert(selected.id.as_str())
@@ -118,8 +112,6 @@ impl CatalogSelection {
                     .recognition
                     .bytes()
                     .all(|b| b"ACGTRYSWKMBDHVN".contains(&b))
-                || !(-1024..=1024).contains(&e.top_cut)
-                || !(-1024..=1024).contains(&e.bottom_cut)
             {
                 return Err(bad(
                     "invalid, duplicate or unsupported selected identity/geometry",
@@ -164,8 +156,7 @@ impl CatalogSelection {
             .map(|s| Enzyme {
                 name: s.enzyme.name.clone(),
                 recognition: s.enzyme.recognition.clone(),
-                top_cut: s.enzyme.top_cut,
-                bottom_cut: s.enzyme.bottom_cut,
+                mechanism: s.enzyme.mechanism.clone(),
             })
             .collect())
     }
@@ -176,7 +167,7 @@ impl CatalogSelection {
         if self
             .enzymes
             .iter()
-            .any(|selected| selected.requirement != catalog::CleavageRequirement::None)
+            .any(|selected| selected.requirement == catalog::CleavageRequirement::DamN6A)
         {
             return Err(bad(
                 "selected enzyme requires an explicit modification-dependent checked source; ordinary assumed cleavage is unavailable",
@@ -267,7 +258,7 @@ pub fn select(c: &catalog::Catalog, ids: &[String]) -> Result<CatalogSelection, 
         enzymes.push(SelectedEnzyme {
             id: id.clone(),
             enzyme: spec(record),
-            requirement: record.requirement,
+            requirement: record.requirement.clone(),
         });
     }
     let selected = CatalogSelection {

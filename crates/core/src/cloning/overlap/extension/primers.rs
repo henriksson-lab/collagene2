@@ -11,7 +11,10 @@ use crate::{
             },
             primer_design::Fragment,
         },
-        pcr::primers::{self, DesignOptions, DesignReport},
+        pcr::primers::{
+            self,
+            design::{self, DesignOptions, DesignReport, PrimerSearchSettings},
+        },
     },
     planning::plan::{DesignPlan, PlanInput, Source},
     verification::{
@@ -30,7 +33,7 @@ const MAX_EDIT_BASES: usize = 100_000;
 pub(crate) const MAX_WORK: usize = 100_000_000;
 macro_rules! dto {($($t:tt)*)=>{#[derive(Clone,Debug,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
 dto! {pub struct Options {
-    pub primer_options:DesignOptions,
+    pub primer_options:PrimerSearchSettings,
     pub homology_flank:usize,
     pub max_oligo_length:usize,
     pub outer_forward_tail:String,
@@ -42,7 +45,7 @@ dto! {pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
-            primer_options: DesignOptions::default(),
+            primer_options: PrimerSearchSettings::default(),
             homology_flank: 12,
             max_oligo_length: primers::MAX_OLIGO,
             outer_forward_tail: String::new(),
@@ -71,6 +74,15 @@ struct Frame<'a> {
     sequence: &'a Sequence,
     topology: Topology,
     strand: crate::chemistry::Strand,
+}
+impl Frame<'_> {
+    fn view(&self) -> crate::sequence::analysis::TemplateView<'_> {
+        crate::sequence::analysis::TemplateView {
+            sequence: self.sequence,
+            topology: self.topology,
+            template_strand: self.strand,
+        }
+    }
 }
 impl<'a> From<Template<'a>> for Frame<'a> {
     fn from(t: Template<'a>) -> Self {
@@ -158,32 +170,10 @@ fn bytes(value: &impl Serialize, maximum: usize) -> Result<(), Error> {
 }
 fn options(o: &Options) -> Result<(), Error> {
     let p = &o.primer_options;
-    if p.min_length < 8
-        || p.max_length > 80
-        || p.min_length > p.max_length
-        || p.max_length - p.min_length > 63
-        || p.max_pairs == 0
-        || p.max_pairs > 20
-        || !p.forward_tail.is_empty()
-        || !p.reverse_tail.is_empty()
-        || !p.target_tm_c.is_finite()
-        || !(-50.0..=100.0).contains(&p.target_tm_c)
-        || !p.max_tm_difference_c.is_finite()
-        || !(0.0..=100.0).contains(&p.max_tm_difference_c)
-        || !p.min_gc_fraction.is_finite()
-        || !p.max_gc_fraction.is_finite()
-        || !(0.0..=1.0).contains(&p.min_gc_fraction)
-        || !(p.min_gc_fraction..=1.0).contains(&p.max_gc_fraction)
-        || p.max_homopolymer == 0
-        || p.max_homopolymer > primers::MAX_OLIGO
-        || p.max_three_prime_complementarity > primers::MAX_OLIGO
-        || !p.conditions.sodium_molar.is_finite()
-        || !(0.01..=1.0).contains(&p.conditions.sodium_molar)
-        || !p.conditions.total_strand_molar.is_finite()
-        || !(1e-12..=1e-2).contains(&p.conditions.total_strand_molar)
-    {
+    p.validate()?;
+    if p.criteria.max_pairs > 20 {
         return Err(bad(
-            "invalid native length/Tm/GC/complementarity/salt filters; base primer tails must be empty and max_pairs1..20",
+            "native overlap preparation retains at most20 ranked pairs",
         ));
     }
     if o.homology_flank == 0
@@ -410,8 +400,13 @@ fn reserved_work(
     let inner = r.options.homology_flank + b.insert_length;
     let mut work = 0usize;
     for o in derived {
-        let count = o.max_length - o.min_length + 1;
-        let width = o.max_length + o.forward_tail.len().max(o.reverse_tail.len()).max(inner);
+        let count = o.maximum_length() - o.minimum_length() + 1;
+        let width = o.maximum_length()
+            + o.forward
+                .tail()
+                .len()
+                .max(o.reverse.tail().len())
+                .max(inner);
         let pairs = count
             .checked_mul(count)
             .and_then(|n| n.checked_mul(width))
@@ -597,51 +592,52 @@ fn derived_options(
     right_tail: &str,
     real: bool,
 ) -> Result<[DesignOptions; 3], Error> {
-    let n = source.sequence.len();
     let o = &r.options;
+    let p = &o.primer_options;
     let inner = o.homology_flank + b.insert_length;
-    let mut left = o.primer_options.clone();
-    let mut right = left.clone();
-    let mut outer = left.clone();
-    left.target_start = r.fragment.start;
-    left.target_end = r.fragment.start + b.start;
-    right.target_start = (r.fragment.start + b.end) % n;
-    right.target_end = right.target_start + b.length - b.end;
-    outer.target_start = r.fragment.start;
-    outer.target_end = r.fragment.end;
-    left.max_length = left
-        .max_length
-        .min(b.start - left.min_length)
-        .min(o.max_oligo_length - inner);
-    right.max_length = right
-        .max_length
-        .min(b.length - b.end - right.min_length)
-        .min(o.max_oligo_length - inner);
-    outer.max_length = outer
-        .max_length
-        .min(b.start)
-        .min(b.length - b.end)
-        .min(o.max_oligo_length - o.outer_forward_tail.len().max(o.outer_reverse_tail.len()));
-    left.reverse_tail = if real {
-        left_tail.into()
-    } else {
-        "A".repeat(inner)
-    };
-    right.forward_tail = if real {
-        right_tail.into()
-    } else {
-        "A".repeat(inner)
-    };
-    outer.forward_tail = o.outer_forward_tail.clone();
-    outer.reverse_tail = o.outer_reverse_tail.clone();
-    for o in [&mut left, &mut right, &mut outer] {
-        o.max_pairs = r.options.primer_options.max_pairs;
-        if o.max_length < o.min_length {
-            return Err(bad(
-                "unchanged endpoints cannot fit the requested primer length filters",
-            ));
-        }
-    }
+    let right_start = (r.fragment.start + b.end) % source.sequence.len();
+    let mut left = p.fixed_interval(
+        r.fragment.start,
+        r.fragment.start + b.start,
+        String::new(),
+        if real {
+            left_tail.into()
+        } else {
+            "A".repeat(inner)
+        },
+    )?;
+    let mut right = p.fixed_interval(
+        right_start,
+        right_start + b.length - b.end,
+        if real {
+            right_tail.into()
+        } else {
+            "A".repeat(inner)
+        },
+        String::new(),
+    )?;
+    let mut outer = p.fixed_interval(
+        r.fragment.start,
+        r.fragment.end,
+        o.outer_forward_tail.clone(),
+        o.outer_reverse_tail.clone(),
+    )?;
+    left.limit_maximum_length(
+        p.max_length
+            .min(b.start - p.min_length)
+            .min(o.max_oligo_length - inner),
+    )?;
+    right.limit_maximum_length(
+        p.max_length
+            .min(b.length - b.end - p.min_length)
+            .min(o.max_oligo_length - inner),
+    )?;
+    outer.limit_maximum_length(
+        p.max_length
+            .min(b.start)
+            .min(b.length - b.end)
+            .min(o.max_oligo_length - o.outer_forward_tail.len().max(o.outer_reverse_tail.len())),
+    )?;
     Ok([left, right, outer])
 }
 pub(crate) fn propose(
@@ -649,22 +645,24 @@ pub(crate) fn propose(
     options: &DesignOptions,
     label: &str,
     role: &str,
+    budget: &mut Budget,
 ) -> Result<DesignReport, Error> {
     let mut report =
-        primers::design_primers_view(source.view(), options, &source.reference.revision())?;
+        design::design_primers_view(source.view(), options, &source.reference.revision(), budget)?;
+    if !report.search_complete {
+        return Err(Error::TooLarge);
+    }
     if report.pairs.is_empty() {
         return Err(bad(&format!(
             "no {label} pair passes the declared native primer filters; adjust the filters or preparation method explicitly"
         )));
     }
-    for (index, pair) in report.pairs.iter_mut().enumerate() {
-        for (candidate, direction) in [
-            (&mut pair.forward, "forward"),
-            (&mut pair.reverse, "reverse"),
-        ] {
-            candidate.primer.name = format!("{role}-{label}-{}-{direction}", index + 1);
-            candidate.analysis.name = candidate.primer.name.clone();
-        }
+    for index in 0..report.pairs.len() {
+        report.rename_pair(
+            index,
+            format!("{role}-{label}-{}-forward", index + 1),
+            format!("{role}-{label}-{}-reverse", index + 1),
+        )?;
     }
     Ok(report)
 }
@@ -675,6 +673,7 @@ pub(crate) struct Budget {
     pub(crate) material_limit: usize,
     pub(crate) work_refusals: usize,
     pub(crate) material_refusals: usize,
+    pub(crate) design_bytes: usize,
 }
 impl Budget {
     pub(crate) fn reserve(&mut self, n: usize) -> bool {
@@ -747,8 +746,12 @@ pub(crate) fn select(
                             && g.template_length == length
                             && g.forward_tail_length == pair.forward.primer.tail.len()
                             && g.reverse_tail_length == pair.reverse.primer.tail.len()
-                            && g.product.forward_primer == pair.forward.primer.name
-                            && g.product.reverse_primer == pair.reverse.primer.name
+                            && g.product.primer_witnesses.iter().any(|w| {
+                                w.forward_index == 0
+                                    && w.reverse_index == 1
+                                    && w.forward_primer == pair.forward.primer.name
+                                    && w.reverse_primer == pair.reverse.primer.name
+                            })
                     });
                 if unique {
                     search.selected_index = index;
@@ -908,6 +911,7 @@ pub fn design(
         limit: MAX_WORK,
         materialized: 0,
         material_limit: 64 * 1024 * 1024,
+        design_bytes: 0,
         work_refusals: 0,
         material_refusals: 0,
     };
@@ -969,6 +973,7 @@ pub fn compile(
             limit: MAX_WORK,
             materialized: 0,
             material_limit: 64 * 1024 * 1024,
+            design_bytes: 0,
             work_refusals: 0,
             material_refusals: 0,
         },
@@ -1031,22 +1036,22 @@ pub(crate) fn compile_source_with_budget(
     }
     let mut designs = Vec::with_capacity(3);
     for (o, label) in derived.iter().zip(["left", "right", "outer"]) {
-        designs.push(propose(source, o, label, &request.fragment.role)?);
+        designs.push(propose(source, o, label, &request.fragment.role, budget)?);
     }
     let (left, left_product) = select(
         source,
         &designs[0],
         "left",
-        derived[0].target_start,
-        derived[0].target_end - derived[0].target_start,
+        derived[0].window.start,
+        derived[0].window.end()? - derived[0].window.start,
         budget,
     );
     let (right, right_product) = select(
         source,
         &designs[1],
         "right",
-        derived[1].target_start,
-        derived[1].target_end - derived[1].target_start,
+        derived[1].window.start,
+        derived[1].window.end()? - derived[1].window.start,
         budget,
     );
     let outer = if let (Some(left), Some(right)) = (left_product, right_product) {
@@ -1214,6 +1219,7 @@ fn validate_frame_preparation(
         return Err(bad("expected three native primer calls"));
     }
     for (d, search) in designs.iter().zip(searches) {
+        d.validate_view(source.view(), &source.reference.revision(), &d.options)?;
         if d.pairs.is_empty()
             || d.pairs.len() > 20
             || search.candidates != d.pairs.len()
@@ -1265,7 +1271,7 @@ fn validate_frame_preparation(
         if d.template_strand != source.strand
             || d.source_revision != source_revision
             || d.options != *o
-            || d.pairs.len() > o.max_pairs
+            || d.pairs.len() > o.criteria.max_pairs
             || searches[call_index].call != ["left", "right", "outer"][call_index]
             || d.pairs.windows(2).any(|pair| pair[0].score > pair[1].score)
             || d.evaluated_pairs > 4096
@@ -1279,20 +1285,22 @@ fn validate_frame_preparation(
             if !pair.score.is_finite()
                 || !pair.tm_difference_c.is_finite()
                 || pair.forward.primer.annealing.len() + pair.reverse.primer.annealing.len()
-                    > o.target_end - o.target_start
-                || pair.product_length
-                    != (o.target_end - o.target_start) + o.forward_tail.len() + o.reverse_tail.len()
+                    > o.window.end()? - o.window.start
+                || pair.ordered_product_length
+                    != (o.window.end()? - o.window.start)
+                        + o.forward.tail().len()
+                        + o.reverse.tail().len()
             {
                 return Err(bad("returned primer pair shape changed"));
             }
             for (candidate, reverse, tail) in [
-                (&pair.forward, false, &o.forward_tail),
-                (&pair.reverse, true, &o.reverse_tail),
+                (&pair.forward, false, &o.forward.tail()),
+                (&pair.reverse, true, &o.reverse.tail()),
             ] {
                 let p = &candidate.primer;
                 overlap_extension_pcr::primer(p)?;
-                if p.annealing.len() < o.min_length
-                    || p.annealing.len() > o.max_length
+                if p.annealing.len() < o.minimum_length()
+                    || p.annealing.len() > o.maximum_length()
                     || p.tail != *tail
                     || p.ordered_sequence().len() > request.options.max_oligo_length
                     || candidate.analysis.name != p.name
@@ -1305,9 +1313,9 @@ fn validate_frame_preparation(
                 location_guard(&candidate.location, source.sequence.len())?;
                 let mut actual = String::with_capacity(p.annealing.len());
                 let start = if reverse {
-                    o.target_end - p.annealing.len()
+                    o.window.end()? - p.annealing.len()
                 } else {
-                    o.target_start
+                    o.window.start
                 };
                 for j in 0..p.annealing.len() {
                     actual.push(
@@ -1514,5 +1522,21 @@ impl Report {
             return Err(bad("stale source/edit/options context"));
         }
         self.validate()
+    }
+}
+
+impl design::WorkBudget for Budget {
+    fn reserve_work(&mut self, n: usize) -> bool {
+        self.reserve(n)
+    }
+    fn reserve_material(&mut self, n: usize) -> bool {
+        // This ledger counts copied design/evidence bytes, never DNA bases.
+        // It is shared across all rows and design calls of this private job.
+        let Some(total) = self.design_bytes.checked_add(n).filter(|n| *n <= 16 << 20) else {
+            self.material_refusals = self.material_refusals.saturating_add(1);
+            return false;
+        };
+        self.design_bytes = total;
+        true
     }
 }

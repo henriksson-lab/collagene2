@@ -271,8 +271,24 @@ fn gel_recipe_retains_actual_ordered_geometry_catalog_and_limits() {
     assert_eq!(recipe.selection, selected);
     assert_eq!(recipe.options, options);
     assert_eq!(recipe.selection.enzymes[0].id, "bamhi");
-    assert_eq!(recipe.selection.enzymes[0].enzyme.top_cut, 1);
-    assert_eq!(recipe.selection.enzymes[0].enzyme.bottom_cut, 5);
+    assert_eq!(
+        recipe.selection.enzymes[0]
+            .enzyme
+            .mechanism
+            .require_single_pair()
+            .unwrap()
+            .top,
+        1
+    );
+    assert_eq!(
+        recipe.selection.enzymes[0]
+            .enzyme
+            .mechanism
+            .require_single_pair()
+            .unwrap()
+            .bottom,
+        5
+    );
     let json = serde_json::to_value(digest_setups::load(&saved, &hash).unwrap()).unwrap();
     assert!(json.get("fresh").is_none());
     assert!(json.get("verified").is_none());
@@ -450,7 +466,7 @@ fn reaction_setup_retains_typed_documentary_evidence_without_changing_ideal_dige
     let (saved, hash) =
         digest_setups::capture(&catalog, &frame, &chosen, "Recorded reaction", &report).unwrap();
     let record = digest_setups::load(&saved, &hash).unwrap();
-    assert_eq!(record.schema_version, 3);
+    assert_eq!(record.schema_version, digest_setups::SCHEMA_VERSION);
     assert_eq!(record.recipe.source, source);
     assert_eq!(record.recipe.conditions, chosen.conditions);
     let evidence = record.condition_report.as_ref().unwrap();
@@ -527,7 +543,7 @@ fn reaction_attachment_refuses_unpaired_options_stale_bindings_tampering_and_v2(
     v["condition_report"]["sources"][0]["publisher"] = "forged".into();
     cases.push(v);
     let mut v = original.clone();
-    v["schema_version"] = 2.into();
+    v["schema_version"] = (digest_setups::SCHEMA_VERSION - 1).into();
     cases.push(v);
     for value in cases {
         let (invalid, hash) = insert(&frame, &value);
@@ -560,7 +576,7 @@ fn tampered_source_options_geometry_version_mode_and_evidence_flags_fail() {
     let original = serde_json::to_value(digest_setups::load(&saved, &hash).unwrap()).unwrap();
     let mut cases = Vec::new();
     let mut value = original.clone();
-    value["schema_version"] = serde_json::json!(1);
+    value["schema_version"] = serde_json::json!(digest_setups::SCHEMA_VERSION - 1);
     cases.push(value);
     let mut value = original.clone();
     value["fresh"] = serde_json::json!(true);
@@ -569,7 +585,8 @@ fn tampered_source_options_geometry_version_mode_and_evidence_flags_fail() {
     value["recipe"]["options"]["max_sites"] = serde_json::json!(1);
     cases.push(value);
     let mut value = original.clone();
-    value["recipe"]["selection"]["enzymes"][0]["enzyme"]["top_cut"] = serde_json::json!(2);
+    value["recipe"]["selection"]["enzymes"][0]["enzyme"]["mechanism"]["Deterministic"]["cuts"][0]
+        ["Paired"]["top"] = serde_json::json!(2);
     cases.push(value);
     let mut value = original.clone();
     value["recipe"]["source"] = serde_json::to_value(binding(&frame, 1)).unwrap();

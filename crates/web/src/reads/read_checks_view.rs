@@ -443,54 +443,12 @@ pub fn SavedReadChecksPanel(
                 && action_guard.run(r.clone()).is_ok()
         })
     };
-    let download = Callback::new(move |()| {
-        let Some(r) = review.get_untracked() else {
-            return;
-        };
-        let result = (|| {
-            action_guard.run(r.clone())?;
-            let bytes=serde_json::to_vec_pretty(&serde_json::json!({"attachment_hash":r.hash,"reference":r.reference,"reads":r.reads,"fresh_replay":r.fresh,"scope":"read evidence under recorded thresholds; not experimental confirmation","report":r.report.as_ref()})).map_err(|e|e.to_string())?;
-            if bytes.len() > 32 << 20 {
-                return Err("JSON exceeds the32MiB download limit.".into());
-            }
-            crate::io::download::ExportArtifact::prepare(
-                "read-check.json",
-                "application/json",
-                &bytes,
-            )
-        })();
-        match result {
-            Ok(artifact) => {
-                let check = move || {
-                    if status.try_get_untracked().is_none() {
-                        return Err("Export review closed.".into());
-                    }
-                    if !review.with_untracked(|current| {
-                        current.as_ref().is_some_and(|v| Arc::ptr_eq(v, &r))
-                    }) {
-                        return Err("Selected read-check evidence changed.".into());
-                    }
-                    action_guard.run(r.clone())
-                };
-                let completion = check.clone();
-                artifact.complete_guarded(check, move |result| {
-                    if completion().is_err() {
-                        return;
-                    }
-                    status.set(match result {
-                        Ok(()) => "Read-check evidence saved.".into(),
-                        Err(error) => error,
-                    });
-                });
-            }
-            Err(error) => status.set(error),
-        }
-    });
+
     view! {<section class="saved-read-checks"><h2>"Saved read checks"</h2><p class="helper">"Checks retain exact historical reference and read events. Opening a record does not restore a current verification result."</p><p role="status">{move||status.get()}</p>
     <div class="read-check-list">{move||listed.get().into_iter().skip(page.get()*20).take(20).map(|s|{let hash=s.attachment_hash.clone();view!{<article><p>{format!("{} reads · recorded {:?} · engine {} · reference event {}",s.read_count,s.recorded_status,s.recorded_engine,s.reference.event_id)}</p><button class="button secondary" on:click=move|_|open.run(hash.clone())>"Open historical check"</button></article>}}).collect_view()}</div>
     <button disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous checks"</button><button disabled={move||(page.get()+1)*20>=listed.with(Vec::len)} on:click=move|_|page.update(|p|*p+=1)>"Next checks"</button>
     {move||current().map(|r|{let target=r.reference.clone();let report=r.report.clone();let context=r.clone();view!{<section class="read-check-review"><h3>{if r.fresh{"Fresh replay"}else{"Historical evidence"}}</h3><p>{format!("{:?} · eligible coverage {}/{} · source engine {}",report.status,report.eligible_coverage,report.consensus.len(),report.engine_version)}</p><p class="helper">"Uncovered bases, conflicts, low-quality calls and unresolved placements remain separate evidence. Native caller scores are not independently calibrated probabilities."</p><button class="button secondary" on:click=move|_|{let result=action_guard.run(context.clone()).and_then(|()|on_reference.run(crate::reads::trace_validation::ReferenceNavigation{reference:target.clone(),selection:None,epoch:context.epoch}));if let Err(e)=result{status.set(e)}}>"Open exact reference event"</button><ul>{report.warnings.iter().take(32).map(|w|view!{<li>{w.clone()}</li>}).collect_view()}</ul></section>}})}
-    <button class="button primary" disabled=move||pending.get()||current().is_none() on:click=replay>"Replay saved read check"</button><button class="button secondary" disabled=move||!pending.get() on:click=move|_|cancel.run(())>"Cancel replay"</button><button class="button secondary" disabled=move||current().is_none() on:click=move|_|download.run(())>"Download read-check evidence"</button>
+    <button class="button primary" disabled=move||pending.get()||current().is_none() on:click=replay>"Replay saved read check"</button><button class="button secondary" disabled=move||!pending.get() on:click=move|_|cancel.run(())>"Cancel replay"</button>
     <button class="button primary" disabled=move||pending.get()||current().is_none() on:click=move|_|{if let Some(record)=current(){if let Err(error)=action_guard.run(record.clone()).and_then(|()|on_review.run(record.hash.clone())){status.set(error)}}}>"Review differences and propose a revision"</button>
     <h3>"Discrepancies and unresolved sites"</h3><p class="helper">"25 sites per page; exact supporting call columns are paged below. Supported matches remain available in the full report."</p>
     {move||current().map(|r|r.report.sites.iter().filter(|s|s.state!=SiteState::SupportedMatch).skip(site_page.get()*25).take(25).map(|s|{

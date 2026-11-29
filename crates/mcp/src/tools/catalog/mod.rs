@@ -13,7 +13,7 @@ use rmcp::tool_router;
 #[tool_router(router = catalog_router, vis = "pub(crate)")]
 impl CollageneServer {
     #[tool(
-        description = "Assess documentary supplier conditions for an explicit pinned restriction-enzyme selection and declared formulation/buffer/temperature/incubation options. Missing formulation choices, absent facts, conflicts and assay-context requirements remain unresolved. Returns a bounded summary and complete source-cited JSON artifact; vendor activity is not cleavage efficiency or experimental success. This does not inspect a sequence, edit documents, run a digest or grant methylation permission."
+        description = "Assess documentary supplier conditions for an explicit pinned restriction-enzyme selection and declared formulation/buffer/temperature/incubation options. Enumerates shared buffer/temperature activity observations and bounded non-exhaustive sequential stage-cover alternatives, with per-product contexts and source-backed heat/cleanup actions. Sequential results are reviewed recommendations only; no operations are inserted and cleanup/removal remains unestablished. Missing formulation choices, untested contexts, absent facts and conflicts remain distinct. Returns a bounded summary and complete source-cited JSON artifact; vendor activity is not cleavage efficiency or experimental success. This does not inspect a sequence, edit documents, run a digest or grant methylation permission."
     )]
     pub(crate) async fn assess_restriction_conditions(
         &self,

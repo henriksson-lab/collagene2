@@ -489,6 +489,7 @@ fn operation_label(value: &Operation) -> &'static str {
         Operation::CheckedTopo { .. } => "Checked TOPO graph",
         Operation::DeclareSourceTermini { .. } => "Original termini declaration",
         Operation::CatalogDigest { .. } => "Catalogue digest",
+        Operation::StagedDigest { .. } => "Staged digest",
         Operation::SelectedGoldenGate { .. } => "Selected Golden Gate",
         Operation::TopoActions { .. } => "TOPO actions",
         Operation::MultiSiteRecombineReference { .. } => "Multi-parent reference exchange",

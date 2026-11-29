@@ -225,21 +225,6 @@ struct DonorEvidence<'a> {
     report: &'a EditTemplateReport,
     independent_check: &'a EditTemplateCheck,
 }
-#[derive(Serialize)]
-struct GuideEvidence<'a> {
-    kind: &'static str,
-    source: Binding<'a>,
-    report: &'a GuideReport,
-}
-#[derive(Serialize)]
-struct SearchEvidence<'a> {
-    kind: &'static str,
-    source: Binding<'a>,
-    reference_events: Vec<Binding<'a>>,
-    selected_guide: &'a GuideCandidate,
-    guide_options: &'a GuideOptions,
-    report: &'a OffTargetReport,
-}
 fn donor_json(request: &DonorRequest) -> Result<Vec<u8>, String> {
     json_bytes(&DonorEvidence {
         kind: "crispr-donor-review-v1",
@@ -1067,7 +1052,7 @@ pub fn CrisprPanel(
                                 {
                                     return;
                                 }
-                                match result{Ok(())=>donor_status.set("Exported after fresh source, guide and independent-target reconstruction/check. Keep JSON/native evidence for provenance.".into()),Err(e)=>donor_status.set(e)}
+                                match result{Ok(())=>donor_status.set("Exported after fresh source, guide and independent-target reconstruction/check. Keep the native workspace for provenance.".into()),Err(e)=>donor_status.set(e)}
                             },
                         );
                     }
@@ -1075,84 +1060,6 @@ pub fn CrisprPanel(
                 }
             });
         })
-    };
-    let export_guides = move |_| {
-        if let Some(data) = guides.get_untracked() {
-            let result = guide_guard
-                .run(data.clone())
-                .and_then(|_| {
-                    json_bytes(&GuideEvidence {
-                        kind: "crispr-guide-review-v1",
-                        source: binding(&data.source),
-                        report: data.report.as_ref(),
-                    })
-                })
-                .and_then(|bytes| {
-                    ExportArtifact::prepare("crispr-guides.json", "application/json", &bytes)
-                });
-            crate::io::download::complete_download(result, move |result| {
-                if guide_status.try_get_untracked().is_some() {
-                    if let Err(e) = result {
-                        guide_status.set(e);
-                    }
-                }
-            });
-        }
-    };
-    let export_search = Callback::new(move |(): ()| {
-        if let Some(data) = search.get_untracked() {
-            let valid = data.source == source.get_untracked()
-                && data.epoch == epoch.get_untracked()
-                && selected_guide.get_untracked() == Some(data.guide.clone())
-                && options.get_untracked() == Ok(data.guide_options.clone())
-                && references.get_untracked() == Ok(data.references.clone())
-                && search_options.get_untracked() == Ok(data.report.options.clone());
-            if !valid {
-                search_status
-                    .set("Reference roles, labels, source or query changed. Search again.".into());
-                return;
-            }
-            let refs = data
-                .references
-                .iter()
-                .map(|r| binding(&r.document))
-                .collect::<Vec<_>>();
-            let result = json_bytes(&SearchEvidence {
-                kind: "crispr-off-target-review-v1",
-                source: binding(&data.source),
-                reference_events: refs,
-                selected_guide: &data.guide,
-                guide_options: &data.guide_options,
-                report: data.report.as_ref(),
-            })
-            .and_then(|bytes| {
-                ExportArtifact::prepare("crispr-off-targets.json", "application/json", &bytes)
-            });
-            crate::io::download::complete_download(result, move |result| {
-                if search_status.try_get_untracked().is_some() {
-                    if let Err(e) = result {
-                        search_status.set(e);
-                    }
-                }
-            });
-        }
-    });
-    let export_donor = move |_| {
-        if let Some(data) = donor.get_untracked() {
-            let result = donor_guard
-                .run(data.clone())
-                .and_then(|_| donor_json(&data))
-                .and_then(|bytes| {
-                    ExportArtifact::prepare("crispr-donor-review.json", "application/json", &bytes)
-                });
-            crate::io::download::complete_download(result, move |result| {
-                if donor_status.try_get_untracked().is_some() {
-                    if let Err(e) = result {
-                        donor_status.set(e);
-                    }
-                }
-            });
-        }
     };
     let navigate_guide = Callback::new(move |at: usize| {
         if let Some(data) = guides.get_untracked() {
@@ -1207,7 +1114,7 @@ pub fn CrisprPanel(
         <Show when=move||preset.get()=="custom"><fieldset><legend>"Custom rule (user declared)"</legend><label>"Identity"<input aria-label="CRISPR custom identity" prop:value=move||custom_id.get() on:input=move|e|custom_id.set(event_target_value(&e))/></label><label>"Version"<input aria-label="CRISPR custom version" prop:value=move||custom_version.get() on:input=move|e|custom_version.set(event_target_value(&e))/></label><label>"PAM (IUPAC)"<input aria-label="CRISPR custom PAM" prop:value=move||custom_pam.get() on:input=move|e|custom_pam.set(event_target_value(&e))/></label><label>"PAM side"<select aria-label="CRISPR custom PAM side" prop:value=move||custom_side.get() on:change=move|e|custom_side.set(event_target_value(&e))><option value="three">"3′ of guide"</option><option value="five">"5′ of guide"</option></select></label><label>"Guide length"<input aria-label="CRISPR custom length" prop:value=move||custom_length.get() on:input=move|e|custom_length.set(event_target_value(&e))/></label><label>"Nominal top boundary offset"<input aria-label="CRISPR custom top offset" prop:value=move||custom_top.get() on:input=move|e|custom_top.set(event_target_value(&e))/></label><label>"Nominal bottom boundary offset"<input aria-label="CRISPR custom bottom offset" prop:value=move||custom_bottom.get() on:input=move|e|custom_bottom.set(event_target_value(&e))/></label><p class="helper">"Offsets count bases from the oriented DNA spacer’s 5′ boundary; reverse orientation maps and swaps the source-strand labels. Custom spacers are 12–64 nt and PAMs are 1–16 nt. These nominal rules have no implied experimental calibration."</p></fieldset></Show>
         <details><summary>"Guide filters and scan limits"</summary><div class="crispr-options"><label>"Minimum GC%"<input aria-label="CRISPR minimum GC" prop:value=move||min_gc.get() on:input=move|e|min_gc.set(event_target_value(&e))/></label><label>"Maximum GC%"<input aria-label="CRISPR maximum GC" prop:value=move||max_gc.get() on:input=move|e|max_gc.set(event_target_value(&e))/></label><label>"Longest homopolymer"<input aria-label="CRISPR homopolymer limit" prop:value=move||homopolymer.get() on:input=move|e|homopolymer.set(event_target_value(&e))/></label><label>"Candidate limit"<input aria-label="CRISPR candidate limit" prop:value=move||guide_limit.get() on:input=move|e|guide_limit.set(event_target_value(&e))/></label><label>"Comparison budget"<input aria-label="CRISPR guide budget" prop:value=move||guide_budget.get() on:input=move|e|guide_budget.set(event_target_value(&e))/></label></div></details>
         <div class="crispr-actions"><button class="button primary" disabled=move||guide_job.busy.get()||source.with(|s|s.alphabet!=Alphabet::Dna) on:click=design>"Design CRISPR guides"</button><button class="button secondary" disabled=move||!guide_job.busy.get() on:click=move|_|{guide_job.stop();guide_status.set("Guide design cancelled.".into());}>"Cancel guide design"</button></div><p class="crispr-guide-status" role="status">{move||guide_status.get()}</p>
-        {move||guides.get().map(|data|view!{<div class="crispr-guides"><p>{format!("Profile {} · {} · engine {} · {} candidates · {} comparisons",data.report.options.profile.id,data.report.options.profile.version,data.report.engine_version,data.report.candidates.len(),data.report.comparisons)}</p><details><summary>"Profile and source binding"</summary><p>{format!("Source document {} · event {} · revision {}",data.source.binding.document_id,data.source.binding.event_id,data.source.binding.revision)}</p><p>{format!("PAM {} on {} side · {} nt · nominal top/bottom offsets {}/{}",data.report.options.profile.pam,if data.report.options.profile.pam_side==PamSide::ThreePrime{"3′"}else{"5′"},data.report.options.profile.guide_length,data.report.options.profile.nominal_top_offset,data.report.options.profile.nominal_bottom_offset)}</p>{data.report.options.profile.sources.iter().cloned().map(|url|view!{<a href=url.clone() target="_blank" rel="noopener noreferrer">{url.clone()}</a>}).collect_view()}</details><button class="button secondary" on:click=export_guides>"Download guide report"</button><label class="checkbox-label"><input type="checkbox" aria-label="CRISPR show rejected guides" prop:checked=move||rejected.get() on:change=move|e|rejected.set(event_target_checked(&e))/>"Include rejected and ambiguous guide diagnostics"</label>
+        {move||guides.get().map(|data|view!{<div class="crispr-guides"><p>{format!("Profile {} · {} · engine {} · {} candidates · {} comparisons",data.report.options.profile.id,data.report.options.profile.version,data.report.engine_version,data.report.candidates.len(),data.report.comparisons)}</p><details><summary>"Profile and source binding"</summary><p>{format!("Source: {}",data.source.name)}</p><p>{format!("PAM {} on {} side · {} nt · nominal top/bottom offsets {}/{}",data.report.options.profile.pam,if data.report.options.profile.pam_side==PamSide::ThreePrime{"3′"}else{"5′"},data.report.options.profile.guide_length,data.report.options.profile.nominal_top_offset,data.report.options.profile.nominal_bottom_offset)}</p>{data.report.options.profile.sources.iter().cloned().map(|url|view!{<a href=url.clone() target="_blank" rel="noopener noreferrer">{url.clone()}</a>}).collect_view()}</details><label class="checkbox-label"><input type="checkbox" aria-label="CRISPR show rejected guides" prop:checked=move||rejected.get() on:change=move|e|rejected.set(event_target_checked(&e))/>"Include rejected and ambiguous guide diagnostics"</label>
             {move||guides.get().map(|b|passing_indices.get().into_iter().skip(guide_page.get()*25).take(25).filter_map(|i|b.report.candidates.get(i).map(|g|{let id=g.id.clone();let attr_id=id.clone();let selected_id=id.clone();view!{<button class="button secondary crispr-guide-entry" data-guide-id=attr_id class:active=move||selected.get()==Some(selected_id.clone()) on:click=move|_|selected.set(Some(id.clone()))>{format!("{} · PAM {} · {} · {} · GC {}",g.guide_sequence,g.pam_sequence,if g.reverse{"reverse"}else{"forward"},if g.passes_filters{"passes declared filters"}else{"diagnostic only"},g.gc_bp.map(|v|format!("{:.2}%",v as f64/100.)).unwrap_or_else(||"uncertain".into()))}</button>}})).collect_view())}
             <div class="crispr-actions"><button class="button secondary" disabled=move||guide_page.get()==0 on:click=move|_|guide_page.update(|p|*p=p.saturating_sub(1))>"Previous guides"</button><button class="button secondary" disabled=move||{(guide_page.get()+1)*25>=passing_indices.with(Vec::len)} on:click=move|_|guide_page.update(|p|*p+=1)>"Next guides"</button></div>{data.report.limits.iter().map(|v|view!{<p class="crispr-limit">{v.clone()}</p>}).collect_view()}{data.report.warnings.iter().map(|v|view!{<p class="helper">{v.clone()}</p>}).collect_view()}</div>})}
         {move||selected_guide.get().map(|g|{let start=g.guide_positions.first().copied();view!{<article class="crispr-guide-detail"><h3>"Selected guide"</h3><p><strong>{g.guide_sequence.clone()}</strong>" · DNA spacer (5′→3′), not a complete guide RNA/scaffold"</p><p>{format!("PAM {} · {} · {} · homopolymer {}",g.pam_sequence,if g.reverse{"reverse strand"}else{"forward strand"},if g.pam_certain{"certain PAM"}else{"possible PAM"},g.longest_homopolymer.map(|n|n.to_string()).unwrap_or_else(||"uncertain".into()))}</p><p>{format!("Guide source bases {} · PAM source bases {} (1-based, ordered)",positions(&g.guide_positions),positions(&g.pam_positions))}</p><p>{format!("Nominal top boundary: {}; nominal bottom boundary: {}. These advisory coordinates do not establish physical cut products.",boundary(g.nominal_top_cut),boundary(g.nominal_bottom_cut))}</p>{g.rejections.into_iter().map(|r|view!{<p class="helper">{r}</p>}).collect_view()}<button class="button secondary" disabled=start.is_none() on:click=move|_|if let Some(at)=start{navigate_guide.run(at)}>"Open guide 5′ position"</button></article>}})}
@@ -1263,10 +1170,10 @@ pub fn CrisprPanel(
         </div>
         <p class="crispr-search-status" role="status">{move || search_status.get()}</p>
         <search_view::SearchResults
-            search page=hit_page selected=selected_hit navigate=navigate_hit export=export_search
+            search page=hit_page selected=selected_hit navigate=navigate_hit
         />
         <h3>"Literal homology donor template"</h3><p class="helper">"Provide an intended edited DNA target as a separate document. The donor uses original-source arms and your literal replacement; the target is a noncausal comparison only. Donors are bounded to 100,000 nt, source to 1 million nt and target to 1.1 million nt, with 8 MiB rich-input bounds. This does not model cellular HDR, editing efficiency, repair mechanisms or physical synthesis."</p><label>"Independent intended edited target"<select aria-label="CRISPR independent target" prop:value=move||target_id.get() on:change=move|e|target_id.set(event_target_value(&e))><option value="">"Choose a separate target document"</option>{move||documents.with(|docs|docs.iter().filter(|d|d.alphabet==Alphabet::Dna&&d.binding.document_id!=source.get().binding.document_id).map(|d|view!{<option value=d.binding.document_id.clone()>{format!("{} · {}",d.name,d.binding.document_id)}</option>}).collect_view())}</select></label><div class="crispr-options"><label>"Edit starts before source base (1-based; linear length+1 appends)"<input aria-label="CRISPR edit start" maxlength="20" prop:value=move||edit_start.get() on:input=move|e|edit_start.set(event_target_value(&e))/></label><label>"Deleted source bases"<input aria-label="CRISPR delete length" maxlength="20" prop:value=move||delete_length.get() on:input=move|e|delete_length.set(event_target_value(&e))/></label><label>"Left arm length"<input aria-label="CRISPR left arm" prop:value=move||left_arm.get() on:input=move|e|left_arm.set(event_target_value(&e))/></label><label>"Right arm length"<input aria-label="CRISPR right arm" prop:value=move||right_arm.get() on:input=move|e|right_arm.set(event_target_value(&e))/></label><label>"Maximum nominal cut-to-edit distance"<input aria-label="CRISPR cut distance" prop:value=move||cut_distance.get() on:input=move|e|cut_distance.set(event_target_value(&e))/></label></div><label>"Literal replacement (empty permits deletion)"<textarea aria-label="CRISPR replacement" maxlength="200000" prop:value=move||replacement.get() on:input=move|e|replacement.set(event_target_value(&e))></textarea></label><label class="checkbox-label"><input type="checkbox" aria-label="CRISPR reverse donor" prop:checked=move||reverse_donor.get() on:change=move|e|reverse_donor.set(event_target_checked(&e))/>"Write donor as reverse complement"</label><div class="crispr-actions"><button class="button primary" disabled=move||donor_job.busy.get()||selected_guide.get().is_none_or(|g|!g.passes_filters)||target.get().is_none() on:click=donor_design>"Design and check donor"</button><button class="button secondary" disabled=move||!donor_job.busy.get() on:click=move|_|{donor_job.stop();donor_status.set("Donor computation cancelled.".into());}>"Cancel donor computation"</button></div><p class="crispr-donor-status" role="status">{move||donor_status.get()}</p>
-        {move||donor.get().map(|data|view!{<article class="crispr-donor-result"><h4>{if data.checked.consistent{"Independent sequence check passed"}else{"Independent sequence check failed"}}</h4><p>{format!("Left arm: {} · replacement: {} · right arm: {} · target: {} · sequence changed: {}",if data.checked.left_matches{"matches"}else{"does not match"},if data.checked.replacement_matches{"matches"}else{"does not match"},if data.checked.right_matches{"matches"}else{"does not match"},if data.checked.target_matches{"matches"}else{"does not match"},if data.checked.changes_sequence{"yes"}else{"no"})}</p><p>{format!("{} donor bases · nominal cut distance {} · {}",data.checked.donor_length,data.checked.guide_cut_distance.map(|v|v.to_string()).unwrap_or_else(||"unavailable".into()),match data.checked.guide_within_distance{Some(true)=>"within declared distance",Some(false)=>"outside declared distance",None=>"no guide-distance assertion"})}</p><p>{format!("Left original source bases {} · right original source bases {} · deleted source bases {}",positions(&data.report.left.source_positions),positions(&data.report.right.source_positions),positions(&data.report.deleted_positions))}</p><pre>{preview(data.report.donor.sequence.as_str())}</pre><details><summary>"Source, guide and noncausal target bindings"</summary><p>{format!("Source document {} · event {} · revision {}",data.source.binding.document_id,data.source.binding.event_id,data.source.binding.revision)}</p><p>{format!("Target requirement document {} · event {} · revision {}",data.target.binding.document_id,data.target.binding.event_id,data.target.binding.revision)}</p><p>{format!("Source-only product ancestry. Engine {} · options {} · batch {}",data.report.engine_version,data.report.options_revision,data.report.batch_revision)}</p></details><p class="helper">"FASTA and GenBank omit full source-event and per-call design evidence. Keep the JSON review/native workspace. Restoring producer provenance never restores current verification."</p><button class="button secondary" on:click=export_donor>"Download donor review JSON"</button><div class="crispr-actions"><button class="button primary" disabled=move||!can_release.get() on:click=move|_|release.run("open-donor")>"Open checked donor template"</button><button class="button secondary" disabled=move||!can_release.get() on:click=move|_|release.run("open-edited")>"Open checked edited reference"</button><button class="button secondary" disabled=move||!can_release.get() on:click=move|_|release.run("fasta")>"Export checked donor FASTA"</button><button class="button secondary" disabled=move||!can_release.get() on:click=move|_|release.run("genbank")>"Export checked donor GenBank"</button></div>{data.report.warnings.iter().chain(data.checked.warnings.iter()).map(|v|view!{<p class="helper">{v.clone()}</p>}).collect_view()}</article>})}
+        {move||donor.get().map(|data|view!{<article class="crispr-donor-result"><h4>{if data.checked.consistent{"Independent sequence check passed"}else{"Independent sequence check failed"}}</h4><p>{format!("Left arm: {} · replacement: {} · right arm: {} · target: {} · sequence changed: {}",if data.checked.left_matches{"matches"}else{"does not match"},if data.checked.replacement_matches{"matches"}else{"does not match"},if data.checked.right_matches{"matches"}else{"does not match"},if data.checked.target_matches{"matches"}else{"does not match"},if data.checked.changes_sequence{"yes"}else{"no"})}</p><p>{format!("{} donor bases · nominal cut distance {} · {}",data.checked.donor_length,data.checked.guide_cut_distance.map(|v|v.to_string()).unwrap_or_else(||"unavailable".into()),match data.checked.guide_within_distance{Some(true)=>"within declared distance",Some(false)=>"outside declared distance",None=>"no guide-distance assertion"})}</p><p>{format!("Left original source bases {} · right original source bases {} · deleted source bases {}",positions(&data.report.left.source_positions),positions(&data.report.right.source_positions),positions(&data.report.deleted_positions))}</p><pre>{preview(data.report.donor.sequence.as_str())}</pre><details><summary>"Source, guide and noncausal target bindings"</summary><p>{format!("Source: {}",data.source.name)}</p><p>{format!("Independent target: {}",data.target.name)}</p><p>{"The source supplies product ancestry; the independent target is a comparison requirement."}</p></details><p class="helper">"FASTA and GenBank retain a reference view. Keep the native workspace for source history and design assumptions."</p><div class="crispr-actions"><button class="button primary" disabled=move||!can_release.get() on:click=move|_|release.run("open-donor")>"Open checked donor template"</button><button class="button secondary" disabled=move||!can_release.get() on:click=move|_|release.run("open-edited")>"Open checked edited reference"</button><button class="button secondary" disabled=move||!can_release.get() on:click=move|_|release.run("fasta")>"Export checked donor FASTA"</button><button class="button secondary" disabled=move||!can_release.get() on:click=move|_|release.run("genbank")>"Export checked donor GenBank"</button></div>{data.report.warnings.iter().chain(data.checked.warnings.iter()).map(|v|view!{<p class="helper">{v.clone()}</p>}).collect_view()}</article>})}
     </section>}
 }
 
@@ -1496,5 +1403,5 @@ pub fn DonorOpenPanel(
             });
         }
     };
-    view! {<section class="crispr-open-panel"><p>{request.with_value(|r|format!("Open checked {}",if r.edited{"edited reference design"}else{"donor template design"}))}</p><p class="helper">"The original source event is the sole design parent. The independent target remains a comparison requirement in producer JSON, not a causal or experimental parent. A fresh worker reconstruction and separate independent donor check run before the product and native recovery slots are updated atomically."</p><button class="button primary" disabled=move||busy.get() on:click=record>"Recheck and open CRISPR product"</button><p role="status">{move||status.get()}</p></section>}
+    view! {<section class="crispr-open-panel"><p>{request.with_value(|r|format!("Open checked {}",if r.edited{"edited reference design"}else{"donor template design"}))}</p><p class="helper">"The original source event is the sole design parent. The independent target remains a comparison requirement, not a causal or experimental parent. A fresh worker reconstruction and separate independent donor check run before the product and native recovery slots are updated atomically."</p><button class="button primary" disabled=move||busy.get() on:click=record>"Recheck and open CRISPR product"</button><p role="status">{move||status.get()}</p></section>}
 }

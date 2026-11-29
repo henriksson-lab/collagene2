@@ -258,7 +258,7 @@ pub(super) fn parse_celsius(value: &str) -> Result<i32, String> {
     }
     Ok(milli)
 }
-pub(super) fn celsius(value: i32) -> String {
+pub(crate) fn celsius(value: i32) -> String {
     let sign = if value < 0 { "-" } else { "" };
     let absolute = i64::from(value).abs();
     if absolute % 1000 == 0 {

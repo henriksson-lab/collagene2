@@ -86,7 +86,7 @@ pub(super) fn ComponentEditor(
                         }
                     })/>
             </label>
-            <p class="helper">{move || source.get().map(|s| format!("{} · {} bp · event {}", s.name, s.length, s.binding.event_id)).unwrap_or_else(|| "Exact source unavailable".into())}</p>
+            <p class="helper">{move || source.get().map(|s| format!("{} · {} bp", s.name, s.length)).unwrap_or_else(|| "Exact source unavailable".into())}</p>
             <SourceOriginPicker source epoch get_workspace selected=origin on_select=select_origin/>
             <Show when=move || origin.get().is_none()>
                 <label class="checkbox-label">
@@ -165,7 +165,7 @@ pub(super) fn SubjectEditor(id: String, draft: RwSignal<Draft>) -> impl IntoView
                     </select>
                 </label>
             </Show>
-            <p class="helper">"Select every actual component in this outcome. Multiple selections represent a mixture; no concentrations or new DNA are inferred."</p>
+            <p class="helper">"Select the components in this mixture."</p>
             <For each=move || draft.with(|d| d.components.iter().map(|c| (c.id.clone(), c.label.clone())).collect::<Vec<_>>())
                 key=|(id, _)| id.clone()
                 children=move |(component_id, _label)| {
@@ -224,7 +224,7 @@ pub(super) fn CandidateEditor(index: usize, draft: RwSignal<Draft>) -> impl Into
             {move || draft.with(|d| match d.candidates.get(index) {
                 Some(Candidate::Digest { .. }) => {
                     view! {
-                        <p class="helper">"Choose 1–4 exact enzymes for this digestion hypothesis. Add another candidate to compare separate digests."</p>
+                        <p class="helper">"Choose 1–4 enzymes. Add a candidate to compare another digest."</p>
                         {enzymes.with_value(|value| value.as_ref().err().map(|error| view! {
                             <p role="alert">{format!("Restriction catalogue unavailable: {error}")}</p>
                         }))}
@@ -253,7 +253,7 @@ pub(super) fn CandidateEditor(index: usize, draft: RwSignal<Draft>) -> impl Into
                     }.into_any()
                 }
                 Some(Candidate::Pcr(_)) => view! {
-                    <p class="helper">"Enter ordered 5′→3′ oligos as annealing sequence plus optional declared 5′ tail. Both primer roles and every modeled exact binding geometry are considered."</p>
+
                     {[
                         ("Forward annealing", 0), ("Forward 5′ tail", 1),
                         ("Reverse annealing", 2), ("Reverse 5′ tail", 3),

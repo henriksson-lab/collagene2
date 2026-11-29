@@ -169,8 +169,14 @@ fn named_saved_pcr_digest_retains_literal_cut_order_and_real_outer_hydroxyls() {
     assert_eq!(report.fragment_modifications.len(), 3);
     assert_eq!(report.source_modifications.known_modified, 0);
     let choice = Choice {
-        first: Boundary::Cut { site_index: 0 },
-        second: Boundary::Cut { site_index: 1 },
+        first: Boundary::Cut {
+            site_index: 0,
+            cut_index: 0,
+        },
+        second: Boundary::Cut {
+            site_index: 1,
+            cut_index: 0,
+        },
         complement: false,
     };
     assert_eq!(
@@ -438,11 +444,17 @@ fn saved_staggered_source_uses_actual_bottom_free_ends_for_both_cut_paths() {
     assert_eq!(report.inspection.inspection.sites.len(), 1);
     let left = Choice {
         first: Boundary::SourceStart,
-        second: Boundary::Cut { site_index: 0 },
+        second: Boundary::Cut {
+            site_index: 0,
+            cut_index: 0,
+        },
         complement: false,
     };
     let right = Choice {
-        first: Boundary::Cut { site_index: 0 },
+        first: Boundary::Cut {
+            site_index: 0,
+            cut_index: 0,
+        },
         second: Boundary::SourceEnd,
         complement: false,
     };

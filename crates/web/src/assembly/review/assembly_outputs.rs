@@ -7,7 +7,6 @@ use collagene_core::{
         request::Request,
         schema::{AnalysisJob, AnalysisResult},
     },
-    verification,
 };
 use collagene_model::Molecule;
 use leptos::prelude::*;

@@ -1,9 +1,11 @@
 use crate::session::presentation::summary;
 pub mod annotation_merge;
+mod migration;
 pub mod reference_edit;
 pub mod sbol_export_tools;
 pub mod sbol_tools;
 pub mod sequence_exchange_tools;
+mod snapgene_source;
 
 use crate::server::CollageneServer;
 use crate::server::EmptyRequest;
@@ -324,7 +326,7 @@ impl CollageneServer {
             let molecule=server.session.store.lock().unwrap().document(&args.document)?.clone();
             let report=collagene_core::sequence::search::search_document(&molecule,&args.options).map_err(bad)?;
             let artifact=server.session.analysis_artifact(&serde_json::to_value(&report).map_err(bad)?)?;
-            output(json!({"document":args.document,"source_revision":report.source_revision,"engine_version":report.engine_version,"options":report.options,"complete":report.complete,"work":report.work,"rows":report.rows,"hit_count":report.hits.len(),"hits":report.hits.iter().take(100).map(|h|json!({"id":h.id,"kind":h.kind,"label":h.label.chars().take(256).collect::<String>(),"label_preview_truncated":h.label.chars().count()>256,"parts":h.parts.iter().take(64).collect::<Vec<_>>(),"parts_preview_truncated":h.parts.len()>64,"feature_index":h.feature_index,"enzyme":h.enzyme,"top_cut":h.top_cut,"bottom_cut":h.bottom_cut,"certain":h.certain})).collect::<Vec<_>>(),"preview_truncated":report.hits.len()>100,"warnings":report.warnings,"artifact_id":artifact}))
+            output(json!({"document":args.document,"source_revision":report.source_revision,"engine_version":report.engine_version,"options":report.options,"complete":report.complete,"work":report.work,"rows":report.rows,"hit_count":report.hits.len(),"hits":report.hits.iter().take(100).map(|h|json!({"id":h.id,"kind":h.kind,"label":h.label.chars().take(256).collect::<String>(),"label_preview_truncated":h.label.chars().count()>256,"parts":h.parts.iter().take(64).collect::<Vec<_>>(),"parts_preview_truncated":h.parts.len()>64,"feature_index":h.feature_index,"enzyme":h.enzyme,"cuts":h.cuts,"certain":h.certain})).collect::<Vec<_>>(),"preview_truncated":report.hits.len()>100,"warnings":report.warnings,"artifact_id":artifact}))
         }).await
     }
     #[tool(
@@ -815,7 +817,7 @@ use collagene_model::Alphabet;
         self.compute(move || server.sbol_export_native(args)).await
     }
     #[tool(
-        description = "Import exact local sequence-file bytes as base64, at most 8 MiB decoded, with an explicit SnapGene DNA/protein, XDNA v0, ABIF, SCF or current native .cg2 profile. Uses the same bounded core parsers as the browser; format mismatch refuses without text sniffing or fallback. Preserves supported annotations, original file/trace evidence and parser warnings in immutable session documents. XDNA requires a bounded fallback name. No paths, URLs, external programs, browser edits or restored physical material authority. Use import_compat_sequence for explicit text profiles."
+        description = "Import exact local sequence-file bytes as base64, at most 8 MiB decoded, with an explicit SnapGene DNA/protein, measured Geneious 10.0.5 DNA sequence-container, bounded (2 MiB) Benchling API-v2 DNA/RNA response, XDNA v0, ABIF, SCF or current native .cg2 profile. Uses the same bounded core parsers as the browser; format mismatch refuses without text sniffing or fallback. Preserves supported annotations, original file/trace evidence and parser warnings in immutable session documents. Benchling is supplied-response reference import, not ELN/inventory migration or restored primer/chemical authority. XDNA requires a bounded fallback name. No paths, URLs, external programs, browser edits or restored physical material authority. Use import_compat_sequence for explicit text profiles."
     )]
     pub(crate) async fn import_sequence_file(
         &self,
@@ -963,11 +965,11 @@ use collagene_model::Alphabet;
         )
     }
     #[tool(
-        description = "List the original 12-enzyme starter geometry and the separate pinned positional modification profile revision required by CheckedDigest plan steps. Full catalog documentary evidence uses lookup_enzyme_catalog/resolve_enzyme_evidence; no supplier facts are inferred by this legacy list. Standalone methylation assessments use a distinct profile; permission under declared tracked-generation assumptions does not establish empirical activity."
+        description = "List the 12-enzyme starter recognition/mechanism roster and the separate pinned positional modification profile revision required by CheckedDigest plan steps. Full catalog documentary evidence uses lookup_enzyme_catalog/resolve_enzyme_evidence; no supplier facts are inferred by this starter list. Standalone methylation assessments use a distinct profile; permission under declared tracked-generation assumptions does not establish empirical activity."
     )]
     pub(crate) fn list_enzymes(&self) -> Result<CallToolResult, ErrorData> {
         output(
-            json!({"enzymes":analysis::starter_enzymes(),"checked_digest_profile_revision":collagene_core::chemistry::tracked_duplex::profile_revision(),"checked_digest_profile_version":collagene_core::chemistry::tracked_duplex::PROFILE_VERSION,"scope":"Legacy starter geometry only; no catalog supplier/formulation facts are inferred.","catalog_discovery":catalog_tools::identity(&catalog_tools::builtin()?),"catalog_lookup_tool":"lookup_enzyme_catalog","catalog_evidence_tool":"resolve_enzyme_evidence"}),
+            json!({"enzymes":analysis::starter_enzymes(),"checked_digest_profile_revision":collagene_core::chemistry::tracked_duplex::profile_revision(),"checked_digest_profile_version":collagene_core::chemistry::tracked_duplex::PROFILE_VERSION,"scope":"Starter nominal recognition and cleavage mechanisms only; no catalog supplier/formulation facts are inferred.","catalog_discovery":catalog_tools::identity(&catalog_tools::builtin()?),"catalog_lookup_tool":"lookup_enzyme_catalog","catalog_evidence_tool":"resolve_enzyme_evidence"}),
         )
     }
     #[tool(

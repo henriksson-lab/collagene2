@@ -386,13 +386,18 @@ mod tests {
         options.overlap = 8;
         options.preparation.primer_options.min_length = 8;
         options.preparation.primer_options.max_length = 8;
-        options.preparation.primer_options.min_gc_fraction = 0.;
-        options.preparation.primer_options.max_gc_fraction = 1.;
-        options.preparation.primer_options.max_tm_difference_c = 100.;
-        options.preparation.primer_options.max_homopolymer = 200;
+        options.preparation.primer_options.criteria.min_gc_fraction = 0.;
+        options.preparation.primer_options.criteria.max_gc_fraction = 1.;
         options
             .preparation
             .primer_options
+            .criteria
+            .max_tm_difference_c = 100.;
+        options.preparation.primer_options.criteria.max_homopolymer = 200;
+        options
+            .preparation
+            .primer_options
+            .criteria
             .max_three_prime_complementarity = 200;
         let events =
             crate::assembly::primer_design::assembly_edited_primer_model::attest(&draft, &frame)

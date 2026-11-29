@@ -1,7 +1,6 @@
 //! Source-pinned sequence editing, local caret receipts and undo/redo transitions.
 use crate::viewer::sequence::selection::ViewerSelection;
 use crate::workspace::session::WorkspaceSession;
-use collagene_model::Molecule;
 use leptos::prelude::*;
 #[derive(Clone, Copy)]
 pub(crate) struct SequenceEditor {

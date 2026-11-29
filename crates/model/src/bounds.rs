@@ -83,6 +83,8 @@ impl ModelBudget {
             "trace_original_base64"
                 | "source:original_fasta_base64"
                 | "source:snapgene:original_base64"
+                | "source:geneious:original_base64"
+                | "source:benchling:original_base64"
                 | "legacy:original_base64"
                 | "fastq:original_base64"
                 | "fastq:quality_base64"

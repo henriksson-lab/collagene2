@@ -17,6 +17,7 @@ pub struct AnalysisSession {
     variants: crate::review::variants::session::Session,
     combinatorial: Option<crate::planning::combinatorial::batch::Session>,
     primer_proposals: Option<crate::planning::combinatorial::primer_proposals::Session>,
+    migration: Option<crate::formats::migration::Session>,
     release: Option<crate::planning::combinatorial::release::ReleaseSession>,
 }
 impl AnalysisSession {
@@ -27,12 +28,85 @@ impl AnalysisSession {
         // private worker state; all other jobs use ordinary stateless dispatch.
         let ((_, _, tag), _) = postcard::take_from_bytes::<(u32, &str, u32)>(&bytes[HEADER..])
             .map_err(|e| Error::Format(e.to_string()))?;
-        if !matches!(tag, 32 | 33 | 53..=66 | 77..=81 | 86..=91 | 126..=132 | 215..=218 | 232) {
+        if !matches!(tag, 32 | 33 | 53..=66 | 77..=81 | 86..=91 | 126..=132 | 215..=218 | 232 | 244..=248)
+        {
             return process_request(bytes);
         }
 
         let r: Request = decode_with_limit(b"CGQ\0", bytes, maximum)?;
         let result = match r.job {
+            AnalysisJob::BeginSequenceMigration {
+                workspace,
+                entries,
+                limits,
+            } => {
+                let pending =
+                    crate::formats::migration::Session::begin(&workspace, entries, limits)?;
+                let progress = pending.progress();
+                progress.validate_binding(&r.revision)?;
+                self.migration = Some(pending);
+                AnalysisResult::SequenceMigrationProgress(progress)
+            }
+            AnalysisJob::AdvanceSequenceMigration {
+                context_revision,
+                index,
+                profile,
+            } => {
+                if context_revision != r.revision {
+                    return Err(Error::Format("Migration context changed".into()));
+                }
+                let session = self.migration.as_mut().ok_or_else(|| {
+                    Error::Unsupported("No private sequence import session".into())
+                })?;
+                AnalysisResult::SequenceMigrationProgress(session.advance(
+                    &context_revision,
+                    index,
+                    profile,
+                )?)
+            }
+            AnalysisJob::InspectSequenceMigration {
+                context_revision,
+                index,
+            } => {
+                if context_revision != r.revision {
+                    return Err(Error::Format("Migration context changed".into()));
+                }
+                let session = self.migration.as_ref().ok_or_else(|| {
+                    Error::Unsupported("No private sequence import session".into())
+                })?;
+                AnalysisResult::SequenceMigrationInspection(
+                    session.inspect(&context_revision, index)?,
+                )
+            }
+            AnalysisJob::ApplySequenceMigration {
+                workspace,
+                context_revision,
+                decisions,
+            } => {
+                if context_revision != r.revision {
+                    return Err(Error::Format("Migration context changed".into()));
+                }
+                let session = self.migration.as_ref().ok_or_else(|| {
+                    Error::Unsupported("No private sequence import session".into())
+                })?;
+                AnalysisResult::SequenceMigrationApplied(session.apply(
+                    &workspace,
+                    &context_revision,
+                    &decisions,
+                )?)
+            }
+            AnalysisJob::CloseSequenceMigration { context_revision } => {
+                if context_revision != r.revision
+                    || self
+                        .migration
+                        .as_ref()
+                        .is_none_or(|s| s.context_revision() != context_revision)
+                {
+                    return Err(Error::Format("Migration context changed".into()));
+                }
+                self.migration = None;
+                AnalysisResult::SequenceMigrationClosed { context_revision }
+            }
             AnalysisJob::BeginLibraryPrimerProposals { workspace, request } => {
                 let pending = crate::planning::combinatorial::primer_proposals::Session::begin(
                     workspace, request,

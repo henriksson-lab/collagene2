@@ -56,7 +56,7 @@ fn wire(magic: &[u8; 4], version: u16, value: &impl serde::Serialize) -> Vec<u8>
 #[test]
 fn catalog_opcode_and_fresh_report_require_their_own_semantics_version() {
     let (plan, target, _) = fixture();
-    assert_eq!(postcard::to_allocvec(&plan.steps[0]).unwrap()[0], 17);
+    assert_eq!(postcard::to_allocvec(&plan.steps[0]).unwrap()[0], 18);
     let candidate = Candidate::new(plan.clone());
     let bytes = transfer::save_candidate(&candidate).unwrap();
     assert_eq!(
@@ -64,7 +64,14 @@ fn catalog_opcode_and_fresh_report_require_their_own_semantics_version() {
         &protocol::schema::CANDIDATE_SCHEMA_VERSION.to_le_bytes()
     );
     transfer::load_candidate(&bytes).unwrap();
-    assert!(transfer::load_candidate(&wire(b"CGP\0", 10, &candidate)).is_err());
+    assert!(
+        transfer::load_candidate(&wire(
+            b"CGP\0",
+            protocol::schema::CANDIDATE_SCHEMA_VERSION - 1,
+            &candidate
+        ))
+        .is_err()
+    );
     let request = Request {
         id: 170,
         revision: target.revision(),
@@ -73,7 +80,14 @@ fn catalog_opcode_and_fresh_report_require_their_own_semantics_version() {
             target: target.clone(),
         },
     };
-    assert!(protocol::execution::process_request(&wire(b"CGQ\0", 36, &request)).is_err());
+    assert!(
+        protocol::execution::process_request(&wire(
+            b"CGQ\0",
+            protocol::schema::WORKER_SCHEMA_VERSION - 1,
+            &request
+        ))
+        .is_err()
+    );
     let response = protocol::response::Response::decode(
         &protocol::execution::process_request(
             &protocol::request::Request::encode(&request).unwrap(),
@@ -102,7 +116,14 @@ fn catalog_opcode_and_fresh_report_require_their_own_semantics_version() {
         revision: target.revision(),
         result: AnalysisResult::Verification(report),
     };
-    assert!(protocol::response::Response::decode(&wire(b"CGR\0", 36, &response)).is_err());
+    assert!(
+        protocol::response::Response::decode(&wire(
+            b"CGR\0",
+            protocol::schema::WORKER_SCHEMA_VERSION - 1,
+            &response
+        ))
+        .is_err()
+    );
 }
 #[test]
 fn catalog_preparation_in_existing_recipe_jobs_cannot_claim_old_headers() {
@@ -143,7 +164,14 @@ fn catalog_preparation_in_existing_recipe_jobs_cannot_claim_old_headers() {
             recipe,
         },
     };
-    assert!(protocol::execution::process_request(&wire(b"CGQ\0", 36, &request)).is_err());
+    assert!(
+        protocol::execution::process_request(&wire(
+            b"CGQ\0",
+            protocol::schema::WORKER_SCHEMA_VERSION - 1,
+            &request
+        ))
+        .is_err()
+    );
     let response = protocol::execution::process_request(
         &protocol::request::Request::encode(&request).unwrap(),
     )
@@ -169,7 +197,14 @@ fn archives_and_nested_workspace_jobs_keep_catalog_operation_version_guards() {
             bytes: archive.clone(),
         },
     };
-    assert!(protocol::execution::process_request(&wire(b"CGQ\0", 36, &request)).is_err());
+    assert!(
+        protocol::execution::process_request(&wire(
+            b"CGQ\0",
+            protocol::schema::WORKER_SCHEMA_VERSION - 1,
+            &request
+        ))
+        .is_err()
+    );
     let mut input = zip::ZipArchive::new(Cursor::new(archive)).unwrap();
     let mut output = zip::ZipWriter::new(Cursor::new(Vec::new()));
     for i in 0..input.len() {
@@ -180,7 +215,7 @@ fn archives_and_nested_workspace_jobs_keep_catalog_operation_version_guards() {
         if name == "manifest.json" {
             let mut value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
             assert_eq!(value["plan_schema"], workspace::PLAN_SCHEMA_VERSION);
-            value["plan_schema"] = 8.into();
+            value["plan_schema"] = (workspace::PLAN_SCHEMA_VERSION - 1).into();
             bytes = serde_json::to_vec(&value).unwrap();
         }
         output

@@ -132,10 +132,11 @@ fn pdf_prints_both_actual_sequences_and_embeds_full_bound_evidence_and_fasta() {
         "AGTCCGGACTGA",
         "AGTCCGTCAGTC",
         "Circular",
-        "No probabilities are assigned",
-        "one copy",
+        "TCAGTCCGGACT",
+        "GACTGACGGACT",
+        "Scope: 2 source fragments",
         "Retained nicks",
-        "Actual modification state",
+        "Actual modifications: known modified 0, unknown eligible 0, known unmodified 12",
         "enumeration complete true",
     ] {
         assert!(text.contains(required), "missing {required}: {text}")

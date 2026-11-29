@@ -499,7 +499,7 @@ pub(crate) fn LibraryPrimerProposals(
                 />
                 <button class="button" disabled=move || page.get() == 0
                     on:click=move |_| page.update(|p| *p = p.saturating_sub(1))>"Previous"</button>
-                <button class="button" disabled=move || (page.get() + 1) * 20 >= roster.with(|r| r.len())
+                <button class="button" disabled=move || { (page.get() + 1) * 20 >= roster.with(|r| r.len()) }
                     on:click=move |_| page.update(|p| *p += 1)>"Next"</button>
                 <details><summary>"Primer options"</summary><PrimerOptionsForm value=form/></details>
                 <button class="button primary" on:click=move |_| begin.run(())>
@@ -527,7 +527,7 @@ pub(crate) fn LibraryPrimerProposals(
                 on:click=move |_| review_page.update(|p| *p = p.saturating_sub(1))>
                 "Previous results"
             </button>
-            <button class="button" disabled=move || (review_page.get() + 1) * 20 >= rows.with(|r| r.len())
+            <button class="button" disabled=move || { (review_page.get() + 1) * 20 >= rows.with(|r| r.len()) }
                 on:click=move |_| review_page.update(|p| *p += 1)>"Next results"</button>
             <For
                 each={move || rows.get().into_iter().skip(review_page.get() * 20).take(20).collect::<Vec<_>>()}

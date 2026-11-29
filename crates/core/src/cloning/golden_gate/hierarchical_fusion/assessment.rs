@@ -171,8 +171,11 @@ impl Request {
                 return Err(Error::TooLarge);
             }
             let profile = options.enzyme.profile();
-            let k = usize::try_from(profile.bottom_cut - profile.top_cut)
-                .map_err(|_| Error::TooLarge)?;
+            let k = usize::try_from(
+                profile.mechanism.require_single_pair()?.bottom
+                    - profile.mechanism.require_single_pair()?.top,
+            )
+            .map_err(|_| Error::TooLarge)?;
             if reaction.constraints.minimum_hamming > k
                 || reaction.windows.iter().any(|window| {
                     window.min_shift < -128

@@ -89,6 +89,8 @@ impl Default for CollageneServer {
         Self {
             session: Session::default(),
             tool_router: Self::analysis_router()
+                + Self::primer_pool_router()
+                + Self::oligo_structure_router()
                 + Self::codon_router()
                 + Self::codon_library_router()
                 + Self::protein_design_router()
@@ -113,6 +115,8 @@ impl Default for CollageneServer {
                 + Self::genome_router()
                 + Self::protocol_router()
                 + Self::sequence_router()
+                + Self::migration_router()
+                + Self::snapgene_source_router()
                 + Self::annotation_merge_router()
                 + Self::workspace_router()
                 + Self::image_evidence_router(),

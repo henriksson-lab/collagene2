@@ -118,21 +118,7 @@ fn inputs(
         })
         .collect()
 }
-struct Json(Vec<u8>);
-impl std::io::Write for Json {
-    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
-        if b.len() > 32 * 1024 * 1024 - self.0.len() {
-            return Err(std::io::Error::other(
-                "Contig JSON exceeds the browser's 32 MiB export bound",
-            ));
-        }
-        self.0.extend_from_slice(b);
-        Ok(b.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
+
 fn state_label(state: &ConsensusState) -> &'static str {
     match state {
         ConsensusState::SupportedBase => "Supported base",
@@ -671,32 +657,7 @@ pub fn ContigPanel(
                 .unwrap_or(false)
         })
     });
-    let export_report = Callback::new(move |()| {
-        let Some(bound) = data.get_untracked() else {
-            return;
-        };
-        if let Err(e) = guard.run(bound.clone()) {
-            status.set(e);
-            return;
-        }
-        let mut bytes = Json(vec![]);
-        match serde_json::to_writer_pretty(&mut bytes, &*bound.report) {
-            Ok(()) => crate::io::download::download_with_completion(
-                "contig-assembly-report.json",
-                "application/json",
-                &bytes.0,
-                move |result| {
-                    if status.try_get_untracked().is_none() {
-                        return;
-                    }
-                    if let Err(e) = result {
-                        status.set(e)
-                    }
-                },
-            ),
-            Err(e) => status.set(e.to_string()),
-        }
-    });
+
     view! {<section class="contig-panel" class:contig-expanded=move||expanded.get()>
         <div class="contig-heading"><h2>"Assemble reads"</h2><Show when=move||expanded.get()><button class="button secondary" on:click=move|_|expanded.set(false)>"Close expanded contigs"</button></Show></div>
         <p class="helper">"Build contigs from the selected read records without an external reference. Branches, tied overlaps, gaps and uncertain calls remain visible. Native trace scores are not automatically calibrated error probabilities."</p>
@@ -725,7 +686,7 @@ pub fn ContigPanel(
         <div class="contig-actions"><button class="button primary" disabled=move||busy.get() on:click=run>"Assemble contigs"</button><button class="button secondary" disabled=move||!busy.get() on:click=move|_|cancel.run(())>"Cancel contig assembly"</button><button class="button secondary" on:click=move|_|expanded.update(|v|*v=!*v)>"Expand contigs"</button></div>
         <p class="contig-status" role="status">{move||status.get()}</p>
         <Show when=move||data.with(|d|d.is_some())><button class="button secondary" disabled=move||busy.get() on:click=move|_|keep.run(())>"Keep assembly evidence"</button></Show>
-        <ContigEvidence data=data busy=busy state=EvidenceState{contig_index,column_start,column_page,row_start,selected_column,edge_page,selected_edge,acknowledge} expanded=expanded on_navigate=on_navigate release=release export_report=export_report can_release=can_release/>
+        <ContigEvidence data=data busy=busy state=EvidenceState{contig_index,column_start,column_page,row_start,selected_column,edge_page,selected_edge,acknowledge} expanded=expanded on_navigate=on_navigate release=release can_release=can_release/>
 
     </section>}
 }
@@ -761,7 +722,6 @@ fn ContigEvidence(
     expanded: RwSignal<bool>,
     on_navigate: Callback<ReadNavigation>,
     release: Callback<&'static str>,
-    export_report: Callback<()>,
     can_release: Memo<bool>,
 ) -> impl IntoView {
     let EvidenceState {
@@ -774,7 +734,7 @@ fn ContigEvidence(
         selected_edge,
         acknowledge,
     } = state;
-    view! {        {move||data.get().map(|bound|view!{<div class="contig-result" data-complete=bound.report.complete.to_string()><p>{format!("{} contigs · {} overlap candidates · {} cells · search complete: {}",bound.report.contigs.len(),bound.report.overlaps.len(),bound.report.cells_used,bound.report.complete)}</p><button class="button secondary" on:click=move|_|export_report.run(())>"Download contig report"</button>
+    view! {        {move||data.get().map(|bound|view!{<div class="contig-result" data-complete=bound.report.complete.to_string()><p>{format!("{} contigs · {} overlap candidates · {} cells · search complete: {}",bound.report.contigs.len(),bound.report.overlaps.len(),bound.report.cells_used,bound.report.complete)}</p>
         <details><summary>"Read trimming and evidence"</summary>{bound.report.reads.iter().enumerate().map(|(i,r)|view!{<article class="contig-read-report"><strong>{format!("{} · {}",r.id,r.name)}</strong><p>{format!("Current calls {} · retained {}–{} · {} eligible · {}",r.source_length,r.trim_start+1,r.trim_end,r.eligible_calls,r.quality_source)}</p><p>{format!("Original calls {} · source retained {}–{} · source reversed {}",r.source_call_length,r.retained_start+1,r.retained_end,r.source_reverse)}</p>{r.duplicate_group.clone().map(|group|view!{<p class="helper">{format!("Duplicate evidence group: {group}; independent physical observations are not inferred.")}</p>})}{r.warnings.iter().cloned().map(|w|view!{<p class="helper">{w}</p>}).collect_view()}{r.error.clone().map(|e|view!{<p role="alert">{e}</p>})}<button class="button secondary" disabled={r.trim_start>=r.trim_end} on:click={let binding=bound.bindings.get(i).cloned();let at=r.trim_start;let source_epoch=bound.epoch;move|_|if let Some(binding)=binding.clone(){on_navigate.run(ReadNavigation{binding,call_index:at,epoch:source_epoch});}}>"Open retained read call"</button></article>}).collect_view()}</details>
         <details class="contig-overlaps" open><summary>"Overlap graph and alternatives"</summary><p class="helper">"Every retained directed overlap is available in pages. Selected edges describe this model's layout; other edges and tied paths are not erased."</p>
             <svg class="contig-overlap-graph" viewBox="0 0 400 260" role="img" aria-label="Current page of directed read overlaps">{bound.report.overlaps.iter().skip(edge_page.get()*25).take(25).enumerate().map(|(i,e)|{let y=15+i as i32*9;view!{<g><text x="2" y=y>{format!("{}{}",e.from+1,if e.from_reverse{"−"}else{"+"})}</text><line x1="35" y1=y-3 x2="350" y2=y-3 stroke=if e.selected{"#287c5e"}else if e.accepted{"#829d8d"}else{"#bb9a74"}/><text x="355" y=y>{format!("{}{}",e.to+1,if e.to_reverse{"−"}else{"+"})}</text></g>}}).collect_view()}</svg>
@@ -1253,27 +1213,6 @@ pub fn SavedAssemblyPanel(
                     .unwrap_or(false)
             })
     });
-    let export_report = Callback::new(move |()| {
-        let Some(bound) = data.get_untracked() else {
-            return;
-        };
-        let mut bytes = Json(vec![]);
-        match serde_json::to_writer_pretty(&mut bytes, &*bound.report) {
-            Ok(()) => crate::io::download::download_with_completion(
-                "contig-assembly-report.json",
-                "application/json",
-                &bytes.0,
-                move |result| {
-                    if status.try_get_untracked().is_none() {
-                        return;
-                    }
-                    if let Err(e) = result {
-                        status.set(e)
-                    }
-                },
-            ),
-            Err(e) => status.set(e.to_string()),
-        }
-    });
-    view! {<section class="saved-contig-panel" class:contig-expanded=move||expanded.get()><h2>"Saved read assembly"</h2><p class="saved-contig-authority">{move||if fresh.get(){"Fresh replay in this session"}else{"Historical producer evidence · unverified on opening"}}</p><p class="helper">"Saved statuses do not restore current verification. Replay resolves the exact retained input events even when current source heads have advanced. Opening an old source call may fork its retained revision without changing that source's current head."</p><button class="button primary" disabled=move||busy.get() on:click=replay>"Replay saved read assembly"</button><button class="button secondary" on:click=move|_|expanded.update(|v|*v=!*v)>{move||if expanded.get(){"Close expanded contigs"}else{"Expand contigs"}}</button><p role="status">{move||status.get()}</p><ContigEvidence data=data busy=busy state=state expanded=expanded on_navigate=on_navigate release=release export_report=export_report can_release=can_release/></section>}
+
+    view! {<section class="saved-contig-panel" class:contig-expanded=move||expanded.get()><h2>"Saved read assembly"</h2><p class="saved-contig-authority">{move||if fresh.get(){"Fresh replay in this session"}else{"Historical producer evidence · unverified on opening"}}</p><p class="helper">"Saved result — replay to check it against the original reads."</p><button class="button primary" disabled=move||busy.get() on:click=replay>"Replay saved read assembly"</button><button class="button secondary" on:click=move|_|expanded.update(|v|*v=!*v)>{move||if expanded.get(){"Close expanded contigs"}else{"Expand contigs"}}</button><p role="status">{move||status.get()}</p><ContigEvidence data=data busy=busy state=state expanded=expanded on_navigate=on_navigate release=release can_release=can_release/></section>}
 }

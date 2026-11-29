@@ -264,7 +264,13 @@ fn current_catalog_and_actual_source_revision_must_match_the_pinned_recipe() {
     let mut drift = valid.clone();
     drift.selection.catalog_edition = "unavailable future catalog".into();
     let mut geometry = valid.clone();
-    geometry.selection.enzymes[0].enzyme.top_cut = 2;
+    let pair = geometry.selection.enzymes[0]
+        .enzyme
+        .mechanism
+        .require_single_pair()
+        .unwrap();
+    geometry.selection.enzymes[0].enzyme.mechanism =
+        collagene_model::restriction::Mechanism::paired(2, pair.bottom);
     let mut source = valid.clone();
     source.source.revision = "0".repeat(64);
     let report = gel::predict_gel(

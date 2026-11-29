@@ -69,7 +69,17 @@ fn positive_requirement_distinguishes_equal_dna_by_both_actual_adenines() {
         assert_eq!(report.sites.len(), 1);
         let site = &report.sites[0];
         assert_eq!(site.recognition_start, 2);
-        assert_eq!((site.top_cut, site.bottom_cut), (Some(4), Some(4)));
+        assert_eq!(
+            (
+                site.cuts[0]
+                    .bounded
+                    .map(|cut| cut.require_pair().unwrap().top as usize),
+                site.cuts[0]
+                    .bounded
+                    .map(|cut| cut.require_pair().unwrap().bottom as usize)
+            ),
+            (Some(4), Some(4))
+        );
         assert_eq!(site.outcome, outcome);
         let adenines: Vec<_> = site
             .evidence
@@ -95,7 +105,17 @@ fn reverse_and_origin_crossing_sites_use_actual_stored_strand_coordinates() {
     let circular = parent("ATCAAAAG", Topology::Circular);
     let site = &evidence(&circular).sites[0];
     assert_eq!(site.recognition_start, 7);
-    assert_eq!((site.top_cut, site.bottom_cut), (Some(1), Some(1)));
+    assert_eq!(
+        (
+            site.cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().top as usize),
+            site.cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().bottom as usize)
+        ),
+        (Some(1), Some(1))
+    );
     assert_eq!(site.outcome, Outcome::PermittedUnderProfile);
     let reversed = circular.reverse().unwrap();
     let report = evidence(&reversed);
@@ -156,6 +176,7 @@ fn competing_c5c_nick_and_partial_pairing_never_acquire_positive_authority() {
     }
     let mut nicked = parent("AAGATCTT", Topology::Linear);
     nicked.duplex.nicks.push(chemistry::Nick {
+        chemistry: crate::chemistry::Terminus::UNKNOWN,
         strand: Strand::Top,
         position: 4,
     });

@@ -6,7 +6,10 @@ use crate::{
     cloning::{
         assembly::recipe::{self as assembly_recipe, FragmentSpec, Preparation, Recipe},
         overlap::profiles::ProfileOptions,
-        pcr::primers::{self, DesignOptions, DesignReport},
+        pcr::primers::{
+            self,
+            design::{self, DesignReport, PrimerSearchSettings},
+        },
     },
     planning::plan::PlanInput,
 };
@@ -19,7 +22,7 @@ const MAX_BASES: usize = 8 << 20;
 const MAX_WORK: usize = 100_000_000;
 macro_rules! dto{($($t:tt)*)=>{#[derive(Clone,Debug,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
 dto! {pub struct Fragment {pub role:String,pub input_id:String,pub start:usize,pub end:usize,pub reverse:bool}}
-dto! {pub struct Request {pub name:String,pub fragments:Vec<Fragment>,pub overlap:usize,pub circular:bool,pub primer_options:DesignOptions,pub profile_options:ProfileOptions}}
+dto! {pub struct Request {pub name:String,pub fragments:Vec<Fragment>,pub overlap:usize,pub circular:bool,pub primer_options:PrimerSearchSettings,pub profile_options:ProfileOptions}}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Report {
@@ -66,43 +69,7 @@ pub(crate) fn options(request: &Request) -> Result<(), Error> {
         ));
     }
 
-    let o = &request.primer_options;
-    if !o.conditions.sodium_molar.is_finite()
-        || !(0.01..=1.0).contains(&o.conditions.sodium_molar)
-        || !o.conditions.total_strand_molar.is_finite()
-        || !(1e-12..=1e-2).contains(&o.conditions.total_strand_molar)
-    {
-        return Err(bad(
-            "existing Tm profile requires sodium0.01..1M and totalstrands1pM..10mM",
-        ));
-    }
-    if !o.forward_tail.is_empty() || !o.reverse_tail.is_empty() {
-        return Err(bad(
-            "preexisting primer-option tails must be empty; no user sequence is silently replaced",
-        ));
-    }
-    // These are the existing engine's public filter bounds. Target endpoints and
-    // output count are deliberately replaced by each explicit row and one pair.
-    if o.min_length < 8
-        || o.max_length > 80
-        || o.min_length > o.max_length
-        || o.max_length - o.min_length > 63
-        || !o.target_tm_c.is_finite()
-        || !(-50.0..=100.0).contains(&o.target_tm_c)
-        || !o.max_tm_difference_c.is_finite()
-        || !(0.0..=100.0).contains(&o.max_tm_difference_c)
-        || !o.min_gc_fraction.is_finite()
-        || !o.max_gc_fraction.is_finite()
-        || !(0.0..=1.0).contains(&o.min_gc_fraction)
-        || !(o.min_gc_fraction..=1.0).contains(&o.max_gc_fraction)
-        || o.max_homopolymer == 0
-        || o.max_homopolymer > 200
-        || o.max_three_prime_complementarity > 200
-    {
-        return Err(bad(
-            "invalid primer length/Tm/GC/complementarity filter bounds",
-        ));
-    }
+    request.primer_options.validate()?;
     Ok(())
 }
 pub(crate) fn pcr_source(m: &Molecule) -> Result<(), Error> {
@@ -333,15 +300,20 @@ pub fn design(inputs: &[PlanInput], target: &Molecule, request: &Request) -> Res
         .collect::<BTreeMap<_, _>>();
     let mut designs = Vec::with_capacity(request.fragments.len());
     let mut fragments = Vec::with_capacity(request.fragments.len());
+    let mut primer_budget = design::DesignBudget {
+        max_work: 100_000_000,
+        ..Default::default()
+    };
     for (index, f) in request.fragments.iter().enumerate() {
         let m = originals
             .get(f.input_id.as_str())
             .copied()
             .ok_or_else(|| bad("missing original"))?;
-        let mut o = request.primer_options.clone();
-        o.target_start = f.start;
-        o.target_end = f.end;
-        o.max_pairs = 1;
+        let mut o =
+            request
+                .primer_options
+                .fixed_interval(f.start, f.end, String::new(), String::new())?;
+        o.criteria.max_pairs = 1;
         if index + 1 < request.fragments.len() || request.circular {
             let next = &request.fragments[(index + 1) % request.fragments.len()];
             let next_source = originals
@@ -353,17 +325,27 @@ pub fn design(inputs: &[PlanInput], target: &Molecule, request: &Request) -> Res
                 .as_str()
                 .to_owned();
             if f.reverse {
-                o.forward_tail = tail;
+                o.forward.set_tail(tail)?;
             } else {
-                o.reverse_tail = tail;
+                o.reverse.set_tail(tail)?;
             }
         }
-        let mut report = primers::design_primers(m, &o)?;
+        let mut report = design::design_primers_view(
+            crate::sequence::analysis::TemplateView::reference(m),
+            &o,
+            &m.revision(),
+            &mut primer_budget,
+        )?;
+        if !report.search_complete {
+            return Err(Error::TooLarge);
+        }
+        report.rename_pair(
+            0,
+            format!("{}-forward", f.role),
+            format!("{}-reverse", f.role),
+        )?;
         let pair=report.pairs.first_mut().ok_or_else(||bad("no anchored primer pair passes the explicit filters; adjust criteria or source interval deliberately"))?;
-        pair.forward.primer.name = format!("{}-forward", f.role);
-        pair.reverse.primer.name = format!("{}-reverse", f.role);
-        pair.forward.analysis.name = pair.forward.primer.name.clone();
-        pair.reverse.analysis.name = pair.reverse.primer.name.clone();
+
         fragments.push(FragmentSpec {
             generation: None,
             role: f.role.clone(),
@@ -461,13 +443,14 @@ impl Report {
             {
                 return Err(bad("invalid returned source interval/role"));
             }
+            d.validate_binding(&d.context_revision)?;
             if f.role != row.role
                 || f.input_id != row.input_id
                 || f.reverse != row.reverse
                 || d.pairs.len() != 1
-                || d.options.max_pairs != 1
-                || d.options.target_start != f.start
-                || d.options.target_end != f.end
+                || d.options.criteria.max_pairs != 1
+                || d.options.window.start != f.start
+                || d.options.window.end()? != f.end
                 || !self.source_revisions.contains(&d.source_revision)
                 || d.warnings.len() > 32
                 || d.warnings.iter().any(|s| s.len() > 8192)
@@ -503,8 +486,8 @@ impl Report {
                 || reverse.name != format!("{}-reverse", f.role)
                 || pair.forward.analysis.name != forward.name
                 || pair.reverse.analysis.name != reverse.name
-                || d.options.forward_tail != forward.tail
-                || d.options.reverse_tail != reverse.tail
+                || d.options.forward.tail() != forward.tail
+                || d.options.reverse.tail() != reverse.tail
             {
                 return Err(bad("returned recipe oligos disagree with ranked pair"));
             }
@@ -524,7 +507,7 @@ impl Report {
                 || core_length
                     .checked_add(forward.tail.len())
                     .and_then(|n| n.checked_add(reverse.tail.len()))
-                    != Some(pair.product_length)
+                    != Some(pair.ordered_product_length)
             {
                 return Err(bad(
                     "returned anchored pair length differs from requested core/tails",
@@ -539,12 +522,15 @@ impl Report {
             if !empty.is_empty() || tail.len() != if outgoing { self.request.overlap } else { 0 } {
                 return Err(bad("returned synthetic-tail side/length changed"));
             }
-            let mut expected = self.request.primer_options.clone();
-            expected.target_start = f.start;
-            expected.target_end = f.end;
-            expected.max_pairs = 1;
-            expected.forward_tail = forward.tail.clone();
-            expected.reverse_tail = reverse.tail.clone();
+            let mut expected = self.request.primer_options.fixed_interval(
+                f.start,
+                f.end,
+                String::new(),
+                String::new(),
+            )?;
+            expected.criteria.max_pairs = 1;
+            expected.forward.set_tail(forward.tail.clone())?;
+            expected.reverse.set_tail(reverse.tail.clone())?;
             if expected != d.options {
                 return Err(bad("returned thermodynamic/filter settings changed"));
             }

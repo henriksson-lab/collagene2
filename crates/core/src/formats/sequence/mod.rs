@@ -203,6 +203,11 @@ pub fn import_bytes(bytes: &[u8]) -> Result<ImportReport, Error> {
     if bytes.len() >= 13 && &bytes[5..13] == b"SnapGene" {
         return crate::formats::snapgene::import_snapgene(bytes);
     }
+    if bytes.starts_with(b"PK\x03\x04") {
+        if let Some(report) = crate::formats::geneious::try_import(bytes)? {
+            return Ok(report);
+        }
+    }
     if bytes.starts_with(b"ABIF") || bytes.starts_with(b".scf") {
         let trace = crate::review::reads::traces::import_trace(bytes)?;
         return Ok(ImportReport {
@@ -525,6 +530,18 @@ pub fn export_with_report(molecule: &Molecule, format: TextFormat) -> Result<Exp
     {
         warnings.push("SnapGene primers/history/attachments and unmapped source details are not preserved by this text export. Keep .cg2 or the original .dna evidence.".into());
     }
+    if molecule
+        .metadata
+        .contains_key(crate::formats::geneious::ORIGINAL_BASE64_KEY)
+    {
+        warnings.push("Geneious history, links, repositories and unmapped annotation details are omitted by this text export. Keep the native document or original .geneious container.".into());
+    }
+    if molecule
+        .metadata
+        .contains_key(crate::formats::benchling::ORIGINAL_BASE64_KEY)
+    {
+        warnings.push("Benchling API source IDs, primers, linked parts, translations, custom fields, pagination and original response details are omitted by this text export. Retain the native document or original response.".into());
+    }
     if molecule.metadata.contains_key("trace_original_base64") {
         warnings.push("Chromatogram signals, peaks and caller-accuracy evidence are omitted by this text export. Keep .cg2 or the original trace.".into());
     }
@@ -648,6 +665,9 @@ pub fn import_text(text: &str) -> Result<ImportReport, Error> {
 
     if text.len() > MAX_IMPORT_BYTES {
         return Err(Error::TooLarge);
+    }
+    if let Some(report) = crate::formats::benchling::try_import(text.as_bytes())? {
+        return Ok(report);
     }
     if crate::formats::sequence::gcg::is_gcg(text.as_bytes()) {
         return Err(Error::Unsupported("GCG single-sequence import requires an explicit DNA, RNA or protein alphabet; use the GCG import profile.".into()));

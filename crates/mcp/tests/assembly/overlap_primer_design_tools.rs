@@ -1,5 +1,5 @@
 //! Literal original templates and independent intended product; planner is advisory.
-use collagene_core::cloning::pcr::primers::DesignOptions;
+use collagene_core::cloning::pcr::primers::design::PrimerSearchSettings;
 use collagene_mcp::server::CollageneServer;
 use rmcp::{RoleClient, ServiceExt, model::CallToolRequestParams, service::RunningService};
 use serde_json::{Value, json};
@@ -79,17 +79,17 @@ async fn source_derived_ordered_oligos_are_advisory_until_actual_pcr_overlap_and
     );
     let imported=call(&client,"import_document",json!({"text":">left_template\nATGACCCCGGGGTTTCCAGA\n>right_template\nATCCGTTAGCGACCTTGGAA\n>independent_target\nATGACCCCGGGGTTTCCAGAATCCGTTAGCGACCTTGGAA\n>wrong_target\nATGACCCCGGGGTTTCCAGAATCCGTTAGCGACCTTGGAT\n"})).await;
     let inputs = json!([{"id":"l","document":named(&imported,"left_template")},{"id":"r","document":named(&imported,"right_template")}]);
-    let mut options = DesignOptions::default();
-    options.target_start = 0;
-    options.target_end = 20;
+    let mut options = PrimerSearchSettings::default();
+
+
     options.min_length = 8;
     options.max_length = 8;
-    options.max_tm_difference_c = 100.;
-    options.min_gc_fraction = 0.;
-    options.max_gc_fraction = 1.;
-    options.max_homopolymer = 200;
-    options.max_three_prime_complementarity = 200;
-    options.max_pairs = 1;
+    options.criteria.max_tm_difference_c = 100.;
+    options.criteria.min_gc_fraction = 0.;
+    options.criteria.max_gc_fraction = 1.;
+    options.criteria.max_homopolymer = 200;
+    options.criteria.max_three_prime_complementarity = 200;
+    options.criteria.max_pairs = 1;
     let request = json!({"name":"Two source-derived homology primers","fragments":[
         {"role":"left","input_id":"l","start":0,"end":20,"reverse":false},
         {"role":"right","input_id":"r","start":0,"end":20,"reverse":false}],"overlap":15,"circular":false,

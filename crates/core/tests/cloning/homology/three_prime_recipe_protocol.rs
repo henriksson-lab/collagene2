@@ -79,7 +79,7 @@ fn wire(magic: &[u8; 4], version: u16, value: &impl serde::Serialize) -> Vec<u8>
     out
 }
 #[test]
-fn worker88_job168_operation26_evidence5_and_portable_schemas_bind_annealing_without_fill() {
+fn current_annealing_job_operation_and_evidence_bind_policy_without_fill() {
     let (inputs, target, recipe) = fixture();
     let context =
         assembly_recipe::annealing_preview_revision(&inputs, &target, &recipe, &policy()).unwrap();
@@ -100,10 +100,24 @@ fn worker88_job168_operation26_evidence5_and_portable_schemas_bind_annealing_wit
     let encoded = protocol::request::Request::encode(&request).unwrap();
     let ((_, _, tag), _) = postcard::take_from_bytes::<(u32, &str, u32)>(&encoded[42..]).unwrap();
     assert_eq!(tag, 163);
-    assert!(protocol::execution::process_request(&wire(b"CGQ\0", 87, &request)).is_err());
+    assert!(
+        protocol::execution::process_request(&wire(
+            b"CGQ\0",
+            protocol::schema::WORKER_SCHEMA_VERSION - 1,
+            &request
+        ))
+        .is_err()
+    );
     let bytes = protocol::execution::process_request(&encoded).unwrap();
     let response = protocol::response::Response::decode(&bytes).unwrap();
-    assert!(protocol::response::Response::decode(&wire(b"CGR\0", 87, &response)).is_err());
+    assert!(
+        protocol::response::Response::decode(&wire(
+            b"CGR\0",
+            protocol::schema::WORKER_SCHEMA_VERSION - 1,
+            &response
+        ))
+        .is_err()
+    );
     let AnalysisResult::OverlapRecipePreview(preview) = response.result else {
         panic!("physical homology preview");
     };
@@ -134,7 +148,7 @@ fn worker88_job168_operation26_evidence5_and_portable_schemas_bind_annealing_wit
         postcard::take_from_bytes::<u32>(&postcard::to_allocvec(op).unwrap())
             .unwrap()
             .0,
-        25
+        26
     );
     let evidence = &preview
         .verification
@@ -146,7 +160,7 @@ fn worker88_job168_operation26_evidence5_and_portable_schemas_bind_annealing_wit
         postcard::take_from_bytes::<u32>(&postcard::to_allocvec(evidence).unwrap())
             .unwrap()
             .0,
-        5
+        6
     );
     let candidate = Candidate::new(preview.compiled.plan.clone());
     let current = transfer::save_candidate(&candidate).unwrap();
@@ -154,8 +168,22 @@ fn worker88_job168_operation26_evidence5_and_portable_schemas_bind_annealing_wit
         &current[4..6],
         &protocol::schema::CANDIDATE_SCHEMA_VERSION.to_le_bytes()
     );
-    assert!(transfer::load_candidate(&wire(b"CGP\0", 20, &candidate)).is_err());
-    assert!(transfer::load_candidate(&wire(b"CGP\0", 19, &candidate)).is_err());
+    assert!(
+        transfer::load_candidate(&wire(
+            b"CGP\0",
+            protocol::schema::CANDIDATE_SCHEMA_VERSION - 1,
+            &candidate
+        ))
+        .is_err()
+    );
+    assert!(
+        transfer::load_candidate(&wire(
+            b"CGP\0",
+            protocol::schema::CANDIDATE_SCHEMA_VERSION + 1,
+            &candidate
+        ))
+        .is_err()
+    );
     let mut w = Workspace::from_documents(
         "Portable physical candidate",
         vec![
@@ -199,7 +227,7 @@ fn worker88_job168_operation26_evidence5_and_portable_schemas_bind_annealing_wit
 }
 
 #[test]
-fn standalone_resection_uses_operation25_evidence4_and_never_hides_under_old_frames() {
+fn standalone_resection_current_encoding_rejects_unsupported_frames() {
     use collagene_core::planning::plan::{DesignPlan, Operation, Source};
     let target = Molecule::dna("Independent shortened top", "AGTCCGATG", Topology::Linear).unwrap();
     let plan = DesignPlan {
@@ -223,16 +251,30 @@ fn standalone_resection_uses_operation25_evidence4_and_never_hides_under_old_fra
         postcard::take_from_bytes::<u32>(&postcard::to_allocvec(&plan.steps[1]).unwrap())
             .unwrap()
             .0,
-        24
+        25
     );
     let candidate = Candidate::new(plan.clone());
-    assert!(transfer::load_candidate(&wire(b"CGP\0", 19, &candidate)).is_err());
+    assert!(
+        transfer::load_candidate(&wire(
+            b"CGP\0",
+            protocol::schema::CANDIDATE_SCHEMA_VERSION - 1,
+            &candidate
+        ))
+        .is_err()
+    );
     let request = Request {
         id: 25,
         revision: target.revision(),
         job: AnalysisJob::Verify { plan, target },
     };
-    assert!(protocol::execution::process_request(&wire(b"CGQ\0", 87, &request)).is_err());
+    assert!(
+        protocol::execution::process_request(&wire(
+            b"CGQ\0",
+            protocol::schema::WORKER_SCHEMA_VERSION - 1,
+            &request
+        ))
+        .is_err()
+    );
     let response = protocol::response::Response::decode(
         &protocol::execution::process_request(
             &protocol::request::Request::encode(&request).unwrap(),
@@ -240,7 +282,14 @@ fn standalone_resection_uses_operation25_evidence4_and_never_hides_under_old_fra
         .unwrap(),
     )
     .unwrap();
-    assert!(protocol::response::Response::decode(&wire(b"CGR\0", 87, &response)).is_err());
+    assert!(
+        protocol::response::Response::decode(&wire(
+            b"CGR\0",
+            protocol::schema::WORKER_SCHEMA_VERSION - 1,
+            &response
+        ))
+        .is_err()
+    );
     let AnalysisResult::Verification(report) = response.result else {
         panic!("resection verification")
     };
@@ -263,7 +312,7 @@ fn standalone_resection_uses_operation25_evidence4_and_never_hides_under_old_fra
         postcard::take_from_bytes::<u32>(&postcard::to_allocvec(evidence).unwrap())
             .unwrap()
             .0,
-        4
+        5
     );
     let collagene_core::verification::evidence::PhysicalProcessingEvidence::ThreePrimeResection(
         evidence,

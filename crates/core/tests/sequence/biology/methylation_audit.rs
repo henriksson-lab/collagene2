@@ -115,7 +115,9 @@ fn check_xba(text: &str, circular: bool) {
             assert_eq!(bases, expected);
         }
         assert_eq!(
-            s.top_cut,
+            s.cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().top as usize),
             Some(if circular {
                 (start + 1) % text.len()
             } else {
@@ -123,7 +125,9 @@ fn check_xba(text: &str, circular: bool) {
             })
         );
         assert_eq!(
-            s.bottom_cut,
+            s.cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().bottom as usize),
             Some(if circular {
                 (start + 5) % text.len()
             } else {
@@ -284,7 +288,20 @@ fn type_iis_orientations_and_circular_cut_boundaries_match_literal_arithmetic() 
                             (0..=n).contains(&x).then_some(x as usize)
                         }
                     };
-                    assert_eq!((s.top_cut, s.bottom_cut), (cv(a), cv(b)));
+                    let raw = s.cuts[0].raw.require_pair().unwrap();
+                    assert_eq!((i64::from(raw.top), i64::from(raw.bottom)), (a, b));
+                    let expected = match (cv(a), cv(b)) {
+                        (Some(top), Some(bottom)) => {
+                            Some(collagene_model::restriction::Cleavage::Paired(
+                                collagene_model::restriction::PairedBreak {
+                                    top: top as i32,
+                                    bottom: bottom as i32,
+                                },
+                            ))
+                        }
+                        _ => None,
+                    };
+                    assert_eq!(s.cuts[0].bounded, expected);
                     assert_eq!(s.outcome, Outcome::PermittedUnderProfile);
                 }
             }

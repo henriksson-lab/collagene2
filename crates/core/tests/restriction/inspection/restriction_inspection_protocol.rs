@@ -110,7 +110,9 @@ fn inspection_and_fresh_product_preserve_exact_evidence_and_bind_every_input() {
         report.batch_revision
     );
     let mut changed = es.clone();
-    changed[0].top_cut += 1;
+    let pair = changed[0].mechanism.require_single_pair().unwrap();
+    changed[0].mechanism =
+        collagene_model::restriction::Mechanism::paired(pair.top + (1), pair.bottom);
     assert!(
         report
             .validate_bindings_for(role, &m, &changed, &o)

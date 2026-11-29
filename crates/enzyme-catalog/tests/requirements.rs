@@ -1,5 +1,6 @@
 //! Positive substrate requirements cannot be erased by recognition geometry.
 use collagene_enzyme_catalog::{Catalog, CleavageRequirement, Lookup, seal};
+use collagene_model::restriction::{Mechanism, PairedBreak};
 
 #[test]
 fn dpni_has_the_literal_positive_requirement_and_neb_scoped_formulation() {
@@ -8,8 +9,11 @@ fn dpni_has_the_literal_positive_requirement_and_neb_scoped_formulation() {
         panic!("canonical DpnI absent")
     };
     assert_eq!(dpni.id, "dpni");
-    assert_eq!(dpni.geometry.recognition, "GATC");
-    assert_eq!((dpni.geometry.top_cut, dpni.geometry.bottom_cut), (2, 2));
+    assert_eq!(dpni.recognition, "GATC");
+    assert_eq!(
+        dpni.mechanism.require_single_pair().unwrap(),
+        PairedBreak { top: 2, bottom: 2 }
+    );
     assert_eq!(dpni.requirement, CleavageRequirement::DamN6A);
     let Lookup::Unique(formulation) = catalogue.lookup_formulation("R0176") else {
         panic!("exact NEB formulation absent")
@@ -41,7 +45,7 @@ fn dpni_has_the_literal_positive_requirement_and_neb_scoped_formulation() {
             .enzymes
             .iter()
             .filter(|e| e.id != "dpni")
-            .all(|e| e.requirement == CleavageRequirement::None)
+            .all(|e| e.requirement != CleavageRequirement::DamN6A)
     );
 }
 
@@ -65,8 +69,7 @@ fn sealing_cannot_disable_positive_activation_or_assign_it_to_another_geometry()
         .iter_mut()
         .find(|e| e.id == "dpni")
         .unwrap()
-        .geometry
-        .top_cut = 0;
+        .mechanism = Mechanism::paired(0, 2);
     assert!(seal(wrong).is_err());
     let mut wrong = catalogue.edition().clone();
     wrong

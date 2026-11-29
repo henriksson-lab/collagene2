@@ -128,8 +128,7 @@ pub fn SourceOriginPicker(
             if let Err(error) = on_select.run(None) {
                 status.set(error);
             } else {
-                status
-                    .set("The source event changed. Its saved material origin was cleared.".into());
+                status.set("The source changed. Select its saved preparation again.".into());
             }
         }
     });
@@ -274,10 +273,18 @@ pub fn SourceOriginPicker(
         })
     };
     view!{<details class="saved-run-origin"><summary>{move||if selected.with(Option::is_some){"Saved material · origin selected"}else{"Reuse a saved cloning product…"}}</summary>
-        <p class="helper">"Select the actual saved product’s retained material origin. Its recorded cloning steps are checked again before further preparation, retaining its ends and modifications."</p>
+        <p class="helper">"Choose the saved preparation to reuse. Its recorded steps, ends and modifications are checked again before further preparation."</p>
         {move||selected.get().map(|pin|view!{<p>{pin.label()}</p><button class="text-tool" disabled=move||busy.get() on:click=move|_|{generation.update(|g|*g=g.wrapping_add(1));if let Some(w)=active.get_value(){w.close();}active.set_value(None);busy.set(false);match on_select.run(None){Ok(())=>status.set("Origin removed. The source is again only a reference input.".into()),Err(error)=>status.set(error)};}>"Remove saved-material origin"</button>})}
         <button class="button secondary" disabled=move||busy.get()||context.get().is_none() on:click=move|_|run.run(None)>"Find saved material origins"</button>
-        {move||choices.get().map(|inspection|inspection.origins.iter().take(100).cloned().map(|selection|{let (label,title)=match &selection{MaterialSelection::Run(s)=>(format!("Reconstruct run {}… · product {}",s.run_id.chars().take(12).collect::<String>(),s.step_index+1),s.run_id.clone()),MaterialSelection::Derived(e)=>("Reconstruct saved derived material".to_string(),e.event_id.clone())};view!{<button class="text-tool" title=title disabled=move||busy.get() on:click=move|_|run.run(Some(selection.clone()))>{label}</button>}}).collect_view())}
+        {move||choices.get().map(|inspection|inspection.origins.iter().take(100).cloned().enumerate().map(|(index,selection)| {
+            let origin=match &selection {
+                MaterialSelection::Run(s)=>format!("saved run product from step {}",s.step_index+1),
+                MaterialSelection::Derived(_)=>"saved preparation".into(),
+            };
+            let name=source.get().map(|s|s.name).unwrap_or_else(||"Selected source".into());
+            let label=format!("{} · source option {} · {}",name,index+1,origin);
+            view!{<button class="text-tool" disabled=move||busy.get() on:click=move|_|run.run(Some(selection.clone()))>{label}</button>}
+        }).collect_view())}
         <p class="helper" role="status" aria-live="polite">{move||status.get()}</p>
         <super::graph_component::view::GraphComponentPicker
             source epoch get_workspace locked=Memo::new(move |_| busy.get())/>

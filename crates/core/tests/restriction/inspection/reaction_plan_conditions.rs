@@ -97,10 +97,10 @@ fn declared_unknown_and_unmet_conditions_keep_products_and_independent_compariso
         assert_eq!(evidence.report.documentary_status, status);
         report.step_reports[0].validate_documentary().unwrap();
         let html = export_protocol_html(&plan, &target);
-        assert!(html.contains("Documentary reaction-condition evidence:"));
-        assert!(html.contains("Star risk remains Unknown. Duration predicates apply only"));
-        assert!(html.contains("Documentary source provenance:"));
-        assert!(html.contains("incubation_minutes&quot;:60"));
+        assert!(html.contains("Reaction conditions:"));
+        assert!(html.contains("rCutSmart at 37.000 °C for 60 minutes"));
+        assert!(html.contains("minimum recorded activity 75%"));
+        assert!(html.contains("Source:") && html.contains("New England Biolabs"));
         let pdf = collagene_core::output::pdf::export_protocol_pdf(&plan, &target).unwrap();
         assert_eq!(pdf.status, outcome);
         pdf_readback::check_xref(&pdf.bytes);
@@ -108,8 +108,12 @@ fn declared_unknown_and_unmet_conditions_keep_products_and_independent_compariso
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ");
-        assert!(text.contains("Documentary reaction-condition evidence"));
-        assert!(text.contains("neb-r") || formulation.is_none());
+        assert!(text.contains("Reaction conditions:"));
+        assert!(text.contains("rCutSmart at 37.000 °C for 60 minutes"));
+        assert!(text.contains("minimum recorded activity 75%"));
+        if formulation == Some("neb-r3101") {
+            assert!(html.contains("HF") && text.contains("HF"));
+        }
     }
 }
 #[test]

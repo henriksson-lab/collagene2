@@ -168,10 +168,12 @@ fn phosphorylation_and_nicks_are_not_silently_repaired() {
         product.nicks,
         vec![
             Nick {
+                chemistry: collagene_core::chemistry::Terminus::PCR,
                 strand: Strand::Bottom,
                 position: 18
             },
             Nick {
+                chemistry: collagene_core::chemistry::Terminus::PCR,
                 strand: Strand::Top,
                 position: 0
             }
@@ -179,7 +181,16 @@ fn phosphorylation_and_nicks_are_not_silently_repaired() {
     );
     assert_eq!(product.summary().unwrap().covalently_closed_in_model, false);
     assert!(digest(&product, &[enzyme("EcoRI")]).is_err());
-    assert!(product.treat(EndTreatment::Phosphorylate).is_err());
+    let treated_nicks = product.treat(EndTreatment::Phosphorylate).unwrap();
+    assert!(
+        treated_nicks
+            .nicks
+            .iter()
+            .all(|nick| nick.chemistry == Terminus::CLEAVED)
+    );
+    assert_eq!(treated_nicks.top, product.top);
+    assert_eq!(treated_nicks.bottom, product.bottom);
+    assert!(!treated_nicks.summary().unwrap().covalently_closed_in_model);
     // A saved molecule is not an authoritative replacement for the originating chemistry graph.
     assert!(Duplex::from_molecule(&product.molecule("nicked").unwrap()).is_err());
     let repaired_terminals = vector.treat(EndTreatment::Phosphorylate).unwrap();
@@ -224,14 +235,12 @@ fn unsupported_cut_geometry_stays_explicit_and_uncut_circles_stay_circular() {
     let a = Enzyme {
         name: "A".into(),
         recognition: "GAATTC".into(),
-        top_cut: 1,
-        bottom_cut: 5,
+        mechanism: collagene_model::restriction::Mechanism::paired(1, 5),
     };
     let b = Enzyme {
         name: "B".into(),
         recognition: "GAATTC".into(),
-        top_cut: 1,
-        bottom_cut: 3,
+        mechanism: collagene_model::restriction::Mechanism::paired(1, 3),
     };
     assert!(matches!(
         digest(&source, &[a, b]),
@@ -241,8 +250,7 @@ fn unsupported_cut_geometry_stays_explicit_and_uncut_circles_stay_circular() {
     let crossing = Enzyme {
         name: "crossing".into(),
         recognition: "GAATTC".into(),
-        top_cut: 1,
-        bottom_cut: 8,
+        mechanism: collagene_model::restriction::Mechanism::paired(1, 8),
     };
     assert!(matches!(
         digest(&source, &[crossing]),
@@ -251,8 +259,7 @@ fn unsupported_cut_geometry_stays_explicit_and_uncut_circles_stay_circular() {
     let at_end = Enzyme {
         name: "edge".into(),
         recognition: "GAATTC".into(),
-        top_cut: 0,
-        bottom_cut: 4,
+        mechanism: collagene_model::restriction::Mechanism::paired(0, 4),
     };
     assert!(matches!(
         digest(&dna("GAATTCTTT", Topology::Linear), &[at_end]),

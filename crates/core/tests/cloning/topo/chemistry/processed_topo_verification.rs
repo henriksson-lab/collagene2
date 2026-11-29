@@ -257,14 +257,17 @@ fn actual_sealed_ta_flows_to_ecori_digest_and_frozen_independent_target() {
     assert!(html.contains("TOPO"));
     assert!(html.contains("Explicit ligase hypothesis"));
     assert_eq!(evidence.projection.physical.product.nicks.len(), 0);
-    assert!(html.contains("not isolation"));
+    assert!(html.contains("0 nicks"));
+    for chain in &evidence.projection.physical.product.chains {
+        assert!(html.contains(chain.sequence.as_str()));
+    }
     let pdf = collagene_core::output::pdf::export_protocol_pdf(&plan, &target).unwrap();
     assert!(pdf.bytes.starts_with(b"%PDF-"));
     assert_eq!(pdf.status, report.status);
     assert_eq!(pdf.plan_revision, report.plan_revision);
     assert_eq!(pdf.target_revision, target.revision());
     let encoded = postcard::to_allocvec(&plan.steps[0]).unwrap();
-    assert_eq!(encoded[0], 19);
+    assert_eq!(encoded[0], 20);
     let candidate = collagene_core::documents::transfer::Candidate::new(plan.clone());
     let bytes = collagene_core::documents::transfer::save_candidate(&candidate).unwrap();
     assert_eq!(
@@ -272,7 +275,9 @@ fn actual_sealed_ta_flows_to_ecori_digest_and_frozen_independent_target() {
         collagene_core::protocol::schema::CANDIDATE_SCHEMA_VERSION
     );
     let mut old = bytes;
-    old[4..6].copy_from_slice(&12u16.to_le_bytes());
+    old[4..6].copy_from_slice(
+        &(collagene_core::protocol::schema::CANDIDATE_SCHEMA_VERSION - 1).to_le_bytes(),
+    );
     assert!(collagene_core::documents::transfer::load_candidate(&old).is_err());
     let request = collagene_core::protocol::request::Request::encode(
         &collagene_core::protocol::request::Request {
@@ -397,7 +402,12 @@ fn directional_flap_withholds_product_but_preserves_full_new_typed_evidence() {
     );
     let html = v::output::export_protocol_html(&plan, &target);
     assert!(html.contains("TOPO"));
-    assert!(html.contains("Faithful selected duplex available: false"));
+    assert!(html.contains(
+        "Faithful duplex available false; tracked bridge false; source-derived reference false"
+    ));
+    for chain in &graph.chains {
+        assert!(html.contains(chain.sequence.as_str()));
+    }
 }
 #[test]
 fn actual_material_does_not_select_or_rewrite_an_independently_wrong_target() {

@@ -172,7 +172,8 @@ async fn reaction_conditions_preserve_formulation_differences_unknowns_and_exact
     stale["selection"]["catalog_content_hash"] = json!("0".repeat(64));
     reject(&client, "assess_restriction_conditions", stale).await;
     let mut forged_geometry = arguments.clone();
-    forged_geometry["selection"]["enzymes"][0]["enzyme"]["top_cut"] = json!(2);
+    forged_geometry["selection"]["enzymes"][0]["enzyme"]["mechanism"]["Deterministic"]["cuts"][0]
+        ["Paired"]["top"] = json!(2);
     reject(&client, "assess_restriction_conditions", forged_geometry).await;
     let mut wrong_enzyme = arguments.clone();
     wrong_enzyme["options"]["formulations"][0]["formulation_id"] = json!("neb-r0141");
@@ -206,7 +207,12 @@ async fn catalog_discovery_is_versioned_and_assay_qualifiers_unknown_and_citatio
     );
     let legacy = call(&c, "list_enzymes", json!({})).await;
     assert_eq!(legacy["enzymes"].as_array().unwrap().len(), 12);
-    assert!(legacy["scope"].as_str().unwrap().contains("geometry only"));
+    assert!(
+        legacy["scope"]
+            .as_str()
+            .unwrap()
+            .contains("nominal recognition and cleavage mechanisms only")
+    );
     let first = call(&c, "lookup_enzyme_catalog", json!({"query":"","limit":1})).await;
     assert_eq!(first["enzymes"].as_array().unwrap().len(), 1);
     assert_eq!(first["done"], false);
@@ -226,9 +232,10 @@ async fn catalog_discovery_is_versioned_and_assay_qualifiers_unknown_and_citatio
     .await;
     assert_eq!(enzyme["status"], "Unique");
     assert_eq!(enzyme["enzymes"][0]["id"], "haeiii");
+    assert_eq!(enzyme["enzymes"][0]["recognition"], "GGCC");
     assert_eq!(
-        enzyme["enzymes"][0]["geometry"],
-        json!({"recognition":"GGCC","top_cut":2,"bottom_cut":2})
+        enzyme["enzymes"][0]["mechanism"],
+        json!({"Deterministic":{"cuts":[{"Paired":{"top":2,"bottom":2}}]}})
     );
     assert!(
         !enzyme["enzymes"][0]["citations"]
@@ -337,8 +344,9 @@ async fn expanded_digest_publishes_one_exact_catalog_bound_artifact() {
     let RestrictionInspectionEvidence::Original { inspection: pinned } = full else {
         panic!("ordinary inspection must retain its explicit source kind");
     };
-    assert_eq!(pinned.inspection.sites[0].top_cut, Some(4));
-    assert_eq!(pinned.inspection.sites[0].bottom_cut, Some(4));
+    let (raw, bounded) = pinned.inspection.sites[0].cuts[0].require_pair().unwrap();
+    assert_eq!((raw.top, raw.bottom), (4, 4));
+    assert_eq!((bounded.top, bounded.bottom), (4, 4));
     assert_eq!(pinned.batch_revision, first["catalog_batch_revision"]);
     let catalog = builtin_catalog().unwrap();
     let selection = select(&catalog, &["haeiii".into()]).unwrap();
@@ -367,7 +375,8 @@ async fn expanded_digest_publishes_one_exact_catalog_bound_artifact() {
     reject(&c, "inspect_restriction", stale).await;
     let mut forged = args.clone();
     forged["catalog_pin"] = first["catalog_pin"].clone();
-    forged["catalog_pin"]["enzymes"][0]["enzyme"]["top_cut"] = json!(1);
+    forged["catalog_pin"]["enzymes"][0]["enzyme"]["mechanism"]["Deterministic"]["cuts"][0]["Paired"]
+        ["top"] = json!(1);
     reject(&c, "inspect_restriction", forged).await;
     reject(
         &c,
@@ -516,6 +525,220 @@ async fn exact_setup_arithmetic_is_bound_to_formulation_and_never_summarized_as_
         json!({"selection":selection,"options":invalid}),
     )
     .await;
+    client.cancel().await.unwrap();
+    service.await.unwrap();
+}
+
+#[tokio::test]
+async fn multi_enzyme_recommendations_publish_native_sequential_actions_without_mutating_sources() {
+    use collagene_core::cloning::restriction::conditions::{self, ConditionsReport};
+    let (client, service) = setup().await;
+    let _ = import(&client, "retained reference", "AAGAATTCAACCCGGGTT").await;
+    let before = call(&client, "list_documents", json!({})).await;
+    let catalogue = builtin_catalog().unwrap();
+    let selection = select(&catalogue, &["ecori".into(), "smai".into()]).unwrap();
+    let options = conditions::ReactionConditions {
+        schema_version: 2,
+        formulations: vec![
+            conditions::ChosenFormulation {
+                enzyme_id: "ecori".into(),
+                formulation_id: Some("neb-r0101".into()),
+            },
+            conditions::ChosenFormulation {
+                enzyme_id: "smai".into(),
+                formulation_id: Some("neb-r0141".into()),
+            },
+        ],
+        buffer: "rCutSmart".into(),
+        temperature_milli_c: 37000,
+        incubation_minutes: 60,
+        minimum_activity_percent: 75,
+        activity_context: Some("NEB unit-assay relative activity".into()),
+        temperature_context: Some("vendor recommended incubation".into()),
+        setup: None,
+    };
+    let result = call(
+        &client,
+        "assess_restriction_conditions",
+        json!({"selection":selection,"options":options}),
+    )
+    .await;
+    assert_eq!(result["simultaneous_option_count"], 0);
+    assert!(result["sequential_alternative_count"].as_u64().unwrap() > 0);
+    assert_eq!(result["sequential_search_exhaustive"], false);
+    let full: ConditionsReport =
+        serde_json::from_value(artifact(&client, &result["artifact_id"]).await).unwrap();
+    full.validate_for(&catalogue, &selection, &options).unwrap();
+    assert_eq!(
+        result["recommendations"],
+        serde_json::to_value(&full.recommendations).unwrap()
+    );
+    assert_eq!(call(&client, "list_documents", json!({})).await, before);
+    client.cancel().await.unwrap();
+    service.abort();
+}
+
+#[tokio::test]
+async fn staged_digest_sdk_reconstructs_simultaneous_and_carried_sequential_pools() {
+    use collagene_core::cloning::restriction::stages;
+    let (client, service) = setup().await;
+    let source = import(
+        &client,
+        "independent two-site source",
+        "AAAAGAATTCCCCCGGATCCAAAA",
+    )
+    .await;
+    // Literal expected top interval [5,15) from independently specified EcoRI
+    // and BamHI bonds. It is not copied from a reconstructed product.
+    let target = import(&client, "required middle top strand", "AATTCCCCCG").await;
+    let before = call(&client, "list_documents", json!({})).await;
+    let catalog = builtin_catalog().unwrap();
+    let ecori = select(&catalog, &["ecori".into()]).unwrap();
+    let both = select(&catalog, &["ecori".into(), "bamhi".into()]).unwrap();
+    let stage = |selection| stages::Stage {
+        selection,
+        conditions: None,
+        after: Vec::new(),
+    };
+    let simultaneous = stages::Request {
+        mode: stages::Mode::AssumedComplete,
+        stages: vec![stage(both.clone())],
+        selected_path: vec![1],
+        limits: stages::Limits::default(),
+    };
+    let sequential = stages::Request {
+        mode: stages::Mode::AssumedComplete,
+        stages: vec![stage(ecori), stage(both)],
+        selected_path: vec![1, 0],
+        limits: stages::Limits::default(),
+    };
+    let proposal = |name: &str, request: &stages::Request| {
+        json!({
+            "name": name,
+            "standard": null,
+            "inputs": [{"id":"source","document":source}],
+            "target": target,
+            "steps": [{"StagedDigest":{"template":{"Input":"source"},"request":request}}]
+        })
+    };
+    let tools = client.list_tools(Default::default()).await.unwrap().tools;
+    let schema = serde_json::to_string(
+        &tools
+            .iter()
+            .find(|tool| tool.name == "propose_plan")
+            .unwrap()
+            .input_schema,
+    )
+    .unwrap();
+    assert!(schema.contains("\"StagedDigest\""));
+    assert!(schema.contains("\"CleanupAndRebuffer\"") && schema.contains("\"HeatInactivate\""));
+    for (name, request, expected_stages) in [
+        ("one simultaneous stage", simultaneous, 1usize),
+        ("sequential with carried EcoRI", sequential.clone(), 2usize),
+    ] {
+        let candidate = call(&client, "propose_plan", proposal(name, &request)).await;
+        assert_eq!(candidate["verified"], false);
+        let verified = call(
+            &client,
+            "verify_plan",
+            json!({"plan_revision":candidate["plan_revision"]}),
+        )
+        .await;
+        assert_eq!(verified["steps"][0]["product"]["length"], 10);
+        assert_eq!(verified["staged_digest_count"], 1);
+        let summary = &verified["staged_digests"][0];
+        assert_eq!(summary["complete"], true);
+        assert_eq!(summary["conditions_resolved"], false);
+        assert_eq!(summary["final_fragment_count"], 3);
+        assert_eq!(summary["assessed_stage_count"], expected_stages);
+        assert_eq!(summary["selected_path"], json!(request.selected_path));
+        let full = artifact(&client, &verified["artifact_id"]).await;
+        let digest: stages::Report = serde_json::from_value(
+            full["physical_processing_reports"][0]["evidence"]["StagedDigest"].clone(),
+        )
+        .unwrap();
+        digest.validate_documentary().unwrap();
+        let selected = digest.selected.unwrap();
+        assert_eq!(
+            digest.products[selected].state.duplex.top.as_str(),
+            "AATTCCCCCG"
+        );
+        // Actual bottom interval [9,19), stored 5′→3′; the stagger means it
+        // is deliberately not the reverse complement of the selected top.
+        assert_eq!(
+            digest.products[selected].state.duplex.bottom.as_str(),
+            "GATCCGGGGG"
+        );
+        assert_eq!(
+            digest
+                .products
+                .iter()
+                .map(|product| product.state.duplex.top.len())
+                .sum::<usize>(),
+            24
+        );
+        assert_eq!(
+            digest
+                .products
+                .iter()
+                .map(|product| product.state.duplex.bottom.len())
+                .sum::<usize>(),
+            24
+        );
+        assert_eq!(
+            digest.products[selected].fragment.path,
+            request.selected_path
+        );
+        assert_eq!(
+            digest.products.len(),
+            3,
+            "unselected DNA must remain in the pool"
+        );
+        if expected_stages == 2 {
+            assert_eq!(summary["assessed_stages"][1]["incoming_fragment_count"], 2);
+            assert_eq!(
+                summary["assessed_stages"][1]["carried_enzyme_ids"],
+                json!(["ecori"])
+            );
+            assert_eq!(
+                summary["assessed_stages"][1]["added_enzyme_ids"],
+                json!(["bamhi"])
+            );
+        }
+    }
+    let mut omitted = sequential;
+    omitted.stages[1].selection = select(&catalog, &["bamhi".into()]).unwrap();
+    let candidate = call(
+        &client,
+        "propose_plan",
+        proposal("invalid carried-enzyme omission", &omitted),
+    )
+    .await;
+    let verified = call(
+        &client,
+        "verify_plan",
+        json!({"plan_revision":candidate["plan_revision"]}),
+    )
+    .await;
+    // This program lacks an admitted enzyme-removal transition. The native
+    // owner refuses unsupported processing; it does not assert a contradictory
+    // physical result or infer that the carried enzyme disappeared.
+    assert_eq!(verified["steps"][0]["product"], Value::Null);
+    assert_eq!(verified["steps"][0]["state"], "Withheld");
+    assert_eq!(verified["status"], "Incomplete");
+    assert_eq!(verified["staged_digest_count"], 0);
+    let withheld: collagene_core::verification::evidence::VerificationReport =
+        serde_json::from_value(artifact(&client, &verified["artifact_id"]).await).unwrap();
+    withheld.validate_documentary().unwrap();
+    assert!(withheld.final_product().is_none());
+    assert!(withheld.physical_processing_reports.is_empty());
+    assert!(withheld.findings.iter().any(|finding| {
+        finding.rule == collagene_core::verification::checks::RuleId::RestrictionProfile
+            && finding.verdict == collagene_core::verification::checks::CheckVerdict::Indeterminate
+            && finding.scope
+                == collagene_core::verification::checks::CheckScope::Step { step_index: 0 }
+    }));
+    assert_eq!(call(&client, "list_documents", json!({})).await, before);
     client.cancel().await.unwrap();
     service.await.unwrap();
 }

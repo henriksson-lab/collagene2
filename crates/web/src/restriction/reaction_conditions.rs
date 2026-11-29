@@ -154,7 +154,7 @@ pub(crate) fn ReactionConditionsPanel(
                         return;
                     }
                 };
-            status.set("Reviewing exact formulation evidence…".into());
+            status.set("Updating enzyme properties…".into());
             let alive = alive.clone();
             spawn_local(async move {
                 let response = w
@@ -209,7 +209,7 @@ pub(crate) fn ReactionConditionsPanel(
                 })();
                 match result {
                     Ok(value) => {
-                        status.set("Current documentary assessment; cleavage products remain a separate calculation.".into());
+                        status.set("Enzyme properties updated.".into());
                         report.set(Some(Arc::new(value)));
                     }
                     Err(e) => status.set(e),
@@ -239,12 +239,12 @@ pub(crate) fn ReactionConditionsPanel(
                     prop:checked=move ||draft.get().enabled
                     on:change=move |e|update_draft(draft, on_change, |d|d.enabled=event_target_checked(&e))/>
                 <span>
-                    "Retain an explicit reaction setup"
+                    "Set reaction conditions"
                 </span>
             </label>
             <Show when=move ||draft.get().enabled>
                 <p class="helper">
-                    "Choose the exact vendor formulation for each enzyme. Unselected formulations remain unknown; ordinary enzymes are never replaced by HF variants."
+                    "Choose the enzyme product used."
                 </p>
                 {
                     move || selection.get().ok().map(|selection|selection.enzymes.into_iter().map(|enzyme| {
@@ -264,7 +264,7 @@ pub(crate) fn ReactionConditionsPanel(
                         );
                         view! {
                             <label>
-                                {format!("{} formulation", enzyme.enzyme.name)}
+                                {format!("{} product", enzyme.enzyme.name)}
                                 <select
                                     prop:value=move ||draft.with(|d|d.formulations.get(&enzyme_id).cloned().flatten().unwrap_or_default())
                                     on:change=move|e| {
@@ -339,10 +339,10 @@ pub(crate) fn ReactionConditionsPanel(
                 </label>
                 <details>
                     <summary>
-                        "Assay contexts"
+                        "Advanced assay contexts"
                     </summary>
                     <p class="helper">
-                        "Leave a context unspecified only when the catalog evidence resolves uniquely. Multiple contexts require an explicit choice."
+                        "Choose a context when several assays are available."
                     </p>
                     <label>
                         "Buffer-activity context"
@@ -377,17 +377,17 @@ pub(crate) fn ReactionConditionsPanel(
                         class="button secondary"
                         disabled=move ||busy.get()||!matches!(options.get(),Ok(Some(_)))
                         on:click=run.clone()>
-                        "Assess reaction conditions"
+                        "Update enzyme properties"
                     </button>
                     <button
                         class="text-tool"
                         disabled=move ||!busy.get()
                         on:click=move|_| {
                             stop.run(());
-                            status.set("Reaction assessment cancelled.".into());
+                            status.set("Update cancelled.".into());
                         }
                         >
-                        "Cancel assessment"
+                        "Cancel update"
                     </button>
                 </div>
                 <p class="helper" role="status">
@@ -441,244 +441,258 @@ fn context_options(
             .collect_view()
     })
 }
-fn status_label(value: EvidenceStatus) -> &'static str {
-    match value {
-        EvidenceStatus::Known => "Recorded evidence meets this request",
-        EvidenceStatus::BelowThreshold => "Below the requested activity threshold",
-        EvidenceStatus::Unknown => "Unknown",
-        EvidenceStatus::Conflict => "Conflicting records",
-        EvidenceStatus::ContextRequired => "Choose an assay context",
-        EvidenceStatus::TemperatureMismatch => "Recorded temperature differs",
-    }
-}
-fn duration_label(value: EvidenceStatus) -> &'static str {
-    match value {
-        EvidenceStatus::Known => "Recorded context predicate evaluated",
-        EvidenceStatus::Unknown => "No matching duration context",
-        other => status_label(other),
-    }
-}
 #[component]
 pub(super) fn ConditionsEvidence(
     report: Arc<ConditionsReport>,
     on_choose: Option<Callback<CommonCondition>>,
 ) -> impl IntoView {
-    let suggestion = RwSignal::new(0usize);
-    let saved = StoredValue::new(report.clone());
+    let option_page = RwSignal::new(0usize);
     view! {
         <section class="digest-condition-results">
-            <h4>
-                "Documentary condition evidence"
-            </h4>
-            <p>
-                <strong>
-                    {status_label(report.documentary_status)}
-                </strong>
-            </p>
-            <p>
-                {
-                    format!("{} · {} °C · {} minutes declared · minimum recorded activity {}%", report.options.buffer, celsius(report.options.temperature_milli_c),
-                    report.options.incubation_minutes, report.options.minimum_activity_percent)
-                }
-            </p>
-            <p class="helper">
-                "Recorded unit-assay activity is not percent cleavage or reaction success.
-                Duration guidance is documentary; star risk remains unassessed. Methylation is checked separately."
-            </p>
+            <h4>"Enzyme properties"</h4>
+            <p>{format!("{} · {} °C · {} min", report.options.buffer,
+                celsius(report.options.temperature_milli_c), report.options.incubation_minutes)}</p>
+            <div class="digest-properties-table" style="overflow-x:auto">
+                <table>
+                    <thead><tr>
+                        <th>"Enzyme / product"</th><th>"Buffer activity"</th><th>"Temperature"</th>
+                        <th>"Methylation sensitivity"</th><th>"Heat inactivation"</th><th>"Notes"</th>
+                    </tr></thead>
+                    <tbody>{report.formulations.iter().map(|row| {
+                        let product = product_label(&report, &row.enzyme_id,
+                            row.formulation.as_ref().map(|form| form.id.as_str()));
+                        let supplier = row.formulation.as_ref().and_then(|form| {
+                            form.citations.iter().find_map(|citation| report.sources.iter()
+                                .find(|source| source.id == citation.source && source.url.starts_with("https://"))
+                                .map(|source| source.url.clone()))
+                        });
+                        let notes = property_notes(row);
+                        view! {
+                            <tr>
+                                <td><strong>{product}</strong>
+                                    {supplier.map(|url| view! {<a href=url target="_blank" rel="noopener noreferrer">"Supplier"</a>})}
+                                </td>
+                                <td>{assessed_property(row, &row.activity)}</td>
+                                <td>{assessed_property(row, &row.temperature)}</td>
+                                <td>{methylation_property(row)}</td>
+                                <td>{heat_property(row)}</td>
+                                <td>{(!notes.is_empty()).then(|| view! {
+                                    <details><summary>"Notes"</summary>
+                                        {notes.into_iter().map(|note| view! {<p>{note}</p>}).collect_view()}
+                                    </details>
+                                })}</td>
+                            </tr>
+                        }
+                    }).collect_view()}</tbody>
+                </table>
+            </div>
             <super::reaction_setup::results::SetupEvidence report=report.clone()/>
-            {
-                report.formulations.iter().map(|row| {
-                    let name = report.selection.enzymes
-                        .iter()
-                        .find(|e| e.id == row.enzyme_id)
-                        .map(|e| e.enzyme.name.clone())
-                        .unwrap_or_else(|| row.enzyme_id.clone());
-                    let formulation = row.formulation
-                        .as_ref()
-                        .map(|f| format!("{} · {} {}", f.name, f.vendor, f.product_code))
-                        .unwrap_or_else(|| "No formulation selected · unknown".into());
-                    view! {
-                        <article>
-                            <strong>
-                                {format!("{name} · {formulation}")}
-                            </strong>
-                            <p>
-                                {
-                                    format!(
-                                        "Buffer activity: {}. Incubation temperature: {}.",
-                                        status_label(row.activity.status),
-                                        status_label(row.temperature.status)
-                                    )
-                                }
-                            </p>
-                            <p>{format!("Recorded duration guidance: {}",duration_label(row.incubation_duration.status))}</p>
-                            <p class="helper">{row.incubation_duration.explanation.clone()}</p>
-                            {row.incubation_duration.warnings.iter().map(|warning|view!{
-                                <p class="helper">{warning.message.clone()}</p>
-                            }).collect_view()}
-                            <details><summary>"Why star risk remains unassessed"</summary>
-                                {row.star_risk.reasons.iter().cloned().map(|reason|view!{<p>{reason}</p>}).collect_view()}
-                            </details>
-                            <details>
-                                <summary>
-                                    "Formulation qualifiers and citations"
-                                </summary>
-                                {
-                                    row.formulation.as_ref().map(|form| {
-                                        let facts = form.evidence.iter().map(|fact|view! {
-                                            <section>
-                                                <p>
-                                                    {
-                                                        format!("{} · context: {} · {}", condition_label(&fact.condition),
-                                                        fact.context, value_label(&fact.value))
-                                                    }
-                                                </p>
-                                                {
-                                                    fact.qualifiers.iter().map(|q|view! {
-                                                        <p class="helper">
-                                                            {q.clone()}
-                                                        </p>
-                                                    }).collect_view()
-                                                }
-                                                {citations(&report.sources, &fact.citations)}
-                                            </section>
-                                        }).collect_view();
-                                        view! {
-                                            <div>
-                                                <p>
-                                                    {form.formulation_scope.clone()}
-                                                </p>
-                                                {facts}
-                                                {form.setup.as_ref().map(|setup|view!{
-                                                    <p>{setup.storage_glycerol_percent.map(|value|format!("Recorded storage glycerol: {value}% (not copied into reaction inputs)"))
-                                                        .unwrap_or_else(||"Storage glycerol not recorded".into())}</p>
-                                                    {setup.unit_assay.as_ref().map(|assay|view!{
-                                                        <p>{format!("Supplier unit assay: {} U with {} ng of {}; {} nL, {} °C, {} minutes, {}. This defines an assay context, not a dose recommendation.",
-                                                            assay.enzyme_units,assay.substrate_mass_ng,assay.substrate,
-                                                            assay.volume_nanoliters,celsius(assay.temperature_milli_c),assay.duration_minutes,assay.buffer)}</p>
-                                                    })}
-                                                    {setup.duration.iter().map(|guidance|match guidance{
-                                                        catalog::setup::DurationGuidance::NoAdditionalBenefitBeyond{minutes,buffer,temperature_milli_c}=>view!{
-                                                            <p>{format!("Recorded context: no additional benefit beyond {minutes} minutes in {buffer} at {} °C. This is not a star-safe time limit or a guarantee of completion.",celsius(*temperature_milli_c))}</p>
-                                                        },
-                                                    }).collect_view()}
-                                                    {citations(&report.sources,&setup.citations)}
-                                                })}
-                                                {citations(&report.sources, &form.citations)}
-                                            </div>
-                                        }
-                                    })
-                                }
-                                <p class="helper">
-                                    "A matching duration record cannot establish star safety or that this reaction will complete."
-                                </p>
-                            </details>
-                        </article>
-                    }
-                }).collect_view()
-            }
             <details>
-                <summary>
-                    "Common recorded buffer and temperature combinations"
-                </summary>
-                <p class="helper">
-                    {
-                        format!(
-                            "{} combinations · catalogue search {}. Suggestions apply only to the exact chosen formulations and unit-assay contexts; they do not establish a successful joint reaction.",
-                            report.common_conditions.len(),
-                            if report.suggestions_complete {
-                                "complete"
-                            } else {
-                                "limited"
-                            }
-                        )
+                <summary>"Multi-enzyme reaction options"</summary>
+                <p class="helper">{format!("{} common activity options · {} sequential alternatives. Search {}.", report.recommendations.simultaneous_count(), report.recommendations.sequential.len(), if report.recommendations.candidate_enumeration_complete { "complete" } else { "limited" })}</p>
+                {let saved = report.clone(); move || saved.recommendations.options.iter().skip(option_page.get() * 10).take(10).map(|stage| {
+                    let choice = stage.choice.clone();
+                    view! {
+                        <details>
+                            <summary>{format!("{} · {} °C · {}", stage.buffer, celsius(stage.temperature_milli_c), stage.activity_status.label())}</summary>
+                            {stage.products.iter().map(|product| view! {
+                                <p>{format!("{} · {} · {}", product_label(&saved, &product.enzyme_id, product.formulation_id.as_deref()), product.activity.status.label(), product.activity_values())}</p>
+                            }).collect_view()}
+                            {choice.and_then(|choice| on_choose.map(|choose| view! {
+                                <button class="text-tool" on:click=move |_| choose.run(choice.clone())>"Use this buffer and temperature"</button>
+                            }))}
+                        </details>
                     }
-                </p>
-                {
-                    (!report.common_conditions.is_empty()).then(|| view! {
-                        <select
-                            aria-label="Recorded common reaction conditions"
-                            on:change=move |e|suggestion.set(event_target_value(&e).parse().unwrap_or(usize::MAX))>
-                            {
-                                report.common_conditions.iter().enumerate().map(|(i, c)|view! {
-                                    <option value=i.to_string()>
-                                        {
-                                            format!("{} · {} °C · {} / {}", c.buffer, celsius(c.temperature_milli_c),
-                                            c.activity_context, c.temperature_context)
-                                        }
-                                    </option>
-                                }).collect_view()
-                            }
-                        </select>
-                    })
-                }
-                {
-                    on_choose.map(|choose|view! {
-                        <button
-                            class="text-tool"
-                            disabled=report.common_conditions.is_empty()
-                            on:click=move|_| {
-                                if let Some(value) = saved.with_value(|r|r.common_conditions.get(suggestion
-                                .get_untracked()).cloned()) {
-                                    choose.run(value);
-                                }
-                            }
-                            >
-                            "Use selected recorded conditions"
-                        </button>
-                    })
-                }
+                }).collect_view()}
+                <div class="digest-actions">
+                    <button class="text-tool" disabled=move || option_page.get() == 0 on:click=move |_| option_page.update(|page| *page = page.saturating_sub(1))>"Previous conditions"</button>
+                    <button class="text-tool" disabled={let count=report.recommendations.options.len();move || (option_page.get() + 1) * 10 >= count} on:click=move |_| option_page.update(|page| *page += 1)>"Next conditions"</button>
+                </div>
+                {report.recommendations.sequential.iter().enumerate().map(|(index, sequence)| view! {
+                    <details>
+                        <summary>{format!("Sequential alternative {} · {} stages", index + 1, sequence.stages.len())}</summary>
+                        <ol>{sequence.stages.iter().map(|stage| {
+                            let condition = &report.recommendations.options[stage.option_index];
+                            view! { <li>{format!("{} at {} °C: {}", condition.buffer, celsius(condition.temperature_milli_c), stage.enzyme_indices.iter().filter_map(|index| report.formulations.get(*index)).filter_map(|form| form.formulation.as_ref()).map(|form| form.name.as_str()).collect::<Vec<_>>().join(", "))}</li> }
+                        }).collect_view()}</ol>
+                        {sequence.transitions.iter().map(|transition| view! {
+                            <section>
+                                <h5>{format!("After stage {} · {}", transition.after_stage + 1, match transition.status {conditions::recommendation::TransitionStatus::DocumentedActions => "available actions", conditions::recommendation::TransitionStatus::MissingEvidence => "transition information missing"})}</h5>
+                                {transition.actions.iter().map(|action| view! {<p>{match action {
+                                    conditions::recommendation::Action::HeatInactivate { enzyme_index, temperature_milli_c, minutes, .. } => format!("Heat {}: {} °C for {} min.", report.formulations.get(*enzyme_index).and_then(|form|form.formulation.as_ref()).map(|form|form.name.as_str()).unwrap_or("selected product"), celsius(*temperature_milli_c), minutes),
+                                    conditions::recommendation::Action::CleanupAndRebuffer { buffer, .. } => format!("Cleanup and rebuffer into {buffer}."),
+                                    conditions::recommendation::Action::SetTemperature { temperature_milli_c } => format!("Set the next stage to {} °C.", celsius(*temperature_milli_c)),
+                                }}</p>}).collect_view()}
+                                {transition.unresolved.iter().map(|message|view!{<p class="helper">{message.clone()}</p>}).collect_view()}
+                            </section>
+                        }).collect_view()}
+                        <p class="helper">"To apply these stages, add a simultaneous / sequential digest in the plan editor."</p>
+                    </details>
+                }).collect_view()}
+                {report.recommendations.limitations.iter().map(|message| view!{<p class="helper">{message.clone()}</p>}).collect_view()}
             </details>
         </section>
     }
 }
-fn condition_label(condition: &catalog::Condition) -> String {
-    match condition {
-        catalog::Condition::IncubationTemperature => "Incubation temperature".into(),
-        catalog::Condition::BufferActivity {
-            buffer,
-            temperature_milli_c,
-        } => format!(
-            "Activity in {buffer} at {} °C",
-            celsius(*temperature_milli_c)
-        ),
-        catalog::Condition::Methylation { system } => format!("{system:?} methylation profile"),
+fn product_label(
+    report: &ConditionsReport,
+    enzyme_id: &str,
+    formulation_id: Option<&str>,
+) -> String {
+    if let Some(form) = report
+        .formulations
+        .iter()
+        .find(|row| row.enzyme_id == enzyme_id)
+        .and_then(|row| row.formulation.as_ref())
+        .filter(|form| Some(form.id.as_str()) == formulation_id)
+    {
+        return format!("{} ({})", form.name, form.product_code);
     }
+    report
+        .selection
+        .enzymes
+        .iter()
+        .find(|enzyme| enzyme.id == enzyme_id)
+        .map(|enzyme| format!("{} · product unspecified", enzyme.enzyme.name))
+        .unwrap_or_else(|| "Unknown enzyme product".into())
 }
+
+fn assessed_property(
+    row: &conditions::FormulationAssessment,
+    assessment: &conditions::EvidenceAssessment,
+) -> AnyView {
+    let values = row
+        .formulation
+        .as_ref()
+        .map(|form| {
+            assessment
+                .evidence_indices
+                .iter()
+                .filter_map(|index| form.evidence.get(*index))
+                .map(|fact| {
+                    let value = value_label(&fact.value);
+                    if matches!(
+                        assessment.status,
+                        EvidenceStatus::ContextRequired | EvidenceStatus::Conflict
+                    ) {
+                        format!("{value} · {}", fact.context)
+                    } else {
+                        value
+                    }
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let status = match assessment.status {
+        EvidenceStatus::Known => None,
+        EvidenceStatus::BelowThreshold => Some("Below requested minimum"),
+        EvidenceStatus::Unknown => Some("Unknown"),
+        EvidenceStatus::Untested => Some("Untested"),
+        EvidenceStatus::Conflict => Some("Conflicting records"),
+        EvidenceStatus::ContextRequired => Some("Choose an assay context"),
+        EvidenceStatus::TemperatureMismatch => Some("Different from selected temperature"),
+    };
+    view! {
+        {status.map(|status| view! {<strong>{status}</strong>})}
+        {values.into_iter().map(|value| view! {<div>{value}</div>}).collect_view()}
+    }
+    .into_any()
+}
+
+fn methylation_property(row: &conditions::FormulationAssessment) -> AnyView {
+    let mut cells = Vec::new();
+    for system in [
+        catalog::MethylationSystem::Dam,
+        catalog::MethylationSystem::Dcm,
+        catalog::MethylationSystem::CpG,
+    ] {
+        let label = match &system {
+            catalog::MethylationSystem::Dam => "Dam",
+            catalog::MethylationSystem::Dcm => "Dcm",
+            catalog::MethylationSystem::CpG => "CpG",
+        };
+        let facts = row.formulation.as_ref().map(|form| form.evidence.iter()
+            .filter(|fact| matches!(&fact.condition, catalog::Condition::Methylation {system: actual} if actual == &system))
+            .collect::<Vec<_>>()).unwrap_or_default();
+        let values = if facts.is_empty() {
+            "Unknown".into()
+        } else {
+            facts
+                .iter()
+                .map(|fact| {
+                    let value = value_label(&fact.value);
+                    if facts.len() > 1 {
+                        format!("{value} ({})", fact.context)
+                    } else {
+                        value
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("; ")
+        };
+        cells.push(view! {<div>{format!("{label}: {values}")}</div>});
+    }
+    cells.into_iter().collect_view().into_any()
+}
+
+fn heat_property(row: &conditions::FormulationAssessment) -> AnyView {
+    let instructions = row
+        .formulation
+        .as_ref()
+        .and_then(|form| form.setup.as_ref())
+        .map(|setup| setup.heat_inactivation.as_slice())
+        .unwrap_or_default();
+    if instructions.is_empty() {
+        return view! {<span>"Unknown"</span>}.into_any();
+    }
+    instructions.iter().map(|instruction| view! {
+        <div>{format!("{} °C · {} min", celsius(instruction.temperature_milli_c), instruction.minutes)}</div>
+    }).collect_view().into_any()
+}
+
+fn property_notes(row: &conditions::FormulationAssessment) -> Vec<String> {
+    let mut notes = Vec::new();
+    if let Some(form) = &row.formulation {
+        for (_, fact) in form.evidence.iter().enumerate().filter(|(index, fact)| {
+            row.activity.evidence_indices.contains(index)
+                || row.temperature.evidence_indices.contains(index)
+                || matches!(&fact.condition, catalog::Condition::Methylation { .. })
+        }) {
+            for qualifier in &fact.qualifiers {
+                if !notes.contains(qualifier) {
+                    notes.push(qualifier.clone());
+                }
+            }
+        }
+    }
+    for warning in &row.incubation_duration.warnings {
+        if !notes.contains(&warning.message) {
+            notes.push(warning.message.clone());
+        }
+    }
+    notes
+}
+
 fn value_label(value: &catalog::FactValue) -> String {
     match value {
         catalog::FactValue::TemperatureMilliC(value) => format!("{} °C", celsius(*value)),
-        catalog::FactValue::Percent(value) => format!("{value}% unit-assay activity"),
-        catalog::FactValue::LessThanPercent(value) => {
-            format!("less than {value}% unit-assay activity")
-        }
+        catalog::FactValue::Percent(value) => format!("{value}%"),
+        catalog::FactValue::LessThanPercent(value) => format!("<{value}%"),
+        catalog::FactValue::Untested => "Untested".into(),
         catalog::FactValue::Unknown(reason) => format!("Unknown: {reason}"),
-        catalog::FactValue::Methylation(value) => format!("{value:?}"),
+        catalog::FactValue::Methylation(value) => match value {
+            catalog::Sensitivity::NotSensitive => "Not sensitive",
+            catalog::Sensitivity::Blocked => "Blocked",
+            catalog::Sensitivity::Impaired => "Impaired",
+            catalog::Sensitivity::BlockedOverlapping => "Blocked by overlapping methylation",
+            catalog::Sensitivity::ImpairedOverlapping => "Impaired by overlapping methylation",
+            catalog::Sensitivity::BlockedSomeOverlappingCombinations => {
+                "Blocked by some overlapping combinations"
+            }
+            catalog::Sensitivity::ImpairedSomeOverlappingCombinations => {
+                "Impaired by some overlapping combinations"
+            }
+        }
+        .into(),
     }
-}
-fn citations(
-    sources: &[catalog::Source],
-    citations: &[catalog::Citation],
-) -> impl IntoView + use<> {
-    citations
-        .iter()
-        .filter_map(|citation| {
-            sources
-                .iter()
-                .find(|source| source.id == citation.source)
-                .filter(|source| source.url.starts_with("https://"))
-                .map(|source| {
-                    view! {
-                        <p>
-                            <a href=source.url.clone() target="_blank" rel="noopener noreferrer">
-                                {format!("{} · {}", source.publisher, citation.locator)}
-                            </a>
-                            <span>
-                                {format!(" · retrieved {}", source.retrieved_on)}
-                            </span>
-                        </p>
-                    }
-                })
-        })
-        .collect_view()
 }

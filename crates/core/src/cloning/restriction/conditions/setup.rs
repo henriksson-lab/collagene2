@@ -543,14 +543,22 @@ impl Report {
         let mut lines = vec![
             STATEMENT.into(),
             format!(
-                "Known component volume {} nL (complete: {}); known glycerol volume {} nL (complete: {}).",
+                "Declared component volume: {} nL{}; glycerol: {} nL{}.",
                 self.component_volume.known.canonical(),
-                self.component_volume.complete,
+                if self.component_volume.complete {
+                    ""
+                } else {
+                    " (partial)"
+                },
                 self.glycerol_volume.known.canonical(),
-                self.glycerol_volume.complete
+                if self.glycerol_volume.complete {
+                    ""
+                } else {
+                    " (partial)"
+                }
             ),
             format!(
-                "Known glycerol contribution/final-volume fraction: {}; complete final v/v fraction: {}.",
+                "Known glycerol contribution (v/v): {}; final glycerol fraction: {}.",
                 self.known_glycerol_fraction
                     .map_or_else(|| "Unknown".into(), |value| value.to_string()),
                 self.final_glycerol_fraction
@@ -559,11 +567,14 @@ impl Report {
         ];
         for enzyme in &self.enzymes {
             lines.push(format!(
-                "Enzyme {} formulation {:?}: known {} U; complete: {}; U/ug: {}.",
+                "Enzyme {} ({}): {} U{}; U/µg: {}.",
                 enzyme.enzyme_id,
-                enzyme.formulation_id,
+                enzyme
+                    .formulation_id
+                    .as_deref()
+                    .unwrap_or("formulation unspecified"),
                 enzyme.known_units,
-                enzyme.complete,
+                if enzyme.complete { "" } else { " (partial)" },
                 enzyme
                     .units_per_microgram
                     .map_or_else(|| "Unknown".into(), |value| value.to_string())

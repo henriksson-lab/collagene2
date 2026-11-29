@@ -17,3 +17,11 @@ mod snapgene_protein;
 mod xdna_export;
 
 mod fasta_evidence;
+
+mod migration;
+
+mod snapgene_evidence;
+
+mod geneious;
+
+mod benchling;

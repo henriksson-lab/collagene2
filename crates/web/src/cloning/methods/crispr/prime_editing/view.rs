@@ -34,7 +34,6 @@ struct Evidence {
 }
 fn format(value: &str) -> Result<ExportFormat, String> {
     match value {
-        "json" => Ok(ExportFormat::Json),
         "rna" => Ok(ExportFormat::RnaFasta),
         "dna" => Ok(ExportFormat::DnaFasta),
         "csv" => Ok(ExportFormat::Csv),
@@ -338,7 +337,6 @@ pub(crate) fn PrimeEditingPanel(
                 <option value="dna">"DNA encoding FASTA"</option>
                 <option value="csv">"DNA sequence-design CSV"</option>
                 <option value="tsv">"DNA sequence-design TSV"</option>
-                <option value="json">"Full JSON evidence"</option>
                 <option value="html">"Printable HTML"</option>
                 <option value="pdf">"PDF"</option>
             </select></label>
@@ -387,7 +385,7 @@ fn PrimeEvidence(
             <li>{format!("Independent target matches: {}", checks.intended_target_matches)}</li></ul>
         <p class="helper">{report.statement.clone()}</p>
         <details><summary>"Source positions and evidence"</summary>
-            <p>{format!("Source event {} · target event {} · profile {}", evidence.stamp.source.event_id, evidence.stamp.target.event_id, report.profile.pin.revision)}</p>
+            <p>{format!("Profile: {}", report.profile.pin.id)}</p>
             {move || rows.with_value(|rows| rows.iter().skip(page.get() * 20).take(20).map(|(index, kind, origin)| {
                 let label = format!("RNA {} · {kind} · ", index + 1);
                 match origin {

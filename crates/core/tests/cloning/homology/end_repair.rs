@@ -146,10 +146,12 @@ fn repair_commutes_with_reversal_for_each_geometry_and_preserves_internal_nicks(
     let mut source = duplex("AATGCC", "ACGGCA", 2);
     source.nicks = vec![
         Nick {
+            chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
             strand: Strand::Top,
             position: 3,
         },
         Nick {
+            chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
             strand: Strand::Bottom,
             position: 4,
         },
@@ -182,14 +184,17 @@ fn blocked_unknown_termini_unpaired_nicks_and_circles_never_become_repaired_by_a
     }
     for nick in [
         Nick {
+            chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
             strand: Strand::Top,
             position: 1,
         },
         Nick {
+            chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
             strand: Strand::Top,
             position: 2,
         },
         Nick {
+            chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
             strand: Strand::Bottom,
             position: 7,
         },

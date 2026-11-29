@@ -70,7 +70,8 @@ pub fn FeatureLibraryPanel(
     let name = RwSignal::new("My features".to_string());
     let version = RwSignal::new("1".to_string());
     let current = RwSignal::new(String::new());
-    let json = RwSignal::new(String::new());
+    let imported = RwSignal::new(None::<Arc<FeatureLibrary>>);
+    let import_generation = RwSignal::new(0u64);
     let input = NodeRef::<html::Input>::new();
     let status = RwSignal::new(String::new());
     let mismatches = RwSignal::new("0".to_string());
@@ -148,9 +149,7 @@ pub fn FeatureLibraryPanel(
             .map_err(|e| e.to_string())
             .and_then(|_| keep.run(lib))
         {
-            Ok(()) => {
-                status.set("Feature template retained as a new immutable library revision.".into())
-            }
+            Ok(()) => status.set("Feature added to the library.".into()),
             Err(error) => status.set(error),
         }
     };
@@ -188,41 +187,67 @@ pub fn FeatureLibraryPanel(
             Err(error) => status.set(error),
         }
     };
-    let import = move |_| match json
-        .with_untracked(|text| feature_library::load_library(text.as_bytes()))
-        .map_err(|e| e.to_string())
-        .and_then(|lib| keep.run(lib))
-    {
-        Ok(()) => {
-            json.set(String::new());
-            status.set("Feature library imported. Source identifiers are recorded provenance, not independently authenticated evidence.".into());
+    Effect::new(move |_| {
+        let _ = (epoch.get(), locked.get());
+        import_generation.update(|generation| *generation = generation.wrapping_add(1));
+        imported.set(None);
+    });
+    let import = move |_| {
+        if locked.get_untracked() {
+            return;
         }
-        Err(error) => status.set(error),
+        let Some(value) = imported.get_untracked() else {
+            return;
+        };
+        match keep.run(value.as_ref().clone()) {
+            Ok(()) => {
+                imported.set(None);
+                status.set("Feature library imported.".into());
+            }
+            Err(error) => status.set(error),
+        }
     };
     let file_alive = alive.clone();
     let read = move |event: web_sys::Event| {
         let target = event_target::<web_sys::HtmlInputElement>(&event);
         let file = target.files().and_then(|files| files.get(0));
         target.set_value("");
+        import_generation.update(|generation| *generation = generation.wrapping_add(1));
+        imported.set(None);
+        if locked.get_untracked() {
+            return;
+        }
         let Some(file) = file else {
             return;
         };
         if file.size() > 8. * 1024. * 1024. {
-            status.set("Feature library file exceeds the 8 MiB web import limit.".into());
+            status.set("Feature library exceeds 8 MiB.".into());
             return;
         }
+        let token = import_generation.get_untracked();
+        let expected_epoch = epoch.get_untracked();
         let alive = file_alive.clone();
+        status.set("Reading feature library…".into());
         spawn_local(async move {
             let result = JsFuture::from(file.array_buffer()).await;
-            if !alive.load(Ordering::Relaxed) {
+            if !alive.load(Ordering::Relaxed)
+                || import_generation.try_get_untracked() != Some(token)
+                || epoch.try_get_untracked() != Some(expected_epoch)
+                || locked.try_get_untracked().unwrap_or(true)
+            {
                 return;
             }
-            match result {
-                Ok(value) => match String::from_utf8(js_sys::Uint8Array::new(&value).to_vec()) {
-                    Ok(text) => json.set(text),
-                    Err(_) => status.set("Feature library file is not valid UTF-8.".into()),
-                },
-                Err(_) => status.set("Feature library file could not be read.".into()),
+            match result
+                .map_err(|_| "Could not read the feature library.".to_owned())
+                .and_then(|value| {
+                    feature_library::load_library(&js_sys::Uint8Array::new(&value).to_vec())
+                        .map_err(|error| error.to_string())
+                }) {
+                Ok(value) => {
+                    imported.set(Some(Arc::new(value)));
+                    status.set("Review the library before importing it.".into());
+                }
+                Err(error) => status.set(error),
             }
         });
     };
@@ -327,15 +352,24 @@ pub fn FeatureLibraryPanel(
             selected.get_untracked().into_iter().collect::<Vec<_>>(),
         ))
     });
-    view! {<section class="feature-library-panel"><h2>"Feature libraries"</h2><AttributionInspection molecule selected_feature/><p class="helper">"Build templates from your own annotations, then search another document on both strands and across circular origins. Proposals show identity and ambiguity; adding them never establishes a cloning verification result."</p>
+    view! {<section class="feature-library-panel"><h2>"Feature libraries"</h2><AttributionInspection molecule selected_feature/><p class="helper">"Save annotations as templates and find them in another sequence. Proposals show identity and ambiguity; adding them never establishes a cloning verification result."</p>
         <label>"Library revision"<select aria-label="Feature library revision" prop:value=move||current.get() on:change=move|e|current.set(event_target_value(&e))><option value="">"Choose a library"</option>{move||libraries.get().into_iter().map(|lib|{let revision=lib.revision;let lib=lib.library;view!{<option value=revision.clone()>{format!("{} · v{} · {} entries · {}",lib.name,lib.version,lib.entries.len(),revision.chars().take(10).collect::<String>())}</option>}}).collect_view()}</select></label>
         <details><summary>"Create a library"</summary><label>"Library name"<input aria-label="Feature library name" prop:value=move||name.get() on:input=move|e|name.set(event_target_value(&e))/></label><label>"Library version"<input aria-label="Feature library version" prop:value=move||version.get() on:input=move|e|version.set(event_target_value(&e))/></label><button class="button secondary full" on:click=create>"Create feature library"</button></details>
         <button class="button secondary full" disabled=move||library.get().is_none()||selected_feature.get().is_none() on:click=add>"Add selected annotation to library"</button>
         <button class="button secondary full" disabled=move||library.get().is_none() on:click=add_all>"Add all source document annotations"</button>
         {move||library.get().map(|lib|{let count=lib.entries.len();let start=entry_page.get().min(count.saturating_sub(1)/100)*100;view!{<p class="helper">{format!("{} retained entries. Library revision {}",count,current.get())}</p><ul class="template-list">{lib.entries.iter().skip(start).take(100).map(|entry|view!{<li>{format!("{} · {} bases · {}",entry.name,entry.sequence.len(),entry.kind)}</li>}).collect_view()}</ul><Show when=move||{count>100}><div class="annotation-pages"><button class="button secondary" disabled=move||entry_page.get()==0 on:click=move|_|entry_page.update(|page|*page=page.saturating_sub(1))>"Previous library entries"</button><button class="button secondary" disabled=move||{(entry_page.get()+1)*100>=count} on:click=move|_|entry_page.update(|page|*page+=1)>"Next library entries"</button></div></Show>}})}
-        <details><summary>"Import or export library JSON"</summary><button class="button secondary" on:click=move|_|if let Some(element)=input.get(){element.click();}>"Choose feature library file"</button><input node_ref=input type="file" accept=".json,.cg2features" style="display:none" on:change=read/><textarea aria-label="Feature library JSON" rows="6" prop:value=move||json.get() on:input=move|e|json.set(event_target_value(&e))></textarea><button class="button secondary" on:click=import>"Import feature library JSON"</button><button class="button secondary" disabled=move||library.get().is_none() on:click=move|_|if let Some(lib)=library.get_untracked(){match feature_library::save_library(lib.as_ref()){Ok(bytes)=>crate::io::download::download_with_completion("feature-library.cg2features","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(error)=result {status.set(error)}}),Err(error)=>status.set(error.to_string())}}>"Download feature library"</button></details>
+        <details><summary>"Import or export a feature library"</summary>
+            <button class="button secondary" disabled=move||locked.get() on:click=move|_|if let Some(element)=input.get(){element.click();}>"Choose library file"</button>
+            <input node_ref=input type="file" accept=".cg2features,.json" style="display:none" on:change=read/>
+            {move||imported.get().map(|value|view!{<div class="feature-library-import-review">
+                <p>{format!("{} · version {} · {} features",value.name,value.version,value.entries.len())}</p>
+                <button class="button primary" disabled=move||locked.get() on:click=import>"Import this library"</button>
+                <button class="text-tool" on:click=move|_|imported.set(None)>"Discard"</button>
+            </div>})}
+            <button class="button secondary" disabled=move||library.get().is_none() on:click=move|_|if let Some(lib)=library.get_untracked(){match feature_library::save_library(lib.as_ref()){Ok(bytes)=>crate::io::download::download_with_completion("feature-library.cg2features","application/octet-stream",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(error)=result {status.set(error)}}),Err(error)=>status.set(error.to_string())}}>"Save feature library"</button>
+        </details>
         <h3>"Automatic annotation"</h3><p class="helper">"Searches whole contiguous entry templates. This does not search partial homology or splice alignments. Degenerate-compatible bases are distinguished from concrete matches."</p><label>"Allowed mismatches"<input aria-label="Feature library mismatches" type="number" min="0" prop:value=move||mismatches.get() on:input=move|e|mismatches.set(event_target_value(&e))/></label><label>"Comparison budget"<input aria-label="Feature library comparison budget" type="number" prop:value=move||comparisons.get() on:input=move|e|comparisons.set(event_target_value(&e))/></label><label>"Maximum proposals"<input aria-label="Feature library maximum proposals" type="number" prop:value=move||maximum.get() on:input=move|e|maximum.set(event_target_value(&e))/></label><label class="checkbox-label"><input aria-label="Feature library both orientations" type="checkbox" prop:checked=move||both.get() on:change=move|e|both.set(event_target::<web_sys::HtmlInputElement>(&e).checked())/>"Both orientations"</label><button class="button primary full" disabled=move||busy.get()||library.get().is_none() on:click=scan>"Search feature library"</button><p class="feature-library-status" role="status">{move||status.get()}</p>
-        {move||report.get().map(|computed|{let for_json=computed.clone();let count=computed.hits.len();let effective=page.get().min(count.saturating_sub(1)/100);view!{<section class="feature-library-report"><h3>{format!("{} annotation proposals",count)}</h3><p>{format!("Complete: {} · {} comparisons",computed.complete,computed.comparisons)}</p><details class="annotation-evidence"><summary>"Search model and limits"</summary><ul>{computed.warnings.iter().cloned().map(|warning|view!{<li>{warning}</li>}).collect_view()}</ul></details>{computed.hits.iter().skip(effective*100).take(100).cloned().map(|hit|{let id=hit.id;let checkbox=id.clone();let loc=collagene_model::annotations::insdc::location_text(&hit.location).unwrap_or_else(|_|"unresolved".into());let start=hit.start;let end=(hit.start+hit.length).min(molecule.with_untracked(|m|m.sequence.len()));view!{<article class="library-hit"><label class="checkbox-label"><input type="checkbox" aria-label=format!("Select library proposal {id}") prop:checked=move||selected.with(|ids|ids.contains(&checkbox)) on:change=move|e|{let checked=event_target::<web_sys::HtmlInputElement>(&e).checked();selected.update(|ids|if checked{ids.insert(id.clone());}else{ids.remove(&id);});}/><strong>{hit.feature.label().to_string()}</strong></label><button class="text-tool" on:click=move|_|{selected_feature.set(None);selection.set(Some((start,end)));}>{loc}</button><p>{format!("Identity {:.2}–{:.2}% · coverage {:.2}% · {} mismatches · {} ambiguous-compatible bases{}",hit.identity_lower*100.,hit.identity_upper*100.,hit.coverage*100.,hit.mismatches,hit.compatible_ambiguous,if hit.same_label_geometry_hint{" · same label/location; review relationships"}else{""})}</p><p class="helper">"Proposed annotation · review required"</p><details class="annotation-evidence"><summary>"Match evidence"</summary><ul>{hit.warnings.into_iter().map(|warning|view!{<li>{warning}</li>}).collect_view()}</ul></details></article>}}).collect_view()}<div class="annotation-pages"><button class="button secondary" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous library proposals"</button><button class="button secondary" disabled=move||{(page.get()+1)*100>=count} on:click=move|_|page.update(|p|*p+=1)>"Next library proposals"</button></div><MergeReview molecule info epoch locked input=merge_input prepare=prepare_merge on_commit/><button class="button secondary full" on:click=move|_|match serde_json::to_vec_pretty(for_json.as_ref()){Ok(bytes)=>crate::io::download::download_with_completion("feature-library-search.json","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(error)=result {status.set(error)}}),Err(error)=>status.set(error.to_string())}>"Download library search report"</button></section>}})}
+        {move||report.get().map(|computed|{let count=computed.hits.len();let effective=page.get().min(count.saturating_sub(1)/100);view!{<section class="feature-library-report"><h3>{format!("{} annotation proposals",count)}</h3><p>{format!("Complete: {} · {} comparisons",computed.complete,computed.comparisons)}</p><details class="annotation-evidence"><summary>"Search model and limits"</summary><ul>{computed.warnings.iter().cloned().map(|warning|view!{<li>{warning}</li>}).collect_view()}</ul></details>{computed.hits.iter().skip(effective*100).take(100).cloned().map(|hit|{let id=hit.id;let checkbox=id.clone();let loc=collagene_model::annotations::insdc::location_text(&hit.location).unwrap_or_else(|_|"unresolved".into());let start=hit.start;let end=(hit.start+hit.length).min(molecule.with_untracked(|m|m.sequence.len()));view!{<article class="library-hit"><label class="checkbox-label"><input type="checkbox" aria-label=format!("Select library proposal {id}") prop:checked=move||selected.with(|ids|ids.contains(&checkbox)) on:change=move|e|{let checked=event_target::<web_sys::HtmlInputElement>(&e).checked();selected.update(|ids|if checked{ids.insert(id.clone());}else{ids.remove(&id);});}/><strong>{hit.feature.label().to_string()}</strong></label><button class="text-tool" on:click=move|_|{selected_feature.set(None);selection.set(Some((start,end)));}>{loc}</button><p>{format!("Identity {:.2}–{:.2}% · coverage {:.2}% · {} mismatches · {} ambiguous-compatible bases{}",hit.identity_lower*100.,hit.identity_upper*100.,hit.coverage*100.,hit.mismatches,hit.compatible_ambiguous,if hit.same_label_geometry_hint{" · same label/location; review relationships"}else{""})}</p><p class="helper">"Proposed annotation · review required"</p><details class="annotation-evidence"><summary>"Match evidence"</summary><ul>{hit.warnings.into_iter().map(|warning|view!{<li>{warning}</li>}).collect_view()}</ul></details></article>}}).collect_view()}<div class="annotation-pages"><button class="button secondary" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous library proposals"</button><button class="button secondary" disabled=move||{(page.get()+1)*100>=count} on:click=move|_|page.update(|p|*p+=1)>"Next library proposals"</button></div><MergeReview molecule info epoch locked input=merge_input prepare=prepare_merge on_commit/></section>}})}
     </section>}
 }
 
@@ -611,8 +645,8 @@ pub fn AnnotationFilesPanel(
         <textarea aria-label="Annotation source text" rows="8" prop:value=move||source.get() on:input=move|e|source.set(event_target_value(&e)) placeholder="Paste GFF3, GTF or BED rows"></textarea>
         <button class="button primary full" disabled=move||busy.get()||seqid.with(|s|s.trim().is_empty()) on:click=import>"Review annotation import"</button><button class="button secondary full" disabled=move||busy.get()||seqid.with(|s|s.trim().is_empty()) on:click=export>"Export current annotations"</button>
         <p class="annotation-file-status" role="status">{move||status.get()}</p>
-        <Show when=move||retained_sources.with(|sources|!sources.is_empty())><details class="retained-annotation-sources"><summary>"Retained original annotation sources"</summary><p class="helper">"These are original input files. Their coordinates may describe an earlier document revision."</p>{move||retained_sources.get().into_iter().map(|hash|{let label=format!("Download retained annotation source {}",hash.chars().take(10).collect::<String>());view!{<button class="button secondary full" on:click=move|_|match collagene_core::formats::annotations::original_annotation_source(&molecule.get_untracked(),&hash){Ok(bytes)=>crate::io::download::download_with_completion("retained-annotations.txt","text/plain",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(error)=result {status.set(error)}}),Err(error)=>status.set(error.to_string())}>{label}</button>}}).collect_view()}</details></Show>
-        {move||report.get().map(|computed|{let original=computed.clone();let for_json=computed.clone();let count=computed.proposals.len();let start=page.get().min(count.saturating_sub(1)/100)*100;view!{<section class="annotation-file-report"><h3>{format!("{} imported annotation proposals",count)}</h3><p>{format!("Reference ID: {} · {}",computed.seqid,computed.reference_revision)}</p><p>{format!("Other sequence IDs: {}",computed.skipped_seqids.join(", "))}</p><ul>{computed.warnings.iter().cloned().map(|warning|view!{<li>{warning}</li>}).collect_view()}</ul><button class="button secondary full" on:click=move|_|selected.update(|indices|indices.extend(start..(start+100).min(count)))>"Select imported annotations on page"</button>{computed.proposals.iter().enumerate().skip(start).take(100).map(|(index,proposal)|{let label=proposal.feature.label().to_string();let location=proposal.feature.location.clone();let location_text=collagene_model::annotations::insdc::location_text(&location).unwrap_or_else(|_|"unresolved".into());let feature=proposal.feature.clone();view!{<article class="annotation-file-proposal"><label class="checkbox-label"><input type="checkbox" aria-label=format!("Select imported annotation {index}") prop:checked=move||selected.with(|indices|indices.contains(&index)) on:change=move|e|{let checked=event_target::<web_sys::HtmlInputElement>(&e).checked();selected.update(|indices|if checked{indices.insert(index);}else{indices.remove(&index);});}/><strong>{label}</strong></label><button class="text-tool" on:click=move|_|{selected_feature.set(None);selection.set(feature.location.spans().first().map(|(a,b,_)|(*a,*b)));}>{location_text}</button><p>{format!("{} · source rows {:?}{}",proposal.feature.kind,proposal.source_rows,if proposal.feature.needs_review{" · review required"}else{""})}</p><ul>{proposal.warnings.iter().cloned().map(|warning|view!{<li>{warning}</li>}).collect_view()}</ul></article>}}).collect_view()}<div class="annotation-pages"><button class="button secondary" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous imported annotations"</button><button class="button secondary" disabled=move||{(page.get()+1)*100>=count} on:click=move|_|page.update(|p|*p+=1)>"Next imported annotations"</button></div><MergeReview molecule info epoch locked input=merge_input prepare=prepare_merge on_commit/><button class="button secondary full" on:click=move|_|match original.original_bytes(){Ok(bytes)=>crate::io::download::download_with_completion("original-annotations.txt","text/plain",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(error)=result {status.set(error)}}),Err(error)=>status.set(error.to_string())}>"Download original annotation source"</button><button class="button secondary full" on:click=move|_|match serde_json::to_vec_pretty(for_json.as_ref()){Ok(bytes)=>crate::io::download::download_with_completion("annotation-import.json","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(error)=result {status.set(error)}}),Err(error)=>status.set(error.to_string())}>"Download annotation import report"</button></section>}})}
+        <Show when=move||retained_sources.with(|sources|!sources.is_empty())><details class="retained-annotation-sources"><summary>"Retained original annotation sources"</summary><p class="helper">"These are original input files. Their coordinates may describe an earlier document revision."</p>{move||retained_sources.get().into_iter().map(|hash|{let label="Download original annotation source";view!{<button class="button secondary full" on:click=move|_|match collagene_core::formats::annotations::original_annotation_source(&molecule.get_untracked(),&hash){Ok(bytes)=>crate::io::download::download_with_completion("retained-annotations.txt","text/plain",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(error)=result {status.set(error)}}),Err(error)=>status.set(error.to_string())}>{label}</button>}}).collect_view()}</details></Show>
+        {move||report.get().map(|computed|{let original=computed.clone();let count=computed.proposals.len();let start=page.get().min(count.saturating_sub(1)/100)*100;view!{<section class="annotation-file-report"><h3>{format!("{} imported annotation proposals",count)}</h3><p>{format!("Reference: {}",computed.seqid)}</p><p>{format!("Other sequence IDs: {}",computed.skipped_seqids.join(", "))}</p><ul>{computed.warnings.iter().cloned().map(|warning|view!{<li>{warning}</li>}).collect_view()}</ul><button class="button secondary full" on:click=move|_|selected.update(|indices|indices.extend(start..(start+100).min(count)))>"Select imported annotations on page"</button>{computed.proposals.iter().enumerate().skip(start).take(100).map(|(index,proposal)|{let label=proposal.feature.label().to_string();let location=proposal.feature.location.clone();let location_text=collagene_model::annotations::insdc::location_text(&location).unwrap_or_else(|_|"unresolved".into());let feature=proposal.feature.clone();view!{<article class="annotation-file-proposal"><label class="checkbox-label"><input type="checkbox" aria-label=format!("Select imported annotation {index}") prop:checked=move||selected.with(|indices|indices.contains(&index)) on:change=move|e|{let checked=event_target::<web_sys::HtmlInputElement>(&e).checked();selected.update(|indices|if checked{indices.insert(index);}else{indices.remove(&index);});}/><strong>{label}</strong></label><button class="text-tool" on:click=move|_|{selected_feature.set(None);selection.set(feature.location.spans().first().map(|(a,b,_)|(*a,*b)));}>{location_text}</button><p>{format!("{} · source rows {:?}{}",proposal.feature.kind,proposal.source_rows,if proposal.feature.needs_review{" · review required"}else{""})}</p><ul>{proposal.warnings.iter().cloned().map(|warning|view!{<li>{warning}</li>}).collect_view()}</ul></article>}}).collect_view()}<div class="annotation-pages"><button class="button secondary" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous imported annotations"</button><button class="button secondary" disabled=move||{(page.get()+1)*100>=count} on:click=move|_|page.update(|p|*p+=1)>"Next imported annotations"</button></div><MergeReview molecule info epoch locked input=merge_input prepare=prepare_merge on_commit/><button class="button secondary full" on:click=move|_|match original.original_bytes(){Ok(bytes)=>crate::io::download::download_with_completion("original-annotations.txt","text/plain",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(error)=result {status.set(error)}}),Err(error)=>status.set(error.to_string())}>"Download original annotation source"</button></section>}})}
         <AttributionInspection molecule selected_feature/>
         <donor::DonorAnnotations molecule info epoch locked get_workspace on_commit/>
     </section>}

@@ -275,12 +275,8 @@ impl Review {
                     lines.push(format!("{role}: actual state {}; recognition scan complete={}; eligibility fully determined={}; {} retained sites; {} charged comparisons.",evidence.source_revision,evidence.complete,evidence.products_determined,evidence.sites.len(),evidence.comparisons));
                     for site in &evidence.sites {
                         lines.push(format!(
-                            "{role} GATC at{}; nominal top/bottom boundaries {:?}/{:?}; {:?}: {}",
-                            site.recognition_start,
-                            site.top_cut,
-                            site.bottom_cut,
-                            site.outcome,
-                            site.reason
+                            "{role} GATC at{}; nominal typed cut placements {:?}; {:?}: {}",
+                            site.recognition_start, site.cuts, site.outcome, site.reason
                         ));
                     }
                     lines.extend(evidence.limits.iter().cloned());

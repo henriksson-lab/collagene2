@@ -472,34 +472,7 @@ pub fn RecombinationPanel(
             preferred,
         ));
     };
-    let export = move |_| {
-        let Some(bound) = report.get_untracked() else {
-            return;
-        };
-        if context.get_untracked().as_ref().ok() != Some(&bound.context) {
-            return;
-        }
-        match serde_json::to_vec_pretty(&(
-            &bound.report,
-            &bound.selections,
-            &bound.context.execution,
-        )) {
-            Ok(bytes) => crate::io::download::download_with_completion(
-                "recombination-reference-evidence.json",
-                "application/json",
-                &bytes,
-                move |result| {
-                    if status.try_get_untracked().is_none() {
-                        return;
-                    }
-                    if let Err(e) = result {
-                        status.set(e);
-                    }
-                },
-            ),
-            Err(e) => status.set(e.to_string()),
-        }
-    };
+
     view! {
         <div class="inspector-content recombination-panel">
             <h2>"BP/LR recombination"</h2>
@@ -555,7 +528,7 @@ pub fn RecombinationPanel(
                     <div class="plan-exchange"><button class="button secondary" disabled=move || page.get()==0 on:click=move |_| page.update(|p| *p=p.saturating_sub(1))>"Previous components"</button><button class="button secondary" disabled=move || report.get().is_none_or(|b| (page.get()+1)*8>=b.report.documents.len()) on:click=move |_| page.update(|p| *p+=1)>"Next components"</button></div>
                     <button class="button secondary full" disabled=move || busy.get() || execution.get().physical() on:click=move |_| check_target.run(())>"Check independent target"</button>
                     <button class="button secondary full" disabled=move || busy.get() || selection.get().is_none() on:click=plan>"Review selected component in Plan"</button>
-                    <button class="button secondary full" on:click=export>"Download reference evidence JSON"</button>
+
                 </section>}
             })}
             {move || assessment.get().map(|a| view! {<section class="recombination-target-check"><h3>"Independent target check"</h3>

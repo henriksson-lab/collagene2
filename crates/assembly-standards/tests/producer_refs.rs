@@ -132,16 +132,19 @@ fn installed_self_alias_and_old_singleton_fields_are_not_current_references() {
         output_context_id: "backbone-output".into(),
     }];
     assert!(alias.validate(&catalog).is_err());
-    let mut old_version = definition();
-    old_version.schema_version = 3;
-    assert!(matches!(
-        Profile::from_json(
-            &serde_json::to_vec(&old_version).unwrap(),
-            CatalogPin::current(&catalog),
-            &catalog
-        ),
-        Err(Error::UnsupportedVersion)
-    ));
+    let current_version = definition().schema_version;
+    for version in (0..=current_version + 1).filter(|version| *version != current_version) {
+        let mut unsupported = definition();
+        unsupported.schema_version = version;
+        assert!(matches!(
+            Profile::from_json(
+                &serde_json::to_vec(&unsupported).unwrap(),
+                CatalogPin::current(&catalog),
+                &catalog
+            ),
+            Err(Error::UnsupportedVersion)
+        ));
+    }
     let mut old_fields = serde_json::to_value(definition()).unwrap();
     let prior = &mut old_fields["phases"][0]["prior_requirements"][0];
     prior.as_object_mut().unwrap().remove("producers");

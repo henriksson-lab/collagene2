@@ -11,7 +11,7 @@ impl Workspace {
         attachment_hash: &str,
         attachment: &WorkspaceAttachment,
     ) -> Result<usize, Error> {
-        let mut expanded = self.validated_expanded_bytes()?;
+        let mut expanded = self.expanded_bytes()?;
         collagene_model::bounds::annotation_edit_preflight(&[molecule])?;
         molecule.validate()?;
         let revision = molecule.revision();
@@ -170,7 +170,7 @@ mod tests {
             appended
                 .attachments
                 .insert(hash.clone(), attachment.clone());
-            assert_eq!(admitted, appended.validated_expanded_bytes().unwrap());
+            assert_eq!(admitted, appended.expanded_bytes().unwrap());
             // Reusing a genuine retained attachment must not charge its bytes twice.
             let mut with_attachment = workspace.clone();
             with_attachment

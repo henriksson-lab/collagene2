@@ -20,14 +20,12 @@ fn choices() -> Vec<EnzymeSpec> {
         EnzymeSpec {
             name: "HindIII".into(),
             recognition: "AAGCTT".into(),
-            top_cut: 1,
-            bottom_cut: 5,
+            mechanism: collagene_model::restriction::Mechanism::paired(1, 5),
         },
         EnzymeSpec {
             name: "EcoRI".into(),
             recognition: "GAATTC".into(),
-            top_cut: 1,
-            bottom_cut: 5,
+            mechanism: collagene_model::restriction::Mechanism::paired(1, 5),
         },
     ]
 }
@@ -93,7 +91,8 @@ fn names_replace_atomically_preserving_order_and_every_other_workspace_field() {
 fn missing_changed_and_unchanged_geometry_are_distinct_even_after_revision_change() {
     let set = enzyme_sets::build("two", &choices(), "old").unwrap();
     let mut changed = choices();
-    changed[0].top_cut = 2;
+    let pair = changed[0].mechanism.require_single_pair().unwrap();
+    changed[0].mechanism = collagene_model::restriction::Mechanism::paired(2, pair.bottom);
     changed.pop();
     let r = enzyme_sets::resolve(&set, &changed, "new").unwrap();
     assert_eq!(r.missing, vec!["EcoRI"]);
@@ -122,7 +121,9 @@ fn stable_ids_cannot_be_replaced_by_identical_names_or_geometry() {
     assert_eq!(r.missing, vec!["HindIII"]);
     assert_eq!(r.available_names, vec!["EcoRI"]);
     let mut set = enzyme_sets::build_for_catalog("pinned", &choices(), &c).unwrap();
-    set.choices[0].bottom_cut += 1;
+    let pair = set.choices[0].mechanism.require_single_pair().unwrap();
+    set.choices[0].mechanism =
+        collagene_model::restriction::Mechanism::paired(pair.top, pair.bottom + (1));
     assert_eq!(
         enzyme_sets::resolve_for_catalog(&set, &c).unwrap().changed,
         vec!["HindIII"]
@@ -216,7 +217,7 @@ fn bounded_records_and_named_set_capacity_reject_before_mutation() {
         .is_ok()
     );
     let invalid = Set {
-        schema_version: 1,
+        schema_version: 2,
         name: "bad".into(),
         choices: vec![],
         catalog_revision: "edition".into(),

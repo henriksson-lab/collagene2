@@ -3,10 +3,7 @@
 use collagene_core::{
     chemistry::DuplexSummary,
     planning::plan::{DesignPlan, Operation, Source},
-    verification::{
-        self,
-        evidence::{Status, VerificationReport},
-    },
+    verification::{self, evidence::VerificationReport},
 };
 use collagene_model::Molecule;
 fn clip(value: &str, limit: usize) -> String {
@@ -79,6 +76,21 @@ pub(crate) fn operation_label(operation: &Operation) -> String {
                 .collect::<Vec<_>>()
                 .join(", "),
             fragment_index
+        ),
+        Operation::StagedDigest { template, request } => format!(
+            "{}-stage full-pool digest of {} · intended path {}",
+            request.stages.len(),
+            source_label(template),
+            if request.selected_path.is_empty() {
+                "not selected".into()
+            } else {
+                request
+                    .selected_path
+                    .iter()
+                    .map(|index| (index + 1).to_string())
+                    .collect::<Vec<_>>()
+                    .join(" → ")
+            },
         ),
         Operation::CatalogDigest {
             template,
@@ -351,6 +363,7 @@ mod tests {
         cloning::{ligation::tailing::TailingBase, restriction::catalog as catalog_digest},
         planning::plan::PlanInput,
         sequence::analysis::Primer,
+        verification::evidence::Status,
     };
     use collagene_model::Topology;
     fn fixture(blocked: bool) -> (DesignPlan, Molecule, VerificationReport) {

@@ -232,9 +232,9 @@ fn declared_oligos_need_explicit_phosphorylation_before_they_can_be_covalently_c
     );
     let html = verification::output::export_protocol_html(&plan, &target);
     assert!(html.contains("Anneal declared"));
-    assert!(html.contains("<code>ACGTCG</code>"));
-    assert!(html.contains("<code>CGACGT</code>"));
-    assert!(html.contains("5′ Hydroxyl; 3′ Hydroxyl"));
+    assert!(html.contains("ACGTCG"));
+    assert!(html.contains("CGACGT"));
+    assert!(html.contains("(5′ Hydroxyl; 3′ Hydroxyl)"));
 }
 #[test]
 fn anneal_annotations_use_bottom_strand_coordinates_and_report_tampering_is_rejected() {

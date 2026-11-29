@@ -65,7 +65,7 @@ fn EvidencePager(page: RwSignal<usize>, total: usize, label: &'static str) -> im
     let count = pages(total);
     view! {<div class="evidence-pager"><p>{move||format!("{} {} · page {} of {}",total,label,page.get().min(count-1)+1,count)}</p>
         <button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|value|*value=value.saturating_sub(1))>{format!("Previous {label}")}</button>
-        <button class="text-tool" disabled=move||page.get()+1>=count on:click=move|_|page.update(|value|*value=(*value+1).min(count-1))>{format!("Next {label}")}</button>
+        <button class="text-tool" disabled=move|| { page.get()+1>=count } on:click=move|_|page.update(|value|*value=(*value+1).min(count-1))>{format!("Next {label}")}</button>
     </div>}
 }
 

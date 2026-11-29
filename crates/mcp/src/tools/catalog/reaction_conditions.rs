@@ -45,8 +45,11 @@ pub(super) async fn assess(
                 "batch_revision":report.batch_revision,
                 "documentary_status":report.documentary_status,
                 "selected_enzyme_count":args.selection.enzymes.len(),
-                "common_condition_count":report.common_conditions.len(),
-                "suggestions_complete":report.suggestions_complete,
+                "simultaneous_option_count":report.recommendations.simultaneous_count(),
+                "sequential_alternative_count":report.recommendations.sequential.len(),
+                "candidate_enumeration_complete":report.recommendations.candidate_enumeration_complete,
+                "sequential_search_exhaustive":report.recommendations.sequential_search_exhaustive,
+                "recommendations":report.recommendations,
                 "setup": report.setup.as_ref().map(|setup| json!({
                     "context_revision":setup.context_revision,
                     "components_complete":setup.components_complete,

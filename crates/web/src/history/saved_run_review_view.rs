@@ -303,27 +303,32 @@ pub fn SavedRunReviewPanel(
             .unwrap_or_default()
     });
     view! {<details class="saved-run-review"><summary>"Review saved plan and export instructions"</summary>
-        <p class="helper">"Uses this run’s retained independent target and exact original source events, even if current documents have changed. No document is rewound or overwritten. Historical status is not adopted."</p>
+        <p class="helper">"Review this saved plan against its saved target and sources. Current documents stay unchanged."</p>
         <button class="button secondary" disabled=move||pending.get()||epoch.get()!=opened_epoch on:click=review>"Prepare and verify saved plan"</button>
         <button class="button secondary" disabled={move||pending.get()||prepared.get().is_none()||epoch.get()!=opened_epoch} on:click=edit>"Edit retained plan"</button>
         <Show when=move||pending.get()><button class="text-tool" on:click=cancel>"Cancel review"</button></Show>
         <p role="status">{move||status.get()}</p>
         {move||prepared.get().zip(report.get()).map(|(p,r)|{
-            let status_text=format!("Current verification: {:?} · recorded engine matches: {}",r.status,p.recorded_engine_matches);
-            let target=format!("Intended target: {} · document {} · event {} · revision {}",p.target.name,p.target_event.document_id,p.target_event.event_id,p.target_event.revision);
+            let status_text = format!("Saved plan recheck: {}", r.status.label());
+            let target = format!("Intended target: {} · saved version", p.target.name);
             let findings=r.findings.clone();let assumptions=r.assumptions.clone();let warnings=p.warnings.clone();
-            let steps=p.candidate.plan.steps.iter().enumerate().skip(step_page.get()*25).take(25).map(|(i,op)|view!{<details><summary>{format!("Step {}",i+1)}</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{crate::protocol::step_description::describe_step(op)}</pre></details>}).collect_view();
-            let products=r.steps.iter().skip(product_page.get()*25).take(25).map(|outcome| {let i=outcome.step_index;let Some(m)=&outcome.product else {return view!{<p>{format!("Step {} · {:?} · blockers {:?}",i+1,outcome.state,outcome.blocked_by)}</p>}.into_any();};view!{<details><summary>{format!("Reconstructed step {} · {} bases",i+1,m.sequence.len())}</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{m.sequence.as_str().to_owned()}</pre></details>}.into_any()}).collect_view();
+            let step_count = p.candidate.plan.steps.len();
+            let product_count = r.steps.len();
+            let steps=p.candidate.plan.steps.iter().enumerate().skip(step_page.get()*25).take(25).map(|(i,op)|view!{<details><summary>{format!("Step {}",i+1)}</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{crate::protocol::step_description::describe_step(op,&p.candidate.plan.inputs)}</pre></details>}).collect_view();
+            let products=r.steps.iter().skip(product_page.get()*25).take(25).map(|outcome| {let i=outcome.step_index;let Some(m)=&outcome.product else {return view!{<p>{format!("Step {} · {}{}", i+1, outcome.state.label(), if outcome.blocked_by.is_empty() { String::new() } else { format!(" · waiting for {}", outcome.blocked_by.iter().map(|source|match source {
+                collagene_core::planning::plan::Source::Step(index)=>index.checked_add(1).map(|number|format!("step {number}")).unwrap_or_else(||"unavailable step".into()),
+                collagene_core::planning::plan::Source::Input(id)=>p.candidate.plan.inputs.iter().enumerate().find(|(_,input)|&input.id==id).map(|(index,input)|format!("{} (source {})",input.molecule.name,index+1)).unwrap_or_else(||"saved source".into()),
+            }).collect::<Vec<_>>().join(", ")) })}</p>}.into_any();};view!{<details><summary>{format!("Reconstructed step {} · {} bases",i+1,m.sequence.len())}</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{m.sequence.as_str().to_owned()}</pre></details>}.into_any()}).collect_view();
             let outcomes=r.physical_processing_reports.iter().filter_map(|step|match &step.evidence{PhysicalProcessingEvidence::LigationOutcomes(e)=>Some(crate::cloning::preparation::ligation_outcomes_view::ligation_outcomes_view(step.step_index,e)),_=>None}).collect_view();
             view!{<section><strong>{status_text}</strong><p>{target}</p>{warnings.into_iter().map(|w|view!{<p class="helper">{w}</p>}).collect_view()}{crate::protocol::verification_view::findings(&findings)}
                 <details><summary>"Current reconstruction assumptions"</summary>{assumptions.into_iter().map(|a|view!{<p>{a}</p>}).collect_view()}</details>
                 <p class="helper">"Nested saved-material models may be unsupported by the current verifier. An incomplete or failed review remains diagnostic; exporting instructions does not establish physical reuse or experimental success."</p>
                 <h5>{format!("{} saved operation steps",p.candidate.plan.steps.len())}</h5>{steps}
                 <button class="text-tool" disabled=move||step_page.get()==0 on:click=move|_|step_page.update(|v|*v=v.saturating_sub(1))>"Previous steps"</button>
-                <button class="text-tool" disabled=move||(step_page.get()+1)*25>=step_count on:click=move|_|step_page.update(|v|*v+=1)>"Next steps"</button>
+                <button class="text-tool" disabled=move|| { (step_page.get()+1)*25>=step_count } on:click=move|_|step_page.update(|v|*v+=1)>"Next steps"</button>
                 <h5>{format!("{} reconstructed products / {} step outcomes",r.reconstructed_count(),r.planned_steps)}</h5>{products}
                 <button class="text-tool" disabled=move||product_page.get()==0 on:click=move|_|product_page.update(|v|*v=v.saturating_sub(1))>"Previous products"</button>
-                <button class="text-tool" disabled=move||(product_page.get()+1)*25>=product_count on:click=move|_|product_page.update(|v|*v+=1)>"Next products"</button>
+                <button class="text-tool" disabled=move|| { (product_page.get()+1)*25>=product_count } on:click=move|_|product_page.update(|v|*v+=1)>"Next products"</button>
                 {outcomes}<crate::assembly::review::assembly_outputs::AssemblyOutputs capture=Callback::new(move|()|checked_prepared.run(()).map(|p|(p.candidate.plan.clone(),p.target.clone()))) identity epoch/><crate::protocol::protocol_quantities_view::ReactionQuantitiesView capture=quantity_binding identity epoch snapshot validate on_restore db workspace_busy save_generation message/>
             </section>}
         })}

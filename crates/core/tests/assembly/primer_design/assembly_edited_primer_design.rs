@@ -41,11 +41,11 @@ fn options() -> Options {
     };
     o.primer_options.min_length = 8;
     o.primer_options.max_length = 8;
-    o.primer_options.min_gc_fraction = 0.;
-    o.primer_options.max_gc_fraction = 1.;
-    o.primer_options.max_tm_difference_c = 100.;
-    o.primer_options.max_homopolymer = 200;
-    o.primer_options.max_three_prime_complementarity = 200;
+    o.primer_options.criteria.min_gc_fraction = 0.;
+    o.primer_options.criteria.max_gc_fraction = 1.;
+    o.primer_options.criteria.max_tm_difference_c = 100.;
+    o.primer_options.criteria.max_homopolymer = 200;
+    o.primer_options.criteria.max_three_prime_complementarity = 200;
     o
 }
 fn fragment(role: &str, start: usize, end: usize, reverse: bool) -> Contribution {
@@ -450,7 +450,7 @@ fn aggregate_work_explicit_tail_policy_stale_literals_and_receipt_tampering_are_
     req.options.outer_forward_tail = "AC".into();
     assert!(design::preflight(&inputs(), &req, None).is_err());
     req = request();
-    req.options.primer_options.reverse_tail = "AC".into();
+    req.options.outer_reverse_tail = "AC".into();
     assert!(design::preflight(&inputs(), &req, None).is_err());
     req = request();
     req.intent.edits[0].expected = "AAAA".into();

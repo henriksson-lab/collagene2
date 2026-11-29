@@ -8,6 +8,7 @@ use crate::cloning::preparation::{
     pool::PreparedPoolSection,
 };
 use crate::platform::worker::CachedWorker;
+use collagene_core::cloning::pcr::primers::design::{Criteria, PrimerSearchSettings};
 use collagene_core::planning::combinatorial::MAX_BINS;
 use collagene_core::{
     cloning::{
@@ -1146,7 +1147,7 @@ pub(super) fn MethodsReview(
                         let name=row_proposal.context.get(i).map(|source|source.name.as_str()).unwrap_or("source unavailable");
                         view!{<tr><th scope="row"><button class="text-tool primer-review-fragment" on:click=move|_|edit.run(i)>{format!("Fragment {} · {}",i+1,name)}</button>{interval.map(|region|view!{<small>{format!("{}–{} · {}",region.start+1,region.end,if region.reverse{"reverse"}else{"forward"})}</small>})}</th>
                             <td>{design.pairs.first().map(|pair|view!{<span>{format!("{} / {}",pair.forward.analysis.tm.as_ref().map(|tm|format!("{:.1}°C",tm.tm_c)).unwrap_or_else(||"unavailable".into()),pair.reverse.analysis.tm.as_ref().map(|tm|format!("{:.1}°C",tm.tm_c)).unwrap_or_else(||"unavailable".into()))}</span><small>{format!("Pair ΔTm {:.1}°C",pair.tm_difference_c)}</small>})}</td>
-                            <td>{design.pairs.first().map(|pair|view!{<span>{format!("{} bp",pair.product_length)}</span><small>{format!("F {} nt · R {} nt",pair.forward.primer.tail.len()+pair.forward.primer.annealing.len(),pair.reverse.primer.tail.len()+pair.reverse.primer.annealing.len())}</small>})}</td>
+                            <td>{design.pairs.first().map(|pair|view!{<span>{format!("{} bp",pair.ordered_product_length)}</span><small>{format!("F {} nt · R {} nt",pair.forward.primer.tail.len()+pair.forward.primer.annealing.len(),pair.reverse.primer.tail.len()+pair.reverse.primer.annealing.len())}</small>})}</td>
                             <td>{design.pairs.is_empty().then(||view!{<span>"No proposed primer pair"</span>})}{design.pairs.first().map(|pair|view!{<details class="primer-review-details"><summary>{format!("Inspect primers · fragment {}",i+1)}</summary><div class="primer-review-domains">{proposed_oligo("Forward",&pair.forward.primer)}{proposed_oligo("Reverse",&pair.reverse.primer)}</div>{interval.map(|region|view!{<p>{format!("Source interval {}–{} (1-based inclusive, unrolled) · {} in assembly",region.start+1,region.end,if region.reverse{"reverse"}else{"forward"})}</p>})}</details>})}</td>
                         </tr>{(!design.warnings.is_empty()).then(||view!{<tr class="primer-review-warning-row"><td colspan="4">{design.warnings.iter().map(|warning|view!{<p class="primer-review-warning">{format!("Fragment {}: {}",i+1,warning)}</p>}).collect_view()}</td></tr>})}
                     }}).collect_view()}
@@ -1155,14 +1156,13 @@ pub(super) fn MethodsReview(
                 {proposal.report.warnings.iter().map(|warning|view!{<p class="primer-review-warning">{warning.clone()}</p>}).collect_view()}
                 <p class="helper">"A deterministic proposal under these filters is not a unique or experimentally validated primer design. Applying changes the preparation to exact PCR; verify the resulting assembly next."</p>
                 <button class="button primary full" disabled=move||busy.get() on:click=move|_|apply_suggestions.run(())>"Apply suggested primers"</button>
-                <button class="button secondary full" on:click=move|_|{if !saved.is_current(&config.get_untracked(), &planner_form.get_untracked(), source_context.get_untracked(), &target_info.get_untracked(), &target.get_untracked(), epoch.get_untracked()){status.set("Sources or settings changed; request fresh suggestions.".into());return;}match serde_json::to_vec_pretty(&serde_json::json!({"sources":saved.context,"target":saved.target_context,"report":saved.report})){Ok(bytes)=>crate::io::download::download_with_completion("overlap-primer-suggestions.json","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e)}}),Err(e)=>status.set(e.to_string())}}>"Download suggested primer evidence"</button>
+
             </div>}
         })}
         </section></Show><Show when=move||config.get().mode!=Mode::Tailing><h3>"3. Verify the prepared assembly"</h3><p class="helper">"Review the applied preparation and orientation, then compute method evidence against your independent target. Suggested primers alone do not verify a cloning design."</p></Show>
         <label class="checkbox-label"><input disabled=fixed_sources type="checkbox" aria-label="Method product circular" prop:checked=move||config.get().circular on:change=move|e|config.update(|c|c.circular=event_target_checked(&e))/>"Circular candidate product"</label><button class="button primary full" disabled=move||busy.get() on:click=move|_|compute.run(())>"Compute method evidence"</button><button class="text-tool" disabled=move||!busy.get() on:click=move|_|{generation.update(|n|*n=n.wrapping_add(1));if let Some(w)=active.get_value(){w.close();}active.set_value(None);busy.set(false);suggestions.set(None);
         gate_suggestions.set(None);status.set("Method analysis cancelled".into());}>"Cancel method analysis"</button><p class="method-status" role="status">{move||status.get()}</p>
         {move||evidence.get().map(|proof|{
-            let report=proof.clone();
             let current=StoredValue::new(proof.clone());
             let edit=Callback::new(move|index:usize|{
                 let outcome=current.with_value(|saved|{diagnostic_guard.run(saved.clone())?;
@@ -1177,7 +1177,6 @@ pub(super) fn MethodsReview(
                     navigate.run((input.document,row))
                 });if let Err(error)=outcome{status.set(error);}
             }));
-            let on_download=Callback::new(move|()|{let result=if let Some(preview)=&report.tailing{serde_json::to_vec_pretty(preview)}else if let Some(preview)=&report.ligation{serde_json::to_vec_pretty(preview)}else if let Some(preview)=&report.overlap{serde_json::to_vec_pretty(preview)}else if let Some(profile)=&report.profile{serde_json::to_vec_pretty(profile)}else{status.set("No current native method evidence is available.".into());return;};match result{Ok(bytes)=>crate::io::download::download_with_completion("cloning-method-evidence.json","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e)}}),Err(e)=>status.set(e.to_string())}});
             let product=proof.ligation.as_ref().map(|p|(&p.compiled.plan,&p.verification)).or_else(||proof.overlap.as_ref().map(|p|(&p.compiled.plan,&p.verification))).or_else(||proof.tailing.as_ref().map(|p|(&p.compiled.plan,&p.verification))).map(|(plan,report)|{
                 let captured = StoredValue::new(proof.clone());
                 let captured_sources = StoredValue::new(Some(proof.context.clone()));
@@ -1196,7 +1195,7 @@ pub(super) fn MethodsReview(
                 }));
                 view!{<crate::assembly::review::assembly_product_view::AssemblyProductView plan=plan.clone() target=molecule.get_untracked() report=report.clone() epoch on_products on_finalize=guarded_finalize/>}.into_any()
             });
-            view!{<MethodEvidence proof current active_row on_edit=edit on_source=view_source product on_review=review on_download/>}})}
+            view!{<MethodEvidence proof current active_row on_edit=edit on_source=view_source product on_review=review/>}})}
     </>}
 }
 // Erase the large evidence display type at the component boundary. The panel retains
@@ -1210,7 +1209,6 @@ fn MethodEvidence(
     #[prop(optional_no_strip)] on_source: Option<Callback<usize>>,
     product: Option<AnyView>,
     on_review: Callback<()>,
-    on_download: Callback<()>,
 ) -> AnyView {
     let diagnostics = proof
         .overlap
@@ -1251,7 +1249,7 @@ fn MethodEvidence(
             {proof.ligation.as_ref().map(|preview|view!{<article class="ordered-ligation-evidence"><h3>{if proof.config.mode==Mode::GoldenGate{"Ordered Type IIS restriction/ligation evidence"}else{"Reconstructed ligation evidence"}}</h3><p>{format!("Preparation reconstructed: {} · independent-target assessment: {}",preview.preparation_complete,method_status(&preview.verification.status))}</p><p class="helper">"These ends and junctions were freshly reconstructed from the original source operations. An end-compatible ordered candidate is not a unique mixture product or demonstrated reaction outcome."</p>{preview.prepared.iter().enumerate().map(|(i,fragment)| {let Some(fragment)=fragment else{return view!{<p>{format!("Fragment {} preparation unavailable; review its exact failed/blocked step outcomes.",i+1)}</p>}.into_any();};view!{<details><summary>{format!("Fragment {} · {} bp · {}",i+1,fragment.sequence.len(),proof.config.rows.get(i).map(OverlapInput::summary).unwrap_or_default())}</summary><pre>{format!("Prepared source before orientation: {}",short(fragment.sequence.as_str()))}</pre>{preview.physical.get(i).and_then(Option::as_ref).map(crate::cloning::preparation::end_view::summary)}<p>{preview.physical.get(i).and_then(Option::as_ref).map(method_duplex).unwrap_or_else(||"Physical end geometry unavailable; no chemistry inferred".into())}</p><p class="helper">"End summary is in assembly orientation, after any explicit terminal treatment."</p></details>}.into_any()}).collect_view()}{preview.junctions.iter().map(|junction|view!{<details><summary>{format!("Junction {} · fragment {} → {}{}",junction.index+1,junction.upstream+1,junction.downstream+1,if junction.closing{" · circle closure"}else{""})}</summary><div class="physical-junction-ends"><section><h4>"Upstream fragment: right end"</h4>{crate::cloning::preparation::end_view::right(junction.upstream_end.as_ref())}</section><section><h4>"Downstream fragment: left end"</h4>{crate::cloning::preparation::end_view::left(junction.downstream_end.as_ref())}</section></div><p>{format!("Upstream right: {}",method_end(junction.upstream_end.as_ref()))}</p><p>{format!("Downstream left: {}",method_end(junction.downstream_end.as_ref()))}</p></details>}).collect_view()}{preview.product_physical.as_ref().map(|physical|view!{<section><h4>"Reconstructed product"</h4><p>{method_duplex(physical)}</p>{physical.nicks.iter().map(|nick|view!{<p>{format!("Retained {} strand nick at top-reference boundary {}",match nick.strand{collagene_core::chemistry::Strand::Top=>"top",collagene_core::chemistry::Strand::Bottom=>"bottom"},nick.position)}</p>}).collect_view()}</section>})}{crate::protocol::verification_view::report(&preview.verification)}</article>})}
             {proof.overlap.as_ref().map(|preview|view!{<article class="overlap-preparation-evidence"><h3>"Prepared fragments from original sources"</h3>{crate::assembly::review::assembly_product_view::processing_views(&preview.verification)}<p>{format!("Preparation reconstructed: {} · independent-target assessment: {}",preview.preparation_complete,method_status(&preview.verification.status))}</p><p class="helper">"Prepared reference sequences below are reconstructed from the declared originals. They are not substituted as plan inputs, confirmed amplicons or physical reaction outcomes."</p>{preview.prepared.iter().enumerate().map(|(i,fragment)| {let Some(fragment)=fragment else{return view!{<p>{format!("Fragment {} preparation unavailable; review its exact failed/blocked step outcomes.",i+1)}</p>}.into_any();};view!{<details><summary>{format!("Fragment {} · {} bp · {}",i+1,fragment.sequence.len(),proof.config.rows.get(i).map(OverlapInput::summary).unwrap_or_default())}</summary><pre>{format!("Prepared source 5′→3′ (before orientation): {}",short(fragment.sequence.as_str()))}</pre></details>}.into_any()}).collect_view()}{crate::protocol::verification_view::report(&preview.verification)}</article>})}
             {proof.profile.as_ref().map(|p|view!{<article class="overlap-profile-evidence"><h3>"Overlap evidence"</h3><p>{format!("Geometry consistent: {} · analysis complete: {} · published length guidance: {}",p.geometry_valid,p.complete,match p.recommendation_compliant{Some(true)=>"met",Some(false)=>"outside published guidance",None=>"not established"})}</p><p class="helper">{format!("{} comparisons; no exhaustive alternative-product search",p.comparisons)}</p>{p.junctions.iter().map(|j|view!{<details class="profile-junction"><summary>{format!("Junction {} · {}bp · {}",j.index+1,j.overlap_bases,if j.exact_match{"exact end homology"}else{"incompatible homology"})}</summary><pre>{format!("Upstream {}\nDownstream {}",j.homology,j.downstream_homology)}</pre><p>{format!("GC: {} · advisory length: {} · repeat search complete: {}",j.gc_fraction.map(|f|format!("{:.1}%",f*100.)).unwrap_or_else(||"unavailable".into()),guidance(j.recommended_min,j.recommended_max),j.repeat_search_complete)}</p>{j.occurrences.iter().take(40).map(|o|view!{<p>{format!("Source {} · {}–{}{}{}",o.fragment+1,o.start+1,o.end,if o.reverse{" reverse"}else{" forward"},if o.assigned_junction{" · assigned end"}else{" · additional occurrence"})}</p>}).collect_view()}<p class="helper">"Up to 40 occurrence positions shown; full evidence download retains every reported position."</p></details>}).collect_view()}<details><summary>"Profile findings and assumptions"</summary>{p.findings.iter().chain(&p.warnings).map(|w|view!{<p>{w.clone()}</p>}).collect_view()}</details></article>})}
-            <button class="button primary full" on:click=move|_|on_review.run(())>"Review method candidate"</button><button class="button secondary full" on:click=move|_|on_download.run(())>"Download method evidence"</button>
+            <button class="button primary full" on:click=move|_|on_review.run(())>"Review method candidate"</button>
         </div>}.into_any()
 }
 
@@ -1342,7 +1340,7 @@ impl PlannerForm {
                 .parse()
                 .map_err(|_| "Invalid homology length")?,
             circular: state.circular,
-            primer_options: collagene_core::cloning::pcr::primers::DesignOptions {
+            primer_options: PrimerSearchSettings {
                 min_length: form
                     .minimum
                     .parse()
@@ -1351,9 +1349,11 @@ impl PlannerForm {
                     .maximum
                     .parse()
                     .map_err(|_| "Invalid maximum annealing length")?,
-                target_tm_c: form.tm.parse().map_err(|_| "Invalid target annealing Tm")?,
-                max_pairs: 1,
-                ..Default::default()
+                criteria: Criteria {
+                    target_tm_c: form.tm.parse().map_err(|_| "Invalid target annealing Tm")?,
+                    max_pairs: 1,
+                    ..Default::default()
+                },
             },
             profile_options,
         };

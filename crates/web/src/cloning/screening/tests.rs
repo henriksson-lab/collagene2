@@ -66,17 +66,11 @@ fn explicit_mixture_and_canonical_original_inputs_survive_capture_without_inferr
     let report = native::assess(&capture.request).unwrap();
     capture.validate_report(&report).unwrap();
     assert_eq!(report.tests[0].signatures[1].sizes_twice_bp, [14, 40]);
-    let export: serde_json::Value =
-        serde_json::from_slice(&capture.export_json(&report).unwrap()).unwrap();
-    assert_eq!(export["format"], "collagene-screening-ui-evidence-1");
-    assert_eq!(
-        export["component_events"][0]["event"]["event_id"],
-        source.binding.event_id
-    );
+    assert_eq!(capture.draft.components[0].binding, source.binding);
 }
 
 #[test]
-fn workspace_event_epoch_and_every_draft_setting_guard_response_export_and_navigation() {
+fn workspace_event_epoch_and_every_draft_setting_guard_response_and_navigation() {
     let (workspace, source, draft) = fixture();
     let capture = Capture::prepare(&workspace, &source, 7, draft.clone()).unwrap();
     capture.guard(&workspace, &source, 7, &draft).unwrap();

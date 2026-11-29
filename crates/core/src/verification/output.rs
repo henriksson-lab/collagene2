@@ -4,10 +4,16 @@ use super::{
     evidence::{PhysicalProcessingEvidence, ReferenceStepEvidence, VerificationReport},
 };
 use crate::{
-    chemistry::{self, tracked_duplex as modified_duplex},
+    chemistry,
     planning::plan::{DesignPlan, Operation, Source},
 };
 use collagene_model::{Alphabet, Error, Molecule};
+
+/// Reconstructs the current plan before producing its human-readable protocol.
+pub fn export_protocol_html(plan: &DesignPlan, target: &Molecule) -> String {
+    CheckedProtocol::new(plan, target).html()
+}
+
 pub fn escape_html(value: &str) -> String {
     value
         .chars()
@@ -20,6 +26,39 @@ pub fn escape_html(value: &str) -> String {
             _ => c.to_string(),
         })
         .collect()
+}
+
+fn source_name(source: &Source, plan: &DesignPlan) -> String {
+    match source {
+        Source::Input(id) => {
+            let mut matches = plan
+                .inputs
+                .iter()
+                .enumerate()
+                .filter(|(_, input)| input.id == *id);
+            match (matches.next(), matches.next()) {
+                (Some((index, input)), None) => {
+                    format!("{} (source {})", input.molecule.name, index + 1)
+                }
+                _ => "saved source".into(),
+            }
+        }
+        Source::Step(index) => index
+            .checked_add(1)
+            .map(|number| format!("product of step {number}"))
+            .unwrap_or_else(|| "saved material".into()),
+    }
+}
+
+// HTML script raw text must escape markup delimiters, not JSON quotes.
+// This retains exact machine-readable evidence without a visible debug dump.
+fn embedded_evidence(json: &str) -> String {
+    format!(
+        "<script type=\"application/json\" class=\"retained-evidence\">{}</script>",
+        json.replace('&', "\\u0026")
+            .replace('<', "\\u003c")
+            .replace('>', "\\u003e")
+    )
 }
 
 /// Resolve only a validated bound input or an actually reconstructed preceding
@@ -140,22 +179,21 @@ impl<'a> CheckedProtocol<'a> {
         let report = self.report();
         let e = escape_html;
         let mut body = format!(
-            "<h1>{}</h1><p><strong>{:?}</strong> · computed sequence checks; laboratory conditions require review.</p><p>Target: {} · {} bases · {:?}</p><h2>Starting materials</h2><ul>",
+            "<h1>{}</h1><p><strong>{}</strong> · computed sequence checks; laboratory conditions require review.</p><p>Target: {} · {} bases · {:?}</p><h2>Starting materials</h2><ul>",
             e(&plan.name),
-            report.status,
+            report.status.label(),
             e(&target.name),
             target.sequence.len(),
             target.topology
         );
-        for input in &plan.inputs {
+        for (index, input) in plan.inputs.iter().enumerate() {
             body.push_str(&format!(
-            "<li>Input <strong>{}</strong>: {} · {} bases · {:?}<br>Revision <code>{}</code></li>",
-            e(&input.id),
-            e(&input.molecule.name),
-            input.molecule.sequence.len(),
-            input.molecule.topology,
-            e(&input.revision)
-        ));
+                "<li>Source {}: <strong>{}</strong> · {} bases · {:?}</li>",
+                index + 1,
+                e(&input.molecule.name),
+                input.molecule.sequence.len(),
+                input.molecule.topology
+            ));
         }
         body.push_str("</ul>");
         match crate::output::standard_review::lines(plan, report) {
@@ -172,78 +210,15 @@ impl<'a> CheckedProtocol<'a> {
             )),
         }
         body.push_str("<h2>Cloning steps</h2><ol>");
-        let source = |s: &Source| {
-            e(&match s {
-                Source::Input(id) => format!("input {id}"),
-                Source::Step(i) => i
-                    .checked_add(1)
-                    .map(|number| format!("product of step {number}"))
-                    .unwrap_or_else(|| format!("invalid step index {i}")),
-            })
-        };
         for (step_index, step) in plan.steps.iter().enumerate() {
-            match step {
-            Operation::PhysicalRecombine { sources, request } => {
-                body.push_str(&format!("<li>Completed lambda-derived BP/LR exchange of {} under explicit active-substrate hypothesis, model {}. Select declared candidate {}, reciprocal component {}. All reciprocal components and actual inherited strands are reconstructed; activity, isolation, host repair and experimental success are not established.</li>",
-                    sources.iter().map(|parent|format!("{}: {}",e(&parent.role),source(&parent.source))).collect::<Vec<_>>().join(", "),
-                    e(&request.hypothesis.model_version),request.selection.candidate_id+1,request.selection.component_id+1));
-            },
-            Operation::ResectThreePrime { source: operand, cuts } => {
-                body.push_str(&format!("<li>Explicit3′→5′ resection of {}: remove {} nt from bottom3′ left end and {} nt from top3′ right end. Positive cuts require accessible3′OH; original5′ groups and surviving modifications stay unchanged. No fill, ligase, unblocking or host repair.</li>",source(operand),cuts.left,cuts.right));
-            },
-            Operation::HomologyAnnealing {fragments,options,policy} => {
-                body.push_str(&format!("<li>Generic3′ processing and exposed5′tail annealing of ordered substrates {}. Explicit policy <code>{}</code>; advisory profile <code>{}</code>. Every nick/gap retains separate covalent strands. The reference contour does not establish a reusable assembled molecule or proprietary In-Fusion/cellular rescue.</li>",fragments.iter().map(|f|format!("{} ({})",source(&f.source),if f.reverse{"reverse complement"}else{"forward"})).collect::<Vec<_>>().join(", "),e(&serde_json::to_string(policy).unwrap_or_default()),e(&serde_json::to_string(options).unwrap_or_default())));
-                if let Some(rescue) = &policy.planned_rescue {
-                    body.push_str(&format!("<li>Planned next step: {}. This is a documentary intention; transformation, host repair, isolation and experimental success are not simulated. The joined reference remains incomplete and is not reusable physical material.</li>", e(rescue.label())));
-                }
-            },
-            Operation::HomologyAssembly { fragments, options, policy } => {
-                body.push_str(&format!("<li>Physical homology assembly of ordered substrates {}. Declared geometry and 5′ processing/fill/sealing policy: <code>{}</code>. Advisory sequence profile: <code>{}</code>. Surviving source strands retain modifications; only actual template-supported synthesis is unmodified. Eligible paired 3′OH/5′P nicks may seal; unresolved chemistry stays explicit. Linear outer-end processing is retained, not silently blunted. This model does not establish experimental success or a proprietary formulation.</li>",fragments.iter().map(|f|format!("{} ({})",source(&f.source),if f.reverse{"reverse complement"}else{"forward"})).collect::<Vec<_>>().join(", "),e(&serde_json::to_string(policy).unwrap_or_default()),e(&serde_json::to_string(options).unwrap_or_default())));
-            },
-            Operation::OverlapExtension { left, right, options } => {
-                body.push_str(&format!("<li>Denature overlapping duplexes {} ({}) and {} ({}), reanneal left top/right bottom strands across {} bp, and extend both paired 3′ ends. Minimum terminal pairing {} bp. Complementary synthesis is assumed unmodified; selected geometry does not establish isolation or experimental success.</li>", source(&left.source), if left.reverse {"reverse complement"} else {"forward"}, source(&right.source), if right.reverse {"reverse complement"} else {"forward"}, options.overlap, options.min_paired_bases));
-            },
-            Operation::ReconstructMaterial { template, origin } => {
-                body.push_str(&format!("<li>Retrieve saved material {} by replaying its exact source and native derivation for event <code>{}</code>. Preserve actual strands, termini, modifications and inherited uncertainty. This retrieves material; it does not rerun historical reactions, create a target assessment or prove isolation.</li>",source(template),e(&origin.product.event_id)));
-            },
-            Operation::ReconstructRunProduct { template, origin } => {
-                body.push_str(&format!("<li>Use saved material {} by reconstructing run <code>{}</code>, product {} against its unchanged original target <code>{}</code>. Preserve actual nicks, termini and positional modifications. Complete origin evidence is retained; this is not a newly performed reaction, inferred repair or proof of isolation.</li>", source(template), e(&origin.selection.run_id), origin.selection.step_index+1, e(&origin.target_event.revision)));
-            },
-            Operation::TopoActions{sources,request}=>{
-                body.push_str(&format!("<li>Accounted TOPO chemical actions from original roles {}. Every original base and excised fragment remains in the full graph. Explicit selected component {} and source seed strand {}, index {} (zero-based); component selection is not isolation. Ideal hydrolytic profiles are declared model assumptions, not a named nuclease, kit or host-repair guarantee.<ul>",sources.iter().map(|r|format!("{} = {}",e(&r.role),source(&r.source))).collect::<Vec<_>>().join(", "),request.selection.component,request.selection.reference_seed.strand,request.selection.reference_seed.index));
-                body.push_str(&topo_recipe_html(&request.preparation));
-                body.push_str("</ul></li>");
-            },
-
-            Operation::Topo { sources, request, selection } | Operation::CheckedTopo { sources, request, selection, .. } => {
-                body.push_str(&format!("<li>Source-backed TOPO elementary-transfer graph with explicit ordered roles: {}. Current native model limits <code>{}</code>; selection <code>{}</code>. Full physical evidence is retained; a paired-contour reference view does not establish nick repair, flap removal, supplier state, target acceptance or experimental success.<ul>",sources.iter().map(|s|format!("{} = {}",e(&s.role),source(&s.source))).collect::<Vec<_>>().join(", "),e(&serde_json::to_string(&request.engine_limits).unwrap_or_default()),e(&serde_json::to_string(selection).unwrap_or_default())));
-                if let Operation::CheckedTopo { policy, .. } = step {
-                    body.push_str(&format!("<li>Final-only independent-target physical policy: <code>{}</code>. Acceptance is conditional on this declared graph and fully specified DNA. Rotation/reverse comparison is allowed only as explicitly listed; source-coordinate annotation correspondence does not establish chemical ancestry, graph repair or experimental success.</li>", e(&serde_json::to_string(policy).unwrap_or_default())));
-                }
-                body.push_str(&topo_recipe_html(request));
-                body.push_str("</ul></li>");
-            },
-            Operation::RecombineReference { sources, request, selection } => body.push_str(&format!("<li>Reference-only {:?} exchange of {} and {}. Pinned full profile/data, work/annotation limits: <code>{}</code>. Explicit component selection: <code>{}</code>. All reciprocal components are computed; selected reference DNA does not establish chemical state, efficacy, repair or experimental selection.</li>",request.reaction,source(&sources[0]),source(&sources[1]),e(&serde_json::to_string(request).unwrap_or_default()),e(&serde_json::to_string(selection).unwrap_or_default()))),
-            Operation::PcrWithMismatches{template,forward,reverse,options}=>body.push_str(&format!("<li>Intentional-mismatch PCR of {}. Oligos 5′→3′: <code>{}</code> and <code>{}</code>. Binding/search policy: <code>{}</code>. Primer-derived changes are reconstructed; amplification is not established.</li>",source(template),e(&forward.ordered_sequence()),e(&reverse.ordered_sequence()),e(&serde_json::to_string(options).unwrap_or_default()))),
-            Operation::GoldenGate{templates,options,candidate_index}=>body.push_str(&format!("<li>Golden Gate with {:?}, inputs {}. Explicit zero-based candidate {} under policy <code>{}</code>. Cleavage, orientation, cohesive ends and recognition-site removal are checked. Finite one-copy fragment search does not establish exhaustive mixture uniqueness; conditions and quantities are not specified by the molecular model.</li>",options.enzyme,templates.iter().map(source).collect::<Vec<_>>().join(", "),candidate_index,e(&serde_json::to_string(options).unwrap_or_default()))),
-            Operation::SelectedGoldenGate{templates,options,candidate_index,directed_sequence_key,physical_sequence_key}=>body.push_str(&format!("<li>Key-bound Golden Gate with {:?}, inputs {}. Explicit zero-based candidate {} under policy <code>{}</code>. Cleavage, orientation, cohesive ends and recognition-site removal are checked. Finite one-copy fragment search does not establish exhaustive mixture uniqueness; conditions and quantities are not specified by the molecular model. Fresh enumeration must match directed key <code>{}</code> and physical key <code>{}</code>.</li>",options.enzyme,templates.iter().map(source).collect::<Vec<_>>().join(", "),candidate_index,e(&serde_json::to_string(options).unwrap_or_default()),e(directed_sequence_key),e(physical_sequence_key))),
-            Operation::MultiSiteRecombineReference{sources,request,selection}=>body.push_str(&format!("<li>Declared multi-site {:?} reference exchange using sources {}. Profile <code>{}</code>; specificity order {:?}; select candidate {}, component {} from bound batch <code>{}</code>. Retain all reciprocal components. This is a reference design, not established chemical material, experimental selection or kit success.</li>",request.reaction.reaction,e(&sources.iter().map(|s|format!("{}: {}",s.role,source(&s.source))).collect::<Vec<_>>().join(", ")),e(&request.reaction.profile.id),request.reaction.specificities,selection.candidate_id,selection.component_id,e(&selection.batch_revision))),
-            Operation::Pcr { template, forward, reverse, template_strand ,
-..
-} => body.push_str(&format!("<li>PCR of {} in {:?} strand coordinates with {}: <code>{}</code> and {}: <code>{}</code>. Primers shown 5′→3′. The molecular model does not specify reaction conditions or quantities.</li>",source(template),template_strand,e(&forward.name),e(&forward.ordered_sequence()),e(&reverse.name),e(&reverse.ordered_sequence()))),
-            Operation::DeclareSourceTermini{template,left,right}=>body.push_str(&format!("<li>Declare original intact linear duplex source termini for {}: left <code>{}</code>, right <code>{}</code>. Explicit operator hypothesis only; not measured chemistry, synthesis, repair, recovered imported physical state or experimental success. Original sequence/features/citations are retained; methylation remains unknown.</li>",source(template),e(&serde_json::to_string(left).unwrap_or_default()),e(&serde_json::to_string(right).unwrap_or_default()))),
-            Operation::DeclareSourceModifications{template,assumptions}=>body.push_str(&format!("<li>Declare closed Dam/Dcm/CpG source generation for {} under explicit assumptions <code>{}</code>. Bind the original input revision; these are not measured modifications. Descendant strand states are propagated without resynthesizing methylation.</li>",source(template),e(&serde_json::to_string(assumptions).unwrap_or_default()))),
-            Operation::CheckedDigest{template,selection,options,fragment_index,..}=>body.push_str(&format!("<li>Checked positional-modification digest of {} with {}. Profile <code>{}</code>; zero-based fragment {}. Analysis limits: {} comparisons, {} sites, {} fragments, {} report bytes. Blocked sites remain intact; unknown/impaired or incomplete evidence withholds fully determined products. Reaction conditions and experimental success remain unspecified.</li>",source(template),e(&selection.enzymes.iter().map(|e|e.enzyme.name.clone()).collect::<Vec<_>>().join(", ")),e(&modified_duplex::profile_revision()),fragment_index,options.max_comparisons,options.max_sites,options.max_fragments,options.max_report_bytes)),
-            Operation::CatalogDigest{template,selection,fragment_index,..}=>body.push_str(&format!("<li>Catalog-pinned complete digest of {} under exact selection <code>{}</code>; select zero-based fragment {} in top-reference cut ordering. Identity/name/geometry are checked against the embedded catalog. Complete cleavage and compatible conditions remain assumptions; supplier observations do not establish kinetics, methylation compatibility or experimental completion.</li>",source(template),e(&serde_json::to_string(selection).unwrap_or_default()),fragment_index)),
-            Operation::Digest{template,enzymes,fragment_index}=>body.push_str(&format!("<li>Complete restriction digest of {} with {}. Select zero-based fragment index {} in ascending top-reference cut order. Cleavage assumes compatible conditions and no blocking methylation.</li>",source(template),e(&enzymes.join(", ")),fragment_index)),
-            Operation::TreatEnds{template,treatment}=>body.push_str(&format!("<li>Terminal {:?} treatment of {}. Internal nick repair is not assumed; the molecular model does not specify reaction conditions or quantities.</li>",treatment,source(template))),
-            Operation::Tail3Prime{template,base}=>body.push_str(&format!("<li>Append one {} nucleotide to both strand 3′ ends of {}. Requires reconstructed blunt linear DNA with accessible 3′-OH. Five-prime chemistry and internal nicks remain unchanged; no template ancestry or polymerase/kit activity is inferred.</li>",base.as_str(),source(template))),
-            Operation::ProfiledOverlap{fragments,overlaps,circular,options}=>body.push_str(&format!("<li>Profiled {:?} ordered overlap assembly: {}. Overlaps {:?} bp; {} product. Explicit source orientation is retained. Method recommendations are advisory, not evidence of reagent compatibility, experimental completion or uniqueness. Policy <code>{}</code>.</li>",options.method,fragments.iter().map(|f|format!("{} ({})",source(&f.source),if f.reverse{"reverse complement"}else{"forward"})).collect::<Vec<_>>().join(" → "),overlaps,if *circular{"circular"}else{"linear"},e(&serde_json::to_string(options).unwrap_or_default()))),
-            Operation::RepairEnds{template,method}=>body.push_str(&format!("<li>End repair {:?} of {}. Only explicitly modeled 3′ fill-in/exonuclease changes occur. Five-prime chemistry and internal nicks are retained; polymerase activity, reagents and experimental success are assumptions.</li>",method,source(template))),
-            Operation::AnnealOligos{top,bottom,options,candidate_index}=>body.push_str(&format!("<li>Anneal declared 5′→3′ ssDNA inputs {} and {}.<br>Top ordered oligo 5′→3′: <code>{}</code> (5′ {:?}; 3′ {:?}).<br>Bottom ordered oligo 5′→3′: <code>{}</code> (5′ {:?}; 3′ {:?}).<br>Select zero-based candidate {} under policy <code>{}</code>. Exact antiparallel pairing and placement alternatives are reconstructed; no covalent ligation or implicit phosphorylation occurs.</li>",source(top),source(bottom),e(protocol_oligo_sequence(plan,&report,top,step_index).unwrap_or("Unresolved or unsupported bound oligo sequence")),options.top_chemistry.five_prime,options.top_chemistry.three_prime,e(protocol_oligo_sequence(plan,&report,bottom,step_index).unwrap_or("Unresolved or unsupported bound oligo sequence")),options.bottom_chemistry.five_prime,options.bottom_chemistry.three_prime,candidate_index,e(&serde_json::to_string(options).unwrap_or_default()))),
-            Operation::Ligate{fragments,circular,allow_nicked,options}=>body.push_str(&format!("<li>Intended ordered ligation: {}. Product {}; retained nicks {}. Enumerate one-copy alternatives under explicit bounds <code>{}</code>; retain the intended path independently. No probabilities or experimental isolation are inferred. Full extractable outcome paths/sequences are retained below.</li>",fragments.iter().map(|f|format!("{} ({})",source(&f.source),if f.reverse{"reverse"}else{"forward"})).collect::<Vec<_>>().join(", "),if *circular{"circular"}else{"linear"},if *allow_nicked{"allowed"}else{"not allowed"},e(&serde_json::to_string(options).unwrap_or_default()))),
-            Operation::Overlap { fragments, overlaps, circular } => body.push_str(&format!("<li>Ordered overlap assembly, in this order: {}. Junction overlaps {:?} bp; {} product. The molecular model does not specify reagent conditions or quantities.</li>",fragments.iter().map(source).collect::<Vec<_>>().join(", "),overlaps,if *circular {"circular"} else {"linear"})),
-        }
+            match crate::output::pdf::step_text(step, plan, report, step_index) {
+                Ok(text) => body.push_str(&format!("<li><pre>{}</pre></li>", e(&text))),
+                Err(error) => body.push_str(&format!(
+                    "<li>Step {} details unavailable: {}</li>",
+                    step_index + 1,
+                    e(&error.to_string())
+                )),
+            }
             if matches!(
                 step,
                 Operation::CatalogDigest { .. } | Operation::CheckedDigest { .. }
@@ -298,11 +273,14 @@ impl<'a> CheckedProtocol<'a> {
                         e(&error.to_string())
                     )),
                 }
-                body.push_str("<details><summary>Full retained native pool summary (JSON; no product DNA or material authority)</summary><pre>");
-                body.push_str(&e(&evidence
-                    .json()
-                    .unwrap_or_else(|error| format!("Documentary JSON refused: {error}"))));
-                body.push_str("</pre></details></section>");
+                match evidence.json() {
+                    Ok(json) => body.push_str(&embedded_evidence(&json)),
+                    Err(error) => body.push_str(&format!(
+                        "<p>Retained pool evidence unavailable: {}</p>",
+                        e(&error.to_string())
+                    )),
+                }
+                body.push_str("</section>");
             }
         }
         body.push_str("<h2>Reconstructed products</h2><ul>");
@@ -313,7 +291,12 @@ impl<'a> CheckedProtocol<'a> {
                     "<li>Step {}: {:?}; direct blockers <code>{}</code></li>",
                     index + 1,
                     outcome.state,
-                    e(&serde_json::to_string(&outcome.blocked_by).unwrap_or_default())
+                    e(&outcome
+                        .blocked_by
+                        .iter()
+                        .map(|source| source_name(source, plan))
+                        .collect::<Vec<_>>()
+                        .join(", "))
                 ));
                 continue;
             };
@@ -392,50 +375,18 @@ impl<'a> CheckedProtocol<'a> {
             body.push_str("<h2>TOPO physical step evidence</h2><ul>");
             for step in &report.step_reports {
                 if let Some(topo) = step.topo() {
-                    let physical = &topo.projection.physical;
-                    let graph = &physical.product;
-                    let unpaired = graph
-                        .unpaired
-                        .iter()
-                        .map(|run| run.end - run.start)
-                        .sum::<usize>();
-                    let contour = match &topo.projection.outcome {
-                        crate::cloning::topo::physical::projection::Outcome::Proven(view) => {
-                            format!(
-                                "Proven {:?} paired contour with {} retained nicks; known terminal chemistry {}; all requested transfers applied {}. This is no target-acceptance or repair claim.",
-                                view.topology,
-                                view.nicks.len(),
-                                view.fully_known_terminal_chemistry,
-                                view.all_requested_steps_applied
-                            )
-                        }
-                        crate::cloning::topo::physical::projection::Outcome::Withheld(reason) => {
-                            format!(
-                                "Contour withheld: {reason:?}. No target-derived path, flap removal or nick repair was attempted."
-                            )
-                        }
-                    };
-                    body.push_str(&format!("<li>Step {}: {} components, {} actual chains, {} graph nicks and {} unpaired nucleotides retained. {} The full bounded graph and source-call maps remain in the downloadable verification JSON.<ul>",step.step_index+1,graph.components.len(),graph.chains.len(),graph.nicks.len(),unpaired,e(&contour)));
-                    body.push_str(&format!("<li>{} retained source steps; {} newly requested steps. Native source origins: {}. A consumed activation is never made available again.</li>",topo.preparation.retained_steps.len(),physical.steps.len().saturating_sub(topo.preparation.retained_steps.len()),topo.preparation.graph_origins.len()));
-                    for (i, chain) in graph.chains.iter().enumerate() {
-                        body.push_str(&format!("<li>Actual chain {}5′→3′: <code>{}</code>; {}; source-call mappings {:?}.</li>",i,e(chain.sequence.as_str()),e(&format!("{:?}",chain.ends)),chain.sources));
+                    match crate::output::pdf::topo_evidence_text(topo) {
+                        Ok(text) => body.push_str(&format!(
+                            "<li>Step {}<pre>{}</pre></li>",
+                            step.step_index + 1,
+                            e(&text)
+                        )),
+                        Err(error) => body.push_str(&format!(
+                            "<li>Step {} details unavailable: {}</li>",
+                            step.step_index + 1,
+                            e(&error.to_string())
+                        )),
                     }
-                    for nick in &graph.nicks {
-                        body.push_str(&format!(
-                        "<li>Actual unsealed nick: source {:?}3′ {} to source {:?}5′ {:?}.</li>",
-                        nick.three,
-                        e(&format!("{:?}", nick.three_prime)),
-                        nick.five,
-                        nick.five_prime
-                    ));
-                    }
-                    if let Some(annotations) = &topo.annotations {
-                        body.push_str(&format!("<li>{} projected source annotations; correspondence and review evidence retained in this canonical product, without inherited-function or chemistry claims.</li>",annotations.features.len()));
-                    }
-                    for assumption in &topo.preparation.assumptions {
-                        body.push_str(&format!("<li>{}</li>", e(assumption)));
-                    }
-                    body.push_str("</ul></li>");
                 }
             }
             body.push_str("</ul>");
@@ -464,13 +415,60 @@ impl<'a> CheckedProtocol<'a> {
             body.push_str("<h2>Accounted physical processing evidence</h2><ul>");
             for step in &report.physical_processing_reports {
                 match &step.evidence {
+                    PhysicalProcessingEvidence::StagedDigest(evidence) => {
+                        body.push_str(&format!(
+                            "<li>Step {} digest stages<ul>",
+                            step.step_index + 1
+                        ));
+                        match evidence
+                            .protocol_lines()
+                            .and_then(|lines| evidence.fasta().map(|fasta| (lines, fasta)))
+                        {
+                            Ok((lines, fasta)) => {
+                                for line in lines {
+                                    body.push_str(&format!("<li>{}</li>", e(&line)));
+                                }
+                                body.push_str("</ul><details><summary>Fragment sequences (FASTA)</summary><pre>");
+                                body.push_str(&e(&fasta));
+                                body.push_str("</pre></details></li>");
+                            }
+                            Err(_) => body.push_str(
+                                "<li>Digest results unavailable; verify again.</li></ul></li>",
+                            ),
+                        }
+                    }
                     PhysicalProcessingEvidence::LigationOutcomes(evidence) => {
                         body.push_str(&format!("<li>Step {} ligation outcomes: intended path retained; {} alternatives, {} checked paths, {} incompatible and {} unresolved. Enumeration complete {}, exhaustive within one-copy scope {}. Limits: {}. These are possible native paths, not probabilities, a complete mixture model or proof of isolation.<ol>",step.step_index+1,evidence.report.alternatives.len(),evidence.report.paths_checked,evidence.report.incompatible_paths,evidence.report.unresolved_paths,evidence.report.enumeration_complete,evidence.report.exhaustive_within_scope,e(&format!("{:?}",evidence.report.limits))));
                         for (i, product) in std::iter::once(&evidence.report.intended)
                             .chain(&evidence.report.alternatives)
                             .enumerate()
                         {
-                            body.push_str(&format!("<li>{}: {} · {:?}, {} bases · material <code>{}</code>; {} retained nicks.</li>",if i==0{"Intended".into()}else{format!("Alternative {i}")},e(&product.path.iter().map(|p|format!("{} ({})",p.key,if p.reverse{"reverse"}else{"forward"})).collect::<Vec<_>>().join(" → ")),product.topology,product.sequence.len(),e(&product.modifications.state_revision),product.duplex.nicks.len()));
+                            body.push_str(&format!(
+                                "<li>{}: {} · {:?}, {} bases ; {} retained nicks.</li>",
+                                if i == 0 {
+                                    "Intended".into()
+                                } else {
+                                    format!("Alternative {i}")
+                                },
+                                e(&product
+                                    .path
+                                    .iter()
+                                    .map(|p| format!(
+                                        "{} ({})",
+                                        evidence
+                                            .bindings
+                                            .iter()
+                                            .find(|binding| binding.key == p.key)
+                                            .map(|binding| source_name(&binding.source, plan))
+                                            .unwrap_or_else(|| "saved material".into()),
+                                        if p.reverse { "reverse" } else { "forward" }
+                                    ))
+                                    .collect::<Vec<_>>()
+                                    .join(" → ")),
+                                product.topology,
+                                product.sequence.len(),
+                                product.duplex.nicks.len()
+                            ));
                         }
                         body.push_str(
                             "</ol><details><summary>Full extractable outcome FASTA</summary><pre>",
@@ -478,13 +476,18 @@ impl<'a> CheckedProtocol<'a> {
                         body.push_str(&e(&evidence.report.fasta().unwrap_or_else(|error| {
                             format!("Outcome extraction refused: {error}")
                         })));
-                        body.push_str("</pre></details><details><summary>Full typed outcome paths, strands, modifications and bounds (JSON)</summary><pre>");
-                        body.push_str(&e(&serde_json::to_string_pretty(evidence)
-                            .unwrap_or_else(|error| format!("Outcome JSON refused: {error}"))));
-                        body.push_str("</pre></details></li>");
+                        body.push_str("</pre></details>");
+                        match serde_json::to_string(evidence) {
+                            Ok(json) => body.push_str(&embedded_evidence(&json)),
+                            Err(error) => body.push_str(&format!(
+                                "<p>Retained outcome evidence unavailable: {}</p>",
+                                e(&error.to_string())
+                            )),
+                        }
+                        body.push_str("</li>");
                     }
                     PhysicalProcessingEvidence::ThreePrimeResection(geometry) => {
-                        body.push_str(&format!("<li>Step {} actual3′ resection: bottom left {} nt / top right {} nt; retained top {} nt, bottom {} nt at offset {}. Exact copied/removed source spans and unchanged5′ groups remain in JSON evidence.</li>",step.step_index+1,geometry.cuts.left,geometry.cuts.right,geometry.product.top.len(),geometry.product.bottom.len(),geometry.product.bottom_start));
+                        body.push_str(&format!("<li>Step {} actual3′ resection: bottom left {} nt / top right {} nt; retained top {} nt, bottom {} nt at offset {}. Exact copied/removed source spans and unchanged5′ groups remain in the retained evidence.</li>",step.step_index+1,geometry.cuts.left,geometry.cuts.right,geometry.product.top.len(),geometry.product.bottom.len(),geometry.product.bottom_start));
                     }
                     PhysicalProcessingEvidence::HomologyAnnealing(geometry) => {
                         body.push_str(&format!("<li>Step {} annealed diagnostic: {} actual surviving strands, {} junctions; paired gapless diagnostic {}; terminal search complete {}. No joining bond is sealed and no host repair is assumed.<ul>",step.step_index+1,geometry.segments.len(),geometry.junctions.len(),geometry.paired_diagnostic.is_some(),geometry.terminal_search_complete));
@@ -504,7 +507,7 @@ impl<'a> CheckedProtocol<'a> {
                         body.push_str("</ul></li>");
                     }
                     PhysicalProcessingEvidence::OverlapExtension(geometry) => {
-                        body.push_str(&format!("<li>Step {} reciprocal extension: selected homology {} bp; retained terminal pairings {:?}; complete search {}; unique within terminal model {}; {} comparisons. Original source geometry revisions: {} / {}. Exact copied/synthesized strand mappings remain in the reconstruction report.</li>", step.step_index+1, geometry.options.overlap, geometry.terminal_pairings.overlaps, geometry.terminal_pairings.complete, geometry.terminal_pairings.unique, geometry.terminal_pairings.comparisons, e(&geometry.source_geometry_revisions[0]), e(&geometry.source_geometry_revisions[1])));
+                        body.push_str(&format!("<li>Step {} reciprocal extension: selected homology {} bp; retained terminal pairings {:?}; complete search {}; unique within terminal model {}; {} comparisons. Exact copied/synthesized strand mappings remain in the reconstruction report.</li>", step.step_index+1, geometry.options.overlap, geometry.terminal_pairings.overlaps, geometry.terminal_pairings.complete, geometry.terminal_pairings.unique, geometry.terminal_pairings.comparisons));
                     }
                     PhysicalProcessingEvidence::DerivedOrigin(evidence) => {
                         body.push_str("<li>Origin report documentary reaction-condition provenance: these retained choices do not declare current reaction conditions or establish compatibility.<ul>");
@@ -516,14 +519,14 @@ impl<'a> CheckedProtocol<'a> {
                         }
                         body.push_str("</ul></li>");
                         let material = &evidence.material;
-                        body.push_str(&format!("<li>Step {}: replayed derivation event <code>{}</code>; material <code>{}</code>. {} Origin incomplete: {}; showing {} of {} findings{}.<ul>",step.step_index+1,e(&evidence.origin.product.event_id),e(&material.material_revision),e(&material.duplex.describe()),material.origin_incomplete,material.origin_findings.len(),material.origin_findings_total,if material.origin_findings_truncated {" (truncated)"} else {""}));
+                        body.push_str(&format!("<li>Step {}: replayed saved material derivation. {} Origin incomplete: {}; showing {} of {} findings{}.<ul>",step.step_index+1,e(&material.duplex.describe()),material.origin_incomplete,material.origin_findings.len(),material.origin_findings_total,if material.origin_findings_truncated {" (truncated)"} else {""}));
                         for finding in &material.origin_findings {
                             body.push_str(&format!("<li>{}</li>", e(finding)));
                         }
                         body.push_str("</ul></li>");
                     }
                     PhysicalProcessingEvidence::RunProduct(evidence) => {
-                        body.push_str(&format!("<li>Step {}: saved run <code>{}</code>, product {}, actual material summary <code>{}</code>. Full originating report is retained with the reconstruction recipe.<ul>", step.step_index+1, e(&evidence.origin.selection.run_id), evidence.origin.selection.step_index+1, e(&evidence.material_revision)));
+                        body.push_str(&format!("<li>Step {}: saved product from originating step {}, target {}. Full originating report is retained with the reconstruction recipe.<ul>", step.step_index+1, evidence.origin.selection.step_index+1, e(&evidence.origin.target.name)));
                         if let Ok(origin_report) = evidence.decode_report() {
                             body.push_str("<li>Origin report documentary reaction-condition provenance: these retained choices do not declare current reaction conditions or establish compatibility.<ul>");
                             match crate::material::derivation::reaction_conditions::from_origin_report(&evidence.origin, &origin_report) {
@@ -536,7 +539,7 @@ impl<'a> CheckedProtocol<'a> {
                                 Err(_) => body.push_str("<li>Origin documentary reaction conditions could not be retained within current bounds.</li>"),
                             }
                             body.push_str("</ul></li>");
-                            body.push_str(&format!("<li>Origin assessment: {:?}; engine {}. Reuse does not upgrade incomplete findings.</li>", origin_report.status,e(&origin_report.engine_version)));
+                            body.push_str(&format!("<li>Origin assessment: {}. Reuse does not upgrade incomplete findings.</li>", origin_report.status.label()));
                             for finding in &origin_report.findings {
                                 body.push_str(&format!("<li>{}</li>", e(&finding.summary())));
                             }
@@ -550,15 +553,22 @@ impl<'a> CheckedProtocol<'a> {
                         body.push_str("</ul></li>");
                     }
                     PhysicalProcessingEvidence::TopoActions(report) => {
-                        let graph = &report.projection.physical.product;
-                        body.push_str(&format!("<li>Step {}: {} original source calls remain across {} components, {} chains and {} unpaired calls. Faithful selected duplex available: {}. Excised material is retained, not discarded from evidence.<ul>",step.step_index+1,report.projection.physical.source_bases,graph.components.len(),graph.chains.len(),graph.unpaired.iter().map(|r|r.end-r.start).sum::<usize>(),report.tracked.is_some()));
-                        for action in &report.projection.physical.steps {
-                            body.push_str(&format!("<li>{}</li>", e(&format!("{action:?}"))));
+                        match crate::output::pdf::topo_actions_evidence_text(
+                            report,
+                            plan,
+                            step.step_index,
+                        ) {
+                            Ok(text) => body.push_str(&format!(
+                                "<li>Step {}<pre>{}</pre></li>",
+                                step.step_index + 1,
+                                e(&text)
+                            )),
+                            Err(error) => body.push_str(&format!(
+                                "<li>Step {} details unavailable: {}</li>",
+                                step.step_index + 1,
+                                e(&error.to_string())
+                            )),
                         }
-                        for note in &report.bridge_notes {
-                            body.push_str(&format!("<li>{}</li>", e(note)));
-                        }
-                        body.push_str("</ul></li>");
                     }
                 }
             }
@@ -588,7 +598,7 @@ impl<'a> CheckedProtocol<'a> {
                         .iter()
                         .filter(|feature| feature.needs_review)
                         .count();
-                    body.push_str(&format!("<li>Step {}, role {}: {} projected ({} require review), {} original annotations retained unmapped, {} outside selected correspondence. Projection supported: {}.</li>",step_index+1,e(&role.role),role.projected,reviewed,role.unmapped.len(),role.dropped,role.projection_supported));
+                    body.push_str(&format!("<li>Step {}, source {}: {} projected ({} require review), {} original annotations retained unmapped, {} outside selected correspondence. Projection supported: {}.</li>",step_index+1,e(&crate::output::pdf::annotation_source_name(&role.role,plan,step_index)),role.projected,reviewed,role.unmapped.len(),role.dropped,role.projection_supported));
                     offset = end;
                 }
             }
@@ -598,7 +608,11 @@ impl<'a> CheckedProtocol<'a> {
         for assumption in &report.assumptions {
             body.push_str(&format!("<li>{}</li>", e(assumption)));
         }
-        body.push_str(&format!("</ul><h2>Provenance</h2><p>Engine {}<br>Plan <code>{}</code><br>Target <code>{}</code></p>",e(&report.engine_version),e(&report.plan_revision),e(&report.target_revision)));
+        body.push_str(&format!(
+            "</ul><h2>Source context</h2><p>Plan: {}<br>Target: {}</p>",
+            e(&plan.name),
+            e(&target.name)
+        ));
         if let Some(appendix) = self.appendix() {
             body.push_str("<section><h2>Declared reaction quantities</h2><p>Arithmetic for the declared subset is separate from the molecular verification above. Unlisted conditions and reagents remain unspecified.</p>");
             for line in &appendix.paragraphs {
@@ -622,76 +636,8 @@ impl<'a> CheckedProtocol<'a> {
             body.push_str("</section>");
         }
         format!(
-            "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{}</title><style>body{{font:16px/1.6 system-ui;max-width:850px;margin:40px auto;padding:0 24px;color:#18302d}}code{{overflow-wrap:anywhere}}.protocol-map>svg{{display:block;max-width:100%;height:auto}}h1,h2{{line-height:1.2}}li{{margin:12px 0}}@media print{{body{{margin:0;max-width:none}}h2{{break-after:avoid}}li{{break-inside:avoid}}}}</style>{body}</html>",
+            "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{}</title><style>body{{font:16px/1.6 system-ui;max-width:850px;margin:40px auto;padding:0 24px;color:#18302d}}code{{overflow-wrap:anywhere}}pre{{white-space:pre-wrap;overflow-wrap:anywhere}}.protocol-map>svg{{display:block;max-width:100%;height:auto}}h1,h2{{line-height:1.2}}li{{margin:12px 0}}@media print{{body{{margin:0;max-width:none}}h2{{break-after:avoid}}li{{break-inside:avoid}}}}</style>{body}</html>",
             e(&plan.name)
         )
     }
-}
-/// Rechecks the plan at export time; the caller cannot attach an unrelated report.
-fn topo_recipe_html(request: &crate::cloning::topo::Request) -> String {
-    let roots = request.recipe.materials.iter().filter_map(|m| {
-        if let crate::cloning::topo::MaterialRecipe::SavedGraph { origin, .. } = m {
-            Some(crate::material::capsule::NativeOriginRef::TopoGraph(origin))
-        } else {
-            None
-        }
-    });
-    if crate::material::capsule::native_origins_preflight(roots).is_err() {
-        return "<li>Native graph source exceeds its current bounds or is invalid; no opaque payload is printed.</li>".into();
-    }
-    fn describe(r: &crate::cloning::topo::Request, depth: usize, out: &mut String) {
-        if depth > 32 {
-            return;
-        }
-        for m in &r.recipe.materials {
-            match m{
-   crate::cloning::topo::MaterialRecipe::Prepared{declaration_id,assumption,strands,..}=>{out.push_str(&format!("<li>Original preparation hypothesis {}: {}<ul>",escape_html(declaration_id),escape_html(assumption)));for s in strands{out.push_str(&format!("<li>Source strand {}:5′ {:?},3′ {}; original intervals {}.</li>",escape_html(&s.id),s.five_prime,escape_html(&format!("{:?}",s.three_prime)),s.segments.iter().map(|p|format!("{}:{}+{} {}",escape_html(&p.source_role),p.start,p.length,if p.reverse{"reverse"}else{"forward"})).collect::<Vec<_>>().join("; ")));}out.push_str("</ul></li>");},
-   crate::cloning::topo::MaterialRecipe::ExactPcr{material_id,template_role,forward,reverse,tail}=>out.push_str(&format!("<li>New exact-PCR synthesis {} from {}: ordered5′→3′ oligos <code>{}</code> / <code>{}</code>; explicit3′ tail {:?}.</li>",escape_html(material_id),escape_html(template_role),escape_html(&forward.ordered_sequence()),escape_html(&reverse.ordered_sequence()),tail)),
-   crate::cloning::topo::MaterialRecipe::SavedGraph{material_id,origin}=>{out.push_str(&format!("<li>Retrieve saved whole native graph {} (record <code>{}</code>, state <code>{}</code>), preserving all components and consumed activations. The following retained transcript is source history, not instructions to repeat historical PCR or transfers.<ul>",escape_html(material_id),escape_html(&origin.selection.record_hash),escape_html(&origin.selection.state_revision)));match origin.validate_shallow(){Ok(record)=>{describe(&record.request.request,depth+1,out);},Err(error)=>out.push_str(&format!("<li>Native graph unavailable: {}</li>",escape_html(&error.to_string())))}out.push_str("</ul></li>");}
-  }
-        }
-        for (index, step) in r.steps.iter().enumerate() {
-            use crate::cloning::topo::physical::{Step, processing::Action};
-            let call = |c: crate::cloning::topo::physical::Call| {
-                format!("source strand {} call {}", c.strand, c.index)
-            };
-            let text = match step {
-                Step::Transfer(t) => format!(
-                    "Transfer activated3′ {} to5′ {} under {:?} geometry; no implicit ligase or end repair.",
-                    call(t.donor),
-                    call(t.acceptor),
-                    t.geometry
-                ),
-                Step::Process(Action::CleaveThreePrimeFlap {
-                    bond,
-                    displacement_step,
-                    profile,
-                    assumption,
-                }) => format!(
-                    "Cleave the3′ flap bond from {} to {}, displaced at transcript step {}, under {:?}. Declared conditions: {}. Retain the excised fragment; hydrolysis creates3′OH and5′phosphate, not TOPO activation.",
-                    call(bond.upstream),
-                    call(bond.downstream),
-                    displacement_step + 1,
-                    profile,
-                    assumption
-                ),
-                Step::Process(Action::SealNick {
-                    selection,
-                    ligase_assumption,
-                }) => format!(
-                    "Seal the explicitly selected nick from3′ {} to5′ {}. Declared ligase conditions: {}. Fresh reconstruction checks exposed3′OH/5′phosphate and continuous template pairing; no other nick is repaired.",
-                    call(selection.three),
-                    call(selection.five),
-                    ligase_assumption
-                ),
-            };
-            out.push_str(&format!("<li>Reaction step {}: {} All source calls and components remain accounted; this declaration does not establish experimental isolation.</li>",index+1,escape_html(&text)));
-        }
-    }
-    let mut out = String::new();
-    describe(request, 0, &mut out);
-    out
-}
-pub fn export_protocol_html(plan: &DesignPlan, target: &Molecule) -> String {
-    CheckedProtocol::new(plan, target).html()
 }

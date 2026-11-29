@@ -640,12 +640,7 @@ pub fn AntibodyPanel(
                             candidate status disabled=Signal::derive(move ||workspace_busy.get()||busy.get())
                             prepare=prepare_export linked=prepare_linked epoch=epoch on_linked_source=on_linked_source
                         />
-                        <button
-                            class="button secondary full"
-                            disabled=move ||workspace_busy.get()
-                            on:click=move |_|{let result=(||{let (c,r)=report.get_untracked().ok_or("Analyze the source first.")?;let (o,l)=settings.get_untracked()?;c.guard(epoch.get_untracked(),&source.get_untracked().binding,&o,&l, &choice.get_untracked())?;serde_json::to_vec_pretty(r.as_ref()).map_err(|e|e.to_string())})();match result {Ok(bytes)=>crate::io::download::download_with_completion("antibody-analysis.json","application/json",&bytes,move |r|if status.try_get_untracked().is_some(){if let Err(e)=r{status.set(e);}}),Err(e)=>status.set(e)}}>
-                            "Download full analysis"
-                        </button>
+
                     </Show>
                 </details>
             </section>

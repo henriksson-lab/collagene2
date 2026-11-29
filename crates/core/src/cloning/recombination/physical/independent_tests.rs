@@ -201,6 +201,7 @@ fn every_reciprocal_call_inherits_literal_parent_strand_modifications_without_sy
 fn crossover_backbone_nick_is_refused_but_exterior_nick_is_retained() {
     let (inputs, request, mut states) = fixture();
     states[0].duplex.nicks.push(chemistry::Nick {
+        chemistry: crate::chemistry::Terminus::UNKNOWN,
         strand: Strand::Top,
         position: 8,
     });
@@ -239,6 +240,7 @@ fn crossover_backbone_nick_is_refused_but_exterior_nick_is_retained() {
     assert_eq!(
         linear.duplex.nicks[0],
         chemistry::Nick {
+            chemistry: crate::chemistry::Terminus::UNKNOWN,
             strand: Strand::Top,
             position: 2
         }

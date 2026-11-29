@@ -181,8 +181,7 @@ fn fresh_ta_bridge_preserves_calls_annotations_and_actual_two_strand_taqi_digest
     let enzyme = Enzyme {
         name: "TaqI geometry oracle".into(),
         recognition: "TCGA".into(),
-        top_cut: 1,
-        bottom_cut: 3,
+        mechanism: collagene_model::restriction::Mechanism::paired(1, 3),
     };
     let fragments = chemistry::digest(d, std::slice::from_ref(&enzyme)).unwrap();
     assert_eq!(fragments.len(), 1);

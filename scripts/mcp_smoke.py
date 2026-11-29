@@ -135,7 +135,7 @@ def main():
         reference_report=tool("verify_plan",{"plan_revision":reference_plan["plan_revision"]})
         assert reference_report["status"]=="Incomplete" and reference_report["engine_version"].endswith(current_engine_suffix),reference_report
         catalog=tool("lookup_enzyme_catalog",{"query":"HaeIII","mode":"Enzyme"})
-        assert catalog["status"]=="Unique" and catalog["enzymes"][0]["id"]=="haeiii" and catalog["enzymes"][0]["geometry"]=={"recognition":"GGCC","top_cut":2,"bottom_cut":2}
+        assert catalog["status"]=="Unique" and catalog["enzymes"][0]["id"]=="haeiii" and catalog["enzymes"][0]["recognition"]=="GGCC" and catalog["enzymes"][0]["mechanism"]=={"Deterministic":{"cuts":[{"Paired":{"top":2,"bottom":2}}]}}
         resource=send("resources/read",{"uri":catalog["catalog_resource_uri"]})
         assert json.loads(resource["contents"][0]["text"])["identity"]["catalog_content_hash"]==catalog["catalog_content_hash"]
         fact=tool("resolve_enzyme_evidence",{"formulation":"neb-r3101","condition":{"kind":"buffer_activity","buffer":"NEBuffer r3.1","temperature_milli_c":37000}})
@@ -416,7 +416,7 @@ def main():
         assert gg_primers["state"]=="advisory" and gg_primers["verified"] is False and len(gg_primers["fragments"])==2,gg_primers
         assert all("PcrCatalogDigest" in fragment["preparation"] for fragment in gg_primers["fragments"]),gg_primers
         assert full_json_artifact(gg_primers["artifact_id"])["target"]==primer_plan_refs["planner_independent_target"]
-        primer_plan_options={"target_start":0,"target_end":20,"min_length":8,"max_length":8,"target_tm_c":60.0,"max_tm_difference_c":100.0,"min_gc_fraction":0.0,"max_gc_fraction":1.0,"max_homopolymer":200,"max_three_prime_complementarity":200,"forward_tail":"","reverse_tail":"","conditions":{"sodium_molar":0.05,"total_strand_molar":0.0000005},"max_pairs":1}
+        primer_plan_options={"min_length":8,"max_length":8,"criteria":{"target_tm_c":60.0,"max_tm_difference_c":100.0,"min_gc_fraction":0.0,"max_gc_fraction":1.0,"max_homopolymer":200,"max_three_prime_complementarity":200,"conditions":{"model":{"SodiumEntropy1998":{"sodium_molar":0.05}},"total_strand_molar":0.0000005},"max_pairs":1,"limits":{"max_placements":20000,"max_work":100000000,"max_materialized_bytes":2097152,"max_end_candidates":1024,"max_report_bytes":4194304}}}
         primer_plan_request={"name":"Stdio source-derived overlap primers","fragments":primer_plan_fragments,"overlap":15,"circular":False,"primer_options":primer_plan_options,"profile_options":{"method":"HiFi","scan_repeated_overlaps":False,"max_comparisons":100000,"max_occurrences":100}}
         planned_primers=tool("design_overlap_primers",{"inputs":primer_plan_inputs,"target":primer_plan_refs["planner_independent_target"],"request":primer_plan_request})
         assert planned_primers["state"]=="advisory" and planned_primers["verified"] is False and "plan_revision" not in planned_primers,planned_primers
@@ -471,7 +471,7 @@ def main():
         assert json.loads(resource["contents"][0]["text"])["plan_revision"] == plan["plan_revision"]
         artifact = tool("export_protocol", plan)
         html = tool("read_artifact", {"artifact_id": artifact["artifact_id"], "start": 0, "max_bytes": 16384})
-        assert html["done"] and "ConsistentUnderAssumptions" in html["text"]
+        assert html["done"] and "Consistent with declared assumptions" in html["text"]
         candidate_artifact=tool("export_candidate",plan)
         encoded=""
         offset=0

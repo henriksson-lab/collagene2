@@ -24,7 +24,16 @@ fn edge_type_iis_preserves_valid_interior_and_outside_recognition_without_produc
     let r = run(&m, &es);
     assert!(r.scan_complete);
     assert_eq!(r.sites.len(), 2);
-    assert!(r.sites[0].top_cut.is_some() && r.sites[0].bottom_cut.is_some());
+    assert!(
+        r.sites[0].cuts[0]
+            .bounded
+            .map(|cut| cut.require_pair().unwrap().top as usize)
+            .is_some()
+            && r.sites[0].cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().bottom as usize)
+                .is_some()
+    );
     let edge = &r.sites[1];
     assert_eq!(edge.recognition_start, 22);
     assert_eq!(edge.recognition_length, 6);
@@ -32,7 +41,12 @@ fn edge_type_iis_preserves_valid_interior_and_outside_recognition_without_produc
         edge.diagnostics
             .contains(&SiteDiagnostic::CutsOutsideSubstrate)
     );
-    assert!(edge.bottom_cut.is_none());
+    assert!(
+        edge.cuts[0]
+            .bounded
+            .map(|cut| cut.require_pair().unwrap().bottom as usize)
+            .is_none()
+    );
     assert!(!r.products_determined && r.fragments.is_empty() && r.ref_top_lengths.is_none());
     assert!(product("source", &m, &es, &InspectionOptions::default(), 0).is_err());
 }
@@ -96,7 +110,14 @@ fn every_origin_and_reverse_type_iis_geometry_matches_literal_coordinate_oracle(
                 (start as i64 + 7, start as i64 + 11)
             };
             assert_eq!(
-                (site.top_cut, site.bottom_cut),
+                (
+                    site.cuts[0]
+                        .bounded
+                        .map(|cut| cut.require_pair().unwrap().top as usize),
+                    site.cuts[0]
+                        .bounded
+                        .map(|cut| cut.require_pair().unwrap().bottom as usize)
+                ),
                 (
                     Some(a.rem_euclid(s.len() as i64) as usize),
                     Some(b.rem_euclid(s.len() as i64) as usize)
@@ -182,7 +203,8 @@ fn multi_enzyme_duplicate_and_conflicting_cuts_do_not_invent_unique_fragments() 
     assert_eq!(r.sites.len(), 2);
     assert!(r.products_determined);
     assert_eq!(r.fragments.len(), 1);
-    b.bottom_cut = 12;
+    let pair = b.mechanism.require_single_pair().unwrap();
+    b.mechanism = collagene_model::restriction::Mechanism::paired(pair.top, 12);
     let r = run(&m, &[a, b]);
     assert!(r.scan_complete && !r.products_determined);
     assert!(
@@ -239,7 +261,17 @@ fn historical_shape_and_exact_current_binding_reject_tamper_without_replaying() 
     r.validate_bindings_for("source", &m, &es, &o).unwrap();
     assert!(r.validate_bindings_for("different", &m, &es, &o).is_err());
     let mut wrong = r.clone();
-    wrong.sites[0].bottom_cut = Some(3);
+    let pair = wrong.sites[0].cuts[0]
+        .bounded
+        .unwrap()
+        .require_pair()
+        .unwrap();
+    wrong.sites[0].cuts[0].bounded = Some(collagene_model::restriction::Cleavage::Paired(
+        collagene_model::restriction::PairedBreak {
+            top: pair.top,
+            bottom: 3,
+        },
+    ));
     assert!(wrong.validate().is_err());
     let mut wrong = r.clone();
     wrong.fragments[0].duplex.top_length += 1;
@@ -253,7 +285,8 @@ fn historical_shape_and_exact_current_binding_reject_tamper_without_replaying() 
     assert!(wrong.validate().is_err());
     assert!(p.validate_bindings_for("source", &m, &es, &o, 1).is_err());
     let mut es2 = es.clone();
-    es2[0].bottom_cut = 4;
+    let pair = es2[0].mechanism.require_single_pair().unwrap();
+    es2[0].mechanism = collagene_model::restriction::Mechanism::paired(pair.top, 4);
     assert_ne!(
         batch_revision("source", &m, &es, &o).unwrap(),
         batch_revision("source", &m, &es2, &o).unwrap()
@@ -288,17 +321,43 @@ fn palindromic_asymmetric_declared_cleavage_cannot_choose_a_strand_orientation()
     let m = dna("TTTGAATTCAAAGGATCCAAA", Topology::Linear);
     let mut ambiguous = enzyme("EcoRI");
     ambiguous.name = "Declared asymmetric palindrome".into();
-    ambiguous.bottom_cut = 4;
+    let pair = ambiguous.mechanism.require_single_pair().unwrap();
+    ambiguous.mechanism = collagene_model::restriction::Mechanism::paired(pair.top, 4);
     let es = [ambiguous, enzyme("BamHI")];
     let r = run(&m, &es);
     assert!(r.scan_complete);
     assert_eq!(r.sites.len(), 2);
     let s = &r.sites[0];
     assert!(s.certain);
-    assert_eq!((s.top_boundary, s.bottom_boundary), (4, 7));
-    assert_eq!((s.top_cut, s.bottom_cut), (None, None));
+    assert_eq!(
+        (
+            s.cuts[0].raw.require_pair().unwrap().top,
+            s.cuts[0].raw.require_pair().unwrap().bottom
+        ),
+        (4, 7)
+    );
+    assert_eq!(
+        (
+            s.cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().top as usize),
+            s.cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().bottom as usize)
+        ),
+        (None, None)
+    );
     assert_eq!(s.diagnostics, vec![SiteDiagnostic::AmbiguousStrandGeometry]);
-    assert!(r.sites[1].top_cut.is_some() && r.sites[1].bottom_cut.is_some());
+    assert!(
+        r.sites[1].cuts[0]
+            .bounded
+            .map(|cut| cut.require_pair().unwrap().top as usize)
+            .is_some()
+            && r.sites[1].cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().bottom as usize)
+                .is_some()
+    );
     assert!(!r.products_determined && r.fragments.is_empty() && r.ref_top_lengths.is_none());
     assert!(product("source", &m, &es, &r.options, 0).is_err());
     r.validate_bindings_for("source", &m, &es, &r.options)
@@ -327,16 +386,35 @@ fn native_recipe_and_annotated_text_roundtrip_retain_only_unverified_producer_cl
     )
     .unwrap();
     let recipe = unverified_recipe(&p.molecule).unwrap().unwrap();
-    assert_eq!(recipe.schema_version, 1);
+    assert_eq!(recipe.schema_version, 2);
     assert_eq!(recipe.enzymes[0].recognition, "GAATTC");
     assert_eq!(
-        (recipe.enzymes[0].top_cut, recipe.enzymes[0].bottom_cut),
+        (
+            recipe.enzymes[0]
+                .mechanism
+                .require_single_pair()
+                .unwrap()
+                .top,
+            recipe.enzymes[0]
+                .mechanism
+                .require_single_pair()
+                .unwrap()
+                .bottom
+        ),
         (1, 5)
     );
     assert_eq!(recipe.fragment_index, 0);
     assert_eq!(recipe.source_role, "source");
     assert_eq!(recipe.source_revision, m.revision());
     assert_eq!(recipe.batch_revision, p.batch_revision);
+    let mut unsupported_recipe = p.molecule.clone();
+    let mut stale: serde_json::Value =
+        serde_json::from_str(&unsupported_recipe.metadata[RECIPE_KEY]).unwrap();
+    stale["schema_version"] = serde_json::json!(recipe.schema_version - 1);
+    unsupported_recipe
+        .metadata
+        .insert(RECIPE_KEY.into(), stale.to_string());
+    assert!(unverified_recipe(&unsupported_recipe).is_err());
     let native = collagene_core::protocol::save_document(&p.molecule).unwrap();
     let restored = collagene_core::protocol::load_document(&native).unwrap();
     assert_eq!(

@@ -181,11 +181,17 @@ fn matching_contour_retains_full_graph_and_nicks_without_implicit_target_accepta
             .source_bases,
         40
     );
-    bytes[4..6].copy_from_slice(&24u16.to_le_bytes());
+    bytes[4..6].copy_from_slice(
+        &(collagene_core::protocol::schema::WORKER_SCHEMA_VERSION - 1).to_le_bytes(),
+    );
     assert!(collagene_core::protocol::execution::process_request(&bytes).is_err());
     let html = export_protocol_html(&plan, &target);
     assert!(html.contains("Declared source-corresponding strands and activation"));
-    assert!(html.contains("TOPO physical step evidence") && html.contains("retained nicks"));
+    assert!(html.contains("Fresh TOPO evidence"));
+    assert_eq!(html.matches("Open nick:").count(), 2);
+    for chain in &evidence.projection.physical.product.chains {
+        assert!(html.contains(chain.sequence.as_str()));
+    }
 }
 
 #[test]
@@ -301,7 +307,8 @@ fn html_pcr_preparation_includes_actual_ordered_oligos_and_explicit_physical_ass
         target.sequence
     );
     let html = export_protocol_html(&plan, &target);
-    assert!(html.contains("<code>GGGACTAGTC</code>"));
-    assert!(html.contains("<code>CCTGCATCGG</code>"));
-    assert!(html.contains("unique exact PCR geometry"));
+    assert!(html.contains("GGGACTAGTC"));
+    assert!(html.contains("CCTGCATCGG"));
+    assert!(html.contains("annealing GACTAGTC; explicit 5prime tail GG"));
+    assert!(html.contains("annealing TGCATCGG; explicit 5prime tail CC"));
 }

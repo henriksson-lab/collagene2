@@ -358,7 +358,20 @@ pub fn ManualPlanEditor(
         })
     });
     let original = frame.with_value(|f| f.original.clone());
-    let target_label=frame.with_value(|f|format!("Independent target: document {} · event {} · revision {}. Viewer navigation does not replace this target.",f.target.document_id,f.target.event_id,f.target.revision));
+    let target_label = frame.with_value(|frame| {
+        documents.with_untracked(|documents| {
+            plan_editing_sources::resolve(documents, &frame.target)
+                .map(|target| {
+                    format!(
+                        "Intended target: {}. Viewing another sequence keeps this target selected.",
+                        target.name
+                    )
+                })
+                .unwrap_or_else(|_| {
+                    "The selected target version is unavailable. Reopen this editor.".into()
+                })
+        })
+    });
     view! {<p class="helper">{target_label}</p><p class="helper">"Choose an exact event for each unbound original input. Equal DNA in another document does not choose its ancestry."</p>
         <p class="helper" role="status">{move||catalog.with(|result|match result {Err(error)=>error.clone(),Ok(catalog) if catalog.omitted>0=>format!("{} additional historical source choices omitted. Activate the wanted event in its document history and reopen this editor to include it as a current source.",catalog.omitted),_=>String::new()})}</p>
         <PlanEditingView candidate=original epoch input_sources capture_input bound_input_ids bind_reaction_target bind_joint capture_controls source_generation validate_source_scope=guard on_apply=apply on_close/>}.into_any()

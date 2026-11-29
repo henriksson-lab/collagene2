@@ -29,7 +29,7 @@ fn Pager(page: RwSignal<usize>, total: usize, limit: usize, label: &'static str)
     let count = page_count(total, limit);
     view! {<div class="evidence-pager"><p>{move||format!("{} {} · page {} of {}",total,label,page.get().min(count-1)+1,count)}</p>
         <button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|value|*value=value.saturating_sub(1))>{format!("Previous {label}")}</button>
-        <button class="text-tool" disabled=move||page.get()+1>=count on:click=move|_|page.update(|value|*value=(*value+1).min(count-1))>{format!("Next {label}")}</button>
+        <button class="text-tool" disabled=move|| { page.get()+1>=count } on:click=move|_|page.update(|value|*value=(*value+1).min(count-1))>{format!("Next {label}")}</button>
     </div>}
 }
 
@@ -159,38 +159,10 @@ pub fn LibraryHistoryView(
         }
         Ok(())
     });
-    let before_download = Callback::new(move |saved: Arc<Loaded>| {
-        let result = guard.run(saved.clone()).and_then(|()| {
-            crate::io::download::ExportArtifact::prepare(
-                &format!(
-                    "assembly-library-{}-{}.json",
-                    saved.record.library_id, saved.record.before_hash
-                ),
-                "application/json",
-                &saved.record.before_draft,
-            )
-        });
-        match result {
-            Ok(artifact) => {
-                let check = move || {
-                    if status.try_get_untracked().is_none() {
-                        return Err("Export review closed.".into());
-                    }
-                    guard.run(saved.clone())
-                };
-                let completion = check.clone();
-                artifact.complete_guarded(check, move |result| {
-                    if completion().is_err() { return; }
-                    status.set(match result { Ok(()) => "Exact historical working-draft JSON saved; this does not install or verify it.".into(), Err(error) => error });
-                });
-            }
-            Err(error) => status.set(error),
-        }
-    });
     let preview = Callback::new(move |saved: Arc<Loaded>| {
         let result = guard.run(saved.clone()).and_then(|()| {
             if saved.summary.is_none() {
-                Err("Raw historical data; full draft validation failed. Download the exact raw JSON to inspect it.".into())
+                Err("This saved draft cannot be restored because validation failed.".into())
             } else {
                 Ok(())
             }
@@ -213,7 +185,7 @@ pub fn LibraryHistoryView(
                 </article>}
             }).collect_view()}<Pager page=list_page total limit=HISTORY_PAGE label="saved edits"/></section>}
         }}
-        {move||selected.get().map(|saved|view!{<HistoryDetails saved busy on_download=before_download on_preview=preview/>})}
+        {move||selected.get().map(|saved|view!{<HistoryDetails saved busy on_preview=preview/>})}
         <p role="status">{move||status.get()}</p>
     </details>}.into_any()
 }
@@ -222,12 +194,10 @@ pub fn LibraryHistoryView(
 fn HistoryDetails(
     saved: Arc<Loaded>,
     busy: RwSignal<bool>,
-    on_download: Callback<Arc<Loaded>>,
     on_preview: Callback<Arc<Loaded>>,
 ) -> impl IntoView {
     let impact_page = RwSignal::new(0usize);
     let source_page = RwSignal::new(0usize);
-    let download = saved.clone();
     let preview = saved.clone();
     let impact_total = saved.record.impacts.len();
     let source_total = saved.record.sources.len();
@@ -238,20 +208,11 @@ fn HistoryDetails(
     });
     let metadata = view! {<section>
         {human}
-        <Show when=move||!valid_summary><p>"Raw historical data; full draft validation failed"</p></Show>
-        <p>{format!("{} bytes of exact working-draft JSON · {} affected constructs · {} retained source bindings",saved.record.before_draft.len(),impact_total,source_total)}</p>
-        <button class="text-tool" disabled=move||busy.get() on:click=move|_|on_download.run(download.clone())>"Download exact before-draft JSON"</button>
+        <Show when=move||!valid_summary><p>"Saved draft failed validation; restoration is unavailable."</p></Show>
+        <p>{format!("{} affected constructs · {} retained source bindings",impact_total,source_total)}</p>
+
         <button class="button secondary" disabled=move||busy.get()||!valid_summary on:click=move|_|on_preview.run(preview.clone())>"Preview restoration"</button>
-        <details><summary>"Exact recovery metadata"</summary>
-            <p>{format!("Library {} · record schema {} · record bytes {} · exact raw working-draft bytes {}",saved.record.library_id,saved.record.schema_version,saved.attachment_bytes,saved.record.before_draft.len())}</p>
-            <p>"Immutable record hash"</p><code>{saved.hash.clone()}</code>
-            <p>"Before persisted active-draft hash"</p><code>{saved.record.before_active_hash.clone()}</code>
-            <p>"Before exact raw working-draft hash"</p><code>{saved.record.before_hash.clone()}</code>
-            <p>"After active-draft hash"</p><code>{saved.record.after_hash.clone()}</code>
-            <p>{format!("After attachment kind {} · allocation counters {} → {} · retained high-water mark {}",saved.record.after_kind,saved.record.before_next_id,saved.record.after_next_id,saved.record.allocation_highwater)}</p>
-            <p>"Reviewed proposal revision"</p><code>{saved.record.proposal_revision.clone()}</code>
-            <p>"Recorded source workspace fingerprint"</p><code>{saved.record.source_workspace_fingerprint.clone()}</code>
-        </details>
+
     </section>};
     let saved = StoredValue::new(saved);
     view!{<section class="library-history-record">{metadata}

@@ -248,8 +248,7 @@ fn inherited_methyladenine_survives_a_broken_motif_and_single_stranded_sites_can
     let cutter = analysis::Enzyme {
         name: "fixture blunt boundary".into(),
         recognition: "AAGA".into(),
-        top_cut: 4,
-        bottom_cut: 4,
+        mechanism: collagene_model::restriction::Mechanism::paired(4, 4),
     };
     let fragments = digest(&source, &[cutter]).unwrap();
     let product = &fragments[1].duplex;

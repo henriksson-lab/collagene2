@@ -82,9 +82,7 @@ pub fn TranslationSourceView(
         <section>
             <h3>{snapshot.molecule.name.clone()}</h3>
             <p class="helper">"Original translation source version · read-only. Opening this view does not move the source document's current head."</p>
-            <details style="overflow-wrap:anywhere"><summary>"Source identity"</summary>
-                <p>{format!("Document {} · event {} · revision {}",snapshot.source.document_id,snapshot.source.event_id,snapshot.source.revision)}</p>
-            </details>
+
             <button class="button secondary" on:click=move|_|on_back.run(())>"Back to protein"</button>
             <p class="helper" role="status">{move||if current.get(){status.get()}else{"Workspace changed; reopen the source from the protein.".into()}}</p>
             <crate::assembly::review::assembly_product_view::ReferenceCanvas product=snapshot.molecule.as_ref().clone()

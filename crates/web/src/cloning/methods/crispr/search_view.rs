@@ -66,11 +66,10 @@ pub(super) fn SearchResults(
     page: RwSignal<usize>,
     selected: RwSignal<Option<String>>,
     navigate: Callback<String>,
-    export: Callback<()>,
 ) -> impl IntoView {
     view! {
         {move || search.get().map(|bound| view! {
-            <SearchPage bound page selected navigate export/>
+            <SearchPage bound page selected navigate/>
         })}
     }
 }
@@ -81,7 +80,6 @@ fn SearchPage(
     page: RwSignal<usize>,
     selected: RwSignal<Option<String>>,
     navigate: Callback<String>,
-    export: Callback<()>,
 ) -> impl IntoView {
     let report = &bound.report;
     let summary = format!(
@@ -126,7 +124,7 @@ fn SearchPage(
             <details><summary>"Declared search model"</summary><p>{policy}</p><p>{acceleration}</p>
                 <p class="helper">"Columns describe full-input sequence alignments, including terminal and mixed gap kinds. They are not an assertion about physical heteroduplex structure, cellular activity or cleavage."</p>
             </details>
-            <button class="button secondary" on:click=move |_| export.run(())>"Download off-target report"</button>
+
             {move || bound.with_value(|bound| bound.report.hits.iter().skip(page.get() * 25).take(25).map(|hit| {
                 let id = hit.id.clone();
                 let attr_id = id.clone();
@@ -144,7 +142,7 @@ fn SearchPage(
             <div class="crispr-actions">
                 <button class="button secondary" disabled=move || page.get() == 0
                     on:click=move |_| page.update(|p| *p = p.saturating_sub(1))>"Previous loci"</button>
-                <button class="button secondary" disabled=move || (page.get() + 1) * 25 >= count
+                <button class="button secondary" disabled=move || { (page.get() + 1) * 25 >= count }
                     on:click=move |_| page.update(|p| *p += 1)>"Next loci"</button>
             </div>
             {move || selected.get().and_then(|id| bound.with_value(|bound| {

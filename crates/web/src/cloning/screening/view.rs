@@ -198,74 +198,7 @@ pub(crate) fn ScreeningPanel(
             }
         });
     });
-    let export_alive = alive.clone();
-    let export = Callback::new(move |()| {
-        if workspace_busy.get_untracked() {
-            return;
-        }
-        let Some((capture, value)) = report.get_untracked() else {
-            return;
-        };
-        let current = match get_workspace.run(()) {
-            Ok(value) => value,
-            Err(error) => {
-                status.set(error);
-                return;
-            }
-        };
-        if let Err(error) = capture.guard(
-            &current,
-            &source.get_untracked(),
-            epoch.get_untracked(),
-            &draft.get_untracked(),
-        ) {
-            status.set(error);
-            return;
-        }
-        let bytes = match capture.export_json(value.as_ref()) {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                status.set(error);
-                return;
-            }
-        };
-        let alive = export_alive.clone();
-        let token = generation.get_untracked();
-        wasm_bindgen_futures::spawn_local(async move {
-            let result = crate::io::download::download_guarded(
-                "screening-strategy.json",
-                "application/json",
-                &bytes,
-                move || {
-                    if !alive.load(Ordering::Relaxed)
-                        || generation.try_get_untracked() != Some(token)
-                        || workspace_busy.try_get_untracked() != Some(false)
-                    {
-                        return Err(
-                            "The screening panel or workspace changed; export the current result."
-                                .into(),
-                        );
-                    }
-                    capture.guard(
-                        &get_workspace.run(())?,
-                        &source
-                            .try_get_untracked()
-                            .ok_or("The selected source is unavailable.")?,
-                        epoch
-                            .try_get_untracked()
-                            .ok_or("The workspace is unavailable.")?,
-                        &draft
-                            .try_get_untracked()
-                            .ok_or("The screening setup is unavailable.")?,
-                    )
-                },
-            )
-            .await;
-            if let Err(error) = result {
-                let _ = status.try_set(error);
-            }
-        });
-    });
+
     let navigate = Callback::new(move |(cell, site): (usize, usize)| {
         if workspace_busy.get_untracked() {
             return;
@@ -399,7 +332,7 @@ pub(crate) fn ScreeningPanel(
             </Show>
             <p role="status">{move || status.get()}</p>
             <Show when=move || report.get().is_some()>
-                <button on:click=move |_| export.run(())>"Export complete JSON evidence"</button>
+
                 <label>"Inspect candidate"
                     <select prop:value=move || selected_test.get().to_string()
                         on:change=move |event| { if let Ok(index) = event_target_value(&event).parse::<usize>() { selected_test.set(index); } }>

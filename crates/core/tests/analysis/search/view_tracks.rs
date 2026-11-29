@@ -175,10 +175,15 @@ fn type_iis_recognition_and_actual_strand_cuts_are_separate() {
     assert_eq!(r.items[0].parts, [ReferencePart { start: 2, end: 8 }]);
     assert_eq!(
         r.items[0].cuts,
-        Some(CutPositions {
-            top: Some(9),
-            bottom: Some(13)
-        })
+        vec![collagene_model::restriction::CutPlacement {
+            cut_index: 0,
+            raw: collagene_model::restriction::Cleavage::Paired(
+                collagene_model::restriction::PairedBreak { top: 9, bottom: 13 }
+            ),
+            bounded: Some(collagene_model::restriction::Cleavage::Paired(
+                collagene_model::restriction::PairedBreak { top: 9, bottom: 13 }
+            ))
+        }]
     );
     let cuts = report(
         &m,
@@ -214,19 +219,29 @@ fn reverse_type_iis_and_circular_cut_coordinates_have_literal_oracles() {
     assert_eq!(r.items[0].reverse, Some(true));
     assert_eq!(
         r.items[0].cuts,
-        Some(CutPositions {
-            top: Some(7),
-            bottom: Some(11)
-        })
+        vec![collagene_model::restriction::CutPlacement {
+            cut_index: 0,
+            raw: collagene_model::restriction::Cleavage::Paired(
+                collagene_model::restriction::PairedBreak { top: 7, bottom: 11 }
+            ),
+            bounded: Some(collagene_model::restriction::Cleavage::Paired(
+                collagene_model::restriction::PairedBreak { top: 7, bottom: 11 }
+            ))
+        }]
     );
     let m = Molecule::dna("circular BsaI", "GGTCTCAA", Topology::Circular).unwrap();
     let r = report(&m, 0, 8, &o);
     assert_eq!(
         r.items[0].cuts,
-        Some(CutPositions {
-            top: Some(7),
-            bottom: Some(3)
-        })
+        vec![collagene_model::restriction::CutPlacement {
+            cut_index: 0,
+            raw: collagene_model::restriction::Cleavage::Paired(
+                collagene_model::restriction::PairedBreak { top: 7, bottom: 11 }
+            ),
+            bounded: Some(collagene_model::restriction::Cleavage::Paired(
+                collagene_model::restriction::PairedBreak { top: 7, bottom: 3 }
+            ))
+        }]
     );
 }
 #[test]

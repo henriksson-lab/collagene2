@@ -56,8 +56,7 @@ struct Site {
     index: usize,
     span: (usize, usize),
     ranges: Vec<(f64, f64)>,
-    top: Option<f64>,
-    bottom: Option<f64>,
+    bonds: Vec<(f64, bool)>,
     anchor: f64,
     rank: u64,
     certain: bool,
@@ -259,10 +258,10 @@ impl Cache {
                     .iter()
                     .try_fold(0usize, |total, s| total.checked_add(s.end - s.start))
                     != Some(site.recognition_length)
-                || site.top_cut.is_some_and(|p| p > n || (circular && p == n))
-                || site
-                    .bottom_cut
-                    .is_some_and(|p| p > n || (circular && p == n))
+                || site.cuts.len() > collagene_model::restriction::MAX_CUTS
+                || site.cuts.iter().any(|cut| cut.validate_shape(n).is_err())
+                || crate::restriction::cut_display::bonds(&site.cuts)
+                    .any(|(p, _)| p > n || circular && p == n)
             {
                 cache.failed = true;
                 return cache;
@@ -297,12 +296,8 @@ impl Cache {
                 cache.failed = true;
                 break;
             }
-            let bounds = |cut: Option<usize>, raw: i64| {
-                cut.map(|p| format!("{p} (boundary between bases)"))
-                    .unwrap_or_else(|| format!("unavailable (raw reference boundary {raw})"))
-            };
             let tooltip = format!(
-                "{} · recognition {} · {} · top {} · bottom {} · {}",
+                "{} · recognition {} · {} · {} · {}",
                 site.enzyme,
                 site.spans
                     .iter()
@@ -314,17 +309,16 @@ impl Cache {
                 } else {
                     "forward orientation"
                 },
-                bounds(site.top_cut, site.top_boundary),
-                bounds(site.bottom_cut, site.bottom_boundary),
+                crate::restriction::cut_display::placements(&site.cuts),
                 if site.certain {
                     "certain recognition; cleavage remains an assay assumption"
                 } else {
                     "possible recognition; ambiguous source calls"
                 }
             );
-            let rank = site
-                .top_cut
-                .or(site.bottom_cut)
+            let rank = crate::restriction::cut_display::bonds(&site.cuts)
+                .map(|(boundary, _)| boundary)
+                .min()
                 .unwrap_or(site.recognition_start);
             cache.by_id.insert(site.index, cache.rows.len());
             cache.rows.push(Site {
@@ -335,8 +329,9 @@ impl Cache {
                     .iter()
                     .map(|p| (p.start as f64 / n as f64, p.end as f64 / n as f64))
                     .collect(),
-                top: site.top_cut.map(|p| p as f64 / n as f64),
-                bottom: site.bottom_cut.map(|p| p as f64 / n as f64),
+                bonds: crate::restriction::cut_display::bonds(&site.cuts)
+                    .map(|(p, bottom)| (p as f64 / n as f64, bottom))
+                    .collect(),
                 anchor: rank as f64 / n as f64,
                 rank: rank as u64,
                 certain: site.certain,
@@ -682,7 +677,11 @@ impl Cache {
                 );
                 ctx.stroke();
             }
-            for (cut, top) in [(site.top, true), (site.bottom, false)] {
+            for (cut, top) in site
+                .bonds
+                .iter()
+                .map(|(boundary, bottom)| (Some(*boundary), !*bottom))
+            {
                 if let Some(cut) = cut {
                     let a = project(cut, backbone + if top { -2. } else { -5. });
                     let b = project(cut, backbone + if top { 5. } else { 2. });
@@ -977,7 +976,11 @@ impl Cache {
                 }
                 ctx.stroke();
             }
-            for (cut, top) in [(site.top, true), (site.bottom, false)] {
+            for (cut, top) in site
+                .bonds
+                .iter()
+                .map(|(boundary, bottom)| (Some(*boundary), !*bottom))
+            {
                 let Some(cut) = cut else {
                     continue;
                 };

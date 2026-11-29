@@ -17,14 +17,11 @@ pub enum Field {
     Work,
     Hits,
     Output,
-    Sodium,
-    Strands,
 }
 impl Field {
     pub const MAIN: [Self; 4] = [Self::Minimum, Self::Extra, Self::Mismatches, Self::Prime];
     pub const SCORES: [Self; 3] = [Self::Match, Self::Mismatch, Self::Score];
     pub const BUDGET: [Self; 3] = [Self::Work, Self::Hits, Self::Output];
-    pub const THERMO: [Self; 2] = [Self::Sodium, Self::Strands];
     pub fn label(self) -> &'static str {
         match self {
             Self::Minimum => "Minimum annealed bases",
@@ -37,24 +34,24 @@ impl Field {
             Self::Work => "Shared work allowance",
             Self::Hits => "Retained hit allowance",
             Self::Output => "Output allocation charge allowance (bytes)",
-            Self::Sodium => "Sodium (mM)",
-            Self::Strands => "Total strands (nM)",
         }
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Draft {
     pub text: String,
-    values: [String; 12],
+    values: [String; 10],
+    pub thermo: super::conditions::Draft,
 }
 impl Default for Draft {
     fn default() -> Self {
         Self {
             text: String::new(),
             values: [
-                "12", "200", "2", "0", "2", "-3", "12", "20000000", "1000", "8388608", "50", "500",
+                "12", "200", "2", "0", "2", "-3", "12", "20000000", "1000", "8388608",
             ]
             .map(String::from),
+            thermo: super::conditions::Draft::default(),
         }
     }
 }
@@ -89,13 +86,7 @@ impl Draft {
             output_charge: self.number(Field::Output)?,
         };
         Budget::new(budget).map_err(|e| e.to_string())?;
-        let sodium: f64 = self.number(Field::Sodium)?;
-        let strands: f64 = self.number(Field::Strands)?;
-        let conditions = ThermoConditions {
-            sodium_molar: sodium / 1000.,
-            total_strand_molar: strands * 1e-9,
-        };
-        conditions.validate().map_err(|e| e.to_string())?;
+        let conditions = self.thermo.prepare()?;
         Ok((collection, options, budget, conditions))
     }
 }
@@ -243,63 +234,6 @@ pub fn spans(hit: &Hit) -> Vec<(usize, usize)> {
     }
     spans
 }
-/// Stream a complete bounded export without constructing a second JSON value tree.
-pub fn export_json(
-    capture: &Capture,
-    report: &collagene_core::cloning::pcr::collection_binding::Report,
-) -> Result<Vec<u8>, String> {
-    #[derive(serde::Serialize)]
-    struct Evidence<'a> {
-        schema_version: u32,
-        source: &'a SourceInfo,
-        context_revision: &'a str,
-        collection: &'a Collection,
-        options: &'a Options,
-        budget: BudgetLimits,
-        conditions: &'a ThermoConditions,
-        report: &'a collagene_core::cloning::pcr::collection_binding::Report,
-    }
-    struct Bytes(Vec<u8>);
-    impl std::io::Write for Bytes {
-        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            const MAX: usize = 32 * 1024 * 1024;
-            let needed = self
-                .0
-                .len()
-                .checked_add(bytes.len())
-                .filter(|n| *n <= MAX)
-                .ok_or_else(|| std::io::Error::other("Binding export exceeds 32 MiB"))?;
-            if needed > self.0.capacity() {
-                let capacity = needed
-                    .max(self.0.capacity().saturating_mul(2))
-                    .max(1024)
-                    .min(MAX);
-                self.0
-                    .try_reserve_exact(capacity - self.0.len())
-                    .map_err(|_| std::io::Error::other("Binding export allocation failed"))?;
-            }
-            self.0.extend_from_slice(bytes);
-            Ok(bytes.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let (collection, options, budget, conditions) = capture.draft.prepare()?;
-    let evidence = Evidence {
-        schema_version: 1,
-        source: &capture.source,
-        context_revision: &capture.context_revision,
-        collection: &collection,
-        options: &options,
-        budget,
-        conditions: &conditions,
-        report,
-    };
-    let mut bytes = Bytes(Vec::new());
-    serde_json::to_writer(&mut bytes, &evidence).map_err(|e| e.to_string())?;
-    Ok(bytes.0)
-}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -379,7 +313,7 @@ mod lifecycle_tests {
         assert!(!capture.current(&source, 5, 3, &capture.draft, "r"));
         assert!(!capture.current(&source, 5, 2, &capture.draft, "changed"));
         let mut changed = capture.draft.clone();
-        changed.set(Field::Sodium, "100".into());
+        changed.thermo.sodium = "100".into();
         assert!(!capture.current(&source, 5, 2, &changed, "r"));
         changed = capture.draft.clone();
         changed.text = "x\tACGT".into();

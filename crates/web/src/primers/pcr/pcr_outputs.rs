@@ -245,7 +245,8 @@ pub fn PcrOutputsPanel(
                     view!{
                         <article class="mutation-product">
                             <label><input type="radio" name="pcr-output-geometry" prop:checked=move||selected.get()==Some(index) disabled=move||busy.get() on:change=move|_|{selected.set(Some(index));name.set(default_name.clone());sequence_page.set(0);status.set(String::new());}/>{format!("Product {} · {} bp",index+1,product.molecule.sequence.len())}</label>
-                            <p class="helper">{format!("Forward-role {} at base {} · reverse-role {} at base {}{} · {} projected annotations",geometry.forward_primer,geometry.forward_start+1,geometry.reverse_primer,geometry.reverse_start+1,if geometry.crosses_origin{" · crosses template origin"}else{""},product.molecule.features.len())}</p>
+                            <p class="helper">{format!("Forward binding at base {} · reverse binding at base {}{} · {} projected annotations",geometry.forward_start+1,geometry.reverse_start+1,if geometry.crosses_origin{" · crosses template origin"}else{""},product.molecule.features.len())}</p>
+                            <ul>{geometry.primer_witnesses.iter().map(|w|view!{<li>{format!("Primer occurrence {} ({}) → occurrence {} ({})",w.forward_index+1,w.forward_primer,w.reverse_index+1,w.reverse_primer)}</li>}).collect_view()}</ul>
                         </article>
                     }
                 }).collect_view());

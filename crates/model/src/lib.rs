@@ -2,6 +2,7 @@ pub mod annotations;
 pub mod bounds;
 pub mod decode;
 pub mod genbank_edit;
+pub mod restriction;
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

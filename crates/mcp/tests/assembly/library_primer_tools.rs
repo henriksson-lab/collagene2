@@ -89,11 +89,11 @@ fn fixture() -> (Workspace, Value) {
     };
     options.primer_options.min_length = 8;
     options.primer_options.max_length = 8;
-    options.primer_options.min_gc_fraction = 0.;
-    options.primer_options.max_gc_fraction = 1.;
-    options.primer_options.max_tm_difference_c = 100.;
-    options.primer_options.max_homopolymer = 200;
-    options.primer_options.max_three_prime_complementarity = 200;
+    options.primer_options.criteria.min_gc_fraction = 0.;
+    options.primer_options.criteria.max_gc_fraction = 1.;
+    options.primer_options.criteria.max_tm_difference_c = 100.;
+    options.primer_options.criteria.max_homopolymer = 200;
+    options.primer_options.criteria.max_three_prime_complementarity = 200;
     let query = json!({"matrix":{"design":{"id":"sdk-library","name":"Independent SDK insertions","circular":false,"bins":bins,"material_bindings":[],"method":{"Overlap":{"overlaps":[8],"options":collagene_core::cloning::overlap::profiles::ProfileOptions::default(),"finishing":"ReferenceOnly"}}},"rows":rows},"options":options,"limits":native::Limits::default()});
     (w, query)
 }

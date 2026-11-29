@@ -459,7 +459,7 @@ impl CollageneServer {
         }).await
     }
     #[tool(
-        description = "Save an immutable candidate plan binding an independent target and input revisions. DeclareSourceModifications accepts only an explicit Input source with Dam/Dcm/CpG generation assumptions; CheckedDigest pins an exact CatalogSelection and explicit inspection limits, consumes freshly reconstructed tracked strands and reports the fixed current positional profile. DeclareSourceTermini requires an original intact linear DNA Input and explicit left/right5-prime/3-prime assumptions; it cannot promote Step, ssDNA, circular, imported physical or reference-only states, infer chemistry from metadata or repair a graph. OverlapExtension requires two freshly reconstructed intact linear duplexes, explicit orientations and terminal pairing/search options; it reciprocally extends A.top/B.bottom and can feed actual outer-primer PCR. A sequence-only Overlap/ProfiledOverlap cannot supply that physical template. Saving never verifies or applies a plan. Duplicate submissions are idempotent."
+        description = "Save an immutable candidate plan binding an independent target and input revisions. DeclareSourceModifications accepts only an explicit Input source with Dam/Dcm/CpG generation assumptions; CheckedDigest pins an exact CatalogSelection and explicit inspection limits, consumes freshly reconstructed tracked strands and reports the fixed current positional profile. StagedDigest uses the same canonical plan: one stage is simultaneous, later stages retain every DNA fragment and carried enzyme. Declare complete active CatalogSelection, nullable conditions, explicit cited heat/cleanup actions and one selected cut-order path index per stage. Cleanup never implies DNA isolation; assay conditions stay separate from physical eligibility. DeclareSourceTermini requires an original intact linear DNA Input and explicit left/right5-prime/3-prime assumptions; it cannot promote Step, ssDNA, circular, imported physical or reference-only states, infer chemistry from metadata or repair a graph. OverlapExtension requires two freshly reconstructed intact linear duplexes, explicit orientations and terminal pairing/search options; it reciprocally extends A.top/B.bottom and can feed actual outer-primer PCR. A sequence-only Overlap/ProfiledOverlap cannot supply that physical template. Saving never verifies or applies a plan. Duplicate submissions are idempotent."
     )]
     pub(crate) fn propose_plan(
         &self,
@@ -629,6 +629,55 @@ impl CollageneServer {
                 })
             })
             .collect();
+        let staged_reports: Vec<_> = report
+            .physical_processing_reports
+            .iter()
+            .filter_map(|step| match &step.evidence {
+                verification::evidence::PhysicalProcessingEvidence::StagedDigest(digest) => {
+                    Some((step.step_index, digest))
+                }
+                _ => None,
+            })
+            .collect();
+        let staged_digests: Vec<_> = staged_reports.iter().take(25).map(|(step_index, digest)| {
+            let program: Vec<_> = digest.request.stages.iter().enumerate().map(|(index, stage)| {
+                json!({
+                    "stage_index": index,
+                    "active_enzyme_ids": stage.selection.enzymes.iter().map(|enzyme| &enzyme.id).collect::<Vec<_>>(),
+                    "conditions_declared": stage.conditions.is_some(),
+                    "post_stage_action_count": stage.after.len(),
+                })
+            }).collect();
+            json!({
+                "step_index": step_index,
+                "engine_version": digest.engine_version,
+                "context_revision": digest.context_revision,
+                "source_revision": digest.source_revision,
+                "source_state_revision": digest.source_state_revision,
+                "mode": digest.request.mode,
+                "requested_stage_count": digest.request.stages.len(),
+                "assessed_stage_count": digest.stages.len(),
+                "assessed_stages": digest.stages.iter().map(|stage| json!({
+                    "stage_index": stage.stage_index,
+                    "carried_enzyme_ids": stage.carried_enzyme_ids,
+                    "added_enzyme_ids": stage.added_enzyme_ids,
+                    "incoming_fragment_count": stage.parents.len(),
+                    "outgoing_fragment_count": stage.parents.iter().map(|parent| parent.products.len()).sum::<usize>(),
+                    "parent_scans_complete": stage.parents.iter().all(|parent| parent.complete),
+                    "parent_products_determined": stage.parents.iter().all(|parent| parent.products_determined),
+                    "documented_action_count": stage.actions.len(),
+                })).collect::<Vec<_>>(),
+                "program": program,
+                "complete": digest.complete,
+                "conditions_resolved": digest.conditions_resolved,
+                "final_fragment_count": digest.products.len(),
+                "selected_path": digest.request.selected_path,
+                "selected_product": digest.selected,
+                "materialized_bytes": digest.materialized_bytes,
+                "cleavage_work": digest.cleavage_work,
+                "full_evidence_artifact": artifact,
+            })
+        }).collect();
         output(json!({
             "plan_revision": report.plan_revision,
             "target_revision": report.target_revision,
@@ -642,6 +691,9 @@ impl CollageneServer {
             "exhaustive_alternative_search": report.exhaustive_alternative_search,
             "scientific_step_count": scientific_step_count,
             "reference_step_count": reference_step_count,
+            "staged_digest_count": staged_reports.len(),
+            "staged_digests": staged_digests,
+            "staged_digests_preview_truncated": staged_reports.len() > staged_digests.len(),
             "artifact_id": artifact,
         }))
     }

@@ -71,7 +71,7 @@ fn fixture() -> (Workspace, MaterialSelection, EventBinding) {
     (commit.workspace, root, original)
 }
 #[test]
-fn route_response_and_export_remain_bound_to_exact_selected_event_workspace_and_epoch() {
+fn route_response_remains_bound_to_exact_selected_event_workspace_and_epoch() {
     let (frame, root, original) = fixture();
     let before = serde_json::to_value(&frame).unwrap();
     let capture = Capture::new(&frame, root.clone(), 6).unwrap();
@@ -92,8 +92,7 @@ fn route_response_and_export_remain_bound_to_exact_selected_event_workspace_and_
     let mut invented = report.clone();
     invented.fresh_assessment_performed = true;
     assert!(capture.validate_report(&invented).is_err());
-    assert!(model::export_json(&invented).is_err());
-    let bytes = model::export_json(&report).unwrap();
+    let bytes = serde_json::to_vec(&report).unwrap();
     let reopened: route::Report = serde_json::from_slice(&bytes).unwrap();
     capture.validate_report(&reopened).unwrap();
     assert_eq!(reopened.edges.len(), report.edges.len());
@@ -123,7 +122,7 @@ fn limited_route_keeps_explicit_frontier_and_recorded_status_is_not_current_mate
             .all(|boundary| boundary.omitted_direct_occurrences > 0)
     );
     let restored: route::Report =
-        serde_json::from_slice(&model::export_json(&report).unwrap()).unwrap();
+        serde_json::from_slice(&serde_json::to_vec(&report).unwrap()).unwrap();
     assert_eq!(restored.boundaries.len(), report.boundaries.len());
     assert!(!restored.complete);
     let label = model::recorded_label(Some(&route::Recorded::Run {

@@ -473,7 +473,7 @@ pub fn ConstructQcPanel(
                 </button>
                 {move || draft.with(|d| d.options.references.iter().map(|reference| {
                     let id = reference.id.clone();
-                    let label = format!("{} · {} bases · {}", id, reference.sequence.len(), reference.sequence_revision);
+                    let label = format!("{} · {} bases", id, reference.sequence.len());
                     view! {<p>{label}<button class="text-tool" on:click=move |_| {
                         let outcome = draft.try_update(|d| d.remove_reference(&id));
                         if let Some(Err(error)) = outcome { status.set(error); }

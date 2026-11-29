@@ -370,7 +370,11 @@ fn factual_enzyme_profiles_and_linear_edge_recognition_are_distinct_from_cleavab
     ] {
         let p = kind.profile();
         assert_eq!(
-            (p.recognition.as_str(), p.top_cut, p.bottom_cut),
+            (
+                p.recognition.as_str(),
+                p.mechanism.require_single_pair().unwrap().top,
+                p.mechanism.require_single_pair().unwrap().bottom
+            ),
             (motif, top, bottom)
         );
     }

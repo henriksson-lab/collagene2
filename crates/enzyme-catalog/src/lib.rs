@@ -5,12 +5,16 @@
 pub mod hosts;
 pub mod setup;
 
+use collagene_model::restriction::Mechanism;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
+use std::sync::{Arc, OnceLock};
 
-pub const SCHEMA_VERSION: u32 = 5;
+pub const SCHEMA_VERSION: u32 = 7;
 pub const MAX_JSON_BYTES: usize = 2 * 1024 * 1024;
+/// Bounded exact-product sources for 266 current families plus retained/shared facts.
+pub const MAX_SOURCES: usize = 512;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error(pub String);
 impl std::fmt::Display for Error {
@@ -55,19 +59,14 @@ dto!(Alias {
     shared: bool,
     citations: Vec<Citation>
 });
-// Boundaries are between bases, relative to the forward recognition start.
-// The bottom boundary uses the same forward coordinate axis; Type IIS may lie outside it.
-dto!(Geometry {
-    recognition: String,
-    top_cut: i32,
-    bottom_cut: i32
-});
 /// Positive substrate requirements are independent of inhibition/sensitivity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub enum CleavageRequirement {
     None,
     DamN6A,
+    UnassessedContext { source_reason: String },
 }
 impl CleavageRequirement {
     /// Structural meaning of the one admitted positive-requirement identity.
@@ -77,16 +76,23 @@ impl CleavageRequirement {
         id: &str,
         name: &str,
         recognition: &str,
-        top_cut: i32,
-        bottom_cut: i32,
+        mechanism: &Mechanism,
     ) -> Result<(), Error> {
         let dpni = id == "dpni"
             && name == "DpnI"
             && recognition == "GATC"
-            && top_cut == 2
-            && bottom_cut == 2;
+            && mechanism == &Mechanism::paired(2, 2);
         match self {
             Self::DamN6A if dpni => Ok(()),
+            Self::UnassessedContext { source_reason }
+                if !id.eq_ignore_ascii_case("dpni")
+                    && !name.eq_ignore_ascii_case("dpni")
+                    && !source_reason.is_empty()
+                    && source_reason.len() <= 1024
+                    && !source_reason.chars().any(char::is_control) =>
+            {
+                Ok(())
+            }
             Self::None
                 if !id.eq_ignore_ascii_case("dpni") && !name.eq_ignore_ascii_case("dpni") =>
             {
@@ -99,7 +105,8 @@ impl CleavageRequirement {
 dto!(Enzyme {
     id: String,
     name: String,
-    geometry: Geometry,
+    recognition: String,
+    mechanism: Mechanism,
     requirement: CleavageRequirement,
     aliases: Vec<Alias>,
     citations: Vec<Citation>
@@ -146,6 +153,7 @@ pub enum FactValue {
     LessThanPercent(u8),
     Methylation(Sensitivity),
     Unknown(String),
+    Untested,
 }
 dto!(Evidence {
     condition: Condition,
@@ -176,7 +184,8 @@ dto!(Edition {
     enzymes: Vec<Enzyme>,
     formulations: Vec<Formulation>,
     #[serde(deserialize_with = "hosts::deserialize_hosts")]
-    hosts: Vec<hosts::HostPreset>
+    hosts: Vec<hosts::HostPreset>,
+    sequential_guidance: Vec<setup::SequentialGuidance>
 });
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Lookup<'a, T> {
@@ -186,6 +195,7 @@ pub enum Lookup<'a, T> {
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Relation {
+    UnresolvedMechanism,
     SameIdentity,
     SameCutIsoschizomers,
     Neoschizomers,
@@ -204,7 +214,7 @@ pub enum Resolution<'a> {
 /// A validated snapshot. No API mutates an installed edition.
 #[derive(Debug, Clone)]
 pub struct Catalog {
-    edition: Edition,
+    edition: Arc<Edition>,
     content_hash: String,
 }
 fn norm(s: &str) -> String {
@@ -246,6 +256,13 @@ fn serialized_preflight(e: &Edition) -> Result<(), Error> {
         .map_err(|_| Error("edition exceeds serialized byte limit".into()))
 }
 fn canonicalize(e: &mut Edition) {
+    for guidance in &mut e.sequential_guidance {
+        guidance
+            .citations
+            .sort_by_key(|citation| (citation.source.clone(), citation.locator.clone()));
+    }
+    e.sequential_guidance
+        .sort_by_key(|guidance| serde_json::to_string(guidance).unwrap_or_default());
     e.sources.sort_by(|a, b| a.id.cmp(&b.id));
     e.enzymes.sort_by(|a, b| a.id.cmp(&b.id));
     e.formulations.sort_by(|a, b| a.id.cmp(&b.id));
@@ -275,7 +292,16 @@ fn source_facts(e: &Edition, source: &str) -> Result<String, Error> {
     let mut assertions = Vec::new();
     for en in &e.enzymes {
         if en.citations.iter().any(|c| c.source == source) {
-            assertions.push(serde_json::json!({"enzyme":en.id,"name":en.name,"geometry":en.geometry,"requirement":en.requirement,"citations":en.citations.iter().filter(|c|c.source==source).collect::<Vec<_>>()}));
+            assertions.push(serde_json::json!({
+                "enzyme": en.id,
+                "name": en.name,
+                "recognition": en.recognition,
+                "mechanism": en.mechanism,
+                "requirement": en.requirement,
+                "citations": en.citations.iter()
+                    .filter(|citation| citation.source == source)
+                    .collect::<Vec<_>>(),
+            }));
         }
         for a in &en.aliases {
             if a.citations.iter().any(|c| c.source == source) {
@@ -308,6 +334,15 @@ fn source_facts(e: &Edition, source: &str) -> Result<String, Error> {
             assertions.push(serde_json::json!({"host":host.id,"record":host}));
         }
     }
+    for guidance in &e.sequential_guidance {
+        if guidance
+            .citations
+            .iter()
+            .any(|citation| citation.source == source)
+        {
+            assertions.push(serde_json::json!({"sequential_guidance":guidance}));
+        }
+    }
     assertions.sort_by_key(|v| v.to_string());
     hash(&assertions)
 }
@@ -332,7 +367,10 @@ pub fn seal(mut edition: Edition) -> Result<Edition, Error> {
 }
 impl Catalog {
     pub fn builtin() -> Result<Self, Error> {
-        Self::from_json(include_bytes!("../data/catalog.json"))
+        static BUILTIN: OnceLock<Result<Catalog, Error>> = OnceLock::new();
+        BUILTIN
+            .get_or_init(|| Self::from_json(include_bytes!("../data/catalog.json")))
+            .clone()
     }
     pub fn from_json(bytes: &[u8]) -> Result<Self, Error> {
         if bytes.len() > MAX_JSON_BYTES {
@@ -356,7 +394,7 @@ impl Catalog {
         };
         let content_hash = blake3::hash(&bytes).to_hex().to_string();
         Ok(Self {
-            edition: e,
+            edition: Arc::new(e),
             content_hash,
         })
     }
@@ -367,7 +405,7 @@ impl Catalog {
         &self.content_hash
     }
     pub fn to_json(&self) -> Result<Vec<u8>, Error> {
-        serde_json::to_vec(&self.edition).map_err(|e| Error(e.to_string()))
+        serde_json::to_vec(self.edition.as_ref()).map_err(|e| Error(e.to_string()))
     }
     pub fn lookup_enzyme(&self, name: &str) -> Lookup<'_, Enzyme> {
         lookup(&self.edition.enzymes, name, |e| {
@@ -412,10 +450,14 @@ impl Catalog {
         if a.id == b.id {
             return Ok(Relation::SameIdentity);
         }
-        let ga = canonical_geometry(&a.geometry);
-        let gb = canonical_geometry(&b.geometry);
+        let ga = canonical_geometry(a)?;
+        let gb = canonical_geometry(b)?;
         Ok(if ga.0 != gb.0 {
             Relation::DifferentRecognition
+        } else if matches!(a.mechanism, Mechanism::Unsupported(_))
+            || matches!(b.mechanism, Mechanism::Unsupported(_))
+        {
+            Relation::UnresolvedMechanism
         } else if ga == gb {
             Relation::SameCutIsoschizomers
         } else {
@@ -447,7 +489,7 @@ impl Catalog {
         }
         let known: Vec<_> = evidence
             .iter()
-            .filter(|e| !matches!(e.value, FactValue::Unknown(_)))
+            .filter(|e| !matches!(e.value, FactValue::Unknown(_) | FactValue::Untested))
             .collect();
         if known.is_empty() {
             return Ok(Resolution::Unknown(evidence));
@@ -482,7 +524,7 @@ fn lookup<'a, T>(
         _ => Lookup::Ambiguous(found),
     }
 }
-fn canonical_geometry(g: &Geometry) -> (String, i32, i32) {
+fn canonical_geometry(g: &Enzyme) -> Result<(String, Mechanism), Error> {
     let rev: String = g
         .recognition
         .chars()
@@ -505,10 +547,22 @@ fn canonical_geometry(g: &Geometry) -> (String, i32, i32) {
             _ => 'N',
         })
         .collect();
-    let n = g.recognition.len() as i32;
-    let f = (g.recognition.clone(), g.top_cut, g.bottom_cut);
-    let r = (rev, n - g.bottom_cut, n - g.top_cut);
-    std::cmp::min(f, r)
+    let normalize = |mut mechanism: Mechanism| {
+        if let Mechanism::Deterministic { cuts } = &mut mechanism {
+            cuts.sort();
+        }
+        mechanism
+    };
+    let forward = (g.recognition.clone(), normalize(g.mechanism.clone()));
+    let reverse = (
+        rev,
+        normalize(
+            g.mechanism
+                .reversed(g.recognition.len())
+                .map_err(|e| Error(e.to_string()))?,
+        ),
+    );
+    Ok(std::cmp::min(forward, reverse))
 }
 fn citations(cs: &[Citation], sources: &BTreeSet<&str>) -> Result<(), Error> {
     if cs.is_empty() || cs.len() > 16 {
@@ -568,8 +622,9 @@ fn validate(e: &Edition) -> Result<(), Error> {
     if e.schema_version != SCHEMA_VERSION || !bounded(&e.edition, 128) || !date(&e.curated_on) {
         return fail("invalid edition/schema");
     };
-    if e.sources.is_empty()
-        || e.sources.len() > 128
+    if e.sequential_guidance.len() > 16
+        || e.sources.is_empty()
+        || e.sources.len() > MAX_SOURCES
         || e.enzymes.is_empty()
         || e.enzymes.len() > 1000
         || e.formulations.len() > 2000
@@ -623,21 +678,20 @@ fn validate(e: &Edition) -> Result<(), Error> {
         if !ids.insert(en.id.as_str()) {
             return fail("duplicate enzyme id");
         };
-        let g = &en.geometry;
+        let g = en;
         if g.recognition.is_empty()
             || g.recognition.len() > 64
             || !g
                 .recognition
                 .bytes()
                 .all(|c| b"ACGTRYSWKMBDHVN".contains(&c))
-            || !(-1024..=1024).contains(&g.top_cut)
-            || !(-1024..=1024).contains(&g.bottom_cut)
         {
             return fail("invalid recognition geometry");
         };
+        g.mechanism.validate().map_err(|e| Error(e.to_string()))?;
         en.requirement
-            .validate_for(&en.id, &en.name, &g.recognition, g.top_cut, g.bottom_cut)?;
-        if en.requirement == CleavageRequirement::None
+            .validate_for(&en.id, &en.name, &g.recognition, &g.mechanism)?;
+        if en.requirement != CleavageRequirement::DamN6A
             && en
                 .aliases
                 .iter()
@@ -646,6 +700,13 @@ fn validate(e: &Edition) -> Result<(), Error> {
             return fail("DpnI alias cannot bypass its positive cleavage requirement");
         }
         citations(&en.citations, &source_ids)?;
+    }
+    for (index, guidance) in e.sequential_guidance.iter().enumerate() {
+        guidance.validate()?;
+        citations(&guidance.citations, &source_ids)?;
+        if e.sequential_guidance[..index].contains(guidance) {
+            return fail("duplicate sequential guidance");
+        }
     }
     let mut formids = BTreeSet::new();
     for f in &e.formulations {
@@ -662,6 +723,9 @@ fn validate(e: &Edition) -> Result<(), Error> {
         if let Some(setup) = &f.setup {
             setup.validate()?;
             citations(&setup.citations, &source_ids)?;
+            for heat in &setup.heat_inactivation {
+                citations(&heat.citations, &source_ids)?;
+            }
         }
         for v in &f.evidence {
             if !bounded(&v.context, 256)
@@ -682,6 +746,7 @@ fn validate(e: &Edition) -> Result<(), Error> {
             };
             let valid = match (&v.condition, &v.value) {
                 (_, FactValue::Unknown(s)) => bounded(s, 1024),
+                (Condition::BufferActivity { .. }, FactValue::Untested) => true,
                 (Condition::IncubationTemperature, FactValue::TemperatureMilliC(t)) => {
                     (0..=100000).contains(t)
                 }
@@ -753,7 +818,8 @@ fn date(s: &str) -> bool {
 }
 
 fn capacity(e: &Edition) -> Result<(), Error> {
-    if e.sources.len() > 128
+    if e.sequential_guidance.len() > 16
+        || e.sources.len() > MAX_SOURCES
         || e.enzymes.len() > 1000
         || e.formulations.len() > 2000
         || e.hosts.len() > hosts::MAX_HOSTS

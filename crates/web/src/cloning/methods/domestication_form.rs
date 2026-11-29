@@ -165,7 +165,8 @@ pub enum PreparationKind {
 /// Editable raw values survive route switches, including unfinished numbers.
 #[derive(Clone, PartialEq, Eq)]
 pub struct OverlapForm {
-    pub values: [String; 16],
+    pub values: [String; 14],
+    pub thermo: crate::primers::conditions::Draft,
 }
 impl Default for OverlapForm {
     fn default() -> Self {
@@ -175,21 +176,20 @@ impl Default for OverlapForm {
             values: [
                 p.min_length.to_string(),
                 p.max_length.to_string(),
-                p.target_tm_c.to_string(),
-                p.max_tm_difference_c.to_string(),
-                p.min_gc_fraction.to_string(),
-                p.max_gc_fraction.to_string(),
-                p.max_homopolymer.to_string(),
-                p.max_three_prime_complementarity.to_string(),
-                p.max_pairs.to_string(),
+                p.criteria.target_tm_c.to_string(),
+                p.criteria.max_tm_difference_c.to_string(),
+                p.criteria.min_gc_fraction.to_string(),
+                p.criteria.max_gc_fraction.to_string(),
+                p.criteria.max_homopolymer.to_string(),
+                p.criteria.max_three_prime_complementarity.to_string(),
+                p.criteria.max_pairs.to_string(),
                 o.homology_flank.to_string(),
                 o.max_oligo_length.to_string(),
                 o.min_paired_bases.to_string(),
                 o.max_comparisons.to_string(),
                 o.max_candidates.to_string(),
-                p.conditions.sodium_molar.to_string(),
-                p.conditions.total_strand_molar.to_string(),
             ],
+            thermo: crate::primers::conditions::Draft::default(),
         }
     }
 }
@@ -223,20 +223,19 @@ impl OverlapForm {
         let mut o = collagene_core::cloning::overlap::extension::primers::Options::default();
         o.primer_options.min_length = integer(0)?;
         o.primer_options.max_length = integer(1)?;
-        o.primer_options.target_tm_c = real(2)?;
-        o.primer_options.max_tm_difference_c = real(3)?;
-        o.primer_options.min_gc_fraction = real(4)?;
-        o.primer_options.max_gc_fraction = real(5)?;
-        o.primer_options.max_homopolymer = integer(6)?;
-        o.primer_options.max_three_prime_complementarity = integer(7)?;
-        o.primer_options.max_pairs = integer(8)?;
+        o.primer_options.criteria.target_tm_c = real(2)?;
+        o.primer_options.criteria.max_tm_difference_c = real(3)?;
+        o.primer_options.criteria.min_gc_fraction = real(4)?;
+        o.primer_options.criteria.max_gc_fraction = real(5)?;
+        o.primer_options.criteria.max_homopolymer = integer(6)?;
+        o.primer_options.criteria.max_three_prime_complementarity = integer(7)?;
+        o.primer_options.criteria.max_pairs = integer(8)?;
         o.homology_flank = integer(9)?;
         o.max_oligo_length = integer(10)?;
         o.min_paired_bases = integer(11)?;
         o.max_comparisons = integer(12)?;
         o.max_candidates = integer(13)?;
-        o.primer_options.conditions.sodium_molar = real(14)?;
-        o.primer_options.conditions.total_strand_molar = real(15)?;
+        o.primer_options.criteria.conditions = self.thermo.prepare()?;
         Ok(o)
     }
 }

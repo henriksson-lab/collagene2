@@ -351,17 +351,20 @@ async fn retrieve_addgene_selection<T: Transport>(
     let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
     catalog.import_download(sequence_id, &bytes, &now)
 }
+pub(super) fn public_client() -> Result<Client, SourceError> {
+    Client::builder()
+        .redirect(Policy::none())
+        .no_proxy()
+        .dns_resolver(Arc::new(PublicResolver))
+        .timeout(REQUEST_TIMEOUT)
+        .connect_timeout(Duration::from_secs(10))
+        .user_agent(concat!("Collagene2/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|_| SourceError::InvalidConfig)
+}
 impl SourceClient {
     pub fn new(config: Config) -> Result<Self, SourceError> {
-        let client = Client::builder()
-            .redirect(Policy::none())
-            .no_proxy()
-            .dns_resolver(Arc::new(PublicResolver))
-            .timeout(REQUEST_TIMEOUT)
-            .connect_timeout(Duration::from_secs(10))
-            .user_agent(concat!("Collagene2/", env!("CARGO_PKG_VERSION")))
-            .build()
-            .map_err(|_| SourceError::InvalidConfig)?;
+        let client = public_client()?;
         Ok(Self {
             transport: Arc::new(NativeTransport { client }),
             config,

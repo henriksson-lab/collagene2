@@ -4,11 +4,14 @@ use crate::{
     chemistry,
     sequence::analysis::{self, Enzyme},
 };
-use collagene_model::{Alphabet, Error, Location, Molecule, Sequence, Topology};
+use collagene_model::{
+    Alphabet, Error, Location, Molecule, Sequence, Topology,
+    restriction::{CutPlacement, Mechanism},
+};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, io::Write};
-pub const ENGINE_VERSION: &str = "restriction-inspection-1";
-const INSPECTION_ASSUMPTIONS: &str = "Recognition and reference top-strand lengths do not establish experimental cleavage. Products assume complete cleavage of intact, unmodified-in-effect duplex DNA; methylation, reagent conditions and reaction success are not assessed.";
+pub const ENGINE_VERSION: &str = "restriction-inspection-2";
+const INSPECTION_ASSUMPTIONS: &str = "Recognition and reference top-strand lengths do not establish experimental cleavage. Products assume complete cleavage of intact, unmodified-in-effect duplex DNA with required cofactors and coupled-site prerequisites satisfied. These conditions are not freshly established; methylation, reagent conditions and reaction success are not assessed.";
 const SCAN_ASSUMPTIONS: &str = "Recognition evidence does not establish experimental cleavage. This scan computes no physical fragments or reference top-strand product lengths; methylation, reagent conditions and reaction success are not assessed.";
 const MAX_SOURCE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_REPORT_BYTES: usize = 16 * 1024 * 1024;
@@ -25,11 +28,33 @@ impl Default for InspectionOptions {
         }
     }
 }
-dto! {#[derive(PartialEq,Eq)] pub struct EnzymeSpec {pub name:String,pub recognition:String,pub top_cut:i32,pub bottom_cut:i32}}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub struct EnzymeSpec {
+        pub name: String,
+        pub recognition: String,
+        pub mechanism: Mechanism,
+    }
+}
 dto! {#[derive(PartialEq,Eq)] pub struct ReferenceSpan {pub start:usize,pub end:usize}}
-enumeration! {pub enum SiteDiagnostic {PossibleRecognition,CutsOutsideSubstrate,AmbiguousStrandGeometry}}
+enumeration! {pub enum SiteDiagnostic {PossibleRecognition,CutsOutsideSubstrate,AmbiguousStrandGeometry,UnsupportedMechanism}}
 enumeration! {pub enum InspectionLimit {Comparisons,Sites,Fragments,ReportBytes}}
-dto! {#[derive(PartialEq,Eq)] pub struct InspectionSite {pub index:usize,pub enzyme_index:usize,pub enzyme:String,pub recognition_start:usize,pub recognition_length:usize,pub reverse:bool,pub certain:bool,pub spans:Vec<ReferenceSpan>,pub top_boundary:i64,pub bottom_boundary:i64,pub top_cut:Option<usize>,pub bottom_cut:Option<usize>,pub diagnostics:Vec<SiteDiagnostic>}}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub struct InspectionSite {
+        pub index: usize,
+        pub enzyme_index: usize,
+        pub enzyme: String,
+        pub recognition_start: usize,
+        pub recognition_length: usize,
+        pub reverse: bool,
+        pub certain: bool,
+        pub spans: Vec<ReferenceSpan>,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, CutPlacement, 8>")]
+        pub cuts: Vec<CutPlacement>,
+        pub diagnostics: Vec<SiteDiagnostic>,
+    }
+}
 dto! {pub struct FragmentSummary {pub index:usize,pub top_start:usize,pub bottom_start:i64,pub duplex:chemistry::DuplexSummary}}
 dto! {pub struct RestrictionInspection {pub engine_version:String,pub source_role:String,pub source_revision:String,pub options_revision:String,pub geometry_revision:String,pub batch_revision:String,pub source_length:usize,pub topology:Topology,pub enzymes:Vec<EnzymeSpec>,pub options:InspectionOptions,pub sites:Vec<InspectionSite>,pub scan_complete:bool,pub products_determined:bool,pub comparisons:u64,pub limits:Vec<InspectionLimit>,pub ref_top_lengths:Option<Vec<usize>>,pub fragments:Vec<FragmentSummary>,pub diagnostics:Vec<String>}}
 pub const RECIPE_KEY: &str = "restriction_inspection:recipe";
@@ -79,8 +104,7 @@ fn specs(enzymes: &[Enzyme]) -> Vec<EnzymeSpec> {
         .map(|e| EnzymeSpec {
             name: e.name.clone(),
             recognition: e.recognition.clone(),
-            top_cut: e.top_cut,
-            bottom_cut: e.bottom_cut,
+            mechanism: e.mechanism.clone(),
         })
         .collect()
 }
@@ -90,8 +114,7 @@ fn enzymes(specs: &[EnzymeSpec]) -> Vec<Enzyme> {
         .map(|e| Enzyme {
             name: e.name.clone(),
             recognition: e.recognition.clone(),
-            top_cut: e.top_cut,
-            bottom_cut: e.bottom_cut,
+            mechanism: e.mechanism.clone(),
         })
         .collect()
 }
@@ -130,6 +153,7 @@ fn geometry_valid(enzymes: &[Enzyme]) -> Result<(), Error> {
             return Err(bad("invalid or duplicate enzyme definition"));
         }
         Sequence::dna(&e.recognition)?;
+        e.mechanism.validate()?;
     }
     Ok(())
 }
@@ -221,15 +245,6 @@ fn spans(start: usize, len: usize, n: usize) -> Vec<ReferenceSpan> {
     }
     out
 }
-fn boundary(raw: i64, n: usize, topology: Topology) -> Option<usize> {
-    if topology == Topology::Circular {
-        Some(raw.rem_euclid(n as i64) as usize)
-    } else if (0..=n as i64).contains(&raw) {
-        Some(raw as usize)
-    } else {
-        None
-    }
-}
 fn site(
     e: &Enzyme,
     ei: usize,
@@ -241,35 +256,35 @@ fn site(
     t: Topology,
 ) -> InspectionSite {
     let len = e.recognition.len();
-    let (a, b) = if reverse {
-        (
-            start as i64 + len as i64 - i64::from(e.bottom_cut),
-            start as i64 + len as i64 - i64::from(e.top_cut),
-        )
-    } else {
-        (
-            start as i64 + i64::from(e.top_cut),
-            start as i64 + i64::from(e.bottom_cut),
-        )
-    };
-    let mut top_cut = boundary(a, n, t);
-    let mut bottom_cut = boundary(b, n, t);
     let mut diagnostics = vec![];
     if !certain {
         diagnostics.push(SiteDiagnostic::PossibleRecognition);
     }
-    if top_cut.is_none() || bottom_cut.is_none() {
-        diagnostics.push(SiteDiagnostic::CutsOutsideSubstrate);
-    }
-    // A palindromic footprint cannot select one of two different strand-cut
-    // orientations. Retain the declared raw boundaries, not a purported unique cut.
+    let cuts = match e.mechanism.placed(len, start, reverse) {
+        Ok(cuts) => cuts,
+        Err(_) => {
+            diagnostics.push(SiteDiagnostic::UnsupportedMechanism);
+            vec![]
+        }
+    };
     let palindrome = Sequence::dna(&e.recognition)
         .and_then(|p| Ok(p.reverse_complement()? == p))
         .unwrap_or(false);
-    if palindrome && i64::from(e.top_cut) + i64::from(e.bottom_cut) != len as i64 {
+    let ambiguous = palindrome && matches!(e.mechanism.orientation_invariant(len), Ok(false));
+    if ambiguous {
         diagnostics.push(SiteDiagnostic::AmbiguousStrandGeometry);
-        top_cut = None;
-        bottom_cut = None;
+    }
+    let cuts: Vec<_> = cuts
+        .into_iter()
+        .enumerate()
+        .map(|(cut_index, raw)| CutPlacement {
+            cut_index,
+            raw,
+            bounded: if ambiguous { None } else { raw.bounded(n, t) },
+        })
+        .collect();
+    if cuts.iter().any(|cut| cut.bounded.is_none()) && !ambiguous {
+        diagnostics.push(SiteDiagnostic::CutsOutsideSubstrate);
     }
     InspectionSite {
         index,
@@ -280,13 +295,11 @@ fn site(
         reverse,
         certain,
         spans: spans(start, len, n),
-        top_boundary: a,
-        bottom_boundary: b,
-        top_cut,
-        bottom_cut,
+        cuts,
         diagnostics,
     }
 }
+
 fn summary(index: usize, f: &chemistry::DigestFragment) -> Result<FragmentSummary, Error> {
     Ok(FragmentSummary {
         index,
@@ -330,6 +343,12 @@ pub fn scan(
         fragments: vec![],
         diagnostics: vec![INSPECTION_ASSUMPTIONS.into()],
     };
+    if es
+        .iter()
+        .any(|enzyme| !enzyme.mechanism.has_complete_recognition_definition())
+    {
+        r.diagnostics.push("Example-only recognition: literal hits are observed lower bounds, not an exhaustive0/1-site or single-cutter classification. Tolerated supplier-cleavable alternatives are unassessed.".into());
+    }
     let n = m.sequence.len();
     let bases = m.sequence.as_str().as_bytes();
     let mut bytes = size(&r, o.max_report_bytes)?; // fixed overhead must fit before scanning
@@ -391,9 +410,8 @@ pub fn scan(
             }
         }
     }
-    // Keep the historical recognition-loop reserve unchanged for inspect(),
-    // then describe this narrower API without asserting physical preparation.
-    r.diagnostics = vec![SCAN_ASSUMPTIONS.into()];
+    // Preserve the separately admitted example-only scope warning.
+    r.diagnostics[0] = SCAN_ASSUMPTIONS.into();
     size(&r, o.max_report_bytes)?;
     r.validate()?;
     Ok(r)
@@ -461,22 +479,27 @@ fn inspect_with_digest_inner(
     if let Some(source) = source {
         crate::cloning::restriction::cut_selection::source_geometry_preflight(&r, source)?;
     }
-    r.diagnostics = vec![INSPECTION_ASSUMPTIONS.into()];
+    r.diagnostics[0] = INSPECTION_ASSUMPTIONS.into();
     if r.scan_complete
-        && r.sites
+        && es
             .iter()
-            .all(|s| s.certain && s.top_cut.is_some() && s.bottom_cut.is_some())
+            .all(|enzyme| enzyme.mechanism.require_cuts().is_ok())
+        && r.sites.iter().all(|s| {
+            s.certain && !s.cuts.is_empty() && s.cuts.iter().all(|cut| cut.bounded.is_some())
+        })
     {
         let cuts: Vec<_> = r
             .sites
             .iter()
-            .map(|s| analysis::CutSite {
-                enzyme: s.enzyme.clone(),
-                recognition_start: s.recognition_start,
-                reverse: s.reverse,
-                top_cut: s.top_cut.unwrap(),
-                bottom_cut: s.bottom_cut.unwrap(),
-                certain: s.certain,
+            .flat_map(|site| {
+                site.cuts.iter().map(move |cut| analysis::CutSite {
+                    enzyme: site.enzyme.clone(),
+                    recognition_start: site.recognition_start,
+                    reverse: site.reverse,
+                    cut_index: cut.cut_index,
+                    cleavage: cut.raw,
+                    certain: site.certain,
+                })
             })
             .collect();
         r.ref_top_lengths = Some(analysis::digest_lengths(m, &cuts)?);
@@ -577,7 +600,7 @@ pub fn product(
     );
     molecule.metadata.insert("restriction_inspection:assumption".into(),"Assumed complete cleavage; producer recipe is descriptive and cannot restore physical authority.".into());
     let recipe = UnverifiedDigestRecipe {
-        schema_version: 1,
+        schema_version: 2,
         engine_version: ENGINE_VERSION.into(),
         source_role: role.into(),
         source_revision: report.source_revision.clone(),
@@ -668,6 +691,16 @@ fn summary_valid_for_source(s: &FragmentSummary, n: usize, bottom_n: usize) -> R
     Ok(())
 }
 impl RestrictionInspection {
+    /// Complete nominal recognition coverage, not experimental cleavage.
+    /// Exact counts additionally require every relevant site to be certain.
+    pub fn recognition_coverage_complete(&self) -> bool {
+        self.scan_complete
+            && self
+                .enzymes
+                .iter()
+                .all(|enzyme| enzyme.mechanism.has_complete_recognition_definition())
+    }
+
     /// Bounded structural validation only. Historical reports are evidence, never science authority.
     pub fn validate(&self) -> Result<(), Error> {
         self.validate_inner(None)
@@ -762,9 +795,12 @@ impl RestrictionInspection {
         }
         let eligible = self.scan_complete
             && self
-                .sites
+                .enzymes
                 .iter()
-                .all(|s| s.certain && s.top_cut.is_some() && s.bottom_cut.is_some());
+                .all(|enzyme| enzyme.mechanism.require_cuts().is_ok())
+            && self.sites.iter().all(|s| {
+                s.certain && !s.cuts.is_empty() && s.cuts.iter().all(|cut| cut.bounded.is_some())
+            });
         if !eligible && (self.ref_top_lengths.is_some() || self.products_determined) {
             return Err(bad(
                 "partial/possible evidence cannot establish products or lengths",
@@ -949,7 +985,7 @@ impl UnverifiedDigestRecipe {
     pub fn validate(&self) -> Result<(), Error> {
         self.options.validate()?;
         specs_valid(&self.enzymes)?;
-        if self.schema_version != 1
+        if self.schema_version != 2
             || !version(&self.engine_version)
             || !role_valid(&self.source_role)
             || self.fragment_index >= self.options.max_fragments

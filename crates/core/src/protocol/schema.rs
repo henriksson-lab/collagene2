@@ -2,8 +2,8 @@
 use crate::sequence::analysis::{CutSite, Enzyme, Match};
 use collagene_model::{Alphabet, Molecule};
 use serde::{Deserialize, Serialize};
-pub const WORKER_SCHEMA_VERSION: u16 = 156;
-pub const CANDIDATE_SCHEMA_VERSION: u16 = 43;
+pub const WORKER_SCHEMA_VERSION: u16 = 159;
+pub const CANDIDATE_SCHEMA_VERSION: u16 = 46;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AnalysisJob {
@@ -59,7 +59,7 @@ pub enum AnalysisJob {
     },
     DesignPrimers {
         molecule: Molecule,
-        options: crate::cloning::pcr::primers::DesignOptions,
+        options: crate::cloning::pcr::primers::design::DesignOptions,
     },
     ExportProtocolPdf {
         target: Molecule,
@@ -1173,6 +1173,44 @@ pub enum AnalysisJob {
         report: crate::protein::design::Report,
         format: crate::protein::design::ExportFormat,
     },
+    BeginSequenceMigration {
+        workspace: crate::documents::workspace::Workspace,
+        #[serde(
+            deserialize_with = "collagene_model::decode::bounded_vec::<_,crate::formats::migration::Entry,1000>"
+        )]
+        entries: Vec<crate::formats::migration::Entry>,
+        limits: crate::formats::migration::Limits,
+    },
+    AdvanceSequenceMigration {
+        context_revision: String,
+        index: usize,
+        profile: crate::formats::migration::Profile,
+    },
+    InspectSequenceMigration {
+        context_revision: String,
+        index: usize,
+    },
+    ApplySequenceMigration {
+        workspace: crate::documents::workspace::Workspace,
+        context_revision: String,
+        #[serde(
+            deserialize_with = "collagene_model::decode::bounded_vec::<_,crate::formats::migration::Decision,1000>"
+        )]
+        decisions: Vec<crate::formats::migration::Decision>,
+    },
+    CloseSequenceMigration {
+        context_revision: String,
+    },
+    AnalyzePrimerPool {
+        workspace: crate::documents::workspace::Workspace,
+        request: crate::cloning::pcr::pool::Request,
+    },
+    InspectSnapGeneSource {
+        molecule: Molecule,
+    },
+    AnalyzeOligoStructures {
+        request: crate::cloning::pcr::primers::thermodynamics::structure::BatchRequest,
+    },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AnalysisResult {
@@ -1188,7 +1226,7 @@ pub enum AnalysisResult {
     Alignment(crate::alignment::Alignment),
     PcrDocuments(Vec<crate::verification::pcr::PcrDocument>),
     PrimerEvidence(PrimerEvidence),
-    PrimerDesign(crate::cloning::pcr::primers::DesignReport),
+    PrimerDesign(crate::cloning::pcr::primers::design::DesignReport),
     ProtocolPdf(crate::output::pdf::PdfReport),
     GoldenGate(crate::cloning::golden_gate::GoldenGateReport),
     MismatchPcr(crate::cloning::pcr::mutagenesis::PcrReport),
@@ -1426,6 +1464,17 @@ pub enum AnalysisResult {
     ControlConstructsExport(crate::planning::controls::export::Exported),
     ProteinDesign(crate::protein::design::Report),
     ProteinDesignExport(crate::protein::design::Exported),
+    SequenceMigrationProgress(crate::formats::migration::Progress),
+    SequenceMigrationInspection(crate::formats::migration::Inspection),
+    SequenceMigrationApplied(crate::formats::migration::Applied),
+    SequenceMigrationClosed {
+        context_revision: String,
+    },
+    PrimerPoolAnalysis(crate::cloning::pcr::pool::Report),
+    SnapGeneSourceEvidence(crate::formats::snapgene::inspection::Inspection),
+    OligoStructureAnalysis(
+        crate::cloning::pcr::primers::thermodynamics::structure::BatchReport,
+    ),
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnnotationExportReport {

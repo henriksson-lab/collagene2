@@ -1,7 +1,7 @@
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "id": "ytk-2015-cassette-4-e",
-  "revision": "Lee2015-contexts-2026-11-29.3",
+  "revision": "Lee2015-contexts-2026-11-29.5",
   "name": "YTK 2015 cassette-4-e",
   "scope": "Contextual part, receiver, cassette and supplied-connector multigene structure, with native prerequisite declarations.",
   "limitations": [
@@ -17,7 +17,7 @@
     "Resource admission is independent of structural completeness: repeated nested replay can exhaust the shared descriptor/work/byte ledger and must remain explicitly unavailable."
   ],
   "curation_license": "MIT (independent factual encoding; source assets retain their own rights)",
-  "expected_catalog_edition": "2026-11-29.3",
+  "expected_catalog_edition": "2026-11-29.5",
   "sources": [
     {
       "id": "lee2015-si",
@@ -45,26 +45,50 @@
   "enzymes": [
     {
       "id": "bsai",
-      "geometry": {
-        "recognition": "GGTCTC",
-        "top_cut": 7,
-        "bottom_cut": 11
+      "recognition": "GGTCTC",
+      "mechanism": {
+        "Deterministic": {
+          "cuts": [
+            {
+              "Paired": {
+                "top": 7,
+                "bottom": 11
+              }
+            }
+          ]
+        }
       }
     },
     {
       "id": "bsmbi",
-      "geometry": {
-        "recognition": "CGTCTC",
-        "top_cut": 7,
-        "bottom_cut": 11
+      "recognition": "CGTCTC",
+      "mechanism": {
+        "Deterministic": {
+          "cuts": [
+            {
+              "Paired": {
+                "top": 7,
+                "bottom": 11
+              }
+            }
+          ]
+        }
       }
     },
     {
       "id": "noti",
-      "geometry": {
-        "recognition": "GCGGCCGC",
-        "top_cut": 2,
-        "bottom_cut": 6
+      "recognition": "GCGGCCGC",
+      "mechanism": {
+        "Deterministic": {
+          "cuts": [
+            {
+              "Paired": {
+                "top": 2,
+                "bottom": 6
+              }
+            }
+          ]
+        }
       }
     }
   ],
@@ -1056,7 +1080,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-left-connectors",
-                "profile_identity": "dc83652a2d0ecbe204ce2677f8c9cdada21ed24c380120895771ba1d90627891",
+                "profile_identity": "d4518eac6ec820e35522b7c3f63b29b92efb664ea0e2cc5ef9614803dd6b5e1b",
                 "phase_id": "part-left-4-source",
                 "output_context_id": "part-output"
               }
@@ -1079,7 +1103,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-right-connectors",
-                "profile_identity": "80c593c8679ab0d6fb25f8c046c49d87ffb46d8343273e4098e8715653868c9b",
+                "profile_identity": "f21c2f4e2c093899dfb8f0ada5765975e459e764cc0246d3b02dbc37168b3069",
                 "phase_id": "part-right-E-source",
                 "output_context_id": "part-output"
               }
@@ -1102,7 +1126,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-234r-source",
                 "output_context_id": "part-output"
               }
@@ -1125,7 +1149,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-maintenance",
-                "profile_identity": "b4985d68d44f0aa860ce0cdcb2c3012a53eed31e9373d90771904dde2df30291",
+                "profile_identity": "69052d10534854f3fd94cba0fe6176cd68793afa6acbda1cefb2ae3a680e6f25",
                 "phase_id": "part-6-source",
                 "output_context_id": "part-output"
               }
@@ -1148,7 +1172,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-maintenance",
-                "profile_identity": "b4985d68d44f0aa860ce0cdcb2c3012a53eed31e9373d90771904dde2df30291",
+                "profile_identity": "69052d10534854f3fd94cba0fe6176cd68793afa6acbda1cefb2ae3a680e6f25",
                 "phase_id": "part-7-source",
                 "output_context_id": "part-output"
               }
@@ -1171,7 +1195,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-maintenance",
-                "profile_identity": "b4985d68d44f0aa860ce0cdcb2c3012a53eed31e9373d90771904dde2df30291",
+                "profile_identity": "69052d10534854f3fd94cba0fe6176cd68793afa6acbda1cefb2ae3a680e6f25",
                 "phase_id": "part-8-source",
                 "output_context_id": "part-output"
               }
@@ -1194,7 +1218,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-maintenance",
-                "profile_identity": "b4985d68d44f0aa860ce0cdcb2c3012a53eed31e9373d90771904dde2df30291",
+                "profile_identity": "69052d10534854f3fd94cba0fe6176cd68793afa6acbda1cefb2ae3a680e6f25",
                 "phase_id": "part-8a-source",
                 "output_context_id": "part-output"
               }
@@ -1217,7 +1241,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-maintenance",
-                "profile_identity": "b4985d68d44f0aa860ce0cdcb2c3012a53eed31e9373d90771904dde2df30291",
+                "profile_identity": "69052d10534854f3fd94cba0fe6176cd68793afa6acbda1cefb2ae3a680e6f25",
                 "phase_id": "part-8b-source",
                 "output_context_id": "part-output"
               }
@@ -1240,7 +1264,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-maintenance",
-                "profile_identity": "b4985d68d44f0aa860ce0cdcb2c3012a53eed31e9373d90771904dde2df30291",
+                "profile_identity": "69052d10534854f3fd94cba0fe6176cd68793afa6acbda1cefb2ae3a680e6f25",
                 "phase_id": "part-678-source",
                 "output_context_id": "part-output"
               }
@@ -2586,7 +2610,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-left-connectors",
-                "profile_identity": "dc83652a2d0ecbe204ce2677f8c9cdada21ed24c380120895771ba1d90627891",
+                "profile_identity": "d4518eac6ec820e35522b7c3f63b29b92efb664ea0e2cc5ef9614803dd6b5e1b",
                 "phase_id": "part-left-4-source",
                 "output_context_id": "part-output"
               }
@@ -2609,7 +2633,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-right-connectors",
-                "profile_identity": "80c593c8679ab0d6fb25f8c046c49d87ffb46d8343273e4098e8715653868c9b",
+                "profile_identity": "f21c2f4e2c093899dfb8f0ada5765975e459e764cc0246d3b02dbc37168b3069",
                 "phase_id": "part-right-E-source",
                 "output_context_id": "part-output"
               }
@@ -2632,7 +2656,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-2-source",
                 "output_context_id": "part-output"
               }
@@ -2655,7 +2679,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-3-source",
                 "output_context_id": "part-output"
               }
@@ -2678,7 +2702,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-3a-source",
                 "output_context_id": "part-output"
               }
@@ -2701,7 +2725,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-3b-source",
                 "output_context_id": "part-output"
               }
@@ -2724,7 +2748,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-4-source",
                 "output_context_id": "part-output"
               }
@@ -2747,7 +2771,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-4a-source",
                 "output_context_id": "part-output"
               }
@@ -2770,7 +2794,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-4b-source",
                 "output_context_id": "part-output"
               }
@@ -2793,7 +2817,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-234-source",
                 "output_context_id": "part-output"
               }
@@ -2816,7 +2840,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-maintenance",
-                "profile_identity": "b4985d68d44f0aa860ce0cdcb2c3012a53eed31e9373d90771904dde2df30291",
+                "profile_identity": "69052d10534854f3fd94cba0fe6176cd68793afa6acbda1cefb2ae3a680e6f25",
                 "phase_id": "part-6-source",
                 "output_context_id": "part-output"
               }
@@ -2839,7 +2863,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-maintenance",
-                "profile_identity": "b4985d68d44f0aa860ce0cdcb2c3012a53eed31e9373d90771904dde2df30291",
+                "profile_identity": "69052d10534854f3fd94cba0fe6176cd68793afa6acbda1cefb2ae3a680e6f25",
                 "phase_id": "part-7-source",
                 "output_context_id": "part-output"
               }
@@ -2862,7 +2886,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-maintenance",
-                "profile_identity": "b4985d68d44f0aa860ce0cdcb2c3012a53eed31e9373d90771904dde2df30291",
+                "profile_identity": "69052d10534854f3fd94cba0fe6176cd68793afa6acbda1cefb2ae3a680e6f25",
                 "phase_id": "part-8-source",
                 "output_context_id": "part-output"
               }
@@ -2885,7 +2909,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-maintenance",
-                "profile_identity": "b4985d68d44f0aa860ce0cdcb2c3012a53eed31e9373d90771904dde2df30291",
+                "profile_identity": "69052d10534854f3fd94cba0fe6176cd68793afa6acbda1cefb2ae3a680e6f25",
                 "phase_id": "part-8a-source",
                 "output_context_id": "part-output"
               }
@@ -2908,7 +2932,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-maintenance",
-                "profile_identity": "b4985d68d44f0aa860ce0cdcb2c3012a53eed31e9373d90771904dde2df30291",
+                "profile_identity": "69052d10534854f3fd94cba0fe6176cd68793afa6acbda1cefb2ae3a680e6f25",
                 "phase_id": "part-8b-source",
                 "output_context_id": "part-output"
               }
@@ -2931,7 +2955,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-maintenance",
-                "profile_identity": "b4985d68d44f0aa860ce0cdcb2c3012a53eed31e9373d90771904dde2df30291",
+                "profile_identity": "69052d10534854f3fd94cba0fe6176cd68793afa6acbda1cefb2ae3a680e6f25",
                 "phase_id": "part-678-source",
                 "output_context_id": "part-output"
               }
@@ -3738,7 +3762,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-2-source",
                 "output_context_id": "part-output"
               }
@@ -3761,7 +3785,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-3-source",
                 "output_context_id": "part-output"
               }
@@ -3784,7 +3808,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-3a-source",
                 "output_context_id": "part-output"
               }
@@ -3807,7 +3831,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-3b-source",
                 "output_context_id": "part-output"
               }
@@ -3830,7 +3854,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-4-source",
                 "output_context_id": "part-output"
               }
@@ -3853,7 +3877,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-4a-source",
                 "output_context_id": "part-output"
               }
@@ -3876,7 +3900,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-4b-source",
                 "output_context_id": "part-output"
               }
@@ -3899,7 +3923,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-sources-tu-modules",
-                "profile_identity": "53ec8c82792cb0b017bbb305cfeccc5a98b9fa24f6ad460417c29bc17abfa39f",
+                "profile_identity": "746d12af83322443c28440f9d8ad89ed0cef004ec324eb73ec1ca0c1b45365dd",
                 "phase_id": "part-234-source",
                 "output_context_id": "part-output"
               }

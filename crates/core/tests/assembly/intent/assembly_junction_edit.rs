@@ -5,7 +5,7 @@ use collagene_core::{
             junction_edit::*,
             recipe::{self as assembly_recipe, Preparation},
         },
-        pcr::primers::DesignOptions,
+        pcr::primers::design::PrimerSearchSettings,
     },
     planning::plan::PlanInput,
     verification::{self, evidence::Status},
@@ -57,15 +57,17 @@ fn fixture() -> (Vec<PlanInput>, Request) {
             inserted: "GGA".into(),
         }],
         overlap: 8,
-        primer_options: DesignOptions {
+        primer_options: PrimerSearchSettings {
             min_length: 8,
             max_length: 8,
-            min_gc_fraction: 0.,
-            max_gc_fraction: 1.,
-            max_tm_difference_c: 100.,
-            max_homopolymer: 200,
-            max_three_prime_complementarity: 200,
-            ..Default::default()
+            criteria: collagene_core::cloning::pcr::primers::design::Criteria {
+                min_gc_fraction: 0.,
+                max_gc_fraction: 1.,
+                max_tm_difference_c: 100.,
+                max_homopolymer: 200,
+                max_three_prime_complementarity: 200,
+                ..Default::default()
+            },
         },
         profile_options: Default::default(),
     };
@@ -380,7 +382,7 @@ fn literal_linear_trim_and_insert_updates_independent_intent_and_full_tail_metri
         "GCTAACGGTCCTGGAAACC"
     );
     assert_eq!(
-        proposed.designs[0].options.reverse_tail,
+        proposed.designs[0].options.reverse.tail(),
         pair.reverse.primer.tail
     );
     assert!(proposed.designs[1].pairs[0].reverse.primer.tail.is_empty());
@@ -602,9 +604,9 @@ fn stale_context_duplicate_overtrim_ambiguity_and_full_tail_work_profiles_fail_h
     let mut long = r.clone();
     long.edits[0].inserted = "A".repeat(201);
     assert!(build_intent(&inputs, &long.base, &long.edits, None).is_err());
-    let mut tails = r;
-    tails.primer_options.forward_tail = "AC".into();
-    assert!(design(&inputs, &tails).is_err());
+    let mut settings = serde_json::to_value(&r.primer_options).unwrap();
+    settings["forward_tail"] = "AC".into();
+    assert!(serde_json::from_value::<PrimerSearchSettings>(settings).is_err());
     let p = design(&inputs, &fixture().1).unwrap();
     let Preparation::ExactPcr { .. } = &p.recipe.fragments[0].preparation else {
         panic!("actual original-source PCR required")

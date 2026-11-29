@@ -1,0 +1,241 @@
+//! Original synthetic field fixtures, not redistributed vendor tutorial files.
+mod admission;
+mod migration;
+
+use std::io::Write;
+const DEFAULT: &str =
+    "com.biomatters.geneious.publicapi.implementations.sequence.DefaultNucleotideSequence";
+const GENBANK: &str = "com.biomatters.plugins.ncbi.documents.GenBankNucleotideSequence";
+fn record(class: &str, name: &str, dna: &str, topology: &str, annotations: &str) -> String {
+    format!(
+        r#"<geneiousDocument class="{class}" version="1.3-11" geneiousVersion="10.0.5" isReferenceOnly="false"><fields><molType>DNA</molType><sequence_length>{}</sequence_length><topology>{topology}</topology><sequence_residues>TTTT</sequence_residues></fields><originalElement><XMLSerialisableRootElement><name>{name}</name><description>Original synthetic test</description><charSequence>{dna}</charSequence><sequenceAnnotations>{annotations}</sequenceAnnotations></XMLSerialisableRootElement></originalElement></geneiousDocument>"#,
+        dna.len()
+    )
+}
+fn xml(records: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?><geneious version="10.0.5">{records}</geneious>"#
+    )
+}
+fn archive(name: &str, xml: &str, deflate: bool, descriptor: bool) -> Vec<u8> {
+    // Independently authored literal ZIP framing; compression is the standard codec.
+    let payload = if deflate {
+        let mut encoder =
+            flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+        encoder.write_all(xml.as_bytes()).unwrap();
+        encoder.finish().unwrap()
+    } else {
+        xml.as_bytes().to_vec()
+    };
+    let crc = crc32fast::hash(xml.as_bytes());
+    let flags = 0x800u16 | if descriptor { 8 } else { 0 };
+    let method = if deflate { 8u16 } else { 0 };
+    let mut b = b"PK\x03\x04".to_vec();
+    for n in [20u16, flags, method, 0, 0] {
+        b.extend(n.to_le_bytes());
+    }
+    for n in if descriptor {
+        [0; 3]
+    } else {
+        [crc, payload.len() as u32, xml.len() as u32]
+    } {
+        b.extend(n.to_le_bytes());
+    }
+    b.extend((name.len() as u16).to_le_bytes());
+    b.extend(0u16.to_le_bytes());
+    b.extend(name.as_bytes());
+    b.extend(&payload);
+    if descriptor {
+        b.extend(b"PK\x07\x08");
+        for n in [crc, payload.len() as u32, xml.len() as u32] {
+            b.extend(n.to_le_bytes());
+        }
+    }
+    let offset = b.len() as u32;
+    b.extend(b"PK\x01\x02");
+    for n in [20u16, 20, flags, method, 0, 0] {
+        b.extend(n.to_le_bytes());
+    }
+    for n in [crc, payload.len() as u32, xml.len() as u32] {
+        b.extend(n.to_le_bytes());
+    }
+    for n in [name.len() as u16, 0, 0, 0, 0] {
+        b.extend(n.to_le_bytes());
+    }
+    for n in [0u32, 0] {
+        b.extend(n.to_le_bytes());
+    }
+    b.extend(name.as_bytes());
+    let size = b.len() as u32 - offset;
+    b.extend(b"PK\x05\x06");
+    for n in [0u16, 0, 1, 1] {
+        b.extend(n.to_le_bytes());
+    }
+    b.extend(size.to_le_bytes());
+    b.extend(offset.to_le_bytes());
+    b.extend(0u16.to_le_bytes());
+    b
+}
+
+#[test]
+fn full_sequence_classes_topology_and_exact_original_survive_native_reopen_and_edits() {
+    use collagene_core::formats::{geneious, sequence};
+    use collagene_model::Topology;
+    let long = "ACGT".repeat(151);
+    let operation = r#"<geneiousDocument class="com.biomatters.geneious.publicapi.documents.OperationRecordDocument" isReferenceOnly="true"><originalElement><fakeProduct>TTTT</fakeProduct></originalElement></geneiousDocument>"#;
+    let records = format!(
+        "{operation}{}{}",
+        record(GENBANK, "circle", &long, "circular", ""),
+        record(DEFAULT, "linear", "aCgTRYN", "linear", "")
+    );
+    for deflate in [false, true] {
+        for descriptor in [false, true] {
+            let bytes = archive("synthetic.geneious", &xml(&records), deflate, descriptor);
+            let report = sequence::import_bytes(&bytes).unwrap();
+            assert_eq!(report.molecules.len(), 2);
+            assert_eq!(report.molecules[0].sequence.as_str(), long);
+            assert_eq!(report.molecules[0].topology, Topology::Circular);
+            assert_eq!(report.molecules[1].sequence.as_str(), "ACGTRYN");
+            assert_eq!(report.molecules[1].topology, Topology::Linear);
+            assert!(
+                report
+                    .warnings
+                    .iter()
+                    .any(|w| w.contains("1 unsupported/reference-only"))
+            );
+            for molecule in &report.molecules {
+                let reopened = collagene_core::protocol::load_document(
+                    &collagene_core::protocol::save_document(molecule).unwrap(),
+                )
+                .unwrap();
+                assert_eq!(geneious::original_geneious_bytes(&reopened).unwrap(), bytes);
+                let edited = reopened.replace(0, 1, "T").unwrap();
+                assert_eq!(geneious::original_geneious_bytes(&edited).unwrap(), bytes);
+                let mut forged = reopened.clone();
+                forged
+                    .metadata
+                    .insert(geneious::ORIGINAL_BASE64_KEY.into(), "AAAA".into());
+                assert!(geneious::original_geneious_bytes(&forged).is_err());
+                use base64::{Engine as _, engine::general_purpose::STANDARD};
+                let unrelated = b">not-a-container\nACGT\n";
+                forged.metadata.insert(
+                    geneious::ORIGINAL_BASE64_KEY.into(),
+                    STANDARD.encode(unrelated),
+                );
+                forged.metadata.insert(
+                    "source:geneious:original_blake3".into(),
+                    blake3::hash(unrelated).to_hex().to_string(),
+                );
+                assert!(geneious::original_geneious_bytes(&forged).is_err());
+            }
+        }
+    }
+}
+#[test]
+fn ordered_reverse_compound_and_fuzzy_intervals_preserve_actual_calls_and_qualifiers() {
+    use collagene_core::formats::sequence;
+    use collagene_model::Location;
+    let annotations = r#"<annotation><description>joined reverse</description><type>CDS</type><intervals><interval><minimumIndex>9</minimumIndex><maximumIndex>12</maximumIndex><direction>rightToLeft</direction></interval><interval><minimumIndex>1</minimumIndex><maximumIndex>4</maximumIndex><direction>rightToLeft</direction></interval></intervals><qualifiers><qualifier><name>note</name><value>first</value></qualifier><qualifier><name>note</name><value>second</value></qualifier><qualifier><name>annotation_merge:contributions</name><value>external, not a native ledger</value></qualifier></qualifiers></annotation><annotation><description>partial</description><type>gene</type><intervals><interval beginsBeforeMinimumIndex="true" endsAfterMaximumIndex="true" isTruncatedAtMinimumIndexWhenRestoringGaps="true"><minimumIndex>2</minimumIndex><maximumIndex>7</maximumIndex><direction>leftToRight</direction></interval></intervals><qualifiers/></annotation>"#;
+    let bytes = archive(
+        "test.geneious",
+        &xml(&record(
+            DEFAULT,
+            "calls",
+            "AAAACCCCGGGGTTTT",
+            "circular",
+            annotations,
+        )),
+        true,
+        true,
+    );
+    let report = sequence::import_bytes(&bytes).unwrap();
+    let m = &report.molecules[0];
+    assert_eq!(
+        m.features[0].location.extract(&m.sequence).unwrap(),
+        "CCCCTTTT"
+    );
+    assert_eq!(
+        m.features[0]
+            .qualifiers
+            .iter()
+            .filter(|(k, _)| k == "note")
+            .count(),
+        2
+    );
+    assert!(
+        !m.features[0]
+            .qualifiers
+            .iter()
+            .any(|(k, _)| k == "annotation_merge:contributions")
+    );
+    assert!(
+        m.features[0]
+            .qualifiers
+            .iter()
+            .any(|(k, _)| k == "source:geneious:qualifier:annotation_merge:contributions")
+    );
+    assert_eq!(
+        m.features[1].location,
+        Location::Range {
+            start: 1,
+            end: 7,
+            before: true,
+            after: true
+        }
+    );
+}
+#[test]
+fn undirected_between_outside_and_unobserved_interval_semantics_stay_unresolved() {
+    use collagene_core::formats::sequence;
+    use collagene_model::Location;
+    for (min, max, direction, attrs) in [
+        ("1", "4", "none", ""),
+        ("4", "3", "leftToRight", ""),
+        ("1", "20", "leftToRight", ""),
+        ("1", "4", "leftToRight", "unknownGapMode=\"true\""),
+    ] {
+        let annotations = format!(
+            r#"<annotation><description>uncertain</description><type>gene</type><intervals><interval {attrs}><minimumIndex>{min}</minimumIndex><maximumIndex>{max}</maximumIndex><direction>{direction}</direction></interval></intervals><qualifiers/></annotation>"#
+        );
+        let report = sequence::import_bytes(&archive(
+            "t.geneious",
+            &xml(&record(DEFAULT, "calls", "ACGT", "linear", &annotations)),
+            false,
+            false,
+        ))
+        .unwrap();
+        let feature = &report.molecules[0].features[0];
+        assert!(matches!(feature.location, Location::Unresolved(_)));
+        assert!(feature.needs_review);
+        assert!(
+            feature
+                .qualifiers
+                .iter()
+                .any(|(k, _)| k == "source:geneious:intervals_xml")
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires separately acquired official research DATA; never shipped as fixtures"]
+fn official_research_only_geneious_observations() {
+    use collagene_core::formats::{geneious, sequence};
+    use collagene_model::Topology;
+    let directory = std::path::PathBuf::from(
+        std::env::var_os("COLLAGENE_GENEIOUS_RESEARCH")
+            .expect("set the research-only corpus directory"),
+    );
+    for (name, length, topology, features) in [
+        ("pET26B.geneious", 5360, Topology::Circular, 20),
+        ("xynA_PCR_Product.geneious", 987, Topology::Linear, 17),
+    ] {
+        let bytes = std::fs::read(directory.join(name)).unwrap();
+        let report = sequence::import_bytes(&bytes).unwrap();
+        assert_eq!(report.molecules.len(), 1);
+        let m = &report.molecules[0];
+        assert_eq!(m.sequence.len(), length);
+        assert_eq!(m.topology, topology);
+        assert_eq!(m.features.len(), features);
+        assert_eq!(geneious::original_geneious_bytes(m).unwrap(), bytes);
+    }
+}

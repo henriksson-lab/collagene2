@@ -245,7 +245,13 @@ fn blocked_intact_circle_survives_but_missing_exact_profile_never_borrows_by_geo
         TrackedDuplex::from_unknown_duplex(&Duplex::from_molecule(&stock).unwrap()).unwrap();
     let r = m::checked_digest(&unknown, &o).unwrap();
     assert!(!r.products_determined && r.fragments.is_empty());
-    o.selection.enzymes[0].enzyme.top_cut += 1;
+    let pair = o.selection.enzymes[0]
+        .enzyme
+        .mechanism
+        .require_single_pair()
+        .unwrap();
+    o.selection.enzymes[0].enzyme.mechanism =
+        collagene_model::restriction::Mechanism::paired(pair.top + (1), pair.bottom);
     let mut budget = CleavageBudget::new(100_000_000).unwrap();
     assert!(m::checked_digest_with_budget(&clean, &o, &mut budget).is_err());
     assert_eq!(budget.used(), 0);

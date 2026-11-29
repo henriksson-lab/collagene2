@@ -4,7 +4,7 @@ use crate::sequence::analysis::starter_enzymes;
 use collagene_model::*;
 use serde::{Deserialize, Serialize};
 
-pub const SEARCH_ENGINE_VERSION: &str = "sequence-search-2";
+pub const SEARCH_ENGINE_VERSION: &str = "sequence-search-3";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
@@ -68,8 +68,10 @@ pub struct SearchHit {
     pub parts: Vec<SearchSpan>,
     pub feature_index: Option<usize>,
     pub enzyme: Option<String>,
-    pub top_cut: Option<usize>,
-    pub bottom_cut: Option<usize>,
+    #[serde(
+        deserialize_with = "collagene_model::decode::bounded_vec::<_, collagene_model::restriction::CutPlacement, 8>"
+    )]
+    pub cuts: Vec<collagene_model::restriction::CutPlacement>,
     pub certain: bool,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -135,8 +137,10 @@ impl SearchReport {
                     .any(|p| p.start >= p.end || p.end > self.source_length)
                 || h.feature_index
                     .is_some_and(|i| i >= self.source_feature_count)
-                || h.top_cut.is_some_and(|i| i > self.source_length)
-                || h.bottom_cut.is_some_and(|i| i > self.source_length)
+                || h.cuts.len() > collagene_model::restriction::MAX_CUTS
+                || h.cuts.iter().enumerate().any(|(index, cut)| {
+                    cut.cut_index != index || cut.validate_shape(self.source_length).is_err()
+                })
                 || !ids.insert(&h.id)
             {
                 return Err(bad());
@@ -144,7 +148,7 @@ impl SearchReport {
             if matches!(h.kind, SearchKind::Annotation | SearchKind::Primer)
                 != h.feature_index.is_some()
                 || (h.kind == SearchKind::Enzyme) != h.enzyme.is_some()
-                || (h.kind != SearchKind::Enzyme && (h.top_cut.is_some() || h.bottom_cut.is_some()))
+                || (h.kind != SearchKind::Enzyme && !h.cuts.is_empty())
                 || (matches!(h.kind, SearchKind::Sequence | SearchKind::Enzyme)
                     && h.parts.is_empty())
             {
@@ -281,8 +285,7 @@ fn hit(kind: SearchKind, label: String, parts: Vec<SearchSpan>) -> SearchHit {
         parts,
         feature_index: None,
         enzyme: None,
-        top_cut: None,
-        bottom_cut: None,
+        cuts: vec![],
         certain: true,
     }
 }
@@ -315,6 +318,7 @@ fn sequence_scan(
             patterns.push((rc, true));
         }
     }
+    let mut geometry_error = None;
     for (p, reverse) in patterns {
         let complete = matching::scan(
             &m.sequence,
@@ -335,33 +339,33 @@ fn sequence_scan(
                 h.certain = placement.certain;
                 if let Some(e) = enzyme {
                     h.enzyme = Some(e.name.clone());
-                    let (top, bottom) = if reverse {
-                        (
-                            start as i64 + k as i64 - i64::from(e.bottom_cut),
-                            start as i64 + k as i64 - i64::from(e.top_cut),
-                        )
-                    } else {
-                        (
-                            start as i64 + i64::from(e.top_cut),
-                            start as i64 + i64::from(e.bottom_cut),
-                        )
-                    };
-                    let position = |value: i64| {
-                        if m.topology == Topology::Circular {
-                            Some(value.rem_euclid(n as i64) as usize)
-                        } else if (0..=n as i64).contains(&value) {
-                            Some(value as usize)
-                        } else {
-                            None
+                    match e.mechanism.placed(k, start, reverse) {
+                        Ok(cuts) => {
+                            h.cuts = cuts
+                                .into_iter()
+                                .enumerate()
+                                .map(|(cut_index, raw)| {
+                                    collagene_model::restriction::CutPlacement {
+                                        cut_index,
+                                        raw,
+                                        bounded: raw.bounded(n, m.topology),
+                                    }
+                                })
+                                .collect();
                         }
-                    };
-                    h.top_cut = position(top);
-                    h.bottom_cut = position(bottom);
+                        Err(error) => {
+                            geometry_error = Some(error);
+                            return false;
+                        }
+                    }
                 }
                 push(r, h)
             },
         )?;
         r.work = work.used();
+        if let Some(error) = geometry_error.take() {
+            return Err(error);
+        }
         if !complete {
             r.complete = false;
             return Ok(());

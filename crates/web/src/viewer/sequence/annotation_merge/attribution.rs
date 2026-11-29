@@ -73,9 +73,25 @@ pub(crate) fn AttributionInspection(
             })
         })
     });
+    let selected_label = Memo::new(move |_| {
+        molecule.with(|molecule| {
+            selected_feature
+                .get()
+                .and_then(|index| molecule.features.get(index))
+                .map(|feature| feature.label().to_string())
+        })
+    });
     view! {
         <details>
-            <summary>"Source attribution for selected annotation"</summary>
+            <summary style="overflow-wrap:anywhere">{move || {
+                let Some(label) = selected_label.get() else {
+                    return "Source attribution · no annotation selected".into();
+                };
+                ledger.with(|value| match value {
+                    Some(Ok(ledger)) => format!("Source attribution · {label} · {} contributions", ledger.contributions.len()),
+                    _ => format!("Source attribution · {label} · unavailable"),
+                })
+            }}</summary>
             <p class="helper">"Attribution records documentary contributions. It does not authenticate a source or verify biological function."</p>
             {move || match ledger.get() {
                 None => view! { <p>"Select an annotation in the feature list or map."</p> }.into_any(),

@@ -12,6 +12,7 @@ fn shared_reservation_refusal_preserves_spent_work_and_allows_a_later_smaller_ro
         limit: 10,
         materialized: 0,
         material_limit: 8,
+        design_bytes: 0,
         work_refusals: 0,
         material_refusals: 0,
     };
@@ -23,6 +24,12 @@ fn shared_reservation_refusal_preserves_spent_work_and_allows_a_later_smaller_ro
     assert!(!budget.reserve_material(4));
     assert_eq!((budget.materialized, budget.material_refusals), (5, 1));
     assert!(budget.reserve_material(3));
+    assert_eq!((budget.used, budget.materialized), (10, 8));
+    use crate::cloning::pcr::primers::design::WorkBudget;
+    assert!(WorkBudget::reserve_material(&mut budget, (16 << 20) - 3));
+    assert!(!WorkBudget::reserve_material(&mut budget, 4));
+    assert!(WorkBudget::reserve_material(&mut budget, 3));
+    assert_eq!(budget.design_bytes, 16 << 20);
     assert_eq!((budget.used, budget.materialized), (10, 8));
 }
 

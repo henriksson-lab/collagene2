@@ -1,7 +1,7 @@
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "id": "ytk-2015-sources-left-connectors",
-  "revision": "Lee2015-contexts-2026-11-29.3",
+  "revision": "Lee2015-contexts-2026-11-29.5",
   "name": "YTK 2015 sources-left-connectors",
   "scope": "Contextual part, receiver, cassette and supplied-connector multigene structure, with native prerequisite declarations.",
   "limitations": [
@@ -17,7 +17,7 @@
     "Resource admission is independent of structural completeness: repeated nested replay can exhaust the shared descriptor/work/byte ledger and must remain explicitly unavailable."
   ],
   "curation_license": "MIT (independent factual encoding; source assets retain their own rights)",
-  "expected_catalog_edition": "2026-11-29.3",
+  "expected_catalog_edition": "2026-11-29.5",
   "sources": [
     {
       "id": "lee2015-si",
@@ -45,26 +45,50 @@
   "enzymes": [
     {
       "id": "bsai",
-      "geometry": {
-        "recognition": "GGTCTC",
-        "top_cut": 7,
-        "bottom_cut": 11
+      "recognition": "GGTCTC",
+      "mechanism": {
+        "Deterministic": {
+          "cuts": [
+            {
+              "Paired": {
+                "top": 7,
+                "bottom": 11
+              }
+            }
+          ]
+        }
       }
     },
     {
       "id": "bsmbi",
-      "geometry": {
-        "recognition": "CGTCTC",
-        "top_cut": 7,
-        "bottom_cut": 11
+      "recognition": "CGTCTC",
+      "mechanism": {
+        "Deterministic": {
+          "cuts": [
+            {
+              "Paired": {
+                "top": 7,
+                "bottom": 11
+              }
+            }
+          ]
+        }
       }
     },
     {
       "id": "noti",
-      "geometry": {
-        "recognition": "GCGGCCGC",
-        "top_cut": 2,
-        "bottom_cut": 6
+      "recognition": "GCGGCCGC",
+      "mechanism": {
+        "Deterministic": {
+          "cuts": [
+            {
+              "Paired": {
+                "top": 2,
+                "bottom": 6
+              }
+            }
+          ]
+        }
       }
     }
   ],

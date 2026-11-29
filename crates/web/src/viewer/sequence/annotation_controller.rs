@@ -1,6 +1,4 @@
 use collagene_core::documents::transfer;
-use collagene_core::verification;
-use collagene_core::{documents::workspace, sequence::annotations::batch as annotation_batch};
 
 use leptos::prelude::*;
 

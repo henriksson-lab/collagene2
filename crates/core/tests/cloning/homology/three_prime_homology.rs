@@ -93,6 +93,7 @@ fn zero_cuts_keep_blocked_unknown_groups_and_positive_cuts_cannot_unblock_or_exh
     assert!(three_prime_resection::geometry(&circle, &Cuts { left: 0, right: 0 }).is_err());
     let mut nicked = source;
     nicked.nicks.push(collagene_core::chemistry::Nick {
+        chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
         strand: Strand::Top,
         position: 5,
     });

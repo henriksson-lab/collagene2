@@ -600,7 +600,6 @@ fn restriction_preflight(
     }
     let invalid = || Error::Unsupported("invalid restriction SVG coordinate evidence".into());
     let n = m.sequence.len();
-    let ni = i64::try_from(n).map_err(|_| Error::TooLarge)?;
     let mut bytes = 0usize;
     // Bound every text/vector before allocating the unique-ID set or SVG output.
     for site in sites {
@@ -634,19 +633,15 @@ fn restriction_preflight(
         {
             return Err(invalid());
         }
-        for (position, raw) in [
-            (site.top_cut, site.top_boundary),
-            (site.bottom_cut, site.bottom_boundary),
-        ] {
-            if let Some(position) = position {
-                let valid = if m.topology == Topology::Circular {
-                    position < n && raw.rem_euclid(ni) == position as i64
-                } else {
-                    position <= n && raw == position as i64
-                };
-                if !valid {
-                    return Err(invalid());
-                }
+        if site.cuts.len() > collagene_model::restriction::MAX_CUTS {
+            return Err(Error::TooLarge);
+        }
+        for (index, cut) in site.cuts.iter().enumerate() {
+            if cut.cut_index != index
+                || cut.validate_shape(n).is_err()
+                || cut.bounded.is_some() && cut.bounded != cut.raw.bounded(n, m.topology)
+            {
+                return Err(invalid());
             }
         }
     }
@@ -659,16 +654,46 @@ fn restriction_preflight(
     Ok(())
 }
 
+fn restriction_bonds(
+    site: &crate::cloning::restriction::inspection::InspectionSite,
+) -> Vec<(bool, Option<usize>, i64)> {
+    site.cuts
+        .iter()
+        .flat_map(|cut| {
+            let bounded = cut.bounded.map(|cut| cut.bonds()).unwrap_or_default();
+            cut.raw.bonds().into_iter().map(move |(strand, raw)| {
+                let at = bounded
+                    .iter()
+                    .find(|(candidate, _)| *candidate == strand)
+                    .map(|(_, at)| *at as usize);
+                (
+                    strand == collagene_model::restriction::CutStrand::Top,
+                    at,
+                    i64::from(raw),
+                )
+            })
+        })
+        .collect()
+}
+
 fn restriction_description(
     site: &crate::cloning::restriction::inspection::InspectionSite,
 ) -> String {
-    let cut = |value: Option<usize>, raw: i64| {
-        value
-            .map(|v| format!("boundary {v} (between bases; raw {raw})"))
-            .unwrap_or_else(|| format!("unavailable (raw boundary {raw})"))
-    };
+    let cuts = restriction_bonds(site)
+        .iter()
+        .map(|(top, value, raw)| {
+            format!(
+                "{} {}",
+                if *top { "top" } else { "bottom" },
+                value
+                    .map(|v| format!("boundary {v} (raw {raw})"))
+                    .unwrap_or_else(|| format!("unavailable (raw {raw})"))
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
     format!(
-        "{}; one-based recognition {}; {}; {}; top {}; bottom {}. Provided sequence-coordinate evidence, not experimental cleavage.",
+        "{}; one-based recognition {}; {}; {}; {}. Provided sequence-coordinate evidence, not experimental cleavage.",
         site.enzyme,
         site.spans
             .iter()
@@ -685,8 +710,7 @@ fn restriction_description(
         } else {
             "possible recognition"
         },
-        cut(site.top_cut, site.top_boundary),
-        cut(site.bottom_cut, site.bottom_boundary)
+        cuts
     )
 }
 
@@ -711,14 +735,13 @@ fn draw_restriction_markers(
         };
         let _ = write!(
             output,
-            "<g data-restriction-index=\"{}\" data-recognition-start=\"{}\" data-recognition-length=\"{}\" data-certain=\"{}\" data-reverse=\"{}\" data-top-boundary=\"{}\" data-bottom-boundary=\"{}\"><title>{}</title>",
+            "<g data-restriction-index=\"{}\" data-recognition-start=\"{}\" data-recognition-length=\"{}\" data-certain=\"{}\" data-reverse=\"{}\" data-cut-events=\"{}\"><title>{}</title>",
             site.index,
             site.recognition_start,
             site.recognition_length,
             site.certain,
             site.reverse,
-            site.top_boundary,
-            site.bottom_boundary,
+            site.cuts.len(),
             escape(&restriction_description(site))
         );
         for span in &site.spans {
@@ -739,7 +762,7 @@ fn draw_restriction_markers(
                 span.start, span.end
             );
         }
-        for (cut, top) in [(site.top_cut, true), (site.bottom_cut, false)] {
+        for (top, cut, _) in restriction_bonds(site) {
             let Some(cut) = cut else {
                 continue;
             };
@@ -799,9 +822,10 @@ fn draw_restriction_legend(
     let mut order: Vec<_> = (0..sites.len()).collect();
     order.sort_unstable_by_key(|&i| {
         (
-            sites[i]
-                .top_cut
-                .or(sites[i].bottom_cut)
+            restriction_bonds(&sites[i])
+                .into_iter()
+                .filter_map(|(_, at, _)| at)
+                .min()
                 .unwrap_or(sites[i].recognition_start),
             sites[i].index,
         )

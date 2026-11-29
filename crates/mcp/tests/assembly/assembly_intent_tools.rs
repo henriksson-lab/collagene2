@@ -1,5 +1,5 @@
 //! Declared selection intent is independent of later primer/PCR reconstruction.
-use collagene_core::cloning::pcr::primers::DesignOptions;
+use collagene_core::cloning::pcr::primers::design::PrimerSearchSettings;
 use collagene_mcp::server::CollageneServer;
 use rmcp::{RoleClient, ServiceExt, model::CallToolRequestParams, service::RunningService};
 use serde_json::{Value, json};
@@ -132,17 +132,17 @@ async fn declared_regions_build_frozen_unverified_target_before_actual_primer_de
     );
     // No target was copied from a PCR/overlap answer: its40 literal bases above
     // were already fixed solely by the declared source selections.
-    let mut options = DesignOptions::default();
-    options.target_start = 0;
-    options.target_end = 20;
+    let mut options = PrimerSearchSettings::default();
+
+
     options.min_length = 8;
     options.max_length = 8;
-    options.max_tm_difference_c = 100.;
-    options.min_gc_fraction = 0.;
-    options.max_gc_fraction = 1.;
-    options.max_homopolymer = 200;
-    options.max_three_prime_complementarity = 200;
-    options.max_pairs = 1;
+    options.criteria.max_tm_difference_c = 100.;
+    options.criteria.min_gc_fraction = 0.;
+    options.criteria.max_gc_fraction = 1.;
+    options.criteria.max_homopolymer = 200;
+    options.criteria.max_three_prime_complementarity = 200;
+    options.criteria.max_pairs = 1;
     let design_request = json!({"name":"Prepare frozen selection intent","fragments":fragments,"overlap":15,"circular":false,"primer_options":options,"profile_options":{"method":"HiFi","scan_repeated_overlaps":false,"max_comparisons":100000,"max_occurrences":100}});
     let designed = call(
         &client,

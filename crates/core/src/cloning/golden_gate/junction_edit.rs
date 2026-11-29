@@ -57,8 +57,11 @@ pub(crate) fn dimensions(r: &Request) -> Result<usize, Error> {
         ));
     }
     let p = r.enzyme.profile();
-    let k = usize::try_from(p.bottom_cut - p.top_cut).map_err(|_| Error::TooLarge)?;
-    let spacer = usize::try_from(p.top_cut)
+    let k = usize::try_from(
+        p.mechanism.require_single_pair()?.bottom - p.mechanism.require_single_pair()?.top,
+    )
+    .map_err(|_| Error::TooLarge)?;
+    let spacer = usize::try_from(p.mechanism.require_single_pair()?.top)
         .map_err(|_| Error::TooLarge)?
         .checked_sub(p.recognition.len())
         .ok_or_else(|| bad("unsupported cut geometry"))?;

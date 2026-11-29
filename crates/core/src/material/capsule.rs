@@ -222,6 +222,7 @@ impl Budget {
         // Incomplete scientific settings remain editable declarations; their
         // native method owners keep the existing resource/semantic checks.
         match operation {
+            Operation::StagedDigest { request, .. } => request.validate()?,
             Operation::Topo { request, .. } | Operation::CheckedTopo { request, .. } => {
                 graph_resources(request)?
             }
@@ -610,7 +611,7 @@ fn walk_nodes<'a>(
                     origin.as_ref(),
                     crate::material::derivation::MAX_CAPSULE_BYTES,
                 )?;
-                if origin.schema_version != 6 {
+                if origin.schema_version != 7 {
                     return Err(bad("unsupported material capsule schema"));
                 }
                 if origin.source_snapshots.len() > crate::material::derivation::MAX_SOURCES {
@@ -765,7 +766,7 @@ fn walk_nodes<'a>(
                     charge_serialized(&mut budget, record.as_ref())?;
                 }
                 if budget.resource_only {
-                    if record.schema_version != 6
+                    if record.schema_version != 7
                         || record.request.sources.len() > crate::material::derivation::MAX_SOURCES
                     {
                         return Err(bad("unsupported or oversized native derivation record"));
@@ -1352,7 +1353,7 @@ pub fn documentary_origins(
                     return Err(bad("root kind differs"));
                 };
                 run_material::MaterialOrigin::Derived(crate::material::derivation::Capsule {
-                    schema_version: 6,
+                    schema_version: 7,
                     product: product.clone(),
                     record_bytes: workspace.attachments[&hash].bytes.clone(),
                     source_snapshots: record

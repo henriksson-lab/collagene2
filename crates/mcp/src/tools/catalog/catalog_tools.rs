@@ -86,7 +86,7 @@ pub fn identity(c: &Catalog) -> Value {
     json!({"catalog_schema_version":c.edition().schema_version,"catalog_edition":c.edition().edition,"catalog_content_hash":c.content_hash(),"catalog_resource_uri":resource_uri(c)})
 }
 pub fn resource(c: &Catalog) -> Value {
-    json!({"identity":identity(c),"catalog":c.edition(),"authority":"Versioned documentary geometry and formulation/assay evidence, with unresolved facts and citations preserved; supplier references are not measured activity or reaction verification."})
+    json!({"identity":identity(c),"catalog":c.edition(),"authority":"Versioned nominal recognition/mechanism and formulation/assay evidence, with unresolved facts and citations preserved; supplier references are not measured activity or reaction verification."})
 }
 fn check_pin(c: &Catalog, pin: Option<&CatalogIdentityInput>) -> Result<(), ErrorData> {
     if pin.is_some_and(|p| {
@@ -192,7 +192,7 @@ fn lookup_for(c: &Catalog, args: LookupQuery) -> Result<Value, ErrorData> {
     out["parental_template_treatment_profiles"] = json!(treatment_profiles);
     out["sources"] = json!(c.edition().sources);
     out["authority"] = json!(
-        "Enzyme geometry and formulation documentary evidence are separate. Aliases, isoschizomers and neoschizomers do not transfer supplier conditions or guarantee cleavage."
+        "Enzyme nominal recognition/cleavage mechanism and formulation documentary evidence are separate. Nicks, multiple paired breaks and unsupported mechanisms retain their exact typed scope; no implicit cut pair is supplied. Aliases, isoschizomers and neoschizomers do not transfer supplier conditions or guarantee cleavage."
     );
     Ok(out)
 }

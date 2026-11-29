@@ -178,10 +178,12 @@ fn gc_phosphates_and_nick_acceptance_are_not_inferred_from_tails_or_target_match
         summary.nicks,
         vec![
             Nick {
+                chemistry: collagene_core::chemistry::Terminus::PCR,
                 strand: Strand::Bottom,
                 position: 4
             },
             Nick {
+                chemistry: collagene_core::chemistry::Terminus::PCR,
                 strand: Strand::Top,
                 position: 0
             }
@@ -311,6 +313,7 @@ fn prior_trusted_linear_ligation_nicks_survive_tailing_with_unchanged_five_prime
     assert_eq!(
         summary.nicks,
         vec![Nick {
+            chemistry: collagene_core::chemistry::Terminus::PCR,
             strand: Strand::Top,
             position: 4
         }]

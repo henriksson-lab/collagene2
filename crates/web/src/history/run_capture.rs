@@ -1,7 +1,6 @@
 //! Explicit event bindings for retained, replayable cloning products.
 use crate::history::run_event_model::Request as EventRequest;
 use crate::history::run_event_model::Role;
-use crate::io::download::ExportArtifact;
 use crate::platform::storage;
 use crate::platform::worker;
 use crate::workspace::session::encode_workspace;
@@ -276,27 +275,13 @@ pub fn RunCapturePanel(
 }
 
 /// Export limits apply while serializing, before an unbounded JSON buffer exists.
-struct BoundedJson(Vec<u8>);
-impl std::io::Write for BoundedJson {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        if bytes.len() > (8 * 1024 * 1024usize).saturating_sub(self.0.len()) {
-            return Err(std::io::Error::other(
-                "Replay JSON exceeds the 8 MiB download limit",
-            ));
-        }
-        self.0.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
 
 fn operation_title(operation: &Operation) -> &'static str {
     match operation {
         Operation::ReconstructRunProduct { .. } => "Reconstruct saved material",
         Operation::ReconstructMaterial { .. } => "Reconstruct target-free derived material",
         Operation::CatalogDigest { .. } => "Catalog-pinned digest",
+        Operation::StagedDigest { .. } => "Simultaneous / sequential full-pool digest",
         Operation::DeclareSourceTermini { .. } => "Declare original source termini",
         Operation::Pcr { .. } => "PCR",
         Operation::OverlapExtension { .. } => "Reciprocal overlap extension",
@@ -346,7 +331,7 @@ fn RunProvenanceOverview(
         <For each=move||record.with_value(|r|r.as_ref().map(|r|r.products.iter().skip(page.get().min(pages-1)*10).take(10).map(|p|p.step_index).collect::<Vec<_>>()).unwrap_or_default()) key=|index|*index children=move|step_index|view!{<RunProvenanceStep record epoch opened_epoch open_event step_index reference_only/>}/>
         <p class="helper">{move||format!("Provenance steps {}–{} of {count}",page.get().min(pages-1)*10+1,((page.get().min(pages-1)+1)*10).min(count))}</p>
         <button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous provenance steps"</button>
-        <button class="text-tool" disabled=move||page.get()+1>=pages on:click=move|_|page.update(|p|*p=(*p+1).min(pages-1))>"Next provenance steps"</button>
+        <button class="text-tool" disabled=move|| { page.get()+1>=pages } on:click=move|_|page.update(|p|*p=(*p+1).min(pages-1))>"Next provenance steps"</button>
     </section></Show>}
 }
 #[component]
@@ -585,137 +570,9 @@ pub fn RunDetailsPanel(
             pending.set(false);
         });
     };
-    let export = move |_| {
-        let Some(report) = replay.get_untracked() else {
-            return;
-        };
-        let fresh = snapshot.run(()).and_then(|frame| {
-            run_lineage::workspace_fingerprint(&frame).map_err(|e| e.to_string())
-        });
-        if !fresh.is_ok_and(|v| v == report.source_workspace_fingerprint) {
-            replay.set(None);
-            status
-                .set("Workspace changed. Replay again before downloading current evidence.".into());
-            return;
-        }
-        let mut bytes = BoundedJson(Vec::new());
-        let result = serde_json::to_writer_pretty(&mut bytes, &report)
-            .map_err(|e| e.to_string())
-            .and_then(|()| {
-                ExportArtifact::prepare("cloning-run-replay.json", "application/json", &bytes.0)
-            });
-        crate::io::download::complete_download(result, move |result| {
-            if status.try_get_untracked().is_some() {
-                if let Err(error) = result {
-                    status.set(error);
-                }
-            }
-        });
-    };
+
     let historical_alive = alive.clone();
-    let download_history = Callback::new(move |()| {
-        if pending.get_untracked() || epoch.get_untracked() != opened_epoch {
-            return;
-        }
-        let frame = match snapshot.run(()) {
-            Ok(frame) => frame,
-            Err(e) => {
-                status.set(e);
-                return;
-            }
-        };
-        let fingerprint = match run_lineage::workspace_fingerprint(&frame) {
-            Ok(value) => value,
-            Err(e) => {
-                status.set(e.to_string());
-                return;
-            }
-        };
-        let requested_run = run_id.get_value();
-        let executor = match worker::CachedWorker::new() {
-            Ok(w) => Rc::new(w),
-            Err(e) => {
-                status.set(e);
-                return;
-            }
-        };
-        generation.update(|g| *g = g.wrapping_add(1));
-        let ticket = generation.get_untracked();
-        evidence_worker.set_value(Some(executor.clone()));
-        evidence_pending.set(true);
-        pending.set(true);
-        status.set("Loading recorded reference and physical graph evidence. This does not replay or validate the cloning result.".into());
-        let alive = historical_alive.clone();
-        spawn_local(async move {
-            let reply = executor
-                .ask(Request {
-                    id: u32::MAX - 24,
-                    revision: fingerprint.clone(),
-                    job: AnalysisJob::LoadRunEvidence {
-                        workspace: frame,
-                        run_id: requested_run.clone(),
-                    },
-                })
-                .await;
-            executor.close();
-            if !alive.load(Ordering::Relaxed)
-                || generation.get_untracked() != ticket
-                || epoch.get_untracked() != opened_epoch
-            {
-                return;
-            }
-            pending.set(false);
-            evidence_pending.set(false);
-            evidence_worker.set_value(None);
-            let current = snapshot.run(()).and_then(|frame| {
-                run_lineage::workspace_fingerprint(&frame).map_err(|e| e.to_string())
-            });
-            if !current.is_ok_and(|value| value == fingerprint)
-                || run_id.get_value() != requested_run
-            {
-                status.set(
-                    "Workspace changed; reopen this run before downloading historical evidence."
-                        .into(),
-                );
-                return;
-            }
-            match reply {
-                Ok(reply) if reply.id == u32::MAX - 24 && reply.revision == fingerprint => {
-                    match reply.result {
-                        AnalysisResult::HistoricalRunEvidence(value) => {
-                            let identity = record.with_value(|record| {
-                                record.as_ref().is_ok_and(|record| {
-                                    value.run_id == record.run_id
-                                        && value.recorded_engine == record.assessment.engine_version
-                                })
-                            });
-                            if !identity || value.run_id != requested_run || value.step_count > 64 {
-                                status.set(
-                                    "Historical evidence has a different run identity.".into(),
-                                );
-                                return;
-                            }
-                            match value.bytes {
-                            Some(bytes)if bytes.len()<=32*1024*1024&&value.step_count>0=>{
-                                crate::io::download::download_with_completion("recorded-cloning-evidence.json","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}match result{
-                                    Ok(())=>status.set("Recorded graph evidence downloaded. This historical assessment does not restore physical authority or establish laboratory success.".into()),
-                                    Err(e)=>status.set(e),
-                                }})
-                            },
-                            None if value.step_count==0=>status.set("This run has no retained reference or physical graph attachment. Older records are not reconstructed by this download action; use explicit replay for fresh session evidence.".into()),
-                            _=>status.set("Historical graph evidence exceeds its bound or has an inconsistent step count.".into()),
-                        }
-                        }
-                        AnalysisResult::Error(e) => status.set(e),
-                        _ => status.set("Unexpected historical graph response.".into()),
-                    }
-                }
-                Ok(_) => status
-                    .set("Historical graph response has a different workspace binding.".into()),
-                Err(e) => status.set(e),
-            }
-        });
-    });
+
     let cancel_history = Callback::new(move |()| {
         if !evidence_pending.get_untracked() {
             return;
@@ -763,7 +620,7 @@ pub fn RunDetailsPanel(
                                     run_id:run_id.get_value(),step_index,event:binding.clone(),
                                 },
                             ));
-                            let operation_details=record.plan.steps.get(product.step_index).map(crate::protocol::step_description::describe_step).unwrap_or_default();
+                            let operation_details=record.plan.steps.get(product.step_index).map(|operation|crate::protocol::step_description::describe_step(operation,&record.plan.inputs)).unwrap_or_default();
                             let operation=record.plan.steps.get(product.step_index).map(operation_title).unwrap_or("Missing operation");
                             view!{<div class="run-product" data-step-index=product.step_index data-document-id=product.document_id.clone() data-event-id=product.event_id.clone()>
                                 <strong>{format!("Step {} · {operation}",product.step_index+1)}</strong>
@@ -785,11 +642,10 @@ pub fn RunDetailsPanel(
                     }.into_any()
                 }
             }}
-            <p class="helper">"Recorded reference and physical graphs are historical evidence, separate from fresh replay. Downloading them restores no scientific or physical-material authority."</p>
-            <button class="button secondary" disabled=move||pending.get()||epoch.get()!=opened_epoch on:click=move|_|download_history.run(())>"Download recorded cloning evidence JSON"</button>
-            <Show when=move||evidence_pending.get()><button class="text-tool" on:click=move|_|cancel_history.run(())>"Cancel historical evidence download"</button></Show>
+
+            <Show when=move||evidence_pending.get()><button class="text-tool" on:click=move|_|cancel_history.run(())>"Cancel download"</button></Show>
             <button class="button primary" disabled=move||pending.get() on:click=replay_run>"Replay cloning run"</button>
-            <button class="button secondary" disabled=move||replay.get().is_none()||pending.get() on:click=export>"Download run replay JSON"</button>
+
             {move||replay.get().map(|report|view!{<div class="run-replay-result"><strong>{format!("Fresh replay: {:?}",report.current_report.status)}</strong><p>{format!("Engine matches recorded: {} · products match recorded: {} · status matches recorded: {}",report.engine_matches,report.products_match,report.status_matches)}</p>{crate::protocol::verification_view::findings(&report.current_report.findings)}{report.current_report.steps.iter().take(25).filter_map(|outcome|outcome.product.as_ref().and_then(|p|crate::cloning::methods::checked_cloning::modification_summary(p)).map(|summary|view!{<details class="checked-modification-summary"><summary>{format!("Fresh step {} · positional modification evidence",outcome.step_index+1)}</summary><p>{summary}</p></details>})).collect_view()}</div>})}
             <p role="status">{move||status.get()}</p>
         </section>

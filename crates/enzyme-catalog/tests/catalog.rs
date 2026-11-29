@@ -1,4 +1,5 @@
 use collagene_enzyme_catalog::*;
+use collagene_model::restriction::Mechanism;
 
 #[test]
 fn smai_chart_temperature_retains_the_extended_digest_exception() {
@@ -46,7 +47,7 @@ fn citation() -> Vec<Citation> {
 #[test]
 fn independently_written_geometry_expectations() {
     let c = Catalog::builtin().unwrap();
-    assert_eq!(c.edition().enzymes.len(), 41);
+    assert_eq!(c.edition().enzymes.len(), 250);
     for (name, motif, top, bottom) in [
         ("EcoRI", "GAATTC", 1, 5),
         ("BamHI", "GGATCC", 1, 5),
@@ -62,9 +63,10 @@ fn independently_written_geometry_expectations() {
         ("SapI", "GCTCTTC", 8, 11),
         ("HinfI", "GANTC", 1, 4),
     ] {
-        let g = &enzyme(&c, name).geometry;
+        let g = enzyme(&c, name);
+        let pair = g.mechanism.require_single_pair().unwrap();
         assert_eq!(
-            (&*g.recognition, g.top_cut, g.bottom_cut),
+            (&*g.recognition, pair.top, pair.bottom),
             (motif, top, bottom)
         );
     }
@@ -104,11 +106,8 @@ fn reverse_descriptor_equivalence() {
         .clone();
     reverse.id = "reversefixture".into();
     reverse.name = "Synthetic reverse descriptor".into();
-    reverse.geometry = Geometry {
-        recognition: "GAGACC".into(),
-        top_cut: -5,
-        bottom_cut: -1,
-    };
+    reverse.recognition = "GAGACC".into();
+    reverse.mechanism = Mechanism::paired(-5, -1);
     reverse.citations = citation();
     edition.enzymes.push(reverse);
     let c = Catalog::from_edition(seal(edition).unwrap()).unwrap();
@@ -128,7 +127,8 @@ fn relation_rejects_foreign_and_altered_equal_id_records() {
         Relation::SameIdentity
     );
     let mut altered = cloned.clone();
-    altered.geometry.top_cut = i32::MIN;
+    let pair = altered.mechanism.require_single_pair().unwrap();
+    altered.mechanism = collagene_model::restriction::Mechanism::paired(i32::MIN, pair.bottom);
     assert!(c.relation(original, &altered).is_err());
     assert!(c.relation(&altered, &altered).is_err());
     let mut foreign = cloned;
@@ -278,12 +278,13 @@ fn duplicate_shadow_and_bad_citation_rejected() {
 fn malformed_geometry_never_panics() {
     for top in [i32::MIN, i32::MAX, -1025, 1025] {
         let mut e = proposal();
-        e.enzymes[0].geometry.top_cut = top;
+        let pair = e.enzymes[0].mechanism.require_single_pair().unwrap();
+        e.enzymes[0].mechanism = collagene_model::restriction::Mechanism::paired(top, pair.bottom);
         assert!(seal(e).is_err())
     }
     for motif in ["", "GAUTTC", "gaattc", "ACGT!", &"A".repeat(65)] {
         let mut e = proposal();
-        e.enzymes[0].geometry.recognition = motif.into();
+        e.enzymes[0].recognition = motif.into();
         assert!(seal(e).is_err())
     }
 }
@@ -308,14 +309,18 @@ fn immutable_checksums_canonical_order_and_tampering() {
         Catalog::from_edition(e.clone()).unwrap().content_hash(),
         c.content_hash()
     );
-    e.enzymes[0].geometry.top_cut += 1;
+    let pair = e.enzymes[0].mechanism.require_single_pair().unwrap();
+    e.enzymes[0].mechanism =
+        collagene_model::restriction::Mechanism::paired(pair.top + (1), pair.bottom);
     assert!(Catalog::from_edition(e).is_err());
     let d = Catalog::from_json(&c.to_json().unwrap()).unwrap();
     assert_eq!(d.content_hash(), c.content_hash());
 }
 #[test]
 fn bounded_strict_json_and_future_schema() {
-    for version in [1, 2, 3, 4, 6] {
+    for version in (0..=collagene_enzyme_catalog::SCHEMA_VERSION + 1)
+        .filter(|version| *version != collagene_enzyme_catalog::SCHEMA_VERSION)
+    {
         let mut e = proposal();
         e.schema_version = version;
         assert!(seal(e).is_err());
@@ -325,7 +330,7 @@ fn bounded_strict_json_and_future_schema() {
     json["unexpected"] = true.into();
     assert!(Catalog::from_json(&serde_json::to_vec(&json).unwrap()).is_err());
     let mut json = serde_json::to_value(proposal()).unwrap();
-    json["enzymes"][0]["geometry"]["unexpected"] = true.into();
+    json["enzymes"][0]["mechanism"]["unexpected"] = true.into();
     assert!(Catalog::from_json(&serde_json::to_vec(&json).unwrap()).is_err());
 }
 #[test]

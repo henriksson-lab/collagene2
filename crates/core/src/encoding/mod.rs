@@ -2,6 +2,8 @@
 use serde::Deserialize;
 
 pub mod bounded_json;
+#[cfg(feature = "json-schema")]
+pub(crate) mod schema;
 
 /// Admit explicit null while letting serde reject a missing required field.
 pub(crate) fn required_option<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(

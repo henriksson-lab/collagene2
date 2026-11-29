@@ -11,6 +11,32 @@ pub(super) fn dispatch(
     context: &RequestContext,
 ) -> Result<AnalysisResult, Error> {
     match job {
+        AnalysisJob::AnalyzeOligoStructures { request } => {
+            use crate::cloning::pcr::primers::thermodynamics::structure;
+            if request.revision()? != *context.revision {
+                return Err(Error::Format("Oligo structure inputs changed".into()));
+            }
+            let mut budget = structure::Budget::new(request.limits()?)?;
+            let report = structure::assess(&request, &mut budget)?;
+            report.validate_request(&request)?;
+            Ok(AnalysisResult::OligoStructureAnalysis(report))
+        }
+        AnalysisJob::InspectSnapGeneSource { molecule } => {
+            if crate::formats::snapgene::inspection::revision(&molecule)? != *context.revision {
+                return Err(Error::Format("SnapGene source document changed".into()));
+            }
+            Ok(AnalysisResult::SnapGeneSourceEvidence(
+                crate::formats::snapgene::inspection::inspect(&molecule)?,
+            ))
+        }
+        AnalysisJob::AnalyzePrimerPool { workspace, request } => {
+            if crate::cloning::pcr::pool::revision(&workspace, &request)? != *context.revision {
+                return Err(Error::Format("Primer pool context changed".into()));
+            }
+            let report = crate::cloning::pcr::pool::assess(&workspace, &request)?;
+            report.validate_request(&workspace, &request)?;
+            Ok(AnalysisResult::PrimerPoolAnalysis(report))
+        }
         AnalysisJob::CompileProteinDesign { workspace, request } => {
             if crate::protein::design::revision(&workspace, &request)? != *context.revision {
                 return Err(Error::Format("Protein design context changed".into()));
@@ -1311,6 +1337,13 @@ pub(super) fn dispatch(
         AnalysisJob::MaterializeMaterialDigestFragment { source, request } => {
             material::materialize_material_digest_fragment(context, source, request)
         }
+        AnalysisJob::BeginSequenceMigration { .. }
+        | AnalysisJob::AdvanceSequenceMigration { .. }
+        | AnalysisJob::InspectSequenceMigration { .. }
+        | AnalysisJob::ApplySequenceMigration { .. }
+        | AnalysisJob::CloseSequenceMigration { .. } => Err(Error::Unsupported(
+            "Sequence import requires its private persistent worker session".into(),
+        )),
         AnalysisJob::BeginLibraryPrimerProposals { .. }
         | AnalysisJob::AdvanceLibraryPrimerProposals { .. }
         | AnalysisJob::InspectLibraryPrimerProposal { .. }

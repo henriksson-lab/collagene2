@@ -24,7 +24,7 @@ pub struct IvtLinearizationQuery {
 #[tool_router(router = ivt_linearization_router, vis = "pub(crate)")]
 impl CollageneServer {
     #[tool(
-        description = "Inspect alternative single-enzyme IVT template linearization hypotheses on one immutable DNA document. Reuse list_ivt_profiles and restriction catalogue discovery for exact installed identities. Supply the complete typed source-bound IVT declaration (linearization must be null), exact enzyme selection, original-generation assumptions OR an existing saved MaterialOrigin, nullable exact reaction conditions and explicit eligibility/unknown-history/resource policies. Native Rust replays saved material and reuses positional checked cleavage; it retains each enzyme's completeness, unknown/blocked sites, multiple cuts, all fragment geometries and exact forward/reverse/circular coding/template cut offsets. Unique-cut/runoff/promoter-retention eligibility is conditional on declarations, never an automatic winner, completed cleavage, isolation, transcription/capping yield or experimental success. Returns compact alternatives and a complete bounded JSON artifact; no edits or material/history writes."
+        description = "Inspect alternative single-enzyme IVT template linearization hypotheses on one immutable DNA document. Reuse list_ivt_profiles and restriction catalogue discovery for exact installed identities. Supply the complete typed source-bound IVT declaration (linearization must be null), exact enzyme selection, original-generation assumptions OR an existing saved MaterialOrigin, nullable exact reaction conditions and explicit eligibility/unknown-history/resource policies. Native Rust replays saved material and reuses positional checked cleavage; it retains each enzyme's completeness, unknown/blocked sites and typed paired/nick cut rosters; unsupported or multiple-event mechanisms never become a single paired cut. It retains all fragment geometries and exact forward/reverse/circular coding/template cut offsets. Unique-cut/runoff/promoter-retention eligibility is conditional on declarations, never an automatic winner, completed cleavage, isolation, transcription/capping yield or experimental success. Returns compact alternatives and a complete bounded JSON artifact; no edits or material/history writes."
     )]
     pub(crate) async fn assess_ivt_linearization(
         &self,
@@ -63,8 +63,7 @@ impl CollageneServer {
                         "sites": candidate.cleavage.sites.iter().map(|site| json!({
                             "recognition_start": site.recognition_start,
                             "reverse": site.reverse,
-                            "top_cut": site.top_cut,
-                            "bottom_cut": site.bottom_cut,
+                            "cuts": site.cuts,
                             "outcome": site.outcome
                         })).collect::<Vec<_>>(),
                         "limits": candidate.cleavage.limits,

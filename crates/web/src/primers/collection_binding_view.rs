@@ -23,6 +23,7 @@ use wasm_bindgen_futures::spawn_local;
 pub fn OligoCollectionPanel(
     source: Memo<SourceInfo>,
     get_molecule: Callback<(), Molecule>,
+    get_workspace: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
     epoch: RwSignal<u64>,
     on_select: Callback<Vec<(usize, usize)>>,
 ) -> impl IntoView {
@@ -219,52 +220,6 @@ pub fn OligoCollectionPanel(
             let _ = status.try_set(e);
         }
     });
-    let export_lifetime = RwSignal::new(());
-    let export = Callback::new(move |()| {
-        let prepared = (|| -> Result<_, String> {
-            let (capture, report) = result
-                .try_get_untracked()
-                .flatten()
-                .ok_or("Search the collection first.")?;
-            guard.run(capture.clone())?;
-            report
-                .validate_binding(&capture.context_revision)
-                .map_err(|e| e.to_string())?;
-            let bytes = super::collection_binding_model::export_json(&capture, report.as_ref())?;
-            let artifact = crate::io::download::ExportArtifact::prepare(
-                "oligo-collection-binding.json",
-                "application/json",
-                &bytes,
-            )?;
-            Ok((artifact, capture))
-        })();
-        match prepared {
-            Ok((artifact, capture)) => {
-                let completion_capture = capture.clone();
-                artifact.complete_guarded(
-                    move || {
-                        if export_lifetime.try_get_untracked().is_none() {
-                            return Err("Collection panel closed.".into());
-                        }
-                        guard.run(capture.clone())
-                    },
-                    move |outcome| {
-                        if export_lifetime.try_get_untracked().is_none()
-                            || guard.run(completion_capture.clone()).is_err()
-                        {
-                            return;
-                        }
-                        if let Err(e) = outcome {
-                            status.set(e);
-                        }
-                    },
-                );
-            }
-            Err(e) => {
-                let _ = status.try_set(e);
-            }
-        }
-    });
     view! {
         <section class="primer-collection-panel">
             <h3>"Oligo collection binding"</h3>
@@ -306,15 +261,12 @@ pub fn OligoCollectionPanel(
             </details>
             <details>
                 <summary>"Thermodynamic conditions"</summary>
-                <div class="form-grid">
-                    {Field::THERMO.into_iter()
-                        .map(|field| view! { <NumericInput draft field/> })
-                        .collect_view()}
-                </div>
-                <p class="helper">
-                    "Sodium-only perfect-duplex or admitted single internal mismatch model (pH7). Whole-oligo Tm assumes a hypothetical perfectly complementary partner, including tails. Annealed-stretch Tm is unavailable for ambiguous, multiple-mismatch, near-end or other unsupported duplexes."
-                </p>
+                <super::conditions::view::ConditionsEditor
+                    value=Memo::new(move |_|draft.with(|d|d.thermo.clone()))
+                    on_change=Callback::new(move |value|draft.update(|d|d.thermo=value))/>
+                <p class="helper">"Single internal mismatch Tm requires the sodium model (pH 7). Mixed-ion mismatch estimates remain unavailable. Whole-oligo Tm assumes a hypothetical perfectly complementary partner including tails."</p>
             </details>
+            <super::pool::view::PrimerPoolPanel draft source epoch get_workspace/>
             <div class="digest-actions">
                 <button
                     class="button secondary"
@@ -342,7 +294,7 @@ pub fn OligoCollectionPanel(
                         .map(|o| o.name)
                         .collect::<Vec<_>>())
                     .unwrap_or_default();
-                view! { <CollectionResults report names select export/> }
+                view! { <CollectionResults report names select/> }
             })}
         </section>
     }
@@ -363,7 +315,12 @@ fn NumericInput(draft: RwSignal<Draft>, field: Field) -> impl IntoView {
 }
 fn tm(value: &TmValue) -> String {
     match value {
-        TmValue::Available(report) => format!("{:.1} °C ({})", report.tm_c, report.model),
+        TmValue::Available(report) => format!(
+            "{:.1} °C ({}; {})",
+            report.tm_c,
+            report.model,
+            report.applicability.label()
+        ),
         TmValue::MismatchAvailable(report) => format!(
             "{:.1} °C ({}; profile {})",
             report.estimate.tm_c, report.estimate.model, report.parameters.profile_revision
@@ -376,7 +333,6 @@ fn CollectionResults(
     report: Arc<Report>,
     names: Vec<String>,
     select: Callback<usize>,
-    export: Callback<()>,
 ) -> impl IntoView {
     let progress=report.search.oligos.iter().enumerate()
         .map(|(i, p)| view! {
@@ -511,16 +467,14 @@ fn CollectionResults(
                 )}</span>
                 <button
                     class="text-tool"
-                    disabled=move || page.get()+1>=pages
+                    disabled=move || { page.get()+1>=pages }
                     on:click=move |_| page.update(|p| *p=(*p+1).min(pages-1))
                 >
                     "Next hits"
                 </button>
             </div>
             <div>{hits}</div>
-            <button class="button secondary" on:click=move |_| export.run(())>
-                "Download complete binding evidence (JSON)"
-            </button>
+
         </div>
     }
 }

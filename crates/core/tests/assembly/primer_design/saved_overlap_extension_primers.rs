@@ -106,12 +106,12 @@ fn request(event: EventBinding, origin: MaterialOrigin) -> Request {
     o.min_paired_bases = 8;
     o.primer_options.min_length = 8;
     o.primer_options.max_length = 8;
-    o.primer_options.max_pairs = 1;
-    o.primer_options.min_gc_fraction = 0.;
-    o.primer_options.max_gc_fraction = 1.;
-    o.primer_options.max_tm_difference_c = 100.;
-    o.primer_options.max_homopolymer = 200;
-    o.primer_options.max_three_prime_complementarity = 200;
+    o.primer_options.criteria.max_pairs = 1;
+    o.primer_options.criteria.min_gc_fraction = 0.;
+    o.primer_options.criteria.max_gc_fraction = 1.;
+    o.primer_options.criteria.max_tm_difference_c = 100.;
+    o.primer_options.criteria.max_homopolymer = 200;
+    o.primer_options.criteria.max_three_prime_complementarity = 200;
     Request {
         fragment: Fragment {
             role: "insert".into(),

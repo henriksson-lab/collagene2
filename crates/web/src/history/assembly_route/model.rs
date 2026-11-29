@@ -2,7 +2,6 @@ use collagene_core::{
     documents::workspace::Workspace,
     material::{lineage::workspace_fingerprint, route, run::MaterialSelection},
 };
-use std::io::Write;
 
 /// Capture only on an explicit projection request; never clone a workspace in a
 /// reactive render or perform source/recipe projection on the UI thread.
@@ -66,29 +65,6 @@ impl Capture {
         }
         Ok(())
     }
-}
-/// Compact JSON preserves every retained native node, operand occurrence and
-/// frontier; there is no lossy flattened sequence or separate route encoding.
-pub(crate) fn export_json(report: &route::Report) -> Result<Vec<u8>, String> {
-    struct Bytes(Vec<u8>);
-    impl Write for Bytes {
-        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            if bytes.len() > route::MAX_REPORT_BYTES.saturating_sub(self.0.len()) {
-                return Err(std::io::Error::other("documentary route export bound"));
-            }
-            self.0.extend_from_slice(bytes);
-            Ok(bytes.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    report
-        .validate_binding(&report.context_revision)
-        .map_err(|error| error.to_string())?;
-    let mut bytes = Bytes(Vec::new());
-    serde_json::to_writer(&mut bytes, report).map_err(|error| error.to_string())?;
-    Ok(bytes.0)
 }
 pub(crate) fn limit_label(limit: route::LimitKind) -> &'static str {
     match limit {

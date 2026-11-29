@@ -2,12 +2,12 @@
 //! Every surviving covalent strand remains separate. The contour is a reference
 //! coordinate system, never a synthesized/sealed construct or host-rescue model.
 use crate::{
-    chemistry::{Duplex, FivePrime, Nick, Strand, ThreePrime},
+    chemistry::{Duplex, FivePrime, Nick, Strand, Terminus, ThreePrime},
     cloning::overlap::resection::{self, Cuts},
 };
 use collagene_model::{Error, Sequence, Topology};
 use serde::{Deserialize, Serialize};
-pub const ENGINE_VERSION: &str = "homology-annealing-2";
+pub const ENGINE_VERSION: &str = "homology-annealing-3";
 pub const MAX_SOURCES: usize = 32;
 pub const MAX_SOURCE_BASES: usize = 2_000_000;
 pub const MAX_COMPARISONS: usize = 100_000_000;
@@ -383,10 +383,18 @@ pub fn geometry_borrowed(sources: &[&Duplex], options: &Options) -> Result<Repor
         for j in &junctions {
             nicks.push(Nick {
                 strand: Strand::Top,
+                chemistry: Terminus {
+                    five_prime: j.top.five_prime,
+                    three_prime: j.top.three_prime,
+                },
                 position: projection_point(j.top.start, length, circular) as i64,
             });
             nicks.push(Nick {
                 strand: Strand::Bottom,
+                chemistry: Terminus {
+                    five_prime: j.bottom.five_prime,
+                    three_prime: j.bottom.three_prime,
+                },
                 position: projection_point(j.bottom.start, length, circular) as i64,
             });
         }
@@ -674,11 +682,19 @@ impl Report {
                 if d.nicks[2 * i]
                     != (Nick {
                         strand: Strand::Top,
+                        chemistry: Terminus {
+                            five_prime: j.top.five_prime,
+                            three_prime: j.top.three_prime,
+                        },
                         position: projection_point(j.top.start, length, circular) as i64,
                     })
                     || d.nicks[2 * i + 1]
                         != (Nick {
                             strand: Strand::Bottom,
+                            chemistry: Terminus {
+                                five_prime: j.bottom.five_prime,
+                                three_prime: j.bottom.three_prime,
+                            },
                             position: projection_point(j.bottom.start, length, circular) as i64,
                         })
                 {

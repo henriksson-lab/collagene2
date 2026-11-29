@@ -38,8 +38,12 @@ fn literal_ecori_and_outside_bsai_recognition_match_inspection_without_products(
     assert_eq!(
         (
             scanned.sites[0].recognition_start,
-            scanned.sites[0].top_cut,
-            scanned.sites[0].bottom_cut
+            scanned.sites[0].cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().top as usize),
+            scanned.sites[0].cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().bottom as usize)
         ),
         (4, Some(5), Some(9))
     );
@@ -48,12 +52,22 @@ fn literal_ecori_and_outside_bsai_recognition_match_inspection_without_products(
     assert_eq!(
         (
             outside.recognition_start,
-            outside.top_boundary,
-            outside.bottom_boundary
+            outside.cuts[0].raw.require_pair().unwrap().top,
+            outside.cuts[0].raw.require_pair().unwrap().bottom
         ),
         (14, 21, 25)
     );
-    assert_eq!((outside.top_cut, outside.bottom_cut), (None, None));
+    assert_eq!(
+        (
+            outside.cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().top as usize),
+            outside.cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().bottom as usize)
+        ),
+        (None, None)
+    );
     assert!(
         outside
             .diagnostics
@@ -92,7 +106,15 @@ fn origin_wrapping_and_ambiguous_source_bases_keep_reference_evidence_honest() {
     assert_eq!(wrapped.sites.len(), 1);
     let site = &wrapped.sites[0];
     assert_eq!(
-        (site.recognition_start, site.top_cut, site.bottom_cut),
+        (
+            site.recognition_start,
+            site.cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().top as usize),
+            site.cuts[0]
+                .bounded
+                .map(|cut| cut.require_pair().unwrap().bottom as usize)
+        ),
         (8, Some(9), Some(3))
     );
     assert_eq!(
@@ -121,8 +143,7 @@ fn origin_wrapping_and_ambiguous_source_bases_keep_reference_evidence_honest() {
     let degenerate = Enzyme {
         name: "literal IUPAC".into(),
         recognition: "GGNCC".into(),
-        top_cut: 1,
-        bottom_cut: 4,
+        mechanism: collagene_model::restriction::Mechanism::paired(1, 4),
     };
     let concrete = scan(
         "iupac",

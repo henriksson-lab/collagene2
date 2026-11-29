@@ -6,7 +6,7 @@ use collagene_core::{
             recipe::{self as assembly_recipe, FragmentSpec, Preparation},
             selective_edit::*,
         },
-        pcr::primers::DesignOptions,
+        pcr::primers::design::PrimerSearchSettings,
         restriction::catalog as catalog_digest,
     },
     planning::plan::PlanInput,
@@ -107,15 +107,17 @@ fn fixture() -> (Vec<PlanInput>, Request) {
             Row::Retain(cut),
         ],
         overlaps: vec![15, 18],
-        primer_options: DesignOptions {
+        primer_options: PrimerSearchSettings {
             min_length: 8,
             max_length: 8,
-            min_gc_fraction: 0.,
-            max_gc_fraction: 1.,
-            max_tm_difference_c: 100.,
-            max_homopolymer: 200,
-            max_three_prime_complementarity: 200,
-            ..Default::default()
+            criteria: collagene_core::cloning::pcr::primers::design::Criteria {
+                min_gc_fraction: 0.,
+                max_gc_fraction: 1.,
+                max_tm_difference_c: 100.,
+                max_homopolymer: 200,
+                max_three_prime_complementarity: 200,
+                ..Default::default()
+            },
         },
         profile_options: Default::default(),
     };

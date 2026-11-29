@@ -81,21 +81,13 @@ pub fn RunEventPanel(
                 <h2>{title}</h2>
                 <p>{role}</p>
             </header>
-            <p class="helper">"This is the exact reference version retained by the cloning run. Viewing it does not change the original document or establish a current verification result."</p>
+            <p class="helper">"Saved source version — read-only. Verify again after changes."</p>
             <p class="helper">{snapshot.with_value(|snapshot|if snapshot.current_head {
-                "This version was the document head when opened. The viewer remains a frozen snapshot."
+                "This is the current source version."
             } else {
-                "The original document has a different head. Its current version remains unchanged."
+                "The source has changed since this version was saved."
             })}</p>
-            <details style="overflow-wrap:anywhere">
-                <summary>"Recorded source details"</summary>
-                <dl>{snapshot.with_value(|snapshot|view!{
-                    <dt>"Cloning run"</dt><dd>{snapshot.request.run_id.clone()}</dd>
-                    <dt>"Document"</dt><dd>{snapshot.request.binding.document_id.clone()}</dd>
-                    <dt>"Version event"</dt><dd>{snapshot.request.binding.event_id.clone()}</dd>
-                    <dt>"Content revision"</dt><dd>{snapshot.request.binding.revision.clone()}</dd>
-                })}</dl>
-            </details>
+            <p>{snapshot.with_value(|snapshot| format!("{} sequence symbols · {:?} reference", snapshot.molecule.sequence.len(), snapshot.molecule.topology))}</p>
             <div class="method-row-actions">
                 <button class="button secondary" disabled=move||!current.get() on:click=back>"Back to cloning run"</button>
                 <button class="button primary" disabled=move||!current.get() on:click=fork>"Fork editable copy"</button>

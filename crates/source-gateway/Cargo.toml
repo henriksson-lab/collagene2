@@ -10,6 +10,7 @@ description = "Bounded same-origin binary gateway for approved scientific sequen
 collagene-model = { path = "../model" }
 collagene-core = { path = "../core" }
 collagene-sources = { path = "../sources" }
+zeroize = "1.9"
 serde.workspace = true
 postcard.workspace = true
 blake3.workspace = true

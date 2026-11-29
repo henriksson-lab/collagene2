@@ -256,7 +256,9 @@ fn built_in_identity_requires_current_exact_facts_and_catalog_pin() {
         Some(Error::CatalogMismatch)
     );
     let mut geometry = p.definition().clone();
-    geometry.enzymes[0].geometry.top_cut += 1;
+    let pair = geometry.enzymes[0].mechanism.require_single_pair().unwrap();
+    geometry.enzymes[0].mechanism =
+        collagene_model::restriction::Mechanism::paired(pair.top + (1), pair.bottom);
     assert_eq!(
         Profile::new(geometry, CatalogPin::current(&catalog), &catalog).err(),
         Some(Error::CatalogMismatch)

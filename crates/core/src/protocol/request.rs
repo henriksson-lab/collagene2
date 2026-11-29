@@ -44,7 +44,90 @@ impl Request {
         {
             crate::alignment::context::preflight(report, reference, query, *translate)?;
         }
+        if matches!(
+            &self.job,
+            AnalysisJob::BeginSequenceMigration { .. }
+                | AnalysisJob::AdvanceSequenceMigration { .. }
+                | AnalysisJob::InspectSequenceMigration { .. }
+                | AnalysisJob::ApplySequenceMigration { .. }
+                | AnalysisJob::CloseSequenceMigration { .. }
+        ) && (self.revision.len() != 64
+            || !self
+                .revision
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+        {
+            return Err(Error::Format("Invalid import context".into()));
+        }
         match &self.job {
+            AnalysisJob::BeginSequenceMigration {
+                workspace,
+                entries,
+                limits,
+            } => {
+                if crate::formats::migration::preflight(workspace, entries, limits)?
+                    != self.revision
+                {
+                    return Err(Error::Format("Sequence import sources changed".into()));
+                }
+            }
+            AnalysisJob::AdvanceSequenceMigration {
+                context_revision,
+                index,
+                ..
+            }
+            | AnalysisJob::InspectSequenceMigration {
+                context_revision,
+                index,
+            } => {
+                if context_revision != &self.revision
+                    || *index >= crate::formats::migration::MAX_ENTRIES
+                {
+                    return Err(Error::TooLarge);
+                }
+            }
+            AnalysisJob::ApplySequenceMigration {
+                workspace,
+                context_revision,
+                decisions,
+            } => {
+                workspace.validate()?;
+                if context_revision != &self.revision
+                    || decisions.len() > crate::formats::migration::MAX_ENTRIES
+                {
+                    return Err(Error::TooLarge);
+                }
+                crate::encoding::bounded_json::preflight(
+                    decisions,
+                    crate::formats::migration::MAX_REPORT_BYTES,
+                )?;
+            }
+            AnalysisJob::CloseSequenceMigration { context_revision } => {
+                if context_revision != &self.revision {
+                    return Err(Error::Format("Sequence import context changed".into()));
+                }
+            }
+            _ => (),
+        }
+        match &self.job {
+            AnalysisJob::DesignPrimers { options, .. } => options.validate_shape()?,
+            AnalysisJob::AnalyzeOligoStructures { request } => {
+                if request.revision()? != self.revision {
+                    return Err(Error::Format("Oligo structure inputs changed".into()));
+                }
+            }
+            AnalysisJob::InspectSnapGeneSource { molecule } => {
+                if crate::formats::snapgene::inspection::revision(molecule)? != self.revision {
+                    return Err(Error::Format("SnapGene source document changed".into()));
+                }
+            }
+            AnalysisJob::AnalyzePrimerPool { workspace, request } => {
+                if crate::cloning::pcr::pool::revision(workspace, request)? != self.revision {
+                    return Err(Error::Format(
+                        "Primer pool sources or settings changed".into(),
+                    ));
+                }
+            }
             AnalysisJob::CompileProteinDesign { workspace, request } => {
                 if crate::protein::design::revision(workspace, request)? != self.revision {
                     return Err(Error::Format(
@@ -1113,9 +1196,13 @@ impl Request {
                 | AnalysisJob::InstallDigestFragment { .. }
                 | AnalysisJob::InstallCatalogDigestFragment { .. }
                 | AnalysisJob::BeginCombinatorialBatch { .. }
+                | AnalysisJob::BeginSequenceMigration { .. }
+                | AnalysisJob::ApplySequenceMigration { .. }
                 | AnalysisJob::BeginLibraryPrimerProposals { .. }
                 | AnalysisJob::CompileCombinatorialRecombination { .. }
                 | AnalysisJob::ProjectAssemblyRoute { .. }
+                | AnalysisJob::AnalyzePrimerPool { .. }
+                | AnalysisJob::InspectSnapGeneSource { .. }
                 | AnalysisJob::CompileProteinDesign { .. }
                 | AnalysisJob::ExportProteinDesign { .. }
                 | AnalysisJob::ApplyLibraryPrimerProposals { .. }

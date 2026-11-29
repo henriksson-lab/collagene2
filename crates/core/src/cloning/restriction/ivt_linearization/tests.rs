@@ -198,8 +198,15 @@ fn a_second_turn_is_not_invented_to_match_a_short_runoff_declaration() {
         enzyme: "EcoRI".into(),
         recognition_start: 4,
         reverse: false,
-        top_cut: Some(5),
-        bottom_cut: Some(9),
+        cuts: vec![collagene_model::restriction::CutPlacement {
+            cut_index: 0,
+            raw: collagene_model::restriction::Cleavage::Paired(
+                collagene_model::restriction::PairedBreak { top: 5, bottom: 9 },
+            ),
+            bounded: Some(collagene_model::restriction::Cleavage::Paired(
+                collagene_model::restriction::PairedBreak { top: 5, bottom: 9 },
+            )),
+        }],
         outcome: Outcome::PermittedUnderProfile,
         evidence: vec![],
         reason: "coordinate-only arithmetic fixture".into(),
@@ -224,7 +231,12 @@ fn a_second_turn_is_not_invented_to_match_a_short_runoff_declaration() {
     );
     assert_ne!(projected.template_cut_offset, 3);
     let mut malformed = site;
-    malformed.top_cut = Some(usize::MAX);
+    malformed.cuts[0].bounded = Some(collagene_model::restriction::Cleavage::Paired(
+        collagene_model::restriction::PairedBreak {
+            top: i32::MAX,
+            bottom: 9,
+        },
+    ));
     assert!(
         project(
             molecule.sequence.len(),

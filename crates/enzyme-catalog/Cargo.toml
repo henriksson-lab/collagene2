@@ -8,12 +8,13 @@ description = "Versioned restriction enzyme geometry and documentary formulation
 
 
 [dependencies]
+collagene-model = { path = "../model" }
 serde.workspace = true
 serde_json.workspace = true
 blake3.workspace = true
 
 [features]
-json-schema = ["dep:schemars"]
+json-schema = ["dep:schemars", "collagene-model/json-schema"]
 
 [dependencies.schemars]
 version = "1.2"

@@ -2,7 +2,10 @@
 //! Strands are stored 5′→3′; bottom_start is the left boundary of the antiparallel
 //! bottom strand in top-reference coordinates. No kinetics or methylation inference.
 use crate::sequence::analysis::{self, Enzyme};
-use collagene_model::{Alphabet, Error, Molecule, Sequence, Topology};
+use collagene_model::{
+    Alphabet, Error, Molecule, Sequence, Topology,
+    restriction::{Cleavage, CutStrand},
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -74,6 +77,9 @@ pub struct Nick {
     pub strand: Strand,
     /// Boundary in top-reference coordinates; circular boundaries are modulo length.
     pub position: i64,
+    /// Chemical groups exposed at this broken bond along its actual stored strand:
+    /// downstream 5′ group and upstream 3′ group, not two different strands.
+    pub chemistry: Terminus,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
@@ -121,7 +127,12 @@ impl DuplexSummary {
         } else {
             self.nicks
                 .iter()
-                .map(|n| format!("{:?} strand at {}", n.strand, n.position))
+                .map(|n| {
+                    format!(
+                        "{:?} strand at {} (5′ {:?};3′ {:?})",
+                        n.strand, n.position, n.chemistry.five_prime, n.chemistry.three_prime
+                    )
+                })
                 .collect::<Vec<_>>()
                 .join(", ")
         };
@@ -336,6 +347,7 @@ impl Duplex {
                 .nicks
                 .iter()
                 .map(|nick| Nick {
+                    chemistry: nick.chemistry,
                     strand: match nick.strand {
                         Strand::Top => Strand::Bottom,
                         Strand::Bottom => Strand::Top,
@@ -356,9 +368,9 @@ impl Duplex {
     }
     pub fn treat(&self, treatment: EndTreatment) -> Result<Self, Error> {
         self.validate()?;
-        if self.topology != Topology::Linear || !self.nicks.is_empty() {
+        if self.topology == Topology::Circular && self.nicks.is_empty() {
             return Err(unsupported(
-                "terminal end treatment requires a linear duplex without internal nicks",
+                "a closed circular duplex has no modeled free5′groups to treat",
             ));
         }
         let mut result = self.clone();
@@ -366,8 +378,17 @@ impl Duplex {
             EndTreatment::Phosphorylate => FivePrime::Phosphate,
             EndTreatment::Dephosphorylate => FivePrime::Hydroxyl,
         };
-        result.left.five_prime = state;
-        result.right.five_prime = state;
+        if result.topology == Topology::Linear {
+            result.left.five_prime = state;
+            result.right.five_prime = state;
+        }
+        for nick in &mut result.nicks {
+            // Unknown is not evidence that a blocked/unresolved5′group is an
+            // available hydroxyl/phosphate substrate for this treatment.
+            if nick.chemistry.five_prime != FivePrime::Unknown {
+                nick.chemistry.five_prime = state;
+            }
+        }
         Ok(result)
     }
     pub fn molecule(&self, name: impl Into<String>) -> Result<Molecule, Error> {
@@ -444,7 +465,7 @@ fn extract(
 /// Complete digestion, sorted by ascending top-reference cut. The last circular fragment wraps.
 /// Cut-free circular input remains circular; it is never presented as a linear fragment.
 pub fn digest(duplex: &Duplex, enzymes: &[Enzyme]) -> Result<Vec<DigestFragment>, Error> {
-    digest_inner(duplex, enzymes, None)
+    digest_inner(duplex, enzymes, None, None)
 }
 /// Plain assumed-complete cleavage with shared native recognition work. This is
 /// the ordinary digest model, not a substitution with positional checked cleavage.
@@ -453,12 +474,22 @@ pub fn digest_with_budget(
     enzymes: &[Enzyme],
     budget: &mut tracked_duplex::CleavageBudget,
 ) -> Result<Vec<DigestFragment>, Error> {
-    digest_inner(duplex, enzymes, Some(budget))
+    digest_inner(duplex, enzymes, Some(budget), None)
+}
+/// Same complete-cleavage kernel with a parent pool bound before product DNA copies.
+pub(crate) fn digest_pool_with_budget(
+    duplex: &Duplex,
+    enzymes: &[Enzyme],
+    budget: &mut tracked_duplex::CleavageBudget,
+    max_fragments: usize,
+) -> Result<Vec<DigestFragment>, Error> {
+    digest_inner(duplex, enzymes, Some(budget), Some(max_fragments))
 }
 fn digest_inner(
     duplex: &Duplex,
     enzymes: &[Enzyme],
     mut budget: Option<&mut tracked_duplex::CleavageBudget>,
+    max_fragments: Option<usize>,
 ) -> Result<Vec<DigestFragment>, Error> {
     duplex.validate()?;
     if enzymes.is_empty() || enzymes.len() > 64 {
@@ -470,10 +501,10 @@ fn digest_inner(
         ));
     }
     let molecule = Molecule::dna("digest source", duplex.top.as_str(), duplex.topology)?;
-    let mut cuts = BTreeMap::new();
+    let mut cuts = DigestCuts::default();
     for enzyme in enzymes {
-        let recognition = Sequence::dna(&enzyme.recognition)?;
-        let delta = i64::from(enzyme.bottom_cut) - i64::from(enzyme.top_cut);
+        enzyme.validate()?;
+        let recognition_length = enzyme.recognition.len();
         let sites = if let Some(shared) = budget.as_deref_mut() {
             let allowed = shared.remaining().min(analysis::MAX_EXACT_SEARCH_WORK);
             if allowed == 0 {
@@ -489,16 +520,17 @@ fn digest_inner(
             analysis::restriction_sites(&molecule, enzyme)?
         };
         for site in sites {
-            add_digest_cut(duplex, &site, &recognition.len(), &delta, &mut cuts)?;
+            add_digest_cut(duplex, &site, recognition_length, &mut cuts)?;
         }
     }
-    materialize_digest(duplex, cuts)
+    cuts.materialize(duplex, max_fragments)
 }
 
 /// Shared geometry for already assessed actual cuts; does not assess methylation.
 pub(crate) fn digest_sites(
     duplex: &Duplex,
-    sites: &[(analysis::CutSite, usize, i64)],
+    sites: &[(analysis::CutSite, usize)],
+    max_fragments: Option<usize>,
 ) -> Result<Vec<DigestFragment>, Error> {
     duplex.validate()?;
     if !duplex.nicks.is_empty() {
@@ -506,59 +538,140 @@ pub(crate) fn digest_sites(
             "digest propagation of existing nicks is not yet modeled",
         ));
     }
-    let mut cuts = BTreeMap::new();
-    for (site, recognition_length, delta) in sites {
-        add_digest_cut(duplex, site, recognition_length, delta, &mut cuts)?;
+    let mut cuts = DigestCuts::default();
+    for (site, recognition_length) in sites {
+        add_digest_cut(duplex, site, *recognition_length, &mut cuts)?;
     }
-    materialize_digest(duplex, cuts)
+    cuts.materialize(duplex, max_fragments)
 }
+#[derive(Default)]
+struct DigestCuts {
+    pairs: BTreeMap<i64, i64>,
+    nicks: BTreeSet<(bool, i64)>,
+}
+impl DigestCuts {
+    fn materialize(
+        self,
+        source: &Duplex,
+        max_fragments: Option<usize>,
+    ) -> Result<Vec<DigestFragment>, Error> {
+        if let Some(maximum) = max_fragments {
+            let required = if self.pairs.is_empty() {
+                1
+            } else if source.topology == Topology::Circular {
+                self.pairs.len()
+            } else {
+                self.pairs.len().checked_add(1).ok_or(Error::TooLarge)?
+            };
+            if required > maximum {
+                return Err(Error::TooLarge);
+            }
+        }
+        if self.nicks.is_empty() {
+            return materialize_digest(source, self.pairs);
+        }
+        // A single intact complementary strand can retain these nicked fragments
+        // in one duplex. Opposite-strand nick combinations or paired cleavage
+        // require a contour decomposition rather than a fictitious intact product.
+        if !self.pairs.is_empty()
+            || self.nicks.iter().any(|(bottom, _)| *bottom)
+                && self.nicks.iter().any(|(bottom, _)| !*bottom)
+        {
+            return Err(unsupported(
+                "combined paired/opposite-strand nick fragmentation is outside this duplex model",
+            ));
+        }
+        let mut duplex = source.clone();
+        duplex
+            .nicks
+            .extend(self.nicks.into_iter().map(|(bottom, position)| Nick {
+                strand: if bottom { Strand::Bottom } else { Strand::Top },
+                position,
+                chemistry: Terminus::CLEAVED,
+            }));
+        duplex.validate()?;
+        Ok(vec![DigestFragment {
+            duplex,
+            top_start: 0,
+            bottom_start: source.bottom_start,
+        }])
+    }
+}
+
 fn add_digest_cut(
     duplex: &Duplex,
     site: &analysis::CutSite,
-    recognition_length: &usize,
-    delta: &i64,
-    cuts: &mut BTreeMap<i64, i64>,
+    recognition_length: usize,
+    cuts: &mut DigestCuts,
 ) -> Result<(), Error> {
     let n = duplex.top.len() as i64;
     let circular = duplex.topology == Topology::Circular;
-    if delta.unsigned_abs() >= n as u64 {
-        return Err(unsupported(
-            "cleavage stagger is at least one source-molecule length",
-        ));
-    }
     if !site.certain {
         return Err(unsupported(
-            "ambiguous restriction sites cannot establish a complete duplex digest",
+            "ambiguous recognition cannot establish a complete duplex digest",
         ));
     }
-    let top = site.top_cut as i64;
-    let bottom = top + delta;
     if !circular {
-        let recognition_start = site.recognition_start as i64;
-        if recognition_start < duplex.bottom_start.max(0)
-            || recognition_start + *recognition_length as i64 > duplex.bottom_end().min(n)
+        let start = site.recognition_start as i64;
+        if start < duplex.bottom_start.max(0)
+            || start + recognition_length as i64 > duplex.bottom_end().min(n)
         {
             return Err(unsupported(
                 "restriction recognition site is not fully double-stranded",
             ));
         }
-        if top <= 0 || top >= n || bottom <= duplex.bottom_start || bottom >= duplex.bottom_end() {
-            return Err(unsupported(
-                "cleavage coincides with a free end or lacks a complete strand substrate",
-            ));
+    }
+    let normalize = |at: i32| -> i64 {
+        if circular {
+            i64::from(at).rem_euclid(n)
+        } else {
+            i64::from(at)
+        }
+    };
+    match site.cleavage {
+        Cleavage::Paired(pair) => {
+            let delta = i64::from(pair.bottom) - i64::from(pair.top);
+            if delta.unsigned_abs() >= n as u64 {
+                return Err(unsupported(
+                    "cleavage stagger is at least one source-molecule length",
+                ));
+            }
+            let top = normalize(pair.top);
+            let bottom = top + delta;
+            if !circular
+                && (top <= 0
+                    || top >= n
+                    || bottom <= duplex.bottom_start
+                    || bottom >= duplex.bottom_end())
+            {
+                return Err(unsupported(
+                    "cleavage coincides with a free end or lacks a complete strand substrate",
+                ));
+            }
+            if let Some(previous) = cuts.pairs.insert(top, bottom) {
+                if previous != bottom {
+                    return Err(unsupported(
+                        "conflicting bottom cuts at the same top-strand boundary",
+                    ));
+                }
+            }
+        }
+        Cleavage::Nick { strand, boundary } => {
+            let at = normalize(boundary);
+            let (low, high) = match strand {
+                CutStrand::Top => (0, n),
+                CutStrand::Bottom => (duplex.bottom_start, duplex.bottom_end()),
+            };
+            if !circular && (at <= low || at >= high) {
+                return Err(unsupported(
+                    "nicking lacks an internal phosphodiester bond on its actual strand",
+                ));
+            }
+            cuts.nicks.insert((strand == CutStrand::Bottom, at));
         }
     }
-    if let Some(previous) = cuts.insert(top, bottom) {
-        if previous != bottom {
-            return Err(unsupported(
-                "enzymes cut the same top boundary with conflicting bottom boundaries",
-            ));
-        }
-    }
-    if cuts.len() > 10_000 {
-        return Err(unsupported(
-            "duplex digest exceeds the 10,000-fragment budget",
-        ));
+    if cuts.pairs.len().saturating_add(cuts.nicks.len()) > 10_000 {
+        return Err(unsupported("digest exceeds its10,000bond-event budget"));
     }
     Ok(())
 }
@@ -691,12 +804,20 @@ fn junction(
         nicks.push(Nick {
             strand: Strand::Top,
             position: top_position,
+            chemistry: Terminus {
+                five_prime: left.chemistry.five_prime,
+                three_prime: right.chemistry.three_prime,
+            },
         });
     }
     if !bottom {
         nicks.push(Nick {
             strand: Strand::Bottom,
             position: bottom_position,
+            chemistry: Terminus {
+                five_prime: right.chemistry.five_prime,
+                three_prime: left.chemistry.three_prime,
+            },
         });
     }
     Ok(nicks)
@@ -755,6 +876,7 @@ pub fn ligate(fragments: &[Duplex], circular: bool, allow_nicked: bool) -> Resul
             )?);
         }
         nicks.extend(fragment.nicks.iter().map(|nick| Nick {
+            chemistry: nick.chemistry,
             strand: nick.strand,
             position: nick.position + offset,
         }));
@@ -808,8 +930,23 @@ pub fn ligate(fragments: &[Duplex], circular: bool, allow_nicked: bool) -> Resul
         result.left = Terminus::UNKNOWN;
         result.right = Terminus::UNKNOWN;
     }
+    let paired_left = result.bottom_start.max(0);
+    let paired_right = result.bottom_end().min(result.top.len() as i64);
+    let nick_bonds: BTreeSet<_> = result
+        .nicks
+        .iter()
+        .map(|nick| (nick.strand == Strand::Bottom, nick.position))
+        .collect();
+    let circular = result.topology == Topology::Circular;
+    result.nicks.retain(|nick| {
+        let paired = circular || paired_left < nick.position && nick.position < paired_right;
+        let opposite_intact = !nick_bonds.contains(&(nick.strand == Strand::Top, nick.position));
+        !(paired && opposite_intact && nick.chemistry == Terminus::CLEAVED)
+    });
     if !allow_nicked && !result.nicks.is_empty() {
-        return Err(invalid("ligation product retains pre-existing nicks"));
+        return Err(invalid(
+            "ligation retains nicks without established paired-template5′P/3′OH chemistry",
+        ));
     }
     result.validate()?;
     Ok(result)

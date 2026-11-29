@@ -38,7 +38,7 @@ let report = client.import_addgene_selection(&catalog, selected_sequence_id).awa
 # Ok(()) }
 ```
 
-`import_url_selected(input, Some(sequence_id))` refreshes the catalog before retrieving that selected record. The existing `import_url(input)` returns `AddgeneSelectionRequired` with the count, or `AddgeneNoSequences`, after an authorized catalog discovery. `AddgeneCatalog` is an immutable parsed snapshot: `plasmid_id()`, `name()`, `choices()` and `response_blake3()` provide read-only access, with no mutable accessor. Choice records may be cloned for presentation; modifying an owned clone does not relabel the retained import binding. Serialization keeps the same JSON fields (`plasmid_id`, `name`, `choices`, `response_blake3`) and debug output contains only public summaries and response hashes; transient signed URLs and raw bases remain private. `download_url(sequence_id)` deliberately returns a transient URL for a browser adapter, never provenance.
+`import_url_selected(input, Some(sequence_id))` refreshes the catalog before retrieving that selected record. The existing `import_url(input)` returns `AddgeneSelectionRequired` with the count, or `AddgeneNoSequences`, after an authorized catalog discovery. `AddgeneCatalog` is an immutable parsed snapshot: `plasmid_id()`, `name()`, `choices()` and `response_blake3()` provide read-only access, with no mutable accessor. Choice records may be cloned for presentation; modifying an owned clone does not relabel the retained import binding. Serialization keeps the same JSON fields (`plasmid_id`, `name`, `choices`, `response_blake3`) and debug output contains only public summaries and response hashes; transient signed URLs and raw bases remain private. `download_url(sequence_id)` returns a transient provider URL, never provenance; retrieval stays in the native backend.
 
 The native client uses a process-wide 350 ms NCBI request interval, conservatively below three requests/second even with a configured API key. It surfaces `Retry-After` and applies NCBI 429/503 cooldowns. There are no automatic HTTP retries. Downloads are streamed with a 32 MiB limit, 30-second request timeout, 60-second whole-chain timeout and at most five redirects. HTTP status failures, partial bodies, missing records, returned identifier mismatches and ambiguous NCBI responses are distinct typed errors.
 
@@ -46,25 +46,25 @@ Addgene API calls share a conservative process-wide one-second interval and resp
 
 HTTPS certificate verification remains enabled. The native transport disables environment proxies, cookies and automatic redirects. Each redirect is revalidated; DNS resolution rejects non-public or mixed public/private address sets before connecting. IP literals, transition ranges, local hostnames, credentials in URL authority and nonstandard ports are rejected. This conservative policy also excludes some globally reachable special-purpose ranges. It is intended for public sequence sources, not intranet/LIMS access. It does not claim an authenticated hosted endpoint or project authorization; those remain separate application responsibilities.
 
-## Browser API
+## Web and desktop import
 
-`parse_source`, `Source::download_url`, `Source::canonical_url`, `detect_format`, `annotate_import` and `import_download` compile to WASM. A browser can fetch a supported public resource where its CORS policy permits, parse it with `formats::import_bytes`, then call:
+**Import URL** sends source requests through Collagene's existing Rust backend.
+The web application uses its authenticated server; the desktop application uses
+its native host. Provider requests, redirects and credential handling stay in
+that backend. The browser never downloads directly from a provider.
 
-```rust,no_run
-# use collagene_sources::{parse_source, annotate_import};
-# use collagene_core::formats::sequence as formats;
-# fn example(raw: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
-let source = parse_source("NC_001422.1")?;
-let transient_fetch_url = source.download_url()?; // never save/log signed query parameters
-let mut report = formats::import_bytes(raw)?;
-annotate_import(&mut report, &source, raw, "2026-11-23T18:00:00Z")?;
-# let _ = transient_fetch_url;
-# Ok(()) }
-```
+For Addgene, discover the catalogue, select the intended sequence and import it.
+The provider's access requirements still apply. The backend preserves the same
+bounded parsers, source identity checks and credential restrictions as native
+imports.
 
-Native DNS/IP enforcement cannot be reproduced by ordinary browser fetch. A browser CORS/network failure is not resolved by changing the URL parser or exposing credentials; protected/non-CORS providers need an authenticated native/local or hosted adapter. The source helpers do not create that bridge, issue Addgene tokens, or bypass authentication.
-
-The portable Addgene API comprises `addgene_catalog_url`, `parse_addgene_catalog`, the safe catalog summary, and `catalog.import_download`. The web **Import URL** dialog accepts an optional password-type token kept only in component memory. **Import source** first discovers the catalog, then displays an unselected sequence list; choose a record and click again to retrieve it. Editing source/token aborts the request, discards pending responses and clears prior choices. Authorization-bearing browser requests reject redirects because browser fetch cannot inspect cross-origin redirect locations safely; use native/MCP retrieval if the provider returns its authenticated redirect route or lacks CORS. Signed external download URLs carry no Authorization header. No login cookies are sent. A token alone does not resolve browser CORS: the live localhost preflight described below failed, so the current observed route requires authorized native/MCP retrieval or a file personally downloaded through the provider account.
+**Benchling** in the source dialog connects to an exact
+`https://tenant.benchling.com` account using an API key or issued access token.
+Choose DNA or RNA, then enter the record ID. Connections belong to the signed-in
+lab member or desktop session, expire after 15 minutes and can be disconnected.
+Credentials are not saved in documents or browser storage. Private connections
+require HTTPS or the desktop host. Imported API-v2 responses retain their exact
+original bytes; this imports sequence references, not an ELN or whole project.
 
 ## Provenance and evidence
 
@@ -86,15 +86,24 @@ cargo check -p collagene-sources --target wasm32-unknown-unknown --locked
 cargo run -p collagene-sources --example import_url -- NC_001422.1
 ```
 
-Offline tests use independently authored GenBank/FASTA fixtures and a mock HTTP transport. They cover source resolution, actual accession pinning, source/feature fidelity, query-secret redaction, original FASTA evidence, multiple/partial responses, HTML and expired links, redirects, public-DNS filtering and request spacing. The development example performs an optional live public read; routine tests do not require a live provider. A local live run against `NC_001422.1` succeeded and returned 5,386 bases, circular topology, and the matching canonical versioned NCBI URL. Native tests and the portable WASM check also pass. An isolated mocked-browser suite verifies explicit catalog selection, origin-scoped Authorization, aborting an old in-flight choice, partial-record labels, retained annotated exports and absent tokens/signed links in saved evidence. This does not replace a live authenticated interoperability check.
+Offline fixtures cover source identity, annotated imports, explicit Addgene
+selection, public-address and redirect restrictions, streaming limits and secret
+redaction. Benchling adds exact-tenant validation, principal-bound connection
+lifecycle and authenticated-handler fixtures. Current Benchling source changes
+await the shared native/WASM check; no live authenticated account check is
+claimed. Earlier browser-fetch fixtures do not validate the current transport.
 
-Persistent content-addressed response caching, conditional HTTP retrieval, live authenticated Addgene interoperability checks, per-project source authorization and browser-native bridging remain future work. The current native client fetches fresh data for each import; its evidence hash is not a freshness cache. Offline Addgene tests cover the published four-category schema, explicit IDs, original annotated GenBank evidence, partial records, nullable/empty evidence, schema changes, duplicate/mismatched records, origin-scoped token forwarding and expired/rate-limited/redirected responses.
+Persistent response caching, conditional retrieval and live authenticated provider
+interoperability remain future work. Each import fetches fresh data; an evidence
+hash is not a freshness cache.
 
 The implementation uses [NCBI's E-utilities reference](https://www.ncbi.nlm.nih.gov/sites/books/NBK25499/) for request and identity parameters. [Addgene's developer portal](https://developers.addgene.org/access-options/) documents approved access options, and its [official MCP help](https://help.addgene.org/hc/en-us/articles/48534756585869-How-do-I-use-the-Addgene-MCP-Connector) describes the provider-managed connector. Public-destination policy follows a conservative subset of the [IANA IPv4](https://www.iana.org/assignments/iana-ipv4-special-registry/) and [IPv6](https://www.iana.org/assignments/iana-ipv6-special-registry/) special-purpose registries. No cloning application code was copied or used as a scientific correctness oracle.
 
-## Application integration
+## MCP integration
 
-The web toolbar **Import URL** uses bounded browser fetch and the portable resolver/provenance adapter. The MCP `list_source_sequences` tool lists bounded Addgene choices plus a full safe-summary artifact; `import_url` accepts an explicit `sequence_id`, uses `SourceClient` and returns immutable document references. If browser CORS prevents retrieval, call MCP `export_document` with the returned `{id, revision}`, read/concatenate/decode its base64 artifact and open the `.cg2` file in the browser. This preserves the exact retrieved revision and source evidence; separately re-fetching a record creates a distinct provenance revision. Browser imports time out after 45 seconds; native client limits are described above.
+`list_source_sequences` lists Addgene choices. `import_url` imports the explicitly
+selected sequence through the same native `SourceClient` and returns an immutable
+document reference. MCP is an AI interface, not a workaround for web downloads.
 
 ## Subsequent provider adapters
 
@@ -107,7 +116,7 @@ ENA/DDBJ adapter foundations and independent offline fixtures are now present in
 | SEVA | Resolve exact plasmid IDs through the [official catalog](https://www.seva-plasmids.com/v2/table-all.php), then follow its actual NCBI accession or GenBank link. Do not construct filenames from plasmid IDs. No public API was established by this inspection; direct GBK payload interoperability remains untested. |
 | iGEM | The [rebuilt Registry](https://registry.igem.org/about/whats-new) advertises annotated GenBank, FASTA and SBOL exports. Current parts use pages such as `https://registry.igem.org/parts/BBa_B0015`; an [API documentation shell](https://api.registry.igem.org/docs) exists. Exact export endpoints and anonymous API access still need verification. Do not assume the legacy XML interface describes the rebuilt service. |
 
-Browser CORS remains unverified for these routes; public pages and server-side retrieval do not establish cross-origin browser access. Preserve provider identity/version, retrieval evidence and attribution, keep multiple/partial records explicit, and disclose annotation loss for sequence-only fallbacks. Large remote chromosomes must stream into the separate reference store rather than bypass ordinary document limits. No other cloning application's source code was consulted for these adapters.
+All provider adapters use backend retrieval. Preserve provider identity/version, retrieval evidence and attribution, keep multiple/partial records explicit, and disclose annotation loss for sequence-only fallbacks. Large remote chromosomes must stream into the separate reference store rather than bypass ordinary document limits. No other cloning application's source code was consulted for these adapters.
 
 ## Addgene anonymous-access audit (2026-11-24)
 
@@ -134,15 +143,8 @@ approved scopes and data-access license acceptance for programmatic sequence
 access. Consequently, constructing alternative backing-file URLs from public
 map filenames is not an implemented or validated anonymous import strategy.
 
-The native responses above had no `Access-Control-Allow-Origin` header when sent
-an `Origin: http://localhost:8080` header. A separate API authorization preflight
-(`OPTIONS`, origin `http://127.0.0.1:8080`, requested method `GET`, requested header
-`authorization`) returned 401 with `WWW-Authenticate: Token`, allowed methods
-`GET, HEAD, OPTIONS`, and no CORS permission header. This preflight fails for that
-browser origin. It does not establish how an approved authenticated response or
-another explicitly permitted origin behaves. The native Rust client is unaffected
-by browser CORS; the browser dialog's mocked success is not evidence of live
-cross-origin API interoperability.
+The historical browser preflight failed. The current backend-only transport
+removes that cross-origin dependency; provider authorization remains required.
 
 Audit retrieval times were 2026-11-24T13:04:59Z–13:06:28Z. SHA-256 identifiers of
 the exact observed response bodies (not redistributions or authenticity signatures):
@@ -157,7 +159,7 @@ canonical plasmid identity, public sequence IDs, provider category, analyzer URL
 and an explicit login-required capability state. It must remain separate from
 `AddgeneCatalog`'s authenticated sequence/download evidence and cannot manufacture
 a download URL, base/length agreement, or verified file identity. Public-page
-schema changes, absent identity evidence and unavailable CORS must fail explicitly.
+schema changes and absent identity evidence must fail explicitly.
 There is no automatic fallback from a rejected protected API call to a different
 public sequence or another sequence category.
 

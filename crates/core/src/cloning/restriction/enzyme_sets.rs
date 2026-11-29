@@ -12,7 +12,7 @@ use std::{
     io::{self, Write},
 };
 
-pub const KIND: &str = "restriction-enzyme-sets-v1";
+pub const KIND: &str = "restriction-enzyme-sets-v2";
 pub const MAX_SETS: usize = 128;
 pub const MAX_CHOICES: usize = 1000;
 pub const MAX_BYTES: usize = 256 * 1024;
@@ -57,6 +57,7 @@ fn specs_guard(choices: &[EnzymeSpec]) -> Result<(), Error> {
     }
     let mut names = BTreeSet::new();
     for e in choices {
+        e.mechanism.validate()?;
         if !text(&e.name, 64)
             || !names.insert(e.name.to_ascii_lowercase())
             || e.recognition.is_empty()
@@ -65,8 +66,6 @@ fn specs_guard(choices: &[EnzymeSpec]) -> Result<(), Error> {
                 .recognition
                 .bytes()
                 .all(|b| b"ACGTRYSWKMBDHVN".contains(&b))
-            || !(-1024..=1024).contains(&e.top_cut)
-            || !(-1024..=1024).contains(&e.bottom_cut)
         {
             return Err(bad("invalid or duplicate enzyme identity/geometry"));
         }
@@ -75,7 +74,7 @@ fn specs_guard(choices: &[EnzymeSpec]) -> Result<(), Error> {
 }
 impl Set {
     pub fn validate(&self) -> Result<(), Error> {
-        if self.schema_version != 1 || !text(&self.name, 256) || !text(&self.catalog_revision, 256)
+        if self.schema_version != 2 || !text(&self.name, 256) || !text(&self.catalog_revision, 256)
         {
             return Err(bad("invalid version, name or catalog revision"));
         }
@@ -109,7 +108,7 @@ pub fn build(name: &str, choices: &[EnzymeSpec], catalog_revision: &str) -> Resu
     }
     specs_guard(choices)?;
     Ok(Set {
-        schema_version: 1,
+        schema_version: 2,
         name: name.trim().into(),
         choices: choices.to_vec(),
         catalog_revision: catalog_revision.into(),
@@ -122,9 +121,8 @@ pub fn catalog_revision(c: &catalog::Catalog) -> String {
 fn spec(e: &catalog::Enzyme) -> EnzymeSpec {
     EnzymeSpec {
         name: e.name.clone(),
-        recognition: e.geometry.recognition.clone(),
-        top_cut: e.geometry.top_cut,
-        bottom_cut: e.geometry.bottom_cut,
+        recognition: e.recognition.clone(),
+        mechanism: e.mechanism.clone(),
     }
 }
 /// Prefer this constructor for catalog-backed choices: retain canonical IDs as
@@ -286,6 +284,9 @@ fn list_guarded(frame: &Workspace) -> Result<Vec<(String, Set)>, Error> {
     let mut names = BTreeSet::new();
     for (hash, a) in &frame.attachments {
         if a.kind != KIND {
+            if a.kind.starts_with("restriction-enzyme-sets-v") {
+                return Err(bad("unsupported internal restriction enzyme-set version"));
+            }
             continue;
         }
         if sets.len() >= MAX_SETS {

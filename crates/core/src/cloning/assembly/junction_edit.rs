@@ -10,7 +10,10 @@ use crate::{
             primer_design::{self as overlap_primer_design, Fragment},
             profiles::ProfileOptions,
         },
-        pcr::primers::{self, DesignOptions, DesignReport},
+        pcr::primers::{
+            self,
+            design::{self, DesignReport, PrimerSearchSettings},
+        },
     },
     planning::plan::PlanInput,
 };
@@ -24,7 +27,7 @@ const REFERENCE_MODEL: &str =
 macro_rules! dto{($($t:tt)*)=>{#[derive(Clone,Debug,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
 dto! {#[derive(PartialEq,Eq)] pub struct Edit {pub junction:usize,pub remove_left:usize,pub remove_right:usize,pub inserted:String}}
 dto! {pub struct Intent {pub context_revision:String,pub source_context_revision:String,pub base_request:assembly_intent::Request,pub edits:Vec<Edit>,pub adjusted_fragments:Vec<assembly_intent::Contribution>,pub target:Molecule,pub fragments:Vec<PlacedFragment>,pub warnings:Vec<String>}}
-dto! {pub struct Request {pub base:assembly_intent::Request,pub edits:Vec<Edit>,pub overlap:usize,pub primer_options:DesignOptions,pub profile_options:ProfileOptions}}
+dto! {pub struct Request {pub base:assembly_intent::Request,pub edits:Vec<Edit>,pub overlap:usize,pub primer_options:PrimerSearchSettings,pub profile_options:ProfileOptions}}
 dto! {pub struct Report {pub context_revision:String,pub request:Request,pub intent:Intent,pub recipe:assembly_recipe::Recipe,#[cfg_attr(feature="json-schema",schemars(with="serde_json::Value"))] pub designs:Vec<DesignReport>,pub warnings:Vec<String>}}
 fn bad(s: &str) -> Error {
     Error::Unsupported(format!("assembly junction edit: {s}"))
@@ -381,15 +384,12 @@ fn primer_request(request: &Request, adjusted: &[Fragment]) -> overlap_primer_de
     }
 }
 pub fn preflight(inputs: &[(&str, &Molecule)], r: &Request) -> Result<(), Error> {
+    r.primer_options.validate()?;
     // An explicit terminal intention is not a modeled primer tail/homology
     // design. Reject it before any sequence-dependent preparation work.
     inserts(&r.base, &r.edits)?;
     intent_preflight(inputs, &r.base, &r.edits, None)?;
-    if !r.primer_options.forward_tail.is_empty() || !r.primer_options.reverse_tail.is_empty() {
-        return Err(bad(
-            "existing primer-option tails must be empty; user bases are not silently discarded",
-        ));
-    }
+
     let adjusted = adjustment(&r.base, &r.edits, &lengths(inputs, &r.base)?)?
         .iter()
         .map(|f| f.reference_fragment())
@@ -512,16 +512,20 @@ pub fn design(inputs: &[PlanInput], r: &Request) -> Result<Report, Error> {
         .iter()
         .map(|f| f.reference_fragment())
         .collect::<Result<Vec<_>, _>>()?;
+    let mut primer_budget = design::DesignBudget {
+        max_work: 100_000_000,
+        ..Default::default()
+    };
     for (i, f) in adjusted.iter().enumerate() {
         let m = &inputs
             .iter()
             .find(|s| s.id == f.input_id)
             .ok_or_else(|| bad("missing original"))?
             .molecule;
-        let mut options = r.primer_options.clone();
-        options.target_start = f.start;
-        options.target_end = f.end;
-        options.max_pairs = 1;
+        let mut options =
+            r.primer_options
+                .fixed_interval(f.start, f.end, String::new(), String::new())?;
+        options.criteria.max_pairs = 1;
         if i + 1 < intent.fragments.len() || r.base.circular {
             let next = &adjusted[(i + 1) % intent.fragments.len()];
             let next_source = &inputs
@@ -535,17 +539,27 @@ pub fn design(inputs: &[PlanInput], r: &Request) -> Result<Report, Error> {
                 .as_str()
                 .to_owned();
             if f.reverse {
-                options.forward_tail = tail;
+                options.forward.set_tail(tail)?;
             } else {
-                options.reverse_tail = tail;
+                options.reverse.set_tail(tail)?;
             }
         }
-        let mut d = primers::design_primers(m, &options)?;
+        let mut d = design::design_primers_view(
+            crate::sequence::analysis::TemplateView::reference(m),
+            &options,
+            &m.revision(),
+            &mut primer_budget,
+        )?;
+        if !d.search_complete {
+            return Err(Error::TooLarge);
+        }
+        d.rename_pair(
+            0,
+            format!("{}-forward", f.role),
+            format!("{}-reverse", f.role),
+        )?;
         let pair=d.pairs.first_mut().ok_or_else(||bad("no anchored pair passes the declared filters with the complete inserted/homology tails"))?;
-        pair.forward.primer.name = format!("{}-forward", f.role);
-        pair.reverse.primer.name = format!("{}-reverse", f.role);
-        pair.forward.analysis.name = pair.forward.primer.name.clone();
-        pair.reverse.analysis.name = pair.reverse.primer.name.clone();
+
         fragments.push(FragmentSpec {
             generation: None,
             role: f.role.clone(),
@@ -732,11 +746,7 @@ impl Report {
         {
             return Err(bad("proposal intent/recipe binding changed"));
         }
-        if !self.request.primer_options.forward_tail.is_empty()
-            || !self.request.primer_options.reverse_tail.is_empty()
-        {
-            return Err(bad("unexpected original option tails"));
-        }
+
         let adjusted = self
             .intent
             .adjusted_fragments
@@ -751,14 +761,15 @@ impl Report {
             .zip(&self.designs)
             .enumerate()
         {
+            d.validate_binding(&d.context_revision)?;
             if f.role != row.role
                 || f.input_id != row.input_id
                 || f.reverse != row.reverse
                 || d.source_revision != self.intent.fragments[i].input_revision
                 || d.pairs.len() != 1
-                || d.options.max_pairs != 1
-                || d.options.target_start != f.start
-                || d.options.target_end != f.end
+                || d.options.criteria.max_pairs != 1
+                || d.options.window.start != f.start
+                || d.options.window.end()? != f.end
             {
                 return Err(bad("ranked pair source/interval changed"));
             }
@@ -772,12 +783,15 @@ impl Report {
                 return Err(bad("junction proposals require exact original-source PCR"));
             };
             let pair = &d.pairs[0];
-            let mut options = self.request.primer_options.clone();
-            options.target_start = f.start;
-            options.target_end = f.end;
-            options.max_pairs = 1;
-            options.forward_tail = forward.tail.clone();
-            options.reverse_tail = reverse.tail.clone();
+            let mut options = self.request.primer_options.fixed_interval(
+                f.start,
+                f.end,
+                String::new(),
+                String::new(),
+            )?;
+            options.criteria.max_pairs = 1;
+            options.forward.set_tail(forward.tail.clone())?;
+            options.reverse.set_tail(reverse.tail.clone())?;
             if options != d.options
                 || crate::encoding::bounded_json::hash(forward)?
                     != crate::encoding::bounded_json::hash(&pair.forward.primer)?
@@ -815,7 +829,8 @@ impl Report {
             };
             if tail != &expected_tail
                 || !other.is_empty()
-                || pair.product_length != f.end - f.start + forward.tail.len() + reverse.tail.len()
+                || pair.ordered_product_length
+                    != f.end - f.start + forward.tail.len() + reverse.tail.len()
             {
                 return Err(bad("ranked complete-tail geometry changed"));
             }

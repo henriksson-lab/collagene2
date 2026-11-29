@@ -5,7 +5,7 @@ use collagene_core::{
         overlap::primer_design::{
             self as overlap_primer_design, Fragment, Request as DesignRequest,
         },
-        pcr::primers::DesignOptions,
+        pcr::primers::design::PrimerSearchSettings,
     },
     planning::plan::PlanInput,
     protocol::{
@@ -50,15 +50,17 @@ fn fixture() -> (Vec<PlanInput>, Molecule, DesignRequest) {
             .collect(),
         overlap: 8,
         circular: false,
-        primer_options: DesignOptions {
+        primer_options: PrimerSearchSettings {
             min_length: 12,
             max_length: 12,
-            max_tm_difference_c: 100.,
-            min_gc_fraction: 0.,
-            max_gc_fraction: 1.,
-            max_homopolymer: 200,
-            max_three_prime_complementarity: 200,
-            ..Default::default()
+            criteria: collagene_core::cloning::pcr::primers::design::Criteria {
+                max_tm_difference_c: 100.,
+                min_gc_fraction: 0.,
+                max_gc_fraction: 1.,
+                max_homopolymer: 200,
+                max_three_prime_complementarity: 200,
+                ..Default::default()
+            },
         },
         profile_options: Default::default(),
     };

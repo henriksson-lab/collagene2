@@ -26,12 +26,12 @@ fn buffer(name: &str, temperature_milli_c: i32) -> Condition {
 fn twelve_product_matrices_preserve_literal_values_and_censored_activity() {
     use FactValue::{LessThanPercent, Percent};
     let catalog = Catalog::builtin().unwrap();
-    assert_eq!(catalog.edition().enzymes.len(), 41);
-    assert_eq!(catalog.edition().formulations.len(), 47);
-    assert_eq!(catalog.edition().sources.len(), 61);
+    assert_eq!(catalog.edition().enzymes.len(), 250);
+    assert_eq!(catalog.edition().formulations.len(), 267);
+    assert_eq!(catalog.edition().sources.len(), 286);
     assert_eq!(
         catalog.content_hash(),
-        "b043e4fa8268326202be0c7be685b91de280ef279dc6104fe396bc0222d07777"
+        "e81ffc5c088b61d6f3b24ca4f50e6acc1ae620ff9280d81c7e9d9b643023d874"
     );
     for (code, expected) in [
         (

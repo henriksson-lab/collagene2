@@ -1,6 +1,6 @@
 //! Selective junction proposals preserve retained manual PCR and catalog digest rows exactly.
 use collagene_core::{
-    cloning::{pcr::primers::DesignOptions, restriction::catalog as catalog_digest},
+    cloning::{pcr::primers::design::{Criteria, PrimerSearchSettings}, restriction::catalog as catalog_digest},
     sequence::analysis::Primer,
 };
 use collagene_mcp::server::CollageneServer;
@@ -67,18 +67,20 @@ fn named(imported: &Value, name: &str) -> Value {
         .unwrap();
     json!({"id":row["id"],"revision":row["revision"]})
 }
-fn options() -> DesignOptions {
-    DesignOptions {
-        min_length: 8,
-        max_length: 8,
-        min_gc_fraction: 0.,
-        max_gc_fraction: 1.,
-        max_tm_difference_c: 100.,
-        max_homopolymer: 200,
-        max_three_prime_complementarity: 200,
-        max_pairs: 1,
-        ..Default::default()
-    }
+fn options() -> PrimerSearchSettings {
+    PrimerSearchSettings {
+min_length: 8,
+max_length: 8,
+criteria: Criteria {
+min_gc_fraction: 0.,
+max_gc_fraction: 1.,
+max_tm_difference_c: 100.,
+max_homopolymer: 200,
+max_three_prime_complementarity: 200,
+max_pairs: 1,
+..Default::default()
+},
+}
 }
 const TARGET: &str = "ATGACCCCGGGGTTTCCAGAGCGCATAGTCGACTAGCTTGCAATCATCCGTTAGCGACCTTGGAAGAT";
 fn base() -> Value {

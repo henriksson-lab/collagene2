@@ -31,15 +31,15 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     io::Write,
 };
-pub const ENGINE_VERSION: &str = "material-derivation-6";
-pub const WORKSPACE_ATTACHMENT_KIND: &str = "material-derivation-v6";
+pub const ENGINE_VERSION: &str = "material-derivation-8";
+pub const WORKSPACE_ATTACHMENT_KIND: &str = "material-derivation-v8";
 pub const MEDIA_TYPE: &str = "application/vnd.collagene.material-derivation";
-pub const EVENT_OPERATION: &str = "Target-free native material derivation v6";
+pub const EVENT_OPERATION: &str = "Target-free native material derivation v8";
 pub const MAX_RECORD_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_CAPSULE_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_RECORDS: usize = 128;
 pub const MAX_SOURCES: usize = 2;
-const MAGIC: &[u8; 8] = b"MDRV\0\0\0\x06";
+const MAGIC: &[u8; 8] = b"MDRV\0\0\0\x07";
 const HEADER: usize = 44;
 const CONTEXT_KEY: &str = "source:material_derivation:context";
 macro_rules! dto{($($t:tt)*)=>{#[derive(Debug,Clone,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
@@ -466,8 +466,7 @@ impl Request {
                         .as_str()
                         .bytes()
                         .any(|b| !b"ACGT".contains(&b))
-                    || selection.geometry.forward_primer.len() > 256
-                    || selection.geometry.reverse_primer.len() > 256
+                    || selection.geometry.validate_primer_witnesses().is_err()
                 {
                     return Err(bad("invalid source-bound PCR selection"));
                 }
@@ -588,7 +587,7 @@ impl Record {
         crate::material::capsule::derived_record_preflight(self)
     }
     pub(crate) fn validate_shallow(&self) -> Result<(), Error> {
-        if self.schema_version != 6
+        if self.schema_version != 7
             || self.engine_version != ENGINE_VERSION
             || self.scientific_engine.is_empty()
             || self.scientific_engine.len() > 128
@@ -747,7 +746,7 @@ pub(crate) fn decode_record_resources(bytes: &[u8]) -> Result<Record, Error> {
     }
     let record: Record = serde_json::from_slice(&bytes[HEADER..])
         .map_err(|_| bad("invalid native derivation JSON"))?;
-    if record.schema_version != 6 || record.request.sources.len() > MAX_SOURCES {
+    if record.schema_version != 7 || record.request.sources.len() > MAX_SOURCES {
         return Err(bad("unsupported or oversized native derivation record"));
     }
     Ok(record)
@@ -1345,7 +1344,7 @@ pub fn prepare_install(w: &Workspace, request: &Request) -> Result<PreparedInsta
     };
     let modifications = fresh.tracked.summary()?;
     let record = Record {
-        schema_version: 6,
+        schema_version: 7,
         engine_version: ENGINE_VERSION.into(),
         scientific_engine: verification::ENGINE_VERSION.into(),
         source_workspace_fingerprint: fingerprint,

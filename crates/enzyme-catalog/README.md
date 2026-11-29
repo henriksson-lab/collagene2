@@ -148,7 +148,7 @@ refuse it instead of reducing it to unmodified GATC geometry.
 
 `Catalog::from_json` refuses input beyond 2 MiB before deserialization. Serde's
 recursion limit and unknown-field rejection remain enabled. Schema version must
-be 5. Caps are 128 sources, 1,000 enzyme identities, 2,000 formulations, 16 aliases
+be 6. Caps are 128 sources, 1,000 enzyme identities, 2,000 formulations, 16 aliases
 per record, 64 observations per formulation, 16 citations per assertion, and
 bounded strings/recognition lengths. Cuts must be within -1,024..=1,024. Invalid
 IUPAC, duplicate identities, unresolved references, mismatched condition/value
@@ -198,12 +198,14 @@ current-lot safe-dose thresholds. See [data notices](data/NOTICE.md) and
 
 ## Formulation setup documentation
 
-The current schema5 requires nullable `Formulation.setup`; missing fields are
+The current schema6 requires nullable `Formulation.setup`; missing fields are
 refused. Eight newly admitted practical products (HindIII/HF, XbaI, XhoI,
 NotI-HF, BbsI-HF, Esp3I and SapI) retain product-specific storage glycerol and
 unit-assay quantities, with their exact substrate, buffer, temperature and time.
-The prior eight formulations retain `None` until their setup facts are separately
-admitted. Setup absence never supplies a standard-stock default.
+Absent setup facts never supply standard-stock defaults. Each setup record now
+requires a bounded `heat_inactivation` list; empty means no typed instruction
+has been admitted. Exact heat/time instructions are admitted for R3101, R0195,
+R0141 and R0739 only.
 
 `setup::Evidence::validate` checks bounded structural facts; installed catalogue
 validation additionally checks source citations and their sealed assertions.
@@ -241,15 +243,15 @@ for 10 existing enzyme identities: NheI-HF, SpeI-HF, PstI-HF, KpnI and KpnI-HF,
 SacI-HF, SalI-HF, EcoRV and EcoRV-HF, NcoI-HF, NdeI and BglII. The 41 identity
 geometries, eight host records and scientific schema 5 remain unchanged. That subset covered 23 enzyme identities. The current `2026-11-29.3` curation adds
 one exact product for each remaining 18 identities: there are now 47 formulations,
-376 typed observations and 61 sources, covering all 41 installed enzyme identities.
+376 typed observations and 66 sources, covering all 41 installed enzyme identities.
 This is finite identity coverage, not all suppliers/products or conditions. HF
 records never supply unreviewed ordinary-product conditions.
 
 Each new record preserves its exact product/lot scope, 37 C four-buffer observations,
 Dam/Dcm/CpG documentary category, stock glycerol and source unit-assay substrate,
-mass, volume, time and buffer. Values below 10% remain censored, not zero. Product
-heat inactivation and star information is retained only in cited qualifications:
-no new heat, star, duration, mixed-reaction, kinetics or success predicate is added.
+mass, volume, time and buffer. Values below 10% remain censored, not zero. Four exact product heat/time instructions and cited sequential cleanup/rebuffer
+guidance are now typed. Star information remains documentary; no kinetics,
+yield, complete-removal or experimental-success predicate is added.
 Empty duration guidance remains unknown; unit-assay time is not a universal dose
 or completion recommendation.
 
@@ -278,3 +280,17 @@ SacII multi-site/sequence-dependent caveats, ClaI dam-negative assay substrate,
 MspI outer-C caveat and HpaI product-specific star warnings remain source-bound.
 No recognition/cleavage geometry, host premise, native matching/chemistry owner,
 condition model or scientific schema changes in this data-only curation.
+
+## Multi-enzyme recommendation consumers
+
+The native restriction-conditions owner evaluates the union of recorded
+buffer/temperature settings for the exact selected formulations. Per-product
+percentages, censored values, untested contexts, missing facts and conflicts stay
+separate. No ordinary/HF substitution or activity-to-yield/time extrapolation is
+performed. An explicitly untested activity is `FactValue::Untested`.
+
+Catalogue `sequential_guidance` cites supplier-scoped cleanup/rebuffer
+instructions. The native bounded stage-cover search retains reviewed sequential
+alternatives, exact heat instructions and unresolved carryover. These results do
+not execute operations or establish cleanup, inactivation, timing or compatibility.
+Full supplier coverage and broader cut mechanisms remain separate work.

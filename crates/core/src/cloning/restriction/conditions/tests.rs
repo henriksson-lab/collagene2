@@ -73,19 +73,40 @@ fn joint_digest_distinguishes_recorded_failure_missing_evidence_and_common_candi
     let selection = selected(&c, &o);
     let r = assess(&c, &selection, &o).unwrap();
     assert_eq!(r.documentary_status, EvidenceStatus::BelowThreshold);
-    assert!(r.common_conditions.is_empty()); // EcoRI 50% rCutSmart; SmaI <10% elsewhere
-    assert!(r.suggestions_complete);
+    assert!(r.recommendations.simultaneous_count() == 0); // EcoRI 50% rCutSmart; SmaI <10% elsewhere
+    assert!(r.recommendations.candidate_enumeration_complete);
     o.buffer = "unrecorded buffer".into();
     let unknown = assess(&c, &selection, &o).unwrap();
     assert_eq!(unknown.documentary_status, EvidenceStatus::Unknown);
     let hf = options(&[("ecori", "neb-r3101"), ("smai", "neb-r0141")]);
     let r = assess(&c, &selection, &hf).unwrap();
     assert_eq!(r.documentary_status, EvidenceStatus::Known);
-    assert_eq!(r.common_conditions.len(), 1);
-    assert_eq!(r.common_conditions[0].buffer, "rCutSmart");
-    assert_eq!(r.common_conditions[0].temperature_milli_c, 37000);
+    assert_eq!(r.recommendations.simultaneous_count(), 1);
     assert_eq!(
-        r.common_conditions[0].activity_context,
+        r.recommendations
+            .options
+            .iter()
+            .find(|stage| stage.activity_status == EvidenceStatus::Known)
+            .unwrap()
+            .buffer,
+        "rCutSmart"
+    );
+    assert_eq!(
+        r.recommendations
+            .options
+            .iter()
+            .find(|stage| stage.activity_status == EvidenceStatus::Known)
+            .unwrap()
+            .temperature_milli_c,
+        37000
+    );
+    assert_eq!(
+        r.recommendations
+            .options
+            .iter()
+            .find_map(|stage| stage.choice.as_ref())
+            .unwrap()
+            .activity_context,
         "NEB unit-assay relative activity"
     );
 }
@@ -103,8 +124,10 @@ fn changing_temperature_context_or_time_cannot_create_activity_evidence() {
         EvidenceStatus::TemperatureMismatch
     );
     assert!(
-        r.common_conditions
+        r.recommendations
+            .options
             .iter()
+            .filter(|stage| stage.activity_status == EvidenceStatus::Known)
             .all(|v| v.temperature_milli_c == 37000)
     );
     o.temperature_milli_c = 37000;
@@ -141,7 +164,7 @@ fn missing_formulation_remains_unknown_without_affecting_other_selected_evidence
     );
     assert!(r.formulations[1].formulation.is_none());
     assert_eq!(r.documentary_status, EvidenceStatus::Unknown);
-    assert!(r.common_conditions.is_empty());
+    assert!(r.recommendations.simultaneous_count() == 0);
     r.validate_for(&c, &s, &o).unwrap();
 }
 

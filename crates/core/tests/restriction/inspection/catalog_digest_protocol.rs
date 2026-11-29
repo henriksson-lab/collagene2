@@ -73,7 +73,12 @@ fn exact_catalog_geometry_source_and_options_are_bound_before_fresh_products() {
     assert_eq!(r.selection.enzymes[0].id, "haeiii");
     assert!(r.inspection.products_determined);
     assert_eq!(r.inspection.sites[0].recognition_start, 2);
-    assert_eq!(r.inspection.sites[0].top_cut, Some(4));
+    assert_eq!(
+        r.inspection.sites[0].cuts[0]
+            .bounded
+            .map(|cut| cut.require_pair().unwrap().top as usize),
+        Some(4)
+    );
     assert_eq!(
         r.inspection
             .fragments
@@ -119,7 +124,13 @@ fn exact_catalog_geometry_source_and_options_are_bound_before_fresh_products() {
     changed.catalog_content_hash = "0".repeat(64);
     assert!(batch_revision(&c, &changed, role, &m, &o).is_err());
     changed = s.clone();
-    changed.enzymes[0].enzyme.top_cut = 1;
+    let pair = changed.enzymes[0]
+        .enzyme
+        .mechanism
+        .require_single_pair()
+        .unwrap();
+    changed.enzymes[0].enzyme.mechanism =
+        collagene_model::restriction::Mechanism::paired(1, pair.bottom);
     assert!(batch_revision(&c, &changed, role, &m, &o).is_err());
     let mut options = o.clone();
     options.max_sites -= 1;

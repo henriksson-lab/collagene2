@@ -138,12 +138,32 @@ fn enzymes_retain_real_type_iis_cuts_and_linear_missing_context() {
     let m = dna("GGTCTCAAAAAAAA", false);
     let r = search_document(&m, &options("BsaI", SearchMode::Enzymes)).unwrap();
     assert_eq!(r.hits.len(), 1);
-    assert_eq!(r.hits[0].top_cut, Some(7));
-    assert_eq!(r.hits[0].bottom_cut, Some(11));
+    assert_eq!(
+        r.hits[0].cuts[0]
+            .bounded
+            .map(|cut| cut.require_pair().unwrap().top as usize),
+        Some(7)
+    );
+    assert_eq!(
+        r.hits[0].cuts[0]
+            .bounded
+            .map(|cut| cut.require_pair().unwrap().bottom as usize),
+        Some(11)
+    );
     assert_eq!(r.hits[0].enzyme.as_deref(), Some("BsaI"));
     let r = search_document(&dna("GGTCTC", false), &options("BsaI", SearchMode::Enzymes)).unwrap();
-    assert_eq!(r.hits[0].top_cut, None);
-    assert_eq!(r.hits[0].bottom_cut, None);
+    assert_eq!(
+        r.hits[0].cuts[0]
+            .bounded
+            .map(|cut| cut.require_pair().unwrap().top as usize),
+        None
+    );
+    assert_eq!(
+        r.hits[0].cuts[0]
+            .bounded
+            .map(|cut| cut.require_pair().unwrap().bottom as usize),
+        None
+    );
 }
 #[test]
 fn each_bound_is_explicit_and_all_mode_keeps_non_sequence_sources() {

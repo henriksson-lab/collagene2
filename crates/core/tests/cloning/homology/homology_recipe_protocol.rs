@@ -132,7 +132,7 @@ fn saved() -> cloning_outputs::Commit {
     .unwrap()
 }
 #[test]
-fn worker86_job167_operation24_evidence3_and_portable_schemas_keep_explicit_policy_binding() {
+fn current_homology_job_operation_and_evidence_keep_explicit_policy_binding() {
     let (inputs, target, recipe) = fixture();
     let context =
         assembly_recipe::homology_preview_revision(&inputs, &target, &recipe, &policy()).unwrap();
@@ -153,10 +153,24 @@ fn worker86_job167_operation24_evidence3_and_portable_schemas_keep_explicit_poli
     let encoded = protocol::request::Request::encode(&request).unwrap();
     let ((_, _, tag), _) = postcard::take_from_bytes::<(u32, &str, u32)>(&encoded[42..]).unwrap();
     assert_eq!(tag, 162);
-    assert!(protocol::execution::process_request(&wire(b"CGQ\0", 85, &request)).is_err());
+    assert!(
+        protocol::execution::process_request(&wire(
+            b"CGQ\0",
+            protocol::schema::WORKER_SCHEMA_VERSION - 1,
+            &request
+        ))
+        .is_err()
+    );
     let bytes = protocol::execution::process_request(&encoded).unwrap();
     let response = protocol::response::Response::decode(&bytes).unwrap();
-    assert!(protocol::response::Response::decode(&wire(b"CGR\0", 85, &response)).is_err());
+    assert!(
+        protocol::response::Response::decode(&wire(
+            b"CGR\0",
+            protocol::schema::WORKER_SCHEMA_VERSION - 1,
+            &response
+        ))
+        .is_err()
+    );
     let AnalysisResult::OverlapRecipePreview(preview) = response.result else {
         panic!("physical homology preview");
     };
@@ -187,7 +201,7 @@ fn worker86_job167_operation24_evidence3_and_portable_schemas_keep_explicit_poli
         postcard::take_from_bytes::<u32>(&postcard::to_allocvec(op).unwrap())
             .unwrap()
             .0,
-        23
+        24
     );
     let evidence = &preview
         .verification
@@ -199,7 +213,7 @@ fn worker86_job167_operation24_evidence3_and_portable_schemas_keep_explicit_poli
         postcard::take_from_bytes::<u32>(&postcard::to_allocvec(evidence).unwrap())
             .unwrap()
             .0,
-        3
+        4
     );
     let candidate = Candidate::new(preview.compiled.plan.clone());
     let current = transfer::save_candidate(&candidate).unwrap();
@@ -207,8 +221,22 @@ fn worker86_job167_operation24_evidence3_and_portable_schemas_keep_explicit_poli
         &current[4..6],
         &protocol::schema::CANDIDATE_SCHEMA_VERSION.to_le_bytes()
     );
-    assert!(transfer::load_candidate(&wire(b"CGP\0", 19, &candidate)).is_err());
-    assert!(transfer::load_candidate(&wire(b"CGP\0", 18, &candidate)).is_err());
+    assert!(
+        transfer::load_candidate(&wire(
+            b"CGP\0",
+            protocol::schema::CANDIDATE_SCHEMA_VERSION - 1,
+            &candidate
+        ))
+        .is_err()
+    );
+    assert!(
+        transfer::load_candidate(&wire(
+            b"CGP\0",
+            protocol::schema::CANDIDATE_SCHEMA_VERSION + 1,
+            &candidate
+        ))
+        .is_err()
+    );
     let mut w = Workspace::from_documents(
         "Portable physical candidate",
         vec![
@@ -256,7 +284,7 @@ fn saved_homology_replays_actual_material_for_pcr_and_digest_and_retains_histori
     let record = run_lineage::load_run(&commit.workspace, &commit.receipt.run.run_id).unwrap();
     assert_eq!(record.plan_schema, workspace::PLAN_SCHEMA_VERSION);
     let mut old = record.clone();
-    old.plan_schema = 16;
+    old.plan_schema = workspace::PLAN_SCHEMA_VERSION - 1;
     assert!(run_lineage::save_run_record(&old).is_err());
     let roundtrip =
         workspace::load_workspace(&workspace::save_workspace(&commit.workspace).unwrap()).unwrap();
@@ -348,7 +376,14 @@ fn saved_homology_replays_actual_material_for_pcr_and_digest_and_retains_histori
                 recipe,
             },
         };
-        assert!(protocol::execution::process_request(&wire(b"CGQ\0", 85, &request)).is_err());
+        assert!(
+            protocol::execution::process_request(&wire(
+                b"CGQ\0",
+                protocol::schema::WORKER_SCHEMA_VERSION - 1,
+                &request
+            ))
+            .is_err()
+        );
         let result = protocol::response::Response::decode(
             &protocol::execution::process_request(
                 &protocol::request::Request::encode(&request).unwrap(),

@@ -1,5 +1,7 @@
 //! Manually calculated parameters and independent exhaustive interval oracles.
+use collagene_core::cloning::pcr::primers::thermodynamics::SaltModel;
 use collagene_core::{
+    cloning::pcr::primers::design::*,
     cloning::pcr::primers::*,
     sequence::analysis::{Primer, simulate_pcr},
 };
@@ -18,7 +20,7 @@ fn manual_nonself_nearest_neighbor_fixture_and_sodium_entropy_shift() {
     // CG, GT, TT, TG, GA stacks; terminal G and A initiation.
     let p = oligo("CGTTGA");
     let mut c = ThermoConditions {
-        sodium_molar: 1.,
+        model: SaltModel::SodiumEntropy1998 { sodium_molar: 1. },
         total_strand_molar: 500e-9,
     };
     let a = analyze_primer(&p, &c).unwrap();
@@ -30,10 +32,15 @@ fn manual_nonself_nearest_neighbor_fixture_and_sodium_entropy_shift() {
         -41200. / (-115.4 + 1.987 * (125e-9f64).ln()) - 273.15,
     );
     assert!(!tm.self_complementary);
-    c.sodium_molar = 0.05;
+    c.model = SaltModel::SodiumEntropy1998 { sodium_molar: 0.05 };
     let low = analyze_primer(&p, &c).unwrap().tm.unwrap();
     near(
-        low.salt_corrected_delta_s,
+        match low.correction {
+            collagene_core::cloning::pcr::primers::thermodynamics::Correction::SodiumEntropy {
+                corrected_delta_s_cal_per_mol_kelvin,
+            } => corrected_delta_s_cal_per_mol_kelvin,
+            _ => panic!("expected sodium entropy correction"),
+        },
         -115.4 + 0.368 * 5. * 0.05f64.ln(),
     );
     assert!(low.tm_c < tm.tm_c);
@@ -41,7 +48,7 @@ fn manual_nonself_nearest_neighbor_fixture_and_sodium_entropy_shift() {
 #[test]
 fn self_complementary_symmetry_and_concentration_factor_are_distinct() {
     let c = ThermoConditions {
-        sodium_molar: 1.,
+        model: SaltModel::SodiumEntropy1998 { sodium_molar: 1. },
         total_strand_molar: 500e-9,
     };
     let t = analyze_primer(&oligo("CGCG"), &c).unwrap().tm.unwrap();
@@ -69,7 +76,7 @@ fn self_complementary_symmetry_and_concentration_factor_are_distinct() {
 #[test]
 fn additional_manual_stacks_cover_ta_ct_gc_and_gg_parameters() {
     let conditions = ThermoConditions {
-        sodium_molar: 1.,
+        model: SaltModel::SodiumEntropy1998 { sodium_molar: 1. },
         ..ThermoConditions::default()
     };
     // TA+AT+TA+AG+GC with terminal T/C initiation.
@@ -255,18 +262,50 @@ fn hit_and_work_limits_are_visible_not_negative_specificity_claims() {
 }
 fn design_options(start: usize, end: usize) -> DesignOptions {
     DesignOptions {
-        target_start: start,
-        target_end: end,
-        min_length: 8,
-        max_length: 8,
-        min_gc_fraction: 0.,
-        max_gc_fraction: 1.,
-        max_tm_difference_c: 100.,
-        max_homopolymer: 200,
-        max_three_prime_complementarity: 200,
-        forward_tail: "GG".into(),
-        reverse_tail: "TT".into(),
-        ..DesignOptions::default()
+        window: collagene_core::cloning::pcr::primers::design::Span {
+            start: start,
+            length: (end).saturating_sub(start),
+        },
+        forward: collagene_core::cloning::pcr::primers::design::EndDesign {
+            choice: collagene_core::cloning::pcr::primers::design::AnnealingChoice::Search {
+                five_prime_boundaries:
+                    collagene_core::cloning::pcr::primers::design::BoundaryRange {
+                        min: start,
+                        max: start,
+                    },
+                min_length: 8,
+                max_length: 8,
+                tail: "GG".into(),
+            },
+            ..collagene_core::cloning::pcr::primers::design::EndDesign::search(start, 8, 8)
+        },
+        reverse: collagene_core::cloning::pcr::primers::design::EndDesign {
+            choice: collagene_core::cloning::pcr::primers::design::AnnealingChoice::Search {
+                five_prime_boundaries:
+                    collagene_core::cloning::pcr::primers::design::BoundaryRange {
+                        min: end,
+                        max: end,
+                    },
+                min_length: 8,
+                max_length: 8,
+                tail: "TT".into(),
+            },
+            ..collagene_core::cloning::pcr::primers::design::EndDesign::search(end, 8, 8)
+        },
+        product_size: collagene_core::cloning::pcr::primers::design::ProductSize {
+            scope: collagene_core::cloning::pcr::primers::design::LengthScope::TemplateSpan,
+            min: (end).saturating_sub(start),
+            max: (end).saturating_sub(start),
+        },
+        criteria: collagene_core::cloning::pcr::primers::design::Criteria {
+            min_gc_fraction: 0.,
+            max_gc_fraction: 1.,
+            max_tm_difference_c: 100.,
+            max_homopolymer: 200,
+            max_three_prime_complementarity: 200,
+            ..Default::default()
+        },
+        ..Default::default()
     }
 }
 #[test]
@@ -284,7 +323,7 @@ fn anchored_design_has_exact_locations_tails_and_independently_reconstructed_pcr
             c.primer.annealing.as_str()
         );
     }
-    assert_eq!(pair.product_length, text.len() + 4);
+    assert_eq!(pair.ordered_product_length, text.len() + 4);
     let products = simulate_pcr(&m, &pair.forward.primer, &pair.reverse.primer).unwrap();
     assert!(
         products
@@ -314,8 +353,8 @@ fn circular_design_uses_unwrapped_interval_and_full_complement_join_location() {
 fn design_ranking_and_output_limits_are_reproducible_and_do_not_invent_candidates() {
     let m = molecule("ACGTAGTCCATGACCTGAGTCACTGACCTAGT", Topology::Linear);
     let mut opts = design_options(0, m.sequence.len());
-    opts.max_length = 12;
-    opts.max_pairs = 3;
+    opts.set_length_range(8, 12).unwrap();
+    opts.criteria.max_pairs = 3;
     let r = design_primers(&m, &opts).unwrap();
     assert_eq!(r.pairs.len(), 3);
     assert_eq!(r.evaluated_pairs, 25);
@@ -324,14 +363,16 @@ fn design_ranking_and_output_limits_are_reproducible_and_do_not_invent_candidate
         serde_json::to_value(&r).unwrap(),
         serde_json::to_value(design_primers(&m, &opts).unwrap()).unwrap()
     );
-    opts.min_gc_fraction = 1.;
-    opts.max_gc_fraction = 1.;
+    opts.criteria.min_gc_fraction = 1.;
+    opts.criteria.max_gc_fraction = 1.;
     assert!(design_primers(&m, &opts).unwrap().pairs.is_empty());
 }
 #[test]
 fn malformed_options_alphabets_and_oversized_oligos_fail_explicitly() {
     let mut c = ThermoConditions::default();
-    c.sodium_molar = f64::NAN;
+    c.model = SaltModel::SodiumEntropy1998 {
+        sodium_molar: f64::NAN,
+    };
     assert!(analyze_primer(&oligo("ACGT"), &c).is_err());
     c = ThermoConditions::default();
     c.total_strand_molar = 0.;
@@ -343,11 +384,13 @@ fn malformed_options_alphabets_and_oversized_oligos_fail_explicitly() {
     let m = molecule("ACGTACGTACGTACGT", Topology::Linear);
     let mut opts = design_options(0, 100);
     assert!(design_primers(&m, &opts).is_err());
-    opts.target_end = 16;
-    opts.min_length = 0;
+    opts = design_options(0, 16);
+    if let AnnealingChoice::Search { min_length, .. } = &mut opts.forward.choice {
+        *min_length = 0;
+    }
     assert!(design_primers(&m, &opts).is_err());
-    opts.min_length = 8;
-    opts.max_gc_fraction = f64::INFINITY;
+    opts.set_length_range(8, 8).unwrap();
+    opts.criteria.max_gc_fraction = f64::INFINITY;
     assert!(design_primers(&m, &opts).is_err());
     let mut bindings = BindingOptions::default();
     bindings.max_work = usize::MAX;

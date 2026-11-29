@@ -1,8 +1,8 @@
-//! Worker-backed oligo evidence and anchored candidate selection.
+//! Worker-backed primer analysis and constrained pair design.
 use crate::platform::worker;
 use collagene_core::{
     cloning::pcr::primers::{
-        BindingOptions, DesignOptions, DesignReport, PrimerAnalysis, ThermoConditions,
+        BindingOptions, PrimerAnalysis, ThermoConditions, design::DesignReport,
     },
     protocol::{
         request::Request,
@@ -35,7 +35,16 @@ pub(crate) fn annotation(
     let mut qualifiers=vec![("label".into(),Some(primer.name.clone())),("oligo_sequence".into(),Some(primer.ordered_sequence())),("annealing_sequence".into(),Some(primer.annealing.as_str().into())),("5prime_tail".into(),Some(primer.tail.clone())),("note".into(),Some("Primer annotation from reference-sequence evidence; amplification and specificity are not established.".into()))];
     qualifiers.push(("source_revision".into(), Some(source_revision.into())));
     if let Some(tm) = &metrics.tm {
-        qualifiers.push(("note".into(),Some(format!("{}; Tm {:.3} C; sodium {} M; total strands {} M. Perfect annealing-domain duplex model.",tm.model,tm.tm_c,tm.conditions.sodium_molar,tm.conditions.total_strand_molar))));
+        qualifiers.push((
+            "note".into(),
+            Some(format!(
+                "{}; Tm {:.3} C; {}; total strands {} M. Perfect annealing-domain duplex model.",
+                tm.model,
+                tm.tm_c,
+                tm.conditions.model.description(),
+                tm.conditions.total_strand_molar
+            )),
+        ));
     }
     Feature {
         kind: "primer_bind".into(),
@@ -111,22 +120,23 @@ pub fn PrimerPanel(
     });
     let annealing_input = NodeRef::<html::Input>::new();
     let mismatches_input = NodeRef::<html::Input>::new();
-    let sodium = RwSignal::new("50".to_string());
-    let concentration = RwSignal::new("500".to_string());
+    let structure_anchor = NodeRef::<html::Div>::new();
+    let structure_seed = RwSignal::new(None::<(Primer, Primer)>);
+    let structure_primary = Memo::new(move |_| {
+        Primer::new(name.get(), &annealing.get(), &tail.get()).map_err(|error| error.to_string())
+    });
+    let thermo = RwSignal::new(super::conditions::Draft::default());
     let mismatches = RwSignal::new("0".to_string());
     let three_prime = RwSignal::new("0".to_string());
-    let start = RwSignal::new("1".to_string());
-    let end = RwSignal::new(molecule.get_untracked().sequence.len().to_string());
-    let min_length = RwSignal::new("18".to_string());
-    let max_length = RwSignal::new("30".to_string());
+    let placement = RwSignal::new(super::design_form::Draft::new(
+        molecule.get_untracked().sequence.len(),
+    ));
     let target_tm = RwSignal::new("60".to_string());
     let max_delta = RwSignal::new("5".to_string());
     let min_gc = RwSignal::new("20".to_string());
     let max_gc = RwSignal::new("80".to_string());
     let max_homopolymer = RwSignal::new("5".to_string());
     let max_complementarity = RwSignal::new("3".to_string());
-    let forward_tail = RwSignal::new(String::new());
-    let reverse_tail = RwSignal::new(String::new());
     let reuse_index = RwSignal::new(String::new());
     let reuse_notice = RwSignal::new(String::new());
     let saved_primers =
@@ -157,27 +167,22 @@ pub fn PrimerPanel(
     let generation = RwSignal::new(0u32);
     let order_context = RwSignal::new(None::<OrderContext>);
     let order_form = Callback::new(move |()| {
-        vec![
+        let mut fields = vec![
             name.get_untracked(),
             annealing.get_untracked(),
             tail.get_untracked(),
-            sodium.get_untracked(),
-            concentration.get_untracked(),
             mismatches.get_untracked(),
             three_prime.get_untracked(),
-            start.get_untracked(),
-            end.get_untracked(),
-            min_length.get_untracked(),
-            max_length.get_untracked(),
             target_tm.get_untracked(),
             max_delta.get_untracked(),
             min_gc.get_untracked(),
             max_gc.get_untracked(),
             max_homopolymer.get_untracked(),
             max_complementarity.get_untracked(),
-            forward_tail.get_untracked(),
-            reverse_tail.get_untracked(),
-        ]
+        ];
+        fields.push(placement.with_untracked(super::design_form::Draft::identity));
+        fields.extend(thermo.get_untracked().identity_fields());
+        fields
     });
     let order_guard = Callback::new(move |bound: OrderContext| -> Result<(), String> {
         if epoch.get_untracked() != bound.epoch
@@ -203,37 +208,27 @@ pub fn PrimerPanel(
             name.get(),
             annealing.get(),
             tail.get(),
-            sodium.get(),
-            concentration.get(),
+            thermo.get(),
+            placement.get(),
             mismatches.get(),
             three_prime.get(),
-            start.get(),
-            end.get(),
-            min_length.get(),
-            max_length.get(),
             target_tm.get(),
             max_delta.get(),
             min_gc.get(),
             max_gc.get(),
             max_homopolymer.get(),
             max_complementarity.get(),
-            forward_tail.get(),
-            reverse_tail.get(),
         );
         generation.update(|g| *g = g.wrapping_add(1));
         evidence.set(None);
         design.set(None);
         order_context.set(None);
+        structure_seed.set(None);
         status.set(String::new());
         busy.set(false);
     });
-    let conditions = move || -> Result<ThermoConditions, String> {
-        Ok(ThermoConditions {
-            sodium_molar: parse::<f64>(sodium.get_untracked(), "Sodium")? / 1000.,
-            total_strand_molar: parse::<f64>(concentration.get_untracked(), "Total strands")?
-                * 1e-9,
-        })
-    };
+    let conditions =
+        move || -> Result<ThermoConditions, String> { thermo.get_untracked().prepare() };
     let run = {
         let alive = alive.clone();
         move |job: AnalysisJob, revision: String| {
@@ -248,6 +243,10 @@ pub fn PrimerPanel(
             let expected_event = source_binding.get_untracked();
             let captured_epoch = epoch.get_untracked();
             let captured_form = order_form.run(());
+            let design_options = match &job {
+                AnalysisJob::DesignPrimers { options, .. } => Some(options.clone()),
+                _ => None,
+            };
             spawn_local(async move {
                 let response = worker::analyze_cancellable(
                     Request {
@@ -286,7 +285,28 @@ pub fn PrimerPanel(
                                 evidence.set(Some((expected_event.clone(), Arc::new(report))));
                             }
                             AnalysisResult::PrimerDesign(report) => {
-                                status.set(format!("{} ranked pair(s); binding uniqueness has not been established.",report.pairs.len()));
+                                let Some(options) = design_options.as_ref() else {
+                                    status.set("Unexpected primer design response".into());
+                                    return;
+                                };
+                                if report
+                                    .validate_request(&molecule.get_untracked(), options)
+                                    .is_err()
+                                {
+                                    status
+                                        .set("Primer design changed. Run the search again.".into());
+                                    return;
+                                }
+
+                                status.set(format!(
+                                    "{} primer pairs{}",
+                                    report.pairs.len(),
+                                    if report.search_complete {
+                                        ""
+                                    } else {
+                                        " · search limited"
+                                    }
+                                ));
                                 order_context.set(Some(OrderContext {
                                     source: expected_event.clone(),
                                     epoch: captured_epoch,
@@ -362,37 +382,39 @@ pub fn PrimerPanel(
                 name.set(primer.name);
                 annealing.set(primer.annealing.as_str().into());
                 tail.set(primer.tail);
-                reuse_notice.set(format!("Saved oligo loaded from feature {} at exact source revision {}. Analyze binding against the current template before use. {}",
-                    resolved.feature_index,resolved.source_revision,resolved.warnings.iter().take(20).cloned().collect::<Vec<_>>().join(" ")));
+                reuse_notice.set(format!(
+                    "Saved primer loaded. {}",
+                    resolved
+                        .warnings
+                        .iter()
+                        .take(20)
+                        .cloned()
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                ));
             }
             Err(error) => status.set(error),
         }
     };
     let select_design = move |_| {
         let request = (|| -> Result<AnalysisJob, String> {
+            let mut options = placement.with_untracked(|draft| draft.options(conditions()?))?;
+            options.criteria.target_tm_c = parse(target_tm.get_untracked(), "Target Tm")?;
+            options.criteria.max_tm_difference_c =
+                parse(max_delta.get_untracked(), "Pair Tm difference")?;
+            options.criteria.min_gc_fraction =
+                parse::<f64>(min_gc.get_untracked(), "Minimum GC")? / 100.;
+            options.criteria.max_gc_fraction =
+                parse::<f64>(max_gc.get_untracked(), "Maximum GC")? / 100.;
+            options.criteria.max_homopolymer =
+                parse(max_homopolymer.get_untracked(), "Homopolymer limit")?;
+            options.criteria.max_three_prime_complementarity = parse(
+                max_complementarity.get_untracked(),
+                "3′ complementarity limit",
+            )?;
             Ok(AnalysisJob::DesignPrimers {
                 molecule: molecule.get_untracked(),
-                options: DesignOptions {
-                    target_start: parse::<usize>(start.get_untracked(), "Target start")?
-                        .checked_sub(1)
-                        .ok_or("Target starts at base 1 or greater")?,
-                    target_end: parse(end.get_untracked(), "Target end")?,
-                    min_length: parse(min_length.get_untracked(), "Minimum length")?,
-                    max_length: parse(max_length.get_untracked(), "Maximum length")?,
-                    target_tm_c: parse(target_tm.get_untracked(), "Target Tm")?,
-                    max_tm_difference_c: parse(max_delta.get_untracked(), "Pair Tm difference")?,
-                    min_gc_fraction: parse::<f64>(min_gc.get_untracked(), "Minimum GC")? / 100.,
-                    max_gc_fraction: parse::<f64>(max_gc.get_untracked(), "Maximum GC")? / 100.,
-                    max_homopolymer: parse(max_homopolymer.get_untracked(), "Homopolymer limit")?,
-                    max_three_prime_complementarity: parse(
-                        max_complementarity.get_untracked(),
-                        "3′ complementarity limit",
-                    )?,
-                    forward_tail: forward_tail.get_untracked(),
-                    reverse_tail: reverse_tail.get_untracked(),
-                    conditions: conditions()?,
-                    ..DesignOptions::default()
-                },
+                options,
             })
         })();
         match request {
@@ -402,8 +424,10 @@ pub fn PrimerPanel(
     };
     view! {
         <style>".primer-panel .primer-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.primer-panel .primer-grid label{margin:0}.primer-panel pre{font:11px/1.6 monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f6f2;padding:8px;max-height:220px;overflow:auto}.primer-panel .primer-hit,.primer-panel .primer-pair{padding:10px 0;border-bottom:1px solid #e1e7e0;font-size:12px;line-height:1.6}.primer-panel .primer-actions{display:flex;gap:6px;flex-wrap:wrap}.primer-panel .primer-actions button{font-size:11px;padding:6px 8px}.primer-panel ul{padding-left:18px}.primer-status{font-size:12px;line-height:1.6;overflow-wrap:anywhere}"</style>
-        <div class="inspector-content primer-panel"><h2>"Primers & oligos"</h2><p class="helper">"All oligos are written 5′→3′. Initial binding and Tm use the annealing domain; structure screens include tails."</p>
-        <details open><summary>"Calculation conditions"</summary><div class="primer-grid"><label>"Sodium (mM)"<input aria-label="Primer sodium mM" type="number" prop:value=move||sodium.get() on:input=move|e|sodium.set(event_target_value(&e))/></label><label>"Total strands (nM)"<input aria-label="Primer total strands nM" type="number" prop:value=move||concentration.get() on:input=move|e|concentration.set(event_target_value(&e))/></label></div><p class="helper">"Perfect DNA-duplex model; magnesium, dNTPs and additives are not inferred. Tm is not a recommended PCR temperature."</p></details>
+        <div class="inspector-content primer-panel"><h2>"Primers & oligos"</h2>
+        <details open><summary>"Calculation conditions"</summary>
+            <super::conditions::view::ConditionsEditor value=Memo::new(move |_|thermo.get()) on_change=Callback::new(move |value|thermo.set(value))/>
+        </details>
         <h3>"Analyze one primer"</h3><label>"Saved primer annotations"<select aria-label="Saved primer annotations" prop:value=move||reuse_index.get() on:change=move|e|reuse_index.set(event_target_value(&e))><option value="">"Choose a saved primer…"</option>{move||saved_primers.get().and_then(Result::ok).map(|list|list.primers.iter().map(|entry|{let title=entry.diagnostic.clone().unwrap_or_default();view!{<option value=entry.feature_index.to_string() disabled=!entry.reusable title=title>{format!("{}{}",entry.name,if entry.reusable{""}else{" · cannot reuse"})}</option>}}).collect_view())}</select></label><button class="button secondary full" on:click=reuse>"Load saved primer"</button><p class="helper">{move||match saved_primers.get(){Some(Ok(list)) if list.omitted>0=>format!("Showing {} of {} saved primers; {} omitted by the bounded list.",list.primers.len(),list.total,list.omitted),Some(Err(error))=>error,_=>String::new()}}</p><p class="helper primer-reuse-notice" role="status">{move||reuse_notice.get()}</p><label>"Name"<input aria-label="Primer name" prop:value=move||name.get() on:input=move|e|name.set(event_target_value(&e))/></label><label>"Annealing domain"<input node_ref=annealing_input aria-label="Primer annealing domain" prop:value=move||annealing.get() on:input=move|e|annealing.set(event_target_value(&e))/></label><label>"5′ tail"<input aria-label="Primer tail" prop:value=move||tail.get() on:input=move|e|tail.set(event_target_value(&e))/></label>
         <div class="primer-actions">{[false,true].into_iter().map(|reverse|view!{<button class="button secondary" on:click=move|_|match pair_selection.run(()).and_then(|seed|seed.oligo(&name.get_untracked(),reverse,&tail.get_untracked())){Ok(value)=>{annealing.set(value.annealing);},Err(error)=>status.set(error)}>{if reverse{"Use selection reverse"}else{"Use selection forward"}}</button>}).collect_view()}</div>
         <div class="primer-grid"><label>"Allowed mismatches"<input node_ref=mismatches_input aria-label="Primer allowed mismatches" type="number" min="0" prop:value=move||mismatches.get() on:input=move|e|mismatches.set(event_target_value(&e))/></label><label>"Required exact 3′ bases"<input aria-label="Primer exact 3prime bases" type="number" min="0" prop:value=move||three_prime.get() on:input=move|e|three_prime.set(event_target_value(&e))/></label></div>
@@ -416,11 +440,106 @@ pub fn PrimerPanel(
             view!{<crate::primers::primer_binding_view::PrimerEvidenceView source report guard resolve_source pair_draft on_select_binding on_annotate on_collection on_message=Callback::new(move|message|status.set(message)) on_edit_domain=focus_domain on_edit_options=focus_options on_rerun=Callback::new(move|()|{if let Err(error)=guard.run(()){status.set(error);}else{analyze.run(());}})/>}
         })}
         <crate::primers::primer_pair_editor::PrimerPairEditor draft=pair_draft selection=pair_selection anchor_available resolve_source primer_sources list_primers resolve_primer epoch on_apply=Callback::new(move|pair|{on_use.run(pair);Ok(())}) apply_label="Use pair for PCR".to_string()/>
-        <h3>"Select an anchored primer pair"</h3><p class="helper">"One-based inclusive target coordinates. For a circle, end may exceed the document length to cross the origin, up to one turn."</p><button class="button secondary full" disabled=move||selection.get().is_none() on:click=move|_|if let Some((a,b))=selection.get_untracked(){start.set((a+1).to_string());end.set(b.to_string());}>"Use selection as target"</button>
-        <div class="primer-grid">{[("Target start","Primer target start",start),("Target end","Primer target end",end),("Min length","Primer minimum length",min_length),("Max length","Primer maximum length",max_length),("Target Tm (°C)","Primer target Tm",target_tm),("Pair ΔTm (°C)","Primer pair Tm difference",max_delta),("Min GC (%)","Primer minimum GC",min_gc),("Max GC (%)","Primer maximum GC",max_gc),("Homopolymer limit","Primer homopolymer limit",max_homopolymer),("3′ run limit","Primer complementarity limit",max_complementarity)].into_iter().map(|(label,aria,value)|view!{<label>{label}<input aria-label=aria type="number" prop:value=move||value.get() on:input=move|e|value.set(event_target_value(&e))/></label>}).collect_view()}</div>
-        <label>"Forward 5′ tail"<input aria-label="Design forward tail" prop:value=move||forward_tail.get() on:input=move|e|forward_tail.set(event_target_value(&e))/></label><label>"Reverse 5′ tail"<input aria-label="Design reverse tail" prop:value=move||reverse_tail.get() on:input=move|e|reverse_tail.set(event_target_value(&e))/></label>
-        <button class="button primary full" disabled=move||busy.get()||molecule.get().sequence.alphabet()!=Alphabet::Dna on:click=select_design>"Select primer pairs"</button>
-        {move||design.get().map(|(source,report)|{let for_download=report.clone();view!{<section class="primer-design"><h3>{format!("{} ranked primer pairs",report.pairs.len())}</h3><ul>{report.warnings.into_iter().map(|w|view!{<li>{w}</li>}).collect_view()}</ul>{report.pairs.into_iter().enumerate().map(|(i,pair)|{let f=pair.forward.primer.clone();let r=pair.reverse.primer.clone();let save_f=annotation(&f,pair.forward.location.clone(),&pair.forward.analysis,false,&source.revision);let save_r=annotation(&r,pair.reverse.location.clone(),&pair.reverse.analysis,false,&source.revision);let source_f=source.clone();let source_r=source.clone();let orders=order_context.get().map(|bound|view!{<details><summary>"Order or save this pair"</summary><crate::primers::primer_orders::PrimerOrdersPanel primers=vec![f.clone(),r.clone()] guard=Callback::new(move|()|order_guard.run(bound.clone())) on_collection/></details>});view!{<article class="primer-pair"><strong>{format!("Pair {} · {} bp including tails",i+1,pair.product_length)}</strong>{orders}<pre>{format!("F  {}\nR  {}",f.ordered_sequence(),r.ordered_sequence())}</pre><p>{format!("Tm {:.2} / {:.2} °C · Δ {:.2} °C · score {:.3}",pair.forward.analysis.tm.as_ref().unwrap().tm_c,pair.reverse.analysis.tm.as_ref().unwrap().tm_c,pair.tm_difference_c,pair.score)}</p><div class="primer-actions"><button class="button primary" on:click=move|_|on_use.run((f.clone(),r.clone()))>"Use pair for PCR"</button><button class="button secondary" on:click=move|_|match on_annotate.run((source_f.clone(),save_f.clone())){Ok(())=>status.set("Forward primer annotation saved. Re-run selection against the new document revision to save another.".into()),Err(error)=>status.set(error)}>"Save forward primer"</button><button class="button secondary" on:click=move|_|match on_annotate.run((source_r.clone(),save_r.clone())){Ok(())=>status.set("Reverse primer annotation saved. Re-run selection against the new document revision to save another.".into()),Err(error)=>status.set(error)}>"Save reverse primer"</button></div></article>}}).collect_view()}<button class="button secondary full" on:click=move|_|match serde_json::to_vec_pretty(&for_download){Ok(bytes)=>crate::io::download::download_with_completion("primer-pairs.json","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(error)=result {status.set(error)}}),Err(error)=>status.set(error.to_string())}>"Download primer pairs"</button></section>}})}
+        <super::structures::editor::StructureEditor primary=structure_primary seed=structure_seed
+            source=source_binding epoch anchor=structure_anchor/>
+        <h3>"Design a primer pair"</h3>
+        <button class="button secondary full" disabled=move || selection.get().is_none() on:click=move |_| {
+            if let Some((start, end)) = selection.get_untracked() {
+                let source = molecule.get_untracked();
+                let mut draft = placement.get_untracked();
+                match draft.require_selection(start, end, source.sequence.len(), source.topology == collagene_model::Topology::Circular) {
+                    Ok(()) => placement.set(draft), Err(error) => status.set(error),
+                }
+            }
+        }>"Use selection as product"</button>
+        <super::design_form::view::DesignPlacementEditor draft=placement/>
+        <details><summary>"Ranking and filters"</summary>
+            <div class="primer-grid">{[("Target Tm (°C)","Primer target Tm",target_tm),("Pair ΔTm (°C)","Primer pair Tm difference",max_delta),("Min GC (%)","Primer minimum GC",min_gc),("Max GC (%)","Primer maximum GC",max_gc),("Homopolymer limit","Primer homopolymer limit",max_homopolymer),("3′ run limit","Primer complementarity limit",max_complementarity)].into_iter().map(|(label,aria,value)|view!{<label>{label}<input aria-label=aria type="number" prop:value=move||value.get() on:input=move|e|value.set(event_target_value(&e))/></label>}).collect_view()}</div>
+        </details>
+        <button class="button primary full" disabled=move||busy.get()||molecule.get().sequence.alphabet()!=Alphabet::Dna on:click=select_design>"Find primer pairs"</button>
+        {move || design.get().zip(order_context.get()).map(|((source, report), bound)| {
+            let summary = format!("{} placements examined · {} pairs tested", report.placements_examined, report.evaluated_pairs);
+            let completion = if report.search_complete { "Search complete".to_string() } else {
+                report.limit.map(|limit| format!("Search limited: {}", limit.label())).unwrap_or_else(|| "Search limited".into())
+            };
+            view! {
+                <section class="primer-design">
+                    <h3>{format!("{} ranked primer pairs", report.pairs.len())}</h3>
+                    <p>{completion}</p>
+                    <details>
+                        <summary>"Search details"</summary>
+                        <p>{summary}</p>
+                        <ul>{report.rejection_counts.into_iter().map(|rejection| view! {
+                            <li>{format!("{}: {}", rejection.reason.label(), rejection.count)}</li>
+                        }).collect_view()}</ul>
+                        <ul>{report.warnings.into_iter().map(|warning| view! { <li>{warning}</li> }).collect_view()}</ul>
+                    </details>
+                    {report.pairs.into_iter().enumerate().map(|(index, pair)| {
+                        let forward = pair.forward.primer.clone();
+                        let reverse = pair.reverse.primer.clone();
+                        let save_forward = annotation(&forward, pair.forward.location.clone(), &pair.forward.analysis, false, &source.revision);
+                        let save_reverse = annotation(&reverse, pair.reverse.location.clone(), &pair.reverse.analysis, false, &source.revision);
+                        let source_forward = source.clone();
+                        let source_reverse = source.clone();
+                        let use_bound = bound.clone();
+                        let structure_bound = bound.clone();
+                        let structure_forward = forward.clone();
+                        let structure_reverse = reverse.clone();
+                        let forward_bound = bound.clone();
+                        let reverse_bound = bound.clone();
+                        let order_bound = bound.clone();
+                        let thermal = match (&pair.forward.analysis.tm, &pair.reverse.analysis.tm) {
+                            (Some(forward), Some(reverse)) => format!("Tm {:.2} / {:.2} °C · Δ {:.2} °C · score {:.3}", forward.tm_c, reverse.tm_c, pair.tm_difference_c, pair.score),
+                            _ => "Tm unavailable".into(),
+                        };
+                        view! {
+                            <article class="primer-pair">
+                                <strong>{format!("Pair {} · {} bp template · {} bp with tails", index + 1, pair.template_span_length, pair.ordered_product_length)}</strong>
+                                <pre>{format!("F  {}\nR  {}", forward.ordered_sequence(), reverse.ordered_sequence())}</pre>
+                                <p>{format!("Forward bases {}–{} · reverse bases {}–{}", pair.forward.site.start + 1, pair.forward.site.start + pair.forward.site.length, pair.reverse.site.start + 1, pair.reverse.site.start + pair.reverse.site.length)}</p>
+                                <p>{thermal}</p>
+                                <details>
+                                    <summary>"Order or save this pair"</summary>
+                                    <crate::primers::primer_orders::PrimerOrdersPanel
+                                        primers=vec![forward.clone(), reverse.clone()]
+                                        guard=Callback::new(move |()| order_guard.run(order_bound.clone()))
+                                        on_collection/>
+                                </details>
+                                <div class="primer-actions">
+                                    <button class="button secondary" on:click=move |_| {
+                                        match order_guard.run(structure_bound.clone()) {
+                                            Ok(()) => {
+                                                structure_seed.set(Some((structure_forward.clone(), structure_reverse.clone())));
+                                                if let Some(element) = structure_anchor.get() { element.scroll_into_view(); }
+                                            }
+                                            Err(error) => status.set(error),
+                                        }
+                                    }>"Review structures"</button>
+                                    <button class="button primary" on:click=move |_| {
+                                        match order_guard.run(use_bound.clone()) {
+                                            Ok(()) => on_use.run((forward.clone(), reverse.clone())),
+                                            Err(error) => status.set(error),
+                                        }
+                                    }>"Use pair for PCR"</button>
+                                    <button class="button secondary" on:click=move |_| {
+                                        match order_guard.run(forward_bound.clone()).and_then(|()| on_annotate.run((source_forward.clone(), save_forward.clone()))) {
+                                            Ok(()) => status.set("Forward primer saved.".into()),
+                                            Err(error) => status.set(error),
+                                        }
+                                    }>"Save forward primer"</button>
+                                    <button class="button secondary" on:click=move |_| {
+                                        match order_guard.run(reverse_bound.clone()).and_then(|()| on_annotate.run((source_reverse.clone(), save_reverse.clone()))) {
+                                            Ok(()) => status.set("Reverse primer saved.".into()),
+                                            Err(error) => status.set(error),
+                                        }
+                                    }>"Save reverse primer"</button>
+                                </div>
+                            </article>
+                        }
+                    }).collect_view()}
+                </section>
+            }
+        })}
         </div>
     }
 }

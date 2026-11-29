@@ -204,40 +204,6 @@ pub(super) fn BaseEditingPanel(
             });
         }
     };
-    let export_alive = alive.clone();
-    let export = move |_| {
-        let Some((capture, value)) = report.get_untracked() else {
-            return;
-        };
-        let prepared = (|| {
-            guard.run(capture.clone())?;
-            let bytes = serde_json::to_vec_pretty(value.as_ref()).map_err(|e| e.to_string())?;
-            ExportArtifact::prepare(
-                "base-editing-reference-states.json",
-                "application/json",
-                &bytes,
-            )
-        })();
-        match prepared {
-            Ok(artifact) => {
-                let alive = export_alive.clone();
-                artifact.complete_guarded(
-                    move || {
-                        if !alive.load(Ordering::Relaxed) {
-                            return Err("The base-editing panel was closed.".into());
-                        }
-                        guard.run(capture.clone())
-                    },
-                    move |result| {
-                        if let Err(error) = result {
-                            let _ = status.try_set(error);
-                        }
-                    },
-                );
-            }
-            Err(error) => status.set(error),
-        }
-    };
     view! {
         <details class="crispr-base-editing"><summary>"Base editing · conditional reference states"</summary>
             <p class="helper">"Original BE1 cytosine-transition window, guide positions 4–8 from the PAM-distal end. Requires its supported SpCas9 geometry. No activity or efficiency prediction."</p>
@@ -285,8 +251,8 @@ pub(super) fn BaseEditingPanel(
                     {r.cds.as_ref().map(|cds|view! {<p class="helper">{cds.reason.clone()}</p>})}
                     {states}
                     <div class="crispr-actions"><button class="text-tool" disabled=move ||page.get()==0 on:click=move |_|page.update(|p|*p=p.saturating_sub(1))>"Previous states"</button>
-                        <button class="text-tool" disabled=move ||page.get().saturating_add(1).saturating_mul(25)>=total on:click=move |_|page.update(|p|*p+=1)>"Next states"</button>
-                        <button class="text-tool" on:click=export.clone()>"Export complete evidence (JSON)"</button>
+                        <button class="text-tool" disabled=move || { page.get().saturating_add(1).saturating_mul(25)>=total } on:click=move |_|page.update(|p|*p+=1)>"Next states"</button>
+
                     </div>
                 </div>}
             })}

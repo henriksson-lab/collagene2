@@ -20,7 +20,7 @@ use collagene_model::{Error, Molecule, Topology};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 
-pub const ENGINE: &str = "ivt-restriction-linearization-1";
+pub const ENGINE: &str = "ivt-restriction-linearization-2";
 pub const MAX_ENZYMES: usize = 64;
 pub const MAX_REQUEST_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_REPORT_BYTES: usize = 8 * 1024 * 1024;
@@ -324,8 +324,12 @@ fn project(
     site: &tracked::CheckedSite,
     site_index: usize,
 ) -> Option<CutMapping> {
-    let top = site.top_cut?;
-    let bottom = site.bottom_cut?;
+    let [cut] = site.cuts.as_slice() else {
+        return None;
+    };
+    let (_, bounded) = cut.require_pair().ok()?;
+    let top = usize::try_from(bounded.top).ok()?;
+    let bottom = usize::try_from(bounded.bottom).ok()?;
     // Documentary reports are untrusted too. Bound before signed coordinate
     // arithmetic, even though freshly inspected bonds already satisfy this.
     if source_length == 0
@@ -337,7 +341,8 @@ fn project(
         return None;
     }
     let n = source_length as i64;
-    let delta = i64::from(selected.enzyme.bottom_cut) - i64::from(selected.enzyme.top_cut);
+    let pair = selected.enzyme.mechanism.require_single_pair().ok()?;
+    let delta = i64::from(pair.bottom) - i64::from(pair.top);
     let observed = bottom as i64 - top as i64;
     if (topology == Topology::Circular && (observed - delta).rem_euclid(n) != 0)
         || (topology == Topology::Linear && observed != delta)

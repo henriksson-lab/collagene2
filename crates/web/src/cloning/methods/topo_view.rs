@@ -4,7 +4,6 @@ use crate::cloning::methods::topo_preparation;
 use crate::cloning::methods::topo_preparation::CaptureRequest;
 use crate::cloning::methods::topo_preparation::Captured;
 use crate::cloning::methods::topo_preparation::Draft;
-use crate::io::download::ExportArtifact;
 use crate::platform::worker::CachedWorker;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
@@ -20,9 +19,7 @@ use collagene_core::{
 };
 use collagene_model::Alphabet;
 use leptos::prelude::*;
-use serde::Serialize;
 use std::{
-    io::{self, Write},
     rc::Rc,
     sync::{
         Arc,
@@ -86,65 +83,6 @@ struct Checked {
     projected: Arc<Projected>,
     report: Arc<topo::TargetAssessment>,
 }
-/// Documentary origin caveats accompany every exported inner TOPO report.
-#[derive(Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct OriginEvidence {
-    template: Option<collagene_core::material::run::MaterialSelection>,
-    graph: Option<collagene_core::cloning::topo::graph_history::Selection>,
-    review: Option<OriginReviewEvidence>,
-}
-#[derive(Clone, PartialEq, Eq, Serialize)]
-struct OriginReviewEvidence {
-    incomplete: bool,
-    findings: Vec<String>,
-    findings_total: usize,
-    findings_truncated: bool,
-}
-pub(crate) fn origin_evidence(
-    selection: Option<collagene_core::material::run::MaterialSelection>,
-    graph: Option<collagene_core::cloning::topo::graph_history::Selection>,
-    review: Option<&topo_preparation::OriginReview>,
-) -> Result<OriginEvidence, String> {
-    if (selection.is_some() || graph.is_some()) != review.is_some() {
-        return Err("Reinspect the saved material before exporting its origin limitations.".into());
-    }
-    Ok(OriginEvidence {
-        template: selection,
-        graph,
-        review: review.map(|review| OriginReviewEvidence {
-            incomplete: review.incomplete,
-            findings: review.findings.clone(),
-            findings_total: review.total,
-            findings_truncated: review.truncated,
-        }),
-    })
-}
-struct BoundedJson(Vec<u8>);
-impl Write for BoundedJson {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        if self
-            .0
-            .len()
-            .checked_add(bytes.len())
-            .is_none_or(|n| n > 16 * 1024 * 1024)
-        {
-            return Err(io::Error::other("TOPO evidence exceeds16MiB"));
-        }
-        self.0
-            .try_reserve(bytes.len())
-            .map_err(|_| io::Error::other("TOPO evidence allocation"))?;
-        self.0.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-fn json_download(value: &impl Serialize) -> Result<crate::io::download::ExportArtifact, String> {
-    let mut output = BoundedJson(vec![]);
-    serde_json::to_writer(&mut output, value).map_err(|e| e.to_string())?;
-    ExportArtifact::prepare("topo-source-evidence.json", "application/json", &output.0)
-}
 fn number(text: &str, label: &str) -> Result<usize, String> {
     text.trim()
         .parse()
@@ -186,7 +124,7 @@ fn physical_text(report: &physical::Report) -> String {
     let text = lines.join("\n");
     if text.chars().count() > 4000 {
         format!(
-            "{}\nPreview clipped; download bounded full evidence.",
+            "{}\nPreview clipped; retain the native workspace for full source details.",
             text.chars().take(4000).collect::<String>()
         )
     } else {
@@ -229,11 +167,11 @@ fn AnnotationReview(product: Arc<topo::Product>) -> impl IntoView {
         <p>{format!("{count} projected reference annotations; {reviewed} marked for review.")}</p>
         {product.annotations.as_ref().map(|evidence|view!{<div>
             {evidence.warnings.iter().take(16).map(|warning|view!{<p class="helper">{warning.clone()}</p>}).collect_view()}
-            {evidence.sources.iter().map(|source|view!{<details><summary>{format!("{} · supported {} · projected {} · dropped {} · retained unmapped {}",source.role,source.projection_supported,source.projected,source.dropped,source.unmapped.len())}</summary><code>{source.source_revision.clone()}</code>
+            {evidence.sources.iter().map(|source|view!{<details><summary>{format!("{} · supported {} · projected {} · dropped {} · retained unmapped {}",source.role,source.projection_supported,source.projected,source.dropped,source.unmapped.len())}</summary>
                 <p class="helper">"Dropped counts refer to coordinate projection; the same original can remain in retained unmapped evidence. Candidate correspondence maps must not be applied when projection is unsupported."</p>
                 {source.warnings.iter().take(16).map(|warning|view!{<p>{warning.clone()}</p>}).collect_view()}
                 {source.unmapped.iter().take(8).map(|item|view!{<p>{format!("Original feature {} · {} · {}",item.source_index,item.feature.label().chars().take(80).collect::<String>(),item.reason.chars().take(400).collect::<String>())}</p>}).collect_view()}
-                <p class="helper">{format!("Showing at most8 retained originals and16 warnings here; download full bounded evidence for all{} originals and exact locations/qualifiers.",source.unmapped.len())}</p>
+                <p class="helper">{format!("Showing at most8 retained originals and16 warnings here; the native workspace retains all{} originals and exact locations/qualifiers.",source.unmapped.len())}</p>
             </details>}).collect_view()}
         </div>})}
         {product.annotations.is_none().then(||view!{<p>"No annotation projection is released because no paired reference contour is available."</p>})}
@@ -954,109 +892,6 @@ pub fn TopoPanel(
             Err(error) => status.set(error),
         }
     });
-    let export_alive = alive.clone();
-    let export = Callback::new(move |()| {
-        let Some(b) = current_bound() else {
-            return;
-        };
-        let p = current_projection();
-        let c = current_check();
-        let expected_choice = choice.get_untracked();
-        let saved_origin = match origin_evidence(
-            b.context.template_origin.clone(),
-            topo_preparation::active_graph(&b.context.draft),
-            origin_review.get_untracked().as_ref(),
-        ) {
-            Ok(v) => v,
-            Err(e) => {
-                status.set(e);
-                return;
-            }
-        };
-        #[derive(Serialize)]
-        struct Evidence<'a> {
-            interpretation: &'static str,
-            sources: &'a [(String, EventBinding)],
-            material_origin: &'a OriginEvidence,
-            target: &'a EventBinding,
-            request: &'a topo::Request,
-            orientations: &'a topo::OrientationInspection,
-            selection: Option<&'a topo::Selection>,
-            projection: Option<&'a topo::Product>,
-            assessment: Option<&'a topo::TargetAssessment>,
-        }
-        let evidence = Evidence {
-            interpretation: "Saved source-bound declared-graph evidence. Reconstruct with original source events before reuse; no kit efficacy, physical-target authority, host repair or imported-chemistry restoration.",
-            sources: &b.context.sources,
-            material_origin: &saved_origin,
-            target: &b.context.target.binding,
-            request: &b.request,
-            orientations: &b.report,
-            selection: p.as_ref().map(|p| &p.selection),
-            projection: p.as_ref().map(|p| p.product.as_ref()),
-            assessment: c.as_ref().map(|c| c.report.as_ref()),
-        };
-        match json_download(&evidence) {
-            Ok(artifact) => {
-                let alive = export_alive.clone();
-                let check = move || -> Result<(), String> {
-                    if !alive.load(Ordering::Relaxed) || status.try_get_untracked().is_none() {
-                        return Err("TOPO export review closed.".into());
-                    }
-                    if !current_bound().is_some_and(|current| Arc::ptr_eq(&current, &b))
-                        || choice.get_untracked() != expected_choice
-                    {
-                        return Err(
-                            "The TOPO sources, material origin, target or selected policy changed."
-                                .into(),
-                        );
-                    }
-                    let same_projection = match (current_projection(), &p) {
-                        (None, None) => true,
-                        (Some(current), Some(expected)) => Arc::ptr_eq(&current, expected),
-                        _ => false,
-                    };
-                    let same_check = match (current_check(), &c) {
-                        (None, None) => true,
-                        (Some(current), Some(expected)) => Arc::ptr_eq(&current, expected),
-                        _ => false,
-                    };
-                    if !same_projection
-                        || !same_check
-                        || origin_evidence(
-                            b.context.template_origin.clone(),
-                            topo_preparation::active_graph(&b.context.draft),
-                            origin_review.get_untracked().as_ref(),
-                        )? != saved_origin
-                    {
-                        return Err(
-                            "The selected TOPO evidence or inherited limitations changed.".into(),
-                        );
-                    }
-                    capture
-                        .run(CaptureRequest {
-                            draft: b.context.draft.clone(),
-                            sources: b.context.sources.clone(),
-                            target: b.context.target.binding.clone(),
-                            template_origin: b.context.template_origin.clone(),
-                            request: Some(b.request.clone()),
-                        })
-                        .map(|_| ())
-                };
-                let completion = check.clone();
-                artifact.complete_guarded(check, move |result| {
-                    if completion().is_err() {
-                        return;
-                    }
-                    status.set(match result {
-                        Ok(()) => "TOPO evidence saved.".into(),
-                        Err(error) => error,
-                    });
-                });
-            }
-            Err(error) => status.set(error),
-        }
-    });
     let propose_cacc = move |_| {
         if locked.get_untracked() || busy.get_untracked() {
             return;
@@ -1208,7 +1043,7 @@ pub fn TopoPanel(
                     <label>"Reference seed call (one based)"<input type="number" min="1" aria-label="TOPO source seed call" prop:value=move||call.get() on:input=move|e|call.set(event_target_value(&e))/></label>
                     <p class="helper">"The source seed chooses actual strand direction and, for a circle, the reference origin. It must belong to the selected paired component. No component is presumed to be the experimental winner."</p>
                     <button class="button secondary full" disabled=move||busy.get()||locked.get()||orientation.with(String::is_empty)||component.with(String::is_empty)||strand.with(String::is_empty)||call.with(String::is_empty) on:click=move|_|project.run(())>"Project selected physical component"</button>
-                    <button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|export.run(())>"Download TOPO evidence JSON"</button>
+
                 </section>
             })}
 

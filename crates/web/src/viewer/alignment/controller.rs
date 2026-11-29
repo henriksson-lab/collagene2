@@ -74,7 +74,7 @@ impl ComparisonController {
                     .map_err(|e| e.to_string())?;
                 staged.validate().map_err(|e| e.to_string())?;
                 attachments.set(staged.attachments);
-                message.set("Comparison retained with its exact source versions. Reopening shows historical evidence until explicitly recomputed.".into());
+                message.set("Comparison saved.".into());
                 Ok(())
             },
         )

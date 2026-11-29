@@ -108,7 +108,7 @@ pub(super) fn analyze_primer(
 pub(super) fn design_primers(
     context: &RequestContext,
     molecule: Molecule,
-    options: crate::cloning::pcr::primers::DesignOptions,
+    options: crate::cloning::pcr::primers::design::DesignOptions,
 ) -> Result<AnalysisResult, Error> {
     {
         let molecule = &molecule;
@@ -117,8 +117,12 @@ pub(super) fn design_primers(
         context.admit(molecule)?;
     }
     let outcome: Result<AnalysisResult, Error> = {
-        crate::cloning::pcr::primers::design_primers(&molecule, &options)
-            .map(AnalysisResult::PrimerDesign)
+        crate::cloning::pcr::primers::design::design_primers(&molecule, &options).and_then(
+            |report| {
+                report.validate_request(&molecule, &options)?;
+                Ok(AnalysisResult::PrimerDesign(report))
+            },
+        )
     };
     Ok(outcome.unwrap_or_else(|error| AnalysisResult::Error(error.to_string())))
 }

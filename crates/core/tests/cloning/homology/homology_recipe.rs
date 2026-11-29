@@ -451,7 +451,7 @@ fn linear_outer_resection_projects_only_actual_top_calls_and_preserves_real_over
 }
 
 #[test]
-fn unsealed_diagnostic_strands_are_retained_but_cannot_become_saved_material() {
+fn unsealed_native_strands_survive_saved_replay_but_cannot_seed_intact_template_pcr() {
     use collagene_core::chemistry::Terminus;
     for three_prime in [ThreePrime::Unknown, ThreePrime::Blocked] {
         let (_, mut request, policy) = fixture(true);
@@ -503,7 +503,7 @@ fn unsealed_diagnostic_strands_are_retained_but_cannot_become_saved_material() {
             CIRCLE
         );
         assert!(
-            p.verification
+            !p.verification
                 .final_product()
                 .expect("final declared step must reconstruct")
                 .metadata
@@ -518,7 +518,12 @@ fn unsealed_diagnostic_strands_are_retained_but_cannot_become_saved_material() {
                 _ => None,
             })
             .unwrap();
-        assert_eq!(g.product.as_ref().unwrap().nicks.len(), 4);
+        let expected_duplex = g.product.as_ref().unwrap().clone();
+        assert_eq!(expected_duplex.nicks.len(), 4);
+        assert!(expected_duplex.nicks.iter().all(|nick| {
+            nick.chemistry.five_prime == FivePrime::Phosphate
+                && nick.chemistry.three_prime == three_prime
+        }));
         assert!(
             g.junctions
                 .iter()
@@ -556,17 +561,20 @@ fn unsealed_diagnostic_strands_are_retained_but_cannot_become_saved_material() {
             },
         )
         .unwrap();
-        assert!(
-            collagene_core::material::capsule::capsule(
-                &commit.workspace,
-                &Selection {
-                    run_id: commit.receipt.run.run_id,
-                    step_index: 2,
-                    event: commit.receipt.construct
-                }
-            )
-            .is_err()
-        );
+        let selection = Selection {
+            run_id: commit.receipt.run.run_id,
+            step_index: 2,
+            event: commit.receipt.construct,
+        };
+        // The capsule is a declaration. Only a new native replay supplies state;
+        // neither retention nor replay seals the four unresolved junctions.
+        collagene_core::material::capsule::capsule(&commit.workspace, &selection).unwrap();
+        let replayed =
+            collagene_core::material::run::reconstruct(&commit.workspace, &selection).unwrap();
+        replayed.tracked().validate().unwrap();
+        assert_eq!(replayed.report().status, Status::Incomplete);
+        assert_eq!(replayed.reference().sequence.as_str(), CIRCLE);
+        assert_eq!(replayed.tracked().duplex, expected_duplex);
         let mut downstream = p.compiled.plan;
         let expected =
             Molecule::dna("Independent downstream PCR", CIRCLE, Topology::Linear).unwrap();
@@ -584,13 +592,13 @@ fn unsealed_diagnostic_strands_are_retained_but_cannot_become_saved_material() {
         assert_eq!(
             unavailable.reconstructed_count(),
             3,
-            "diagnostic strands may not create downstream PCR material"
+            "nicked native strands must not acquire an intact PCR template through retention"
         );
         assert!(
             unavailable
                 .findings
                 .iter()
-                .any(|f| f.message.contains("Reference-only ancestry"))
+                .any(|f| f.message.contains("nick propagation is not modeled"))
         );
     }
 }

@@ -2,7 +2,6 @@ use collagene_model::Feature;
 use collagene_model::Location;
 use collagene_model::Molecule;
 use collagene_model::Topology;
-use leptos::prelude::*;
 
 pub(super) fn demonstration() -> Molecule {
     let mut seed = 271828u32;

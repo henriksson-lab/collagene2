@@ -199,6 +199,7 @@ pub(super) fn compose(
                     position
                 };
                 nicks.push(Nick {
+                    chemistry: nick.chemistry,
                     strand: own.product_strand,
                     position,
                 });

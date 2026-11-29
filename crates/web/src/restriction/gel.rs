@@ -161,9 +161,7 @@ fn calibration(text: &str, resolution: &str) -> Result<Calibration, String> {
     result.validate().map_err(|e| e.to_string())?;
     Ok(result)
 }
-fn short(s: &str) -> String {
-    s.chars().take(12).collect()
-}
+
 #[component]
 pub fn GelPanel(
     molecule: Memo<Molecule>,
@@ -616,18 +614,60 @@ pub fn GelPanel(
             <Show when=move||prep.get()=="digest"><label>"Enzymes (comma separated)"<input aria-label="Gel digest enzymes" prop:value=move||enzymes.get() on:input=move|e|enzymes.set(event_target_value(&e))/></label></Show>
             <Show when=move||prep.get()=="pcr">{[("Forward annealing","Gel forward primer",f),("Forward tail","Gel forward tail",ft),("Reverse annealing","Gel reverse primer",r),("Reverse tail","Gel reverse tail",rt)].into_iter().map(|(name,aria,value)|view!{<label>{name}<input aria-label=aria prop:value=move||value.get() on:input=move|e|value.set(event_target_value(&e))/></label>}).collect_view()}</Show>
             <label>"Loaded DNA mass (ng; blank means unknown)"<input aria-label="Gel loaded mass" type="number" prop:value=move||mass.get() on:input=move|e|mass.set(event_target_value(&e))/></label><button class="button secondary full" on:click=add>"Add gel lane"</button>
-            <div class="gel-lanes"><For each=move||lanes.get() key=|l|l.key children=move|lane|{let key=lane.key;view!{<div class="gel-lane"><strong>{lane.label}</strong>{match &lane.source {LaneSource::Historical{binding,..}=>Some(view!{<p class="helper">{format!("Exact retained event {} · revision {}…",binding.event_id,short(&binding.revision))}</p>}),LaneSource::Open(_)=>None}}<p>{format!("{} · mass {}",preparation_label(&lane.preparation),lane.mass_ng.map(|m|format!("{m} ng")).unwrap_or_else(||"unknown".into()))}</p><button class="text-tool" on:click=move|_|lanes.update(|l|l.retain(|l|l.key!=key))>"Remove lane"</button></div>}}/></div>
+            <div class="gel-lanes"><For each=move||lanes.get() key=|l|l.key children=move|lane|{let key=lane.key;view!{<div class="gel-lane"><strong>{lane.label}</strong>{match &lane.source {LaneSource::Historical{..}=>Some(view!{<p class="helper">"Saved source"</p>}),LaneSource::Open(_)=>None}}<p>{format!("{} · mass {}",preparation_label(&lane.preparation),lane.mass_ng.map(|m|format!("{m} ng")).unwrap_or_else(||"unknown".into()))}</p><button class="text-tool" on:click=move|_|lanes.update(|l|l.retain(|l|l.key!=key))>"Remove lane"</button></div>}}/></div>
             <button class="button primary full" disabled=move||busy.get()||lanes.with(|l|l.is_empty()) on:click=predict>"Predict gel lanes"</button><p class="gel-status" role="status">{move||status.get()}</p>
-            {move||report.get().map(|evidence|{let downloadable=evidence.clone();let result=evidence.report;let svg=gel::render_svg(&result);let for_svg=result.clone();let for_png=result.clone();let captured_generation=generation.get_untracked();let captured_epoch=epoch.get_untracked();view!{<section class="gel-result"><h3>"Predicted lanes"</h3>{match svg{Ok(svg)=>Some(view!{<div class="gel-svg" inner_html=svg/>}),Err(_)=>None}}
+            {move||report.get().map(|evidence|{let result=evidence.report;let svg=gel::render_svg(&result);let for_svg=result.clone();let for_png=result.clone();let captured_generation=generation.get_untracked();let captured_epoch=epoch.get_untracked();view!{<section class="gel-result"><h3>"Predicted lanes"</h3>{match svg{Ok(svg)=>Some(view!{<div class="gel-svg" inner_html=svg/>}),Err(_)=>None}}
                 <crate::restriction::gel_export::GelPngExport report=for_png is_current=Callback::new(move|()|generation.get_untracked()==captured_generation&&epoch.get_untracked()==captured_epoch&&report.with_untracked(Option::is_some)) on_notice=Callback::new(move|notice:String|{if status.try_get_untracked().is_some(){status.set(notice);}})/>
-                <button class="button secondary full" on:click=move|_|match gel::render_svg(&for_svg){Ok(svg)=>crate::io::download::download_with_completion("predicted-gel.svg","image/svg+xml",svg.as_bytes(),move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e)}}),Err(e)=>status.set(e.to_string())}>"Download gel SVG"</button><button class="button secondary full" on:click=move|_|match if downloadable.pinned_digest_lanes.is_empty(){serde_json::to_vec_pretty(&downloadable.report)}else{serde_json::to_vec_pretty(&downloadable)}{Ok(bytes)=>crate::io::download::download_with_completion("predicted-gel.json","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e)}}),Err(e)=>status.set(e.to_string())}>"Download gel report"</button>
-                {result.lanes.into_iter().map(|lane|view!{<details class="gel-lane-report"><summary>{format!("{} · {} bands · {} unplaced",lane.label,lane.bands.len(),lane.unpositioned_fragments.len())}</summary><p>{format!("{} · source {}…",lane.preparation,short(&lane.source_revision))}</p>{lane.error.map(|e|view!{<p role="alert">{e}</p>})}<ul>{lane.warnings.into_iter().map(|w|view!{<li>{w}</li>}).collect_view()}</ul><div class="gel-table-wrap"><table><thead><tr><th>"Fragment"</th><th>"Mean bp"</th><th>"Strands nt"</th><th>"Migration"</th><th>"Mass ng"</th></tr></thead><tbody>{lane.fragments.iter().take(200).enumerate().map(|(i,f)|view!{<tr><td>{i+1}</td><td>{format!("{:.2}",f.size_bp)}</td><td>{format!("{} / {}",f.top_nt,f.bottom_nt)}</td><td>{f.migration.map(|p|format!("{p:.4}")).unwrap_or_else(||format!("Unplaced {:?}",f.state))}</td><td>{f.amount_ng.map(|m|format!("{m:.3}")).unwrap_or_else(||"unknown".into())}</td></tr>}).collect_view()}</tbody></table></div><p class="helper">{format!("Showing {} of {} fragments; JSON retains the full returned lane.",lane.fragments.len().min(200),lane.fragments.len())}</p></details>}).collect_view()}
+                <button class="button secondary full" on:click=move|_|match gel::render_svg(&for_svg){Ok(svg)=>crate::io::download::download_with_completion("predicted-gel.svg","image/svg+xml",svg.as_bytes(),move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e)}}),Err(e)=>status.set(e.to_string())}>"Download gel SVG"</button>
+                {result.lanes.into_iter().map(|lane|view!{<GelLaneReport lane/>}).collect_view()}
                 <details><summary>"Prediction assumptions"</summary><ul>{result.assumptions.into_iter().map(|a|view!{<li>{a}</li>}).collect_view()}</ul></details></section>}})}
             <h3>"Find diagnostic digests"</h3><p class="helper">"Choose 2–16 candidate documents. Unknown circular/unsupported/out-of-ladder profiles never count as identification evidence."</p>
             <div class="gel-source-picker">{move||query_options.get().into_iter().map(|(i,name)|view!{<label class="gel-check"><input type="checkbox" aria-label=format!("Diagnostic candidate {i}") prop:checked=move||diagnostic_indices.with(|v|v.contains(&i)) on:change=move|e|{let checked=event_target::<web_sys::HtmlInputElement>(&e).checked();diagnostic_indices.update(|v|{if checked&&!v.contains(&i){v.push(i);v.sort();}else if !checked{v.retain(|n|*n!=i);}});}/>{name}</label>}).collect_view()}</div>
             <label>"Candidate enzymes"<input aria-label="Diagnostic digest enzymes" prop:value=move||diagnostic_enzymes.get() on:input=move|e|diagnostic_enzymes.set(event_target_value(&e))/></label><label class="gel-check"><input aria-label="Diagnostic double digests" type="checkbox" prop:checked=move||double.get() on:change=move|e|double.set(event_target::<web_sys::HtmlInputElement>(&e).checked())/>"Include double digests"</label>
             <button class="button primary full" disabled=move||busy.get()||diagnostic_indices.with(|v|v.len()<2||v.len()>16) on:click=diagnose>"Rank diagnostic digests"</button>
-            {move||diagnostics.get().map(|result|{let downloaded=result.clone();let source_indices=diagnostic_indices.get_untracked();let source_labels=result.source_revisions.iter().enumerate().map(|(i,revision)|format!("{}: {} · {}…",i,source_indices.get(i).and_then(|i|get_query.run(*i)).map(|m|m.name).unwrap_or_else(||"missing source".into()),short(revision))).collect::<Vec<_>>();view!{<section class="gel-diagnostics"><h3>{format!("{} retained digest candidates",result.candidates.len())}</h3><ol class="gel-diagnostic-bindings" start="0">{source_labels.into_iter().map(|label|view!{<li>{label}</li>}).collect_view()}</ol><p>{format!("{} enzyme sets evaluated · exhaustive requested search: {}",result.evaluated_digests,result.exhaustive_search)}</p><ul>{result.warnings.into_iter().map(|w|view!{<li>{w}</li>}).collect_view()}</ul>{result.candidates.into_iter().map(|candidate|{let names=candidate.enzymes.clone();let indices=source_indices.clone();view!{<article class="gel-candidate"><strong>{candidate.enzymes.join(" + ")}</strong><p>{format!("Distinguished {} pairs · indistinguishable {} · unknown {}",candidate.distinguished_pairs.len(),candidate.indistinguishable_pairs.len(),candidate.unknown_pairs.len())}</p><p>{format!("Candidate-index pairs (zero-based): {:?}",candidate.distinguished_pairs)}</p><button class="button secondary" on:click=move|_|{let mut choices=vec![];for index in &indices{if let Some(m)=get_query.run(*index){let key=next_key.get_untracked();next_key.set(key.wrapping_add(1));choices.push(LaneChoice{key,source:LaneSource::Open(*index),label:m.name.chars().take(48).collect(),setup_name:None,preparation:Preparation::Digest{enzymes:names.clone()},mass_ng:None});}}lanes.set(choices);}>"Use digest as gel lanes"</button></article>}}).collect_view()}<button class="button secondary full" on:click=move|_|match serde_json::to_vec_pretty(&downloaded){Ok(bytes)=>crate::io::download::download_with_completion("diagnostic-digests.json","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e)}}),Err(e)=>status.set(e.to_string())}>"Download digest ranking"</button></section>}})}
+            {move||diagnostics.get().map(|result|{let source_indices=diagnostic_indices.get_untracked();let source_labels=result.source_revisions.iter().enumerate().map(|(i,_)|format!("{}: {}",i+1,source_indices.get(i).and_then(|i|get_query.run(*i)).map(|m|m.name).unwrap_or_else(||"missing source".into()))).collect::<Vec<_>>();view!{<section class="gel-diagnostics"><h3>{format!("{} retained digest candidates",result.candidates.len())}</h3><ol class="gel-diagnostic-bindings">{source_labels.into_iter().map(|label|view!{<li>{label}</li>}).collect_view()}</ol><p>{format!("{} enzyme sets evaluated · exhaustive requested search: {}",result.evaluated_digests,result.exhaustive_search)}</p><ul>{result.warnings.into_iter().map(|w|view!{<li>{w}</li>}).collect_view()}</ul>{result.candidates.into_iter().map(|candidate|{let names=candidate.enzymes.clone();let indices=source_indices.clone();view!{<article class="gel-candidate"><strong>{candidate.enzymes.join(" + ")}</strong><p>{format!("Distinguished {} pairs · indistinguishable {} · unknown {}",candidate.distinguished_pairs.len(),candidate.indistinguishable_pairs.len(),candidate.unknown_pairs.len())}</p><p>{format!("Distinguished pairs: {}", candidate.distinguished_pairs.iter().map(|(a,b)|format!("{} / {}",a+1,b+1)).collect::<Vec<_>>().join(", "))}</p><button class="button secondary" on:click=move|_|{let mut choices=vec![];for index in &indices{if let Some(m)=get_query.run(*index){let key=next_key.get_untracked();next_key.set(key.wrapping_add(1));choices.push(LaneChoice{key,source:LaneSource::Open(*index),label:m.name.chars().take(48).collect(),setup_name:None,preparation:Preparation::Digest{enzymes:names.clone()},mass_ng:None});}}lanes.set(choices);}>"Use digest as gel lanes"</button></article>}}).collect_view()}</section>}})}
         </div>
+    }
+}
+
+#[component]
+fn GelLaneReport(lane: gel::LaneReport) -> impl IntoView {
+    const PAGE_SIZE: usize = 200;
+    let page = RwSignal::new(0usize);
+    let count = lane.fragments.len();
+    let title = format!(
+        "{} · {} bands · {} unplaced",
+        lane.label,
+        lane.bands.len(),
+        lane.unpositioned_fragments.len()
+    );
+    let preparation = lane.preparation.clone();
+    let error = lane.error.clone();
+    let warnings = lane.warnings.clone();
+    let lane = StoredValue::new(lane);
+    view! {
+        <details class="gel-lane-report">
+            <summary>{title}</summary><p>{preparation}</p>
+            {error.map(|error|view!{<p role="alert">{error}</p>})}
+            <ul>{warnings.into_iter().map(|warning|view!{<li>{warning}</li>}).collect_view()}</ul>
+            <div class="gel-table-wrap"><table>
+                <caption>{format!("{count} fragments")}</caption>
+                <thead><tr><th>"Fragment"</th><th>"Mean bp"</th><th>"Strands nt"</th><th>"Migration"</th><th>"Mass ng"</th></tr></thead>
+                <tbody>{move||lane.with_value(|lane|lane.fragments.iter().enumerate().skip(page.get()*PAGE_SIZE).take(PAGE_SIZE).map(|(index,fragment)|{
+                    let migration=fragment.migration.map(|position|format!("{position:.4}")).unwrap_or_else(||match fragment.state {
+                        gel::MobilityState::LinearDuplex=>"Outside ladder range".into(),
+                        gel::MobilityState::CircularConformationUnknown=>"Circular migration unknown".into(),
+                    });
+                    view!{<tr><td>{index+1}</td><td>{format!("{:.2}",fragment.size_bp)}</td><td>{format!("{} / {}",fragment.top_nt,fragment.bottom_nt)}</td><td>{migration}</td><td>{fragment.amount_ng.map(|mass|format!("{mass:.3}")).unwrap_or_else(||"unknown".into())}</td></tr>}
+                }).collect_view())}</tbody>
+            </table></div>
+            <Show when={move || count > PAGE_SIZE}>
+                <div class="method-row-actions">
+                    <button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|page|*page=page.saturating_sub(1))>"Previous fragments"</button>
+                    <span>{move||format!("{}–{} of {count}",page.get()*PAGE_SIZE+1,((page.get()+1)*PAGE_SIZE).min(count))}</span>
+                    <button class="text-tool" disabled=move|| { (page.get()+1)*PAGE_SIZE>=count } on:click=move|_|page.update(|page|*page+=1)>"Next fragments"</button>
+                </div>
+            </Show>
+        </details>
     }
 }

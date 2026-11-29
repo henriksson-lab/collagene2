@@ -10,15 +10,12 @@ use crate::viewer::map::renderer::css_color_for_strand;
 use crate::viewer::sequence::annotation_layout::AnnotationLayout;
 use crate::viewer::sequence::sequence_geometry;
 use collagene_core::{
-    cloning::{pcr::primers, restriction::inspection as restriction_inspection},
-    documents::workspace,
+    cloning::restriction::inspection as restriction_inspection,
     protocol::{
-        self,
         request::Request,
         schema::{AnalysisJob, AnalysisResult},
     },
-    sequence::translation,
-    tracks::view::{self as view_tracks, *},
+    tracks::view::*,
 };
 use collagene_model::{Alphabet, Location, Molecule, Topology, complement};
 use leptos::{html, prelude::*};
@@ -769,17 +766,16 @@ pub fn SequenceView(
             site.spans
                 .iter()
                 .any(|span| span.start < window.end && span.end > window.start)
-                || [site.top_cut, site.bottom_cut]
-                    .into_iter()
-                    .flatten()
-                    .any(|cut| cut >= window.start && cut <= window.end)
+                || crate::restriction::cut_display::bonds(&site.cuts)
+                    .any(|(cut, _)| cut >= window.start && cut <= window.end)
         }) {
             let label = if site.diagnostics.is_empty() {
                 site.enzyme.clone()
             } else {
                 format!(
-                    "{} · raw cuts top {} / bottom {} · {:?}",
-                    site.enzyme, site.top_boundary, site.bottom_boundary, site.diagnostics
+                    "{} · {}",
+                    site.enzyme,
+                    crate::restriction::cut_display::placements(&site.cuts)
                 )
             };
             items.push(TrackItem {
@@ -798,10 +794,7 @@ pub fn SequenceView(
                 source_feature: None,
                 enzyme: Some(site.enzyme.clone()),
                 certain: site.certain,
-                cuts: Some(CutPositions {
-                    top: site.top_cut,
-                    bottom: site.bottom_cut,
-                }),
+                cuts: site.cuts.clone(),
                 frame: None,
                 protein: None,
                 residues: vec![],
@@ -1523,7 +1516,6 @@ pub fn SequenceView(
             let offset = offsets(counts);
             let shared_items = shared_restriction_tracks.get();
             let re_labels = restriction_labels.get();
-            let re_sites = restriction_sites.get();
             let hovered = hovered_restriction.get();
             let chosen = selected_item.get();
             let shared_focus = restriction_focus.and_then(|focus| focus.get());
@@ -1610,29 +1602,19 @@ pub fn SequenceView(
                             item: item.clone(),
                         });
                     }
-                    let site = item
-                        .id
-                        .strip_prefix("restriction:")
-                        .and_then(|s| s.parse::<usize>().ok())
-                        .and_then(|index| {
-                            re_sites.as_ref().and_then(|sites| {
-                                sites
-                                    .get(index)
-                                    .filter(|site| site.index == index)
-                                    .or_else(|| sites.iter().find(|site| site.index == index))
-                            })
-                        });
-                    if let Some(cuts) = &item.cuts {
+                    {
+                        let cuts = &item.cuts;
                         if active {
-                            if let Some(site) =
-                                site.filter(|_| cuts.top.is_some() && cuts.bottom.is_some())
-                            {
+                            for cut in cuts {
+                                let Ok((raw, _)) = cut.require_pair() else {
+                                    continue;
+                                };
                                 ctx.set_fill_style_str("#c5b7ed");
                                 ctx.set_stroke_style_str("#66509a");
                                 ctx.set_line_width(1.4);
                                 for (a, b) in sequence_geometry::cut_footprint(
-                                    site.top_boundary,
-                                    site.bottom_boundary,
+                                    i64::from(raw.top),
+                                    i64::from(raw.bottom),
                                     mol.sequence.len(),
                                     mol.topology == Topology::Circular,
                                 ) {
@@ -1651,10 +1633,10 @@ pub fn SequenceView(
                                 }
                             }
                         }
-                        for (pos, bottom) in [(cuts.top, false), (cuts.bottom, true)] {
-                            let Some(pos) = pos.filter(|pos| *pos >= start && *pos <= end) else {
+                        for (pos, bottom) in crate::restriction::cut_display::bonds(cuts) {
+                            if pos < start || pos > end {
                                 continue;
-                            };
+                            }
                             let x = start_x + (pos - start) as f64 * cell;
                             ctx.set_stroke_style_str(if active {
                                 "#574280"
@@ -1963,7 +1945,7 @@ pub fn SequenceView(
                                         source_feature: None,
                                         enzyme: None,
                                         certain: item.certain,
-                                        cuts: None,
+                                        cuts: vec![],
                                         frame: item.frame,
                                         protein: Some(residue.amino_acid.clone()),
                                         residues: vec![residue.clone()],
@@ -2147,9 +2129,9 @@ pub fn SequenceView(
             <div class="track-toggles">{(0u8..3).map(|frame|view!{<label><input type="checkbox" aria-label=format!("Track frame {}",frame+1) prop:checked=move||settings.with(|o|o.frames.contains(&frame)) on:change=move|e|settings.update(|o|{o.frames.retain(|f|*f!=frame);if event_target_checked(&e){o.frames.push(frame);o.frames.sort_unstable();}})/><span>{format!("Frame {}",frame+1)}</span></label>}).collect_view()}</div>
             <label>"Minimum ORF length (aa)"<input type="number" min="0" max="100000" aria-label="Track minimum ORF length" prop:value=move||settings.get().min_orf_amino_acids.to_string() on:change=move|e|settings.update(|o|o.min_orf_amino_acids=event_target_value(&e).parse::<usize>().unwrap_or(20).min(100000))/></label>
             <label>"Track genetic code"<select aria-label="Track genetic code" on:change=move|e|settings.update(|o|o.genetic_code=event_target_value(&e).parse().unwrap_or(1))>{collagene_core::sequence::translation::genetic_codes().iter().map(|c|view!{<option value=c.id.to_string()>{format!("{} · {}",c.id,c.name)}</option>}).collect_view()}</select></label>
-            <p class="helper">"Nonoverlapping annotations share rows. Joined annotations stay together; additional annotations remain in Features and the viewport list. Predicted ORFs and ambiguous sites are provisional. Restriction names appear above the bases. Hover or select a site to highlight its recognition bases and the exact top/bottom cut staircase; these are reference boundaries, not an experimental cleavage claim. Tracks are bounded and refresh after scrolling."</p>
-            <details class="viewport-tracks"><summary>"Viewport items and warnings"</summary>{move||report.get().map(|mut r|{let hidden=hidden.get();r.items.retain(|item|item.source_feature.is_none_or(|i|!hidden.contains(&i)));let count=r.items.len();view!{<p class="helper">{format!("{} items · {} work units · {}",count,r.work.used_units,if r.complete{"complete"}else{"incomplete"})}</p>{r.warnings.into_iter().map(|w|view!{<p class="helper">{w}</p>}).collect_view()}{r.items.into_iter().skip(page.get()*50).take(50).map(|item|{let text=format!("{:?} · {} · {}{}",item.kind,item.label,item.parts.iter().map(|p|format!("{}–{}",p.start+1,p.end)).collect::<Vec<_>>().join(", "),if item.certain{""}else{" · possible/review"});view!{<button class="result-entry viewport-item" data-kind=format!("{:?}",item.kind) on:click=move|_|choose.run(item.clone())>{text}</button>}}).collect_view()}<Show when=move||{count>50}><button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous track items"</button><button class="text-tool" disabled=move||{(page.get()+1)*50>=count} on:click=move|_|page.update(|p|*p+=1)>"Next track items"</button></Show>}})}<button class="text-tool" disabled=move||report.get().is_none() on:click=move|_|if let Some(r)=report.get_untracked(){match serde_json::to_vec_pretty(&r){Ok(bytes)=>{crate::io::download::download_with_completion("viewport-tracks.json","application/json",&bytes,move|result|if let Err(error)=result{set_track_error(error);});},Err(e)=>set_track_error(e.to_string())}}>"Download viewport report"</button></details>
-        {move||selected_item.get().map(|item|view!{<div class="track-selection"><strong>{item.label}</strong><span>{format!(" · {:?}{}",item.kind,if item.certain{""}else{" · possible/review"})}</span><span>{item.cuts.as_ref().map(|c|format!(" · top {}, bottom {}",crate::viewer::sequence::search_view::boundary_label(c.top),crate::viewer::sequence::search_view::boundary_label(c.bottom)))}</span></div>})}
+            <p class="helper">"Hover a restriction site to see recognition bases and strand cuts. ORFs and ambiguous sites are predictions."</p>
+            <details class="viewport-tracks"><summary>"Viewport items and warnings"</summary>{move||report.get().map(|mut r|{let hidden=hidden.get();r.items.retain(|item|item.source_feature.is_none_or(|i|!hidden.contains(&i)));let count=r.items.len();view!{<p class="helper">{format!("{} items · {} work units · {}",count,r.work.used_units,if r.complete{"complete"}else{"incomplete"})}</p>{r.warnings.into_iter().map(|w|view!{<p class="helper">{w}</p>}).collect_view()}{r.items.into_iter().skip(page.get()*50).take(50).map(|item|{let text=format!("{:?} · {} · {}{}",item.kind,item.label,item.parts.iter().map(|p|format!("{}–{}",p.start+1,p.end)).collect::<Vec<_>>().join(", "),if item.certain{""}else{" · possible/review"});view!{<button class="result-entry viewport-item" data-kind=format!("{:?}",item.kind) on:click=move|_|choose.run(item.clone())>{text}</button>}}).collect_view()}<Show when=move||{count>50}><button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous track items"</button><button class="text-tool" disabled=move||{(page.get()+1)*50>=count} on:click=move|_|page.update(|p|*p+=1)>"Next track items"</button></Show>}})}</details>
+        {move||selected_item.get().map(|item|view!{<div class="track-selection"><strong>{item.label}</strong><span>{format!(" · {:?}{}",item.kind,if item.certain{""}else{" · possible/review"})}</span><span>{(!item.cuts.is_empty()).then(||format!(" · {}",crate::restriction::cut_display::placements(&item.cuts)))}</span></div>})}
         {move||pcr.get().map(|overlay|{
             let kind=pcr_overlay_draw::kind_label(overlay.kind);
             let primer_spans=overlay.spans.iter().filter(|span|matches!(span.role,crate::primers::pcr::pcr_overlay::Role::Forward|crate::primers::pcr::pcr_overlay::Role::Reverse)).cloned().collect::<Vec<_>>();
@@ -2202,7 +2184,7 @@ pub fn SequenceView(
                                 if hovered_restriction.get_untracked()!=next {hovered_restriction.set(next);}
                                 let title=hit.as_ref().map(|item|format!("{} · recognition {}{}",item.label,
                                     item.parts.iter().map(|p|format!("{}–{}",p.start+1,p.end)).collect::<Vec<_>>().join(", "),
-                                    item.cuts.as_ref().map(|c|format!(" · top {}, bottom {}",crate::viewer::sequence::search_view::boundary_label(c.top),crate::viewer::sequence::search_view::boundary_label(c.bottom))).unwrap_or_default())).unwrap_or_default();
+                                    (!item.cuts.is_empty()).then(||format!(" · {}",crate::restriction::cut_display::placements(&item.cuts))).unwrap_or_default())).unwrap_or_default();
                                 let title=if title.is_empty() {
                                     antibody.get_untracked().and_then(|o|base_at(x,y,scroll.get_untracked(),row_height.get_untracked(),restriction_header.get_untracked(),columns.get_untracked(),o.capture.source_length,false).map(|i|o.description(i))).unwrap_or_default()
                                 }else{title};

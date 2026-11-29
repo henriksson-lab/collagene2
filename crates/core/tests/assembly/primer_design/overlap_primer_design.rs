@@ -1,6 +1,7 @@
 use collagene_core::{
     cloning::{
-        assembly::recipe::Preparation, overlap::primer_design as d, pcr::primers::DesignOptions,
+        assembly::recipe::Preparation, overlap::primer_design as d,
+        pcr::primers::design::PrimerSearchSettings,
     },
     planning::plan::PlanInput,
     verification::{self as v, evidence::Status},
@@ -49,15 +50,17 @@ fn fixture(circular: bool) -> (Vec<PlanInput>, Molecule, d::Request) {
         ],
         overlap: 8,
         circular,
-        primer_options: DesignOptions {
+        primer_options: PrimerSearchSettings {
             min_length: 12,
             max_length: 12,
-            min_gc_fraction: 0.,
-            max_gc_fraction: 1.,
-            max_tm_difference_c: 100.,
-            max_homopolymer: 200,
-            max_three_prime_complementarity: 200,
-            ..Default::default()
+            criteria: collagene_core::cloning::pcr::primers::design::Criteria {
+                min_gc_fraction: 0.,
+                max_gc_fraction: 1.,
+                max_tm_difference_c: 100.,
+                max_homopolymer: 200,
+                max_three_prime_complementarity: 200,
+                ..Default::default()
+            },
         },
         profile_options: Default::default(),
     };
@@ -186,10 +189,10 @@ fn target_mismatch_is_advisory_but_bad_ranges_tails_bounds_and_receipts_are_reje
         v::engine::verify(&compiled.plan, &wrong).status,
         Status::Invalid
     );
+    let mut settings = serde_json::to_value(&request.primer_options).unwrap();
+    settings["forward_tail"] = "A".into();
+    assert!(serde_json::from_value::<PrimerSearchSettings>(settings).is_err());
     let mut bad = request.clone();
-    bad.primer_options.forward_tail = "A".into();
-    assert!(d::design(&inputs, &target, &bad).is_err());
-    bad = request.clone();
     bad.fragments[0].end = 33;
     assert!(d::design(&inputs, &target, &bad).is_err());
     bad = request.clone();
@@ -207,8 +210,8 @@ fn target_mismatch_is_advisory_but_bad_ranges_tails_bounds_and_receipts_are_reje
     }
     assert!(forged.validate().is_err());
     bad = request;
-    bad.primer_options.min_gc_fraction = 1.;
-    bad.primer_options.max_gc_fraction = 1.;
+    bad.primer_options.criteria.min_gc_fraction = 1.;
+    bad.primer_options.criteria.max_gc_fraction = 1.;
     assert!(d::design(&inputs, &target, &bad).is_err());
 }
 #[test]
@@ -232,15 +235,17 @@ fn repeated_pcr_geometries_are_not_promoted_by_a_ranked_pair() {
         }],
         overlap: 1,
         circular: false,
-        primer_options: DesignOptions {
+        primer_options: PrimerSearchSettings {
             min_length: 8,
             max_length: 8,
-            min_gc_fraction: 0.,
-            max_gc_fraction: 1.,
-            max_tm_difference_c: 100.,
-            max_homopolymer: 200,
-            max_three_prime_complementarity: 200,
-            ..Default::default()
+            criteria: collagene_core::cloning::pcr::primers::design::Criteria {
+                min_gc_fraction: 0.,
+                max_gc_fraction: 1.,
+                max_tm_difference_c: 100.,
+                max_homopolymer: 200,
+                max_three_prime_complementarity: 200,
+                ..Default::default()
+            },
         },
         profile_options: Default::default(),
     };

@@ -76,3 +76,13 @@ The same NEB source-material rights limits apply; MIT covers our independently
 authored encoding/code and does not relicense supplier assets or trademarks.
 Documentary heat/star/multi-site caveats are not an implemented physical or
 kinetic model. Relative activity is assay-specific, not digestion success.
+
+The 2026-11-29.4 schema6 subset adds four independently encoded heat-inactivation
+instructions for existing R3101, R0195, R0141 and R0739 formulations, and the
+NEB Double Digests guideline's cleanup/rebuffer alternative. Product pages and
+https://www.neb.com/en/tools-and-resources/usage-guidelines/double-digests were
+reviewed 2026-11-29. No supplier document, chart layout, bulk compilation or
+software is included. These are documentary instructions, not evidence that a
+particular reaction was fully inactivated or purified. No source snapshot or
+upstream byte hash is invented; catalogue assertion hashes are produced by the
+native seal owner. Existing supplier-rights qualifications above still apply.

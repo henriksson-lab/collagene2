@@ -257,8 +257,9 @@ async fn explicit_workspace_saved_catalog_inspection_retains_outer_oh_and_cut_p_
     assert!(recognition.scan_complete);
     assert_eq!(recognition.sites.len(), 1);
     assert_eq!(recognition.sites[0].recognition_start, 4);
-    assert_eq!(recognition.sites[0].top_cut, Some(5));
-    assert_eq!(recognition.sites[0].bottom_cut, Some(9));
+    let (raw, bounded) = recognition.sites[0].cuts[0].require_pair().unwrap();
+    assert_eq!((raw.top, raw.bottom), (5, 9));
+    assert_eq!((bounded.top, bounded.bottom), (5, 9));
     assert!(!recognition.products_determined);
     assert!(recognition.fragments.is_empty());
     assert!(

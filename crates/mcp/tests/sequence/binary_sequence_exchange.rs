@@ -483,3 +483,159 @@ async fn format_mismatches_malformed_payloads_and_source_tampering_leave_session
     c.cancel().await.unwrap();
     server.await.unwrap();
 }
+
+#[tokio::test]
+async fn snapgene_source_inspection_is_stateless_source_bound_and_keeps_oligo_instances() {
+    let (client, server) = setup().await;
+    let mut raw = snapgene_fixture(false);
+    raw.extend(packet(5,br#"<Primers><Primer name="first oligo" sequence="ACGT"><BindingSite location="0-3" boundStrand="0"/></Primer><Primer name="same letters another instance" sequence="ACGT"/></Primers>"#));
+    let created = imported(&client, &raw, json!("SnapGene")).await;
+    let reference = document(&created);
+    let before = call(&client, "list_documents", json!({})).await;
+    let inspected = call(
+        &client,
+        "inspect_snapgene_source",
+        json!({"document":reference}),
+    )
+    .await;
+    assert_eq!(
+        inspected["inspection"]["evidence"]["primers"][0]["name"],
+        "first oligo"
+    );
+    assert_eq!(
+        inspected["inspection"]["evidence"]["primers"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        inspected["inspection"]["evidence"]["primers"][0]["bindings"][0]["start"],
+        0
+    );
+    assert_eq!(
+        inspected["inspection"]["evidence"]["primers"][0]["bindings"][0]["end_inclusive"],
+        3
+    );
+    assert!(
+        inspected["inspection"]["evidence"]["authority"]
+            .as_str()
+            .unwrap()
+            .contains("not annealing/PCR authority")
+    );
+    let mut stale = reference.clone();
+    stale["revision"] = json!("0".repeat(64));
+    reject(
+        &client,
+        "inspect_snapgene_source",
+        json!({"document":stale}),
+    )
+    .await;
+    assert_eq!(call(&client, "list_documents", json!({})).await, before);
+    client.cancel().await.unwrap();
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn geneious_binary_profile_preserves_full_sequence_and_original_without_native_history() {
+    use collagene_core::formats::geneious;
+    use std::io::{Cursor, Write};
+    let dna = "ACGT".repeat(151);
+    // Original synthetic fields: no proprietary tutorial sequence/file is shipped.
+    let xml = format!(
+        r#"<?xml version="1.0"?><geneious version="10.0.5"><geneiousDocument class="com.biomatters.geneious.publicapi.documents.OperationRecordDocument" isReferenceOnly="true"><originalElement><recordedOperation>PCR documentary label only</recordedOperation></originalElement></geneiousDocument><geneiousDocument class="com.biomatters.geneious.publicapi.implementations.sequence.DefaultNucleotideSequence" version="1.3-11" geneiousVersion="10.0.5" isReferenceOnly="false"><fields><molType>DNA</molType><sequence_length>{}</sequence_length><topology>circular</topology><sequence_residues>TTTT</sequence_residues></fields><originalElement><XMLSerialisableRootElement><name>synthetic Geneious source</name><charSequence>{dna}</charSequence><sequenceAnnotations><annotation><description>reverse annotation</description><type>gene</type><intervals><interval><minimumIndex>2</minimumIndex><maximumIndex>7</maximumIndex><direction>rightToLeft</direction></interval></intervals><qualifiers/></annotation></sequenceAnnotations></XMLSerialisableRootElement></originalElement></geneiousDocument></geneious>"#,
+        dna.len()
+    );
+    let mut archive = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    archive
+        .start_file(
+            "synthetic.geneious",
+            zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored),
+        )
+        .unwrap();
+    archive.write_all(xml.as_bytes()).unwrap();
+    let raw = archive.finish().unwrap().into_inner();
+    let (client, server) = setup().await;
+    let tools = client.list_all_tools().await.unwrap();
+    let tool = tools
+        .iter()
+        .find(|t| t.name == "import_sequence_file")
+        .unwrap();
+    assert!(
+        serde_json::to_string(&tool.input_schema)
+            .unwrap()
+            .contains("Geneious")
+    );
+    let imported_doc = imported(&client, &raw, json!("Geneious")).await;
+    let reference = document(&imported_doc);
+    let model = molecule(&client, &reference).await;
+    assert_eq!(model.sequence.as_str(), dna);
+    assert_eq!(model.topology, collagene_model::Topology::Circular);
+    assert_eq!(model.features[0].location.spans(), vec![(1, 7, true)]);
+    assert_eq!(geneious::original_geneious_bytes(&model).unwrap(), raw);
+    assert!(model.metadata["source:geneious:import_scope"].contains("not native ancestry"));
+    assert_eq!(
+        model.metadata["source:geneious:unsupported_document_records"],
+        "1"
+    );
+    let before = call(&client, "list_documents", json!({})).await;
+    reject(
+        &client,
+        "import_sequence_file",
+        json!({"data_base64":STANDARD.encode(b">text\nACGT\n"),"format":"Geneious"}),
+    )
+    .await;
+    reject(
+        &client,
+        "import_sequence_file",
+        json!({"data_base64":STANDARD.encode(&raw),"format":"SnapGene"}),
+    )
+    .await;
+    assert_eq!(call(&client, "list_documents", json!({})).await, before);
+    client.cancel().await.unwrap();
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn benchling_v2_response_import_uses_same_native_owner_and_refuses_unmarked_json() {
+    use collagene_core::formats::benchling;
+    let source = json!({"dnaSequences":[{
+        "id":"seq_sdk","name":"Authored v2 reference","bases":"ACGTTGCAAGTC","length":12,"isCircular":true,
+        "annotations":[{"name":"reverse wrap","type":"gene","start":9,"end":3,"strand":-1}],
+        "primers":[{"bases":"AAAAACGT","overhangLength":4,"start":0,"end":4,"strand":1}]
+    }],"nextToken":"more-source-pages"});
+    let raw = serde_json::to_vec(&source).unwrap();
+    let (client, server) = setup().await;
+    let tools = client.list_all_tools().await.unwrap();
+    let tool = tools
+        .iter()
+        .find(|t| t.name == "import_sequence_file")
+        .unwrap();
+    assert!(
+        serde_json::to_string(&tool.input_schema)
+            .unwrap()
+            .contains("BenchlingApiV2")
+    );
+    let result = imported(&client, &raw, json!("BenchlingApiV2")).await;
+    let reference = document(&result);
+    let model = molecule(&client, &reference).await;
+    assert_eq!(model.sequence.as_str(), "ACGTTGCAAGTC");
+    assert_eq!(
+        model.features[0]
+            .location
+            .extract(&model.sequence)
+            .unwrap()
+            .as_str(),
+        "CGTGAC"
+    );
+    assert_eq!(model.features.len(), 1);
+    assert_eq!(benchling::original_bytes(&model).unwrap(), raw);
+    assert!(!model.metadata.contains_key("tracked_modifications"));
+    let before = call(&client, "list_documents", json!({})).await;
+    let unmarked = json!({"id":"seq_sdk","name":"not identified","bases":"ACGT","length":4,"isCircular":false});
+    reject(&client,"import_sequence_file",json!({"data_base64":STANDARD.encode(serde_json::to_vec(&unmarked).unwrap()),"format":"BenchlingApiV2"})).await;
+    assert_eq!(call(&client, "list_documents", json!({})).await, before);
+    client.cancel().await.unwrap();
+    server.await.unwrap();
+}

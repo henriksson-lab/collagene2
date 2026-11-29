@@ -1,8 +1,5 @@
-use super::{
-    details::RouteDetails,
-    model::{self, Capture},
-};
-use crate::{io::download::ExportArtifact, platform::worker::CachedWorker};
+use super::{details::RouteDetails, model::Capture};
+use crate::platform::worker::CachedWorker;
 use collagene_core::{
     documents::workspace::Workspace,
     material::{route, run::MaterialSelection},
@@ -141,57 +138,6 @@ pub(crate) fn AssemblyRoutePanel(
             }
         });
     });
-    let export_alive = alive.clone();
-    let export = Callback::new(move |()| {
-        let prepared = (|| {
-            let saved = evidence
-                .get_untracked()
-                .ok_or("Show the selected route before exporting it.")?;
-            current.run(saved.capture.clone())?;
-            let frame = snapshot.run(())?;
-            saved
-                .capture
-                .current(&frame, root.get_untracked().as_ref(), epoch.get_untracked())?;
-            let bytes = model::export_json(&saved.report)?;
-            let artifact = ExportArtifact::prepare(
-                "assembly-route-documentary.json",
-                "application/json",
-                &bytes,
-            )?;
-            Ok::<_, String>((saved, artifact))
-        })();
-        let (saved, artifact) = match prepared {
-            Ok(value) => value,
-            Err(error) => {
-                status.set(error);
-                return;
-            }
-        };
-        let token = generation.get_untracked();
-        let alive = export_alive.clone();
-        spawn_local(async move {
-            let guard = || {
-                if !alive.load(Ordering::Relaxed) || generation.get_untracked() != token {
-                    return Err("Route export was cancelled.".into());
-                }
-                current.run(saved.capture.clone())?;
-                saved.capture.current(
-                    &snapshot.run(())?,
-                    root.get_untracked().as_ref(),
-                    epoch.get_untracked(),
-                )
-            };
-            let result = artifact.save(guard).await;
-            if alive.load(Ordering::Relaxed) && generation.get_untracked() == token {
-                status.set(match result {
-                    Ok(()) => {
-                        "Documentary route exported with its frontier and exact source pins.".into()
-                    }
-                    Err(error) => error,
-                });
-            }
-        });
-    });
     view! {
         <details class="assembly-route-panel">
             <summary>"Assembly route"</summary>
@@ -202,8 +148,6 @@ pub(crate) fn AssemblyRoutePanel(
                 on:click=move |_|cancel.run(())>"Cancel"</button>
             <p role="status">{move ||status.get()}</p>
             {move ||evidence.get().map(|saved|view!{<RouteDetails report=saved.report.clone()/>})}
-            <button class="text-tool" disabled=move ||pending.get()||locked.get()||evidence.get().is_none()
-                on:click=move |_|export.run(())>"Export route JSON"</button>
         </details>
     }
 }

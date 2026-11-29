@@ -17,7 +17,7 @@ use collagene_core::{
         self as design, Bin, Choice, ChoiceSelection, Design, Method, SelectedConstruct,
         TargetDeclaration,
         batch::{self, RowRequest},
-        primer_proposals::{self as native, Action, Decision, Request, Session, State},
+        primer_proposals::{Action, Decision, Request, Session, State},
     },
     verification::evidence::Status,
 };
@@ -39,11 +39,14 @@ fn options() -> Options {
     };
     options.primer_options.min_length = 8;
     options.primer_options.max_length = 8;
-    options.primer_options.min_gc_fraction = 0.;
-    options.primer_options.max_gc_fraction = 1.;
-    options.primer_options.max_tm_difference_c = 100.;
-    options.primer_options.max_homopolymer = 200;
-    options.primer_options.max_three_prime_complementarity = 200;
+    options.primer_options.criteria.min_gc_fraction = 0.;
+    options.primer_options.criteria.max_gc_fraction = 1.;
+    options.primer_options.criteria.max_tm_difference_c = 100.;
+    options.primer_options.criteria.max_homopolymer = 200;
+    options
+        .primer_options
+        .criteria
+        .max_three_prime_complementarity = 200;
     options
 }
 pub(super) fn fixture() -> (Workspace, Request) {

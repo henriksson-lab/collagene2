@@ -136,7 +136,7 @@ pub fn SearchTools(
                     <p class="search-summary" role="status">{format!("{count} results · {} · page {} of {}",if complete{"complete"}else{"incomplete"},page.get()+1,count.div_ceil(50).max(1))}</p>
                     <div class="search-hit-list">{r.hits.into_iter().skip(page.get()*50).take(50).map(|hit|{
                         let coords=hit.parts.iter().map(|p|format!("{}–{}{}",p.start+1,p.end,if p.reverse{" reverse"}else{""})).collect::<Vec<_>>().join(", ");
-                        let cut=hit.enzyme.as_ref().map(|_|format!(" · cuts: top {}, bottom {}",boundary_label(hit.top_cut),boundary_label(hit.bottom_cut))).unwrap_or_default();
+                        let cut=hit.enzyme.as_ref().map(|_|format!(" · {}",crate::restriction::cut_display::placements(&hit.cuts))).unwrap_or_default();
                         let label=hit.label.clone();let kind=hit.kind;let id=hit.id.clone();let certain=hit.certain;
                         view!{<button class="result-entry search-hit" data-hit-id=id on:click=move|_|select.run(hit.clone())><strong>{label}</strong><small>{format!("{kind:?} · {}{} · {}{cut}",if coords.is_empty(){"unresolved location"}else{&coords},if certain{""}else{" · possible / review"},if hit_parts_compound(&coords){"all parts highlighted"}else{"reference coordinates"})}</small></button>}
                     }).collect_view()}</div>
@@ -149,12 +149,4 @@ pub fn SearchTools(
 }
 fn hit_parts_compound(coordinates: &str) -> bool {
     coordinates.contains(", ")
-}
-
-pub(crate) fn boundary_label(position: Option<usize>) -> String {
-    match position {
-        Some(0) => "at origin (before base 1)".into(),
-        Some(p) => format!("after base {p}"),
-        None => "outside reference".into(),
-    }
 }

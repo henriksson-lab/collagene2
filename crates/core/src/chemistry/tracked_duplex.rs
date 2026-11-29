@@ -11,8 +11,8 @@ use crate::{
 use collagene_model::{Error, Molecule, Sequence, Topology};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
-pub const ENGINE_VERSION: &str = "modified-duplex-3";
-pub const PROFILE_VERSION: &str = "positional-catalog-2";
+pub const ENGINE_VERSION: &str = "modified-duplex-4";
+pub const PROFILE_VERSION: &str = "positional-catalog-3";
 const MAX_BASES: usize = 1_000_000;
 const MAX_SPANS: usize = 16_384;
 const MAX_BYTES: usize = 32 * 1024 * 1024;
@@ -74,7 +74,18 @@ impl Default for CheckedDigestOptions {
         }
     }
 }
-dto! {pub struct CheckedSite{pub enzyme:String,pub recognition_start:usize,pub reverse:bool,pub top_cut:Option<usize>,pub bottom_cut:Option<usize>,pub outcome:Outcome,pub evidence:Vec<PositionEvidence>,pub reason:String}}
+dto! {
+    pub struct CheckedSite {
+        pub enzyme: String,
+        pub recognition_start: usize,
+        pub reverse: bool,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, collagene_model::restriction::CutPlacement, 8>")]
+        pub cuts: Vec<collagene_model::restriction::CutPlacement>,
+        pub outcome: Outcome,
+        pub evidence: Vec<PositionEvidence>,
+        pub reason: String,
+    }
+}
 dto! {pub struct PositionEvidence{pub strand:Strand,pub index:usize,pub chemical:Chemical,pub state:CallState}}
 dto! {pub struct CheckedDigestReport{pub engine_version:String,pub profile_version:String,pub profile_revision:String,pub source_revision:String,pub options:CheckedDigestOptions,pub complete:bool,pub products_determined:bool,pub comparisons:usize,pub sites:Vec<CheckedSite>,pub fragments:Vec<TrackedDigestFragment>,pub warnings:Vec<String>,pub limits:Vec<String>}}
 dto! {
@@ -797,9 +808,15 @@ fn slice_pieces<'a>(
     }
     Ok(out)
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DigestProjection {
+    SuppliedFragment,
+    NativeCleavage,
+}
 fn map_fragment_validated(
     source: &TrackedDuplex,
     f: &chemistry::DigestFragment,
+    projection: DigestProjection,
 ) -> Result<TrackedDigestFragment, Error> {
     f.duplex.validate()?;
     if f.top_start >= source.duplex.top.len()
@@ -809,8 +826,44 @@ fn map_fragment_validated(
             "fragment source boundaries contradict actual strand geometry",
         ));
     }
-    if f.duplex.topology == Topology::Circular && f.duplex != source.duplex {
-        return Err(bad("a circular digest survivor must be the intact source"));
+    if f.duplex.topology == Topology::Circular {
+        // Circular digestion preserves the complete stored axes. Equal letters
+        // cannot authorize rerooting, new termini or another source geometry.
+        if source.duplex.topology != Topology::Circular
+            || f.top_start != 0
+            || f.bottom_start != source.duplex.bottom_start
+            || f.duplex.top != source.duplex.top
+            || f.duplex.bottom != source.duplex.bottom
+            || f.duplex.bottom_start != source.duplex.bottom_start
+            || f.duplex.left != source.duplex.left
+            || f.duplex.right != source.duplex.right
+        {
+            return Err(bad(
+                "a circular digest survivor must retain the complete source axes and termini",
+            ));
+        }
+        if f.duplex.nicks != source.duplex.nicks {
+            // Only the actual cleavage kernel can introduce hydrolytic nicks.
+            // Imported/supplied fragment geometry cannot create this permission.
+            let same_strand = f.duplex.nicks.first().is_some_and(|first| {
+                f.duplex
+                    .nicks
+                    .iter()
+                    .all(|nick| nick.strand == first.strand)
+            });
+            if projection != DigestProjection::NativeCleavage
+                || !source.duplex.nicks.is_empty()
+                || !same_strand
+                || f.duplex
+                    .nicks
+                    .iter()
+                    .any(|nick| nick.chemistry != chemistry::Terminus::CLEAVED)
+            {
+                return Err(bad(
+                    "circular nick changes require actual native single-strand hydrolysis",
+                ));
+            }
+        }
     }
     let mut pieces = slice_pieces(
         source,
@@ -843,13 +896,13 @@ pub fn map_digest_fragment(
     f: &chemistry::DigestFragment,
 ) -> Result<TrackedDigestFragment, Error> {
     source.validate()?;
-    map_fragment_validated(source, f)
+    map_fragment_validated(source, f, DigestProjection::SuppliedFragment)
 }
 pub fn digest(
     source: &TrackedDuplex,
     enzymes: &[Enzyme],
 ) -> Result<Vec<TrackedDigestFragment>, Error> {
-    digest_inner(source, enzymes, None)
+    digest_inner(source, enzymes, None, None)
 }
 /// Same plain digest and positional modification projection with shared native
 /// recognition work. This does not change its assumed-complete cleavage policy.
@@ -858,22 +911,106 @@ pub fn digest_with_budget(
     enzymes: &[Enzyme],
     budget: &mut CleavageBudget,
 ) -> Result<Vec<TrackedDigestFragment>, Error> {
-    digest_inner(source, enzymes, Some(budget))
+    digest_inner(source, enzymes, Some(budget), None)
+}
+/// Monotonic conservative byte admission for actual full-pool native copies.
+/// The estimate covers raw duplexes, projected modification spans, repeated
+/// generation declarations and fragment framing before those copies are made.
+pub(crate) struct DigestAdmission {
+    limit: usize,
+    used: usize,
+}
+impl DigestAdmission {
+    pub(crate) fn new(limit: usize) -> Result<Self, Error> {
+        if limit == 0 || limit > 64 << 20 {
+            return Err(Error::TooLarge);
+        }
+        Ok(Self { limit, used: 0 })
+    }
+    pub(crate) fn used(&self) -> usize {
+        self.used
+    }
+    pub(crate) fn charge(&mut self, bytes: usize) -> Result<(), Error> {
+        self.used = self
+            .used
+            .checked_add(bytes)
+            .filter(|n| *n <= self.limit)
+            .ok_or(Error::TooLarge)?;
+        Ok(())
+    }
+    fn raw(&mut self, source: &TrackedDuplex, fragments: usize) -> Result<(), Error> {
+        let bytes = source
+            .top
+            .len()
+            .checked_add(source.bottom.len())
+            .and_then(|n| n.checked_mul(3))
+            .and_then(|n| n.checked_add(fragments.checked_mul(1024)?))
+            .ok_or(Error::TooLarge)?;
+        self.charge(bytes)
+    }
+    fn tracked(
+        &mut self,
+        source: &TrackedDuplex,
+        fragment: &chemistry::DigestFragment,
+    ) -> Result<(), Error> {
+        let mut count = Bound(0);
+        serde_json::to_writer(
+            &mut count,
+            &(
+                &fragment.duplex,
+                &source.top_modifications,
+                &source.bottom_modifications,
+                &source.generation,
+            ),
+        )
+        .map_err(|_| Error::TooLarge)?;
+        self.charge(
+            count
+                .0
+                .checked_mul(2)
+                .and_then(|n| n.checked_add(8192))
+                .ok_or(Error::TooLarge)?,
+        )
+    }
+}
+pub(crate) fn digest_pool_with_budget(
+    source: &TrackedDuplex,
+    enzymes: &[Enzyme],
+    budget: &mut CleavageBudget,
+    admission: &mut DigestAdmission,
+    max_fragments: usize,
+) -> Result<Vec<TrackedDigestFragment>, Error> {
+    digest_inner(
+        source,
+        enzymes,
+        Some(budget),
+        Some((admission, max_fragments)),
+    )
 }
 fn digest_inner(
     source: &TrackedDuplex,
     enzymes: &[Enzyme],
     budget: Option<&mut CleavageBudget>,
+    mut admission: Option<(&mut DigestAdmission, usize)>,
 ) -> Result<Vec<TrackedDigestFragment>, Error> {
     source.validate()?;
-    let fragments = match budget {
-        Some(budget) => chemistry::digest_with_budget(&source.duplex, enzymes, budget)?,
-        None => chemistry::digest(&source.duplex, enzymes)?,
+    if let Some((admission, maximum)) = admission.as_mut() {
+        admission.raw(source, *maximum)?;
+    }
+    let fragments = match (budget, admission.as_ref()) {
+        (Some(budget), Some((_, maximum))) => {
+            chemistry::digest_pool_with_budget(&source.duplex, enzymes, budget, *maximum)?
+        }
+        (Some(budget), None) => chemistry::digest_with_budget(&source.duplex, enzymes, budget)?,
+        (None, _) => chemistry::digest(&source.duplex, enzymes)?,
     };
     let mut out = vec![];
     let mut bytes = 0usize;
     for f in &fragments {
-        let tracked = map_fragment_validated(source, f)?;
+        if let Some((admission, _)) = admission.as_mut() {
+            admission.tracked(source, f)?;
+        }
+        let tracked = map_fragment_validated(source, f, DigestProjection::NativeCleavage)?;
         let size = serde_json::to_vec(&tracked)
             .map_err(|_| Error::TooLarge)?
             .len();
@@ -998,17 +1135,10 @@ pub fn homology_assemble(
         source.validate()?;
     }
     let duplexes: Vec<_> = sources.iter().map(|s| s.duplex.clone()).collect();
-    let mut report = crate::cloning::overlap::assembly::geometry(&duplexes, options)?;
-    // Current Duplex::Nick records a boundary, not its 3′/5′ chemical groups.
-    // The diagnostic report preserves those groups, but reducing blocked or
-    // unknown junction chemistry to that private representation would be lossy.
-    // Keep reference geometry available without granting reusable material.
-    if report.product.as_ref().is_some_and(|p| !p.nicks.is_empty()) {
-        report.incomplete = true;
-        report.limits.push("Reusable material withheld: the current private nick representation cannot preserve the unsealed junction's blocked/unknown chemical groups; full nick chemistry remains unsupported.".into());
-        report.validate_documentary()?;
-        return Ok((None, report));
-    }
+    let report = crate::cloning::overlap::assembly::geometry(&duplexes, options)?;
+    // Fresh native junction evidence now retains every nick's actual5′/3′
+    // groups. Preserve blocked/unknown groups and report.incomplete; retention
+    // does not establish sealing, transformation rescue or reaction completion.
     let Some(product) = &report.product else {
         return Ok((None, report));
     };
@@ -1364,7 +1494,7 @@ pub fn checked_digest_with_budget(
     o: &CheckedDigestOptions,
     budget: &mut CleavageBudget,
 ) -> Result<CheckedDigestReport, Error> {
-    checked_kernel(source, o, budget, true)
+    checked_kernel(source, o, budget, true, None)
 }
 /// Same recognition/positional kernel, retaining eligibility evidence only.
 /// No fragment molecules are constructed for documentary treatment review.
@@ -1373,7 +1503,7 @@ pub fn checked_cleavage_with_budget(
     o: &CheckedDigestOptions,
     budget: &mut CleavageBudget,
 ) -> Result<CheckedCleavageEvidence, Error> {
-    let report = checked_kernel(source, o, budget, false)?;
+    let report = checked_kernel(source, o, budget, false, None)?;
     let evidence = CheckedCleavageEvidence {
         engine_version: report.engine_version,
         profile_version: report.profile_version,
@@ -1390,11 +1520,27 @@ pub fn checked_cleavage_with_budget(
     evidence.validate()?;
     Ok(evidence)
 }
+pub(crate) fn checked_digest_pool_with_budget(
+    source: &TrackedDuplex,
+    options: &CheckedDigestOptions,
+    budget: &mut CleavageBudget,
+    admission: &mut DigestAdmission,
+    max_fragments: usize,
+) -> Result<CheckedDigestReport, Error> {
+    checked_kernel(
+        source,
+        options,
+        budget,
+        true,
+        Some((admission, max_fragments)),
+    )
+}
 fn checked_kernel(
     source: &TrackedDuplex,
     o: &CheckedDigestOptions,
     budget: &mut CleavageBudget,
     retain_fragments: bool,
+    mut admission: Option<(&mut DigestAdmission, usize)>,
 ) -> Result<CheckedDigestReport, Error> {
     source.checked_digest_preflight(o)?;
     let catalog = crate::cloning::restriction::catalog::builtin_catalog()?;
@@ -1446,14 +1592,18 @@ fn checked_kernel(
         .iter()
         .filter(|e| {
             starters.iter().any(|p| {
-                p.name == e.name
-                    && p.recognition == e.recognition
-                    && p.top_cut == e.top_cut
-                    && p.bottom_cut == e.bottom_cut
+                p.name == e.name && p.recognition == e.recognition && p.mechanism == e.mechanism
             })
         })
         .map(|e| e.name.clone())
         .collect::<Vec<_>>();
+    if enzymes
+        .iter()
+        .any(|enzyme| enzyme.mechanism.require_cuts().is_err())
+    {
+        r.products_determined = false;
+        r.warnings.push("Selected restriction mechanisms include unresolved chemistry/specificity; absence of literal example matches does not establish absence of cleavage.".into());
+    }
     let published = methylation::profiles();
     for selected in &o.selection.enzymes {
         let note = if selected.requirement
@@ -1564,6 +1714,10 @@ fn checked_kernel(
                 "Recognition is ambiguous or not an established complete paired-strand substrate."
                     .into(),
             )
+        } else if let crate::cloning::restriction::catalog::catalog::CleavageRequirement::UnassessedContext { source_reason }
+            = &o.selection.enzymes[site.enzyme_index].requirement
+        {
+            (Outcome::Unknown, format!("Nominal geometry does not establish the source-specific reaction prerequisites: {source_reason}"))
         } else if o.selection.enzymes[site.enzyme_index].requirement
             == crate::cloning::restriction::catalog::catalog::CleavageRequirement::DamN6A
         {
@@ -1608,7 +1762,7 @@ fn checked_kernel(
             (Outcome::Unknown,"Modified/unknown actual positions lack an exact applicable positional rule; another formulation or same-cut enzyme is not substituted.".into())
         };
         if outcome == Outcome::PermittedUnderProfile
-            && (site.top_cut.is_none() || site.bottom_cut.is_none())
+            && (site.cuts.is_empty() || site.cuts.iter().any(|cut| cut.bounded.is_none()))
         {
             outcome = Outcome::Unknown
         }
@@ -1616,26 +1770,25 @@ fn checked_kernel(
             r.products_determined = false
         }
         if outcome == Outcome::PermittedUnderProfile {
-            let e = &enzymes[site.enzyme_index];
-            cuts.push((
-                analysis::CutSite {
-                    enzyme: site.enzyme.clone(),
-                    recognition_start: site.recognition_start,
-                    reverse: site.reverse,
-                    top_cut: site.top_cut.unwrap(),
-                    bottom_cut: site.bottom_cut.unwrap(),
-                    certain: true,
-                },
-                site.recognition_length,
-                i64::from(e.bottom_cut) - i64::from(e.top_cut),
-            ));
+            for cut in &site.cuts {
+                cuts.push((
+                    analysis::CutSite {
+                        enzyme: site.enzyme.clone(),
+                        recognition_start: site.recognition_start,
+                        reverse: site.reverse,
+                        cut_index: cut.cut_index,
+                        cleavage: cut.raw,
+                        certain: true,
+                    },
+                    site.recognition_length,
+                ));
+            }
         }
         r.sites.push(CheckedSite {
             enzyme: site.enzyme.clone(),
             recognition_start: site.recognition_start,
             reverse: site.reverse,
-            top_cut: site.top_cut,
-            bottom_cut: site.bottom_cut,
+            cuts: site.cuts.clone(),
             outcome,
             evidence,
             reason,
@@ -1643,11 +1796,22 @@ fn checked_kernel(
     }
     r.comparisons = budget.used() - initial;
     if r.products_determined && retain_fragments {
-        match chemistry::digest_sites(&source.duplex, &cuts) {
+        if let Some((admission, maximum)) = admission.as_mut() {
+            admission.raw(source, *maximum)?;
+        }
+        match chemistry::digest_sites(
+            &source.duplex,
+            &cuts,
+            admission.as_ref().map(|(_, maximum)| *maximum),
+        ) {
             Ok(fragments) => {
                 let mut bytes = serde_json::to_vec(&r).map_err(|_| Error::TooLarge)?.len();
                 for f in &fragments {
-                    let tracked = map_fragment_validated(source, f)?;
+                    if let Some((admission, _)) = admission.as_mut() {
+                        admission.tracked(source, f)?;
+                    }
+                    let tracked =
+                        map_fragment_validated(source, f, DigestProjection::NativeCleavage)?;
                     let size = serde_json::to_vec(&tracked)
                         .map_err(|_| Error::TooLarge)?
                         .len()

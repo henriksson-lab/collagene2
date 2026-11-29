@@ -55,6 +55,7 @@ fn hand_drawn_nonpalindromic_five_and_three_prime_junctions_preserve_both_strand
     assert_eq!(
         product.nicks,
         vec![Nick {
+            chemistry: collagene_core::chemistry::Terminus::PCR,
             strand: Strand::Bottom,
             position: 4
         }]
@@ -73,6 +74,7 @@ fn hand_drawn_asymmetric_closure_has_strand_specific_origin_nicks() {
     assert_eq!(
         circle.nicks,
         vec![Nick {
+            chemistry: collagene_core::chemistry::Terminus::PCR,
             strand: Strand::Top,
             position: 0
         }]
@@ -83,6 +85,7 @@ fn hand_drawn_asymmetric_closure_has_strand_specific_origin_nicks() {
     assert_eq!(
         circle.nicks,
         vec![Nick {
+            chemistry: collagene_core::chemistry::Terminus::PCR,
             strand: Strand::Bottom,
             position: 2
         }]
@@ -95,6 +98,7 @@ fn hand_drawn_asymmetric_closure_has_strand_specific_origin_nicks() {
     assert_eq!(
         circle.nicks,
         vec![Nick {
+            chemistry: collagene_core::chemistry::Terminus::PCR,
             strand: Strand::Bottom,
             position: 4
         }]
@@ -108,10 +112,12 @@ fn reverse_maps_asymmetric_ends_and_nicks_using_actual_strand_extent() {
     d.right = Terminus::CLEAVED;
     d.nicks = vec![
         Nick {
+            chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
             strand: Strand::Top,
             position: 3,
         },
         Nick {
+            chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
             strand: Strand::Bottom,
             position: 5,
         },
@@ -127,10 +133,12 @@ fn reverse_maps_asymmetric_ends_and_nicks_using_actual_strand_extent() {
         r.nicks,
         vec![
             Nick {
+                chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
                 strand: Strand::Bottom,
                 position: 7
             },
             Nick {
+                chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
                 strand: Strand::Top,
                 position: 5
             }
@@ -242,10 +250,12 @@ fn invalid_or_duplicated_physical_states_cannot_publish_positive_evidence() {
     let mut duplicate = duplex("ACGT", "ACGT", 0);
     duplicate.nicks = vec![
         Nick {
+            chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
             strand: Strand::Top,
             position: 1,
         },
         Nick {
+            chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
             strand: Strand::Top,
             position: 1,
         },
@@ -259,6 +269,7 @@ fn aggregate_nick_budget_is_explicit_instead_of_dropping_bonds_from_the_model() 
     let mut substrate = duplex(&"A".repeat(10_002), &"T".repeat(10_002), 0);
     substrate.nicks = (1..=10_000)
         .map(|position| Nick {
+            chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
             strand: Strand::Top,
             position,
         })

@@ -236,7 +236,9 @@ pub async fn source_raw(
     let request = source::decode_request(&bytes).map_err(|_| "Invalid source request")?;
     let control = matches!(
         request.operation,
-        source::Operation::Cancel { .. } | source::Operation::DisposeCatalog { .. }
+        source::Operation::Cancel { .. }
+            | source::Operation::DisposeCatalog { .. }
+            | source::Operation::DisconnectBenchling { .. }
     );
     let lane = SOURCE_LANE.with(Clone::clone);
     let _guard = if control {

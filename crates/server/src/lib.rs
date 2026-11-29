@@ -132,8 +132,9 @@ impl CanonicalOrigin {
     }
 }
 type SourceFuture = Pin<Box<dyn Future<Output = source_wire::Response> + Send>>;
-type SourceExecute =
-    dyn Fn(source_wire::Request, sources::Cancellation) -> SourceFuture + Send + Sync;
+type SourceExecute = dyn Fn(source_wire::Request, sources::Access, sources::Cancellation) -> SourceFuture
+    + Send
+    + Sync;
 struct Inner {
     source: Box<SourceExecute>,
     source_ingress: Arc<Semaphore>,
@@ -186,9 +187,9 @@ impl ServerState {
         let gateway = sources::Gateway::with_backend(sources::Config::default(), backend);
         Ok(Self(Arc::new(Inner {
             source_ingress: Arc::new(Semaphore::new(4)),
-            source: Box::new(move |request, cancellation| {
+            source: Box::new(move |request, access, cancellation| {
                 let gateway = gateway.clone();
-                Box::pin(async move { gateway.execute(request, cancellation).await })
+                Box::pin(async move { gateway.execute(request, Some(access), cancellation).await })
             }),
             database: Mutex::new(database),
             access,
@@ -429,16 +430,35 @@ async fn binary_library(
         Ok(Err(_)) => return rejection(StatusCode::PAYLOAD_TOO_LARGE),
         Err(_) => return rejection(StatusCode::REQUEST_TIMEOUT),
     };
-    if state
-        .0
-        .members
-        .authenticate(credential.as_bytes())
-        .is_none()
-    {
+    let Some(member) = state.0.members.authenticate(credential.as_bytes()) else {
         return rejection(StatusCode::UNAUTHORIZED);
-    }
+    };
     if matches!(endpoint, Endpoint::Source) {
-        return execute_source(state, bytes, permit).await;
+        let Ok(origin) = url::Url::parse(&state.0.origin.0) else {
+            return rejection(StatusCode::FORBIDDEN);
+        };
+        let secure = origin.scheme() == "https"
+            || match origin.host() {
+                Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+                Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+                _ => false,
+            };
+        let Ok(access) = sources::Access::hosted(
+            state.0.access.lab_id().as_str(),
+            member.author.id.as_str(),
+            secure,
+        ) else {
+            return rejection(StatusCode::FORBIDDEN);
+        };
+        return execute_source(
+            state,
+            bytes,
+            permit,
+            access,
+            credential,
+            member.author.id.as_str().to_owned(),
+        )
+        .await;
     }
     // Cancellation cannot release admission while native work is still running.
     // The same lease also follows encoded response bytes through transport frames.
@@ -551,6 +571,9 @@ async fn execute_source(
     state: ServerState,
     bytes: Bytes,
     permit: Arc<OwnedSemaphorePermit>,
+    access: sources::Access,
+    credential: HeaderValue,
+    expected_actor: String,
 ) -> Response {
     let request = match source_wire::decode_request(&bytes) {
         Ok(request) => request,
@@ -558,7 +581,9 @@ async fn execute_source(
     };
     let control = matches!(
         &request.operation,
-        source_wire::Operation::Cancel { .. } | source_wire::Operation::DisposeCatalog { .. }
+        source_wire::Operation::Cancel { .. }
+            | source_wire::Operation::DisposeCatalog { .. }
+            | source_wire::Operation::DisconnectBenchling { .. }
     );
     let permit = if control {
         // Control replies retain the bounded small ingress slot, never a large
@@ -576,13 +601,21 @@ async fn execute_source(
     // own native admission until an already-running bounded parser finishes.
     let response = match tokio::time::timeout(
         Duration::from_secs(90),
-        (state.0.source)(request, cancellation.0.clone()),
+        (state.0.source)(request, access, cancellation.0.clone()),
     )
     .await
     {
         Ok(response) => response,
         Err(_) => return rejection(StatusCode::GATEWAY_TIMEOUT),
     };
+    if state
+        .0
+        .members
+        .authenticate(credential.as_bytes())
+        .is_none_or(|member| member.author.id.as_str() != expected_actor)
+    {
+        return rejection(StatusCode::UNAUTHORIZED);
+    }
     let lease = permit.clone();
     let encoded = tokio::task::spawn_blocking(move || {
         let _lease = lease;

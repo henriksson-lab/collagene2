@@ -61,7 +61,7 @@ pub(super) fn ProposalDetails(inspection: Arc<Inspection>) -> impl IntoView {
     view! {
         <div class="library-primer-detail">
             <p>{format!("{} · {status}",inspection.row.name)}</p>
-            <p class="helper">"Review each addition and annealing segment. Multiple modeled products and incomplete checks do not establish experimental amplification or assembly success."</p>
+
             {fragments}
             <details><summary>"Junction additions and overlaps"</summary>{tails}</details>
             <details><summary>"Checks and source details"</summary>

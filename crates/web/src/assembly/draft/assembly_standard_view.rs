@@ -5,6 +5,19 @@ use collagene_core::cloning::assembly::standards::{
 };
 use leptos::prelude::*;
 
+fn captured_source_name(
+    draft: &Draft,
+    event: &collagene_core::material::lineage::EventBinding,
+) -> String {
+    draft
+        .slots
+        .iter()
+        .flat_map(|slot| slot.captured.iter().chain(slot.anneal_bottom.iter()))
+        .find(|captured| captured.source.binding == *event)
+        .map(|captured| captured.source.name.clone())
+        .unwrap_or_else(|| "Retained source version".into())
+}
+
 #[component]
 pub(crate) fn AssemblyStandardControls(
     draft: RwSignal<Draft>,
@@ -221,9 +234,10 @@ pub(crate) fn AssemblyStandardControls(
                                         let row = standard.reviews.get(review_index.get())?.rows.iter()
                                         .find(|row| row.id == role.get_value())?;
                                         let source = standard.source(&row.source_id).ok()?;
-                                        Some(format!("Assembled product {} · event {} · root input {} · interval {:?} · preparation {} · geometry {}",
-                                        row.assembled_product, source.event.event_id, source.input_id,
-                                        source.selector, source.preparation_revision, source.geometry_revision))
+                                        Some(format!("{} · source anchor: {} · captured selector: {}",
+                                            if row.assembled_product {"Final assembled product"} else {"Source part"},
+                                            captured_source_name(draft,&source.event),
+                                            super::model::selector_label(&source.selector)))
                                     }).unwrap_or_else( || "Rebind this item to its source.".into())
                                 })
                             }</p>
@@ -233,9 +247,7 @@ pub(crate) fn AssemblyStandardControls(
                                     .find(|row| row.id == role.get_value())?;
                                     let source = standard.source(&row.source_id).ok()?;
                                     Some(source.extra_sources.iter().map(|extra| view! {
-                                    <p title = format!("Document {} · event {} · revision {}", extra.event.document_id, extra.event.event_id, extra.event.revision)>
-                                        {format!("Additional operand {} · event {}", extra.input_id, extra.event.event_id.chars().take(12).collect::<String>())}
-                                    </p>
+                                    <p>{format!("Additional source: {}",captured_source_name(draft,&extra.event))}</p>
                                 }).collect_view())
                                 }))
                             }

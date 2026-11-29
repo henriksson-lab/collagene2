@@ -1,7 +1,7 @@
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "id": "ytk-2015-multigene-product",
-  "revision": "Lee2015-contexts-2026-11-29.3",
+  "revision": "Lee2015-contexts-2026-11-29.5",
   "name": "YTK 2015 multigene-product",
   "scope": "Contextual part, receiver, cassette and supplied-connector multigene structure, with native prerequisite declarations.",
   "limitations": [
@@ -17,7 +17,7 @@
     "Resource admission is independent of structural completeness: repeated nested replay can exhaust the shared descriptor/work/byte ledger and must remain explicitly unavailable."
   ],
   "curation_license": "MIT (independent factual encoding; source assets retain their own rights)",
-  "expected_catalog_edition": "2026-11-29.3",
+  "expected_catalog_edition": "2026-11-29.5",
   "sources": [
     {
       "id": "lee2015-si",
@@ -45,26 +45,50 @@
   "enzymes": [
     {
       "id": "bsai",
-      "geometry": {
-        "recognition": "GGTCTC",
-        "top_cut": 7,
-        "bottom_cut": 11
+      "recognition": "GGTCTC",
+      "mechanism": {
+        "Deterministic": {
+          "cuts": [
+            {
+              "Paired": {
+                "top": 7,
+                "bottom": 11
+              }
+            }
+          ]
+        }
       }
     },
     {
       "id": "bsmbi",
-      "geometry": {
-        "recognition": "CGTCTC",
-        "top_cut": 7,
-        "bottom_cut": 11
+      "recognition": "CGTCTC",
+      "mechanism": {
+        "Deterministic": {
+          "cuts": [
+            {
+              "Paired": {
+                "top": 7,
+                "bottom": 11
+              }
+            }
+          ]
+        }
       }
     },
     {
       "id": "noti",
-      "geometry": {
-        "recognition": "GCGGCCGC",
-        "top_cut": 2,
-        "bottom_cut": 6
+      "recognition": "GCGGCCGC",
+      "mechanism": {
+        "Deterministic": {
+          "cuts": [
+            {
+              "Paired": {
+                "top": 2,
+                "bottom": 6
+              }
+            }
+          ]
+        }
       }
     }
   ],
@@ -3039,7 +3063,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-s-1",
-                "profile_identity": "713c87e5dff631f92db333d8e620df01debf40635a47f1c3c507ede558b42714",
+                "profile_identity": "6b102431f13ea5bd5a724afe83ea5af414f112a1b2ca6c64212759f8fe2fa32d",
                 "phase_id": "cassette-S-1",
                 "output_context_id": "cassette-output"
               }
@@ -3047,7 +3071,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-s-1",
-                "profile_identity": "713c87e5dff631f92db333d8e620df01debf40635a47f1c3c507ede558b42714",
+                "profile_identity": "6b102431f13ea5bd5a724afe83ea5af414f112a1b2ca6c64212759f8fe2fa32d",
                 "phase_id": "cassette-from-receiver-S-1",
                 "output_context_id": "cassette-output"
               }
@@ -3070,7 +3094,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-s-2",
-                "profile_identity": "d67c9f44ea2813d864cb86a8645f93f220374dd99b1daa28027d06b4fa9d8cb1",
+                "profile_identity": "e94553b88c1e5d671fd3532be33e68c81c1655ac7e746fc27cf59774b359dff3",
                 "phase_id": "cassette-S-2",
                 "output_context_id": "cassette-output"
               }
@@ -3078,7 +3102,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-s-2",
-                "profile_identity": "d67c9f44ea2813d864cb86a8645f93f220374dd99b1daa28027d06b4fa9d8cb1",
+                "profile_identity": "e94553b88c1e5d671fd3532be33e68c81c1655ac7e746fc27cf59774b359dff3",
                 "phase_id": "cassette-from-receiver-S-2",
                 "output_context_id": "cassette-output"
               }
@@ -3101,7 +3125,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-s-3",
-                "profile_identity": "c91aea92c34faabe84c4443534492071ea98143d790e11d47d8ffde3226c8c10",
+                "profile_identity": "2e7daa681782814ea7ecc60174a249b1449fd499545ffdd1528fa0088d1314d2",
                 "phase_id": "cassette-S-3",
                 "output_context_id": "cassette-output"
               }
@@ -3109,7 +3133,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-s-3",
-                "profile_identity": "c91aea92c34faabe84c4443534492071ea98143d790e11d47d8ffde3226c8c10",
+                "profile_identity": "2e7daa681782814ea7ecc60174a249b1449fd499545ffdd1528fa0088d1314d2",
                 "phase_id": "cassette-from-receiver-S-3",
                 "output_context_id": "cassette-output"
               }
@@ -3132,7 +3156,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-s-4",
-                "profile_identity": "87054da38cbb5bbe8656d9d2b5aedce1ec59c990b5122b362af12f3d36f02fa0",
+                "profile_identity": "18755460079f782b44f12047c4e7e22f31e2908e983ed17d725df5cfffc8307d",
                 "phase_id": "cassette-S-4",
                 "output_context_id": "cassette-output"
               }
@@ -3140,7 +3164,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-s-4",
-                "profile_identity": "87054da38cbb5bbe8656d9d2b5aedce1ec59c990b5122b362af12f3d36f02fa0",
+                "profile_identity": "18755460079f782b44f12047c4e7e22f31e2908e983ed17d725df5cfffc8307d",
                 "phase_id": "cassette-from-receiver-S-4",
                 "output_context_id": "cassette-output"
               }
@@ -3163,7 +3187,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-s-5",
-                "profile_identity": "ea0a40432f4c50fcf78c239089472e007f75990d73316f06f535c269e3a9d82f",
+                "profile_identity": "c2a57236fd460cdae1e02d1a621ed35133a18b9558c9d25fbcde0ed8a1377f7b",
                 "phase_id": "cassette-S-5",
                 "output_context_id": "cassette-output"
               }
@@ -3171,7 +3195,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-s-5",
-                "profile_identity": "ea0a40432f4c50fcf78c239089472e007f75990d73316f06f535c269e3a9d82f",
+                "profile_identity": "c2a57236fd460cdae1e02d1a621ed35133a18b9558c9d25fbcde0ed8a1377f7b",
                 "phase_id": "cassette-from-receiver-S-5",
                 "output_context_id": "cassette-output"
               }
@@ -3194,7 +3218,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-s-e",
-                "profile_identity": "4f7fdb84c02da6b56ff11a46e7563b22cee8294fe2b26abb9e25754c8d886f90",
+                "profile_identity": "f759b3fb6877a472e1cf024395be0a4e0df59e8433ff90ceeea859401ebacac3",
                 "phase_id": "cassette-S-E",
                 "output_context_id": "cassette-output"
               }
@@ -3202,7 +3226,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-s-e",
-                "profile_identity": "4f7fdb84c02da6b56ff11a46e7563b22cee8294fe2b26abb9e25754c8d886f90",
+                "profile_identity": "f759b3fb6877a472e1cf024395be0a4e0df59e8433ff90ceeea859401ebacac3",
                 "phase_id": "cassette-from-receiver-S-E",
                 "output_context_id": "cassette-output"
               }
@@ -3225,7 +3249,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-1-1",
-                "profile_identity": "1b283a2801fd703453ae457e99636f9329c4ba3bc0f707e0723ef22a3376baec",
+                "profile_identity": "9118876df60ea7954d1de14cbc0735d7c86e45ea134c868d0b1022c3c09ed2ec",
                 "phase_id": "cassette-1-1",
                 "output_context_id": "cassette-output"
               }
@@ -3233,7 +3257,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-1-1",
-                "profile_identity": "1b283a2801fd703453ae457e99636f9329c4ba3bc0f707e0723ef22a3376baec",
+                "profile_identity": "9118876df60ea7954d1de14cbc0735d7c86e45ea134c868d0b1022c3c09ed2ec",
                 "phase_id": "cassette-from-receiver-1-1",
                 "output_context_id": "cassette-output"
               }
@@ -3256,7 +3280,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-1-2",
-                "profile_identity": "733150ef035057fbf5d23c4b0950fb2378e35b050ebfca2ad03574fba1ce8151",
+                "profile_identity": "3894300439987bad5f71d7a81cb7b6d7dbbd51a9364ba404ad01fca647704fee",
                 "phase_id": "cassette-1-2",
                 "output_context_id": "cassette-output"
               }
@@ -3264,7 +3288,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-1-2",
-                "profile_identity": "733150ef035057fbf5d23c4b0950fb2378e35b050ebfca2ad03574fba1ce8151",
+                "profile_identity": "3894300439987bad5f71d7a81cb7b6d7dbbd51a9364ba404ad01fca647704fee",
                 "phase_id": "cassette-from-receiver-1-2",
                 "output_context_id": "cassette-output"
               }
@@ -3287,7 +3311,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-1-3",
-                "profile_identity": "e0e2e2522d520924092fd10de757e04fd3de5aeb94139a1ebfa06c8c6c95a7c2",
+                "profile_identity": "f7690dc43678a963c2f796dd21db51ebb8267a9f9558be6e205d4fd9e11bed9d",
                 "phase_id": "cassette-1-3",
                 "output_context_id": "cassette-output"
               }
@@ -3295,7 +3319,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-1-3",
-                "profile_identity": "e0e2e2522d520924092fd10de757e04fd3de5aeb94139a1ebfa06c8c6c95a7c2",
+                "profile_identity": "f7690dc43678a963c2f796dd21db51ebb8267a9f9558be6e205d4fd9e11bed9d",
                 "phase_id": "cassette-from-receiver-1-3",
                 "output_context_id": "cassette-output"
               }
@@ -3318,7 +3342,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-1-4",
-                "profile_identity": "dbae94ad46930dcfc909f09550dd112bfc48752c307400543b15039e0e5c25c9",
+                "profile_identity": "0b16dd2689ea9ef9f42ea533dd3254ba54b7dec79fde1780eb4a1a967e0b9eb2",
                 "phase_id": "cassette-1-4",
                 "output_context_id": "cassette-output"
               }
@@ -3326,7 +3350,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-1-4",
-                "profile_identity": "dbae94ad46930dcfc909f09550dd112bfc48752c307400543b15039e0e5c25c9",
+                "profile_identity": "0b16dd2689ea9ef9f42ea533dd3254ba54b7dec79fde1780eb4a1a967e0b9eb2",
                 "phase_id": "cassette-from-receiver-1-4",
                 "output_context_id": "cassette-output"
               }
@@ -3349,7 +3373,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-1-5",
-                "profile_identity": "c0410cea4d315e3dca60c48f203685b5fcc8c0f75933fd7258cedc0f34f68dd4",
+                "profile_identity": "cd4f9d39828ac5bb33753c51079c5e99a11db65c8241ae2f91615182c3f96413",
                 "phase_id": "cassette-1-5",
                 "output_context_id": "cassette-output"
               }
@@ -3357,7 +3381,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-1-5",
-                "profile_identity": "c0410cea4d315e3dca60c48f203685b5fcc8c0f75933fd7258cedc0f34f68dd4",
+                "profile_identity": "cd4f9d39828ac5bb33753c51079c5e99a11db65c8241ae2f91615182c3f96413",
                 "phase_id": "cassette-from-receiver-1-5",
                 "output_context_id": "cassette-output"
               }
@@ -3380,7 +3404,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-1-e",
-                "profile_identity": "3d8bb73568c933cf13de7a35760083f2efe6ebb25a0ff25c4cbaf17d0ed29cdc",
+                "profile_identity": "df94d68bc668112cc7be0d296c05883ea6497a0cbc77b994d770745d62e4daa1",
                 "phase_id": "cassette-1-E",
                 "output_context_id": "cassette-output"
               }
@@ -3388,7 +3412,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-1-e",
-                "profile_identity": "3d8bb73568c933cf13de7a35760083f2efe6ebb25a0ff25c4cbaf17d0ed29cdc",
+                "profile_identity": "df94d68bc668112cc7be0d296c05883ea6497a0cbc77b994d770745d62e4daa1",
                 "phase_id": "cassette-from-receiver-1-E",
                 "output_context_id": "cassette-output"
               }
@@ -3411,7 +3435,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-2-1",
-                "profile_identity": "343ccd816f71692833a48145f9d580f527a033ce873de8151a1579fcbf310c13",
+                "profile_identity": "d21f635a46c72fcba2a7aeac189d850d613996dd30d07643e41fa86d82f2bf76",
                 "phase_id": "cassette-2-1",
                 "output_context_id": "cassette-output"
               }
@@ -3419,7 +3443,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-2-1",
-                "profile_identity": "343ccd816f71692833a48145f9d580f527a033ce873de8151a1579fcbf310c13",
+                "profile_identity": "d21f635a46c72fcba2a7aeac189d850d613996dd30d07643e41fa86d82f2bf76",
                 "phase_id": "cassette-from-receiver-2-1",
                 "output_context_id": "cassette-output"
               }
@@ -3442,7 +3466,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-2-2",
-                "profile_identity": "e83ecbfc89ebffaa1549aa862e5801c60e7cf175af94032e034962df71576128",
+                "profile_identity": "bcff315c1803730c5c389cc6db3b78be38238771e2a8bb31ae9b5fe5416054ff",
                 "phase_id": "cassette-2-2",
                 "output_context_id": "cassette-output"
               }
@@ -3450,7 +3474,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-2-2",
-                "profile_identity": "e83ecbfc89ebffaa1549aa862e5801c60e7cf175af94032e034962df71576128",
+                "profile_identity": "bcff315c1803730c5c389cc6db3b78be38238771e2a8bb31ae9b5fe5416054ff",
                 "phase_id": "cassette-from-receiver-2-2",
                 "output_context_id": "cassette-output"
               }
@@ -3473,7 +3497,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-2-3",
-                "profile_identity": "3a4f8a457c47e31102321f55558e425ac763341e4ed69464c1afdff980aa642a",
+                "profile_identity": "887313053b6b657a2a08c2544ea7c39de806344040cca0b00938c324db9dec25",
                 "phase_id": "cassette-2-3",
                 "output_context_id": "cassette-output"
               }
@@ -3481,7 +3505,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-2-3",
-                "profile_identity": "3a4f8a457c47e31102321f55558e425ac763341e4ed69464c1afdff980aa642a",
+                "profile_identity": "887313053b6b657a2a08c2544ea7c39de806344040cca0b00938c324db9dec25",
                 "phase_id": "cassette-from-receiver-2-3",
                 "output_context_id": "cassette-output"
               }
@@ -3504,7 +3528,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-2-4",
-                "profile_identity": "1da0453cdff70f1ee1b7849cb609fbb7fd54a7c4de5c63951480a8d38503e7f2",
+                "profile_identity": "28e4270c70202f4f47a0b868f44a7bddb8a5183320f5631c20946751cc37058b",
                 "phase_id": "cassette-2-4",
                 "output_context_id": "cassette-output"
               }
@@ -3512,7 +3536,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-2-4",
-                "profile_identity": "1da0453cdff70f1ee1b7849cb609fbb7fd54a7c4de5c63951480a8d38503e7f2",
+                "profile_identity": "28e4270c70202f4f47a0b868f44a7bddb8a5183320f5631c20946751cc37058b",
                 "phase_id": "cassette-from-receiver-2-4",
                 "output_context_id": "cassette-output"
               }
@@ -3535,7 +3559,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-2-5",
-                "profile_identity": "3b14da0905393122392821a78533509b27570da64edab21cdbb4dc29073c3000",
+                "profile_identity": "440b2668ef7918bf5dd5330d1e756e267d2516c57490abf6bd20c51f67f63305",
                 "phase_id": "cassette-2-5",
                 "output_context_id": "cassette-output"
               }
@@ -3543,7 +3567,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-2-5",
-                "profile_identity": "3b14da0905393122392821a78533509b27570da64edab21cdbb4dc29073c3000",
+                "profile_identity": "440b2668ef7918bf5dd5330d1e756e267d2516c57490abf6bd20c51f67f63305",
                 "phase_id": "cassette-from-receiver-2-5",
                 "output_context_id": "cassette-output"
               }
@@ -3566,7 +3590,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-2-e",
-                "profile_identity": "b368ba981d2d8c6ead636cd8dad356cd3cf95dbd943925c4f06a95215c84cb83",
+                "profile_identity": "185a7a48f9c040f78fc0aadf6392fd6db78a8e8539904f90440f18652f70006e",
                 "phase_id": "cassette-2-E",
                 "output_context_id": "cassette-output"
               }
@@ -3574,7 +3598,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-2-e",
-                "profile_identity": "b368ba981d2d8c6ead636cd8dad356cd3cf95dbd943925c4f06a95215c84cb83",
+                "profile_identity": "185a7a48f9c040f78fc0aadf6392fd6db78a8e8539904f90440f18652f70006e",
                 "phase_id": "cassette-from-receiver-2-E",
                 "output_context_id": "cassette-output"
               }
@@ -3597,7 +3621,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-3-1",
-                "profile_identity": "3f47eb2c5e466ac2e19f36a80d4a9067e9cd583ac007511bb7aeabe6ea7b1392",
+                "profile_identity": "de31cb0e3e0447b6fde4753c7711eff781876a7e7b9c128b762b16765908c4e9",
                 "phase_id": "cassette-3-1",
                 "output_context_id": "cassette-output"
               }
@@ -3605,7 +3629,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-3-1",
-                "profile_identity": "3f47eb2c5e466ac2e19f36a80d4a9067e9cd583ac007511bb7aeabe6ea7b1392",
+                "profile_identity": "de31cb0e3e0447b6fde4753c7711eff781876a7e7b9c128b762b16765908c4e9",
                 "phase_id": "cassette-from-receiver-3-1",
                 "output_context_id": "cassette-output"
               }
@@ -3628,7 +3652,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-3-2",
-                "profile_identity": "a26cd8cd4c90e96c28d1acfa652a687d23af720b251fb1dd2f88b02bd17ef450",
+                "profile_identity": "8dbcfd53d58f5e7e778f5fadb04a8b82366db8bb3c6ff3ddee3d2bc9abef313c",
                 "phase_id": "cassette-3-2",
                 "output_context_id": "cassette-output"
               }
@@ -3636,7 +3660,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-3-2",
-                "profile_identity": "a26cd8cd4c90e96c28d1acfa652a687d23af720b251fb1dd2f88b02bd17ef450",
+                "profile_identity": "8dbcfd53d58f5e7e778f5fadb04a8b82366db8bb3c6ff3ddee3d2bc9abef313c",
                 "phase_id": "cassette-from-receiver-3-2",
                 "output_context_id": "cassette-output"
               }
@@ -3659,7 +3683,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-3-3",
-                "profile_identity": "7ef714df37466f2d82a852d4df74c7b03d1e97651feff2215ce6488e2d8827a5",
+                "profile_identity": "96229d7d7e7664fc5ae599ef5f820c7d85a7990dc0bbe442ae26749e3e60a03d",
                 "phase_id": "cassette-3-3",
                 "output_context_id": "cassette-output"
               }
@@ -3667,7 +3691,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-3-3",
-                "profile_identity": "7ef714df37466f2d82a852d4df74c7b03d1e97651feff2215ce6488e2d8827a5",
+                "profile_identity": "96229d7d7e7664fc5ae599ef5f820c7d85a7990dc0bbe442ae26749e3e60a03d",
                 "phase_id": "cassette-from-receiver-3-3",
                 "output_context_id": "cassette-output"
               }
@@ -3690,7 +3714,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-3-4",
-                "profile_identity": "29a21b856e9fdd23ae664e7e07dcea45082d289b6efbd1d8af41d7d9a7faea89",
+                "profile_identity": "d3d769a27e3c6a6a6473d7a3d8961d6a0a7e9ea8cbcfc0d0c5d40060cfda6a8c",
                 "phase_id": "cassette-3-4",
                 "output_context_id": "cassette-output"
               }
@@ -3698,7 +3722,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-3-4",
-                "profile_identity": "29a21b856e9fdd23ae664e7e07dcea45082d289b6efbd1d8af41d7d9a7faea89",
+                "profile_identity": "d3d769a27e3c6a6a6473d7a3d8961d6a0a7e9ea8cbcfc0d0c5d40060cfda6a8c",
                 "phase_id": "cassette-from-receiver-3-4",
                 "output_context_id": "cassette-output"
               }
@@ -3721,7 +3745,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-3-5",
-                "profile_identity": "093092245e6d28d681ecf3ae16226166233778e6a27816bdcb2b701bdb6f9c89",
+                "profile_identity": "735c6d7933641fd6f9f4d0eefa4b4138e982c4378f48e185a3a594ff63843432",
                 "phase_id": "cassette-3-5",
                 "output_context_id": "cassette-output"
               }
@@ -3729,7 +3753,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-3-5",
-                "profile_identity": "093092245e6d28d681ecf3ae16226166233778e6a27816bdcb2b701bdb6f9c89",
+                "profile_identity": "735c6d7933641fd6f9f4d0eefa4b4138e982c4378f48e185a3a594ff63843432",
                 "phase_id": "cassette-from-receiver-3-5",
                 "output_context_id": "cassette-output"
               }
@@ -3752,7 +3776,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-3-e",
-                "profile_identity": "d41ad0bcc028eed954e3fc2bca261a377df54c12fb9220f617edf6f515d97548",
+                "profile_identity": "8650967722abd31ef360c31d8160961ff6d6eb2861fe663c5e06522f776dc92e",
                 "phase_id": "cassette-3-E",
                 "output_context_id": "cassette-output"
               }
@@ -3760,7 +3784,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-3-e",
-                "profile_identity": "d41ad0bcc028eed954e3fc2bca261a377df54c12fb9220f617edf6f515d97548",
+                "profile_identity": "8650967722abd31ef360c31d8160961ff6d6eb2861fe663c5e06522f776dc92e",
                 "phase_id": "cassette-from-receiver-3-E",
                 "output_context_id": "cassette-output"
               }
@@ -3783,7 +3807,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-4-1",
-                "profile_identity": "9fa73c59d3cd179bdf56deab98808b4eb5c13ce327f1f42e8fe397dd9c451096",
+                "profile_identity": "81026308420b81ab8c7e1ccd7c8c5d2f95ddee5fece91c6368f1d2c5075b1595",
                 "phase_id": "cassette-4-1",
                 "output_context_id": "cassette-output"
               }
@@ -3791,7 +3815,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-4-1",
-                "profile_identity": "9fa73c59d3cd179bdf56deab98808b4eb5c13ce327f1f42e8fe397dd9c451096",
+                "profile_identity": "81026308420b81ab8c7e1ccd7c8c5d2f95ddee5fece91c6368f1d2c5075b1595",
                 "phase_id": "cassette-from-receiver-4-1",
                 "output_context_id": "cassette-output"
               }
@@ -3814,7 +3838,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-4-2",
-                "profile_identity": "184eab5e0ad2de8041d7400dd37f5252066044108298776ee93e3e3ff88f902d",
+                "profile_identity": "f0cb985618e479de8d5ce0c435dbda8820286540ef3ff4506e8c6c777f92d71b",
                 "phase_id": "cassette-4-2",
                 "output_context_id": "cassette-output"
               }
@@ -3822,7 +3846,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-4-2",
-                "profile_identity": "184eab5e0ad2de8041d7400dd37f5252066044108298776ee93e3e3ff88f902d",
+                "profile_identity": "f0cb985618e479de8d5ce0c435dbda8820286540ef3ff4506e8c6c777f92d71b",
                 "phase_id": "cassette-from-receiver-4-2",
                 "output_context_id": "cassette-output"
               }
@@ -3845,7 +3869,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-4-3",
-                "profile_identity": "348ff47a8f7e59fb4bd24b28fcf1d996e93f9f168c1edc9b8f1412ff55ff390a",
+                "profile_identity": "73612e2d3ca23e2cf1aa4d5f95548fd63f4ef056ef39a43ec19a9eaf06102150",
                 "phase_id": "cassette-4-3",
                 "output_context_id": "cassette-output"
               }
@@ -3853,7 +3877,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-4-3",
-                "profile_identity": "348ff47a8f7e59fb4bd24b28fcf1d996e93f9f168c1edc9b8f1412ff55ff390a",
+                "profile_identity": "73612e2d3ca23e2cf1aa4d5f95548fd63f4ef056ef39a43ec19a9eaf06102150",
                 "phase_id": "cassette-from-receiver-4-3",
                 "output_context_id": "cassette-output"
               }
@@ -3876,7 +3900,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-4-4",
-                "profile_identity": "f1e72a5c405470f486184de146cc442e296443a631e17a0fea33613afcdbb78d",
+                "profile_identity": "593ebd67a80d5a268feef5060a5b658d0c876346a5fd610e8103c0c3ca8e9c76",
                 "phase_id": "cassette-4-4",
                 "output_context_id": "cassette-output"
               }
@@ -3884,7 +3908,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-4-4",
-                "profile_identity": "f1e72a5c405470f486184de146cc442e296443a631e17a0fea33613afcdbb78d",
+                "profile_identity": "593ebd67a80d5a268feef5060a5b658d0c876346a5fd610e8103c0c3ca8e9c76",
                 "phase_id": "cassette-from-receiver-4-4",
                 "output_context_id": "cassette-output"
               }
@@ -3907,7 +3931,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-4-5",
-                "profile_identity": "72586822edd3fe9b7b70c47da3a9554247507530e6a73388d31f78cda59d02e8",
+                "profile_identity": "4920a9328ff4a79027c00d82f7256b3d0215410de4e6767b8b6967a804325f39",
                 "phase_id": "cassette-4-5",
                 "output_context_id": "cassette-output"
               }
@@ -3915,7 +3939,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-4-5",
-                "profile_identity": "72586822edd3fe9b7b70c47da3a9554247507530e6a73388d31f78cda59d02e8",
+                "profile_identity": "4920a9328ff4a79027c00d82f7256b3d0215410de4e6767b8b6967a804325f39",
                 "phase_id": "cassette-from-receiver-4-5",
                 "output_context_id": "cassette-output"
               }
@@ -3938,7 +3962,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-4-e",
-                "profile_identity": "6d9335dd46f1904b4c7e062a90b17e59630a76bb0704b6fcd9028f65d3728d01",
+                "profile_identity": "0fb60bb90aefeac441c2253675bac9ef807b537255964f7db283806261aed6e2",
                 "phase_id": "cassette-4-E",
                 "output_context_id": "cassette-output"
               }
@@ -3946,7 +3970,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-4-e",
-                "profile_identity": "6d9335dd46f1904b4c7e062a90b17e59630a76bb0704b6fcd9028f65d3728d01",
+                "profile_identity": "0fb60bb90aefeac441c2253675bac9ef807b537255964f7db283806261aed6e2",
                 "phase_id": "cassette-from-receiver-4-E",
                 "output_context_id": "cassette-output"
               }
@@ -3969,7 +3993,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-5-1",
-                "profile_identity": "8e388db87a77df35ad43a0d45038faafd08db06112ae0481cba851afdbc1d590",
+                "profile_identity": "1000153832248a45c85446347b70c232c19b7ee9e3f1b6ca1a23d524c5c1cfc5",
                 "phase_id": "cassette-5-1",
                 "output_context_id": "cassette-output"
               }
@@ -3977,7 +4001,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-5-1",
-                "profile_identity": "8e388db87a77df35ad43a0d45038faafd08db06112ae0481cba851afdbc1d590",
+                "profile_identity": "1000153832248a45c85446347b70c232c19b7ee9e3f1b6ca1a23d524c5c1cfc5",
                 "phase_id": "cassette-from-receiver-5-1",
                 "output_context_id": "cassette-output"
               }
@@ -4000,7 +4024,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-5-2",
-                "profile_identity": "eeba19073397b1294279e3a3ed7e6e38f258f1c6ec3e6f31675acc27a609c6da",
+                "profile_identity": "3dfd5f962288d2cb8578dd036d18e71f29082a14382587855d8d21fe74508cbe",
                 "phase_id": "cassette-5-2",
                 "output_context_id": "cassette-output"
               }
@@ -4008,7 +4032,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-5-2",
-                "profile_identity": "eeba19073397b1294279e3a3ed7e6e38f258f1c6ec3e6f31675acc27a609c6da",
+                "profile_identity": "3dfd5f962288d2cb8578dd036d18e71f29082a14382587855d8d21fe74508cbe",
                 "phase_id": "cassette-from-receiver-5-2",
                 "output_context_id": "cassette-output"
               }
@@ -4031,7 +4055,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-5-3",
-                "profile_identity": "0585931725817dfcc70d5256191d05c3b5ad598415dea2ae376ba2ce89b43baa",
+                "profile_identity": "25c70b3d0e678984579d15b97a19c958474831080177e49a68af189f989c297e",
                 "phase_id": "cassette-5-3",
                 "output_context_id": "cassette-output"
               }
@@ -4039,7 +4063,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-5-3",
-                "profile_identity": "0585931725817dfcc70d5256191d05c3b5ad598415dea2ae376ba2ce89b43baa",
+                "profile_identity": "25c70b3d0e678984579d15b97a19c958474831080177e49a68af189f989c297e",
                 "phase_id": "cassette-from-receiver-5-3",
                 "output_context_id": "cassette-output"
               }
@@ -4062,7 +4086,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-5-4",
-                "profile_identity": "e2b54ed16c32f2123d97ec854b58a5f1f13c7d7befa42be58f07f58c912c3467",
+                "profile_identity": "977d3b49e36ebed2b1e03f848fdabfc9f50beca77e91a51d34f03cbc947ce58b",
                 "phase_id": "cassette-5-4",
                 "output_context_id": "cassette-output"
               }
@@ -4070,7 +4094,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-5-4",
-                "profile_identity": "e2b54ed16c32f2123d97ec854b58a5f1f13c7d7befa42be58f07f58c912c3467",
+                "profile_identity": "977d3b49e36ebed2b1e03f848fdabfc9f50beca77e91a51d34f03cbc947ce58b",
                 "phase_id": "cassette-from-receiver-5-4",
                 "output_context_id": "cassette-output"
               }
@@ -4093,7 +4117,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-5-5",
-                "profile_identity": "e4d0c87cfa850c05443a79cc316ab265c855d502f4aac3740c5f17f7e0c9a439",
+                "profile_identity": "49e445e983b310cb3431daee7343c64c098af2b73617dbd4ddfd1223b2fcc9d2",
                 "phase_id": "cassette-5-5",
                 "output_context_id": "cassette-output"
               }
@@ -4101,7 +4125,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-5-5",
-                "profile_identity": "e4d0c87cfa850c05443a79cc316ab265c855d502f4aac3740c5f17f7e0c9a439",
+                "profile_identity": "49e445e983b310cb3431daee7343c64c098af2b73617dbd4ddfd1223b2fcc9d2",
                 "phase_id": "cassette-from-receiver-5-5",
                 "output_context_id": "cassette-output"
               }
@@ -4124,7 +4148,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-5-e",
-                "profile_identity": "96b78c247be316cc3cd69d06e07ed29cf8edd508a125b8edfb616f4628a5f664",
+                "profile_identity": "f88df23ff88b9a771cec348c3db6d034ada1cfe97c8228d0fbaf73f19ef01f46",
                 "phase_id": "cassette-5-E",
                 "output_context_id": "cassette-output"
               }
@@ -4132,7 +4156,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-cassette-5-e",
-                "profile_identity": "96b78c247be316cc3cd69d06e07ed29cf8edd508a125b8edfb616f4628a5f664",
+                "profile_identity": "f88df23ff88b9a771cec348c3db6d034ada1cfe97c8228d0fbaf73f19ef01f46",
                 "phase_id": "cassette-from-receiver-5-E",
                 "output_context_id": "cassette-output"
               }
@@ -4155,7 +4179,7 @@
             {
               "Installed": {
                 "profile_id": "ytk-2015-prime-multigene-receiver",
-                "profile_identity": "740e81da462e9b9ed2e8dc1a06fa0a2c503f15debfe82757075e1eca6055e22b",
+                "profile_identity": "fa28fa227b1f5997f2a945b71e3e48e1a66f68d1357f12a83bb5b636522ad129",
                 "phase_id": "prime-receiver",
                 "output_context_id": "hierarchy-backbone-output"
               }

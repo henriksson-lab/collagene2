@@ -204,24 +204,41 @@ pub fn classify(site: &InspectionSite, region: &Region, basis: &Basis) -> Result
             if site.diagnostics.iter().any(|d| {
                 matches!(
                     d,
-                    SiteDiagnostic::CutsOutsideSubstrate | SiteDiagnostic::AmbiguousStrandGeometry
+                    SiteDiagnostic::CutsOutsideSubstrate
+                        | SiteDiagnostic::AmbiguousStrandGeometry
+                        | SiteDiagnostic::UnsupportedMechanism
                 )
             }) {
                 return Ok(Relation::Undetermined);
             }
-            let (Some(top), Some(bottom)) = (site.top_cut, site.bottom_cut) else {
+            if site.cuts.is_empty() || site.cuts.iter().any(|cut| cut.bounded.is_none()) {
                 return Ok(Relation::Undetermined);
-            };
-            Ok(
-                match (
-                    region.contains_boundary(top),
-                    region.contains_boundary(bottom),
-                ) {
-                    (true, true) => Relation::Inside,
-                    (false, false) => Relation::Outside,
-                    _ => Relation::Crossing,
-                },
-            )
+            }
+            let mut inside = false;
+            let mut outside = false;
+            for cut in &site.cuts {
+                let boundaries = match cut.bounded {
+                    Some(collagene_model::restriction::Cleavage::Paired(pair)) => {
+                        vec![pair.top, pair.bottom]
+                    }
+                    Some(collagene_model::restriction::Cleavage::Nick { boundary, .. }) => {
+                        vec![boundary]
+                    }
+                    None => return Ok(Relation::Undetermined),
+                };
+                for boundary in boundaries {
+                    if region.contains_boundary(boundary as usize) {
+                        inside = true;
+                    } else {
+                        outside = true;
+                    }
+                }
+            }
+            Ok(match (inside, outside) {
+                (true, false) => Relation::Inside,
+                (false, true) => Relation::Outside,
+                _ => Relation::Crossing,
+            })
         }
     }
 }
@@ -230,15 +247,22 @@ fn validate_site(site: &InspectionSite, region: &Region) -> Result<(), Error> {
     let n = region.length;
     if site.spans.is_empty()
         || site.spans.len() > 2
-        || site.diagnostics.len() > 3
+        || site.diagnostics.len() > 4
         || site.recognition_start >= n
         || site.recognition_length == 0
         || site.recognition_length > 64
         || site.recognition_length > n
-        || site.top_cut.is_some_and(|cut| cut > n)
-        || site.bottom_cut.is_some_and(|cut| cut > n)
+        || site.cuts.len() > collagene_model::restriction::MAX_CUTS
     {
         return Err(bad("invalid site geometry or bounds"));
+    }
+    if site
+        .diagnostics
+        .iter()
+        .enumerate()
+        .any(|(index, diagnostic)| site.diagnostics[..index].contains(diagnostic))
+    {
+        return Err(bad("duplicate restriction site diagnostic"));
     }
     let first = site.recognition_length.min(n - site.recognition_start);
     let wraps = first < site.recognition_length;
@@ -251,19 +275,13 @@ fn validate_site(site: &InspectionSite, region: &Region) -> Result<(), Error> {
     {
         return Err(bad("recognition spans disagree with reference coordinates"));
     }
-    for (cut, raw) in [
-        (site.top_cut, site.top_boundary),
-        (site.bottom_cut, site.bottom_boundary),
-    ] {
-        if let Some(cut) = cut {
-            let agrees = if region.topology == Topology::Circular {
-                cut % n == raw.rem_euclid(n as i64) as usize
-            } else {
-                raw >= 0 && raw as u64 == cut as u64
-            };
-            if !agrees {
-                return Err(bad("strand boundary disagrees with cut coordinate"));
-            }
+    for (index, cut) in site.cuts.iter().enumerate() {
+        if cut.cut_index != index || cut.validate_shape(n).is_err() {
+            return Err(bad("cut ordinals disagree with the mechanism roster"));
+        }
+        let expected = cut.raw.bounded(n, region.topology);
+        if cut.bounded.is_some() && cut.bounded != expected {
+            return Err(bad("strand boundaries disagree with substrate coordinates"));
         }
     }
     Ok(())

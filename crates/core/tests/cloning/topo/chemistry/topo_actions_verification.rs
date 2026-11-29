@@ -237,8 +237,7 @@ fn actual54calls_to50paired_plus4free_then_ecori_digest_matches_frozen25bp_targe
         &[collagene_core::sequence::analysis::Enzyme {
             name: "Independent EcoRI cut geometry".into(),
             recognition: "GAATTC".into(),
-            top_cut: 1,
-            bottom_cut: 5,
+            mechanism: collagene_model::restriction::Mechanism::paired(1, 5),
         }],
     )
     .unwrap();
@@ -415,7 +414,7 @@ fn current_action_encoding_preserves_original_source_context() {
     let r = select(&inputs, r);
     let target = Molecule::dna("Independent", ORIGINAL_MAIN, Topology::Circular).unwrap();
     let p = plan(&inputs, r, &target);
-    assert_eq!(postcard::to_allocvec(&p.steps[0]).unwrap()[0], 19);
+    assert_eq!(postcard::to_allocvec(&p.steps[0]).unwrap()[0], 20);
     let candidate = transfer::Candidate::new(p.clone());
     let bytes = transfer::save_candidate(&candidate).unwrap();
     assert_eq!(
@@ -423,7 +422,7 @@ fn current_action_encoding_preserves_original_source_context() {
         protocol::schema::CANDIDATE_SCHEMA_VERSION
     );
     let mut old = bytes;
-    old[4..6].copy_from_slice(&13u16.to_le_bytes());
+    old[4..6].copy_from_slice(&(protocol::schema::CANDIDATE_SCHEMA_VERSION - 1).to_le_bytes());
     assert!(transfer::load_candidate(&old).is_err());
     let encoded = protocol::request::Request::encode(&protocol::request::Request {
         id: 2001,
@@ -435,11 +434,11 @@ fn current_action_encoding_preserves_original_source_context() {
     })
     .unwrap();
     let mut old = encoded.clone();
-    old[4..6].copy_from_slice(&65u16.to_le_bytes());
+    old[4..6].copy_from_slice(&(protocol::schema::WORKER_SCHEMA_VERSION - 1).to_le_bytes());
     assert!(protocol::execution::process_request(&old).is_err());
     let response = protocol::execution::process_request(&encoded).unwrap();
     let mut old = response.clone();
-    old[4..6].copy_from_slice(&65u16.to_le_bytes());
+    old[4..6].copy_from_slice(&(protocol::schema::WORKER_SCHEMA_VERSION - 1).to_le_bytes());
     assert!(protocol::response::Response::decode(&old).is_err());
     let protocol::schema::AnalysisResult::Verification(current) =
         protocol::response::Response::decode(&response)
@@ -672,7 +671,7 @@ fn native_plan12_and_generic_run_sidecar_keep_main_and_excised_source_events_his
         if name == "manifest.json" {
             let mut manifest: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
             assert_eq!(manifest["plan_schema"], workspace::PLAN_SCHEMA_VERSION);
-            manifest["plan_schema"] = 11.into();
+            manifest["plan_schema"] = (workspace::PLAN_SCHEMA_VERSION - 1).into();
             bytes = serde_json::to_vec(&manifest).unwrap();
         }
         output

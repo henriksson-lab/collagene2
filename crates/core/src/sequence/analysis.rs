@@ -1,6 +1,6 @@
 use collagene_model::*;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub fn base_mask(base: u8) -> u8 {
     match base {
@@ -182,8 +182,28 @@ fn find_with_work(
 pub struct Enzyme {
     pub name: String,
     pub recognition: String,
-    pub top_cut: i32,
-    pub bottom_cut: i32,
+    pub mechanism: restriction::Mechanism,
+}
+
+impl Enzyme {
+    /// Borrowed admission before recognition-pattern or mechanism copies.
+    pub fn validate(&self) -> Result<(), Error> {
+        if self.name.is_empty()
+            || self.name.len() > 64
+            || !self.name.bytes().all(|b| b.is_ascii_graphic() || b == b' ')
+            || self.recognition.is_empty()
+            || self.recognition.len() > 64
+            || !self
+                .recognition
+                .bytes()
+                .all(|b| b"ACGTRYSWKMBDHVN".contains(&b))
+        {
+            return Err(Error::Format(
+                "restriction enzyme name/recognition exceeds its canonical shape".into(),
+            ));
+        }
+        self.mechanism.validate()
+    }
 }
 
 /// A small factual starter set, not a supplier-condition or methylation database.
@@ -206,8 +226,7 @@ pub fn starter_enzymes() -> Vec<Enzyme> {
     .map(|(n, r, t, b)| Enzyme {
         name: n.into(),
         recognition: r.into(),
-        top_cut: t,
-        bottom_cut: b,
+        mechanism: restriction::Mechanism::paired(t, b),
     })
     .collect()
 }
@@ -217,9 +236,24 @@ pub struct CutSite {
     pub enzyme: String,
     pub recognition_start: usize,
     pub reverse: bool,
-    pub top_cut: usize,
-    pub bottom_cut: usize,
+    /// Ordinal in the exact mechanism, never a guessed first pair.
+    pub cut_index: usize,
+    /// Raw signed boundaries preserve circular stagger before normalization.
+    pub cleavage: restriction::Cleavage,
     pub certain: bool,
+}
+
+impl CutSite {
+    pub fn require_pair(
+        &self,
+        length: usize,
+        topology: Topology,
+    ) -> Result<restriction::PairedBreak, Error> {
+        self.cleavage
+            .bounded(length, topology)
+            .ok_or_else(|| Error::Coordinates("cut outside molecule".into()))?
+            .require_pair()
+    }
 }
 
 pub fn restriction_sites(mol: &Molecule, enzyme: &Enzyme) -> Result<Vec<CutSite>, Error> {
@@ -237,50 +271,48 @@ pub fn restriction_sites_with_budget(
             "restriction analysis requires DNA".into(),
         ));
     }
+    enzyme.validate()?;
     let recognition = Sequence::dna(&enzyme.recognition)?;
-    let n = mol.sequence.len() as i64;
-    let m = recognition.len() as i64;
+    enzyme.mechanism.require_cuts()?;
+    if recognition.reverse_complement()? == recognition
+        && !enzyme.mechanism.orientation_invariant(recognition.len())?
+    {
+        return Err(Error::Unsupported("palindromic recognition does not select the declared asymmetric strand-cut orientation".into()));
+    }
     let mut sites = vec![];
     for hit in find_matches_with_budget(mol, &enzyme.recognition, true, budget)? {
-        let offset = hit.start as i64;
-        let (top, bottom) = if hit.reverse {
-            (
-                offset + m - i64::from(enzyme.bottom_cut),
-                offset + m - i64::from(enzyme.top_cut),
-            )
-        } else {
-            (
-                offset + i64::from(enzyme.top_cut),
-                offset + i64::from(enzyme.bottom_cut),
-            )
-        };
-        if mol.topology == Topology::Linear && (top < 0 || bottom < 0 || top > n || bottom > n) {
-            return Err(Error::Unsupported(format!(
-                "{} recognition site at base {} lacks sequence for both modeled strand cuts",
-                enzyme.name,
-                hit.start + 1
-            )));
-        }
-        let pos = |v: i64| {
-            if mol.topology == Topology::Circular {
-                v.rem_euclid(n) as usize
-            } else {
-                v as usize
+        for (cut_index, cleavage) in enzyme
+            .mechanism
+            .placed(recognition.len(), hit.start, hit.reverse)?
+            .into_iter()
+            .enumerate()
+        {
+            if cleavage.bounded(mol.sequence.len(), mol.topology).is_none() {
+                return Err(Error::Unsupported(format!(
+                    "{} recognition site at base {} lacks the complete modeled strand-cut substrate",
+                    enzyme.name,
+                    hit.start + 1
+                )));
             }
-        };
-        sites.push(CutSite {
-            enzyme: enzyme.name.clone(),
-            recognition_start: hit.start,
-            reverse: hit.reverse,
-            top_cut: pos(top),
-            bottom_cut: pos(bottom),
-            certain: hit.certain,
-        });
+            if sites.len() >= 100_000 {
+                return Err(Error::TooLarge);
+            }
+            sites.push(CutSite {
+                enzyme: enzyme.name.clone(),
+                recognition_start: hit.start,
+                reverse: hit.reverse,
+                cut_index,
+                cleavage,
+                certain: hit.certain,
+            });
+        }
     }
     Ok(sites)
 }
 
-/// Predicted lengths along the reference/top strand. Assumes cleavage; no methylation inference.
+/// Reference/top-strand interval lengths at actual top-strand cuts, including
+/// top nicks. Bottom-only nicks do not partition this axis. These are not duplex
+/// fragment lengths, and do not establish methylation eligibility.
 pub fn digest_lengths(mol: &Molecule, sites: &[CutSite]) -> Result<Vec<usize>, Error> {
     let n = mol.sequence.len();
     if sites.iter().any(|s| !s.certain) {
@@ -288,19 +320,28 @@ pub fn digest_lengths(mol: &Molecule, sites: &[CutSite]) -> Result<Vec<usize>, E
             "ambiguous restriction sites cannot establish a complete digest".into(),
         ));
     }
-    if sites.iter().any(|s| s.top_cut > n || s.bottom_cut > n) {
-        return Err(Error::Coordinates("cut outside molecule".into()));
-    }
-    let cuts: BTreeSet<usize> = sites
-        .iter()
-        .map(|s| {
-            if mol.topology == Topology::Circular {
-                s.top_cut % n
-            } else {
-                s.top_cut
+    let mut cuts = BTreeSet::new();
+    for site in sites {
+        let bounded = site
+            .cleavage
+            .bounded(n, mol.topology)
+            .ok_or_else(|| Error::Coordinates("cut outside molecule".into()))?;
+        match bounded {
+            restriction::Cleavage::Paired(pair) => {
+                cuts.insert(pair.top as usize);
             }
-        })
-        .collect();
+            restriction::Cleavage::Nick {
+                strand: restriction::CutStrand::Top,
+                boundary,
+            } => {
+                cuts.insert(boundary as usize);
+            }
+            restriction::Cleavage::Nick {
+                strand: restriction::CutStrand::Bottom,
+                ..
+            } => {}
+        }
+    }
     if cuts.is_empty() {
         return Ok(vec![n]);
     }
@@ -322,7 +363,7 @@ pub fn digest_lengths(mol: &Molecule, sites: &[CutSite]) -> Result<Vec<usize>, E
     Ok(lengths)
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Primer {
@@ -349,6 +390,15 @@ impl Primer {
     }
 }
 
+/// Exact input-occurrence roles; indices address the two supplied primer arguments.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct PcrPrimerWitness {
+    pub forward_index: usize,
+    pub reverse_index: usize,
+    pub forward_primer: String,
+    pub reverse_primer: String,
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PcrProduct {
     pub template_strand: crate::chemistry::Strand,
@@ -356,8 +406,31 @@ pub struct PcrProduct {
     pub forward_start: usize,
     pub reverse_start: usize,
     pub crosses_origin: bool,
-    pub forward_primer: String,
-    pub reverse_primer: String,
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PcrPrimerWitness, 4>")]
+    pub primer_witnesses: Vec<PcrPrimerWitness>,
+}
+
+impl PcrProduct {
+    /// Documentary role roster shape only; fresh native enumeration establishes binding.
+    pub fn validate_primer_witnesses(&self) -> Result<(), Error> {
+        if self.primer_witnesses.is_empty() || self.primer_witnesses.len() > 4 {
+            return Err(Error::TooLarge);
+        }
+        let mut roles = BTreeSet::new();
+        for role in &self.primer_witnesses {
+            if role.forward_index > 1
+                || role.reverse_index > 1
+                || role.forward_primer.len() > 256
+                || role.reverse_primer.len() > 256
+                || !roles.insert((role.forward_index, role.reverse_index))
+            {
+                return Err(Error::Unsupported(
+                    "Invalid exact-PCR primer occurrence roster".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Enumerate exact, non-overlapping binding geometries for both oligos in both roles.
@@ -375,22 +448,32 @@ pub fn simulate_pcr(
     forward: &Primer,
     reverse: &Primer,
 ) -> Result<Vec<PcrProduct>, Error> {
-    let mut seen = BTreeSet::new();
-    Ok(simulate_pcr_geometry(mol, forward, reverse)?
-        .into_iter()
-        .filter_map(|g| {
-            let p = g.product;
-            let key = (
-                p.forward_start,
-                p.reverse_start,
-                blake3::hash(p.sequence.as_str().as_bytes())
-                    .to_hex()
-                    .to_string(),
-            );
-            seen.insert(key).then_some(p)
-        })
-        .collect())
+    let mut seen = BTreeMap::new();
+    let mut products: Vec<PcrProduct> = vec![];
+    for geometry in simulate_pcr_geometry(mol, forward, reverse)? {
+        let p = geometry.product;
+        let key = (
+            p.forward_start,
+            p.reverse_start,
+            blake3::hash(p.sequence.as_str().as_bytes())
+                .to_hex()
+                .to_string(),
+        );
+        if let Some(index) = seen.get(&key).copied() {
+            let existing: &mut PcrProduct = &mut products[index];
+            for witness in p.primer_witnesses {
+                if !existing.primer_witnesses.contains(&witness) {
+                    existing.primer_witnesses.push(witness);
+                }
+            }
+        } else {
+            seen.insert(key, products.len());
+            products.push(p);
+        }
+    }
+    Ok(products)
 }
+
 pub fn simulate_pcr_geometry(
     mol: &Molecule,
     forward: &Primer,
@@ -422,6 +505,9 @@ pub fn simulate_pcr_geometry_view_with_budget(
         ));
     }
     for primer in [forward, reverse] {
+        if primer.name.len() > 256 {
+            return Err(Error::TooLarge);
+        }
         budget.charge(primer.name.len())?;
         budget.charge(primer.annealing.len())?;
         budget.charge(primer.tail.len())?;
@@ -467,8 +553,9 @@ pub fn simulate_pcr_geometry_view_with_budget(
         return Err(Error::Unsupported("too many possible primer pairs".into()));
     }
     let n = mol.sequence.len();
-    let mut products = vec![];
-    let mut seen = BTreeSet::new();
+    let mut products: Vec<PcrGeometryProduct> = vec![];
+    let mut seen = BTreeMap::new();
+    let mut witness_bytes = 0usize;
     let mut product_bases = 0usize;
     for (fi, forward) in primers.iter().enumerate() {
         for (ri, reverse) in primers.iter().enumerate() {
@@ -522,7 +609,27 @@ pub fn simulate_pcr_geometry_view_with_budget(
                         reverse_tail.len(),
                         length,
                     );
-                    if seen.insert(key) {
+                    // Admit every role witness before copying labels. The binding-pair
+                    // ceiling above also bounds the total witness roster to 10,000.
+                    let bytes = 128 + forward.name.len() + reverse.name.len();
+                    witness_bytes = witness_bytes.checked_add(bytes).ok_or(Error::TooLarge)?;
+                    if witness_bytes > 4 * 1024 * 1024 {
+                        return Err(Error::TooLarge);
+                    }
+                    budget.charge(bytes)?;
+                    let witness = PcrPrimerWitness {
+                        forward_index: fi,
+                        reverse_index: ri,
+                        forward_primer: forward.name.clone(),
+                        reverse_primer: reverse.name.clone(),
+                    };
+                    if let Some(index) = seen.get(&key).copied() {
+                        let existing: &mut PcrGeometryProduct = &mut products[index];
+                        if !existing.product.primer_witnesses.contains(&witness) {
+                            existing.product.primer_witnesses.push(witness);
+                        }
+                    } else {
+                        seen.insert(key, products.len());
                         product_bases += product_length;
                         products.push(PcrGeometryProduct {
                             template_length: length,
@@ -534,8 +641,7 @@ pub fn simulate_pcr_geometry_view_with_budget(
                                 forward_start: f.start,
                                 reverse_start: r.start,
                                 crosses_origin: f.start + length > n,
-                                forward_primer: forward.name.clone(),
-                                reverse_primer: reverse.name.clone(),
+                                primer_witnesses: vec![witness],
                             },
                         });
                     }
@@ -593,8 +699,7 @@ mod restriction_budget_tests {
         let enzyme = Enzyme {
             name: "EcoRI".into(),
             recognition: "GAATTC".into(),
-            top_cut: 1,
-            bottom_cut: 5,
+            mechanism: collagene_model::restriction::Mechanism::paired(1, 5),
         };
         let mut exact = ExactSearchBudget::new(100_000).unwrap();
         let sites = restriction_sites_with_budget(&source, &enzyme, &mut exact).unwrap();
@@ -602,8 +707,14 @@ mod restriction_budget_tests {
         assert_eq!(
             (
                 sites[0].recognition_start,
-                sites[0].top_cut,
-                sites[0].bottom_cut
+                sites[0]
+                    .require_pair(source.sequence.len(), source.topology)
+                    .unwrap()
+                    .top,
+                sites[0]
+                    .require_pair(source.sequence.len(), source.topology)
+                    .unwrap()
+                    .bottom
             ),
             (4, 5, 9)
         );
@@ -644,8 +755,7 @@ mod restriction_budget_tests {
         let enzyme = Enzyme {
             name: "EcoRI".into(),
             recognition: "GAATTC".into(),
-            top_cut: 1,
-            bottom_cut: 5,
+            mechanism: collagene_model::restriction::Mechanism::paired(1, 5),
         };
         let mut exact = ExactSearchBudget::new(100_000).unwrap();
         assert!(
@@ -671,8 +781,7 @@ mod restriction_budget_tests {
         let bsa = Enzyme {
             name: "BsaI".into(),
             recognition: "GGTCTC".into(),
-            top_cut: 7,
-            bottom_cut: 11,
+            mechanism: collagene_model::restriction::Mechanism::paired(7, 11),
         };
         let mut attempted = ExactSearchBudget::new(100_000).unwrap();
         assert!(restriction_sites_with_budget(&edge, &bsa, &mut attempted).is_err());

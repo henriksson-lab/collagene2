@@ -1,7 +1,7 @@
 # Collagene 2 implementation status
 
-The implementation goal remains active. The [project plan](PROJECT_PLAN.md) is the
-current scope and the [delivery queue](DELIVERY_AUDIT.md#current-implementation-queue)
+The current goal is to stabilize the integrated batch, with the foldable right-hand
+menu prioritized, then close it as requested by the user. The [project plan](PROJECT_PLAN.md) retains the broader scope and the [delivery queue](DELIVERY_AUDIT.md#current-implementation-queue)
 records remaining feature work. The user's final product review is the primary
 acceptance step. Historical checkpoints retain their evidence in Git and the
 linked audit records; they are not additional unfinished plans.
@@ -9,27 +9,54 @@ linked audit records; they are not additional unfinished plans.
 Application/scientific code is independently implemented and MIT licensed. Runtime
 scientific operations use Rust libraries, without external scientific programs.
 
-## Current source
+## Working next-phase batch
+
+Current source adds backend-only downloads, typed import/design controls,
+clearer enzyme selection, reviewed multi-file migration, selected Geneious and
+Benchling sequence profiles, mixed-ion primer conditions, constrained positional
+primer design, and bounded hairpin/dimer energies shared by single and pool
+analysis. Benchling account connections are member/session bound and temporary.
+
+The expanded catalogue is sealed at schema7/edition2026-11-29.5:
+250 enzyme identities,267 formulations and286 sources. One canonical cut model
+represents paired breaks, multiple breaks and single-strand nicks; unsupported
+mechanisms remain explicit. All60 assembly definitions use the current edition.
+Applied simultaneous/sequential digestion and its UI/MCP callers use the existing
+verified plan executor and retain the whole fragment pool. Annotation/inspector
+sections and all four secondary tool-menu groups are foldable.
+
+The integrated batch passes the focused18-package native build, WASM web-bin
+check,841 distinct selected cases and the actual255-tool memory-only MCP stdio
+check. Unchanged passing results are reused; corrected affected cases supersede
+earlier failures. This is scoped evidence, not whole-workspace or installed-platform
+acceptance. [Stable integration record](audits/next-phase-stable-integration.json).
+
+Current global versions: worker159, candidate46/workspace plan44, assembly draft35,
+science50, material derivation8 (record/capsule7), MCP255 tools. Structure energies
+currently apply only to the explicit37°C/1MNaCl reference profile. Broader native
+format dialects and unsupported restriction mechanisms remain queued. Broad GUI
+cleanup and the unified cloning-workspace redesign are deferred by the user.
+The updated frontend delivery build is finishing;8082 still serves the previous
+published checkpoint until staging and cutover complete. No graphical acceptance
+is claimed.
+
+## Published checkpoint
 
 | Item | Current version |
 | --- | --- |
-| Worker protocol | 155 |
+| Worker protocol | 156 |
 | Candidate / workspace plan | 43 / 41 |
 | Active assembly draft / combinatorial design | 32 / 9 |
 | Scientific engine | science-47 |
 | Physical recombination model / engine | lambda-int-completed-exchange-1 / physical-recombination-1 |
-| Native MCP tools | 247 |
+| Native MCP tools | 251 |
 
-Current source passes native and WASM compilation, **124 focused cases** and the
-actual **247-tool memory-only MCP stdio check**. This batch covers the current
-reference/numbering representation and simultaneous alignment tracks/exports.
-Exact commands, binary identities, case inventory, corrected source-capture
-packaging and scope are in the [current evidence](audits/reference-tracks-current-integration.json).
-The preceding array, Golden Gate and formulation/lambda batch retains its
-[90-case evidence](audits/formulations-lambda-current-integration.json).
-Earlier cloning/codon/SDK runs retain their separately scoped passing evidence;
-overlapping counts must not be added as full coverage. No graphical, provider or
-installed-platform acceptance is claimed.
+The published `d47a743` source checkpoint passes native/WASM compilation and the
+connected **321-unique-case** focused batch (204 unchanged exact-binary results
+reused, 117 executed), plus the actual **251-tool memory-only MCP stdio check**.
+[Connected evidence](audits/connected-workflows-current-integration.json).
+Earlier evidence remains scoped to its checkpoint; overlapping counts are not
+added as full coverage. No graphical or installed-platform acceptance is claimed.
 
 The current cloning integration includes live-plan Golden Gate inspection and
 keyed selection, connected stage editing, joint junction placement review, saved
@@ -53,9 +80,9 @@ CDR/supported-interval exports add source-bound TSV, protein FASTA and colored H
 for proteins and focused alignment rows, with passing source/gap-map fixtures.
 [Current handoff](SESSION_HANDOFF.md).
 
-The restriction catalogue has41 enzyme identities and29 source-specific
-formulations, including12 added ordinary/HF records and explicit archived KpnI
-documentation. All60 installed assembly profiles have coherent current pins.
+The restriction catalogue edition2026-11-29.3 has41 enzyme identities and47
+source-specific formulations, with explicit archived KpnI documentation. This
+is a subset; all current NEB products are required in the next phase. All60 installed assembly profiles have coherent current pins.
 The exact mouse C57BL/6J lambda scope adds3 V and6 admitted J references, retains
 one omitted provider record and distinguishes actual10/11-residue FR4 alternatives.
 It supports IMGT numbering/regions only and is separate from C57BL/6 heavy scope.
@@ -65,8 +92,9 @@ human/mouse four-locus TCR references and rhesus lambda are now checked source.
 Named mouse8A/84A positions and actual J129 extents survive source-bound analysis;
 taxonomy/cohort is separate metadata. Alignment rows retain independent settings,
 candidates and global/per-row visibility, with atomic multi-row TSV/FASTA/HTML
-exports. AHo, further accepted species, genuine linked nucleotide details and
-the remaining18 restriction formulations are separate source-only work.
+exports. AHo, accepted additional species, genuine linked nucleotide details
+and the additional18 restriction formulations are implemented in the connected
+checkpoint, within their explicitly admitted scientific profiles.
 
 Cloning methods, supported external format profiles and platforms are summarized
 in the [README](../README.md). Current workflows include target verification,
@@ -179,26 +207,23 @@ acceptance from that historical preview record.
 
 ## Remaining feature work
 
-- Extend the checked reference/numbering scope with AHo and the remaining accepted
-  species/chains; finish genuine linked nucleotide detail and exports.
-  Existing selected-reference mismatch/bulge analysis remains implemented. Broader
-  reference-provider/index and supported profile scope remains in the plan.
-- Extend antibody analysis from the Benchling/Geneious GUI and feature comparison,
-  including independently supported scheme/species/chain coverage and calibration.
-- Complete restriction condition data/presets. Cloning protocol-step and native
-  ancestry retention pass the current verification batch; target-free PCR/digest
-  inspection remains explicitly limited to geometry.
-- Complete the reviewed F36–F41 additions and queue extensions. The first
-  assembly-standard, oligo-binding and construct-QC paths are integrated; broader
-  predicates/profiles and wizard/protocol coverage remain. Barcode scope is
-  awaiting clarification. [Current partition](PROJECT_PLAN.md#implementation-partition-of-the-expanded-feature-queue).
-- Retain the documented advanced contig-layout and real corpus gaps alongside
-  current implemented read assembly; do not reopen deferred BAM/BAI work.
-- Finish connected ownership follow-up with the next relevant feature changes,
-  then current-source graphical/performance/platform review. The current official
-  layout inventory has1,698 Rust files in307 directories, zero violations and no
-  3,000-line warnings. The File menu is now a focused319-line component.
-  [Refactor queue](audits/REFACTOR_PLAN.md).
+The [next implementation phase](PROJECT_PLAN.md#next-implementation-phase--primers-migration-and-restriction-enzymes)
+and [delivery queue](DELIVERY_AUDIT.md#current-implementation-queue) are authoritative.
+
+- First: backend-only downloads throughout remote retrieval and product-facing
+  cleanup, including discoverable Virtual digest/enzyme selection, clear analysis
+  navigation, no raw JSON/event IDs and removal of developer export actions.
+- In parallel: richer primer chemistry/structures/pools/constrained design;
+  bounded migration and native vendor formats; full NEB catalogue with
+  methylation, buffer compatibility and simultaneous/sequential digest planning.
+- Then: protein-to-DNA feature projection, additional codon hosts, intent-generated
+  new control constructs, partial-homology annotation transfer and further
+  explicitly supported antibody profiles. Delivered finite AHo/species/linked
+  detail profiles are not missing features.
+- Retain documented advanced contig-layout/corpus gaps without reopening BAM/BAI.
+  Graphical/performance/platform review follows source completion and is primarily
+  the user's product review. Latest source layout inventory:1,735 Rust files in318
+  directories, zero violations and zero3,000-line warnings.
 
 ELN/inventory/freezers/stocks/barcodes, instrument/automation interfaces,
 scheduling/reporting, OpenGel comparison/formats, external Primer3/MSA engine

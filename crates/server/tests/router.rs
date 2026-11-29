@@ -1586,6 +1586,15 @@ impl Drop for SourceDrop {
     }
 }
 impl collagene_source_gateway::Backend for FixtureSource {
+    async fn benchling(
+        &self,
+        _client: Arc<collagene_sources::benchling::SequenceClient>,
+        _kind: collagene_sources::benchling::SequenceKind,
+        _id: String,
+    ) -> Result<collagene_core::formats::sequence::ImportReport, collagene_sources::SourceError>
+    {
+        self.import(String::new(), None).await
+    }
     async fn import(
         &self,
         _: String,
@@ -1936,4 +1945,116 @@ async fn source_cancel_bypasses_occupied_heavy_lane_without_releasing_reply_leas
         call(&app, &auth, &browse()).await.outcome,
         wire::Outcome::Success(_)
     ));
+}
+
+#[tokio::test]
+async fn benchling_session_import_uses_member_auth_and_existing_source_route_without_secret_replies()
+ {
+    use collagene_source_gateway::wire as source;
+    let backend = fake_source(false);
+    let calls = backend.calls.clone();
+    let (app, auth) = source_fixture(Limits::default(), backend);
+    let connect = source::encode_request(&source::Request {
+        id: 1,
+        client: [21; 32],
+        operation: source::Operation::ConnectBenchling {
+            tenant_origin: "https://team.benchling.com".into(),
+            credential: source::BenchlingCredential::ApiKey("PRIVATE_BENCHLING_TEST_KEY".into()),
+        },
+    })
+    .unwrap();
+    let mut unsigned = source_request(&auth, Body::from(connect.clone()));
+    unsigned.headers_mut().remove(header::AUTHORIZATION);
+    let denied = app.clone().oneshot(unsigned).await.unwrap();
+    assert_eq!(denied.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    let connected = app
+        .clone()
+        .oneshot(source_request(&auth, Body::from(connect)))
+        .await
+        .unwrap();
+    assert_eq!(connected.status(), StatusCode::OK);
+    let bytes = to_bytes(connected.into_body(), source::MAX_RESPONSE)
+        .await
+        .unwrap();
+    assert!(
+        !bytes
+            .windows(b"PRIVATE_BENCHLING_TEST_KEY".len())
+            .any(|value| value == b"PRIVATE_BENCHLING_TEST_KEY")
+    );
+    let source::Output::BenchlingConnected(connection) =
+        source::decode_response(&bytes).unwrap().result.unwrap()
+    else {
+        panic!("expected connection");
+    };
+    assert_eq!(connection.tenant_origin, "https://team.benchling.com/");
+    // Consuming a real HTTP reply releases its server-side response lease.
+    drop(bytes);
+    // Connecting performs no provider request and does not imply valid access.
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    let import = |id| {
+        source::encode_request(&source::Request {
+            id,
+            client: [21; 32],
+            operation: source::Operation::ImportBenchling {
+                connection: connection.handle,
+                kind: source::SequenceKind::Dna,
+                sequence_id: "seq_independent".into(),
+            },
+        })
+        .unwrap()
+    };
+    let reply = app
+        .clone()
+        .oneshot(source_request(&auth, Body::from(import(2))))
+        .await
+        .unwrap();
+    assert_eq!(reply.status(), StatusCode::OK);
+    let bytes = to_bytes(reply.into_body(), source::MAX_RESPONSE)
+        .await
+        .unwrap();
+    assert!(matches!(
+        source::decode_response(&bytes).unwrap().result,
+        Ok(source::Output::Imported(_))
+    ));
+    drop(bytes);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    let disconnect = source::encode_request(&source::Request {
+        id: 3,
+        client: [21; 32],
+        operation: source::Operation::DisconnectBenchling {
+            connection: connection.handle,
+        },
+    })
+    .unwrap();
+    let reply = app
+        .clone()
+        .oneshot(source_request(&auth, Body::from(disconnect)))
+        .await
+        .unwrap();
+    let bytes = to_bytes(reply.into_body(), source::MAX_RESPONSE)
+        .await
+        .unwrap();
+    assert!(matches!(
+        source::decode_response(&bytes).unwrap().result,
+        Ok(source::Output::BenchlingDisconnected { found: true })
+    ));
+    drop(bytes);
+    let denied = app
+        .oneshot(source_request(&auth, Body::from(import(4))))
+        .await
+        .unwrap();
+    assert_eq!(denied.status(), StatusCode::OK);
+    let bytes = to_bytes(denied.into_body(), source::MAX_RESPONSE)
+        .await
+        .unwrap();
+    assert_eq!(
+        source::decode_response(&bytes)
+            .unwrap()
+            .result
+            .unwrap_err()
+            .code,
+        source::ErrorCode::Forbidden
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
 }

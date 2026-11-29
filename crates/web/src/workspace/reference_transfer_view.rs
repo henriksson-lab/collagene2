@@ -86,10 +86,10 @@ fn location_label(location: &collagene_model::Location) -> String {
                 if *after { ">" } else { "" },
                 end
             ),
-            _ => "complemented compound location; full structure in JSON".into(),
+            _ => "Complement of multiple intervals".into(),
         },
-        Location::Join(parts) => format!("join · {} parts; full structure in JSON", parts.len()),
-        Location::Order(parts) => format!("order · {} parts; full structure in JSON", parts.len()),
+        Location::Join(parts) => format!("Joined annotation · {} intervals", parts.len()),
+        Location::Order(parts) => format!("Ordered annotation · {} intervals", parts.len()),
         Location::Unresolved(_) => "unresolved location; original evidence retained".into(),
     }
 }
@@ -243,49 +243,7 @@ pub fn ReferencePastePanel(
             run.run(false);
         }
     });
-    let download_preview = move |_| {
-        let Some(shown) = report.get_untracked() else {
-            return;
-        };
-        let result = (|| {
-            guard.run(opened.get_value())?;
-            let bytes = serde_json::to_vec(shown.as_ref()).map_err(|e| e.to_string())?;
-            if bytes.len() > collagene_core::formats::sequence::MAX_IMPORT_BYTES {
-                return Err("Reference preview exceeds the JSON export limit.".into());
-            }
-            crate::io::download::ExportArtifact::prepare(
-                "annotated-reference-paste.json",
-                "application/json",
-                &bytes,
-            )
-        })();
-        match result {
-            Ok(artifact) => {
-                let check = move || {
-                    if status.try_get_untracked().is_none() {
-                        return Err("Export review closed.".into());
-                    }
-                    if !report.with_untracked(|current| {
-                        current.as_ref().is_some_and(|r| Arc::ptr_eq(r, &shown))
-                    }) {
-                        return Err("Reference preview changed.".into());
-                    }
-                    guard.run(opened.get_value())
-                };
-                let completion = check.clone();
-                artifact.complete_guarded(check, move |result| {
-                    if completion().is_err() {
-                        return;
-                    }
-                    status.set(match result {
-                        Ok(()) => "Reference preview saved.".into(),
-                        Err(error) => error,
-                    });
-                });
-            }
-            Err(error) => status.set(error),
-        }
-    };
+
     view! {
         <section class="reference-paste-review">
             <h3>"Paste reference with annotations"</h3>
@@ -321,8 +279,8 @@ pub fn ReferencePastePanel(
                     </details>
                 }
             })}
-            <p class="helper">"Location labels summarize compound annotations; full locations, qualifiers and source evidence remain in the preview JSON and retained native reference."</p>
-            <button class="button secondary" disabled=move||busy.get()||report.get().is_none() on:click=download_preview>"Download complete reference preview"</button>
+            <p class="helper">"Full annotation details are retained in the saved document."</p>
+
             <div class="method-row-actions"><button class="button primary" disabled=move||busy.get()||report.get().is_none() on:click=move|_|run.run(true)>"Apply reference paste"</button><button class="button secondary" on:click=move|_|cancel.run(())>"Cancel"</button></div>
         </section>
     }.into_any()

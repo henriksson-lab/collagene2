@@ -1,0 +1,135 @@
+{
+  "scope": "Connected next-phase base batch before the subsequent UI comparison/import cleanup and staged primer-science integration",
+  "checks": {
+    "head": "d47a743d407849e3b08d7de12a35fbffaca89e2e",
+    "checks": {
+      "native": {
+        "exit_code": 0,
+        "seconds": 559.528519961983
+      },
+      "wasm": {
+        "exit_code": 0,
+        "seconds": 268.98571888601873
+      }
+    },
+    "source_changed_during_checks": []
+  },
+  "commands": {
+    "native": {
+      "command": [
+        "cargo",
+        "test",
+        "--no-run",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-core",
+        "-p",
+        "collagene-mcp",
+        "-p",
+        "collagene-web",
+        "-p",
+        "collagene-recombination",
+        "-p",
+        "collagene-assembly-standards",
+        "-p",
+        "collagene-desktop-host",
+        "-p",
+        "collagene-desktop-mcp",
+        "-p",
+        "collagene-desktop-sync-host",
+        "-p",
+        "collagene-library-host",
+        "-p",
+        "collagene-library-sharing",
+        "-p",
+        "collagene-repository",
+        "-p",
+        "collagene-design-exchange",
+        "-p",
+        "collagene-enzyme-catalog",
+        "-p",
+        "collagene-antibody-numbering",
+        "--features",
+        "collagene-core/json-schema",
+        "--tests",
+        "--bins",
+        "--message-format=json"
+      ],
+      "env": {
+        "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+        "TMPDIR": "/big/temp/collagene2-tmp",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_TEST_DEBUG": "0"
+      }
+    },
+    "wasm": {
+      "command": [
+        "cargo",
+        "check",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-web",
+        "--bins",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--message-format=json"
+      ],
+      "env": {
+        "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+        "TMPDIR": "/big/temp/collagene2-tmp",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_TEST_DEBUG": "0"
+      }
+    }
+  },
+  "selected_cases": {
+    "preceding_focused": {
+      "selected": 48,
+      "passed": 44,
+      "failed": 4
+    },
+    "preceding_catalogue": {
+      "selected": 45,
+      "passed": 43,
+      "failed": 2
+    },
+    "correction_and_affected": {
+      "selected": 31,
+      "passed": 31,
+      "failed": 0
+    },
+    "unique_across_these_runs": 114,
+    "unresolved_observed_failures": 0,
+    "reuse": "Unchanged passing scientific/lifecycle cases were retained from attempt2; all observed failures and the shared SnapGene parser cases were rerun after correction.",
+    "private_official_geneious_oracle": {
+      "selected": 1,
+      "passed": 1,
+      "redistributed": false
+    },
+    "actual_stdio": {
+      "tools": 254,
+      "passed": true,
+      "source": "/tmp/collagene2-next-phase-corrected-stdio.log"
+    }
+  },
+  "next_unchecked_batch": {
+    "ui_comparison_attributes_fixed": 48,
+    "compiler_confirmed_unused_import_spans_removed": 71,
+    "obsolete_ui_only_screening_json_export_removed": true,
+    "primer_structure_and_constrained_design": "Staged independently; not yet integrated or compiled"
+  },
+  "layout": {
+    "rust_files": 1775,
+    "directories": 330,
+    "violations": 0,
+    "size_warnings": 0
+  },
+  "product_acceptance": "Deferred to user review; no browser, application HTTP, installation or preview deployment checks",
+  "goal": "Still active: complete next-phase scope in PROJECT_PLAN.md"
+}

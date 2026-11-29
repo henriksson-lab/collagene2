@@ -12,3 +12,6 @@ pub(crate) mod variants_view;
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod variant_guides;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod expected_components;

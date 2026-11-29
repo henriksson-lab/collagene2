@@ -10,7 +10,6 @@ use collagene_core::{
 };
 use leptos::prelude::*;
 use std::{
-    io::{self, Write},
     rc::Rc,
     sync::{
         Arc,
@@ -167,27 +166,6 @@ pub(crate) fn step_text(step: &physical::StepEvidence) -> String {
         physical::StepEvidence::Process(e) => outcome_text(e),
     }
 }
-struct Json(Vec<u8>);
-impl Write for Json {
-    fn write(&mut self, b: &[u8]) -> io::Result<usize> {
-        if self
-            .0
-            .len()
-            .checked_add(b.len())
-            .is_none_or(|n| n > 32 * 1024 * 1024)
-        {
-            return Err(io::Error::other("Actions evidence exceeds 32 MiB"));
-        }
-        self.0
-            .try_reserve(b.len())
-            .map_err(|_| io::Error::other("Evidence allocation failed"))?;
-        self.0.extend_from_slice(b);
-        Ok(b.len())
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
 #[component]
 fn Rows(label: &'static str, total: usize, row: Callback<usize, String>) -> impl IntoView {
     let page = RwSignal::new(0usize);
@@ -206,7 +184,7 @@ fn graph_view(graph: Arc<physical::ProductGraph>) -> impl IntoView {
     view! {<section>
         <p>{format!("{} components · {} remaining nicks · {} unpaired runs. Every free chain remains in the graph.",graph.components.len(),graph.nicks.len(),graph.unpaired.len())}</p>
         <Rows label="All retained components" total=graph.components.len() row=Callback::new(move|i:usize|{let c=&components.components[i];format!("Component {i}: {} paired calls / {} unpaired calls; chains {:?}; covalently closed {}",c.paired_nucleotides,c.unpaired_nucleotides,c.chains,c.covalently_closed)})/>
-        <Rows label="Actual retained chains" total=graph.chains.len() row=Callback::new(move|i:usize|{let c=&chains.chains[i];let end=c.sequence.len().min(200);format!("Chain {i}: {} calls, {:?}. Stored 5′→3′ sequence{}: {}",c.sequence.len(),c.ends,if end<c.sequence.len(){" (first 200 calls; full sequence in evidence JSON)"}else{""},&c.sequence.as_str()[..end])})/>
+        <Rows label="Actual retained chains" total=graph.chains.len() row=Callback::new(move|i:usize|{let c=&chains.chains[i];let end=c.sequence.len().min(200);format!("Chain {i}: {} calls, {:?}. Stored 5′→3′ sequence{}: {}",c.sequence.len(),c.ends,if end<c.sequence.len(){" (first 200 calls shown)"}else{""},&c.sequence.as_str()[..end])})/>
         <Rows label="Remaining nicks and chemistry" total=graph.nicks.len() row=Callback::new(move|i:usize|{let n=&nicks.nicks[i];format!("{} ({:?}, 3′) → {} ({:?}, 5′)",call_text(n.three),n.three_prime,call_text(n.five),n.five_prime)})/>
         <Rows label="Unpaired runs and displaced material" total=graph.unpaired.len() row=Callback::new(move|i:usize|{let r=&runs.unpaired[i];format!("Chain {} calls {}–{}; 5′ terminal {}; 3′ terminal {}; displaced by transfers {:?}",r.chain,r.start,r.end,r.terminal_five,r.terminal_three,r.displaced_by)})/>
     </section>}
@@ -717,141 +695,6 @@ pub fn TopoActionsView(
             }
         }
     });
-    let export_alive = alive.clone();
-    let export = Callback::new(move |()| {
-        #[derive(serde::Serialize)]
-        struct Evidence<'a, T: serde::Serialize> {
-            interpretation: &'static str,
-            sources: &'a [(String, collagene_core::material::lineage::EventBinding)],
-            target: &'a collagene_core::material::lineage::EventBinding,
-            epoch: u64,
-            inspection_revision: &'a str,
-            inspection_generation: u32,
-            orientation: usize,
-            material_origin: &'a crate::cloning::methods::topo_view::OriginEvidence,
-            /// Simulation lacks its recipe; projection already retains it in report.request.
-            request: Option<&'a topo::Request>,
-            report: &'a T,
-        }
-        let mut output = Json(vec![]);
-        let captured_origin_review = origin_review.get_untracked();
-        let prepared = (|| -> Result<_, String> {
-            if let Some(p) = current_projection() {
-                let key = &p.inspection.frame;
-                let fresh = capture.run(key.clone())?;
-                let origin = crate::cloning::methods::topo_view::origin_evidence(
-                    fresh.template.as_ref().map(|o| o.origin.selection()),
-                    key.graph.clone(),
-                    captured_origin_review.as_ref(),
-                )?;
-                let evidence = Evidence {
-                    interpretation: "Source-bound ordered physical actions. Saved origin limitations remain inherited; no isolation, host repair or target acceptance is inferred.",
-                    sources: &key.sources,
-                    target: &key.target,
-                    epoch: key.epoch,
-                    inspection_revision: &key.inspection_revision,
-                    inspection_generation: key.inspection_generation,
-                    orientation: key.orientation,
-                    material_origin: &origin,
-                    request: None,
-                    report: p.report.as_ref(),
-                };
-                let result = serde_json::to_writer(&mut output, &evidence);
-                Ok((
-                    result,
-                    key.clone(),
-                    p.report.context_revision.clone(),
-                    true,
-                    origin,
-                ))
-            } else if let Some(i) = current_inspection() {
-                let key = &i.frame;
-                let fresh = capture.run(key.clone())?;
-                let origin = crate::cloning::methods::topo_view::origin_evidence(
-                    fresh.template.as_ref().map(|o| o.origin.selection()),
-                    key.graph.clone(),
-                    captured_origin_review.as_ref(),
-                )?;
-                let evidence = Evidence {
-                    interpretation: "Source-bound ordered physical actions. Saved origin limitations remain inherited; no isolation, host repair or target acceptance is inferred.",
-                    sources: &key.sources,
-                    target: &key.target,
-                    epoch: key.epoch,
-                    inspection_revision: &key.inspection_revision,
-                    inspection_generation: key.inspection_generation,
-                    orientation: key.orientation,
-                    material_origin: &origin,
-                    request: Some(i.request.as_ref()),
-                    report: i.report.as_ref(),
-                };
-                let result = serde_json::to_writer(&mut output, &evidence);
-                Ok((
-                    result,
-                    key.clone(),
-                    i.report.batch_revision.clone(),
-                    false,
-                    origin,
-                ))
-            } else {
-                Err("Inspect the current ordered actions before export.".into())
-            }
-        })();
-        let (result, source_frame, expected_revision, projected, saved_origin) = match prepared {
-            Ok(v) => v,
-            Err(error) => {
-                status.set(error);
-                return;
-            }
-        };
-        let result = result.map_err(|e| e.to_string()).and_then(|()| {
-            crate::io::download::ExportArtifact::prepare(
-                "topo-ordered-actions-evidence.json",
-                "application/json",
-                &output.0,
-            )
-        });
-        match result {
-            Ok(artifact) => {
-                let alive = export_alive.clone();
-                let check = move || {
-                    if !alive.load(Ordering::Relaxed) || status.try_get_untracked().is_none() {
-                        return Err("Export review closed.".into());
-                    }
-                    let revision = if projected {
-                        current_projection().map(|p| p.report.context_revision.clone())
-                    } else {
-                        current_inspection().map(|i| i.report.batch_revision.clone())
-                    };
-                    if revision.as_deref() != Some(expected_revision.as_str()) {
-                        return Err("Ordered-action evidence changed.".into());
-                    }
-                    let fresh = capture.run(source_frame.clone())?;
-                    if crate::cloning::methods::topo_view::origin_evidence(
-                        fresh.template.as_ref().map(|o| o.origin.selection()),
-                        source_frame.graph.clone(),
-                        origin_review.get_untracked().as_ref(),
-                    )? != saved_origin
-                    {
-                        return Err(
-                            "The saved material origin or inherited limitations changed.".into(),
-                        );
-                    }
-                    Ok(())
-                };
-                let completion = check.clone();
-                let completion_alive = export_alive.clone();
-                artifact.complete_guarded(check, move |result| {
-                    if !completion_alive.load(Ordering::Relaxed) || status.try_get_untracked().is_none(){return;}
-                    status.set(match result {
-                        Ok(()) if completion().is_ok()=>"Captured TOPO reaction evidence saved.".into(),
-                        Ok(())=>"Captured TOPO reaction evidence saved; the current source selection has changed.".into(),
-                        Err(error) => error,
-                    });
-                });
-            }
-            Err(error) => status.set(error),
-        }
-    });
     view! {<details class="topo-actions"><summary>"Directional flap processing and ordered physical actions"</summary>
         {move||origin_review.get().filter(|r|r.incomplete).map(|r|view!{<aside class="helper"><p>"Retained source limits remain incomplete. Current transfers and processing do not close the source’s search limits or establish experimental isolation."</p><details><summary>"Retained origin findings"</summary><p>{format!("Showing {} of {} findings{}. The retained origin recipe remains available for full replay.",r.findings.len(),r.total,if r.truncated{"; displayed findings are truncated"}else{""})}</p><ul>{r.findings.into_iter().map(|s|view!{<li>{s}</li>}).collect_view()}</ul></details></aside>})}
         <p class="helper">"Declare ideal hydrolytic flap cleavage and nick sealing explicitly. Detached material remains as a free component; target DNA never determines what to remove. These actions do not model a repair kit or establish laboratory success."</p>
@@ -899,7 +742,7 @@ pub fn TopoActionsView(
         {move||current_projection().map(|p|projection_view(p.report.clone()))}
         <p class="helper">"Opening an advisory plan preserves the original sources, explicit action order and independent target. Verify the plan before creating outputs."</p>
         <button class="button secondary" disabled=move||locked.get()||busy.get()||!current_projection().is_some_and(|p|can_open(&p.report)) on:click=move|_|open.run(())>"Open action candidate for verification"</button>
-        <button class="text-tool" disabled=move||current_inspection().is_none()||busy.get() on:click=move|_|export.run(())>"Download full action graph evidence JSON"</button>
+
     </details>}
 }
 fn can_open(report: &topo_actions::Report) -> bool {

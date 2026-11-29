@@ -187,6 +187,10 @@ fn unknown_or_blocked_three_prime_groups_retain_nicks_and_cannot_fill_gaps() {
     assert_eq!(
         r.product.as_ref().unwrap().nicks,
         vec![Nick {
+            chemistry: collagene_core::chemistry::Terminus {
+                five_prime: collagene_core::chemistry::FivePrime::Phosphate,
+                three_prime: collagene_core::chemistry::ThreePrime::Blocked
+            },
             strand: Strand::Top,
             position: 12
         }]
@@ -201,16 +205,20 @@ fn unknown_or_blocked_three_prime_groups_retain_nicks_and_cannot_fill_gaps() {
     let (private, diagnostic) =
         modified_duplex::homology_assemble(&tracked.iter().collect::<Vec<_>>(), &options(false))
             .unwrap();
-    assert!(private.is_none());
+    let private =
+        private.expect("actual nick groups are representable in the native tracked material");
     assert!(diagnostic.product.is_some());
     assert!(diagnostic.incomplete);
     assert_eq!(diagnostic.junctions[0].top_three_prime, ThreePrime::Blocked);
-    assert!(
-        diagnostic
-            .limits
-            .iter()
-            .any(|s| s.contains("nick representation"))
+    assert_eq!(
+        private.duplex.nicks[0].chemistry,
+        collagene_core::chemistry::Terminus {
+            five_prime: FivePrime::Phosphate,
+            three_prime: ThreePrime::Blocked,
+        }
     );
+    assert!(!private.duplex.summary().unwrap().covalently_closed_in_model);
+    assert!(collagene_core::chemistry::ligate(&[private.duplex], false, false).is_err());
     let mut o = options(false);
     o.resection = Resection::Explicit {
         cuts: vec![EndCuts { left: 0, right: 4 }, EndCuts { left: 5, right: 0 }],
@@ -282,6 +290,7 @@ fn bounds_competitors_mismatches_and_documentary_tampering_remain_honest() {
     assert!(tampered.validate_documentary().is_err());
     let mut nicked = sources.clone();
     nicked[0].nicks.push(Nick {
+        chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
         strand: Strand::Top,
         position: 2,
     });

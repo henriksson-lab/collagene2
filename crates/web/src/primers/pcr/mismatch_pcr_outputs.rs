@@ -322,38 +322,14 @@ pub fn MismatchPcrOutputsPanel(
             });
         }
     };
-    let download_report = move |_| {
-        if let Err(error) = guard.run(()) {
-            status.set(error);
-            return;
-        }
-        let result = bound.with_value(|r| serde_json::to_vec_pretty(&r.report));
-        match result {
-            Ok(bytes) => crate::io::download::download_with_completion(
-                "mismatch-pcr.json",
-                "application/json",
-                &bytes,
-                move |result| {
-                    if status.try_get_untracked().is_none() {
-                        return;
-                    }
-                    match result {
-                        Ok(()) => {
-                            status.set("Complete returned mismatch-PCR evidence downloaded.".into())
-                        }
-                        Err(error) => status.set(error),
-                    }
-                },
-            ),
-            Err(error) => status.set(error.to_string()),
-        }
-    };
     view! {
         <section class="pcr-output-review mutation-pcr-result">
             <h3>{format!("{count} conditional PCR geometries")}</h3>
             <p class="helper">{bound.with_value(|r|format!("Search complete: {} · complete under declared model: {} · pair checks {} · unsupported geometries {} · conflicting overlaps {} · ambiguous bindings {} · ambiguous products {} · rejected geometries {}",r.report.search_complete,r.report.enumeration_complete,r.report.pair_checks,r.report.unsupported_geometries,r.report.conflicting_overlaps,r.report.ambiguous_bindings,r.report.ambiguous_products,r.report.rejected_geometries))}</p>
             <p class="helper">"Choose the reference preview to retain. Binding rules, primer-derived substitutions and reference letters do not establish amplification, physical end chemistry or a match to the independent target. Incomplete searches remain incomplete."</p>
-            <details><summary>"Original template and declared search"</summary><p>{bound.with_value(|r|format!("Document {} · event {} · revision {}",r.source.document_id,r.source.event_id,r.source.revision))}</p><pre>{bound.with_value(|r|serde_json::to_string_pretty(&r.report.options).unwrap_or_default())}</pre></details>
+            <details><summary>"Declared search"</summary>
+                <p>{bound.with_value(|review| format!("Up to {} mismatches · {} exact 3′ bases · {} product limit", review.report.options.binding.max_mismatches, review.report.options.binding.min_three_prime_exact, review.report.options.max_products))}</p>
+            </details>
             <details><summary>"Model warnings"</summary>{bound.with_value(|r|r.report.warnings.clone()).into_iter().map(|warning|view!{<p class="helper">{warning}</p>}).collect_view()}</details>
             <details open><summary>"Named oligos · ordered 5′→3′"</summary>
                 {bound.with_value(|r|[r.forward.clone(),r.reverse.clone()]).into_iter().enumerate().map(|(index,primer)|view!{
@@ -410,7 +386,6 @@ pub fn MismatchPcrOutputsPanel(
             <label><input type="checkbox" disabled=move||busy.get() prop:checked=move||save_primers.get() on:change=move|e|save_primers.set(event_target_checked(&e))/>"Save declared pair as an oligo collection"</label>
             <button class="button primary full" disabled=move||busy.get()||selected.get().is_none()||!valid_name(&name.get())||(!save_product.get()&&!save_primers.get()) on:click=create>"Create selected outputs"</button>
             <button class="text-tool" disabled=move||!busy.get() on:click=move|_|cancel.run(())>"Cancel output preparation"</button>
-            <button class="button secondary full" disabled=move||busy.get() on:click=download_report>"Download complete mismatch-PCR evidence"</button>
             <p class="helper" role="status">{move||status.get()}</p>
         </section>
     }.into_any()

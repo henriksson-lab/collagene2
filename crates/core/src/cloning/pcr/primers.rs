@@ -1,8 +1,11 @@
-//! Independent basic oligo calculations and anchored primer selection.
-//! This is not Primer3, a folding engine or an experimental PCR-success predictor.
+//! Primer analysis, reference binding and constrained pair design.
+//! Thermodynamic conditions and structure profiles retain explicit scientific scope.
 use crate::sequence::analysis::{self, Primer};
 use collagene_model::{Alphabet, Error, Location, Molecule, Sequence, Topology};
 use serde::{Deserialize, Serialize};
+pub mod design;
+pub mod thermodynamics;
+use thermodynamics::{Applicability, Correction, SaltModel};
 
 pub const MAX_OLIGO: usize = 200;
 pub const TM_MODEL: &str = "SantaLucia1998 perfect DNA duplex; sodium entropy correction";
@@ -10,30 +13,28 @@ const MAX_BINDING_WORK: usize = 200_000_000;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct ThermoConditions {
-    /// Sodium concentration in mol/litre, not a magnesium-equivalent salt value.
-    pub sodium_molar: f64,
+    pub model: SaltModel,
     /// Sum of both strands for the equal-concentration perfect-duplex model.
     pub total_strand_molar: f64,
 }
 impl Default for ThermoConditions {
     fn default() -> Self {
         Self {
-            sodium_molar: 0.05,
+            model: SaltModel::SodiumEntropy1998 { sodium_molar: 0.05 },
             total_strand_molar: 500e-9,
         }
     }
 }
 impl ThermoConditions {
     pub fn validate(&self) -> Result<(), Error> {
-        if !self.sodium_molar.is_finite()
-            || !(0.01..=1.0).contains(&self.sodium_molar)
-            || !self.total_strand_molar.is_finite()
+        self.model.validate()?;
+        if !self.total_strand_molar.is_finite()
             || !(1e-12..=1e-2).contains(&self.total_strand_molar)
         {
             return Err(Error::Unsupported(
-                "basic Tm requires sodium 0.01–1 M and total strand concentration 1 pM–10 mM"
-                    .into(),
+                "Tm requires total equal-strand concentration 1 pM–10 mM".into(),
             ));
         }
         Ok(())
@@ -44,35 +45,108 @@ pub struct GcBounds {
     pub minimum_fraction: f64,
     pub maximum_fraction: f64,
 }
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct TmReport {
     pub model: String,
     pub conditions: ThermoConditions,
     pub tm_c: f64,
     pub delta_h_kcal_per_mol: f64,
     pub delta_s_cal_per_mol_kelvin_at_1m: f64,
-    pub salt_corrected_delta_s: f64,
+    pub parameter_revision: String,
+    pub paired_length: usize,
+    pub gc_fraction: f64,
+    pub correction: Correction,
+    pub applicability: Applicability,
     pub self_complementary: bool,
 }
 impl TmReport {
+    /// One shared equal-concentration solver. The caller owns the admitted
+    /// parameter model, end corrections and any self-complementary symmetry term.
+    pub(crate) fn from_totals(
+        model: &str,
+        conditions: &ThermoConditions,
+        length: usize,
+        gc_fraction: f64,
+        h: f64,
+        s: f64,
+        self_complementary: bool,
+    ) -> Result<Self, Error> {
+        conditions.validate()?;
+        if !(2..=MAX_OLIGO).contains(&length) || !h.is_finite() || !s.is_finite() {
+            return Err(Error::Unsupported(
+                "bounded finite duplex thermodynamic totals required".into(),
+            ));
+        }
+        if !gc_fraction.is_finite() || !(0.0..=1.0).contains(&gc_fraction) {
+            return Err(Error::Unsupported("finite GC fraction required".into()));
+        }
+        let concentration =
+            conditions.total_strand_molar / if self_complementary { 1.0 } else { 4.0 };
+        let reference_tm_kelvin = h * 1000.0 / (s + 1.987 * concentration.ln());
+        if !reference_tm_kelvin.is_finite() || reference_tm_kelvin <= 0.0 {
+            return Err(Error::Unsupported(
+                "undefined positive reference temperature".into(),
+            ));
+        }
+        let (correction, applicability, tm_kelvin) = match &conditions.model {
+            SaltModel::SodiumEntropy1998 { sodium_molar } => {
+                let corrected_s = s + 0.368 * (length - 1) as f64 * sodium_molar.ln();
+                (
+                    Correction::SodiumEntropy {
+                        corrected_delta_s_cal_per_mol_kelvin: corrected_s,
+                    },
+                    Applicability::SodiumModel,
+                    h * 1000.0 / (corrected_s + 1.987 * concentration.ln()),
+                )
+            }
+            SaltModel::Owczarzy2008 { .. } => thermodynamics::reciprocal_correction(
+                &conditions.model,
+                length,
+                gc_fraction,
+                reference_tm_kelvin,
+                self_complementary,
+            )?,
+        };
+        if !tm_kelvin.is_finite() || tm_kelvin <= 0.0 {
+            return Err(Error::Unsupported(
+                "Tm is undefined under these conditions".into(),
+            ));
+        }
+
+        Ok(TmReport {
+            model: model.into(),
+            conditions: conditions.clone(),
+            tm_c: tm_kelvin - 273.15,
+            delta_h_kcal_per_mol: h,
+            delta_s_cal_per_mol_kelvin_at_1m: s,
+            parameter_revision: thermodynamics::parameter_revision(),
+            paired_length: length,
+            gc_fraction,
+            correction,
+            applicability,
+            self_complementary,
+        })
+    }
+
     /// Shape/model/condition admission only, not proof that a supplied sequence was measured.
     pub fn validate_for_conditions(&self, conditions: &ThermoConditions) -> Result<(), Error> {
         conditions.validate()?;
-        if self.model != TM_MODEL
-            || self.conditions != *conditions
-            || ![
-                self.tm_c,
-                self.delta_h_kcal_per_mol,
-                self.delta_s_cal_per_mol_kelvin_at_1m,
-                self.salt_corrected_delta_s,
-            ]
-            .iter()
-            .all(|value| value.is_finite())
-        {
+        let expected = Self::from_totals(
+            conditions.model.label(),
+            conditions,
+            self.paired_length,
+            self.gc_fraction,
+            self.delta_h_kcal_per_mol,
+            self.delta_s_cal_per_mol_kelvin_at_1m,
+            self.self_complementary,
+        )?;
+        if *self != expected {
             return Err(Error::Unsupported(
-                "Tm model, finite values or conditions differ".into(),
+                "Tm parameter/model/condition or correction evidence differs".into(),
             ));
         }
+
         Ok(())
     }
 }
@@ -153,69 +227,6 @@ pub struct BindingReport {
     pub placements_examined: usize,
     pub warnings: Vec<String>,
 }
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
-pub struct DesignOptions {
-    pub target_start: usize,
-    pub target_end: usize,
-    pub min_length: usize,
-    pub max_length: usize,
-    pub target_tm_c: f64,
-    pub max_tm_difference_c: f64,
-    pub min_gc_fraction: f64,
-    pub max_gc_fraction: f64,
-    pub max_homopolymer: usize,
-    pub max_three_prime_complementarity: usize,
-    pub forward_tail: String,
-    pub reverse_tail: String,
-    pub conditions: ThermoConditions,
-    pub max_pairs: usize,
-}
-impl Default for DesignOptions {
-    fn default() -> Self {
-        Self {
-            target_start: 0,
-            target_end: 100,
-            min_length: 18,
-            max_length: 30,
-            target_tm_c: 60.,
-            max_tm_difference_c: 5.,
-            min_gc_fraction: 0.2,
-            max_gc_fraction: 0.8,
-            max_homopolymer: 5,
-            max_three_prime_complementarity: 3,
-            forward_tail: String::new(),
-            reverse_tail: String::new(),
-            conditions: ThermoConditions::default(),
-            max_pairs: 20,
-        }
-    }
-}
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PrimerCandidate {
-    pub primer: Primer,
-    pub location: Location,
-    pub analysis: PrimerAnalysis,
-}
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PrimerPair {
-    pub forward: PrimerCandidate,
-    pub reverse: PrimerCandidate,
-    pub heterodimer: ComplementarityReport,
-    pub tm_difference_c: f64,
-    pub score: f64,
-    pub product_length: usize,
-}
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct DesignReport {
-    pub template_strand: crate::chemistry::Strand,
-    pub source_revision: String,
-    pub options: DesignOptions,
-    pub pairs: Vec<PrimerPair>,
-    pub evaluated_pairs: usize,
-    pub rejected_pairs: usize,
-    pub warnings: Vec<String>,
-}
 
 fn checked_primer(primer: &Primer) -> Result<Primer, Error> {
     if primer.name.len() > 1024
@@ -289,7 +300,8 @@ impl ThermoConditions {
             s += es;
         }
         for pair in text.as_bytes().windows(2) {
-            let (ph, ps) = canonical_dna_stack(pair)?;
+            let (ph, ps) =
+                thermodynamics::canonical::Profile::SantaLucia1998.enthalpy_entropy(pair)?;
             h += ph;
             s += ps;
         }
@@ -297,66 +309,15 @@ impl ThermoConditions {
         if self_complementary {
             s -= 1.4;
         }
-        TmReport::from_totals(TM_MODEL, conditions, text.len(), h, s, self_complementary)
-    }
-}
-
-/// SantaLucia1998 Table 2 canonical DNA dinucleotide fact.
-pub(crate) fn canonical_dna_stack(pair: &[u8]) -> Result<(f64, f64), Error> {
-    Ok(match pair {
-        b"AA" | b"TT" => (-7.9, -22.2),
-        b"AT" => (-7.2, -20.4),
-        b"TA" => (-7.2, -21.3),
-        b"CA" | b"TG" => (-8.5, -22.7),
-        b"GT" | b"AC" => (-8.4, -22.4),
-        b"CT" | b"AG" => (-7.8, -21.0),
-        b"GA" | b"TC" => (-8.2, -22.2),
-        b"CG" => (-10.6, -27.2),
-        b"GC" => (-9.8, -24.4),
-        b"GG" | b"CC" => (-8.0, -19.9),
-        _ => {
-            return Err(Error::Unsupported(
-                "canonical DNA stack requires two concrete bases".into(),
-            ));
-        }
-    })
-}
-
-impl TmReport {
-    /// Shared sodium/equal-concentration solver. The caller owns the admitted
-    /// parameter model, end corrections and any self-complementary symmetry term.
-    pub(crate) fn from_totals(
-        model: &str,
-        conditions: &ThermoConditions,
-        length: usize,
-        h: f64,
-        s: f64,
-        self_complementary: bool,
-    ) -> Result<Self, Error> {
-        conditions.validate()?;
-        if !(2..=MAX_OLIGO).contains(&length) || !h.is_finite() || !s.is_finite() {
-            return Err(Error::Unsupported(
-                "bounded finite duplex thermodynamic totals required".into(),
-            ));
-        }
-        let salt_s = s + 0.368 * (length - 1) as f64 * conditions.sodium_molar.ln();
-        let concentration =
-            conditions.total_strand_molar / if self_complementary { 1. } else { 4. };
-        let tm = h * 1000. / (salt_s + 1.987 * concentration.ln()) - 273.15;
-        if !tm.is_finite() {
-            return Err(Error::Unsupported(
-                "Tm is undefined under these conditions".into(),
-            ));
-        }
-        Ok(TmReport {
-            model: model.into(),
-            conditions: conditions.clone(),
-            tm_c: tm,
-            delta_h_kcal_per_mol: h,
-            delta_s_cal_per_mol_kelvin_at_1m: s,
-            salt_corrected_delta_s: salt_s,
+        TmReport::from_totals(
+            conditions.model.label(),
+            conditions,
+            text.len(),
+            text.bytes().filter(|b| matches!(b, b'G' | b'C')).count() as f64 / text.len() as f64,
+            h,
+            s,
             self_complementary,
-        })
+        )
     }
 }
 
@@ -425,9 +386,15 @@ pub fn analyze_primer(
         Err(e) => (None, Some(e.to_string())),
     };
     let mut warnings = vec![
-        "Tm describes an equal-concentration perfect DNA duplex of the annealing domain; it is not a recommended PCR annealing temperature. Magnesium, dNTPs, mismatches, modifications and additives are not modeled.".into(),
+        "Tm describes an equal-concentration perfect DNA duplex of the annealing domain; it is not a recommended PCR annealing temperature. Salt effects follow only the explicitly selected model; mismatches, modifications, additives and folding thermodynamics are not established.".into(),
         "Secondary-structure screens include the ordered 5′ tail; the initial template-binding Tm excludes it.".into(),
     ];
+    if let Some(value) = &tm {
+        warnings.push(value.applicability.label().into());
+        if matches!(conditions.model, SaltModel::Owczarzy2008 { .. }) {
+            warnings.push("Mixed-ion correction assumes a non-self-complementary perfect duplex and declared simple buffer; estimated free Mg is conditional, not a measurement or PCR-cycle model.".into());
+        }
+    }
     if !concrete(&ordered) {
         warnings.push("Ambiguous bases yield GC bounds and possible complementarity; no single mixture Tm is assigned.".into());
     }
@@ -567,173 +534,6 @@ pub fn find_binding_sites(
     report.hits.sort_by_key(|h| (h.start, h.reverse));
     if report.truncated {
         report.warnings.push("Binding enumeration was truncated by the work/hit budget; absence of additional sites is not established.".into());
-    }
-    Ok(report)
-}
-pub fn design_primers(molecule: &Molecule, options: &DesignOptions) -> Result<DesignReport, Error> {
-    molecule.validate()?;
-    design_primers_view(
-        crate::sequence::analysis::TemplateView::reference(molecule),
-        options,
-        &molecule.revision(),
-    )
-}
-/// Rank oligos against a borrowed actual source frame. The supplied immutable
-/// source revision is documentary identity, never a replacement DNA template.
-pub fn design_primers_view(
-    molecule: crate::sequence::analysis::TemplateView<'_>,
-    options: &DesignOptions,
-    source_revision: &str,
-) -> Result<DesignReport, Error> {
-    if source_revision.len() != 64
-        || !source_revision
-            .bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-        || molecule.sequence.len() > collagene_model::MAX_SEQUENCE_LEN
-    {
-        return Err(Error::TooLarge);
-    }
-    options.conditions.validate()?;
-    if molecule.sequence.alphabet() != Alphabet::Dna {
-        return Err(Error::Unsupported("primer selection requires DNA".into()));
-    }
-    let n = molecule.sequence.len();
-    let target_len = options
-        .target_end
-        .checked_sub(options.target_start)
-        .ok_or_else(|| Error::Coordinates("target end precedes start".into()))?;
-    if options.target_start >= n
-        || target_len == 0
-        || target_len > n
-        || molecule.topology == Topology::Linear && options.target_end > n
-    {
-        return Err(Error::Coordinates(
-            "target interval must contain at most one source turn".into(),
-        ));
-    }
-    if options.min_length < 8
-        || options.max_length > 80
-        || options.min_length > options.max_length
-        || options.max_length - options.min_length > 63
-        || options.max_pairs == 0
-        || options.max_pairs > 100
-        || !options.target_tm_c.is_finite()
-        || !(-50.0..=100.0).contains(&options.target_tm_c)
-        || !options.max_tm_difference_c.is_finite()
-        || !(0.0..=100.0).contains(&options.max_tm_difference_c)
-        || !options.min_gc_fraction.is_finite()
-        || !options.max_gc_fraction.is_finite()
-        || !(0.0..=1.0).contains(&options.min_gc_fraction)
-        || !(options.min_gc_fraction..=1.0).contains(&options.max_gc_fraction)
-        || options.max_homopolymer == 0
-        || options.max_homopolymer > MAX_OLIGO
-        || options.max_three_prime_complementarity > MAX_OLIGO
-    {
-        return Err(Error::Unsupported(
-            "invalid primer selection length, Tm, GC, structure or output limits".into(),
-        ));
-    }
-    // Validate even when no candidate lengths fit the target.
-    checked_primer(&Primer::new("forward", "ACGTACGT", &options.forward_tail)?)?;
-    checked_primer(&Primer::new("reverse", "ACGTACGT", &options.reverse_tail)?)?;
-    let (mut forward, mut reverse) = (Vec::new(), Vec::new());
-    for length in options.min_length..=options.max_length.min(target_len) {
-        for (is_reverse, tail, list) in [
-            (false, &options.forward_tail, &mut forward),
-            (true, &options.reverse_tail, &mut reverse),
-        ] {
-            let start = if is_reverse {
-                (options.target_end - length) % n
-            } else {
-                options.target_start
-            };
-            let location = mapped_location(start, length, n, is_reverse);
-            let annealing = location.extract(&molecule.sequence)?;
-            let primer = Primer::new(
-                if is_reverse { "reverse" } else { "forward" },
-                &annealing,
-                tail,
-            )?;
-            let metrics = analyze_primer(&primer, &options.conditions)?;
-            let gc = &metrics.annealing_gc;
-            if metrics.tm.is_none()
-                || gc.minimum_fraction < options.min_gc_fraction
-                || gc.maximum_fraction > options.max_gc_fraction
-                || metrics.homopolymer_run > options.max_homopolymer
-                || metrics.homodimer.max_three_prime_run > options.max_three_prime_complementarity
-                || metrics.hairpin.max_three_prime_run > options.max_three_prime_complementarity
-            {
-                continue;
-            }
-            list.push(PrimerCandidate {
-                primer,
-                location,
-                analysis: metrics,
-            });
-        }
-    }
-    let mut report = DesignReport {
-        template_strand: molecule.template_strand,
-        source_revision: source_revision.into(),
-        options: options.clone(),
-        pairs: vec![],
-        evaluated_pairs: 0,
-        rejected_pairs: 0,
-        warnings: vec![
-            "Anchored endpoint selection ranks the requested length interval under explicit heuristic filters. It does not establish binding uniqueness; inspect binding hits and independently simulate every PCR alternative before using a pair.".into(),
-            "Ranking is a reproducible heuristic: summed absolute distance from target Tm plus pair Tm difference; no kinetics or empirical success probability is assigned.".into(),
-        ],
-    };
-    let pair_work = forward.iter().try_fold(0usize, |sum, f| {
-        reverse.iter().try_fold(sum, |sum, r| {
-            sum.checked_add(
-                f.primer
-                    .ordered_sequence()
-                    .len()
-                    .saturating_mul(r.primer.ordered_sequence().len())
-                    .saturating_mul(2),
-            )
-        })
-    });
-    if pair_work.is_none_or(|w| w > 20_000_000) {
-        return Err(Error::Unsupported("primer-pair complementarity exceeds 20 million comparisons; narrow the length interval or shorten tails".into()));
-    }
-    for f in &forward {
-        for r in &reverse {
-            report.evaluated_pairs += 1;
-            if f.primer.annealing.len() + r.primer.annealing.len() > target_len {
-                report.rejected_pairs += 1;
-                continue;
-            }
-            let tm_difference_c =
-                (f.analysis.tm.as_ref().unwrap().tm_c - r.analysis.tm.as_ref().unwrap().tm_c).abs();
-            let heterodimer = heterodimer(&f.primer, &r.primer)?;
-            if tm_difference_c > options.max_tm_difference_c
-                || heterodimer.max_three_prime_run > options.max_three_prime_complementarity
-            {
-                report.rejected_pairs += 1;
-                continue;
-            }
-            let score = (f.analysis.tm.as_ref().unwrap().tm_c - options.target_tm_c).abs()
-                + (r.analysis.tm.as_ref().unwrap().tm_c - options.target_tm_c).abs()
-                + tm_difference_c;
-            let pair = PrimerPair {
-                forward: f.clone(),
-                reverse: r.clone(),
-                heterodimer,
-                tm_difference_c,
-                score,
-                product_length: target_len + f.primer.tail.len() + r.primer.tail.len(),
-            };
-            let insert = report.pairs.partition_point(|p| p.score <= score);
-            if insert < options.max_pairs {
-                report.pairs.insert(insert, pair);
-                report.pairs.truncate(options.max_pairs);
-            }
-        }
-    }
-    if report.pairs.is_empty() {
-        report.warnings.push("No pair passed these endpoint, length, GC, Tm and contiguous-complementarity filters. Relax criteria deliberately or choose another target.".into());
     }
     Ok(report)
 }

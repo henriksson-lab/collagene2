@@ -80,8 +80,7 @@ fn all_origins_and_orientations_preserve_actual_strand_chemical_positions_throug
     let enzyme = Enzyme {
         name: "BamHI".into(),
         recognition: "GGATCC".into(),
-        top_cut: 1,
-        bottom_cut: 5,
+        mechanism: collagene_model::restriction::Mechanism::paired(1, 5),
     };
     for reverse in [false, true] {
         let original = if reverse { rc(base) } else { base.into() };
@@ -190,8 +189,7 @@ fn fill_in_keeps_original_dam_calls_and_marks_each_added_adenine_unmodified() {
     let enzyme = Enzyme {
         name: "EcoRI".into(),
         recognition: "GAATTC".into(),
-        top_cut: 1,
-        bottom_cut: 5,
+        mechanism: collagene_model::restriction::Mechanism::paired(1, 5),
     };
     let f = digest(&t, &[enzyme]).unwrap().remove(0).duplex;
     assert_eq!(f.duplex.top.as_str(), "AATTCAAAAGATCG");

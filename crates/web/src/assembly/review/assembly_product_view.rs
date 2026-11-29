@@ -67,7 +67,6 @@ pub fn AssemblyProductView(
     let inspected_step =
         RwSignal::new(snapshot.with_value(|s| s.available_steps().last().unwrap_or(0)));
     let available = snapshot.with_value(|s| s.product_revision.is_some());
-    let report_available = snapshot.with_value(|s| s.receipt_error.is_none());
     let output_available =
         snapshot.with_value(|s| s.product_revision.is_some() && s.report.status != Status::Invalid);
     let identity = Memo::new(move |_| {
@@ -155,40 +154,6 @@ pub fn AssemblyProductView(
                 .ok_or_else(|| "The actual final product is unavailable.".into())
         })
     });
-    let export_report = move |_| {
-        let result = capture.run(()).and_then(|_| {
-            snapshot.with_value(|s| {
-                if s.receipt_error.is_some() {
-                    return Err("The report context is not bound to this plan and target.".into());
-                }
-                let bytes = serde_json::to_vec_pretty(&s.report).map_err(|e| e.to_string())?;
-                if bytes.len() > 64 * 1024 * 1024 {
-                    return Err("The diagnostic JSON exceeds the 64MiB export profile.".into());
-                }
-                crate::io::download::ExportArtifact::prepare(
-                    "cloning-reconstruction.json",
-                    "application/json",
-                    &bytes,
-                )
-            })
-        });
-        match result {
-            Ok(artifact) => {
-                let check = move || {
-                    if status.try_get_untracked().is_none() {
-                        return Err("Export review closed.".into());
-                    }
-                    capture.run(()).map(|_| ())
-                };
-                let completion = check.clone();
-                artifact.complete_guarded(check, move |result| {
-                    if completion().is_err() { return; }
-                    status.set(match result { Ok(()) => "Complete reconstruction report saved, including retained intermediate and graph-only evidence. This is diagnostic evidence, not material authority.".into(), Err(error) => error });
-                });
-            }
-            Err(error) => status.set(error),
-        }
-    };
     let open = move |_| {
         if !current.get_untracked() {
             status.set(
@@ -213,7 +178,7 @@ pub fn AssemblyProductView(
             <p class="product-review-result"><strong>{snapshot.with_value(|s|format!("{:?}",s.report.status))}</strong><span>{move||if current.get(){"Current reconstruction snapshot"}else{"Historical snapshot · reconstruct again"}}</span></p>
         </div><div class="product-review-actions">
             {on_finalize.map(|finalize|view!{<button class="button primary" disabled=move||!output_available||!current.get() on:click=move|_|{let result=capture.run(()).and_then(|(plan,_)|finalize.run(collagene_core::documents::transfer::Candidate::new(plan)));if let Err(error)=result{status.set(error);}}>"Create assembly outputs"</button>})}
-            <details class="product-export-menu" data-transient-menu=""><summary>"Export primers / steps"</summary><crate::assembly::review::assembly_outputs::AssemblyOutputs capture identity epoch/><Show when=move||available><crate::assembly::review::assembly_product_exports::AssemblyProductExports capture=export_actual identity=export_identity epoch/></Show><button class="text-tool" disabled=move||!report_available||!current.get() on:click=export_report>"Export full reconstruction JSON"</button></details>
+            <details class="product-export-menu" data-transient-menu=""><summary>"Export primers / steps"</summary><crate::assembly::review::assembly_outputs::AssemblyOutputs capture identity epoch/><Show when=move||available><crate::assembly::review::assembly_product_exports::AssemblyProductExports capture=export_actual identity=export_identity epoch/></Show></details>
         </div></header>
         {snapshot.with_value(|s|(s.product_revision.is_some()&&s.report.status==Status::Invalid).then(||view!{<p class="assembly-product-status" role="status">"Output creation is unavailable because the independent target check is invalid. Inspect the actual DNA and findings, then correct the design."</p>}))}
         <p class="helper product-review-scope">"Actual reconstructed reference DNA, separate from intended DNA. This view does not establish experimental success, exhaustive product uniqueness or newly prepared material."</p>
@@ -278,7 +243,7 @@ pub fn AssemblyProductView(
             <ol>{snapshot.with_value(|s|s.plan.steps.iter().take(100).map(|step|view!{<li>{operation_label(step)}</li>}).collect_view())}</ol>
             {snapshot.with_value(|s|(s.plan.steps.len()>100).then(||view!{<p class="helper">{format!("First100 of {} typed steps shown; the saved candidate/protocol retains the full plan.",s.plan.steps.len())}</p>}))}
             <ul>{snapshot.with_value(|s|s.report.findings.iter().take(100).map(|finding|view!{<li>{crate::protocol::verification_view::finding(finding)}</li>}).collect_view())}</ul>
-            <p class="helper">"Finding previews are bounded. Keep the full reconstruction JSON and HTML/PDF protocol for all findings and assumptions. Source annotation claims are not functional validation."</p>
+            <p class="helper">"Finding previews are bounded. Use the HTML/PDF protocol for the full findings and assumptions. Source annotation claims are not functional validation."</p>
         </details>
         {snapshot.with_value(|s|s.physical.as_ref().map(|physical|view!{<details class="assembly-product-details"><summary>{format!("Fresh report physical receipt · {} retained nicks",physical.nicks.len())}</summary>
             <p>{format!("Top {} nt · bottom {} nt · covalently closed in this model: {}",physical.top_length,physical.bottom_length,physical.covalently_closed_in_model)}</p>
@@ -705,6 +670,10 @@ pub(crate) fn processing_views(
         .physical_processing_reports
         .iter()
         .filter_map(|step| match &step.evidence {
+            Evidence::StagedDigest(report) => Some(crate::protocol::staged_digest_edit::evidence(
+                step.step_index,
+                report,
+            )),
             Evidence::HomologyAssembly(report) => {
                 Some(homology_processing_view(step.step_index, report))
             }

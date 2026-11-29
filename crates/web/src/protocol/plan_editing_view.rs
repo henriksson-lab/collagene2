@@ -11,7 +11,6 @@ use collagene_core::{
         plan::{DesignPlan, Operation, OrientedSource, PlanInput, Source},
     },
     sequence::analysis::Primer,
-    verification,
 };
 use leptos::prelude::*;
 use std::{
@@ -29,6 +28,7 @@ fn title(op: &Operation) -> &'static str {
         Operation::Digest { .. } => "Restriction digest",
         Operation::CatalogDigest { .. } => "Catalog-pinned digest",
         Operation::CheckedDigest { .. } => "Modification-aware digest",
+        Operation::StagedDigest { .. } => "Simultaneous / sequential digest",
         Operation::TreatEnds { .. } => "End treatment",
         Operation::RepairEnds { .. } => "End repair",
         Operation::Tail3Prime { .. } => "3′ tailing",
@@ -98,6 +98,25 @@ fn new_operation(kind: &str, source: Source) -> Operation {
         "resect-three" => Operation::ResectThreePrime {
             source,
             cuts: collagene_core::cloning::overlap::resection::Cuts { left: 0, right: 0 },
+        },
+        "staged-digest" => Operation::StagedDigest {
+            template: source,
+            request: collagene_core::cloning::restriction::stages::Request {
+                mode: collagene_core::cloning::restriction::stages::Mode::AssumedComplete,
+                stages: vec![collagene_core::cloning::restriction::stages::Stage {
+                    selection: collagene_core::cloning::restriction::catalog::CatalogSelection {
+                        schema_version:
+                            collagene_core::cloning::restriction::catalog::SCHEMA_VERSION,
+                        catalog_edition: String::new(),
+                        catalog_content_hash: String::new(),
+                        enzymes: vec![],
+                    },
+                    conditions: None,
+                    after: vec![],
+                }],
+                selected_path: vec![],
+                limits: Default::default(),
+            },
         },
         "digest" => Operation::Digest {
             template: source,
@@ -657,7 +676,7 @@ pub fn PlanEditingView(
             });
             choices
         });
-        view! {<OperationEditor edit choices stale current_plan bind_reaction_target invalidation on_cancel=Callback::new(move|()|frame.set(None)) on_commit=Callback::new(move|operation:Operation|{
+        view! {<OperationEditor edit choices stale current_plan bind_reaction_target capture_plan=capture_controls invalidation on_cancel=Callback::new(move|()|frame.set(None)) on_commit=Callback::new(move|operation:Operation|{
             if stale.get_untracked(){return Err("Workspace changed; reopen the plan editor.".into());}
             let plan = current_plan.run(())?;
             let result = if inserting { plan.inserted(at, operation) } else { plan.replaced(at, operation) }.map_err(error)?;
@@ -726,7 +745,7 @@ pub fn PlanEditingView(
         <For each=move||steps.with(|rows|(page.get()*10..rows.len().min((page.get()+1)*10)).collect::<Vec<_>>()) key=|i|*i children=move|i|view!{<div class="plan-edit-row" class:active=move||selected.get()==i><button class="text-tool" disabled=move||frame.with(Option::is_some) on:click=move|_|selected.set(i)>{move||steps.with(|rows|rows.get(i).map(|op|format!("{}. {}",i+1,title(op))).unwrap_or_default())}</button></div>}/>
         <div class="plan-edit-actions"><button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous steps"</button><button class="text-tool" disabled=move||{(page.get()+1)*10>=steps.with(|rows|rows.len())} on:click=move|_|page.update(|p|*p+=1)>"Next steps"</button></div>
         <div class="plan-edit-actions"><button class="button secondary" disabled=move||frame.with(Option::is_some)||steps.with(|rows|rows.is_empty()) on:click=move|_|start_edit.run((selected.get_untracked(),false))>"Edit selected step"</button><button class="text-tool" disabled=move||frame.with(Option::is_some)||selected.get()==0 on:click=move|_|move_step.run(selected.get_untracked().saturating_sub(1))>"Move earlier"</button><button class="text-tool" disabled=move||frame.with(Option::is_some)||{selected.get()+1>=steps.with(|rows|rows.len())} on:click=move|_|move_step.run(selected.get_untracked()+1)>"Move later"</button><button class="text-tool" disabled=move||frame.with(Option::is_some)||steps.with(|rows|rows.is_empty()) on:click=remove>"Remove selected step"</button></div>
-        <label>"New operation"<select aria-label="New plan operation" prop:value=move||kind.get() on:change=move|e|kind.set(event_target_value(&e))>{[("pcr","PCR"),("digest","Restriction digest"),("resect-three","Explicit 3′ source resection"),("anneal","Oligo annealing"),("treatment","End treatment"),("repair","End repair"),("tail","3′ tailing"),("ligate","Ordered ligation"),("golden_gate","Golden Gate reaction")].into_iter().map(|(value,label)|view!{<option value=value>{label}</option>}).collect_view()}</select></label>
+        <label>"New operation"<select aria-label="New plan operation" prop:value=move||kind.get() on:change=move|e|kind.set(event_target_value(&e))>{[("pcr","PCR"),("digest","Restriction digest"),("staged-digest","Simultaneous / sequential digest"),("resect-three","Explicit 3′ source resection"),("anneal","Oligo annealing"),("treatment","End treatment"),("repair","End repair"),("tail","3′ tailing"),("ligate","Ordered ligation"),("golden_gate","Golden Gate reaction")].into_iter().map(|(value,label)|view!{<option value=value>{label}</option>}).collect_view()}</select></label>
         <div class="plan-edit-actions"><button class="button secondary" disabled=move||frame.with(Option::is_some)||steps.with(|rows|rows.len()>=1000) on:click=move|_|start_edit.run((selected.get_untracked().min(steps.with_untracked(|rows|rows.len())),true))>"Insert before selected step"</button><button class="button secondary" disabled=move||frame.with(Option::is_some)||steps.with(|rows|rows.len()>=1000) on:click=move|_|start_edit.run((steps.with_untracked(|rows|rows.len()),true))>"Append step"</button></div>
         <For each=editing_rows key=editing_key children=editing_child/>
         <p class="helper">"Moves preserve dependencies and are refused if a source would follow its consumer. A referenced step must be disconnected before removal."</p>
@@ -916,6 +935,7 @@ fn OperationEditor(
             String,
         >,
     >,
+    capture_plan: Callback<DesignPlan, Result<(Candidate, collagene_model::Molecule), String>>,
     invalidation: RwSignal<u64>,
     on_commit: Callback<Operation, Result<(), String>>,
     on_cancel: Callback<()>,
@@ -946,24 +966,29 @@ fn OperationEditor(
         edit.operation,
         Operation::GoldenGate { .. } | Operation::SelectedGoldenGate { .. }
     );
+    let is_staged_digest = matches!(edit.operation, Operation::StagedDigest { .. });
     let is_collection = is_ligation || is_golden_gate;
     let source_limit = if is_golden_gate { 32 } else { 1000 };
     let params=match &edit.operation {
+        Operation::StagedDigest { request, .. } => view! {
+            <crate::protocol::staged_digest_edit::StagedDigestEditor request=request.clone()
+                index=edit.index insert=edit.insert sources current_plan capture_plan invalidation stale on_commit/>
+        }.into_any(),
         Operation::GoldenGate { options, .. } | Operation::SelectedGoldenGate { options, .. } =>
             view! {<crate::protocol::plan_reaction_edit::GoldenGateStepEditor options=options.clone()
                 index=edit.index insert=edit.insert sources current_plan bind_target=bind_reaction_target
                 invalidation stale on_commit/>}.into_any(),
         Operation::Pcr{..}|Operation::PcrWithMismatches{..}=>view!{<div class="plan-edit-grid">
-            {text_field(fields,"Forward primer name",|f|&f.forward_name,|f,v|f.forward_name=v)}{text_field(fields,"Forward annealing domain (5′→3′)",|f|&f.forward_domain,|f,v|f.forward_domain=v)}{text_field(fields,"Forward 5′ tail",|f|&f.forward_tail,|f,v|f.forward_tail=v)}
-            {text_field(fields,"Reverse primer name",|f|&f.reverse_name,|f,v|f.reverse_name=v)}{text_field(fields,"Reverse annealing domain (5′→3′)",|f|&f.reverse_domain,|f,v|f.reverse_domain=v)}{text_field(fields,"Reverse 5′ tail",|f|&f.reverse_tail,|f,v|f.reverse_tail=v)}
+            {text_field(fields,"Forward primer name",|f|&f.forward_name,|f,v|f.forward_name=v)}{text_field(fields,"Forward annealing sequence",|f|&f.forward_domain,|f,v|f.forward_domain=v)}{text_field(fields,"Forward 5′ tail",|f|&f.forward_tail,|f,v|f.forward_tail=v)}
+            {text_field(fields,"Reverse primer name",|f|&f.reverse_name,|f,v|f.reverse_name=v)}{text_field(fields,"Reverse annealing sequence",|f|&f.reverse_domain,|f,v|f.reverse_domain=v)}{text_field(fields,"Reverse 5′ tail",|f|&f.reverse_tail,|f,v|f.reverse_tail=v)}
         </div>}.into_any(),
-        Operation::ReconstructMaterial{origin,..}=>view!{<div class="helper"><p>{format!("Exact reusable material event {}",origin.product.event_id)}</p><p>"Its retained target-free PCR/digest derivation is replayed. Imported reference summaries confer no material authority."</p></div>}.into_any(),
-        Operation::ReconstructRunProduct{origin,..}=>view!{<div class="helper"><p>{format!("Immutable originating run {} · step {} · selected source event {}",origin.selection.run_id,origin.selection.step_index+1,origin.selection.event.event_id)}</p><p>{format!("Original independent target: {} · event {}",origin.target.name,origin.target_event.event_id)}</p><p>"The retained origin plan is reconstructed against its own target. Origin parameters and historical selections are preserved; this editor changes only the outer dependency. A different event cannot acquire material authority through matching DNA or imported summaries. Historical primers are not added to a new order."</p></div>}.into_any(),
+        Operation::ReconstructMaterial{..}=>view!{<p>"Replay the saved preparation."</p>}.into_any(),
+        Operation::ReconstructRunProduct{origin,..}=>view!{<div class="helper"><p>{format!("Saved product from step {}",origin.selection.step_index+1)}</p><p>{format!("Original target: {}",origin.target.name)}</p></div>}.into_any(),
         Operation::Digest{..}=>view!{<div>{text_field(fields,"Restriction enzymes (comma separated)",|f|&f.enzymes,|f,v|f.enzymes=v)}{text_field(fields,"Digest fragment index (zero based)",|f|&f.index,|f,v|f.index=v)}</div>}.into_any(),
         Operation::ResectThreePrime{..}=>view!{<div>
             {text_field(fields,"Left bottom-strand 3′ cut (bases)",|f|&f.resection.left,|f,v|f.resection.left=v)}
             {text_field(fields,"Right top-strand 3′ cut (bases)",|f|&f.resection.right,|f,v|f.resection.right=v)}
-            <p class="helper">"Enter both cuts explicitly, including zero for an end left unchanged. Values shorten stored 3′ suffixes of the selected physical duplex; original 5′ groups remain. Choose an earlier eligible physical preparation (such as PCR or digest), or an explicitly declared source-termini step. Raw sequence letters alone do not establish accessible 3′ hydroxyls. Native verification rejects circular, nicked, blocked, unknown or exhausted substrates as applicable; no enzyme, unblocking, fill, sealing or host repair is inferred."</p>
+            <p class="helper">"Enter 0 to leave an end unchanged. Requires a linear duplex with accessible 3′ ends."</p>
         </div>}.into_any(),
         Operation::TreatEnds{..}=>choice_field(fields,"End treatment",|f|&f.mode,|f,v|f.mode=v,vec![("phosphorylate","Phosphorylate 5′ ends"),("dephosphorylate","Dephosphorylate 5′ ends")]),
         Operation::RepairEnds{..}=>choice_field(fields,"End repair",|f|&f.mode,|f,v|f.mode=v,vec![("fill","Fill 5′ overhangs"),("remove","Remove 3′ overhangs"),("blunt","Blunt ends")]),
@@ -976,7 +1001,7 @@ fn OperationEditor(
             {choice_field(fields,"Bottom oligo 5′ chemistry",|f|&f.bottom_five,|f,v|f.bottom_five=v,vec![("unknown","Unknown"),("P","Phosphate"),("OH","Hydroxyl")])}
             {choice_field(fields,"Bottom oligo 3′ chemistry",|f|&f.bottom_three,|f,v|f.bottom_three=v,vec![("unknown","Unknown"),("OH","Hydroxyl"),("blocked","Blocked")])}
         </div>}.into_any(),
-        _=>view!{<p class="helper">"Existing preparation parameters are preserved. Use the method's preparation panel for detailed parameter changes, then inspect the method again after rebinding a source."</p>}.into_any(),
+        _=>view!{<p class="helper">"Edit preparation parameters in the method panel."</p>}.into_any(),
     };
     let commit = move |_| {
         if stale.get_untracked() {
@@ -1117,6 +1142,7 @@ fn OperationEditor(
         | Operation::Digest { .. }
         | Operation::CatalogDigest { .. }
         | Operation::CheckedDigest { .. }
+        | Operation::StagedDigest { .. }
         | Operation::TreatEnds { .. }
         | Operation::RepairEnds { .. }
         | Operation::Tail3Prime { .. }
@@ -1125,12 +1151,19 @@ fn OperationEditor(
         | Operation::DeclareSourceTermini { .. } => vec!["Template".to_string()],
         _ => vec![],
     });
-    let detail = crate::protocol::step_description::describe_step(&edit.operation);
+    let detail = match current_plan.run(()) {
+        Ok(plan) => crate::protocol::step_description::describe_step(&edit.operation, &plan.inputs),
+        Err(error) => format!(
+            "{}\nSource context unavailable: {}",
+            crate::protocol::step_description::describe_step(&edit.operation, &[]),
+            error
+        ),
+    };
     let truncated = detail.chars().count() > 50_000;
     let detail = detail.chars().take(50_000).collect::<String>();
     view! {<fieldset class="plan-edit-operation" disabled=move||stale.get()><legend>{format!("{} step {} · {}",if edit.insert{"Insert"}else{"Edit"},edit.index+1,title(&edit.operation))}</legend>
         <h4>"Sources"</h4>
-        <p class="helper">"Select exact bound inputs or products of earlier steps. Source selection does not establish compatible chemistry."</p>
+
         <For each=move || sources.with(|rows| {
             (source_page.get()*6..rows.len().min((source_page.get()+1)*6)).collect::<Vec<_>>()
         }) key=|index| *index children=move |index| view! {
@@ -1165,7 +1198,7 @@ fn OperationEditor(
                         <button class="text-tool" disabled=index==0 on:click=move |_| {
                             if index>0 { source_rows.swap(index,index-1); }
                         }>"Earlier source"</button>
-                        <button class="text-tool" disabled=move || index+1>=sources.with(Vec::len)
+                        <button class="text-tool" disabled=move || { index+1>=sources.with(Vec::len) }
                             on:click=move |_| source_rows.swap(index,index+1)>"Later source"</button>
                         <button class="text-tool" disabled=move || sources.with(Vec::len)<=1
                             on:click=move |_| source_rows.remove(index)>"Remove source"</button>
@@ -1176,10 +1209,10 @@ fn OperationEditor(
         <div class="plan-edit-actions">
             <button class="text-tool" disabled=move || source_page.get()==0
                 on:click=move |_| source_page.update(|page| *page=page.saturating_sub(1))>"Previous sources"</button>
-            <button class="text-tool" disabled=move || (source_page.get()+1)*6>=sources.with(Vec::len)
+            <button class="text-tool" disabled=move || { (source_page.get()+1)*6>=sources.with(Vec::len) }
                 on:click=move |_| source_page.update(|page| *page+=1)>"Next sources"</button>
             <Show when=move || is_collection>
-                <button class="button secondary" disabled=move || sources.with(Vec::len)>=source_limit
+                <button class="button secondary" disabled=move || { sources.with(Vec::len)>=source_limit }
                     on:click=move |_| {
                         if let Some((key,_))=choices.with_untracked(|rows| rows.first().cloned()) {
                             match parse_source(&key) {
@@ -1191,6 +1224,6 @@ fn OperationEditor(
             </Show>
         </div>
         {params}<details><summary>"Existing operation details"</summary><pre>{detail}</pre>{truncated.then(||view!{<p class="helper">"Long preparation details are abbreviated here. Use the existing method panel for its full preparation controls."</p>})}</details>
-        <div class="plan-edit-actions"><Show when=move||!is_golden_gate><button class="button primary" on:click=commit>{if edit.insert{"Insert step declaration"}else{"Replace step declaration"}}</button></Show><button class="button secondary" on:click=move|_|on_cancel.run(())>"Discard step edits"</button></div><p role="status">{move||status.get()}</p>
+        <div class="plan-edit-actions"><Show when=move||!is_golden_gate && !is_staged_digest><button class="button primary" on:click=commit>{if edit.insert{"Insert step declaration"}else{"Replace step declaration"}}</button></Show><button class="button secondary" on:click=move|_|on_cancel.run(())>"Discard step edits"</button></div><p role="status">{move||status.get()}</p>
     </fieldset>}
 }

@@ -270,7 +270,7 @@ pub fn FusionProfileView(
         }
     });
     view!{<details class="assembly-profile-ranking"><summary>"Find best-scoring fusion sets with published data"</summary>
-        <p class="helper">"Choose the measured experiment to assume for this estimate. Ranking does not change your recipe's enzyme identity, conditions, intended DNA or primers. A good score does not establish reaction yield."</p>
+
         <label>"Measured experiment"<select aria-label="Published ligation experiment" prop:value=move||choice.get().map(|i|i.to_string()).unwrap_or_default() on:change={move |event| choice.set(event_target_value(&event).parse::<usize>().ok())}>
             <option value="">"Choose a published profile"</option>
             {catalog.with_value(|all|all.iter().enumerate().map(|(i,p)|view!{<option value=i.to_string()>{format!("{} · {}-base ends",p.name,p.overhang_length)}</option>}).collect_view())}
@@ -301,10 +301,10 @@ pub fn FusionProfileView(
                 <p class="helper">{format!("Geometry search complete {} · scoring complete {} · search work {} · scoring work {} · stopping limit {:?}",
                     saved.report.search.search_complete, saved.report.scoring_complete,
                     saved.report.search.search_work, saved.report.search.scoring_work, saved.report.search.limit)}</p>
-                <p class="helper">"Results are best found among scored placements under the declared experiment and constraints. If geometry or scoring search is incomplete, a better placement may remain unsearched. This does not establish reaction yield or choose a physical winner."</p>
+                {(!saved.report.search.search_complete || !saved.report.scoring_complete).then(||view!{<p class="helper">"Search incomplete: unsearched placements may score better."</p>})}
                 {rows}
                 <p>{format!("Ranking page {} of {pages}",current+1)}</p><button class="text-tool" disabled=current==0 on:click=move|_|page.set(current.saturating_sub(1))>"Previous ranked sets"</button><button class="text-tool" disabled={current+1>=pages} on:click=move|_|page.set(current+1)>"Next ranked sets"</button>
-                <details><summary>"Assumptions, limits and exact profile identity"</summary>{saved.report.limits.iter().chain(&saved.report.warnings).map(|v|view!{<p>{v.clone()}</p>}).collect_view()}<code>{saved.report.context_revision.clone()}</code><p>{format!("Data revision {} · source BLAKE3 {} · source SHA256 {}",saved.report.metadata.data_revision,saved.report.metadata.provenance.source_blake3,saved.report.metadata.source_sha256)}</p></details>
+                <details><summary>"Search notes"</summary>{saved.report.limits.iter().chain(&saved.report.warnings).map(|v|view!{<p>{v.clone()}</p>}).collect_view()}<p>{format!("Data release {}",saved.report.metadata.data_revision)}</p></details>
             </section>}
         })}
         {move||detail.get().map(|saved|{

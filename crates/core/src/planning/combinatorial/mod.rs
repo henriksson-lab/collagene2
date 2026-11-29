@@ -21,7 +21,7 @@ use collagene_model::{Error, Molecule, Topology};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, io};
 
-const VERSION: &str = "combinatorial-source-design-9";
+const VERSION: &str = "combinatorial-source-design-10";
 pub const MAX_BINS: usize = 32;
 // One primary source and at most one explicitly ordered bottom oligo per bin.
 pub const MAX_INPUTS: usize = MAX_BINS * 2;
@@ -1887,8 +1887,7 @@ pub(crate) fn resolve_validated(
                         if selection.enzymes.len() != 1
                             || !selection.enzymes.iter().all(|entry| {
                                 entry.enzyme.recognition == profile.recognition
-                                    && entry.enzyme.top_cut == profile.top_cut
-                                    && entry.enzyme.bottom_cut == profile.bottom_cut
+                                    && entry.enzyme.mechanism == profile.mechanism
                             })
                         {
                             return Err(bad(

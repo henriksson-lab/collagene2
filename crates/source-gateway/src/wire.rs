@@ -3,7 +3,7 @@
 use collagene_core::formats::sequence::ImportReport;
 use serde::{Deserialize, Serialize};
 use std::fmt;
-pub const VERSION: u16 = 1;
+pub const VERSION: u16 = 2;
 pub const MAX_REQUEST: usize = 16 * 1024;
 pub const MAX_RESPONSE: usize = 64 * 1024 * 1024;
 const HEADER: usize = 42;
@@ -25,6 +25,18 @@ impl fmt::Debug for Request {
 }
 #[derive(Serialize, Deserialize)]
 pub enum Operation {
+    ConnectBenchling {
+        tenant_origin: String,
+        credential: BenchlingCredential,
+    },
+    ImportBenchling {
+        connection: [u8; 32],
+        kind: SequenceKind,
+        sequence_id: String,
+    },
+    DisconnectBenchling {
+        connection: [u8; 32],
+    },
     Import {
         source: String,
         addgene_token: Option<String>,
@@ -46,6 +58,32 @@ pub enum Operation {
         handle: [u8; 32],
     },
 }
+// Input only. Deliberately no Debug; never returned in a response or catalog.
+#[derive(Serialize, Deserialize)]
+pub enum BenchlingCredential {
+    ApiKey(String),
+    AccessToken(String),
+}
+impl Drop for BenchlingCredential {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        match self {
+            Self::ApiKey(value) | Self::AccessToken(value) => value.zeroize(),
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SequenceKind {
+    Dna,
+    Rna,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BenchlingConnection {
+    pub handle: [u8; 32],
+    pub tenant_origin: String,
+    pub expires_in_seconds: u64,
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Response {
@@ -54,6 +92,8 @@ pub struct Response {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Output {
+    BenchlingConnected(BenchlingConnection),
+    BenchlingDisconnected { found: bool },
     Imported(ImportReport),
     Catalog(Catalog),
     Canceled { found: bool },
@@ -249,5 +289,30 @@ mod tests {
             },
         };
         assert_eq!(encode_request(&request).unwrap_err(), WireError::TooLarge);
+    }
+}
+
+#[cfg(test)]
+mod benchling_wire_tests {
+    use super::*;
+    #[test]
+    fn connection_secret_has_no_debug_or_reply_projection_and_v1_is_rejected() {
+        let request = Request {
+            id: 9,
+            client: [1; 32],
+            operation: Operation::ConnectBenchling {
+                tenant_origin: "https://team.benchling.com".into(),
+                credential: BenchlingCredential::ApiKey("SECRET_TEST_KEY".into()),
+            },
+        };
+        assert!(!format!("{request:?}").contains("SECRET_TEST_KEY"));
+        let frame = encode_request(&request).unwrap();
+        assert!(matches!(
+            decode_request(&frame).unwrap().operation,
+            Operation::ConnectBenchling { .. }
+        ));
+        let mut old = frame;
+        old[4..6].copy_from_slice(&1u16.to_le_bytes());
+        assert_eq!(decode_request(&old).unwrap_err(), WireError::Invalid);
     }
 }

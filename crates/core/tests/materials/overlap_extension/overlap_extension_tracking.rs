@@ -165,6 +165,7 @@ fn source_geometry_and_tracking_cannot_be_bypassed() {
             let operand = if source == 0 { &mut left } else { &mut right };
             match defect {
                 0 => operand.duplex.nicks.push(Nick {
+                    chemistry: collagene_core::chemistry::Terminus::UNKNOWN,
                     strand: Strand::Top,
                     position: 3,
                 }),

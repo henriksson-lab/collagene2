@@ -51,21 +51,6 @@ fn preview(text: &str) -> String {
     }
     shown
 }
-struct JsonOutput(Vec<u8>);
-impl std::io::Write for JsonOutput {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        if bytes.len() > 8 * 1024 * 1024 - self.0.len() {
-            return Err(std::io::Error::other(
-                "Codon report exceeds this browser's 8 MiB export limit",
-            ));
-        }
-        self.0.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
 async fn compute(
     worker: &CachedWorker,
     source: &Molecule,
@@ -443,32 +428,6 @@ pub fn CodonDesignPanel(
             }
         }
     });
-    let report_download = Callback::new(move |()| {
-        if let Err(e) = guard.run(()) {
-            status.set(e);
-            return;
-        }
-        let mut bytes = JsonOutput(vec![]);
-        match serde_json::to_writer_pretty(
-            &mut bytes,
-            &serde_json::json!({"design":design.get_untracked(),"independent_check":checked.get_untracked()}),
-        ) {
-            Ok(()) => crate::io::download::download_with_completion(
-                "codon-design-report.json",
-                "application/json",
-                &bytes.0,
-                move |result| {
-                    if status.try_get_untracked().is_none() {
-                        return;
-                    }
-                    if let Err(e) = result {
-                        status.set(e)
-                    }
-                },
-            ),
-            Err(e) => status.set(e.to_string()),
-        }
-    });
     view! {<section class="inspector-content codon-design-panel" aria-label="Codon design">
         <h2>"Codon design"</h2>
         <p class="helper">"Reverse translate a protein or redesign a complete, concrete DNA coding sequence. The required protein comes from the active source. A separate check must pass before the DNA can be opened or exported."</p>
@@ -496,11 +455,11 @@ pub fn CodonDesignPanel(
         <details><summary>"Check an existing DNA candidate"</summary><textarea aria-label="Codon supplied DNA" rows="4" maxlength="120000" prop:value=move||supplied.get() on:input=move|e|supplied.set(event_target_value(&e))></textarea><button class="button secondary full" disabled=move||busy.get()||!can_run.get()||supplied.with(|s|s.trim().is_empty()) on:click=move|_|run.run(true)>"Check coding DNA"</button></details>
         <Show when=move||busy.get()><button class="text-tool" on:click=move|_|{generation.update(|g|*g=g.wrapping_add(2));if let Some(worker)=active.get_value(){worker.close();}active.set_value(None);busy.set(false);status.set("Codon design cancelled.".into());}>"Cancel codon design"</button></Show>
         <p class="helper codon-status" role="status">{move||status.get()}</p>
-        {move||design.get().map(|report|view!{<div class="codon-design-result" data-status=format!("{:?}",report.status) data-search-complete=report.search_complete.to_string() data-optimality=report.optimality_proven.to_string()><h3>{format!("{:?}",report.status)}</h3><p>{format!("Search complete: {} · optimality proven: {} · work {} · pruned states {}",report.search_complete,report.optimality_proven,report.work_used,report.pruned_states)}</p><p>{format!("Preference score: {}",report.score.map(|s|s.to_string()).unwrap_or_else(||"No candidate".into()))}</p><h4>"Required protein"</h4><pre class="codon-target-protein">{preview(&report.target_protein)}</pre><details><summary>"Source and model"</summary><p>{format!("{} · source {} · options {}",report.engine_version,report.source_revision,report.options_revision)}</p></details>{report.limits.into_iter().chain(report.warnings).take(100).map(|text|view!{<p class="helper">{text}</p>}).collect_view()}</div>})}
+        {move||design.get().map(|report|view!{<div class="codon-design-result" data-status=format!("{:?}",report.status) data-search-complete=report.search_complete.to_string() data-optimality=report.optimality_proven.to_string()><h3>{format!("{:?}",report.status)}</h3><p>{format!("Search complete: {} · optimality proven: {} · work {} · pruned states {}",report.search_complete,report.optimality_proven,report.work_used,report.pruned_states)}</p><p>{format!("Preference score: {}",report.score.map(|s|s.to_string()).unwrap_or_else(||"No candidate".into()))}</p><h4>"Required protein"</h4><pre class="codon-target-protein">{preview(&report.target_protein)}</pre>{report.limits.into_iter().chain(report.warnings).take(100).map(|text|view!{<p class="helper">{text}</p>}).collect_view()}</div>})}
         {move||checked.get().map(|report|view!{<div class="codon-check-result" data-complete=report.complete.to_string() data-satisfies=report.satisfies.map(|v|v.to_string()).unwrap_or_else(||"unknown".into())><h3>"Independent candidate check"</h3><p>{format!("Complete: {} · satisfies constraints: {}",report.complete,report.satisfies.map(|v|v.to_string()).unwrap_or_else(||"unknown".into()))}</p><p>{format!("{} coding bases · {} GC bases · score {}",report.coding_length,report.gc_count,report.score)}</p><h4>"Required protein"</h4><pre class="codon-check-target">{preview(&report.target_protein)}</pre><h4>"Candidate translation"</h4><pre class="codon-candidate-protein">{preview(&report.translated_protein)}</pre>{report.violations.into_iter().chain(report.warnings).take(100).map(|text|view!{<p class="helper">{text}</p>}).collect_view()}</div>})}
         {move||candidate.get().map(|value|view!{<details><summary>"DNA candidate preview"</summary><pre class="codon-candidate-dna">{preview(value.sequence.as_str())}</pre></details>})}
         <Show when=move||approved.get()><button class="button secondary full" on:click=move|_|open.run(())>"Open designed DNA"</button><button class="button secondary full" on:click=move|_|export.run(())>"Download designed GenBank"</button></Show>
-        <Show when=move||design.get().is_some()||checked.get().is_some()><button class="button secondary full" on:click=move|_|report_download.run(())>"Download codon report"</button></Show>
+
         <details on:toggle=move |event:web_sys::Event| {
             use wasm_bindgen::JsCast;
             let open=event.target().and_then(|target|target.dyn_into::<web_sys::HtmlElement>().ok()).is_some_and(|element|element.has_attribute("open"));

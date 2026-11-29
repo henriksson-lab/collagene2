@@ -1,7 +1,7 @@
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "id": "moclo-2011-level0-two-path-module-grammar",
-  "revision": "Weber2011-Fig1-L0-2026-11-28.1-catalog-2026-11-29.3-schema2",
+  "revision": "Weber2011-Fig1-L0-2026-11-28.1-catalog-2026-11-29.5-schema2",
   "name": "MoClo 2011 Level-0 module paths (body and declared fusion syntax)",
   "scope": "Original Figure 1B/C Level-0 role and fusion syntax for one declared four-module cytosolic or five-module signal-peptide path. Body-only checks for original BpiI entry and BsaI release, with advisory Esp3I readiness for later hierarchy. This is not vector or full transcription-unit compliance.",
   "limitations": [
@@ -14,7 +14,7 @@
     "Only sequence motifs and declared grammar are checked. Circular destination vectors, source provenance, material isolation, reaction conditions, fidelity and experimental success require separate validation."
   ],
   "curation_license": "MIT (independent factual curation; upstream article remains CC Attribution)",
-  "expected_catalog_edition": "2026-11-29.3",
+  "expected_catalog_edition": "2026-11-29.5",
   "sources": [
     {
       "id": "weber-2011-fig1",
@@ -42,26 +42,50 @@
   "enzymes": [
     {
       "id": "bsai",
-      "geometry": {
-        "recognition": "GGTCTC",
-        "top_cut": 7,
-        "bottom_cut": 11
+      "recognition": "GGTCTC",
+      "mechanism": {
+        "Deterministic": {
+          "cuts": [
+            {
+              "Paired": {
+                "top": 7,
+                "bottom": 11
+              }
+            }
+          ]
+        }
       }
     },
     {
       "id": "bbsi",
-      "geometry": {
-        "recognition": "GAAGAC",
-        "top_cut": 8,
-        "bottom_cut": 12
+      "recognition": "GAAGAC",
+      "mechanism": {
+        "Deterministic": {
+          "cuts": [
+            {
+              "Paired": {
+                "top": 8,
+                "bottom": 12
+              }
+            }
+          ]
+        }
       }
     },
     {
       "id": "bsmbi",
-      "geometry": {
-        "recognition": "CGTCTC",
-        "top_cut": 7,
-        "bottom_cut": 11
+      "recognition": "CGTCTC",
+      "mechanism": {
+        "Deterministic": {
+          "cuts": [
+            {
+              "Paired": {
+                "top": 7,
+                "bottom": 11
+              }
+            }
+          ]
+        }
       }
     }
   ],

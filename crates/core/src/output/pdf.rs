@@ -70,14 +70,35 @@ pub(crate) fn preflight(plan: &DesignPlan, target: &Molecule) -> Result<(), Erro
     serde_json::to_writer(&mut count, target).map_err(|_| Error::TooLarge)?;
     Ok(())
 }
-fn source_name(source: &Source) -> String {
+fn source_name(source: &Source, plan: &DesignPlan) -> String {
     match source {
-        Source::Input(id) => format!("input {id}"),
-        Source::Step(i) => i
+        Source::Input(id) => {
+            let mut matches = plan
+                .inputs
+                .iter()
+                .enumerate()
+                .filter(|(_, input)| input.id == *id);
+            match (matches.next(), matches.next()) {
+                (Some((index, input)), None) => {
+                    format!("{} (source {})", input.molecule.name, index + 1)
+                }
+                _ => "saved source".into(),
+            }
+        }
+        Source::Step(index) => index
             .checked_add(1)
-            .map(|n| format!("product of step {n}"))
-            .unwrap_or_else(|| format!("invalid step index {i}")),
+            .map(|number| format!("product of step {number}"))
+            .unwrap_or_else(|| "saved material".into()),
     }
+}
+
+/// Draft protocols can contain rejected caller coordinates; displaying them
+/// must not overflow before the corresponding validation finding is shown.
+fn display_number(index: usize) -> String {
+    index
+        .checked_add(1)
+        .map(|value| value.to_string())
+        .unwrap_or_else(|| "out of range".into())
 }
 // TOPO request/evidence text shares the PDF text ceiling before collecting a
 // String. Large valid graphs fail explicitly rather than truncate a recipe or
@@ -104,19 +125,84 @@ impl io::Write for TopoText {
     }
 }
 impl TopoText {
-    fn json(&mut self, value: &impl serde::Serialize) -> Result<(), Error> {
-        serde_json::to_writer(self, value).map_err(|_| Error::TooLarge)
-    }
     fn finish(self) -> Result<String, Error> {
         String::from_utf8(self.0).map_err(|error| Error::Format(error.to_string()))
     }
 }
-// Render the declared recipe, not opaque capsule bytes or a second simulation.
-// The protocol's fresh native evidence supplies actual transfer outcomes below.
+fn topo_call(call: &crate::cloning::topo::physical::Call) -> String {
+    format!(
+        "source strand {} base {}",
+        display_number(call.strand),
+        display_number(call.index)
+    )
+}
+fn topo_optional_call(call: Option<&crate::cloning::topo::physical::Call>) -> String {
+    call.map(topo_call)
+        .unwrap_or_else(|| "not established".into())
+}
+fn topo_five_prime(value: crate::cloning::topo::physical::FivePrime) -> &'static str {
+    use crate::cloning::topo::physical::FivePrime;
+    match value {
+        FivePrime::Hydroxyl => "hydroxyl",
+        FivePrime::Phosphate => "phosphate",
+        FivePrime::Blocked => "blocked",
+        FivePrime::Unknown => "unknown",
+    }
+}
+fn topo_three_prime(value: &crate::cloning::topo::physical::ThreePrime) -> &'static str {
+    use crate::cloning::topo::physical::{Enzyme, ThreePrime};
+    match value {
+        ThreePrime::Hydroxyl => "hydroxyl",
+        ThreePrime::Phosphate => "phosphate",
+        ThreePrime::Blocked => "blocked",
+        ThreePrime::Unknown => "unknown",
+        ThreePrime::Phosphotyrosyl {
+            enzyme: Enzyme::VacciniaTypeIBTyr274,
+            ..
+        } => "covalent phosphotyrosyl, vaccinia type IB Tyr274",
+        ThreePrime::Phosphotyrosyl {
+            enzyme: Enzyme::Uncharacterized,
+            ..
+        } => "covalent phosphotyrosyl, uncharacterized enzyme",
+    }
+}
+fn topo_role(
+    role: &str,
+    sources: &[crate::planning::plan::TopoSource],
+    plan: &DesignPlan,
+) -> String {
+    sources
+        .iter()
+        .enumerate()
+        .find(|(_, source)| source.role == role)
+        .map(|(index, source)| {
+            format!(
+                "parent {}: {}",
+                index + 1,
+                source_name(&source.source, plan)
+            )
+        })
+        .unwrap_or_else(|| "saved source".into())
+}
+pub(crate) fn annotation_source_name(role: &str, plan: &DesignPlan, step_index: usize) -> String {
+    match plan.steps.get(step_index) {
+        Some(
+            Operation::Topo { sources, .. }
+            | Operation::CheckedTopo { sources, .. }
+            | Operation::TopoActions { sources, .. }
+            | Operation::PhysicalRecombine { sources, .. }
+            | Operation::MultiSiteRecombineReference { sources, .. },
+        ) => topo_role(role, sources, plan),
+        _ => "saved source".into(),
+    }
+}
+// Both human exporters use this bounded typed preparation transcript. Capsule
+// validation remains with its existing owner; no history decoder is duplicated.
 fn topo_recipe_text(
-    out: &mut TopoText,
     request: &crate::cloning::topo::Request,
-) -> Result<(), Error> {
+    sources: &[crate::planning::plan::TopoSource],
+    plan: &DesignPlan,
+) -> Result<String, Error> {
     crate::material::capsule::native_origins_preflight(
         request
             .recipe
@@ -129,97 +215,106 @@ fn topo_recipe_text(
                 _ => None,
             }),
     )?;
-    topo_recipe_lines(out, request, None, 0)
+    let mut out = TopoText(Vec::new());
+    topo_recipe_lines(&mut out, request, sources, plan, &[], 0)?;
+    out.finish()
 }
 fn topo_recipe_lines(
     out: &mut TopoText,
     request: &crate::cloning::topo::Request,
-    historical_graph: Option<&str>,
+    sources: &[crate::planning::plan::TopoSource],
+    plan: &DesignPlan,
+    saved_roles: &[&str],
     depth: usize,
 ) -> Result<(), Error> {
     use io::Write as _;
     if depth > crate::material::capsule::MAX_NESTING {
         return Err(Error::TooLarge);
     }
-    if let Some(owner) = historical_graph {
-        writeln!(out, "Retained preparation history for saved graph {owner}; these declarations are provenance, not new orders or repeated reactions.").map_err(|_| Error::TooLarge)?;
-    } else {
-        writeln!(out, "Current material preparation and saved graph inputs:")
-            .map_err(|_| Error::TooLarge)?;
-    }
+    let role_name = |role: &str| {
+        if saved_roles.is_empty() {
+            topo_role(role, sources, plan)
+        } else {
+            saved_roles
+                .iter()
+                .position(|candidate| *candidate == role)
+                .map(|index| format!("saved source {}", index + 1))
+                .unwrap_or_else(|| "saved source".into())
+        }
+    };
+    writeln!(out, "{} preparation; source intervals and strand bases are shown one-based. Circular source intervals may cross their origin; lengths are explicit.",
+        if depth == 0 { "Current" } else { "Retained saved-graph" }).map_err(|_| Error::TooLarge)?;
     for (index, material) in request.recipe.materials.iter().enumerate() {
         match material {
             crate::cloning::topo::MaterialRecipe::Prepared {
-                declaration_id,
                 assumption,
                 strands,
                 pairing,
+                ..
             } => {
-                writeln!(out, "Prepared material {index} / {declaration_id}: {assumption}. Activation and terminal chemistry are explicit hypotheses.").map_err(|_| Error::TooLarge)?;
-                for strand in strands {
+                writeln!(out, "Prepared material {}: {assumption}. Activation and terminal chemistry are explicit hypotheses.", index + 1).map_err(|_| Error::TooLarge)?;
+                for (strand_index, strand) in strands.iter().enumerate() {
                     writeln!(
                         out,
-                        "Strand {}: 5prime {:?}; 3prime {:?}.",
-                        strand.id, strand.five_prime, strand.three_prime
+                        "Material strand {}: 5prime {}; 3prime {}.",
+                        strand_index + 1,
+                        topo_five_prime(strand.five_prime),
+                        topo_three_prime(&strand.three_prime)
                     )
                     .map_err(|_| Error::TooLarge)?;
                     for interval in &strand.segments {
-                        writeln!(out, "Read source role {} from zero-based offset {} for {} bases; reverse complement {}.", interval.source_role, interval.start, interval.length, interval.reverse).map_err(|_| Error::TooLarge)?;
+                        writeln!(
+                            out,
+                            "Read {} from base {} for {} bases; reverse complement {}.",
+                            role_name(&interval.source_role),
+                            interval.start + 1,
+                            interval.length,
+                            interval.reverse
+                        )
+                        .map_err(|_| Error::TooLarge)?;
                     }
                 }
                 for span in pairing {
-                    writeln!(
-                        out,
-                        "Pair {} antiparallel bases: strand {} offset {}, strand {} offset {}.",
-                        span.length, span.strand_a, span.start_a, span.strand_b, span.start_b
-                    )
-                    .map_err(|_| Error::TooLarge)?;
+                    writeln!(out, "Pair {} antiparallel bases: material strand {} from base {}, material strand {} from base {}.", span.length, span.strand_a + 1, span.start_a + 1, span.strand_b + 1, span.start_b + 1).map_err(|_| Error::TooLarge)?;
                 }
             }
             crate::cloning::topo::MaterialRecipe::ExactPcr {
-                material_id,
                 template_role,
                 forward,
                 reverse,
                 tail,
+                ..
             } => {
-                writeln!(out, "Exact PCR material {index} / {material_id} from role {template_role:?}: forward ordered oligo {} = {} (annealing {}; explicit 5prime tail {}); reverse ordered oligo {} = {} (annealing {}; explicit 5prime tail {}). Explicit subsequent 3prime tailing {tail:?}. Copied/synthesized strands do not inherit template modifications or establish empirical amplification.", forward.name, forward.ordered_sequence(), forward.annealing.as_str(), forward.tail, reverse.name, reverse.ordered_sequence(), reverse.annealing.as_str(), reverse.tail).map_err(|_| Error::TooLarge)?;
+                writeln!(out, "Exact PCR material {} from {}: forward ordered oligo {} = {} (annealing {}; explicit 5prime tail {}); reverse ordered oligo {} = {} (annealing {}; explicit 5prime tail {}). Explicit subsequent 3prime tailing {tail:?}. Copied/synthesized strands do not inherit template modifications or establish empirical amplification.", index + 1, role_name(template_role), forward.name, forward.ordered_sequence(), forward.annealing.as_str(), forward.tail, reverse.name, reverse.ordered_sequence(), reverse.annealing.as_str(), reverse.tail).map_err(|_| Error::TooLarge)?;
             }
-            crate::cloning::topo::MaterialRecipe::SavedGraph {
-                material_id,
-                origin,
-            } => {
+            crate::cloning::topo::MaterialRecipe::SavedGraph { origin, .. } => {
                 let record =
                     crate::cloning::topo::graph_history::load_record(&origin.record_bytes)?;
-                writeln!(out, "Use saved graph material {index} / {material_id}; native record {}; state {}. Retain the entire graph and its chronological prefix, including consumed activations and other components. No new insert, activation or physical isolation is inferred.", origin.selection.record_hash, origin.selection.state_revision).map_err(|_| Error::TooLarge)?;
-                for binding in &record.request.bindings {
-                    writeln!(
-                        out,
-                        "Historical source role {}: document {}; event {}; revision {}.",
-                        binding.role,
-                        binding.event.document_id,
-                        binding.event.event_id,
-                        binding.event.revision
-                    )
-                    .map_err(|_| Error::TooLarge)?;
+                writeln!(out, "Use saved whole graph material {}. Retain every component and consumed activation. The following retained transcript is source history, not a new PCR, transfer or isolation.", index + 1).map_err(|_| Error::TooLarge)?;
+                // Historical bindings have exact events but do not retain names.
+                // Their ordinal is local to this saved source roster.
+                for (source_index, _) in record.request.bindings.iter().enumerate() {
+                    writeln!(out, "Retained saved source {}.", source_index + 1)
+                        .map_err(|_| Error::TooLarge)?;
                 }
-                topo_recipe_lines(
-                    out,
-                    &record.request.request,
-                    Some(&origin.selection.record_hash),
-                    depth + 1,
-                )?;
+                let roles = record
+                    .request
+                    .bindings
+                    .iter()
+                    .map(|binding| binding.role.as_str())
+                    .collect::<Vec<_>>();
+                topo_recipe_lines(out, &record.request.request, &[], plan, &roles, depth + 1)?;
             }
         }
     }
     for (index, step) in request.steps.iter().enumerate() {
-        topo_declared_step_text(out, step, index, historical_graph)?;
+        topo_declared_step_text(out, step, index, depth > 0)?;
     }
-    writeln!(out, "Physical work limits:").map_err(|_| Error::TooLarge)?;
-    out.json(&request.engine_limits)?;
-    writeln!(out, "\nPaired-contour projection options:").map_err(|_| Error::TooLarge)?;
-    out.json(&request.projection_options)?;
-    writeln!(out).map_err(|_| Error::TooLarge)?;
+    let limits = &request.engine_limits;
+    writeln!(out, "Physical limits: {} source bases, {} strands, {} pairing spans, {} steps, {} work cells, {} work bytes, {} output bases, {} report bytes.", limits.max_source_bases, limits.max_strands, limits.max_pair_spans, limits.max_steps, limits.max_work_cells, limits.max_work_bytes, limits.max_output_bases, limits.max_report_bytes).map_err(|_| Error::TooLarge)?;
+    let options = &request.projection_options;
+    let limits = &options.limits;
+    writeln!(out, "Paired contour: require all requested steps {}; require known terminal chemistry {}. Limits: {} pairs, {} work cells, {} work bytes, {} mapping segments, {} report bytes.", options.require_all_requested_steps_applied, options.require_known_terminal_chemistry, limits.max_pairs, limits.max_work_cells, limits.max_work_bytes, limits.max_mapping_segments, limits.max_report_bytes).map_err(|_| Error::TooLarge)?;
     Ok(())
 }
 
@@ -227,20 +322,25 @@ fn topo_declared_step_text(
     out: &mut TopoText,
     step: &crate::cloning::topo::physical::Step,
     index: usize,
-    owner: Option<&str>,
+    historical: bool,
 ) -> Result<(), Error> {
     use crate::cloning::topo::physical::{Step, processing::Action};
     use io::Write as _;
-    if let Some(owner) = owner {
-        writeln!(out,"Retained requested step {} in saved graph {owner}; provenance only, not a repeated reaction:",index+1).map_err(|_|Error::TooLarge)?;
+    if historical {
+        writeln!(
+            out,
+            "Retained requested step {} in saved graph; provenance only, not a repeated reaction:",
+            index + 1
+        )
+        .map_err(|_| Error::TooLarge)?;
     } else {
         writeln!(out, "New requested step {}:", index + 1).map_err(|_| Error::TooLarge)?;
     }
     match step {
-        Step::Transfer(t)=>writeln!(out,"Transfer activated donor source strand {} call {} to acceptor source strand {} call {}, {:?} geometry. Handles identify immutable original calls; actual eligibility is checked at this chronological position.",t.donor.strand,t.donor.index,t.acceptor.strand,t.acceptor.index,t.geometry),
-        Step::Process(Action::CleaveThreePrimeFlap{bond,displacement_step,profile,assumption})=>writeln!(out,"Explicit flap hydrolysis {:?}: source strand {} call {} -> strand {} call {}, supported by displacement at transcript step {}. Assumption: {}. The actual anchored flap must be established; detached calls retain their new terminal chemistry and remain present.",profile,bond.upstream.strand,bond.upstream.index,bond.downstream.strand,bond.downstream.index,displacement_step+1,assumption),
-        Step::Process(Action::SealNick{selection,ligase_assumption})=>writeln!(out,"Seal source strand {} call {} (3prime side) to strand {} call {} (5prime side). Ligase assumption: {}. Actual template continuity, 3prime OH and 5prime phosphate are required. No kinase, activation replacement or host repair is inferred.",selection.three.strand,selection.three.index,selection.five.strand,selection.five.index,ligase_assumption),
-    }.map_err(|_|Error::TooLarge)?;
+        Step::Transfer(t) => writeln!(out, "Transfer activated donor {} to acceptor {}, {:?} geometry. Source calls are immutable; eligibility is checked at this chronological position.", topo_call(&t.donor), topo_call(&t.acceptor), t.geometry),
+        Step::Process(Action::CleaveThreePrimeFlap { bond, displacement_step, profile, assumption }) => writeln!(out, "Explicit flap hydrolysis {:?}: {} to {}, supported by displacement at transcript step {}. Assumption: {}. Detached calls retain their new terminal chemistry and remain present.", profile, topo_call(&bond.upstream), topo_call(&bond.downstream), displacement_step + 1, assumption),
+        Step::Process(Action::SealNick { selection, ligase_assumption }) => writeln!(out, "Seal {} (3prime side) to {} (5prime side). Ligase assumption: {}. Actual template continuity, 3prime hydroxyl and 5prime phosphate are required; no kinase, replacement activation or host repair is inferred.", topo_call(&selection.three), topo_call(&selection.five), ligase_assumption),
+    }.map_err(|_| Error::TooLarge)?;
     Ok(())
 }
 fn topo_outcomes_text(
@@ -252,25 +352,33 @@ fn topo_outcomes_text(
     for step in &physical.steps {
         match step {
             StepEvidence::Transfer(e) => {
-                writeln!(out,"Execution step {} transfer: {:?}; {}. Actual donor source strand {} call {}, acceptor strand {} call {}; geometry {:?}. Released activation {:?}.",e.step+1,e.outcome,e.reason,e.donor_call.strand,e.donor_call.index,e.acceptor_call.strand,e.acceptor_call.index,e.transfer.geometry,e.released_activation).map_err(|_|Error::TooLarge)?;
-                writeln!(out, "Removed source-call pairs:").map_err(|_| Error::TooLarge)?;
-                out.json(&e.removed_pairs)?;
-                writeln!(out, "\nAdded source-call pairs:").map_err(|_| Error::TooLarge)?;
-                out.json(&e.added_pairs)?;
-                if let Some(displacement) = &e.displacement {
-                    writeln!(out, "\nActual displaced calls and retained continuation:")
+                writeln!(out, "Execution step {} transfer: {:?}; {}. Actual donor {}, acceptor {}; geometry {:?}. Activation released {}.", e.step + 1, e.outcome, e.reason, topo_call(&e.donor_call), topo_call(&e.acceptor_call), e.transfer.geometry, e.released_activation.is_some()).map_err(|_| Error::TooLarge)?;
+                for (label, pairs) in [("Removed", &e.removed_pairs), ("Added", &e.added_pairs)] {
+                    for pair in pairs {
+                        writeln!(
+                            out,
+                            "{label} pairing: {} with {}.",
+                            topo_call(&pair.a),
+                            topo_call(&pair.b)
+                        )
                         .map_err(|_| Error::TooLarge)?;
-                    out.json(displacement)?;
+                    }
                 }
-                writeln!(out).map_err(|_| Error::TooLarge)?;
+                if let Some(displacement) = &e.displacement {
+                    writeln!(out, "Displacement {:?}; 5prime continuation {}; continuation pairing {}. Calls in actual 5prime-to-3prime order:", displacement.kind, topo_optional_call(displacement.five_prime_continuation.as_ref()), topo_optional_call(displacement.continuation_pair.as_ref())).map_err(|_| Error::TooLarge)?;
+                    for call in &displacement.calls_five_to_three {
+                        writeln!(out, "{}", topo_call(call)).map_err(|_| Error::TooLarge)?;
+                    }
+                }
             }
             StepEvidence::Process(ActionEvidence::FlapCleavage(e)) => {
-                writeln!(out,"Execution step {} flap cleavage: {:?}; {}. Profile {:?}; displaced at step {}. {} actual flap calls retained; new 3prime {:?}, new 5prime {:?}. Bond {:?}; anchor template {:?}.",e.step+1,e.outcome,e.reason,e.profile,e.displacement_step+1,e.flap_calls.len(),e.created_three_prime,e.created_five_prime,e.bond,e.anchor_template).map_err(|_|Error::TooLarge)?;
-                out.json(&e.flap_calls)?;
-                writeln!(out).map_err(|_| Error::TooLarge)?;
+                writeln!(out, "Execution step {} flap cleavage: {:?}; {}. Profile {:?}; displaced at step {}. New 3prime {}; new 5prime {}. Bond {} to {}; anchor template {}. Retained flap calls:", e.step + 1, e.outcome, e.reason, e.profile, e.displacement_step + 1, e.created_three_prime.as_ref().map(topo_three_prime).unwrap_or("not created"), e.created_five_prime.map(topo_five_prime).unwrap_or("not created"), topo_call(&e.bond.upstream), topo_call(&e.bond.downstream), topo_optional_call(e.anchor_template.as_ref())).map_err(|_| Error::TooLarge)?;
+                for call in &e.flap_calls {
+                    writeln!(out, "{}", topo_call(call)).map_err(|_| Error::TooLarge)?;
+                }
             }
             StepEvidence::Process(ActionEvidence::NickSealing(e)) => {
-                writeln!(out,"Execution step {} nick sealing: {:?}; {}. Source calls {:?}; actual 3prime {:?}, 5prime {:?}; opposite template calls {:?} and {:?}.",e.step+1,e.outcome,e.reason,e.selection,e.three_prime,e.five_prime,e.template_three,e.template_five).map_err(|_|Error::TooLarge)?;
+                writeln!(out, "Execution step {} nick sealing: {:?}; {}. {} (3prime {}) to {} (5prime {}); opposite template calls {} and {}.", e.step + 1, e.outcome, e.reason, topo_call(&e.selection.three), topo_three_prime(&e.three_prime), topo_call(&e.selection.five), topo_five_prime(e.five_prime), topo_optional_call(e.template_three.as_ref()), topo_optional_call(e.template_five.as_ref())).map_err(|_| Error::TooLarge)?;
             }
         }
     }
@@ -288,33 +396,32 @@ fn topo_step_text(
     use io::Write as _;
     let mut out = TopoText(Vec::new());
     writeln!(out,"TOPO elementary strand-transfer reconstruction under explicitly declared preparation hypotheses. No supplier label or imported reference metadata proves activation, terminal chemistry, kit formulation or experimental success.").map_err(|_|Error::TooLarge)?;
-    for source in sources {
-        let revision = match &source.source {
-            Source::Input(id) => plan
-                .inputs
-                .iter()
-                .find(|input| input.id == *id)
-                .map(|input| input.revision.clone()),
-            Source::Step(index) => report.product(*index).map(Molecule::revision),
+    for (index, source) in sources.iter().enumerate() {
+        let available = match &source.source {
+            Source::Input(id) => plan.inputs.iter().any(|input| input.id == *id),
+            Source::Step(step) => report.product(*step).is_some(),
         };
         writeln!(
             out,
-            "Source role {:?}: {}; revision {}",
-            source.role,
-            source_name(&source.source),
-            revision
-                .as_deref()
-                .unwrap_or("unavailable; upstream reconstruction is not established")
+            "Parent {}: {}; upstream reconstruction available {}.",
+            index + 1,
+            source_name(&source.source, plan),
+            available
         )
         .map_err(|_| Error::TooLarge)?;
     }
-    topo_recipe_text(&mut out, request)?;
+    writeln!(out, "{}", topo_recipe_text(request, sources, plan)?).map_err(|_| Error::TooLarge)?;
     writeln!(out, "Explicit component/source-seed selection:").map_err(|_| Error::TooLarge)?;
-    out.json(selection)?;
+    writeln!(
+        out,
+        "Component {}; reference seed {}.",
+        selection.component + 1,
+        topo_call(&selection.reference_seed)
+    )
+    .map_err(|_| Error::TooLarge)?;
     writeln!(out,"\nAll reciprocal components, open nicks, retained flaps/free strands and unreleased activations remain in the physical graph. A paired contour is not covalent closure or host repair. Kit conditions, quantities, enzyme recycling, mixture kinetics and laboratory efficacy are unspecified.").map_err(|_|Error::TooLarge)?;
     if let Some(policy) = policy {
         writeln!(out,"Final-only checked TOPO target policy: accept nicks {}; accept unknown terminal chemistry {}; accept unapplied steps {}; accept other components {}; allow circular-origin rotation {}; allow reverse-complement comparison {}.",policy.allow_nicks,policy.allow_unknown_terminal_chemistry,policy.allow_unapplied_steps,policy.allow_other_components,policy.allow_circular_rotation,policy.allow_reverse_complement).map_err(|_|Error::TooLarge)?;
-        out.json(policy)?;
         writeln!(out,"\nThe final step reconstructs the graph and checks the independent target afresh. Acceptance establishes consistency under these declared assumptions only; it does not repair termini/nicks/flaps, establish experimental confidence or authorize downstream generic chemical transformations. Fully specified graph DNA is required. Annotation correspondence and review evidence do not validate biological function.").map_err(|_|Error::TooLarge)?;
     } else {
         writeln!(out,"Preview-only TOPO operation: no physical-target acceptance policy is supplied; plan verification remains incomplete.").map_err(|_|Error::TooLarge)?;
@@ -327,34 +434,29 @@ fn topo_layout_text(
 ) -> Result<(), Error> {
     use io::Write as _;
     for layout in &preparation.layout {
-        let owner = layout
-            .owner
-            .as_deref()
-            .map(|id| format!("saved graph {id}"))
-            .unwrap_or_else(|| "current input recipe".into());
-        writeln!(
+        write!(
             out,
-            "Material {} in {}: original strand slots map to current prepared strands {:?} (zero-based).",
-            layout.material, owner, layout.source_strands
+            "Material {} in {}: original strand slots map to current prepared strands",
+            layout.material + 1,
+            if layout.owner.is_some() {
+                "saved graph"
+            } else {
+                "current input recipe"
+            }
         )
         .map_err(|_| Error::TooLarge)?;
-        for (original, current) in &layout.source_roles {
-            writeln!(
-                out,
-                "Historical source role {original:?} maps to current role {current:?}."
-            )
-            .map_err(|_| Error::TooLarge)?;
+        for strand in &layout.source_strands {
+            write!(out, " {}", strand + 1).map_err(|_| Error::TooLarge)?;
         }
+        writeln!(
+            out,
+            ". {} retained source-role associations are preserved in the exact evidence.",
+            layout.source_roles.len()
+        )
+        .map_err(|_| Error::TooLarge)?;
     }
-    for origin in &preparation.graph_origins {
-        writeln!(out, "Freshly replayed saved graph {}; state {}; prepared source strands [{}..{}); retained prefix through step {}; inherited incompleteness {}. All source components remain present.", origin.selection.record_hash, origin.selection.state_revision, origin.strand_start, origin.strand_end, origin.after_steps, origin.incomplete).map_err(|_| Error::TooLarge)?;
-        for (scoped, original) in &origin.activation_unmap {
-            writeln!(
-                out,
-                "Activation identity {scoped}: original declared label {original:?}."
-            )
-            .map_err(|_| Error::TooLarge)?;
-        }
+    for (index, origin) in preparation.graph_origins.iter().enumerate() {
+        writeln!(out, "Freshly replayed saved graph {}: prepared source strands {}–{}; retained prefix through step {}; inherited incompleteness {}. All source components remain present. {} activation labels retain their original correspondence.", index + 1, origin.strand_start + 1, origin.strand_end, origin.after_steps, origin.incomplete, origin.activation_unmap.len()).map_err(|_| Error::TooLarge)?;
         for (original, current) in origin.step_map.iter().enumerate() {
             writeln!(
                 out,
@@ -368,12 +470,187 @@ fn topo_layout_text(
     writeln!(out, "The first {} execution steps are retained source history, not new instructions; their individual actual outcomes remain below.", preparation.retained_steps.len()).map_err(|_| Error::TooLarge)?;
     Ok(())
 }
-fn topo_evidence_text(product: &crate::cloning::topo::Product) -> Result<String, Error> {
+fn topo_graph_text(
+    out: &mut TopoText,
+    product: &crate::cloning::topo::physical::ProductGraph,
+) -> Result<(), Error> {
+    use crate::cloning::topo::physical::ChainEnds;
+    use io::Write as _;
+    for (index, component) in product.components.iter().enumerate() {
+        write!(
+            out,
+            "Component {}: {} paired nucleotides, {} unpaired; covalently closed {}. Chains:",
+            index + 1,
+            component.paired_nucleotides,
+            component.unpaired_nucleotides,
+            component.covalently_closed
+        )
+        .map_err(|_| Error::TooLarge)?;
+        for chain in &component.chains {
+            write!(out, " {}", chain + 1).map_err(|_| Error::TooLarge)?;
+        }
+        writeln!(out, ".").map_err(|_| Error::TooLarge)?;
+    }
+    for (index, chain) in product.chains.iter().enumerate() {
+        writeln!(
+            out,
+            "Chemical chain {}: {} stored 5prime-to-3prime bases: {}.",
+            index + 1,
+            chain.sequence.len(),
+            chain.sequence.as_str()
+        )
+        .map_err(|_| Error::TooLarge)?;
+        match &chain.ends {
+            ChainEnds::CovalentlyCircular => {
+                writeln!(out, "Covalently circular; no external termini.")
+            }
+            ChainEnds::Linear {
+                five_prime,
+                three_prime,
+            } => writeln!(
+                out,
+                "5prime {}; 3prime {}.",
+                topo_five_prime(*five_prime),
+                topo_three_prime(three_prime)
+            ),
+        }
+        .map_err(|_| Error::TooLarge)?;
+        for source in &chain.sources {
+            writeln!(
+                out,
+                "Source strand {} bases {}–{} map to chain base {} onward in stored order.",
+                source.source_strand + 1,
+                source.start + 1,
+                source.end,
+                source.output_start + 1
+            )
+            .map_err(|_| Error::TooLarge)?;
+        }
+    }
+    for nick in &product.nicks {
+        writeln!(
+            out,
+            "Open nick: {} (3prime {}) to {} (5prime {}).",
+            topo_call(&nick.three),
+            topo_three_prime(&nick.three_prime),
+            topo_call(&nick.five),
+            topo_five_prime(nick.five_prime)
+        )
+        .map_err(|_| Error::TooLarge)?;
+    }
+    for run in &product.unpaired {
+        write!(out, "Unpaired chain {} bases {}–{}; reaches 5prime end {}; reaches 3prime end {}. Displacing execution steps:", run.chain + 1, run.start + 1, run.end, run.terminal_five, run.terminal_three).map_err(|_| Error::TooLarge)?;
+        for step in &run.displaced_by {
+            write!(out, " {}", step + 1).map_err(|_| Error::TooLarge)?;
+        }
+        writeln!(out, ".").map_err(|_| Error::TooLarge)?;
+    }
+    writeln!(out, "{} activations explicitly consumed; their exact identities remain in the retained evidence and cannot be reused.", product.released_activations.len()).map_err(|_| Error::TooLarge)?;
+    Ok(())
+}
+fn topo_contour_text(
+    out: &mut TopoText,
+    outcome: &crate::cloning::topo::physical::projection::Outcome,
+) -> Result<(), Error> {
+    use crate::cloning::topo::physical::projection::{Outcome, Withheld};
+    use io::Write as _;
+    match outcome {
+        Outcome::Proven(view) => {
+            writeln!(out, "Selected {:?} paired contour: top {} bases, actual bottom {} bases; known terminal chemistry {}; all requested steps applied {}. Origin {}; reference position {}.", view.topology, view.top.len(), view.bottom.len(), view.fully_known_terminal_chemistry, view.all_requested_steps_applied, topo_call(&view.origin), view.seed_reference_position + 1).map_err(|_| Error::TooLarge)?;
+            if let Some(ends) = &view.ends {
+                writeln!(
+                    out,
+                    "Left end: 5prime {}, 3prime {}; right end: 5prime {}, 3prime {}.",
+                    topo_five_prime(ends.left.five_prime),
+                    topo_three_prime(&ends.left.three_prime),
+                    topo_five_prime(ends.right.five_prime),
+                    topo_three_prime(&ends.right.three_prime)
+                )
+                .map_err(|_| Error::TooLarge)?;
+            }
+            for nick in &view.nicks {
+                writeln!(out, "Contour {:?} nick at boundary {} (after {} reference bases): {} (3prime {}) to {} (5prime {}).", nick.strand, nick.boundary, nick.boundary, topo_call(&nick.three), topo_three_prime(&nick.three_prime), topo_call(&nick.five), topo_five_prime(nick.five_prime)).map_err(|_| Error::TooLarge)?;
+            }
+            for map in &view.source_maps {
+                writeln!(out, "Reference from base {} for {} bases: top source strand {} from base {}, bottom source strand {} bases {}–{} read antiparallel.", map.reference_start + 1, map.length, map.top_strand + 1, map.top_start + 1, map.bottom_strand + 1, map.bottom_start + 1, map.bottom_start + map.length).map_err(|_| Error::TooLarge)?;
+            }
+        }
+        Outcome::Withheld(reason) => {
+            write!(out, "Paired contour withheld: ").map_err(|_| Error::TooLarge)?;
+            match reason {
+                Withheld::UnpairedNucleotides { count } => {
+                    writeln!(out, "{count} unpaired nucleotides remain.")
+                }
+                Withheld::AmbiguousNucleotide { call } => {
+                    writeln!(out, "ambiguous nucleotide at {}.", topo_call(call))
+                }
+                Withheld::RequestedStepsNotApplied => {
+                    writeln!(out, "not every requested step applied.")
+                }
+                Withheld::SeedOutsideComponent => writeln!(
+                    out,
+                    "the declared reference seed is outside the selected component."
+                ),
+                Withheld::ConflictingContinuation {
+                    call,
+                    forward,
+                    first,
+                    second,
+                } => writeln!(
+                    out,
+                    "conflicting {} continuation from {} to {} or {}.",
+                    if *forward { "forward" } else { "reverse" },
+                    topo_call(call),
+                    topo_call(first),
+                    topo_call(second)
+                ),
+                Withheld::BackboneCrossesPairedTracks { call, other } => writeln!(
+                    out,
+                    "backbone crosses paired tracks between {} and {}.",
+                    topo_call(call),
+                    topo_call(other)
+                ),
+                Withheld::NonInverseContinuation { call } => {
+                    writeln!(out, "noninverse continuation at {}.", topo_call(call))
+                }
+                Withheld::NonAntiparallelCycle { call } => {
+                    writeln!(out, "nonantiparallel cycle at {}.", topo_call(call))
+                }
+                Withheld::IncompleteContour {
+                    covered_pairs,
+                    component_pairs,
+                } => writeln!(
+                    out,
+                    "{covered_pairs} of {component_pairs} component pairs are covered."
+                ),
+                Withheld::UnknownTerminalChemistry => {
+                    writeln!(out, "terminal chemistry is unknown.")
+                }
+                Withheld::Budget {
+                    kind,
+                    required,
+                    limit,
+                } => writeln!(
+                    out,
+                    "{:?} limit exceeded ({required} required, {limit} allowed).",
+                    kind
+                ),
+                Withheld::InconsistentGraph => writeln!(out, "the graph is inconsistent."),
+            }
+            .map_err(|_| Error::TooLarge)?;
+            writeln!(out, "No replacement reference DNA or repair is fabricated.")
+                .map_err(|_| Error::TooLarge)?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn topo_evidence_text(product: &crate::cloning::topo::Product) -> Result<String, Error> {
     use io::Write as _;
     let mut out = TopoText(Vec::new());
     topo_layout_text(&mut out, &product.preparation)?;
     let physical = &product.projection.physical;
-    writeln!(out,"Fresh TOPO evidence: adapter {} / {}; physical engine {} / model {}. Work complete {}; all requested steps applied {}; unsupported/unknown {}; fully specified DNA {}.",product.engine_version,product.batch_revision,physical.engine,physical.model,physical.work_complete,physical.all_requested_steps_applied,physical.unsupported_or_unknown,physical.fully_specified_dna).map_err(|_|Error::TooLarge)?;
+    writeln!(out, "Fresh TOPO evidence: work complete {}; all requested steps applied {}; unsupported/unknown {}; fully specified DNA {}.", physical.work_complete, physical.all_requested_steps_applied, physical.unsupported_or_unknown, physical.fully_specified_dna).map_err(|_| Error::TooLarge)?;
     for assumption in product
         .preparation
         .assumptions
@@ -388,42 +665,8 @@ fn topo_evidence_text(product: &crate::cloning::topo::Product) -> Result<String,
     )
     .map_err(|_| Error::TooLarge)?;
     topo_outcomes_text(&mut out, physical)?;
-    writeln!(out, "\nEvery reconstructed component:").map_err(|_| Error::TooLarge)?;
-    out.json(&physical.product.components)?;
-    for (index, chain) in physical.product.chains.iter().enumerate() {
-        writeln!(out,"\nChemical chain {index}: {} stored 5′→3′ bases; actual ends and immutable source placements:",chain.sequence.len()).map_err(|_|Error::TooLarge)?;
-        out.json(&chain.ends)?;
-        out.json(&chain.sources)?;
-    }
-    writeln!(
-        out,
-        "\nOpen nicks with actual source calls and terminal chemistry:"
-    )
-    .map_err(|_| Error::TooLarge)?;
-    out.json(&physical.product.nicks)?;
-    writeln!(
-        out,
-        "\nRetained unpaired runs, including flaps and free strands:"
-    )
-    .map_err(|_| Error::TooLarge)?;
-    out.json(&physical.product.unpaired)?;
-    writeln!(out, "\nExplicitly released activation identities:").map_err(|_| Error::TooLarge)?;
-    out.json(&physical.product.released_activations)?;
-    match &product.projection.outcome {
-        crate::cloning::topo::physical::projection::Outcome::Proven(view) => {
-            writeln!(out,"\nSelected paired contour {:?}: top {} bases, actual bottom {} bases; known terminal chemistry {}; all requested steps applied {}. External ends and every retained nick follow:",view.topology,view.top.len(),view.bottom.len(),view.fully_known_terminal_chemistry,view.all_requested_steps_applied).map_err(|_|Error::TooLarge)?;
-            out.json(&view.ends)?;
-            out.json(&view.nicks)?;
-        }
-        crate::cloning::topo::physical::projection::Outcome::Withheld(reason) => {
-            writeln!(
-                out,
-                "\nPaired contour withheld; no replacement reference DNA or repair is fabricated:"
-            )
-            .map_err(|_| Error::TooLarge)?;
-            out.json(reason)?;
-        }
-    }
+    topo_graph_text(&mut out, &physical.product)?;
+    topo_contour_text(&mut out, &product.projection.outcome)?;
     writeln!(out,"\nReference preview present: {}. This summary cannot restore physical authority from saved/imported producer metadata or establish experimental target acceptance.",product.reference.is_some()).map_err(|_|Error::TooLarge)?;
     out.finish()
 }
@@ -436,35 +679,35 @@ fn topo_actions_step_text(
     use io::Write as _;
     let mut out = TopoText(Vec::new());
     writeln!(out,"TOPO chronological physical reconstruction: prepare declared source strands and replay retained history, then execute only the explicitly ordered transfer, flap-cleavage and nick-sealing steps. Flap cleavage uses the ideal duplex-anchored 3prime hydrolysis profile. This is not a named nuclease, kit protocol, host-repair model or efficacy guarantee.").map_err(|_|Error::TooLarge)?;
-    for source in sources {
-        let revision = match &source.source {
-            Source::Input(id) => plan
-                .inputs
-                .iter()
-                .find(|i| i.id == *id)
-                .map(|i| i.revision.clone()),
-            Source::Step(i) => report.product(*i).map(Molecule::revision),
+    for (index, source) in sources.iter().enumerate() {
+        let available = match &source.source {
+            Source::Input(id) => plan.inputs.iter().any(|input| input.id == *id),
+            Source::Step(step) => report.product(*step).is_some(),
         };
         writeln!(
             out,
-            "Source role {}: {}; revision {}",
-            source.role,
-            source_name(&source.source),
-            revision
-                .as_deref()
-                .unwrap_or("unavailable; upstream reconstruction is not established")
+            "Parent {}: {}; upstream reconstruction available {}.",
+            index + 1,
+            source_name(&source.source, plan),
+            available
         )
         .map_err(|_| Error::TooLarge)?;
     }
-    topo_recipe_text(&mut out, &request.preparation)?;
-    writeln!(out,"Select actual component {}, reference seed source strand {} call {}. Require every requested step {}; require known terminal chemistry {}. Physical transcript context: {}.",request.selection.component,request.selection.reference_seed.strand,request.selection.reference_seed.index,request.options.require_all_requested_steps_applied,request.options.require_known_terminal_chemistry,request.selection.source_batch_revision).map_err(|_|Error::TooLarge)?;
+    writeln!(
+        out,
+        "{}",
+        topo_recipe_text(&request.preparation, sources, plan)?
+    )
+    .map_err(|_| Error::TooLarge)?;
+    writeln!(out,"Select actual component {}, reference seed source strand {} call {}. Require every requested step {}; require known terminal chemistry {}.",request.selection.component+1,request.selection.reference_seed.strand+1,request.selection.reference_seed.index+1,request.options.require_all_requested_steps_applied,request.options.require_known_terminal_chemistry).map_err(|_|Error::TooLarge)?;
     writeln!(out,"Every source call, detached chain, unpaired run, remaining nick and other component is retained. Contour selection is not physical isolation; cleavage is not target-driven trimming. The independent target is compared only after fresh plan reconstruction. Concentrations, reaction conditions, enzyme identity/activity and experimental success require laboratory review.").map_err(|_|Error::TooLarge)?;
     out.finish()
 }
-fn topo_actions_evidence_text(
+pub(crate) fn topo_actions_evidence_text(
     evidence: &crate::cloning::topo::actions::Report,
+    plan: &DesignPlan,
+    step_index: usize,
 ) -> Result<String, Error> {
-    use crate::cloning::topo::physical::projection::Outcome;
     use io::Write as _;
     let mut out = TopoText(Vec::new());
     topo_layout_text(&mut out, &evidence.preparation)?;
@@ -475,52 +718,12 @@ fn topo_actions_evidence_text(
     })?;
     writeln!(out,"Fresh chronological graph evidence: {} original source calls; {} calls retained across all {} components, {} nicks, {} unpaired runs. Work complete {}; all requested steps applied {}; unsupported or unknown {}. No earlier phase report supplies material.",physical.source_bases,retained,product.components.len(),product.nicks.len(),product.unpaired.len(),physical.work_complete,physical.all_requested_steps_applied,physical.unsupported_or_unknown).map_err(|_|Error::TooLarge)?;
     topo_outcomes_text(&mut out, physical)?;
-    for (index, component) in product.components.iter().enumerate() {
-        let count = component.chains.iter().try_fold(0usize, |n, i| {
-            product
-                .chains
-                .get(*i)
-                .and_then(|c| n.checked_add(c.sequence.len()))
-                .ok_or(Error::TooLarge)
-        })?;
-        writeln!(out,"{} component {index}: {count} retained source calls; {} paired, {} unpaired; {} chains; covalently closed {}.",if index==evidence.request.selection.component{"Selected"}else{"Other retained"},component.paired_nucleotides,component.unpaired_nucleotides,component.chains.len(),component.covalently_closed).map_err(|_|Error::TooLarge)?;
-    }
-    for (index, chain) in product.chains.iter().enumerate() {
-        writeln!(out,"Chemical chain {index}: {} actual stored5prime-to-3prime calls; circular {}. Sequence {}. Terminal chemistry and full immutable source placements follow:",chain.sequence.len(),matches!(chain.ends, crate::cloning::topo::physical::ChainEnds::CovalentlyCircular),chain.sequence.as_str()).map_err(|_|Error::TooLarge)?;
-        out.json(&chain.ends)?;
-        writeln!(out).map_err(|_| Error::TooLarge)?;
-        out.json(&chain.sources)?;
-        writeln!(out).map_err(|_| Error::TooLarge)?;
-    }
-    writeln!(
-        out,
-        "Retained unpaired runs, including attached flaps and detached byproducts:"
-    )
-    .map_err(|_| Error::TooLarge)?;
-    out.json(&product.unpaired)?;
-    writeln!(out).map_err(|_| Error::TooLarge)?;
-    writeln!(
-        out,
-        "Explicitly released activation identities (each actual consumption retained once):"
-    )
-    .map_err(|_| Error::TooLarge)?;
-    out.json(&product.released_activations)?;
-    writeln!(out).map_err(|_| Error::TooLarge)?;
-    for nick in &product.nicks {
-        writeln!(out,"Remaining nick: source strand {} call {} ({:?}, 3prime) -> strand {} call {} ({:?}, 5prime).",nick.three.strand,nick.three.index,nick.three_prime,nick.five.strand,nick.five.index,nick.five_prime).map_err(|_|Error::TooLarge)?;
-    }
-    match &evidence.projection.outcome {
-        Outcome::Proven(v) => {
-            writeln!(out,"Proven {:?} paired contour: actual top {} / bottom {} bases; {} retained contour nicks; terminal chemistry known {}.",v.topology,v.top.len(),v.bottom.len(),v.nicks.len(),v.fully_known_terminal_chemistry).map_err(|_|Error::TooLarge)?;
-        }
-        Outcome::Withheld(reason) => {
-            writeln!(out,"Contour withheld: {reason:?}. No replacement material or target-directed repair was created.").map_err(|_|Error::TooLarge)?;
-        }
-    }
+    topo_graph_text(&mut out, product)?;
+    topo_contour_text(&mut out, &evidence.projection.outcome)?;
     writeln!(out,"Faithful duplex available {}; tracked bridge {}; source-derived reference {}. A faithful bridge does not prove biological function, isolation or laboratory success.",evidence.duplex.is_some(),evidence.tracked.is_some(),evidence.product.is_some()).map_err(|_|Error::TooLarge)?;
     if let Some(annotations) = &evidence.annotations {
         for source in &annotations.sources {
-            writeln!(out,"Annotation source {}: {} projected, {} outside selected contour, {} unmapped originals; projection supported {}. Disrupted and PCR-derived features require review.",source.role,source.projected,source.dropped,source.unmapped.len(),source.projection_supported).map_err(|_|Error::TooLarge)?;
+            writeln!(out,"Annotation source {}: {} projected, {} outside selected contour, {} unmapped originals; projection supported {}. Disrupted and PCR-derived features require review.",annotation_source_name(&source.role, plan, step_index),source.projected,source.dropped,source.unmapped.len(),source.projection_supported).map_err(|_|Error::TooLarge)?;
         }
     }
     for assumption in evidence
@@ -534,10 +737,527 @@ fn topo_actions_evidence_text(
     for note in &evidence.bridge_notes {
         writeln!(out, "Bridge limitation: {note}").map_err(|_| Error::TooLarge)?;
     }
-    let hash = crate::encoding::bounded_json::hash(evidence)?;
-    writeln!(out,"Complete chronological graph, ordered transfer/cut/seal evidence, displacement, terminal activation and source maps remain in the matching cloning-run JSON sidecar. Action evidence content hash: {hash}. Source/request context: {}. This readable protocol summarizes that evidence; the full graph is not embedded here.",evidence.context_revision).map_err(|_|Error::TooLarge)?;
+    writeln!(
+        out,
+        "Detailed transfer, cut, sealing and source maps remain in the cloning-run report."
+    )
+    .map_err(|_| Error::TooLarge)?;
     out.finish()
 }
+// A single typed human step transcript is shared by HTML and PDF. Exact
+// internal provenance remains on the plan and retained machine evidence.
+pub(crate) fn step_text(
+    step: &Operation,
+    plan: &DesignPlan,
+    report: &verification::evidence::VerificationReport,
+    index: usize,
+) -> Result<String, Error> {
+    Ok(match step {
+        Operation::ResectThreePrime { source, cuts } => format!(
+            "Explicit3′→5′ shortening of {}: bottom3′ left {} nt, top3′ right {} nt. Original5′ groups and surviving source modifications remain; no unblocking, synthesis, ligation or host repair. The actual bottom5′ extension remains physical even beyond the displayed top reference.",
+            source_name(source, plan),
+            cuts.left,
+            cuts.right
+        ),
+        Operation::HomologyAnnealing {
+            fragments,
+            options,
+            policy,
+        } => format!(
+            "Generic3′ processing/exposed5′tail annealing of {} with {:?} advisory guidance. Explicit overlaps {:?}, cuts {:?}, topology {:?}, minimum paired {} bases, comparison/candidate bounds {}/{}. Planned next step: {} (documentary only; no transformation or host repair is simulated). Advisory repeated-overlap scan {}; comparison bound {}; occurrence bound {}. Every joining strand remains separate at a nick or gap: no cellular rescue, filling, sealing or reusable assembled material is inferred.",
+            fragments
+                .iter()
+                .map(|fragment| format!(
+                    "{} ({})",
+                    source_name(&fragment.source, plan),
+                    if fragment.reverse {
+                        "reverse complement"
+                    } else {
+                        "forward"
+                    }
+                ))
+                .collect::<Vec<_>>()
+                .join(" -> "),
+            options.method,
+            policy.overlaps,
+            policy.cuts,
+            policy.topology,
+            policy.min_paired_bases,
+            policy.max_comparisons,
+            policy.max_candidates,
+            policy
+                .planned_rescue
+                .as_ref()
+                .map(|r| r.label())
+                .unwrap_or("none declared"),
+            options.scan_repeated_overlaps,
+            options.max_comparisons,
+            options.max_occurrences
+        ),
+        Operation::HomologyAssembly {
+            fragments,
+            options,
+            policy,
+        } => format!(
+            "Physical homology assembly of {}. Explicit source-strand resection, complementary synthesis and sealing under policy {}. {:?} sequence guidance (repeated-overlap scan {}; comparison bound {}; occurrence bound {}) remains advisory; this model does not establish reagent activity, experimental completion or mixture uniqueness.",
+            fragments
+                .iter()
+                .map(|fragment| format!(
+                    "{} ({})",
+                    source_name(&fragment.source, plan),
+                    if fragment.reverse {
+                        "reverse complement"
+                    } else {
+                        "forward"
+                    }
+                ))
+                .collect::<Vec<_>>()
+                .join(" -> "),
+            format!(
+                "overlaps {:?} bp; {:?} topology; resection {:?}; outer ends {:?}; minimum paired {} bases; at most {} comparisons and {} candidates",
+                policy.overlaps,
+                policy.topology,
+                policy.resection,
+                policy.outer_end_policy,
+                policy.min_paired_bases,
+                policy.max_comparisons,
+                policy.max_candidates
+            ),
+            options.method,
+            options.scan_repeated_overlaps,
+            options.max_comparisons,
+            options.max_occurrences
+        ),
+        Operation::OverlapExtension {
+            left,
+            right,
+            options,
+        } => format!(
+            "Denature overlapping duplexes {} ({}) and {} ({}), reanneal left top/right bottom over {} bp, and extend both paired 3prime ends. Minimum terminal pairing {} bp. Retained strands preserve positional modifications; complementary synthesis is assumed unmodified. The selected geometry does not establish isolation, amplification efficiency or experimental success.",
+            source_name(&left.source, plan),
+            if left.reverse {
+                "reverse complement"
+            } else {
+                "forward"
+            },
+            source_name(&right.source, plan),
+            if right.reverse {
+                "reverse complement"
+            } else {
+                "forward"
+            },
+            options.overlap,
+            options.min_paired_bases
+        ),
+        Operation::ReconstructRunProduct { template, origin } => format!(
+            "Reconstruct already-prepared saved material {} from originating step {}. Original independent target {}. Replay uses the retained origin plan unchanged, including its separate target and source declarations. Historical status and imported strand summaries do not grant chemical authority. This is material reuse, not a new execution of historical laboratory reactions, isolation or a supplier guarantee; all origin assumptions and incomplete findings remain applicable.",
+            source_name(template, plan),
+            display_number(origin.selection.step_index),
+            origin.target.name
+        ),
+        Operation::ReconstructMaterial { template, .. } => format!(
+            "Retrieve saved material {} by replaying its original source and typed native recipe. Retain actual strands, termini, modifications and inherited limitations. This is material retrieval, not a new laboratory reaction, invented target check or evidence of isolation.",
+            source_name(template, plan)
+        ),
+        Operation::DeclareSourceTermini {
+            template,
+            left,
+            right,
+        } => format!(
+            "Declare original intact linear duplex termini for {}: left 5prime {:?} / 3prime {:?}; right 5prime {:?} / 3prime {:?}. These are explicit source-material assumptions, not measured chemistry, imported proof, synthesis or repair of a physical intermediate.",
+            source_name(template, plan),
+            left.five_prime,
+            left.three_prime,
+            right.five_prime,
+            right.three_prime
+        ),
+        Operation::Topo {
+            sources,
+            request,
+            selection,
+        } => topo_step_text(sources, request, selection, None, plan, &report)?,
+        Operation::CheckedTopo {
+            sources,
+            request,
+            selection,
+            policy,
+        } => topo_step_text(sources, request, selection, Some(policy), plan, &report)?,
+        Operation::TopoActions { sources, request } => {
+            topo_actions_step_text(sources, request, plan, &report)?
+        }
+        Operation::PhysicalRecombine { sources, request } => format!(
+            "Completed lambda-derived BP/LR exchange of {} under the explicit active-substrate hypothesis, model {}. Select declared candidate {}, reciprocal component {}. All reciprocal components and actual inherited strands are reconstructed. This does not establish activity, isolation, host repair or experimental success.",
+            sources
+                .iter()
+                .enumerate()
+                .map(|(index, source)| format!(
+                    "parent {}: {}",
+                    index + 1,
+                    source_name(&source.source, plan)
+                ))
+                .collect::<Vec<_>>()
+                .join(", "),
+            request.hypothesis.model_version,
+            display_number(request.selection.candidate_id),
+            display_number(request.selection.component_id),
+        ),
+        Operation::MultiSiteRecombineReference {
+            sources,
+            request,
+            selection,
+        } => format!(
+            "Multi-parent {:?} reference exchange of {}. Declared full-context profile {} / {}; specificities {:?}. Candidate {}, component {}. All reciprocal components retained. Reference sequence agreement establishes neither physical chemistry nor kit success.",
+            request.reaction.reaction,
+            sources
+                .iter()
+                .enumerate()
+                .map(|(index, source)| format!(
+                    "parent {}: {}",
+                    index + 1,
+                    source_name(&source.source, plan)
+                ))
+                .collect::<Vec<_>>()
+                .join(", "),
+            request.reaction.profile.id,
+            request.reaction.profile.edition,
+            request.reaction.specificities,
+            selection.candidate_id + 1,
+            selection.component_id + 1
+        ),
+        Operation::RecombineReference {
+            sources,
+            request,
+            selection,
+        } => format!(
+            "Reference-only {:?} exchange of {} and {}. Profile {} / {}. Select candidate {}, component {}. Limits: {} input bases, {} comparisons, {} sites, {} combinations, {} candidates, {} components per candidate, {} product bases, {} report bytes. Annotation limits: {} work units, {} copied bytes, {} features, {} report bytes. All reciprocal components are reconstructed; reference agreement establishes neither physical chemistry, repair, efficacy nor experimental selection.",
+            request.reaction,
+            source_name(&sources[0], plan),
+            source_name(&sources[1], plan),
+            request.profile.profile.id,
+            request.profile.profile.edition,
+            selection.candidate_id + 1,
+            selection.component_id + 1,
+            request.limits.max_input_bases,
+            request.limits.max_comparisons,
+            request.limits.max_sites,
+            request.limits.max_combinations,
+            request.limits.max_candidates,
+            request.limits.max_components_per_candidate,
+            request.limits.max_product_bases,
+            request.limits.max_report_bytes,
+            request.annotation_limits.max_work,
+            request.annotation_limits.max_copy_bytes,
+            request.annotation_limits.max_features,
+            request.annotation_limits.max_report_bytes
+        ),
+        Operation::DeclareSourceModifications {
+            template,
+            assumptions,
+        } => format!(
+            "Declare source-generation modification assumptions for {}: Dam {:?}, Dcm {:?}, CpG {:?}. Documentary host: {}. This is an explicit three-mechanism generation model; it is not measured methylation or an imported physical-state claim.",
+            source_name(template, plan),
+            assumptions.dam,
+            assumptions.dcm,
+            assumptions.cpg,
+            assumptions
+                .host
+                .as_ref()
+                .map(|host| host.preset.name.as_str())
+                .unwrap_or("unspecified")
+        ),
+        Operation::StagedDigest { template, request } => format!(
+            "Digest {} in {} stage(s): {}. {}",
+            source_name(template, plan),
+            request.stages.len(),
+            request
+                .stages
+                .iter()
+                .enumerate()
+                .map(|(index, stage)| format!(
+                    "stage {}: {}",
+                    index + 1,
+                    stage
+                        .selection
+                        .enzymes
+                        .iter()
+                        .map(|enzyme| enzyme.enzyme.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" + ")
+                ))
+                .collect::<Vec<_>>()
+                .join("; "),
+            if request.selected_path.is_empty() {
+                "Review the resulting fragments and choose the intended product.".to_string()
+            } else {
+                format!(
+                    "Intended fragment path: {}.",
+                    request
+                        .selected_path
+                        .iter()
+                        .map(|index| display_number(*index))
+                        .collect::<Vec<_>>()
+                        .join(" → ")
+                )
+            }
+        ),
+        Operation::CheckedDigest {
+            template,
+            selection,
+            options,
+            fragment_index,
+            ..
+        } => format!(
+            "Checked digest of {} with {}; select fragment {} in top-reference cut order. Catalog edition {} and limits {} are pinned; unknown/impaired effects withhold products. No enzyme conditions or reaction completion are inferred.",
+            source_name(template, plan),
+            selection
+                .enzymes
+                .iter()
+                .map(|e| e.enzyme.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
+            display_number(*fragment_index),
+            selection.catalog_edition,
+            format!(
+                "{} comparisons, {} sites, {} fragments, {} report bytes",
+                options.max_comparisons,
+                options.max_sites,
+                options.max_fragments,
+                options.max_report_bytes
+            )
+        ),
+        Operation::PcrWithMismatches {
+            template,
+            forward,
+            reverse,
+            options,
+        } => format!(
+            "Intentional-mismatch PCR of {}. Oligos 5′→3′: {} (annealing {}; tail {}), {} (annealing {}; tail {}). Recorded binding/search policy: {}. Primer-derived changes are reconstructed; empirical amplification is not established.",
+            source_name(template, plan),
+            forward.ordered_sequence(),
+            forward.annealing.as_str(),
+            forward.tail,
+            reverse.ordered_sequence(),
+            reverse.annealing.as_str(),
+            reverse.tail,
+            format!(
+                "at most {} mismatches, {} exact 3prime bases required, {} binding hits, {} binding work units; {} pair checks, {} products, {} product bases",
+                options.binding.max_mismatches,
+                options.binding.min_three_prime_exact,
+                options.binding.max_hits,
+                options.binding.max_work,
+                options.max_pair_checks,
+                options.max_products,
+                options.max_product_bases
+            )
+        ),
+        Operation::SelectedGoldenGate {
+            templates,
+            options,
+            candidate_index,
+            ..
+        } => format!(
+            "Key-bound Golden Gate with {:?}; inputs {}. Explicit candidate {}. Fresh native enumeration must match both declared sequence keys under policy {}. Finite one-copy search does not establish exhaustive reaction-mixture uniqueness; conditions and quantities are not specified by the molecular model.",
+            options.enzyme,
+            templates
+                .iter()
+                .map(|source| source_name(source, plan))
+                .collect::<Vec<_>>()
+                .join(", "),
+            display_number(*candidate_index),
+            format!(
+                "{} product; both orientations {}; {}–{} fragments, at most {} products and {} states",
+                if options.circular {
+                    "circular"
+                } else {
+                    "linear"
+                },
+                options.both_orientations,
+                options.min_fragments,
+                options.max_fragments,
+                options.max_products,
+                options.max_states
+            )
+        ),
+        Operation::GoldenGate {
+            templates,
+            options,
+            candidate_index,
+        } => format!(
+            "Golden Gate with {:?}; inputs {}. Explicit candidate {} under search policy {}. Complete cleavage, orientation, cohesive ends and recognition-site removal are checked. One-copy fragment search does not establish exhaustive mixture uniqueness; reaction conditions and quantities are not specified by the molecular model.",
+            options.enzyme,
+            templates
+                .iter()
+                .map(|source| source_name(source, plan))
+                .collect::<Vec<_>>()
+                .join(", "),
+            display_number(*candidate_index),
+            format!(
+                "{} product; both orientations {}; {}–{} fragments, at most {} products and {} states",
+                if options.circular {
+                    "circular"
+                } else {
+                    "linear"
+                },
+                options.both_orientations,
+                options.min_fragments,
+                options.max_fragments,
+                options.max_products,
+                options.max_states
+            )
+        ),
+        Operation::Pcr {
+            template,
+            forward,
+            reverse,
+            template_strand,
+            ..
+        } => format!(
+            "PCR of {} using the actual {:?} template frame. Primers 5′→3′:\n{}: {} (annealing {}; 5′ tail {})\n{}: {} (annealing {}; 5′ tail {}).\nThe molecular model does not specify reaction conditions, enzyme choice or quantities.",
+            source_name(template, plan),
+            template_strand,
+            forward.name,
+            forward.ordered_sequence(),
+            forward.annealing.as_str(),
+            forward.tail,
+            reverse.name,
+            reverse.ordered_sequence(),
+            reverse.annealing.as_str(),
+            reverse.tail
+        ),
+        Operation::CatalogDigest {
+            template,
+            selection,
+            fragment_index,
+            ..
+        } => format!(
+            "Catalog-pinned complete digest of {}. Enzymes: {}. Exact identities and cleavage geometry remain bound to the selected catalogue records. Select fragment {} in top-reference cut ordering. The embedded catalog pin is checked; complete cleavage/conditions remain assumptions. Supplier documentary observations do not prove methylation compatibility, reaction kinetics or experimental completion.",
+            source_name(template, plan),
+            selection
+                .enzymes
+                .iter()
+                .map(|entry| entry.enzyme.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", "),
+            display_number(*fragment_index)
+        ),
+        Operation::Digest {
+            template,
+            enzymes,
+            fragment_index,
+        } => format!(
+            "Complete restriction digest of {} with {}. Select fragment {} in ascending top-reference cut order. Cleavage assumes compatible conditions and no blocking methylation.",
+            source_name(template, plan),
+            enzymes.join(", "),
+            display_number(*fragment_index)
+        ),
+        Operation::TreatEnds {
+            template,
+            treatment,
+        } => format!(
+            "Terminal {treatment:?} treatment of {}. Internal nick repair is not assumed; reaction conditions and quantities are not specified by the molecular model.",
+            source_name(template, plan)
+        ),
+        Operation::Tail3Prime { template, base } => format!(
+            "Append one {} nucleotide to BOTH strand3′ ends of {}. Requires reconstructed blunt linear DNA and accessible3′-OH. Retain5′ chemistry and internal nicks. No template ancestry, enzyme kinetics or commercial kit activity is inferred.",
+            base.as_str(),
+            source_name(template, plan)
+        ),
+        Operation::ProfiledOverlap {
+            fragments,
+            overlaps,
+            circular,
+            options,
+        } => format!(
+            "{:?} profiled ordered overlap assembly: {}. Homology lengths {:?}bp; {} product. Explicit orientations are checked. Vendor recommendations are advisory; reagent compatibility, completion and uniqueness remain unestablished. Options {}.",
+            options.method,
+            fragments
+                .iter()
+                .map(|f| format!(
+                    "{} ({})",
+                    source_name(&f.source, plan),
+                    if f.reverse {
+                        "reverse complement"
+                    } else {
+                        "forward"
+                    }
+                ))
+                .collect::<Vec<_>>()
+                .join(" -> "),
+            overlaps,
+            if *circular { "circular" } else { "linear" },
+            format!(
+                "scan repeated overlaps {}; at most {} comparisons and {} occurrences",
+                options.scan_repeated_overlaps, options.max_comparisons, options.max_occurrences
+            )
+        ),
+        Operation::RepairEnds { template, method } => format!(
+            "End repair {method:?} of {}. Reconstruct explicit 3′ fill-in/exonuclease changes. Five-prime chemistry and internal nicks remain unchanged; conditions, reagents and empirical success are not established.",
+            source_name(template, plan)
+        ),
+        Operation::AnnealOligos {
+            top,
+            bottom,
+            options,
+            candidate_index,
+        } => format!(
+            "Anneal declared 5′→3′ ssDNA inputs {} and {}.\nTop ordered oligo 5′→3′: {} (5′ {:?}; 3′ {:?}).\nBottom ordered oligo 5′→3′: {} (5′ {:?}; 3′ {:?}).\nSelect candidate {} under policy {}. Exact antiparallel pairing and placement alternatives are reconstructed. Terminal chemistry is an explicit assumption; annealing performs no ligation or implicit phosphorylation.",
+            source_name(top, plan),
+            source_name(bottom, plan),
+            verification::output::protocol_oligo_sequence(plan, &report, top, index)
+                .unwrap_or("Unresolved or unsupported bound oligo sequence"),
+            options.top_chemistry.five_prime,
+            options.top_chemistry.three_prime,
+            verification::output::protocol_oligo_sequence(plan, &report, bottom, index)
+                .unwrap_or("Unresolved or unsupported bound oligo sequence"),
+            options.bottom_chemistry.five_prime,
+            options.bottom_chemistry.three_prime,
+            display_number(*candidate_index),
+            format!(
+                "minimum {} paired bases; at most {} comparisons and {} candidates",
+                options.min_paired_bases, options.max_comparisons, options.max_candidates
+            )
+        ),
+        Operation::Ligate {
+            fragments,
+            circular,
+            allow_nicked,
+            options,
+        } => format!(
+            "Ordered intended ligation plus bounded alternative enumeration: {}. {} topology; nicks allowed {}. Exactly one copy of every declared fragment. Up to {} operands are enumerated with at most {} paths, {} retained products, {} product bases, {} report bytes and {} work units. Intended material remains distinct from alternatives; no product isolation, probabilities or experimental success is inferred.",
+            fragments
+                .iter()
+                .map(|f| format!(
+                    "{} ({})",
+                    source_name(&f.source, plan),
+                    if f.reverse { "reverse" } else { "forward" }
+                ))
+                .collect::<Vec<_>>()
+                .join(", "),
+            if *circular { "circular" } else { "linear" },
+            allow_nicked,
+            options.max_enumeration_fragments,
+            options.max_path_checks,
+            options.max_products,
+            options.max_total_product_bases,
+            options.max_report_bytes,
+            options.max_work
+        ),
+        Operation::Overlap {
+            fragments,
+            overlaps,
+            circular,
+        } => format!(
+            "Ordered overlap assembly: {}. Junction overlaps {overlaps:?} bp; {} product. Reagent conditions and quantities are not specified by the molecular model.",
+            fragments
+                .iter()
+                .map(|source| source_name(source, plan))
+                .collect::<Vec<_>>()
+                .join(", "),
+            if *circular { "circular" } else { "linear" }
+        ),
+    })
+}
+
 fn status_text(status: Status) -> &'static str {
     match status {
         Status::Invalid => "DRAFT - INVALID: do not use as a validated protocol",
@@ -579,17 +1299,26 @@ impl io::Write for EvidenceBytes {
 }
 fn ligation_pdf_limit(e: Error) -> Error {
     if matches!(e, Error::TooLarge) {
-        Error::Unsupported("Ligation alternatives exceed the bounded PDF text, page or file size. No partial protocol was produced; export the full reconstruction JSON instead.".into())
+        Error::Unsupported("Ligation alternatives exceed the bounded PDF text, page or file size. No partial protocol was produced; export the full reconstruction evidence instead.".into())
     } else {
         e
     }
 }
-fn ligation_path(path: &[crate::cloning::ligation::outcomes::Placement]) -> String {
+fn ligation_path(
+    path: &[crate::cloning::ligation::outcomes::Placement],
+    evidence: &verification::evidence::LigationOutcomeEvidence,
+    plan: &DesignPlan,
+) -> String {
     path.iter()
         .map(|p| {
             format!(
                 "{} ({})",
-                p.key,
+                evidence
+                    .bindings
+                    .iter()
+                    .find(|binding| binding.key == p.key)
+                    .map(|binding| source_name(&binding.source, plan))
+                    .unwrap_or_else(|| "saved material".into()),
                 if p.reverse { "reverse" } else { "forward" }
             )
         })
@@ -597,6 +1326,7 @@ fn ligation_path(path: &[crate::cloning::ligation::outcomes::Placement]) -> Stri
         .join(" -> ")
 }
 fn ligation_evidence_text(
+    plan: &DesignPlan,
     e: &verification::evidence::LigationOutcomeEvidence,
 ) -> Result<String, Error> {
     use io::Write as _;
@@ -604,16 +1334,14 @@ fn ligation_evidence_text(
     let r = &e.report;
     let mut out = TopoText(Vec::new());
     writeln!(out,"LIGATION INTENDED PATH AND ALTERNATIVES. Exactly one copy of every declared fragment, declared {:?} topology and explicit nick policy only. No partial assemblies, additional copy numbers, vector-only/self-ligation, multimers, concentrations, kinetics, yields or isolation. Alternatives do not establish target success. No probabilities are assigned.",r.intended.topology).map_err(|_|Error::TooLarge)?;
-    writeln!(out,"Scope: {} source fragments; enumeration fragment limit {}; checked paths {}; incompatible {}; unresolved {}; withheld products {}; enumeration complete {}; exhaustive within this scope only {}. Limits {:?}. Retained bases {}; work {}. Report context {}.",r.sources.len(),r.request.options.max_enumeration_fragments,r.paths_checked,r.incompatible_paths,r.unresolved_paths,r.withheld_products,r.enumeration_complete,r.exhaustive_within_scope,r.limits,r.retained_product_bases,r.work,r.context_revision).map_err(|_|Error::TooLarge)?;
-    writeln!(out,"Request limits: paths {}, products {}, product bases {}, report bytes {}, work {}. Full typed evidence and all retained product strands are embedded as JSON and FASTA attachments to this PDF. FASTA is sequence-only; topology, ends, nicks and modification state remain in the JSON and the text below.",r.request.options.max_path_checks,r.request.options.max_products,r.request.options.max_total_product_bases,r.request.options.max_report_bytes,r.request.options.max_work).map_err(|_|Error::TooLarge)?;
-    for b in &e.bindings {
+    writeln!(out,"Scope: {} source fragments; enumeration fragment limit {}; checked paths {}; incompatible {}; unresolved {}; withheld products {}; enumeration complete {}; exhaustive within this scope only {}. Limits {:?}. Retained bases {}; work {}.",r.sources.len(),r.request.options.max_enumeration_fragments,r.paths_checked,r.incompatible_paths,r.unresolved_paths,r.withheld_products,r.enumeration_complete,r.exhaustive_within_scope,r.limits,r.retained_product_bases,r.work).map_err(|_|Error::TooLarge)?;
+    writeln!(out,"Request limits: paths {}, products {}, product bases {}, report bytes {}, work {}. Alternative product sequences are attached as FASTA; their topology, ends, nicks and modification state are described below.",r.request.options.max_path_checks,r.request.options.max_products,r.request.options.max_total_product_bases,r.request.options.max_report_bytes,r.request.options.max_work).map_err(|_|Error::TooLarge)?;
+    for (index, b) in e.bindings.iter().enumerate() {
         writeln!(
             out,
-            "Operand {}: {}; source revision {}; actual material state {}.",
-            b.key,
-            source_name(&b.source),
-            b.source_revision,
-            b.material_revision
+            "Operand {}: {}.",
+            index + 1,
+            source_name(&b.source, plan)
         )
         .map_err(|_| Error::TooLarge)?;
     }
@@ -629,14 +1357,30 @@ fn ligation_evidence_text(
         writeln!(
             out,
             "{label}: {}. {:?}; {} reference bases. {}",
-            ligation_path(&p.path),
+            ligation_path(&p.path, e, plan),
             p.topology,
             p.sequence.len(),
             p.duplex.summary()?.describe()
         )
         .map_err(|_| Error::TooLarge)?;
-        write!(out,"Actual modification state {}; known modified {}, unknown eligible {}, known unmodified {}. Generation provenance: ",p.modifications.state_revision,p.modifications.known_modified,p.modifications.unknown_eligible,p.modifications.known_unmodified).map_err(|_|Error::TooLarge)?;
-        out.json(&p.modifications.generation)?;
+        write!(out,"Actual modifications: known modified {}, unknown eligible {}, known unmodified {}. Generation provenance: ",p.modifications.known_modified,p.modifications.unknown_eligible,p.modifications.known_unmodified).map_err(|_|Error::TooLarge)?;
+        for (index, generation) in p.modifications.generation.iter().enumerate() {
+            write!(
+                out,
+                "source {}: host {}; Dam {:?}, Dcm {:?}, CpG {:?}; ",
+                index + 1,
+                generation
+                    .assumptions
+                    .host
+                    .as_ref()
+                    .map(|host| host.preset.name.as_str())
+                    .unwrap_or("unspecified"),
+                generation.assumptions.dam,
+                generation.assumptions.dcm,
+                generation.assumptions.cpg
+            )
+            .map_err(|_| Error::TooLarge)?;
+        }
         writeln!(out, ".").map_err(|_| Error::TooLarge)?;
         writeln!(
             out,
@@ -651,7 +1395,7 @@ Bottom strand 5prime to 3prime: {}",
         writeln!(
             out,
             "Unresolved path {}: {}",
-            ligation_path(&x.path),
+            ligation_path(&x.path, e, plan),
             x.reason
         )
         .map_err(|_| Error::TooLarge)?;
@@ -679,15 +1423,6 @@ impl DocumentaryKind {
             Self::SequenceComparison => "COLLAGENE 2 / SEQUENCE COMPARISON",
             Self::PlateLayout => "COLLAGENE 2 / PLATE LAYOUT",
             Self::ReactionQuantities => "COLLAGENE 2 / REACTION QUANTITIES",
-        }
-    }
-    fn footer(self) -> (&'static str, &'static str) {
-        match self {
-            Self::ControlConstructs => ("Plan", "Controls"),
-            Self::EditingSequence => ("Source", "Design"),
-            Self::SequenceComparison => ("Reference", "Query"),
-            Self::PlateLayout => ("Layout", "Context"),
-            Self::ReactionQuantities => ("Quantities", "Context"),
         }
     }
     fn producer(self) -> &'static str {
@@ -767,6 +1502,24 @@ impl Layout {
             name: format!("golden-gate-step-{:04}.json", step + 1),
             mime: b"application/json",
             bytes: json.bytes,
+        });
+        Ok(())
+    }
+    fn text_attachment(&mut self, name: String, text: String) -> Result<(), Error> {
+        let used = self
+            .attachments
+            .iter()
+            .try_fold(FONT.len(), |used, attachment| {
+                used.checked_add(attachment.bytes.len())
+            })
+            .ok_or(Error::TooLarge)?;
+        if text.len() > MAX_PDF_BYTES.saturating_sub(used) {
+            return Err(Error::TooLarge);
+        }
+        self.attachments.push(EmbeddedEvidence {
+            name,
+            mime: b"text/plain",
+            bytes: text.into_bytes(),
         });
         Ok(())
     }
@@ -1182,22 +1935,10 @@ impl Layout {
         }
         Ok(())
     }
-    fn finish(
-        mut self,
-        title: &str,
-        plan_revision: &str,
-        target_revision: &str,
-    ) -> Result<(Vec<u8>, usize, Vec<String>), Error> {
+    fn finish(mut self, title: &str) -> Result<(Vec<u8>, usize, Vec<String>), Error> {
         self.pages
             .push(std::mem::replace(&mut self.current, Content::new()));
         let count = self.pages.len();
-        let revision_label = |revision: &str| {
-            if revision.is_empty() {
-                "unavailable".to_owned()
-            } else {
-                revision.chars().take(12).collect::<String>()
-            }
-        };
         // Add final page count without disturbing the scientific content layout.
         for index in 0..count {
             let page = std::mem::replace(&mut self.pages[index], Content::new());
@@ -1205,15 +1946,7 @@ impl Layout {
             self.text_at(
                 MARGIN,
                 30.0,
-                &format!(
-                    "Page {} of {} | {} {} | {} {}",
-                    index + 1,
-                    count,
-                    self.review_kind.map(|k| k.footer().0).unwrap_or("Plan"),
-                    revision_label(plan_revision),
-                    self.review_kind.map(|k| k.footer().1).unwrap_or("Target"),
-                    revision_label(target_revision)
-                ),
+                &format!("Page {} of {}", index + 1, count),
                 8.0,
                 INK,
             )?;
@@ -1430,7 +2163,7 @@ pub(crate) fn export_documentary_pdf(
             }
         }
     }
-    layout.finish(title, reference_revision, query_revision)
+    layout.finish(title)
 }
 fn color(hex: &str) -> [f32; 3] {
     let component =
@@ -1485,14 +2218,13 @@ fn export_protocol_pdf_checked_inner(
         target.sequence.alphabet()
     ))?;
     layout.heading("Starting materials")?;
-    for input in &plan.inputs {
+    for (index, input) in plan.inputs.iter().enumerate() {
         layout.paragraph(&format!(
-            "Input {}: {} | {} symbols | {:?}\nRevision {}",
-            input.id,
+            "Source {}: {} | {} symbols | {:?}",
+            index + 1,
             input.molecule.name,
             input.molecule.sequence.len(),
-            input.molecule.topology,
-            input.revision
+            input.molecule.topology
         ))?;
         for key in [
             "source:provider",
@@ -1500,389 +2232,23 @@ fn export_protocol_pdf_checked_inner(
             "source:identifier",
             "source:accession_version",
             "source:retrieved_at",
-            "source:content_blake3",
         ] {
             if let Some(value) = input.molecule.metadata.get(key) {
-                layout.paragraph_size(&format!("{key}: {value}"), 9.0, INK)?;
+                let label = match key {
+                    "source:provider" => "Provider",
+                    "source:canonical_url" => "Source URL",
+                    "source:identifier" => "Accession",
+                    "source:accession_version" => "Accession version",
+                    "source:retrieved_at" => "Retrieved",
+                    _ => unreachable!("fixed source metadata roster"),
+                };
+                layout.paragraph_size(&format!("{label}: {value}"), 9.0, INK)?;
             }
         }
     }
     layout.heading("Cloning steps")?;
     for (index, step) in plan.steps.iter().enumerate() {
-        let body = match step {
-            Operation::ResectThreePrime { source, cuts } => format!(
-                "Explicit3′→5′ shortening of {}: bottom3′ left {} nt, top3′ right {} nt. Original5′ groups and surviving source modifications remain; no unblocking, synthesis, ligation or host repair. The actual bottom5′ extension remains physical even beyond the displayed top reference.",
-                source_name(source),
-                cuts.left,
-                cuts.right
-            ),
-            Operation::HomologyAnnealing {
-                fragments,
-                options,
-                policy,
-            } => format!(
-                "Generic3′ processing/exposed5′tail annealing of {} ordered operands with {:?} advisory guidance. Explicit overlaps {:?}, cuts {:?}, topology {:?}, minimum paired {} bases, comparison/candidate bounds {}/{}. Planned next step: {} (documentary only; no transformation or host repair is simulated). Every joining strand remains separate at a nick or gap: no cellular rescue, filling, sealing or reusable assembled material is inferred.",
-                fragments.len(),
-                options.method,
-                policy.overlaps,
-                policy.cuts,
-                policy.topology,
-                policy.min_paired_bases,
-                policy.max_comparisons,
-                policy.max_candidates,
-                policy
-                    .planned_rescue
-                    .as_ref()
-                    .map(|r| r.label())
-                    .unwrap_or("none declared")
-            ),
-            Operation::HomologyAssembly {
-                fragments,
-                options,
-                policy,
-            } => format!(
-                "Physical homology assembly of {}. Explicit source-strand resection, complementary synthesis and sealing under policy {}. {:?} sequence guidance remains advisory; this model does not establish reagent activity, experimental completion or mixture uniqueness.",
-                fragments
-                    .iter()
-                    .map(|fragment| format!(
-                        "{} ({})",
-                        source_name(&fragment.source),
-                        if fragment.reverse {
-                            "reverse complement"
-                        } else {
-                            "forward"
-                        }
-                    ))
-                    .collect::<Vec<_>>()
-                    .join(" -> "),
-                serde_json::to_string(policy).map_err(|error| Error::Format(error.to_string()))?,
-                options.method
-            ),
-            Operation::OverlapExtension {
-                left,
-                right,
-                options,
-            } => format!(
-                "Denature overlapping duplexes {} ({}) and {} ({}), reanneal left top/right bottom over {} bp, and extend both paired 3prime ends. Minimum terminal pairing {} bp. Retained strands preserve positional modifications; complementary synthesis is assumed unmodified. The selected geometry does not establish isolation, amplification efficiency or experimental success.",
-                source_name(&left.source),
-                if left.reverse {
-                    "reverse complement"
-                } else {
-                    "forward"
-                },
-                source_name(&right.source),
-                if right.reverse {
-                    "reverse complement"
-                } else {
-                    "forward"
-                },
-                options.overlap,
-                options.min_paired_bases
-            ),
-            Operation::ReconstructRunProduct { template, origin } => format!(
-                "Reconstruct already-prepared saved material {} from complete origin run {}, step {}. Exact source event {}; original independent target {} (event {}). Replay uses the retained origin plan unchanged, including its separate target and source declarations. Historical status and imported strand summaries do not grant chemical authority. This is material reuse, not a new execution of historical laboratory reactions, isolation or a supplier guarantee; all origin assumptions and incomplete findings remain applicable.",
-                source_name(template),
-                origin.selection.run_id,
-                origin.selection.step_index + 1,
-                origin.selection.event.event_id,
-                origin.target.name,
-                origin.target_event.event_id
-            ),
-            Operation::ReconstructMaterial { template, origin } => format!(
-                "Retrieve saved material {} from exact derivation event {} by replaying its original source and typed native recipe. Retain actual strands, termini, modifications and inherited limitations. This is material retrieval, not a new laboratory reaction, invented target check or evidence of isolation.",
-                source_name(template),
-                origin.product.event_id
-            ),
-            Operation::DeclareSourceTermini {
-                template,
-                left,
-                right,
-            } => format!(
-                "Declare original intact linear duplex termini for {}: left 5prime {:?} / 3prime {:?}; right 5prime {:?} / 3prime {:?}. These are explicit source-material assumptions, not measured chemistry, imported proof, synthesis or repair of a physical intermediate.",
-                source_name(template),
-                left.five_prime,
-                left.three_prime,
-                right.five_prime,
-                right.three_prime
-            ),
-            Operation::Topo {
-                sources,
-                request,
-                selection,
-            } => topo_step_text(sources, request, selection, None, plan, &report)?,
-            Operation::CheckedTopo {
-                sources,
-                request,
-                selection,
-                policy,
-            } => topo_step_text(sources, request, selection, Some(policy), plan, &report)?,
-            Operation::TopoActions { sources, request } => {
-                topo_actions_step_text(sources, request, plan, &report)?
-            }
-            Operation::PhysicalRecombine { sources, request } => format!(
-                "Completed lambda-derived BP/LR exchange of {} under the explicit active-substrate hypothesis, model {}. Select declared candidate {}, reciprocal component {}. All reciprocal components and actual inherited strands are reconstructed. This does not establish activity, isolation, host repair or experimental success.",
-                sources
-                    .iter()
-                    .map(|source| format!("{}: {}", source.role, source_name(&source.source)))
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                request.hypothesis.model_version,
-                request.selection.candidate_id + 1,
-                request.selection.component_id + 1,
-            ),
-            Operation::MultiSiteRecombineReference {
-                sources,
-                request,
-                selection,
-            } => format!(
-                "Multi-parent {:?} reference exchange of {}. Declared full-context profile {} / {}; specificities {:?}. Candidate {}, component {} from batch {}. All reciprocal components retained. Reference sequence agreement establishes neither physical chemistry nor kit success.",
-                request.reaction.reaction,
-                sources
-                    .iter()
-                    .map(|s| format!("{}: {}", s.role, source_name(&s.source)))
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                request.reaction.profile.id,
-                request.reaction.profile.edition,
-                request.reaction.specificities,
-                selection.candidate_id + 1,
-                selection.component_id + 1,
-                selection.batch_revision
-            ),
-            Operation::RecombineReference {
-                sources,
-                request,
-                selection,
-            } => format!(
-                "Reference-only {:?} exchange of {} and {}. Pinned full profile, data, work and annotation limits: {}. Explicit selected candidate/component: {}. All reciprocal components are reconstructed; reference sequence matching does not establish physical chemistry, biological repair, efficacy or experimental selection.",
-                request.reaction,
-                source_name(&sources[0]),
-                source_name(&sources[1]),
-                serde_json::to_string(request).map_err(|e| Error::Format(e.to_string()))?,
-                serde_json::to_string(selection).map_err(|e| Error::Format(e.to_string()))?
-            ),
-            Operation::DeclareSourceModifications {
-                template,
-                assumptions,
-            } => format!(
-                "Declare source-generation modification assumptions for {}: Dam {:?}, Dcm {:?}, CpG {:?}. Documentary host: {}. This is an explicit three-mechanism generation model; it is not measured methylation or an imported physical-state claim.",
-                source_name(template),
-                assumptions.dam,
-                assumptions.dcm,
-                assumptions.cpg,
-                serde_json::to_string(&assumptions.host)
-                    .map_err(|error| Error::Format(error.to_string()))?
-            ),
-            Operation::CheckedDigest {
-                template,
-                selection,
-                options,
-                fragment_index,
-                ..
-            } => format!(
-                "Checked digest of {} with {}; select fragment index {} (zero based) under current positional profile {}. Catalog edition {} and complete limits {} are pinned; unknown/impaired effects withhold products. No enzyme conditions or reaction completion are inferred.",
-                source_name(template),
-                selection
-                    .enzymes
-                    .iter()
-                    .map(|e| e.enzyme.name.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                fragment_index,
-                crate::chemistry::tracked_duplex::profile_revision(),
-                selection.catalog_edition,
-                serde_json::to_string(options).map_err(|e| Error::Format(e.to_string()))?
-            ),
-            Operation::PcrWithMismatches {
-                template,
-                forward,
-                reverse,
-                options,
-            } => format!(
-                "Intentional-mismatch PCR of {}. Oligos 5′→3′: {} (annealing {}; tail {}), {} (annealing {}; tail {}). Recorded binding/search policy: {}. Primer-derived changes are reconstructed; empirical amplification is not established.",
-                source_name(template),
-                forward.ordered_sequence(),
-                forward.annealing.as_str(),
-                forward.tail,
-                reverse.ordered_sequence(),
-                reverse.annealing.as_str(),
-                reverse.tail,
-                serde_json::to_string(options).map_err(|e| Error::Format(e.to_string()))?
-            ),
-            Operation::SelectedGoldenGate {
-                templates,
-                options,
-                candidate_index,
-                directed_sequence_key,
-                physical_sequence_key,
-            } => format!(
-                "Key-bound Golden Gate with {:?}; inputs {}. Explicit zero-based candidate {}. Fresh native enumeration must match directed key {} and physical key {} under policy {}. Finite one-copy search does not establish exhaustive reaction-mixture uniqueness; conditions and quantities are not specified by the molecular model.",
-                options.enzyme,
-                templates
-                    .iter()
-                    .map(source_name)
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                candidate_index,
-                directed_sequence_key,
-                physical_sequence_key,
-                serde_json::to_string(options).map_err(|e| Error::Format(e.to_string()))?
-            ),
-            Operation::GoldenGate {
-                templates,
-                options,
-                candidate_index,
-            } => format!(
-                "Golden Gate with {:?}; inputs {}. Explicit zero-based candidate index {} under search policy {}. Complete cleavage, orientation, cohesive ends and recognition-site removal are checked. One-copy fragment search does not establish exhaustive mixture uniqueness; reaction conditions and quantities are not specified by the molecular model.",
-                options.enzyme,
-                templates
-                    .iter()
-                    .map(source_name)
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                candidate_index,
-                serde_json::to_string(options).map_err(|e| Error::Format(e.to_string()))?
-            ),
-            Operation::Pcr {
-                template,
-                forward,
-                reverse,
-                template_strand,
-                ..
-            } => format!(
-                "PCR of {} using the actual {:?} template frame. Primers 5′→3′:\n{}: {} (annealing {}; 5′ tail {})\n{}: {} (annealing {}; 5′ tail {}).\nThe molecular model does not specify reaction conditions, enzyme choice or quantities.",
-                source_name(template),
-                template_strand,
-                forward.name,
-                forward.ordered_sequence(),
-                forward.annealing.as_str(),
-                forward.tail,
-                reverse.name,
-                reverse.ordered_sequence(),
-                reverse.annealing.as_str(),
-                reverse.tail
-            ),
-            Operation::CatalogDigest {
-                template,
-                selection,
-                fragment_index,
-                ..
-            } => format!(
-                "Catalog-pinned complete digest of {}. Exact ordered identity/name/geometry selection: {}. Select zero-based fragment {} in top-reference cut ordering. The embedded catalog pin is checked; complete cleavage/conditions remain assumptions. Supplier documentary observations do not prove methylation compatibility, reaction kinetics or experimental completion.",
-                source_name(template),
-                serde_json::to_string(selection).unwrap_or_default(),
-                fragment_index
-            ),
-            Operation::Digest {
-                template,
-                enzymes,
-                fragment_index,
-            } => format!(
-                "Complete restriction digest of {} with {}. Select zero-based fragment index {} in ascending top-reference cut order. Cleavage assumes compatible conditions and no blocking methylation.",
-                source_name(template),
-                enzymes.join(", "),
-                fragment_index
-            ),
-            Operation::TreatEnds {
-                template,
-                treatment,
-            } => format!(
-                "Terminal {treatment:?} treatment of {}. Internal nick repair is not assumed; reaction conditions and quantities are not specified by the molecular model.",
-                source_name(template)
-            ),
-            Operation::Tail3Prime { template, base } => format!(
-                "Append one {} nucleotide to BOTH strand3′ ends of {}. Requires reconstructed blunt linear DNA and accessible3′-OH. Retain5′ chemistry and internal nicks. No template ancestry, enzyme kinetics or commercial kit activity is inferred.",
-                base.as_str(),
-                source_name(template)
-            ),
-            Operation::ProfiledOverlap {
-                fragments,
-                overlaps,
-                circular,
-                options,
-            } => format!(
-                "{:?} profiled ordered overlap assembly: {}. Homology lengths {:?}bp; {} product. Explicit orientations are checked. Vendor recommendations are advisory; reagent compatibility, completion and uniqueness remain unestablished. Options {}.",
-                options.method,
-                fragments
-                    .iter()
-                    .map(|f| format!(
-                        "{} ({})",
-                        source_name(&f.source),
-                        if f.reverse {
-                            "reverse complement"
-                        } else {
-                            "forward"
-                        }
-                    ))
-                    .collect::<Vec<_>>()
-                    .join(" -> "),
-                overlaps,
-                if *circular { "circular" } else { "linear" },
-                serde_json::to_string(options).map_err(|e| Error::Format(e.to_string()))?
-            ),
-            Operation::RepairEnds { template, method } => format!(
-                "End repair {method:?} of {}. Reconstruct explicit 3′ fill-in/exonuclease changes. Five-prime chemistry and internal nicks remain unchanged; conditions, reagents and empirical success are not established.",
-                source_name(template)
-            ),
-            Operation::AnnealOligos {
-                top,
-                bottom,
-                options,
-                candidate_index,
-            } => format!(
-                "Anneal declared 5′→3′ ssDNA inputs {} and {}.\nTop ordered oligo 5′→3′: {} (5′ {:?}; 3′ {:?}).\nBottom ordered oligo 5′→3′: {} (5′ {:?}; 3′ {:?}).\nSelect zero-based candidate {} under policy {}. Exact antiparallel pairing and placement alternatives are reconstructed. Terminal chemistry is an explicit assumption; annealing performs no ligation or implicit phosphorylation.",
-                source_name(top),
-                source_name(bottom),
-                verification::output::protocol_oligo_sequence(plan, &report, top, index)
-                    .unwrap_or("Unresolved or unsupported bound oligo sequence"),
-                options.top_chemistry.five_prime,
-                options.top_chemistry.three_prime,
-                verification::output::protocol_oligo_sequence(plan, &report, bottom, index)
-                    .unwrap_or("Unresolved or unsupported bound oligo sequence"),
-                options.bottom_chemistry.five_prime,
-                options.bottom_chemistry.three_prime,
-                candidate_index,
-                serde_json::to_string(options).map_err(|e| Error::Format(e.to_string()))?
-            ),
-            Operation::Ligate {
-                fragments,
-                circular,
-                allow_nicked,
-                options,
-            } => format!(
-                "Ordered intended ligation plus bounded alternative enumeration: {}. {} topology; nicks allowed {}. Exactly one copy of every declared fragment. Up to {} operands are enumerated with at most {} paths, {} retained products, {} product bases, {} report bytes and {} work units. Intended material remains distinct from alternatives; no product isolation, probabilities or experimental success is inferred.",
-                fragments
-                    .iter()
-                    .map(|f| format!(
-                        "{} ({})",
-                        source_name(&f.source),
-                        if f.reverse { "reverse" } else { "forward" }
-                    ))
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                if *circular { "circular" } else { "linear" },
-                allow_nicked,
-                options.max_enumeration_fragments,
-                options.max_path_checks,
-                options.max_products,
-                options.max_total_product_bases,
-                options.max_report_bytes,
-                options.max_work
-            ),
-            Operation::Overlap {
-                fragments,
-                overlaps,
-                circular,
-            } => format!(
-                "Ordered overlap assembly: {}. Junction overlaps {overlaps:?} bp; {} product. Reagent conditions and quantities are not specified by the molecular model.",
-                fragments
-                    .iter()
-                    .map(source_name)
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                if *circular { "circular" } else { "linear" }
-            ),
-        };
+        let body = step_text(step, plan, &report, index)?;
         layout.paragraph(&format!("Step {}. {body}", index + 1))?;
         if matches!(
             step,
@@ -1917,7 +2283,7 @@ fn export_protocol_pdf_checked_inner(
             .find(|entry| entry.step_index == index)
             .and_then(|entry| entry.golden_gate_protocol())
         {
-            layout.paragraph("GOLDEN GATE INTENDED PATH AND ALTERNATIVES. Exact retained compact native evidence is embedded as a JSON attachment; candidate DNA is not duplicated and no stock authority is created.")?;
+            layout.paragraph("Golden Gate: intended path and alternative products.")?;
             for line in evidence.protocol_lines()? {
                 layout.paragraph_size(&line, 9.0, INK)?;
             }
@@ -1978,8 +2344,18 @@ fn export_protocol_pdf_checked_inner(
             .find(|entry| entry.step_index == index)
         {
             match &entry.evidence {
+                verification::evidence::PhysicalProcessingEvidence::StagedDigest(evidence) => {
+                    for line in evidence.protocol_lines()? {
+                        layout.paragraph(&line)?;
+                    }
+                    layout.text_attachment(
+                        format!("step-{}-digest-fragments.fasta", index + 1),
+                        evidence.fasta()?,
+                    )?;
+                }
                 verification::evidence::PhysicalProcessingEvidence::LigationOutcomes(evidence) => {
-                    let text = ligation_evidence_text(evidence).map_err(ligation_pdf_limit)?;
+                    let text =
+                        ligation_evidence_text(plan, evidence).map_err(ligation_pdf_limit)?;
                     layout
                         .ligation_attachments(index, evidence)
                         .map_err(ligation_pdf_limit)?;
@@ -1998,7 +2374,7 @@ fn export_protocol_pdf_checked_inner(
                     }
 
                     let material = &evidence.material;
-                    layout.paragraph_size(&format!("Fresh material derivation event {}. Actual top/bottom lengths {}/{} nt, bottom start {}, retained nicks {}. Modified / chemically unknown eligible / known unmodified bases: {} / {} / {}. Origin incomplete: {}. Material identity {}. This documentary summary does not grant imported chemical authority, isolation or a newly performed historical reaction.", evidence.origin.product.event_id, material.duplex.top_length, material.duplex.bottom_length, material.duplex.bottom_start, material.duplex.nicks.len(), material.modifications.known_modified, material.modifications.unknown_eligible, material.modifications.known_unmodified, material.origin_incomplete, material.material_revision),9.0,INK)?;
+                    layout.paragraph_size(&format!("Fresh saved material derivation. Actual top/bottom lengths {}/{} nt, bottom start {}, retained nicks {}. Modified / chemically unknown eligible / known unmodified bases: {} / {} / {}. Origin incomplete: {}. This documentary summary does not grant imported chemical authority, isolation or a newly performed historical reaction.", material.duplex.top_length, material.duplex.bottom_length, material.duplex.bottom_start, material.duplex.nicks.len(), material.modifications.known_modified, material.modifications.unknown_eligible, material.modifications.known_unmodified, material.origin_incomplete),9.0,INK)?;
                     layout.paragraph_size(
                         &format!(
                             "Origin findings shown {} of {}; excerpt truncated: {}. {}",
@@ -2018,7 +2394,7 @@ fn export_protocol_pdf_checked_inner(
                     geometry,
                 ) => {
                     geometry.validate_documentary()?;
-                    layout.paragraph_size(&format!("Actual3′ resection left/right {}/{} nt. Retained top/bottom {}/{} nt; bottom start {}. Unchanged5′ groups left/right {:?}/{:?};3′ groups {:?}/{:?}. Complete literal copied/removed strand mappings remain in JSON, not synthesized DNA.",geometry.cuts.left,geometry.cuts.right,geometry.product.top.len(),geometry.product.bottom.len(),geometry.product.bottom_start,geometry.product.left.five_prime,geometry.product.right.five_prime,geometry.product.left.three_prime,geometry.product.right.three_prime),9.0,INK)?;
+                    layout.paragraph_size(&format!("Actual3′ resection left/right {}/{} nt. Retained top/bottom {}/{} nt; bottom start {}. Unchanged5′ groups left/right {:?}/{:?};3′ groups {:?}/{:?}. Detailed copied/removed strand mappings remain in the reconstruction report.",geometry.cuts.left,geometry.cuts.right,geometry.product.top.len(),geometry.product.bottom.len(),geometry.product.bottom_start,geometry.product.left.five_prime,geometry.product.right.five_prime,geometry.product.left.three_prime,geometry.product.right.three_prime),9.0,INK)?;
                 }
                 verification::evidence::PhysicalProcessingEvidence::HomologyAnnealing(geometry) => {
                     geometry.validate_documentary()?;
@@ -2029,15 +2405,18 @@ fn export_protocol_pdf_checked_inner(
                 }
                 verification::evidence::PhysicalProcessingEvidence::HomologyAssembly(geometry) => {
                     geometry.validate_documentary()?;
-                    layout.paragraph_size(&format!("Homology assembly physical evidence: selected product top length {:?}; terminal search complete {}; incomplete {}; comparisons {}. Source geometry identities: {}. Full strand/resection/mapping evidence remains in the retained report.", geometry.product.as_ref().map(|product|product.top.len()), geometry.terminal_search_complete, geometry.incomplete, geometry.comparisons, geometry.source_geometry_revisions.join(" / ")), 9.0, INK)?;
+                    layout.paragraph_size(&format!("Homology assembly physical evidence: selected product top length {:?}; terminal search complete {}; incomplete {}; comparisons {}. Full strand/resection/mapping evidence remains in the retained report.", geometry.product.as_ref().map(|product|product.top.len()), geometry.terminal_search_complete, geometry.incomplete, geometry.comparisons), 9.0, INK)?;
                 }
                 verification::evidence::PhysicalProcessingEvidence::OverlapExtension(geometry) => {
                     geometry.validate_documentary()?;
-                    layout.paragraph_size(&format!("Reciprocal extension evidence: selected homology {} bp; retained terminal pairings {:?}; complete {}; unique within terminal model {}; {} comparisons. Source geometry revisions {} / {}. Exact copied/synthesized strand mappings are retained in the reconstruction report.", geometry.options.overlap, geometry.terminal_pairings.overlaps, geometry.terminal_pairings.complete, geometry.terminal_pairings.unique, geometry.terminal_pairings.comparisons, geometry.source_geometry_revisions[0], geometry.source_geometry_revisions[1]), 9.0, INK)?;
+                    layout.paragraph_size(&format!("Reciprocal extension evidence: selected homology {} bp; retained terminal pairings {:?}; complete {}; unique within terminal model {}; {} comparisons. Exact copied/synthesized strand mappings are retained in the reconstruction report.", geometry.options.overlap, geometry.terminal_pairings.overlaps, geometry.terminal_pairings.complete, geometry.terminal_pairings.unique, geometry.terminal_pairings.comparisons), 9.0, INK)?;
                 }
-                verification::evidence::PhysicalProcessingEvidence::TopoActions(evidence) => {
-                    layout.paragraph_size(&topo_actions_evidence_text(evidence)?, 9.0, INK)?
-                }
+                verification::evidence::PhysicalProcessingEvidence::TopoActions(evidence) => layout
+                    .paragraph_size(
+                        &topo_actions_evidence_text(evidence, plan, index)?,
+                        9.0,
+                        INK,
+                    )?,
                 verification::evidence::PhysicalProcessingEvidence::RunProduct(evidence) => {
                     evidence.validate_documentary()?;
                     let origin_report = evidence.decode_report()?;
@@ -2053,7 +2432,7 @@ fn export_protocol_pdf_checked_inner(
                         }
                     }
 
-                    layout.paragraph_size(&format!("Fresh originating reconstruction: {:?}, engine {}, plan {}, target {}. Selected originating step {} of {}; material revision {}. Complete origin products and typed graph evidence are retained in the reconstruction report. No component isolation or newly performed historical reaction is inferred.",origin_report.status,origin_report.engine_version,origin_report.plan_revision,origin_report.target_revision,evidence.origin.selection.step_index+1,origin_report.planned_steps,evidence.material_revision),9.0,INK)?;
+                    layout.paragraph_size(&format!("Fresh originating reconstruction: {:?}, original target {}. Selected originating step {} of {}. Complete origin products and typed graph evidence are retained in the reconstruction report. No component isolation or newly performed historical reaction is inferred.",origin_report.status,evidence.origin.target.name,evidence.origin.selection.step_index+1,origin_report.planned_steps),9.0,INK)?;
                     for finding in &origin_report.findings {
                         layout.paragraph_size(
                             &format!("Origin finding: {}", finding.summary()),
@@ -2080,7 +2459,7 @@ fn export_protocol_pdf_checked_inner(
         {
             layout.paragraph_size("TOPO annotation correspondence follows actual top-reference source calls. It is not inherited chemical state or experimental validation.",9.0,INK)?;
             for source in &annotations.sources {
-                layout.paragraph_size(&format!("Source role {} (revision {}): {} projected, {} outside this selected contour, {} retained only as original unmapped evidence. Projection supported: {}. Review all disrupted/PCR-derived annotations.",source.role,source.source_revision,source.projected,source.dropped,source.unmapped.len(),source.projection_supported),9.0,INK)?;
+                layout.paragraph_size(&format!("Source {}: {} projected, {} outside this selected contour, {} retained only as original unmapped evidence. Projection supported: {}. Review all disrupted/PCR-derived annotations.",annotation_source_name(&source.role, plan, index),source.projected,source.dropped,source.unmapped.len(),source.projection_supported),9.0,INK)?;
                 for warning in source.warnings.iter().take(8) {
                     layout.paragraph_size(warning, 9.0, INK)?;
                 }
@@ -2089,11 +2468,10 @@ fn export_protocol_pdf_checked_inner(
         if let Some(product) = report.product(index) {
             layout.paragraph_size(
                 &format!(
-                    "Reconstructed: {} | {} symbols | {:?}\nProduct revision {}",
+                    "Reconstructed: {} | {} symbols | {:?}",
                     product.name,
                     product.sequence.len(),
-                    product.topology,
-                    product.revision()
+                    product.topology
                 ),
                 9.0,
                 INK,
@@ -2148,11 +2526,8 @@ fn export_protocol_pdf_checked_inner(
     } else {
         "Record reaction volumes, material quantities/concentrations, enzymes/reagents, buffer, temperature/time program, purification/selection and experimental confirmation. These are not supplied or validated by the sequence model."
     })?;
-    layout.heading("Provenance")?;
-    layout.paragraph(&format!(
-        "Engine {}\nPlan {}\nTarget {}",
-        report.engine_version, report.plan_revision, report.target_revision
-    ))?;
+    layout.heading("Source context")?;
+    layout.paragraph(&format!("Plan: {}\nTarget: {}", plan.name, target.name))?;
     let mut map_warnings = Vec::new();
     match svg::layout_map(target) {
         Ok(scene) => {
@@ -2169,20 +2544,18 @@ fn export_protocol_pdf_checked_inner(
         layout.heading("PDF text rendering limits")?;
         layout.paragraph("Some Unicode scalars need shaping or a different font. They are visibly written as [U+XXXX] escapes, never silently removed. Full Unicode names remain in the original sequence documents and PDF title metadata. This export is not tagged PDF, PDF/A, or a claim of complete script shaping.")?;
     }
-    let (bytes, pages, mut warnings) = layout
-        .finish(&plan.name, &report.plan_revision, &report.target_revision)
-        .map_err(|e| {
-            if report.physical_processing_reports.iter().any(|r| {
-                matches!(
-                    &r.evidence,
-                    verification::evidence::PhysicalProcessingEvidence::LigationOutcomes(_)
-                )
-            }) {
-                ligation_pdf_limit(e)
-            } else {
-                e
-            }
-        })?;
+    let (bytes, pages, mut warnings) = layout.finish(&plan.name).map_err(|e| {
+        if report.physical_processing_reports.iter().any(|r| {
+            matches!(
+                &r.evidence,
+                verification::evidence::PhysicalProcessingEvidence::LigationOutcomes(_)
+            )
+        }) {
+            ligation_pdf_limit(e)
+        } else {
+            e
+        }
+    })?;
     warnings.extend(map_warnings);
     Ok(PdfReport {
         bytes,

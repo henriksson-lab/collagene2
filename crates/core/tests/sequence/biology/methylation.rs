@@ -188,8 +188,18 @@ fn some_combination_profiles_retain_unknown_and_generic_bsai_conflict_is_disclos
 fn recognition_certainty_and_available_cuts_are_separate_from_methylation() {
     let r = assess(&mol("AAGGTCTC"), &opts("BsaI")).unwrap();
     assert!(r.sites[0].certain);
-    assert_eq!(r.sites[0].top_cut, None);
-    assert_eq!(r.sites[0].bottom_cut, None);
+    assert_eq!(
+        r.sites[0].cuts[0]
+            .bounded
+            .map(|cut| cut.require_pair().unwrap().top as usize),
+        None
+    );
+    assert_eq!(
+        r.sites[0].cuts[0]
+            .bounded
+            .map(|cut| cut.require_pair().unwrap().bottom as usize),
+        None
+    );
     let mut o = opts("BamHI");
     o.dam = MethylationState::Unmodified;
     let r = assess(&mol("AAGGNTCCAA"), &o).unwrap();
@@ -232,8 +242,18 @@ fn stale_source_options_profiles_and_forged_evidence_are_rejected_without_import
     bad.validate().unwrap();
     assert!(bad.validate_bindings_for(&source, &o).is_err());
     let mut forged = r.clone();
-    forged.sites[0].top_cut = Some(0);
-    forged.validate_bindings_for(&source, &o).unwrap();
+    let pair = forged.sites[0].cuts[0]
+        .bounded
+        .unwrap()
+        .require_pair()
+        .unwrap();
+    forged.sites[0].cuts[0].bounded = Some(collagene_model::restriction::Cleavage::Paired(
+        collagene_model::restriction::PairedBreak {
+            top: 0,
+            bottom: pair.bottom,
+        },
+    ));
+    assert!(forged.validate_bindings_for(&source, &o).is_err());
     assert!(replay(&source, &o, &forged).is_err());
     let mut old = r.clone();
     old.engine_version = "historical-methylation".into();

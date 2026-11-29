@@ -65,14 +65,10 @@ impl PinnedOrigin {
     pub(crate) fn label(&self) -> String {
         match self.as_ref() {
             MaterialOrigin::Run(p) => format!(
-                "Run {}… · product {}",
-                p.selection.run_id.chars().take(12).collect::<String>(),
+                "Saved run · product from step {}",
                 p.selection.step_index + 1
             ),
-            MaterialOrigin::Derived(_) => format!(
-                "Derived material · event {}…",
-                self.event().event_id.chars().take(12).collect::<String>()
-            ),
+            MaterialOrigin::Derived(_) => "Saved preparation".into(),
         }
     }
 }

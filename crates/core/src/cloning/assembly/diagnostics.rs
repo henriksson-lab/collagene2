@@ -48,7 +48,8 @@ fn stage(op: &Operation) -> Result<Stage, Error> {
         Operation::AnnealOligos { .. } => Stage::Annealing,
         Operation::Digest { .. }
         | Operation::CatalogDigest { .. }
-        | Operation::CheckedDigest { .. } => Stage::Digest,
+        | Operation::CheckedDigest { .. }
+        | Operation::StagedDigest { .. } => Stage::Digest,
         Operation::RepairEnds { .. } | Operation::ResectThreePrime { .. } => Stage::Repair,
         Operation::TreatEnds { .. } => Stage::EndTreatment,
         Operation::DeclareSourceTermini { .. } | Operation::DeclareSourceModifications { .. } => {

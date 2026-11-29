@@ -114,7 +114,7 @@ fn nonstarter_circle_digest_has_literal_both_strands_and_cross_origin_annotation
         "CCAA"
     );
     assert_eq!(serde_json::to_value(source).unwrap(), original);
-    assert_eq!(postcard::to_allocvec(&plan.steps[0]).unwrap()[0], 17);
+    assert_eq!(postcard::to_allocvec(&plan.steps[0]).unwrap()[0], 18);
 }
 #[test]
 fn shared_pinned_preparation_feeds_actual_cohesive_ligation_against_independent_target() {
@@ -239,7 +239,13 @@ fn optional_repair_is_explicit_and_uses_existing_tracked_end_transform() {
 fn tampered_catalog_pin_stale_original_and_detached_physical_evidence_are_rejected() {
     let (mut plan, target) = single(circle("source", "AAAAGCTAGCCCC"));
     if let Operation::CatalogDigest { selection, .. } = &mut plan.steps[0] {
-        selection.enzymes[0].enzyme.top_cut = 2;
+        let pair = selection.enzymes[0]
+            .enzyme
+            .mechanism
+            .require_single_pair()
+            .unwrap();
+        selection.enzymes[0].enzyme.mechanism =
+            collagene_model::restriction::Mechanism::paired(2, pair.bottom);
     }
     let bad = v::engine::verify(&plan, &target);
     assert_eq!(bad.status, Status::Invalid);

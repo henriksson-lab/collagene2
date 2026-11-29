@@ -234,7 +234,7 @@ pub fn PrimerDomainEditView(
     };
     view! {
         <details class="primer-domain-edit"><summary>"Preview endpoints and tail boundary"</summary>
-            <p class="helper">"Edits use this exact retained source version, which may be historical. Applying the pair reruns the selected workflow and does not rebind the anchor to another source."</p>
+            <p class="helper">"Applying the edited pair reruns the workflow using this source version."</p>
             <p class="helper">{move||current_oligo.with(|current|current.anchor.as_ref().map(|a|format!("Captured strand: {}. Endpoint edits keep this direction; use a new source selection to change it.",if a.reverse{"reverse complement"}else{"forward"})).unwrap_or_else(||"Capture an exact source selection first. Freeform text without an anchor remains editable above.".into()))}</p>
             <label>"Source start (1-based inclusive)"<input type="number" min="1" aria-label=format!("{label} edit source start") prop:value=move||start.get() on:input=move|event|{start.set(event_target_value(&event));}/></label>
             <label>"Source end (1-based inclusive, unrolled)"<input type="number" min="1" aria-label=format!("{label} edit source end") prop:value=move||end.get() on:input=move|event|{end.set(event_target_value(&event));}/></label>

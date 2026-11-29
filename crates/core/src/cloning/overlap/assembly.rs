@@ -9,7 +9,7 @@ use collagene_model::{Error, Sequence, Topology};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 
-pub const ENGINE_VERSION: &str = "homology-assembly-1";
+pub const ENGINE_VERSION: &str = "homology-assembly-2";
 pub const MAX_SOURCE_BASES: usize = 2_000_000;
 pub const MAX_COMPARISONS: usize = 100_000_000;
 pub const MAX_REPORT_BYTES: usize = 32 << 20;
@@ -571,12 +571,20 @@ pub fn geometry(sources: &[Duplex], o: &Options) -> Result<Report, Error> {
         if !j.top_sealed {
             nicks.push(Nick {
                 strand: Strand::Top,
+                chemistry: Terminus {
+                    five_prime: j.top_five_prime,
+                    three_prime: j.top_three_prime,
+                },
                 position: j.top_nick,
             });
         }
         if !j.bottom_sealed {
             nicks.push(Nick {
                 strand: Strand::Bottom,
+                chemistry: Terminus {
+                    five_prime: j.bottom_five_prime,
+                    three_prime: j.bottom_three_prime,
+                },
                 position: j.bottom_nick,
             });
         }
@@ -780,12 +788,20 @@ impl Report {
                 if !j.top_sealed {
                     expected_nicks.push(Nick {
                         strand: Strand::Top,
+                        chemistry: Terminus {
+                            five_prime: j.top_five_prime,
+                            three_prime: j.top_three_prime,
+                        },
                         position: j.top_nick,
                     });
                 }
                 if !j.bottom_sealed {
                     expected_nicks.push(Nick {
                         strand: Strand::Bottom,
+                        chemistry: Terminus {
+                            five_prime: j.bottom_five_prime,
+                            three_prime: j.bottom_three_prime,
+                        },
                         position: j.bottom_nick,
                     });
                 }

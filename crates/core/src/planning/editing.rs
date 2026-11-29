@@ -54,6 +54,7 @@ pub(crate) fn reference_count(op: &Operation) -> usize {
         | Operation::Digest { .. }
         | Operation::CatalogDigest { .. }
         | Operation::CheckedDigest { .. }
+        | Operation::StagedDigest { .. }
         | Operation::DeclareSourceModifications { .. }
         | Operation::DeclareSourceTermini { .. }
         | Operation::TreatEnds { .. }

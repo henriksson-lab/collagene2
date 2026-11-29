@@ -8,3 +8,5 @@ mod native_coordinate_edit_tools;
 mod sbol_tools;
 mod sequence_exchange_tools;
 mod view_search_tools;
+
+mod migration_tools;

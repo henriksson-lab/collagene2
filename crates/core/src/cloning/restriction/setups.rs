@@ -17,8 +17,8 @@ use collagene_model::{Error, Molecule};
 use serde::{Deserialize, Serialize};
 use std::io::{self, Write};
 
-pub const KIND: &str = "named-digest-setup-v3";
-pub const SCHEMA_VERSION: u16 = 3;
+pub const KIND: &str = "named-digest-setup-v4";
+pub const SCHEMA_VERSION: u16 = 4;
 pub const MAX_SAVED_BYTES: usize = workspace::MAX_ENTRY_BYTES;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -324,71 +324,6 @@ pub fn AssemblyPoolView(
             Err(error) => status.set(error),
         }
     };
-    let download = move |_| {
-        let Some(saved) = evidence.get_untracked() else {
-            status.set("Inspect the construct first.".into());
-            return;
-        };
-        let result = (|| {
-            guard.run(saved.clone())?;
-            #[derive(serde::Serialize)]
-            struct Export<'a> {
-                source_revision: &'a str,
-                report: &'a reaction::Report,
-            }
-            struct Bounded(Vec<u8>);
-            impl std::io::Write for Bounded {
-                fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-                    if self
-                        .0
-                        .len()
-                        .checked_add(bytes.len())
-                        .is_none_or(|n| n > 32 * 1024 * 1024)
-                    {
-                        return Err(std::io::Error::other(
-                            "Reaction evidence exceeds32MiB JSON export limit.",
-                        ));
-                    }
-                    self.0.extend_from_slice(bytes);
-                    Ok(bytes.len())
-                }
-                fn flush(&mut self) -> std::io::Result<()> {
-                    Ok(())
-                }
-            }
-            let mut bytes = Bounded(Vec::new());
-            serde_json::to_writer(
-                &mut bytes,
-                &Export {
-                    source_revision: &saved.source_revision,
-                    report: &saved.report,
-                },
-            )
-            .map_err(|e| e.to_string())?;
-            guard.run(saved.clone())?;
-            crate::io::download::ExportArtifact::prepare(
-                "construct-reaction.json",
-                "application/json",
-                &bytes.0,
-            )
-        })();
-        match result {
-            Ok(artifact) => {
-                let check = move || {
-                    if status.try_get_untracked().is_none() {
-                        return Err("Export review closed.".into());
-                    }
-                    guard.run(saved.clone())
-                };
-                let completion = check.clone();
-                artifact.complete_guarded(check, move |result| {
-                    if completion().is_err() { return; }
-                    status.set(match result { Ok(()) => "Complete pinned reaction discovery saved. Imported evidence does not restore scientific authority.".into(), Err(error) => error });
-                });
-            }
-            Err(error) => status.set(error),
-        }
-    };
     let current = Memo::new(move |_| {
         evidence.with(|saved| {
             saved.as_ref().is_some_and(|saved| {
@@ -509,7 +444,7 @@ pub fn AssemblyPoolView(
                 Err(error)=>view!{<p>{error.to_string()}</p>}.into_any(),
             }
         })}
-        <button class="text-tool" disabled=move||busy.get()||evidence.get().is_none() on:click=download>"Download complete reaction evidence"</button>
+
         <p role="status">{move||status.get()}</p>
     </details>}.into_any()
 }

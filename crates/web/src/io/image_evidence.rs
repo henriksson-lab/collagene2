@@ -1,7 +1,7 @@
 //! File-menu documentary images: originals, private worker previews, exact-byte downloads.
 use super::{
     download::ExportArtifact,
-    image_evidence_model::{Context, FileCapture, Install, Snapshot},
+    image_evidence_model::{FileCapture, Install, Snapshot},
 };
 use crate::platform::worker;
 use collagene_core::{

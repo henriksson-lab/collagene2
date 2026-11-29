@@ -220,49 +220,6 @@ pub(crate) fn IvtLinearizationPanel(
             });
         }
     };
-    let export = move |_| {
-        if workspace_busy.get_untracked() {
-            return;
-        }
-        let Some((capture, value)) = report.get_untracked() else {
-            return;
-        };
-        if let Err(error) = capture.guard(&snapshot.get_untracked()) {
-            status.set(error);
-            return;
-        }
-        let bytes = match serde_json::to_vec(value.as_ref()) {
-            Ok(bytes) if bytes.len() <= native::MAX_REPORT_BYTES => bytes,
-            Ok(_) => {
-                status.set("The report exceeds its export bound.".into());
-                return;
-            }
-            Err(error) => {
-                status.set(error.to_string());
-                return;
-            }
-        };
-        wasm_bindgen_futures::spawn_local(async move {
-            let result = crate::io::download::download_guarded(
-                "ivt-linearization.json",
-                "application/json",
-                &bytes,
-                move || {
-                    if workspace_busy.try_get_untracked() != Some(false) {
-                        return Err("The workspace is changing; export afterward.".into());
-                    }
-                    let current = snapshot
-                        .try_get_untracked()
-                        .ok_or("The IVT panel was closed.")?;
-                    capture.guard(&current)
-                },
-            )
-            .await;
-            if let Err(error) = result {
-                let _ = status.try_set(error);
-            }
-        });
-    };
     view! {
         <details class="biology-section ivt-linearization">
             <summary>"Restriction linearization alternatives"</summary>
@@ -296,7 +253,7 @@ pub(crate) fn IvtLinearizationPanel(
                         catalog.edition().enzymes.iter().map(|enzyme| {
                             let id = enzyme.id.clone();
                             let check = id.clone();
-                            let name = format!("{} · {}",enzyme.name,enzyme.geometry.recognition);
+                            let name = format!("{} · {}",enzyme.name,enzyme.recognition);
                             view! {
                                 <label class="checkbox-label">
                                     <input type="checkbox"
@@ -354,8 +311,8 @@ pub(crate) fn IvtLinearizationPanel(
                                     <p class="helper">{format!("{:?}: {:?}",issue.severity,issue.kind)}</p>
                                 }).collect_view()}
                                 {candidate.cleavage.sites.iter().map(|site|view! {
-                                    <p class="helper">{format!("{} recognition base {} · reverse {} · top/bottom bonds {:?}/{:?} · {:?}",
-                                        site.enzyme,site.recognition_start+1,site.reverse,site.top_cut,site.bottom_cut,site.outcome)}</p>
+                                    <p class="helper">{format!("{} recognition base {} · reverse {} · {} · {:?}",
+                                        site.enzyme,site.recognition_start+1,site.reverse,crate::restriction::cut_display::placements(&site.cuts),site.outcome)}</p>
                                 }).collect_view()}
                                 <details>
                                     <summary>"All predicted fragment geometries"</summary>
@@ -391,8 +348,7 @@ pub(crate) fn IvtLinearizationPanel(
                     <p class="helper">{report.statement.clone()}</p>
                 }
             })}
-            <button class="button secondary" disabled=move || report.with(Option::is_none)||workspace_busy.get()
-                on:click=export>"Download complete alternative evidence"</button>
+
         </details>
     }
 }

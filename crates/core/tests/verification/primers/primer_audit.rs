@@ -1,11 +1,13 @@
 //! Independent review of physical orientation, mass-action units and bounded endpoint ranking.
 //! The production diagonal screens are checked against dynamic common-substring oracles;
 //! binding evidence is reconstructed in each oligo's own biological orientation.
+use collagene_core::cloning::pcr::primers::thermodynamics::SaltModel;
 use collagene_core::{
+    cloning::pcr::primers::design::*,
     cloning::pcr::primers::*,
     sequence::analysis::{Primer, simulate_pcr},
 };
-use collagene_model::{Error, Molecule, Topology};
+use collagene_model::{Molecule, Topology};
 
 fn primer(text: &str) -> Primer {
     Primer::new("audit", text, "").unwrap()
@@ -70,7 +72,9 @@ fn manual_stack_sums_satisfy_independent_half_melt_mass_action_for_both_stoichio
         for sodium in [0.01, 0.05, 1.] {
             for total in [1e-9, 500e-9, 1e-4] {
                 let conditions = ThermoConditions {
-                    sodium_molar: sodium,
+                    model: SaltModel::SodiumEntropy1998 {
+                        sodium_molar: sodium,
+                    },
                     total_strand_molar: total,
                 };
                 let report = analyze_primer(&primer(text), &conditions)
@@ -304,19 +308,51 @@ fn exhaustive_small_binding_oracle_checks_reverse_circular_mismatch_and_ambiguit
 
 fn open_design(start: usize, end: usize) -> DesignOptions {
     DesignOptions {
-        target_start: start,
-        target_end: end,
-        min_length: 8,
-        max_length: 11,
-        max_pairs: 4,
-        min_gc_fraction: 0.,
-        max_gc_fraction: 1.,
-        max_homopolymer: 200,
-        max_three_prime_complementarity: 200,
-        max_tm_difference_c: 100.,
-        forward_tail: " g g\t".into(),
-        reverse_tail: " t c".into(),
-        ..DesignOptions::default()
+        window: collagene_core::cloning::pcr::primers::design::Span {
+            start: start,
+            length: (end).saturating_sub(start),
+        },
+        forward: collagene_core::cloning::pcr::primers::design::EndDesign {
+            choice: collagene_core::cloning::pcr::primers::design::AnnealingChoice::Search {
+                five_prime_boundaries:
+                    collagene_core::cloning::pcr::primers::design::BoundaryRange {
+                        min: start,
+                        max: start,
+                    },
+                min_length: 8,
+                max_length: 11,
+                tail: " g g\t".into(),
+            },
+            ..collagene_core::cloning::pcr::primers::design::EndDesign::search(start, 8, 11)
+        },
+        reverse: collagene_core::cloning::pcr::primers::design::EndDesign {
+            choice: collagene_core::cloning::pcr::primers::design::AnnealingChoice::Search {
+                five_prime_boundaries:
+                    collagene_core::cloning::pcr::primers::design::BoundaryRange {
+                        min: end,
+                        max: end,
+                    },
+                min_length: 8,
+                max_length: 11,
+                tail: " t c".into(),
+            },
+            ..collagene_core::cloning::pcr::primers::design::EndDesign::search(end, 8, 11)
+        },
+        product_size: collagene_core::cloning::pcr::primers::design::ProductSize {
+            scope: collagene_core::cloning::pcr::primers::design::LengthScope::TemplateSpan,
+            min: (end).saturating_sub(start),
+            max: (end).saturating_sub(start),
+        },
+        criteria: collagene_core::cloning::pcr::primers::design::Criteria {
+            max_pairs: 4,
+            min_gc_fraction: 0.,
+            max_gc_fraction: 1.,
+            max_homopolymer: 200,
+            max_three_prime_complementarity: 200,
+            max_tm_difference_c: 100.,
+            ..Default::default()
+        },
+        ..Default::default()
     }
 }
 #[test]
@@ -335,28 +371,30 @@ fn all_circular_origins_have_ranked_exact_endpoint_geometry_and_actual_tailed_pc
                     if f + r > span {
                         continue;
                     }
-                    let ftm = analyze_primer(&primer(&target[..f]), &options.conditions)
+                    let ftm = analyze_primer(&primer(&target[..f]), &options.criteria.conditions)
                         .unwrap()
                         .tm
                         .unwrap()
                         .tm_c;
-                    let rtm =
-                        analyze_primer(&primer(&rc(&target[span - r..])), &options.conditions)
-                            .unwrap()
-                            .tm
-                            .unwrap()
-                            .tm_c;
+                    let rtm = analyze_primer(
+                        &primer(&rc(&target[span - r..])),
+                        &options.criteria.conditions,
+                    )
+                    .unwrap()
+                    .tm
+                    .unwrap()
+                    .tm_c;
                     expected.push((
-                        (ftm - options.target_tm_c).abs()
-                            + (rtm - options.target_tm_c).abs()
+                        (ftm - options.criteria.target_tm_c).abs()
+                            + (rtm - options.criteria.target_tm_c).abs()
                             + (ftm - rtm).abs(),
                         f,
                         r,
                     ));
                 }
             }
-            expected.sort_by(|a, b| a.0.total_cmp(&b.0));
-            expected.truncate(options.max_pairs);
+            expected.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.2.cmp(&a.2)).then(a.1.cmp(&b.1)));
+            expected.truncate(options.criteria.max_pairs);
             let report = design_primers(&molecule, &options).unwrap();
             assert_eq!(report.evaluated_pairs, 16);
             assert_eq!(report.pairs.len(), expected.len());
@@ -369,7 +407,7 @@ fn all_circular_origins_have_ranked_exact_endpoint_geometry_and_actual_tailed_pc
                 );
                 assert_eq!(pair.forward.primer.tail, "GG");
                 assert_eq!(pair.reverse.primer.tail, "TC");
-                assert_eq!(pair.product_length, span + 4);
+                assert_eq!(pair.ordered_product_length, span + 4);
                 for candidate in [&pair.forward, &pair.reverse] {
                     assert_eq!(
                         candidate.location.extract(&molecule.sequence).unwrap(),
@@ -417,7 +455,7 @@ fn exact_hit_limit_is_not_mislabeled_truncated_when_no_additional_site_exists() 
 }
 
 #[test]
-fn pair_work_guard_rejects_a_valid_but_excessive_cartesian_search_before_pair_materialization() {
+fn pair_work_guard_limits_a_valid_excessive_cartesian_search_without_claiming_completion() {
     let molecule = Molecule::dna(
         "audit",
         &"ACGTAGTCCATGACCTGAGTCACTGACCTAGT".repeat(10),
@@ -425,21 +463,61 @@ fn pair_work_guard_rejects_a_valid_but_excessive_cartesian_search_before_pair_ma
     )
     .unwrap();
     let options = DesignOptions {
-        target_start: 0,
-        target_end: molecule.sequence.len(),
-        min_length: 8,
-        max_length: 71,
-        forward_tail: "ACGT".repeat(30),
-        reverse_tail: "TGCA".repeat(30),
-        min_gc_fraction: 0.,
-        max_gc_fraction: 1.,
-        max_homopolymer: 200,
-        max_three_prime_complementarity: 200,
-        max_tm_difference_c: 100.,
-        ..DesignOptions::default()
+        window: collagene_core::cloning::pcr::primers::design::Span {
+            start: 0,
+            length: (molecule.sequence.len()).saturating_sub(0),
+        },
+        forward: collagene_core::cloning::pcr::primers::design::EndDesign {
+            choice: collagene_core::cloning::pcr::primers::design::AnnealingChoice::Search {
+                five_prime_boundaries:
+                    collagene_core::cloning::pcr::primers::design::BoundaryRange { min: 0, max: 0 },
+                min_length: 8,
+                max_length: 71,
+                tail: "ACGT".repeat(30),
+            },
+            ..collagene_core::cloning::pcr::primers::design::EndDesign::search(0, 8, 71)
+        },
+        reverse: collagene_core::cloning::pcr::primers::design::EndDesign {
+            choice: collagene_core::cloning::pcr::primers::design::AnnealingChoice::Search {
+                five_prime_boundaries:
+                    collagene_core::cloning::pcr::primers::design::BoundaryRange {
+                        min: molecule.sequence.len(),
+                        max: molecule.sequence.len(),
+                    },
+                min_length: 8,
+                max_length: 71,
+                tail: "TGCA".repeat(30),
+            },
+            ..collagene_core::cloning::pcr::primers::design::EndDesign::search(
+                molecule.sequence.len(),
+                8,
+                71,
+            )
+        },
+        product_size: collagene_core::cloning::pcr::primers::design::ProductSize {
+            scope: collagene_core::cloning::pcr::primers::design::LengthScope::TemplateSpan,
+            min: (molecule.sequence.len()).saturating_sub(0),
+            max: (molecule.sequence.len()).saturating_sub(0),
+        },
+        criteria: collagene_core::cloning::pcr::primers::design::Criteria {
+            min_gc_fraction: 0.,
+            max_gc_fraction: 1.,
+            max_homopolymer: 200,
+            max_three_prime_complementarity: 200,
+            max_tm_difference_c: 100.,
+            ..Default::default()
+        },
+        ..Default::default()
     };
-    // All 64 lengths at each endpoint are individually legal, but even the shortest
-    // 128-base ordered pair requires more than 134 million comparisons over that grid.
-    let error = design_primers(&molecule, &options).unwrap_err();
-    assert!(matches!(error, Error::Unsupported(ref message) if message.contains("20 million")));
+    // Both finite end domains are legal. Search visits a bounded subset of the
+    // Cartesian pair domain and reports its limit rather than claiming an optimum.
+    let mut options = options;
+    options.criteria.limits.max_materialized_bytes = 16 << 20;
+    options.criteria.limits.max_work = 200_000_000;
+    let report = design_primers(&molecule, &options).unwrap();
+    assert!(!report.search_complete);
+    assert_eq!(report.limit, Some(SearchLimit::PairWork));
+    assert!(report.work_used <= 200_000_000);
+    assert!(report.evaluated_pairs < 4096);
+    report.validate_request(&molecule, &options).unwrap();
 }

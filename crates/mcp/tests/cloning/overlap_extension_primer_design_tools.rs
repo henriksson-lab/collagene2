@@ -6,7 +6,7 @@ use collagene_core::cloning::{
         primer_design::Fragment,
         profiles::ProfileOptions,
     },
-    pcr::primers::DesignOptions,
+    pcr::primers::design::{Criteria, PrimerSearchSettings},
 };
 use collagene_mcp::server::CollageneServer;
 use rmcp::{RoleClient, ServiceExt, model::CallToolRequestParams, service::RunningService};
@@ -33,16 +33,18 @@ fn request() -> Request {
             replacement: "TT".into(),
         }],
         options: Options {
-            primer_options: DesignOptions {
-                min_length: 8,
-                max_length: 8,
-                min_gc_fraction: 0.,
-                max_gc_fraction: 1.,
-                max_tm_difference_c: 100.,
-                max_homopolymer: 200,
-                max_three_prime_complementarity: 200,
-                ..Default::default()
-            },
+            primer_options: PrimerSearchSettings {
+min_length: 8,
+max_length: 8,
+criteria: Criteria {
+min_gc_fraction: 0.,
+max_gc_fraction: 1.,
+max_tm_difference_c: 100.,
+max_homopolymer: 200,
+max_three_prime_complementarity: 200,
+..Default::default()
+},
+},
             homology_flank: 8,
             min_paired_bases: 8,
             ..Default::default()

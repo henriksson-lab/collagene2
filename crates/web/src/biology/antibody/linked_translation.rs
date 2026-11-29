@@ -214,10 +214,10 @@ pub(crate) fn LinkedTranslation(
                 }).collect_view();
                 let count = report.intervals.iter().map(|interval|interval.codons.len()).sum::<usize>();
                 view! {
-                    <p class="helper">{format!("Source event {} · frame skip {} · trailing bases {} · CDS terminal stop omitted {}. Coordinates below are one-based actual source calls; − denotes reverse complementation.", report.source.event_id, report.options.frame, report.trailing_bases, report.terminal_stop_omitted)}</p>
+                    <p class="helper">{format!("Frame skip {} · {} trailing bases · terminal stop omitted: {}. Source coordinates are one-based; − indicates reverse complementation.", report.options.frame, report.trailing_bases, report.terminal_stop_omitted)}</p>
                     <table><thead><tr><th>"Residue"</th><th>"AA"</th><th>"Codon"</th><th>"Source calls"</th></tr></thead><tbody>{rows}</tbody></table>
                     <button class="text-tool" disabled=move ||page.get()==0 on:click=move |_|page.update(|p|*p=p.saturating_sub(1))>"Previous codons"</button>
-                    <button class="text-tool" disabled=move ||(page.get()+1)*30>=count on:click=move |_|page.update(|p|*p+=1)>"Next codons"</button>
+                    <button class="text-tool" disabled=move || { (page.get()+1)*30>=count } on:click=move |_|page.update(|p|*p+=1)>"Next codons"</button>
                 }
             })}
         </details>

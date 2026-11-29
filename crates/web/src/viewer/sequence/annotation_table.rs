@@ -191,7 +191,10 @@ pub fn AnnotationTable(
     });
     view! {
         <details class="annotation-table" open>
-            <summary>"Annotation table"</summary>
+            <summary>{move || format!(
+                "Annotation table · {} annotations · {} checked",
+                rows.with(Vec::len), selection.with(BTreeSet::len),
+            )}</summary>
             <div class="annotation-table-controls">
                 <label>"Find annotations"<input aria-label="Find annotations by label or type" placeholder="Label or feature type" prop:value=move||query.get() on:input=move|e|{query.set(event_target_value(&e));}/></label>
                 <p class="helper">{move||format!("{} matching of {} annotations · {} checked", matching.with(Vec::len), rows.with(Vec::len), selection.with(BTreeSet::len))}</p>
@@ -228,6 +231,8 @@ pub fn AnnotationTable(
                 <span>{move||matching.with(|rows|{let count=rows.len();if count==0{"0 annotations".into()}else{format!("{}–{} of {}",page.get()*PAGE_SIZE+1,((page.get()+1)*PAGE_SIZE).min(count),count)}})}</span>
                 <button class="text-tool" disabled=move||{matching.with(|rows|(page.get()+1)*PAGE_SIZE>=rows.len())} on:click=move|_|{page.update(|page|*page+=1);}>"Next page"</button>
             </div>
+            <details class="annotation-batch-actions">
+                <summary>{move || format!("Edit checked annotations · {} checked", selection.with(BTreeSet::len))}</summary>
             <fieldset disabled=move||{locked.get()}><legend>"Edit checked annotations"</legend>
                 <label>"Feature type (optional)"<input aria-label="Batch annotation type" placeholder="Keep current types" maxlength="256" prop:value=move||kind.get() on:input=move|e|{kind.set(event_target_value(&e));}/></label>
                 <label><input type="checkbox" aria-label="Flip checked annotation strands" prop:checked=move||flip.get() on:change=move|e|{flip.set(event_target_checked(&e));}/>"Flip strand"</label>
@@ -237,6 +242,7 @@ pub fn AnnotationTable(
                 <button class="button primary" disabled=move||{selection.with(BTreeSet::is_empty)} on:click=move|_|{edit_batch.run(false);}>"Apply to checked"</button>
                 <button class="text-tool" disabled=move||{selection.with(BTreeSet::is_empty)} on:click=move|_|{edit_batch.run(true);}>"Reset checked colors"</button>
             </fieldset>
+            </details>
             <p class="helper" role="status">{move||status.get()}</p>
         </details>
     }.into_any()

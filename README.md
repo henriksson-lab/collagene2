@@ -1,6 +1,6 @@
 # Collagene 2
 
-A molecular cloning workspace in Rust, WebAssembly and Leptos, with WebGL2 maps and deterministic design verification. [MIT licensed](LICENSE). In active development.
+A molecular cloning workspace in Rust, WebAssembly and Leptos, with WebGL2 maps and deterministic design verification. [MIT licensed](LICENSE). Version **0.0.1**, in active development.
 
 ![Vector assembly with selected backbone and insert](docs/images/collagene-assembly.png)
 

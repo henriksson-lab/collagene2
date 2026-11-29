@@ -52,7 +52,7 @@ checksum = "e9d4ee0d472d1cd2e28c97dfa124b3d8d992e10eb0a035f33f5d12e3a177ba3b"
 
 [[package]]
 name = "analysis-worker"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "collagene-core",
  "js-sys",
@@ -762,7 +762,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-antibody-numbering"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-model",
@@ -774,7 +774,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-assembly-standards"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-enzyme-catalog",
@@ -787,7 +787,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-core"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -827,7 +827,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-design-exchange"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-model",
@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-desktop"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-desktop-host",
@@ -863,7 +863,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-desktop-credentials"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-library-protocol",
@@ -880,7 +880,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-desktop-host"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "cap-fs-ext",
@@ -902,7 +902,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-desktop-mcp"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-core",
@@ -920,7 +920,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-desktop-protocol"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-library-protocol",
@@ -931,7 +931,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-desktop-sync-host"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "collagene-core",
  "collagene-desktop-credentials",
@@ -951,7 +951,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-desktop-sync-protocol"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-desktop-protocol",
@@ -963,7 +963,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-enzyme-catalog"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-model",
@@ -975,11 +975,11 @@ dependencies = [
 
 [[package]]
 name = "collagene-genomic-index"
-version = "0.1.0"
+version = "0.0.1"
 
 [[package]]
 name = "collagene-image-evidence"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "image",
@@ -988,7 +988,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-lab-library"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-library-protocol",
@@ -1001,7 +1001,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-library-host"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "collagene-core",
  "collagene-lab-library",
@@ -1015,7 +1015,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-library-protocol"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "postcard",
@@ -1025,7 +1025,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-library-sharing"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-core",
@@ -1038,7 +1038,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-library-sync"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-core",
@@ -1054,7 +1054,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-local-storage"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "cap-fs-ext",
  "cap-std",
@@ -1062,11 +1062,11 @@ dependencies = [
 
 [[package]]
 name = "collagene-map-label-layout"
-version = "0.1.0"
+version = "0.0.1"
 
 [[package]]
 name = "collagene-mcp"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -1090,7 +1090,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-model"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "postcard",
@@ -1102,7 +1102,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-oligo-binding"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-model",
@@ -1112,7 +1112,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-protein-liabilities"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-model",
@@ -1124,7 +1124,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-protocol-units"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -1132,7 +1132,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-read-alignments"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "crc32fast",
@@ -1143,7 +1143,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-recombination"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-model",
@@ -1154,7 +1154,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-repository"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "collagene-core",
  "collagene-design-exchange",
@@ -1173,7 +1173,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-rna-chemistry"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-model",
@@ -1185,7 +1185,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-server"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "axum",
  "blake3",
@@ -1216,7 +1216,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-source-gateway"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "bytes",
@@ -1239,7 +1239,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-sources"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -1257,7 +1257,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-structures"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "schemars 1.2.3",
@@ -1268,7 +1268,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-topo"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-model",
@@ -1279,7 +1279,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-variants"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "crc32fast",
@@ -1290,11 +1290,11 @@ dependencies = [
 
 [[package]]
 name = "collagene-view-layout"
-version = "0.1.0"
+version = "0.0.1"
 
 [[package]]
 name = "collagene-web"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "blake3",
  "collagene-assembly-standards",
@@ -1323,7 +1323,7 @@ dependencies = [
 
 [[package]]
 name = "collagene-web-assets"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "base64 0.22.1",
  "blake3",

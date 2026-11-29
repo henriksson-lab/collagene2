@@ -9,3 +9,5 @@ pub mod protein;
 pub mod scf;
 pub mod sequence;
 pub mod snapgene;
+
+pub mod sbol;

@@ -7,6 +7,10 @@ const MAX_BYTES: usize = 32 << 20;
 
 /// Measure a domain's declared byte ceiling before hashing or cloning its DTO.
 pub fn preflight(value: &impl Serialize, maximum: usize) -> Result<(), Error> {
+    size(value, maximum).map(|_| ())
+}
+/// Exact streamed byte count, using the same admission cap as preflight.
+pub fn size(value: &impl Serialize, maximum: usize) -> Result<usize, Error> {
     struct Count(usize);
     impl Write for Count {
         fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
@@ -20,7 +24,10 @@ pub fn preflight(value: &impl Serialize, maximum: usize) -> Result<(), Error> {
             Ok(())
         }
     }
-    serde_json::to_writer(Count(maximum.min(MAX_BYTES)), value).map_err(|_| Error::TooLarge)
+    let maximum = maximum.min(MAX_BYTES);
+    let mut count = Count(maximum);
+    serde_json::to_writer(&mut count, value).map_err(|_| Error::TooLarge)?;
+    Ok(maximum - count.0)
 }
 
 struct Hash {

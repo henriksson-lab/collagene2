@@ -555,7 +555,7 @@ async fn explicit_fastq_quality_validation_and_oligo_collection_evidence_are_rev
     .await;
     assert_eq!(oligos["row_count"], 2);
     assert_eq!(oligos["documents"].as_array().unwrap().len(), 1);
-    assert_eq!(oligos["rows"][1]["dna_supported"], false);
+    assert_eq!(oligos["rows"][1]["primer_fields_available"], false);
     let n = call(&client, "list_documents", json!({})).await["total"].clone();
     reject(
         &client,

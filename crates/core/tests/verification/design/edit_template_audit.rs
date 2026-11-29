@@ -25,9 +25,11 @@ fn opts(
     right: usize,
 ) -> EditTemplateOptions {
     EditTemplateOptions {
-        edit_start: start,
-        delete_length: delete,
-        replacement: replacement.into(),
+        edit: collagene_core::sequence::literal_edit::Edit {
+            start: start,
+            delete_length: delete,
+            replacement: replacement.into(),
+        },
         left_arm: left,
         right_arm: right,
         reverse_donor: false,
@@ -68,7 +70,7 @@ fn literal_linear_substitution_insertion_deletion_and_reverse_donors() {
             assert_eq!(r.left.source_positions, vec![1, 2, 3]);
             assert_eq!(
                 r.right.source_positions,
-                (4 + o.delete_length..7 + o.delete_length).collect::<Vec<_>>()
+                (4 + o.edit.delete_length..7 + o.edit.delete_length).collect::<Vec<_>>()
             );
             replay(&s, &t, &o, None, &r).unwrap();
             assert_eq!(s.sequence.as_str(), "AACCGGTTAACC");
@@ -174,7 +176,7 @@ fn selected_guide_is_revalidated_and_nominal_distance_policy_is_explicit() {
     forged.candidate.nominal_top_cut = Some(0);
     assert!(design(&s, &t, &o, Some(&forged)).is_err());
     let mut moved = o.clone();
-    moved.edit_start = 40;
+    moved.edit.start = 40;
     let wrong_target = mol(
         "AAAAAACGTCAGTACGATCGTACGATTGGTTACCGGATCCGAATAGCTAGCATCGATCGGATC",
         false,
@@ -201,7 +203,7 @@ fn source_limits_stale_bindings_and_unresolved_inputs_are_errors_before_hashing(
     let uncertain = mol("AACCGNTTAACC", false);
     assert!(design(&uncertain, &t, &o, None).is_err());
     let mut bad = o.clone();
-    bad.edit_start = usize::MAX;
+    bad.edit.start = usize::MAX;
     assert!(design(&s, &t, &bad, None).is_err());
     let mut bad = o.clone();
     bad.left_arm = 0;

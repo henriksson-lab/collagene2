@@ -94,7 +94,7 @@ fn workspace_only(kind: &str) -> bool {
         || matches!(
             kind,
             "cloning-output-visibility-v1"
-            | "oligo-table-v1"
+            | collagene_core::formats::oligos::TABLE_KIND
             | "restriction-enzyme-sets-v1"
             | collagene_core::cloning::assembly::library_history::KIND
             // Named working designs, unfinished primer text and visibility

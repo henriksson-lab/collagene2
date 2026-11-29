@@ -1,0 +1,4182 @@
+{
+  "schema_version": 4,
+  "id": "ytk-2015-multigene-product",
+  "revision": "Lee2015-contexts-2026-11-29.2",
+  "name": "YTK 2015 multigene-product",
+  "scope": "Contextual part, receiver, cassette and supplied-connector multigene structure, with native prerequisite declarations.",
+  "limitations": [
+    "Sequence/layout format and explicit native prerequisites only; no expression, resistance, replication, integration, reaction success or probability claim.",
+    "User-supplied structural source contexts are supported. No original stock identity, barcode function, full reference library or experimental authenticity is inferred.",
+    "Supplied connector labels S/1/2/3/4/5/E are CTGA/CCAA/GATG/GTTC/GGTA/AAGT/AGCA. Numerical increasing order is recommended by the paper, never required.",
+    "Only supplied ConLS prime and ConRE prime are admitted prime classes; additional numbered prime connectors and novel fusion labels are not invented.",
+    "BsaI receiver sites, connector BsmBI sites and bacterial-module NotI sites are intentional phase-specific scaffolds, not blanket domestication failures.",
+    "Receiver construction ending on ligation requires an explicit native digest/ligation operation; a recuttable receiver is not a site-free Golden Gate cycling product.",
+    "Full native prior requirements are unassessed in local standalone format assessment. Decoded reports and equal DNA cannot grant private native authority.",
+    "The source describes both 20-base and 21-base barcode/scar wording; no universal scar length, sequence, uniqueness or assay specificity is inferred.",
+    "The published supplied-connector workflow supports up to six cassettes; complete larger hierarchy needs separately admitted additional connector facts.",
+    "Resource admission is independent of structural completeness: repeated nested replay can exhaust the shared descriptor/work/byte ledger and must remain explicitly unavailable."
+  ],
+  "curation_license": "MIT (independent factual encoding; source assets retain their own rights)",
+  "expected_catalog_edition": "2026-11-29.2",
+  "sources": [
+    {
+      "id": "lee2015-si",
+      "author": "Lee, DeLoache, Cervantes and Dueber",
+      "url": "https://doi.org/10.1021/sb500366v.s001",
+      "revision": "Original publisher supplement, version 1, file 3625425",
+      "reviewed_on": "2026-11-29",
+      "locator": "Table S1; Figures S7, S15, S17-S21; actual strand diagrams inspected.",
+      "source_license": "CC BY-NC 4.0 source assets; no assets redistributed",
+      "upstream_sha256": "ff71f51025fbff09464015c996e5cd303da359c966dbe6733ad71716d001d437",
+      "snapshot_note": "Independently encoded short structural parameters. Arbitrary internal connector numerical order is allowed; source barcode-length wording is not a universal predicate."
+    },
+    {
+      "id": "lee2015-sequences",
+      "author": "Lee et al., original deposited supplementary records",
+      "url": "https://doi.org/10.1021/sb500366v.s002",
+      "revision": "Original publisher ZIP, version 1, file 3625419",
+      "reviewed_on": "2026-11-29",
+      "locator": "Selected original pYTK001-008, 047, 067-073, 083, 089, 095-096 records; zero-based source locators in independent admission note.",
+      "source_license": "CC BY-NC 4.0 source assets; no annotated collection, barcode DNA or software redistributed",
+      "upstream_sha256": "43e07c2431353c4d694d7a82d97ee49e420ea4207b46c2a5be9cb7b553e5a7b2",
+      "snapshot_note": "Minimal cut-label/orientation facts independently inspected from primary sequence bytes; named-stock identity, function and physical stock eligibility are not established."
+    }
+  ],
+  "enzymes": [
+    {
+      "id": "bsai",
+      "geometry": {
+        "recognition": "GGTCTC",
+        "top_cut": 7,
+        "bottom_cut": 11
+      }
+    },
+    {
+      "id": "bsmbi",
+      "geometry": {
+        "recognition": "CGTCTC",
+        "top_cut": 7,
+        "bottom_cut": 11
+      }
+    },
+    {
+      "id": "noti",
+      "geometry": {
+        "recognition": "GCGGCCGC",
+        "top_cut": 2,
+        "bottom_cut": 6
+      }
+    }
+  ],
+  "motifs": [
+    {
+      "id": "bsai",
+      "recognition": "GGTCTC",
+      "enzyme_id": "bsai",
+      "source_ids": [
+        "lee2015-si",
+        "lee2015-sequences"
+      ]
+    },
+    {
+      "id": "bsmbi",
+      "recognition": "CGTCTC",
+      "enzyme_id": "bsmbi",
+      "source_ids": [
+        "lee2015-si",
+        "lee2015-sequences"
+      ]
+    },
+    {
+      "id": "noti",
+      "recognition": "GCGGCCGC",
+      "enzyme_id": "noti",
+      "source_ids": [
+        "lee2015-si",
+        "lee2015-sequences"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "multigene-product",
+      "name": "YTK 2015 multigene-product",
+      "scope": "Whole actual source/product geometry and explicitly cut-bounded contexts; no function, stock or reaction-outcome claim.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 7,
+        "slots": [
+          {
+            "id": "cassette-S-1",
+            "name": "cassette-S-1",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CTGA",
+              "right_overhang": "CCAA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-S-2",
+            "name": "cassette-S-2",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CTGA",
+              "right_overhang": "GATG",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-S-3",
+            "name": "cassette-S-3",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CTGA",
+              "right_overhang": "GTTC",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-S-4",
+            "name": "cassette-S-4",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CTGA",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-S-5",
+            "name": "cassette-S-5",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CTGA",
+              "right_overhang": "AAGT",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-S-E",
+            "name": "cassette-S-E",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CTGA",
+              "right_overhang": "AGCA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-1-1",
+            "name": "cassette-1-1",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CCAA",
+              "right_overhang": "CCAA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-1-2",
+            "name": "cassette-1-2",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CCAA",
+              "right_overhang": "GATG",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-1-3",
+            "name": "cassette-1-3",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CCAA",
+              "right_overhang": "GTTC",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-1-4",
+            "name": "cassette-1-4",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CCAA",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-1-5",
+            "name": "cassette-1-5",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CCAA",
+              "right_overhang": "AAGT",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-1-E",
+            "name": "cassette-1-E",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CCAA",
+              "right_overhang": "AGCA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-2-1",
+            "name": "cassette-2-1",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GATG",
+              "right_overhang": "CCAA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-2-2",
+            "name": "cassette-2-2",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GATG",
+              "right_overhang": "GATG",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-2-3",
+            "name": "cassette-2-3",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GATG",
+              "right_overhang": "GTTC",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-2-4",
+            "name": "cassette-2-4",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GATG",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-2-5",
+            "name": "cassette-2-5",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GATG",
+              "right_overhang": "AAGT",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-2-E",
+            "name": "cassette-2-E",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GATG",
+              "right_overhang": "AGCA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-3-1",
+            "name": "cassette-3-1",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GTTC",
+              "right_overhang": "CCAA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-3-2",
+            "name": "cassette-3-2",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GTTC",
+              "right_overhang": "GATG",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-3-3",
+            "name": "cassette-3-3",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GTTC",
+              "right_overhang": "GTTC",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-3-4",
+            "name": "cassette-3-4",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GTTC",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-3-5",
+            "name": "cassette-3-5",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GTTC",
+              "right_overhang": "AAGT",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-3-E",
+            "name": "cassette-3-E",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GTTC",
+              "right_overhang": "AGCA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-4-1",
+            "name": "cassette-4-1",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GGTA",
+              "right_overhang": "CCAA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-4-2",
+            "name": "cassette-4-2",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GGTA",
+              "right_overhang": "GATG",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-4-3",
+            "name": "cassette-4-3",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GGTA",
+              "right_overhang": "GTTC",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-4-4",
+            "name": "cassette-4-4",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GGTA",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-4-5",
+            "name": "cassette-4-5",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GGTA",
+              "right_overhang": "AAGT",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-4-E",
+            "name": "cassette-4-E",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GGTA",
+              "right_overhang": "AGCA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-5-1",
+            "name": "cassette-5-1",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "AAGT",
+              "right_overhang": "CCAA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-5-2",
+            "name": "cassette-5-2",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "AAGT",
+              "right_overhang": "GATG",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-5-3",
+            "name": "cassette-5-3",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "AAGT",
+              "right_overhang": "GTTC",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-5-4",
+            "name": "cassette-5-4",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "AAGT",
+              "right_overhang": "GGTA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-5-5",
+            "name": "cassette-5-5",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "AAGT",
+              "right_overhang": "AAGT",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "cassette-5-E",
+            "name": "cassette-5-E",
+            "minimum": 0,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "AAGT",
+              "right_overhang": "AGCA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "AGCA",
+              "right_overhang": "CTGA",
+              "left_enzyme": "bsmbi",
+              "right_enzyme": "bsmbi"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          }
+        ],
+        "order": {
+          "Linear": {
+            "starts": [
+              "cassette-S-1",
+              "cassette-S-2",
+              "cassette-S-3",
+              "cassette-S-4",
+              "cassette-S-5",
+              "cassette-S-E"
+            ],
+            "ends": [
+              "backbone"
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "cassette-S-1",
+            "to": "cassette-1-1"
+          },
+          {
+            "from": "cassette-S-1",
+            "to": "cassette-1-2"
+          },
+          {
+            "from": "cassette-S-1",
+            "to": "cassette-1-3"
+          },
+          {
+            "from": "cassette-S-1",
+            "to": "cassette-1-4"
+          },
+          {
+            "from": "cassette-S-1",
+            "to": "cassette-1-5"
+          },
+          {
+            "from": "cassette-S-1",
+            "to": "cassette-1-E"
+          },
+          {
+            "from": "cassette-S-2",
+            "to": "cassette-2-1"
+          },
+          {
+            "from": "cassette-S-2",
+            "to": "cassette-2-2"
+          },
+          {
+            "from": "cassette-S-2",
+            "to": "cassette-2-3"
+          },
+          {
+            "from": "cassette-S-2",
+            "to": "cassette-2-4"
+          },
+          {
+            "from": "cassette-S-2",
+            "to": "cassette-2-5"
+          },
+          {
+            "from": "cassette-S-2",
+            "to": "cassette-2-E"
+          },
+          {
+            "from": "cassette-S-3",
+            "to": "cassette-3-1"
+          },
+          {
+            "from": "cassette-S-3",
+            "to": "cassette-3-2"
+          },
+          {
+            "from": "cassette-S-3",
+            "to": "cassette-3-3"
+          },
+          {
+            "from": "cassette-S-3",
+            "to": "cassette-3-4"
+          },
+          {
+            "from": "cassette-S-3",
+            "to": "cassette-3-5"
+          },
+          {
+            "from": "cassette-S-3",
+            "to": "cassette-3-E"
+          },
+          {
+            "from": "cassette-S-4",
+            "to": "cassette-4-1"
+          },
+          {
+            "from": "cassette-S-4",
+            "to": "cassette-4-2"
+          },
+          {
+            "from": "cassette-S-4",
+            "to": "cassette-4-3"
+          },
+          {
+            "from": "cassette-S-4",
+            "to": "cassette-4-4"
+          },
+          {
+            "from": "cassette-S-4",
+            "to": "cassette-4-5"
+          },
+          {
+            "from": "cassette-S-4",
+            "to": "cassette-4-E"
+          },
+          {
+            "from": "cassette-S-5",
+            "to": "cassette-5-1"
+          },
+          {
+            "from": "cassette-S-5",
+            "to": "cassette-5-2"
+          },
+          {
+            "from": "cassette-S-5",
+            "to": "cassette-5-3"
+          },
+          {
+            "from": "cassette-S-5",
+            "to": "cassette-5-4"
+          },
+          {
+            "from": "cassette-S-5",
+            "to": "cassette-5-5"
+          },
+          {
+            "from": "cassette-S-5",
+            "to": "cassette-5-E"
+          },
+          {
+            "from": "cassette-S-E",
+            "to": "backbone"
+          },
+          {
+            "from": "cassette-1-1",
+            "to": "cassette-1-1"
+          },
+          {
+            "from": "cassette-1-1",
+            "to": "cassette-1-2"
+          },
+          {
+            "from": "cassette-1-1",
+            "to": "cassette-1-3"
+          },
+          {
+            "from": "cassette-1-1",
+            "to": "cassette-1-4"
+          },
+          {
+            "from": "cassette-1-1",
+            "to": "cassette-1-5"
+          },
+          {
+            "from": "cassette-1-1",
+            "to": "cassette-1-E"
+          },
+          {
+            "from": "cassette-1-2",
+            "to": "cassette-2-1"
+          },
+          {
+            "from": "cassette-1-2",
+            "to": "cassette-2-2"
+          },
+          {
+            "from": "cassette-1-2",
+            "to": "cassette-2-3"
+          },
+          {
+            "from": "cassette-1-2",
+            "to": "cassette-2-4"
+          },
+          {
+            "from": "cassette-1-2",
+            "to": "cassette-2-5"
+          },
+          {
+            "from": "cassette-1-2",
+            "to": "cassette-2-E"
+          },
+          {
+            "from": "cassette-1-3",
+            "to": "cassette-3-1"
+          },
+          {
+            "from": "cassette-1-3",
+            "to": "cassette-3-2"
+          },
+          {
+            "from": "cassette-1-3",
+            "to": "cassette-3-3"
+          },
+          {
+            "from": "cassette-1-3",
+            "to": "cassette-3-4"
+          },
+          {
+            "from": "cassette-1-3",
+            "to": "cassette-3-5"
+          },
+          {
+            "from": "cassette-1-3",
+            "to": "cassette-3-E"
+          },
+          {
+            "from": "cassette-1-4",
+            "to": "cassette-4-1"
+          },
+          {
+            "from": "cassette-1-4",
+            "to": "cassette-4-2"
+          },
+          {
+            "from": "cassette-1-4",
+            "to": "cassette-4-3"
+          },
+          {
+            "from": "cassette-1-4",
+            "to": "cassette-4-4"
+          },
+          {
+            "from": "cassette-1-4",
+            "to": "cassette-4-5"
+          },
+          {
+            "from": "cassette-1-4",
+            "to": "cassette-4-E"
+          },
+          {
+            "from": "cassette-1-5",
+            "to": "cassette-5-1"
+          },
+          {
+            "from": "cassette-1-5",
+            "to": "cassette-5-2"
+          },
+          {
+            "from": "cassette-1-5",
+            "to": "cassette-5-3"
+          },
+          {
+            "from": "cassette-1-5",
+            "to": "cassette-5-4"
+          },
+          {
+            "from": "cassette-1-5",
+            "to": "cassette-5-5"
+          },
+          {
+            "from": "cassette-1-5",
+            "to": "cassette-5-E"
+          },
+          {
+            "from": "cassette-1-E",
+            "to": "backbone"
+          },
+          {
+            "from": "cassette-2-1",
+            "to": "cassette-1-1"
+          },
+          {
+            "from": "cassette-2-1",
+            "to": "cassette-1-2"
+          },
+          {
+            "from": "cassette-2-1",
+            "to": "cassette-1-3"
+          },
+          {
+            "from": "cassette-2-1",
+            "to": "cassette-1-4"
+          },
+          {
+            "from": "cassette-2-1",
+            "to": "cassette-1-5"
+          },
+          {
+            "from": "cassette-2-1",
+            "to": "cassette-1-E"
+          },
+          {
+            "from": "cassette-2-2",
+            "to": "cassette-2-1"
+          },
+          {
+            "from": "cassette-2-2",
+            "to": "cassette-2-2"
+          },
+          {
+            "from": "cassette-2-2",
+            "to": "cassette-2-3"
+          },
+          {
+            "from": "cassette-2-2",
+            "to": "cassette-2-4"
+          },
+          {
+            "from": "cassette-2-2",
+            "to": "cassette-2-5"
+          },
+          {
+            "from": "cassette-2-2",
+            "to": "cassette-2-E"
+          },
+          {
+            "from": "cassette-2-3",
+            "to": "cassette-3-1"
+          },
+          {
+            "from": "cassette-2-3",
+            "to": "cassette-3-2"
+          },
+          {
+            "from": "cassette-2-3",
+            "to": "cassette-3-3"
+          },
+          {
+            "from": "cassette-2-3",
+            "to": "cassette-3-4"
+          },
+          {
+            "from": "cassette-2-3",
+            "to": "cassette-3-5"
+          },
+          {
+            "from": "cassette-2-3",
+            "to": "cassette-3-E"
+          },
+          {
+            "from": "cassette-2-4",
+            "to": "cassette-4-1"
+          },
+          {
+            "from": "cassette-2-4",
+            "to": "cassette-4-2"
+          },
+          {
+            "from": "cassette-2-4",
+            "to": "cassette-4-3"
+          },
+          {
+            "from": "cassette-2-4",
+            "to": "cassette-4-4"
+          },
+          {
+            "from": "cassette-2-4",
+            "to": "cassette-4-5"
+          },
+          {
+            "from": "cassette-2-4",
+            "to": "cassette-4-E"
+          },
+          {
+            "from": "cassette-2-5",
+            "to": "cassette-5-1"
+          },
+          {
+            "from": "cassette-2-5",
+            "to": "cassette-5-2"
+          },
+          {
+            "from": "cassette-2-5",
+            "to": "cassette-5-3"
+          },
+          {
+            "from": "cassette-2-5",
+            "to": "cassette-5-4"
+          },
+          {
+            "from": "cassette-2-5",
+            "to": "cassette-5-5"
+          },
+          {
+            "from": "cassette-2-5",
+            "to": "cassette-5-E"
+          },
+          {
+            "from": "cassette-2-E",
+            "to": "backbone"
+          },
+          {
+            "from": "cassette-3-1",
+            "to": "cassette-1-1"
+          },
+          {
+            "from": "cassette-3-1",
+            "to": "cassette-1-2"
+          },
+          {
+            "from": "cassette-3-1",
+            "to": "cassette-1-3"
+          },
+          {
+            "from": "cassette-3-1",
+            "to": "cassette-1-4"
+          },
+          {
+            "from": "cassette-3-1",
+            "to": "cassette-1-5"
+          },
+          {
+            "from": "cassette-3-1",
+            "to": "cassette-1-E"
+          },
+          {
+            "from": "cassette-3-2",
+            "to": "cassette-2-1"
+          },
+          {
+            "from": "cassette-3-2",
+            "to": "cassette-2-2"
+          },
+          {
+            "from": "cassette-3-2",
+            "to": "cassette-2-3"
+          },
+          {
+            "from": "cassette-3-2",
+            "to": "cassette-2-4"
+          },
+          {
+            "from": "cassette-3-2",
+            "to": "cassette-2-5"
+          },
+          {
+            "from": "cassette-3-2",
+            "to": "cassette-2-E"
+          },
+          {
+            "from": "cassette-3-3",
+            "to": "cassette-3-1"
+          },
+          {
+            "from": "cassette-3-3",
+            "to": "cassette-3-2"
+          },
+          {
+            "from": "cassette-3-3",
+            "to": "cassette-3-3"
+          },
+          {
+            "from": "cassette-3-3",
+            "to": "cassette-3-4"
+          },
+          {
+            "from": "cassette-3-3",
+            "to": "cassette-3-5"
+          },
+          {
+            "from": "cassette-3-3",
+            "to": "cassette-3-E"
+          },
+          {
+            "from": "cassette-3-4",
+            "to": "cassette-4-1"
+          },
+          {
+            "from": "cassette-3-4",
+            "to": "cassette-4-2"
+          },
+          {
+            "from": "cassette-3-4",
+            "to": "cassette-4-3"
+          },
+          {
+            "from": "cassette-3-4",
+            "to": "cassette-4-4"
+          },
+          {
+            "from": "cassette-3-4",
+            "to": "cassette-4-5"
+          },
+          {
+            "from": "cassette-3-4",
+            "to": "cassette-4-E"
+          },
+          {
+            "from": "cassette-3-5",
+            "to": "cassette-5-1"
+          },
+          {
+            "from": "cassette-3-5",
+            "to": "cassette-5-2"
+          },
+          {
+            "from": "cassette-3-5",
+            "to": "cassette-5-3"
+          },
+          {
+            "from": "cassette-3-5",
+            "to": "cassette-5-4"
+          },
+          {
+            "from": "cassette-3-5",
+            "to": "cassette-5-5"
+          },
+          {
+            "from": "cassette-3-5",
+            "to": "cassette-5-E"
+          },
+          {
+            "from": "cassette-3-E",
+            "to": "backbone"
+          },
+          {
+            "from": "cassette-4-1",
+            "to": "cassette-1-1"
+          },
+          {
+            "from": "cassette-4-1",
+            "to": "cassette-1-2"
+          },
+          {
+            "from": "cassette-4-1",
+            "to": "cassette-1-3"
+          },
+          {
+            "from": "cassette-4-1",
+            "to": "cassette-1-4"
+          },
+          {
+            "from": "cassette-4-1",
+            "to": "cassette-1-5"
+          },
+          {
+            "from": "cassette-4-1",
+            "to": "cassette-1-E"
+          },
+          {
+            "from": "cassette-4-2",
+            "to": "cassette-2-1"
+          },
+          {
+            "from": "cassette-4-2",
+            "to": "cassette-2-2"
+          },
+          {
+            "from": "cassette-4-2",
+            "to": "cassette-2-3"
+          },
+          {
+            "from": "cassette-4-2",
+            "to": "cassette-2-4"
+          },
+          {
+            "from": "cassette-4-2",
+            "to": "cassette-2-5"
+          },
+          {
+            "from": "cassette-4-2",
+            "to": "cassette-2-E"
+          },
+          {
+            "from": "cassette-4-3",
+            "to": "cassette-3-1"
+          },
+          {
+            "from": "cassette-4-3",
+            "to": "cassette-3-2"
+          },
+          {
+            "from": "cassette-4-3",
+            "to": "cassette-3-3"
+          },
+          {
+            "from": "cassette-4-3",
+            "to": "cassette-3-4"
+          },
+          {
+            "from": "cassette-4-3",
+            "to": "cassette-3-5"
+          },
+          {
+            "from": "cassette-4-3",
+            "to": "cassette-3-E"
+          },
+          {
+            "from": "cassette-4-4",
+            "to": "cassette-4-1"
+          },
+          {
+            "from": "cassette-4-4",
+            "to": "cassette-4-2"
+          },
+          {
+            "from": "cassette-4-4",
+            "to": "cassette-4-3"
+          },
+          {
+            "from": "cassette-4-4",
+            "to": "cassette-4-4"
+          },
+          {
+            "from": "cassette-4-4",
+            "to": "cassette-4-5"
+          },
+          {
+            "from": "cassette-4-4",
+            "to": "cassette-4-E"
+          },
+          {
+            "from": "cassette-4-5",
+            "to": "cassette-5-1"
+          },
+          {
+            "from": "cassette-4-5",
+            "to": "cassette-5-2"
+          },
+          {
+            "from": "cassette-4-5",
+            "to": "cassette-5-3"
+          },
+          {
+            "from": "cassette-4-5",
+            "to": "cassette-5-4"
+          },
+          {
+            "from": "cassette-4-5",
+            "to": "cassette-5-5"
+          },
+          {
+            "from": "cassette-4-5",
+            "to": "cassette-5-E"
+          },
+          {
+            "from": "cassette-4-E",
+            "to": "backbone"
+          },
+          {
+            "from": "cassette-5-1",
+            "to": "cassette-1-1"
+          },
+          {
+            "from": "cassette-5-1",
+            "to": "cassette-1-2"
+          },
+          {
+            "from": "cassette-5-1",
+            "to": "cassette-1-3"
+          },
+          {
+            "from": "cassette-5-1",
+            "to": "cassette-1-4"
+          },
+          {
+            "from": "cassette-5-1",
+            "to": "cassette-1-5"
+          },
+          {
+            "from": "cassette-5-1",
+            "to": "cassette-1-E"
+          },
+          {
+            "from": "cassette-5-2",
+            "to": "cassette-2-1"
+          },
+          {
+            "from": "cassette-5-2",
+            "to": "cassette-2-2"
+          },
+          {
+            "from": "cassette-5-2",
+            "to": "cassette-2-3"
+          },
+          {
+            "from": "cassette-5-2",
+            "to": "cassette-2-4"
+          },
+          {
+            "from": "cassette-5-2",
+            "to": "cassette-2-5"
+          },
+          {
+            "from": "cassette-5-2",
+            "to": "cassette-2-E"
+          },
+          {
+            "from": "cassette-5-3",
+            "to": "cassette-3-1"
+          },
+          {
+            "from": "cassette-5-3",
+            "to": "cassette-3-2"
+          },
+          {
+            "from": "cassette-5-3",
+            "to": "cassette-3-3"
+          },
+          {
+            "from": "cassette-5-3",
+            "to": "cassette-3-4"
+          },
+          {
+            "from": "cassette-5-3",
+            "to": "cassette-3-5"
+          },
+          {
+            "from": "cassette-5-3",
+            "to": "cassette-3-E"
+          },
+          {
+            "from": "cassette-5-4",
+            "to": "cassette-4-1"
+          },
+          {
+            "from": "cassette-5-4",
+            "to": "cassette-4-2"
+          },
+          {
+            "from": "cassette-5-4",
+            "to": "cassette-4-3"
+          },
+          {
+            "from": "cassette-5-4",
+            "to": "cassette-4-4"
+          },
+          {
+            "from": "cassette-5-4",
+            "to": "cassette-4-5"
+          },
+          {
+            "from": "cassette-5-4",
+            "to": "cassette-4-E"
+          },
+          {
+            "from": "cassette-5-5",
+            "to": "cassette-5-1"
+          },
+          {
+            "from": "cassette-5-5",
+            "to": "cassette-5-2"
+          },
+          {
+            "from": "cassette-5-5",
+            "to": "cassette-5-3"
+          },
+          {
+            "from": "cassette-5-5",
+            "to": "cassette-5-4"
+          },
+          {
+            "from": "cassette-5-5",
+            "to": "cassette-5-5"
+          },
+          {
+            "from": "cassette-5-5",
+            "to": "cassette-5-E"
+          },
+          {
+            "from": "cassette-5-E",
+            "to": "backbone"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-S-1",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-S-1",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-S-2",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-S-2",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-S-3",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-S-3",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-S-4",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-S-4",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-S-5",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-S-5",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-S-E",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-S-E",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-1-1",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-1-1",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-1-2",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-1-2",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-1-3",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-1-3",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-1-4",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-1-4",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-1-5",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-1-5",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-1-E",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-1-E",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-2-1",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-2-1",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-2-2",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-2-2",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-2-3",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-2-3",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-2-4",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-2-4",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-2-5",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-2-5",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-2-E",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-2-E",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-3-1",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-3-1",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-3-2",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-3-2",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-3-3",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-3-3",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-3-4",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-3-4",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-3-5",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-3-5",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-3-E",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-3-E",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-4-1",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-4-1",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-4-2",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-4-2",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-4-3",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-4-3",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-4-4",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-4-4",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-4-5",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-4-5",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-4-E",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-4-E",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-5-1",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-5-1",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-5-2",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-5-2",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-5-3",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-5-3",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-5-4",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-5-4",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-5-5",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-5-5",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-cassette-5-E",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "cassette-5-E",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bsai",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bsmbi",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "noti-total",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "noti",
+              "occurrences": {
+                "Count": {
+                  "minimum": 2,
+                  "maximum": 2
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-S-1",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-S-1"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "CTGA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-S-2",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-S-2"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "CTGA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-S-3",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-S-3"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "CTGA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-S-4",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-S-4"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "CTGA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-S-5",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-S-5"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "CTGA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-S-E",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-S-E"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "CTGA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-1-1",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-1-1"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "CCAA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-1-2",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-1-2"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "CCAA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-1-3",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-1-3"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "CCAA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-1-4",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-1-4"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "CCAA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-1-5",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-1-5"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "CCAA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-1-E",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-1-E"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "CCAA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-2-1",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-2-1"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GATG"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-2-2",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-2-2"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GATG"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-2-3",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-2-3"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GATG"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-2-4",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-2-4"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GATG"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-2-5",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-2-5"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GATG"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-2-E",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-2-E"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GATG"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-3-1",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-3-1"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GTTC"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-3-2",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-3-2"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GTTC"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-3-3",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-3-3"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GTTC"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-3-4",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-3-4"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GTTC"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-3-5",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-3-5"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GTTC"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-3-E",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-3-E"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GTTC"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-4-1",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-4-1"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GGTA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-4-2",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-4-2"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GGTA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-4-3",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-4-3"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GGTA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-4-4",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-4-4"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GGTA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-4-5",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-4-5"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GGTA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-4-E",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-4-E"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "GGTA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-5-1",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-5-1"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "AAGT"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-5-2",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-5-2"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "AAGT"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-5-3",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-5-3"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "AAGT"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-5-4",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-5-4"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "AAGT"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-5-5",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-5-5"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "AAGT"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-cassette-5-E",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "cassette-5-E"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "AAGT"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-label-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "backbone"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 0
+              },
+              "sequence": "AGCA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "prior_requirements": [
+        {
+          "id": "source-cassette-S-1",
+          "consumer_slot": "cassette-S-1",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-s-1",
+                "profile_identity": "057d2379ebc9ddcd6e6ca8c3bd40ba210fd99f43dcac320c35f0c8e4543ceb6b",
+                "phase_id": "cassette-S-1",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-s-1",
+                "profile_identity": "057d2379ebc9ddcd6e6ca8c3bd40ba210fd99f43dcac320c35f0c8e4543ceb6b",
+                "phase_id": "cassette-from-receiver-S-1",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-S-2",
+          "consumer_slot": "cassette-S-2",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-s-2",
+                "profile_identity": "6c786e2bb94655f0e042c878561c04871c4892401e8b19a9770c9c5492e33e3c",
+                "phase_id": "cassette-S-2",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-s-2",
+                "profile_identity": "6c786e2bb94655f0e042c878561c04871c4892401e8b19a9770c9c5492e33e3c",
+                "phase_id": "cassette-from-receiver-S-2",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-S-3",
+          "consumer_slot": "cassette-S-3",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-s-3",
+                "profile_identity": "f8892b229d3247123119cff35be90f0f87dbc816abc73803416ee97d9d6dece5",
+                "phase_id": "cassette-S-3",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-s-3",
+                "profile_identity": "f8892b229d3247123119cff35be90f0f87dbc816abc73803416ee97d9d6dece5",
+                "phase_id": "cassette-from-receiver-S-3",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-S-4",
+          "consumer_slot": "cassette-S-4",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-s-4",
+                "profile_identity": "3d0fc5f2649eccac72712ca90269214ffe9ee5fc9b2fb061644ee6b3d3a07042",
+                "phase_id": "cassette-S-4",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-s-4",
+                "profile_identity": "3d0fc5f2649eccac72712ca90269214ffe9ee5fc9b2fb061644ee6b3d3a07042",
+                "phase_id": "cassette-from-receiver-S-4",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-S-5",
+          "consumer_slot": "cassette-S-5",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-s-5",
+                "profile_identity": "391f06e8b24edfab046dd5205cfdaa2383ec5283c46f097a5d9122c35c7fbf6b",
+                "phase_id": "cassette-S-5",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-s-5",
+                "profile_identity": "391f06e8b24edfab046dd5205cfdaa2383ec5283c46f097a5d9122c35c7fbf6b",
+                "phase_id": "cassette-from-receiver-S-5",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-S-E",
+          "consumer_slot": "cassette-S-E",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-s-e",
+                "profile_identity": "34592779e664346535318cfc5ce06caa0973b39f9464b9c1d7a1632a0a0e4f62",
+                "phase_id": "cassette-S-E",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-s-e",
+                "profile_identity": "34592779e664346535318cfc5ce06caa0973b39f9464b9c1d7a1632a0a0e4f62",
+                "phase_id": "cassette-from-receiver-S-E",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-1-1",
+          "consumer_slot": "cassette-1-1",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-1-1",
+                "profile_identity": "33fae4333aa41f097f7b4c50d70e84f7e230a8dc56ffb302e023af15d7659441",
+                "phase_id": "cassette-1-1",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-1-1",
+                "profile_identity": "33fae4333aa41f097f7b4c50d70e84f7e230a8dc56ffb302e023af15d7659441",
+                "phase_id": "cassette-from-receiver-1-1",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-1-2",
+          "consumer_slot": "cassette-1-2",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-1-2",
+                "profile_identity": "1c9d94b7fd86a509e47d13edee9084d4a9d53713290f8dc1f40b78ac4eae0ffd",
+                "phase_id": "cassette-1-2",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-1-2",
+                "profile_identity": "1c9d94b7fd86a509e47d13edee9084d4a9d53713290f8dc1f40b78ac4eae0ffd",
+                "phase_id": "cassette-from-receiver-1-2",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-1-3",
+          "consumer_slot": "cassette-1-3",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-1-3",
+                "profile_identity": "4a7c781604cba37373897838ce3c1c99a4b90d4e723b347c1e3e4925393246cd",
+                "phase_id": "cassette-1-3",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-1-3",
+                "profile_identity": "4a7c781604cba37373897838ce3c1c99a4b90d4e723b347c1e3e4925393246cd",
+                "phase_id": "cassette-from-receiver-1-3",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-1-4",
+          "consumer_slot": "cassette-1-4",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-1-4",
+                "profile_identity": "c5f8f0eb28199ad4c1dd0f7c98a80e30fc7d25514ea336acb93322e0b68528ba",
+                "phase_id": "cassette-1-4",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-1-4",
+                "profile_identity": "c5f8f0eb28199ad4c1dd0f7c98a80e30fc7d25514ea336acb93322e0b68528ba",
+                "phase_id": "cassette-from-receiver-1-4",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-1-5",
+          "consumer_slot": "cassette-1-5",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-1-5",
+                "profile_identity": "5406d4722cd8cd882af07b8b3a36fe3ab9edc5c99c6a16d9fa883706581d8050",
+                "phase_id": "cassette-1-5",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-1-5",
+                "profile_identity": "5406d4722cd8cd882af07b8b3a36fe3ab9edc5c99c6a16d9fa883706581d8050",
+                "phase_id": "cassette-from-receiver-1-5",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-1-E",
+          "consumer_slot": "cassette-1-E",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-1-e",
+                "profile_identity": "1fa40ea101cb1492ac946e78c15e28efc773ae4064bb7cee4d147f72efae2c30",
+                "phase_id": "cassette-1-E",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-1-e",
+                "profile_identity": "1fa40ea101cb1492ac946e78c15e28efc773ae4064bb7cee4d147f72efae2c30",
+                "phase_id": "cassette-from-receiver-1-E",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-2-1",
+          "consumer_slot": "cassette-2-1",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-2-1",
+                "profile_identity": "3524489ec5a3b7452d7681140dfc0250c0e7f20c885978c87df1b4d09ee21c08",
+                "phase_id": "cassette-2-1",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-2-1",
+                "profile_identity": "3524489ec5a3b7452d7681140dfc0250c0e7f20c885978c87df1b4d09ee21c08",
+                "phase_id": "cassette-from-receiver-2-1",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-2-2",
+          "consumer_slot": "cassette-2-2",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-2-2",
+                "profile_identity": "9fa89b9cd15d5aecc67e9e15072f58f5359571e174943b7b3136b81d98b62e35",
+                "phase_id": "cassette-2-2",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-2-2",
+                "profile_identity": "9fa89b9cd15d5aecc67e9e15072f58f5359571e174943b7b3136b81d98b62e35",
+                "phase_id": "cassette-from-receiver-2-2",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-2-3",
+          "consumer_slot": "cassette-2-3",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-2-3",
+                "profile_identity": "42a5f68d69fd36130b34c4853ddfbaae857c5264a017d9964b416678694103e0",
+                "phase_id": "cassette-2-3",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-2-3",
+                "profile_identity": "42a5f68d69fd36130b34c4853ddfbaae857c5264a017d9964b416678694103e0",
+                "phase_id": "cassette-from-receiver-2-3",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-2-4",
+          "consumer_slot": "cassette-2-4",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-2-4",
+                "profile_identity": "599a472fdffbadc8556c86d4a9f158e218c9d38a8a05873d3aabbb4a99888df5",
+                "phase_id": "cassette-2-4",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-2-4",
+                "profile_identity": "599a472fdffbadc8556c86d4a9f158e218c9d38a8a05873d3aabbb4a99888df5",
+                "phase_id": "cassette-from-receiver-2-4",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-2-5",
+          "consumer_slot": "cassette-2-5",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-2-5",
+                "profile_identity": "4d697a2cd1326d2e753f8aa3b91e3d9db2069d401c3ba46099ab5417dcb3a9ec",
+                "phase_id": "cassette-2-5",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-2-5",
+                "profile_identity": "4d697a2cd1326d2e753f8aa3b91e3d9db2069d401c3ba46099ab5417dcb3a9ec",
+                "phase_id": "cassette-from-receiver-2-5",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-2-E",
+          "consumer_slot": "cassette-2-E",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-2-e",
+                "profile_identity": "2713cdeb21d7e69d81f95cbf224f23a213648f992e661e08561857e2ce54fc5d",
+                "phase_id": "cassette-2-E",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-2-e",
+                "profile_identity": "2713cdeb21d7e69d81f95cbf224f23a213648f992e661e08561857e2ce54fc5d",
+                "phase_id": "cassette-from-receiver-2-E",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-3-1",
+          "consumer_slot": "cassette-3-1",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-3-1",
+                "profile_identity": "58857733a916f2c12d883d69ff8ef49014c43b2fa71617efb49bba92a53e2b50",
+                "phase_id": "cassette-3-1",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-3-1",
+                "profile_identity": "58857733a916f2c12d883d69ff8ef49014c43b2fa71617efb49bba92a53e2b50",
+                "phase_id": "cassette-from-receiver-3-1",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-3-2",
+          "consumer_slot": "cassette-3-2",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-3-2",
+                "profile_identity": "4c474b9b0e5d58b65ac747974386ab7f039618214618d7a55c790615e6ff9cea",
+                "phase_id": "cassette-3-2",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-3-2",
+                "profile_identity": "4c474b9b0e5d58b65ac747974386ab7f039618214618d7a55c790615e6ff9cea",
+                "phase_id": "cassette-from-receiver-3-2",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-3-3",
+          "consumer_slot": "cassette-3-3",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-3-3",
+                "profile_identity": "b3bdce1dc28781cc85bc195fdfee571ad30855ef7ecf973fe451e8eac676a2dd",
+                "phase_id": "cassette-3-3",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-3-3",
+                "profile_identity": "b3bdce1dc28781cc85bc195fdfee571ad30855ef7ecf973fe451e8eac676a2dd",
+                "phase_id": "cassette-from-receiver-3-3",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-3-4",
+          "consumer_slot": "cassette-3-4",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-3-4",
+                "profile_identity": "9b3bb2d724ed1eba56b623cc64f5f0e252a53fb752d6531b8a632319777f1a90",
+                "phase_id": "cassette-3-4",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-3-4",
+                "profile_identity": "9b3bb2d724ed1eba56b623cc64f5f0e252a53fb752d6531b8a632319777f1a90",
+                "phase_id": "cassette-from-receiver-3-4",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-3-5",
+          "consumer_slot": "cassette-3-5",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-3-5",
+                "profile_identity": "395ecffa53627db9269e7f0bb61aed229a47ca9a85e25b6fc981a8a902f92d8b",
+                "phase_id": "cassette-3-5",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-3-5",
+                "profile_identity": "395ecffa53627db9269e7f0bb61aed229a47ca9a85e25b6fc981a8a902f92d8b",
+                "phase_id": "cassette-from-receiver-3-5",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-3-E",
+          "consumer_slot": "cassette-3-E",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-3-e",
+                "profile_identity": "a7bcb95fa065c47e33c5834acd439eb8afc631e274896906fe669c8eb8b5b024",
+                "phase_id": "cassette-3-E",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-3-e",
+                "profile_identity": "a7bcb95fa065c47e33c5834acd439eb8afc631e274896906fe669c8eb8b5b024",
+                "phase_id": "cassette-from-receiver-3-E",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-4-1",
+          "consumer_slot": "cassette-4-1",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-4-1",
+                "profile_identity": "75c4f88ab05407619cecd71ccdd001f5f8368c5466b7eaed2f390721ebca5cb3",
+                "phase_id": "cassette-4-1",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-4-1",
+                "profile_identity": "75c4f88ab05407619cecd71ccdd001f5f8368c5466b7eaed2f390721ebca5cb3",
+                "phase_id": "cassette-from-receiver-4-1",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-4-2",
+          "consumer_slot": "cassette-4-2",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-4-2",
+                "profile_identity": "58c20dc59377d2a0e52076bcd9289461097110719abc53a5bb8dfa84cb4f744e",
+                "phase_id": "cassette-4-2",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-4-2",
+                "profile_identity": "58c20dc59377d2a0e52076bcd9289461097110719abc53a5bb8dfa84cb4f744e",
+                "phase_id": "cassette-from-receiver-4-2",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-4-3",
+          "consumer_slot": "cassette-4-3",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-4-3",
+                "profile_identity": "17ecfdd069a76deae0d9bde0c73729a114bd0bfeebcc4c638c5d1a6bdfe16fac",
+                "phase_id": "cassette-4-3",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-4-3",
+                "profile_identity": "17ecfdd069a76deae0d9bde0c73729a114bd0bfeebcc4c638c5d1a6bdfe16fac",
+                "phase_id": "cassette-from-receiver-4-3",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-4-4",
+          "consumer_slot": "cassette-4-4",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-4-4",
+                "profile_identity": "a2fdd375d566bd2822bd8ea25f9e45dab86934c6a6d54b14ebaf284da729ba37",
+                "phase_id": "cassette-4-4",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-4-4",
+                "profile_identity": "a2fdd375d566bd2822bd8ea25f9e45dab86934c6a6d54b14ebaf284da729ba37",
+                "phase_id": "cassette-from-receiver-4-4",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-4-5",
+          "consumer_slot": "cassette-4-5",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-4-5",
+                "profile_identity": "c88c0d368aa8c688dbd60c5ef35476293b4e8cbef67534744847c6072b28c503",
+                "phase_id": "cassette-4-5",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-4-5",
+                "profile_identity": "c88c0d368aa8c688dbd60c5ef35476293b4e8cbef67534744847c6072b28c503",
+                "phase_id": "cassette-from-receiver-4-5",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-4-E",
+          "consumer_slot": "cassette-4-E",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-4-e",
+                "profile_identity": "35ebd4079b9819b93e1987f0ff173c8296258c36be182fbc6d13f0c4bed981ae",
+                "phase_id": "cassette-4-E",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-4-e",
+                "profile_identity": "35ebd4079b9819b93e1987f0ff173c8296258c36be182fbc6d13f0c4bed981ae",
+                "phase_id": "cassette-from-receiver-4-E",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-5-1",
+          "consumer_slot": "cassette-5-1",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-5-1",
+                "profile_identity": "e369c1bd1b0f3508007242d3ca4edbcab4491b968de64f05c89d58086dee5c48",
+                "phase_id": "cassette-5-1",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-5-1",
+                "profile_identity": "e369c1bd1b0f3508007242d3ca4edbcab4491b968de64f05c89d58086dee5c48",
+                "phase_id": "cassette-from-receiver-5-1",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-5-2",
+          "consumer_slot": "cassette-5-2",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-5-2",
+                "profile_identity": "9da1b27782d2dc0c8f03a8be65e8c74f0e536aefb1f197df2915e4e5954be62c",
+                "phase_id": "cassette-5-2",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-5-2",
+                "profile_identity": "9da1b27782d2dc0c8f03a8be65e8c74f0e536aefb1f197df2915e4e5954be62c",
+                "phase_id": "cassette-from-receiver-5-2",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-5-3",
+          "consumer_slot": "cassette-5-3",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-5-3",
+                "profile_identity": "679c3ed82f43e614e7457af647ed5458f7339e18c4bd637cf0892ccc467740f3",
+                "phase_id": "cassette-5-3",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-5-3",
+                "profile_identity": "679c3ed82f43e614e7457af647ed5458f7339e18c4bd637cf0892ccc467740f3",
+                "phase_id": "cassette-from-receiver-5-3",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-5-4",
+          "consumer_slot": "cassette-5-4",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-5-4",
+                "profile_identity": "5f76cd11ec208764dc6efa08a99b14038cc88f491174ab442e731be00b4736c1",
+                "phase_id": "cassette-5-4",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-5-4",
+                "profile_identity": "5f76cd11ec208764dc6efa08a99b14038cc88f491174ab442e731be00b4736c1",
+                "phase_id": "cassette-from-receiver-5-4",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-5-5",
+          "consumer_slot": "cassette-5-5",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-5-5",
+                "profile_identity": "63fbea841b7c9d865aa7cc92f3871379cd090ada6fec9d63985a92fa90fefc42",
+                "phase_id": "cassette-5-5",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-5-5",
+                "profile_identity": "63fbea841b7c9d865aa7cc92f3871379cd090ada6fec9d63985a92fa90fefc42",
+                "phase_id": "cassette-from-receiver-5-5",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-cassette-5-E",
+          "consumer_slot": "cassette-5-E",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-5-e",
+                "profile_identity": "d72a07c4f17577bb46dc2e4df19ea96ff985a67ac9bfb134ea317c6a0773f4cc",
+                "phase_id": "cassette-5-E",
+                "output_context_id": "cassette-output"
+              }
+            },
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-cassette-5-e",
+                "profile_identity": "d72a07c4f17577bb46dc2e4df19ea96ff985a67ac9bfb134ea317c6a0773f4cc",
+                "phase_id": "cassette-from-receiver-5-E",
+                "output_context_id": "cassette-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "source-backbone",
+          "consumer_slot": "backbone",
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "ytk-2015-prime-multigene-receiver",
+                "profile_identity": "1c8ce40f60d45a7d7afe02f22737fe9d7954bf65b3e6c5d9037d241340fb601e",
+                "phase_id": "prime-receiver",
+                "output_context_id": "hierarchy-backbone-output"
+              }
+            }
+          ],
+          "use_policy": {
+            "CompleteBodyProjection": {
+              "allow_introduced_calls": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "unresolved_facts": [],
+      "source_ids": [
+        "lee2015-si",
+        "lee2015-sequences"
+      ]
+    }
+  ]
+}

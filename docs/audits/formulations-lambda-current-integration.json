@@ -1,0 +1,1019 @@
+{
+  "scope": "Current worker153 source:12formulations/exactC57BL6Jlambda/region exports; cloning/VCF/prime/array integration retains separately scoped passing evidence. No graphical/provider/platform acceptance.",
+  "base": "e7214eb05e68ed7bc86d450b09a9998c50769af9",
+  "source_manifest_sha256": "a1271914146fa81e1cfc7ec851346faf6ead4ed88f968b52aeed8db0041590b0",
+  "source_manifest_path": "/big/temp/collagene2-source-recovery/formulations-lambda-inputs.json",
+  "native_command": {
+    "command": [
+      "cargo",
+      "test",
+      "--no-run",
+      "--offline",
+      "--locked",
+      "-j2",
+      "-p",
+      "collagene-core",
+      "-p",
+      "collagene-mcp",
+      "-p",
+      "collagene-web",
+      "-p",
+      "collagene-recombination",
+      "-p",
+      "collagene-assembly-standards",
+      "-p",
+      "collagene-desktop-host",
+      "-p",
+      "collagene-desktop-mcp",
+      "-p",
+      "collagene-desktop-sync-host",
+      "-p",
+      "collagene-library-host",
+      "-p",
+      "collagene-library-sharing",
+      "-p",
+      "collagene-repository",
+      "-p",
+      "collagene-design-exchange",
+      "-p",
+      "collagene-enzyme-catalog",
+      "-p",
+      "collagene-antibody-numbering",
+      "--features",
+      "collagene-core/json-schema",
+      "--tests",
+      "--bins",
+      "--message-format=json"
+    ],
+    "env": {
+      "TMPDIR": "/big/temp/collagene2-tmp",
+      "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+      "CARGO_INCREMENTAL": "0",
+      "CARGO_PROFILE_DEV_DEBUG": "0",
+      "CARGO_PROFILE_TEST_DEBUG": "0"
+    }
+  },
+  "native_compile": {
+    "exit_code": 0,
+    "seconds": 419.2666927819373
+  },
+  "wasm_command": {
+    "command": [
+      "cargo",
+      "check",
+      "--offline",
+      "--locked",
+      "-j2",
+      "-p",
+      "collagene-web",
+      "--bins",
+      "--target",
+      "wasm32-unknown-unknown",
+      "--message-format=json"
+    ],
+    "env": {
+      "TMPDIR": "/big/temp/collagene2-tmp",
+      "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+      "CARGO_INCREMENTAL": "0",
+      "CARGO_PROFILE_DEV_DEBUG": "0",
+      "CARGO_PROFILE_TEST_DEBUG": "0"
+    }
+  },
+  "wasm_compile": {
+    "exit_code": 0,
+    "seconds": 611.7496830929304
+  },
+  "tests": {
+    "passed": 90,
+    "failed": 0,
+    "cases": [
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "additional_formulations",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/additional_formulations-fe7286cc9d3be718",
+        "binary_sha256": "137523699ff9f3fb28ff77850a9549b4f08066c09335ee0bf77ac48bac890033",
+        "case": "independent_unit_assays_keep_substrates_and_buffers_product_specific",
+        "exit_code": 0,
+        "seconds": 0.07660406699869782,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-additional_formulations-137523699ff9-368c9a6fca4e.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "additional_formulations",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/additional_formulations-fe7286cc9d3be718",
+        "binary_sha256": "137523699ff9f3fb28ff77850a9549b4f08066c09335ee0bf77ac48bac890033",
+        "case": "methylation_documentation_and_unreviewed_conditions_remain_distinct",
+        "exit_code": 0,
+        "seconds": 0.07284444896504283,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-additional_formulations-137523699ff9-783832eb6071.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "additional_formulations",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/additional_formulations-fe7286cc9d3be718",
+        "binary_sha256": "137523699ff9f3fb28ff77850a9549b4f08066c09335ee0bf77ac48bac890033",
+        "case": "new_source_assertions_are_sealed_without_minting_publisher_authentication",
+        "exit_code": 0,
+        "seconds": 0.25813415402080864,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-additional_formulations-137523699ff9-19cbebe68045.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "additional_formulations",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/additional_formulations-fe7286cc9d3be718",
+        "binary_sha256": "137523699ff9f3fb28ff77850a9549b4f08066c09335ee0bf77ac48bac890033",
+        "case": "ordinary_hf_and_archived_records_are_not_implicit_substitutes",
+        "exit_code": 0,
+        "seconds": 0.06769708706997335,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-additional_formulations-137523699ff9-a109f0f51487.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "additional_formulations",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/additional_formulations-fe7286cc9d3be718",
+        "binary_sha256": "137523699ff9f3fb28ff77850a9549b4f08066c09335ee0bf77ac48bac890033",
+        "case": "twelve_product_matrices_preserve_literal_values_and_censored_activity",
+        "exit_code": 0,
+        "seconds": 0.07329188392031938,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-additional_formulations-137523699ff9-8f40861862b0.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "hosts_and_formulations",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/hosts_and_formulations-58997c8c369d18c9",
+        "binary_sha256": "f2b608d6d3c13f24e2ace4298090fc41274b66b1ccccd42e0a0cbebd200ae914",
+        "case": "catalogue_hashes_bind_host_assertions_and_require_current_schema_and_hosts_field",
+        "exit_code": 0,
+        "seconds": 0.3888297099620104,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-hosts_and_formulations-f2b608d6d3c1-3b123a095f30.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "hosts_and_formulations",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/hosts_and_formulations-58997c8c369d18c9",
+        "binary_sha256": "f2b608d6d3c13f24e2ace4298090fc41274b66b1ccccd42e0a0cbebd200ae914",
+        "case": "current_host_membership_requires_full_unchanged_facts_not_claimed_identity_or_citation",
+        "exit_code": 0,
+        "seconds": 0.055644273990765214,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-hosts_and_formulations-f2b608d6d3c1-4021a303aa84.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "hosts_and_formulations",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/hosts_and_formulations-58997c8c369d18c9",
+        "binary_sha256": "f2b608d6d3c13f24e2ace4298090fc41274b66b1ccccd42e0a0cbebd200ae914",
+        "case": "host_nested_decode_and_native_proposals_are_bounded_and_postcard_current",
+        "exit_code": 0,
+        "seconds": 0.12758828606456518,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-hosts_and_formulations-f2b608d6d3c1-3eb90adc0eaa.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "hosts_and_formulations",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/hosts_and_formulations-58997c8c369d18c9",
+        "binary_sha256": "f2b608d6d3c13f24e2ace4298090fc41274b66b1ccccd42e0a0cbebd200ae914",
+        "case": "practical_cloning_formulations_keep_product_specific_literal_activity_and_temperature",
+        "exit_code": 0,
+        "seconds": 0.07466516096610576,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-hosts_and_formulations-f2b608d6d3c1-a7b93232dcb8.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "hosts_and_formulations",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/hosts_and_formulations-58997c8c369d18c9",
+        "binary_sha256": "f2b608d6d3c13f24e2ace4298090fc41274b66b1ccccd42e0a0cbebd200ae914",
+        "case": "source_scoped_host_roster_preserves_positive_negative_mixed_and_unknown_expectations",
+        "exit_code": 0,
+        "seconds": 0.07199217402376235,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-hosts_and_formulations-f2b608d6d3c1-32e146adacce.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "hosts_and_formulations",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/hosts_and_formulations-58997c8c369d18c9",
+        "binary_sha256": "f2b608d6d3c13f24e2ace4298090fc41274b66b1ccccd42e0a0cbebd200ae914",
+        "case": "star_assay_context_and_censoring_remain_documentary_without_universal_predictions",
+        "exit_code": 0,
+        "seconds": 0.07473902800120413,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-hosts_and_formulations-f2b608d6d3c1-2979d4651391.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "setup",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/setup-0ed70dd604b3608e",
+        "binary_sha256": "5091fb2817ce0f06855ec024124c6964dd42ada17ebd3b0a167a65d4d477e6c2",
+        "case": "current_nullable_fields_are_required_and_unknown_setup_versions_are_not_decoded",
+        "exit_code": 0,
+        "seconds": 0.07012319902423769,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-setup-5091fb2817ce-442d1ffb6fe3.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "setup",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/setup-0ed70dd604b3608e",
+        "binary_sha256": "5091fb2817ce0f06855ec024124c6964dd42ada17ebd3b0a167a65d4d477e6c2",
+        "case": "duration_decode_and_native_quantity_bounds_refuse_amplification_and_invalid_units",
+        "exit_code": 0,
+        "seconds": 0.07219321792945266,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-setup-5091fb2817ce-79aa14118274.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "setup",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/setup-0ed70dd604b3608e",
+        "binary_sha256": "5091fb2817ce0f06855ec024124c6964dd42ada17ebd3b0a167a65d4d477e6c2",
+        "case": "literal_new_activity_matrices_preserve_censored_values_and_product_specific_buffers",
+        "exit_code": 0,
+        "seconds": 0.07697545702103525,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-setup-5091fb2817ce-af2c6e7adb57.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "setup",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/setup-0ed70dd604b3608e",
+        "binary_sha256": "5091fb2817ce0f06855ec024124c6964dd42ada17ebd3b0a167a65d4d477e6c2",
+        "case": "literal_unit_assays_keep_product_substrates_buffers_and_storage_separate",
+        "exit_code": 0,
+        "seconds": 0.0790849409531802,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-setup-5091fb2817ce-02c9eb86bc8a.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "setup",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/setup-0ed70dd604b3608e",
+        "binary_sha256": "5091fb2817ce0f06855ec024124c6964dd42ada17ebd3b0a167a65d4d477e6c2",
+        "case": "sapi_duration_is_narrow_activity_guidance_not_a_star_safe_time",
+        "exit_code": 0,
+        "seconds": 0.07337722298689187,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-setup-5091fb2817ce-2eeb0ca3f898.log"
+      },
+      {
+        "package": "collagene-enzyme-catalog",
+        "target": "setup",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/setup-0ed70dd604b3608e",
+        "binary_sha256": "5091fb2817ce0f06855ec024124c6964dd42ada17ebd3b0a167a65d4d477e6c2",
+        "case": "setup_fact_changes_and_foreign_citations_cannot_bypass_source_seals",
+        "exit_code": 0,
+        "seconds": 0.28666046797297895,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-enzyme-catalog-setup-5091fb2817ce-dee972779b90.log"
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "producer_refs",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/producer_refs-7e62e0feab1614d2",
+        "binary_sha256": "6fa1d11bf7f43064f774754ae0f094a218677c733863017d4c9b632f8227eef2",
+        "case": "empty_duplicate_or_fifth_allowed_reference_refuses_in_the_current_owner",
+        "exit_code": 0,
+        "seconds": 0.13345897290855646,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-assembly-standards-producer_refs-6fa1d11bf7f4-4b7f121e92a3.log"
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "producer_refs",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/producer_refs-7e62e0feab1614d2",
+        "binary_sha256": "6fa1d11bf7f43064f774754ae0f094a218677c733863017d4c9b632f8227eef2",
+        "case": "every_allowed_installed_reference_must_have_current_pin_phase_and_context",
+        "exit_code": 0,
+        "seconds": 0.1703592190751806,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-assembly-standards-producer_refs-6fa1d11bf7f4-cd3329b1f9b0.log"
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "producer_refs",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/producer_refs-7e62e0feab1614d2",
+        "binary_sha256": "6fa1d11bf7f43064f774754ae0f094a218677c733863017d4c9b632f8227eef2",
+        "case": "four_exact_nonrecursive_manufacture_paths_are_admitted_without_relabeling",
+        "exit_code": 0,
+        "seconds": 0.13527890504337847,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-assembly-standards-producer_refs-6fa1d11bf7f4-c10c45e185b7.log"
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "producer_refs",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/producer_refs-7e62e0feab1614d2",
+        "binary_sha256": "6fa1d11bf7f43064f774754ae0f094a218677c733863017d4c9b632f8227eef2",
+        "case": "installed_self_alias_and_old_singleton_fields_are_not_current_references",
+        "exit_code": 0,
+        "seconds": 0.24034139094874263,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-assembly-standards-producer_refs-6fa1d11bf7f4-e2016cae4236.log"
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "ytk_contexts",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/ytk_contexts-dcb660cc47a1a7e4",
+        "binary_sha256": "10efc3a1eb8ae6dc943c1ad58955a0915fa3f9c8f28578efa786610ddd119099",
+        "case": "contextual_definitions_close_current_pins_with_explicit_aggregate_byte_admission",
+        "exit_code": 0,
+        "seconds": 3.06013020593673,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-assembly-standards-ytk_contexts-10efc3a1eb8a-8269f47dfda8.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "collagene_antibody_numbering",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_antibody_numbering-994f46e4f94a02c2",
+        "binary_sha256": "6c0ae9157157202e4d8a34fe65dcf8ff4df2fa3fda4bda957ef1b5c773c63d3d",
+        "case": "references::mouse_c57bl6::lambda::tests::all_mouse_lambda_alleles_match_independent_literal_columns_boundaries_and_j_tails",
+        "exit_code": 0,
+        "seconds": 0.016285315970890224,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-collagene_antibody_numbering-6c0ae9157157-0a6f12cda965.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "collagene_antibody_numbering",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_antibody_numbering-994f46e4f94a02c2",
+        "binary_sha256": "6c0ae9157157202e4d8a34fe65dcf8ff4df2fa3fda4bda957ef1b5c773c63d3d",
+        "case": "references::mouse_c57bl6::lambda::tests::lambda_curation_refuses_changed_or_cross_scope_raw_inputs_before_derivation",
+        "exit_code": 0,
+        "seconds": 0.005474371952004731,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-collagene_antibody_numbering-6c0ae9157157-9ca72e98a2ee.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "collagene_antibody_numbering",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_antibody_numbering-994f46e4f94a02c2",
+        "binary_sha256": "6c0ae9157157202e4d8a34fe65dcf8ff4df2fa3fda4bda957ef1b5c773c63d3d",
+        "case": "references::mouse_c57bl6::tests::compact_runtime_is_exact_prepared_projection_not_a_dropdown_raw_parser",
+        "exit_code": 0,
+        "seconds": 0.09982443193439394,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-collagene_antibody_numbering-6c0ae9157157-c5b8d0a04b4e.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "collagene_antibody_numbering",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_antibody_numbering-994f46e4f94a02c2",
+        "binary_sha256": "6c0ae9157157202e4d8a34fe65dcf8ff4df2fa3fda4bda957ef1b5c773c63d3d",
+        "case": "references::mouse_c57bl6::tests::every_retained_translation_agrees_with_independently_decoded_primary_code_one",
+        "exit_code": 0,
+        "seconds": 0.03529246605467051,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-collagene_antibody_numbering-6c0ae9157157-1e91bb5f743e.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "collagene_antibody_numbering",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_antibody_numbering-994f46e4f94a02c2",
+        "binary_sha256": "6c0ae9157157202e4d8a34fe65dcf8ff4df2fa3fda4bda957ef1b5c773c63d3d",
+        "case": "references::mouse_c57bl6::tests::identical_reference_proteins_retain_all_source_alleles_and_ties",
+        "exit_code": 0,
+        "seconds": 0.04376943805254996,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-collagene_antibody_numbering-6c0ae9157157-51282c0da60b.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "collagene_antibody_numbering",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_antibody_numbering-994f46e4f94a02c2",
+        "binary_sha256": "6c0ae9157157202e4d8a34fe65dcf8ff4df2fa3fda4bda957ef1b5c773c63d3d",
+        "case": "references::mouse_c57bl6::tests::j_facts_preserve_real_provider_frame_disagreement_and_do_not_supply_numbering_labels",
+        "exit_code": 0,
+        "seconds": 0.028132106992416084,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-collagene_antibody_numbering-6c0ae9157157-166d7a16c128.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "collagene_antibody_numbering",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_antibody_numbering-994f46e4f94a02c2",
+        "binary_sha256": "6c0ae9157157202e4d8a34fe65dcf8ff4df2fa3fda4bda957ef1b5c773c63d3d",
+        "case": "references::mouse_c57bl6::tests::joins_use_exact_unique_coding_dna_never_opaque_names_or_first_match",
+        "exit_code": 0,
+        "seconds": 0.052511619054712355,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-collagene_antibody_numbering-6c0ae9157157-940a8608670b.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "collagene_antibody_numbering",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_antibody_numbering-994f46e4f94a02c2",
+        "binary_sha256": "6c0ae9157157202e4d8a34fe65dcf8ff4df2fa3fda4bda957ef1b5c773c63d3d",
+        "case": "references::mouse_c57bl6::tests::literal_provider_gapped_columns_match_source_cdrs_without_repairing_atypical_anchors",
+        "exit_code": 0,
+        "seconds": 0.04136224603280425,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-collagene_antibody_numbering-6c0ae9157157-567df1576da1.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "collagene_antibody_numbering",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_antibody_numbering-994f46e4f94a02c2",
+        "binary_sha256": "6c0ae9157157202e4d8a34fe65dcf8ff4df2fa3fda4bda957ef1b5c773c63d3d",
+        "case": "references::mouse_c57bl6::tests::pinned_capture_and_independent_inventory_are_not_numbering_model_claims",
+        "exit_code": 0,
+        "seconds": 0.05162021494470537,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-collagene_antibody_numbering-6c0ae9157157-15a8caf03695.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "collagene_antibody_numbering",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_antibody_numbering-994f46e4f94a02c2",
+        "binary_sha256": "6c0ae9157157202e4d8a34fe65dcf8ff4df2fa3fda4bda957ef1b5c773c63d3d",
+        "case": "references::mouse_c57bl6::tests::raw_integrity_bounds_and_line_endings_are_checked_before_curation",
+        "exit_code": 0,
+        "seconds": 0.0048274119617417455,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-collagene_antibody_numbering-6c0ae9157157-a56bb9dbc83b.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "collagene_antibody_numbering",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_antibody_numbering-994f46e4f94a02c2",
+        "binary_sha256": "6c0ae9157157202e4d8a34fe65dcf8ff4df2fa3fda4bda957ef1b5c773c63d3d",
+        "case": "references::mouse_c57bl6::tests::unchanged_ungapped_dna_does_not_hide_partial_codon_gaps_or_coordinate_disagreement",
+        "exit_code": 0,
+        "seconds": 0.02974512497894466,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-collagene_antibody_numbering-6c0ae9157157-22edd61e2a4b.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "mouse_lambda_references",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/mouse_lambda_references-d61bba52d799c014",
+        "binary_sha256": "8c39a136a6c5988209133a4dec288d083452102018d3135cab235e8250634146",
+        "case": "current_mouse_lambda_corpus_refuses_old_gate_and_changed_omission_or_j_tail",
+        "exit_code": 0,
+        "seconds": 0.03442535502836108,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-mouse_lambda_references-8c39a136a6c5-e8af37886511.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "mouse_lambda_references",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/mouse_lambda_references-d61bba52d799c014",
+        "binary_sha256": "8c39a136a6c5988209133a4dec288d083452102018d3135cab235e8250634146",
+        "case": "mouse_lambda_routes_two_actual_source_sets_and_preserves_distinct_fr4_ends",
+        "exit_code": 0,
+        "seconds": 0.04595747101120651,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-mouse_lambda_references-8c39a136a6c5-8336a2c9ef10.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "mouse_references",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/mouse_references-b6317db278168362",
+        "binary_sha256": "5845d800aac1d7c5cdca1c35f48af0f148d392701000cf4bfec13370cc363f74",
+        "case": "corpus_species_policy_and_authored_fr4_labels_cannot_be_silently_rebound",
+        "exit_code": 0,
+        "seconds": 0.06374125403817743,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-mouse_references-5845d800aac1-f521156af06a.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "mouse_references",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/mouse_references-b6317db278168362",
+        "binary_sha256": "5845d800aac1d7c5cdca1c35f48af0f148d392701000cf4bfec13370cc363f74",
+        "case": "model_admits_92_canonical_mouse_references_without_repair_or_species_relabeling",
+        "exit_code": 0,
+        "seconds": 0.23133065504953265,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-mouse_references-5845d800aac1-6473b105db24.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "mouse_references",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/mouse_references-b6317db278168362",
+        "binary_sha256": "5845d800aac1d7c5cdca1c35f48af0f148d392701000cf4bfec13370cc363f74",
+        "case": "pinned_mouse_facts_keep_atypical_functional_alleles_and_explicit_j_label_origin",
+        "exit_code": 0,
+        "seconds": 0.21737257100176066,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-mouse_references-5845d800aac1-e15da38168b0.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "mouse_references",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/mouse_references-b6317db278168362",
+        "binary_sha256": "5845d800aac1d7c5cdca1c35f48af0f148d392701000cf4bfec13370cc363f74",
+        "case": "synthetic_mouse_heavy_route_and_current_bindings_do_not_certify_species_or_other_schemes",
+        "exit_code": 0,
+        "seconds": 0.23242167697753757,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-mouse_references-5845d800aac1-a52c2f08c0aa.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "mouse_references",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/mouse_references-b6317db278168362",
+        "binary_sha256": "5845d800aac1d7c5cdca1c35f48af0f148d392701000cf4bfec13370cc363f74",
+        "case": "unsupported_mouse_loci_and_unadmitted_scheme_regions_are_explicit_errors",
+        "exit_code": 0,
+        "seconds": 0.0053379799937829375,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-mouse_references-5845d800aac1-76b18bcd1319.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_candidates",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_candidates-eb23e1be8201f314",
+        "binary_sha256": "7ff2b6699368a901ac65f6e83a6313e7b6221756d6aeeaca2918297e96bc4548",
+        "case": "competing_j_sites_and_substitution_matches_are_retained_without_silent_best_selection",
+        "exit_code": 0,
+        "seconds": 0.4122184159932658,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_candidates-7ff2b6699368-fb34045b2179.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_candidates",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_candidates-eb23e1be8201f314",
+        "binary_sha256": "7ff2b6699368a901ac65f6e83a6313e7b6221756d6aeeaca2918297e96bc4548",
+        "case": "counts_remain_scoped_to_retained_v_ends_and_pair_caps_never_claim_absence",
+        "exit_code": 0,
+        "seconds": 0.5785808300133795,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_candidates-7ff2b6699368-4bb89afdfd1e.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_candidates",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_candidates-eb23e1be8201f314",
+        "binary_sha256": "7ff2b6699368a901ac65f6e83a6313e7b6221756d6aeeaca2918297e96bc4548",
+        "case": "heavy_pairing_preserves_all_identical_j_alleles_and_exact_conditional_loop_labels",
+        "exit_code": 0,
+        "seconds": 0.41157367592677474,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_candidates-7ff2b6699368-4d26fc19bfbc.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_candidates",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_candidates-eb23e1be8201f314",
+        "binary_sha256": "7ff2b6699368a901ac65f6e83a6313e7b6221756d6aeeaca2918297e96bc4548",
+        "case": "invariant_query_boundaries_reconstruct_all_three_conditional_cdrs",
+        "exit_code": 0,
+        "seconds": 0.4135846180142835,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_candidates-7ff2b6699368-de97dd826d24.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_candidates",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_candidates-eb23e1be8201f314",
+        "binary_sha256": "7ff2b6699368a901ac65f6e83a6313e7b6221756d6aeeaca2918297e96bc4548",
+        "case": "light_loci_and_tandem_constructs_keep_absolute_source_ownership",
+        "exit_code": 0,
+        "seconds": 0.5993339369306341,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_candidates-7ff2b6699368-e02240ba9ed9.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_candidates",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_candidates-eb23e1be8201f314",
+        "binary_sha256": "7ff2b6699368a901ac65f6e83a6313e7b6221756d6aeeaca2918297e96bc4548",
+        "case": "observed_antibody_with_tied_v_positions_keeps_conditional_cdr3_and_explicit_ambiguity",
+        "exit_code": 0,
+        "seconds": 0.4380255779251456,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_candidates-7ff2b6699368-1596718eb507.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_candidates",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_candidates-eb23e1be8201f314",
+        "binary_sha256": "7ff2b6699368a901ac65f6e83a6313e7b6221756d6aeeaca2918297e96bc4548",
+        "case": "resource_bounds_cancellation_and_source_report_reconstruction_are_current",
+        "exit_code": 0,
+        "seconds": 1.4985634729964659,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_candidates-7ff2b6699368-3ab196745db8.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_candidates",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_candidates-eb23e1be8201f314",
+        "binary_sha256": "7ff2b6699368a901ac65f6e83a6313e7b6221756d6aeeaca2918297e96bc4548",
+        "case": "stops_partial_tails_conserved_motif_changes_and_loop_scope_do_not_create_pairs",
+        "exit_code": 0,
+        "seconds": 1.1331233920063823,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_candidates-7ff2b6699368-710d8c3e33f5.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_candidates",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_candidates-eb23e1be8201f314",
+        "binary_sha256": "7ff2b6699368a901ac65f6e83a6313e7b6221756d6aeeaca2918297e96bc4548",
+        "case": "unsupported_or_unresolved_earlier_loop_does_not_erase_a_reconstructed_cdr3",
+        "exit_code": 0,
+        "seconds": 0.3944178210804239,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_candidates-7ff2b6699368-8a17c344d2c1.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_tracks",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_tracks-747ee71bb73a5780",
+        "binary_sha256": "b24ac6e93843978ab59c10233aa68e8f653dede2fb10eb181c134aaa3768ac0b",
+        "case": "authored_track_preserves_source_and_distinguishes_framework_loop_and_j_evidence",
+        "exit_code": 0,
+        "seconds": 0.40370940999127924,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_tracks-b24ac6e93843-ed4de9acf009.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_tracks",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_tracks-747ee71bb73a5780",
+        "binary_sha256": "b24ac6e93843978ab59c10233aa68e8f653dede2fb10eb181c134aaa3768ac0b",
+        "case": "region_definition_has_literal_boundaries_and_preserves_exact_insertion_labels",
+        "exit_code": 0,
+        "seconds": 0.004867788986302912,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_tracks-b24ac6e93843-a9246fa018cf.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_tracks",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_tracks-747ee71bb73a5780",
+        "binary_sha256": "b24ac6e93843978ab59c10233aa68e8f653dede2fb10eb181c134aaa3768ac0b",
+        "case": "reports_bind_source_options_context_rows_and_resource_scope",
+        "exit_code": 0,
+        "seconds": 0.9193749309051782,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_tracks-b24ac6e93843-30e12a3f5b15.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_tracks",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_tracks-747ee71bb73a5780",
+        "binary_sha256": "b24ac6e93843978ab59c10233aa68e8f653dede2fb10eb181c134aaa3768ac0b",
+        "case": "tandem_tracks_keep_absolute_offsets_and_long_cdr3_labels_in_source_order",
+        "exit_code": 0,
+        "seconds": 0.3251237239455804,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_tracks-b24ac6e93843-eb52758fd8fb.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_tracks",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_tracks-747ee71bb73a5780",
+        "binary_sha256": "b24ac6e93843978ab59c10233aa68e8f653dede2fb10eb181c134aaa3768ac0b",
+        "case": "tied_observed_paths_keep_unresolved_rows_without_a_representative_fallback",
+        "exit_code": 0,
+        "seconds": 0.23431410803459585,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_tracks-b24ac6e93843-20fa623b5fbb.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_tracks",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_tracks-747ee71bb73a5780",
+        "binary_sha256": "b24ac6e93843978ab59c10233aa68e8f653dede2fb10eb181c134aaa3768ac0b",
+        "case": "truncated_n_terminus_stays_unresolved_and_track_construction_is_cancellable",
+        "exit_code": 0,
+        "seconds": 0.5874069109559059,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_tracks-b24ac6e93843-10d8ad40a28c.log"
+      },
+      {
+        "package": "collagene-antibody-numbering",
+        "target": "domain_tracks",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/domain_tracks-747ee71bb73a5780",
+        "binary_sha256": "b24ac6e93843978ab59c10233aa68e8f653dede2fb10eb181c134aaa3768ac0b",
+        "case": "unsupported_loop_is_unlabeled_and_does_not_remove_the_remaining_track",
+        "exit_code": 0,
+        "seconds": 0.2555165169760585,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-antibody-numbering-domain_tracks-b24ac6e93843-c6b9471b8fc6.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_core-d847a1f4089ffff3",
+        "binary_sha256": "78e965a2186bbd9e7520e2cba3156ce6d45908f809aafe2e42204fd3a58d1c4c",
+        "case": "cloning::golden_gate::protocol::tests::unresolved_native_selection_and_partial_capture_never_become_absent_alternatives",
+        "exit_code": 0,
+        "seconds": 8.113724570022896,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-collagene_core-78e965a2186b-5c41031ffdce.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_core-d847a1f4089ffff3",
+        "binary_sha256": "78e965a2186bbd9e7520e2cba3156ce6d45908f809aafe2e42204fd3a58d1c4c",
+        "case": "protein::antibody_export::tests::alignment_export_uses_actual_columns_without_numbering_gaps_or_retargeting_equal_rows",
+        "exit_code": 0,
+        "seconds": 0.7174464149866253,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-collagene_core-78e965a2186b-d543d30d51db.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_core-d847a1f4089ffff3",
+        "binary_sha256": "78e965a2186bbd9e7520e2cba3156ce6d45908f809aafe2e42204fd3a58d1c4c",
+        "case": "protein::antibody_export::tests::selected_region_exports_literal_calls_exact_labels_source_and_safe_html",
+        "exit_code": 0,
+        "seconds": 0.7225788600044325,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-collagene_core-78e965a2186b-843fa7590499.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_core-d847a1f4089ffff3",
+        "binary_sha256": "78e965a2186bbd9e7520e2cba3156ce6d45908f809aafe2e42204fd3a58d1c4c",
+        "case": "protein::antibody_export::tests::stale_sources_absent_candidates_and_unresolved_regions_cannot_be_exported_as_complete",
+        "exit_code": 0,
+        "seconds": 0.5616131739225239,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-collagene_core-78e965a2186b-b6d6e8153f8d.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "biology::editing_sequence_protocol::ordered_array_assess_and_export_roundtrip_through_actual_binary_worker",
+        "exit_code": 0,
+        "seconds": 0.04942733293864876,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-9a250269042b.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "biology::editing_sequence_protocol::prime_assess_and_export_roundtrip_through_actual_binary_worker",
+        "exit_code": 0,
+        "seconds": 0.0512093820143491,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-20ef2296cb47.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::alignment_antibody_protocol::alphabet_empty_row_source_size_cancellation_and_counts_only_scope_are_explicit",
+        "exit_code": 0,
+        "seconds": 0.40703998995013535,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-5015150ae086.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::alignment_antibody_protocol::literal_gap_projection_preserves_source_labels_and_equal_rows_never_retarget",
+        "exit_code": 0,
+        "seconds": 1.2434716479619965,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-b4cb09607317.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::alignment_antibody_protocol::malformed_projection_and_source_context_fail_even_with_rewritten_packet_checksums",
+        "exit_code": 0,
+        "seconds": 0.7198528740555048,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-ab1cdb67f136.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::alignment_antibody_protocol::mouse_heavy_alignment_mapping_preserves_gaps_and_reference_scope",
+        "exit_code": 0,
+        "seconds": 0.31373502395581454,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-f73d6cb92fbd.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::alignment_antibody_protocol::north_source_regions_keep_literal_alignment_gaps_and_exact_row_authority",
+        "exit_code": 0,
+        "seconds": 1.1722357500111684,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-ae5f9448331e.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::alignment_antibody_protocol::worker_session_and_current_binary_selectors_keep_native_row_evidence",
+        "exit_code": 0,
+        "seconds": 1.2673653879901394,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-8159224eeba6.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::antibody_protocol::canonical_region_selection_survives_worker_transport_with_independent_imgt_labels",
+        "exit_code": 0,
+        "seconds": 0.6973818689584732,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-434108e02160.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::antibody_protocol::mouse_heavy_reference_context_routes_without_extending_species_or_scheme_scope",
+        "exit_code": 0,
+        "seconds": 0.5997470669681206,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-325e6f3c6bf7.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::antibody_protocol::north_regions_survive_worker_transport_without_requiring_the_display_numbering_window",
+        "exit_code": 0,
+        "seconds": 1.3608828550204635,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-0c33279d75d1.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::antibody_protocol::rewritten_packet_checksums_cannot_hide_inconsistent_tracks_or_context",
+        "exit_code": 0,
+        "seconds": 1.450494418037124,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-bff3b488f4ed.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::antibody_protocol::scheme_and_definition_choices_bind_worker_requests_and_preserve_independent_regions",
+        "exit_code": 0,
+        "seconds": 0.8805017210543156,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-d0461682e51e.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::antibody_protocol::worker_sessions_use_one_current_source_options_bound_binary_analysis",
+        "exit_code": 0,
+        "seconds": 1.5601487589301541,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-04577ccf042d.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::antibody_reference_corpus::every_j_fr4_translation_matches_the_core_and_preserves_the_untranslated_terminal_base",
+        "exit_code": 0,
+        "seconds": 0.07410226506181061,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-d80da2169e0d.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::antibody_reference_corpus::every_reference_translation_and_cdr_boundary_agrees_with_the_existing_scientific_core",
+        "exit_code": 0,
+        "seconds": 0.12029406696092337,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-4869ec95700b.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::antibody_reference_corpus::exact_mouse_lambda_prefixes_and_all_admitted_j_extents_agree_with_native_translation",
+        "exit_code": 0,
+        "seconds": 0.018841200042515993,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-052f3b5d63c2.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "sequence",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/sequence-1bcc9cb00ac65d90",
+        "binary_sha256": "079181991cd4eaf704ff186ed5d3538b372ac5974426503dbd5ef84f953032f7",
+        "case": "protein::antibody_reference_corpus::mouse_captured_v_and_authored_fr4_segments_translate_with_the_existing_core",
+        "exit_code": 0,
+        "seconds": 0.062054170994088054,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-core-sequence-079181991cd4-600f667fe9ed.log"
+      },
+      {
+        "package": "collagene-mcp",
+        "target": "analysis",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/analysis-64538757fe66d4e5",
+        "binary_sha256": "fb2648bd9dbb7604269f0c97953488d2d9e061d3a8867a0137e00ea2bf36d360",
+        "case": "antibody_tools::antibody_tools_keep_explicit_limits_exact_sources_full_artifacts_and_readonly_state",
+        "exit_code": 0,
+        "seconds": 3.0225218549603596,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-mcp-analysis-fb2648bd9dbb-eb1faa7882c8.log"
+      },
+      {
+        "package": "collagene-mcp",
+        "target": "analysis",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/analysis-64538757fe66d4e5",
+        "binary_sha256": "fb2648bd9dbb7604269f0c97953488d2d9e061d3a8867a0137e00ea2bf36d360",
+        "case": "antibody_tools::mouse_antibody_sdk_binds_explicit_heavy_reference_scope_and_refuses_extrapolation",
+        "exit_code": 0,
+        "seconds": 0.39303173997905105,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-mcp-analysis-fb2648bd9dbb-2eda8296ecb7.log"
+      },
+      {
+        "package": "collagene-mcp",
+        "target": "analysis",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/analysis-64538757fe66d4e5",
+        "binary_sha256": "fb2648bd9dbb7604269f0c97953488d2d9e061d3a8867a0137e00ea2bf36d360",
+        "case": "antibody_tools::mouse_lambda_sdk_discovers_exact_sources_and_retains_frame_omission_and_end_alternatives",
+        "exit_code": 0,
+        "seconds": 0.49191490199882537,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-mcp-analysis-fb2648bd9dbb-445d95255210.log"
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-5cf6c2f6b7fb6d88",
+        "binary_sha256": "ef48f3004b7264e573fdb9c624a5585c5c042630787aa798ab49eaa5aafeab65",
+        "case": "biology::antibody::alignment_antibody_model::tests::focused_columns_keep_row_scope_but_equal_rows_foreign_epochs_and_stale_settings_do_not",
+        "exit_code": 0,
+        "seconds": 0.5418470300501212,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-web-collagene-web-ef48f3004b72-01075fea376b.log"
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-5cf6c2f6b7fb6d88",
+        "binary_sha256": "ef48f3004b7264e573fdb9c624a5585c5c042630787aa798ab49eaa5aafeab65",
+        "case": "biology::antibody::antibody_model::tests::exact_mouse_lambda_scope_stays_explicit_and_does_not_reuse_heavy_or_human_rules",
+        "exit_code": 0,
+        "seconds": 0.008070400916039944,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-web-collagene-web-ef48f3004b72-7d9126876cbb.log"
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-5cf6c2f6b7fb6d88",
+        "binary_sha256": "ef48f3004b7264e573fdb9c624a5585c5c042630787aa798ab49eaa5aafeab65",
+        "case": "biology::antibody::antibody_model::tests::identical_documents_different_events_epochs_and_settings_do_not_retarget_replies",
+        "exit_code": 0,
+        "seconds": 0.3810320330085233,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-web-collagene-web-ef48f3004b72-08459e974947.log"
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-5cf6c2f6b7fb6d88",
+        "binary_sha256": "ef48f3004b7264e573fdb9c624a5585c5c042630787aa798ab49eaa5aafeab65",
+        "case": "biology::antibody::antibody_model::tests::mouse_display_does_not_silently_convert_unsupported_human_rules",
+        "exit_code": 0,
+        "seconds": 0.01604941801633686,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-web-collagene-web-ef48f3004b72-45b831f5e301.log"
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-5cf6c2f6b7fb6d88",
+        "binary_sha256": "ef48f3004b7264e573fdb9c624a5585c5c042630787aa798ab49eaa5aafeab65",
+        "case": "cloning::methods::array_design_tests::tests::array_queue_preserves_occurrence_order_duplicates_and_equal_dna_event_identity",
+        "exit_code": 0,
+        "seconds": 0.027324240072630346,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-web-collagene-web-ef48f3004b72-507f42c98369.log"
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-5cf6c2f6b7fb6d88",
+        "binary_sha256": "ef48f3004b7264e573fdb9c624a5585c5c042630787aa798ab49eaa5aafeab65",
+        "case": "cloning::methods::array_design_tests::tests::array_stale_guards_cover_order_profile_work_event_and_epoch_without_mutating_queue_on_refusal",
+        "exit_code": 0,
+        "seconds": 0.021041259984485805,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-web-collagene-web-ef48f3004b72-f891c186c563.log"
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-5cf6c2f6b7fb6d88",
+        "binary_sha256": "ef48f3004b7264e573fdb9c624a5585c5c042630787aa798ab49eaa5aafeab65",
+        "case": "sources::array_references::tests::array_capture_admits_aggregate_source_bytes_before_any_owned_source_frame",
+        "exit_code": 0,
+        "seconds": 6.004697646014392,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-web-collagene-web-ef48f3004b72-4873764ef429.log"
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-5cf6c2f6b7fb6d88",
+        "binary_sha256": "ef48f3004b7264e573fdb9c624a5585c5c042630787aa798ab49eaa5aafeab65",
+        "case": "sources::array_references::tests::array_source_capture_preserves_historical_events_and_rejects_aliases",
+        "exit_code": 0,
+        "seconds": 0.025751089910045266,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-web-collagene-web-ef48f3004b72-87761fb975c3.log"
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-5cf6c2f6b7fb6d88",
+        "binary_sha256": "ef48f3004b7264e573fdb9c624a5585c5c042630787aa798ab49eaa5aafeab65",
+        "case": "sources::array_references::tests::opaque_event_identity_is_not_plaintext_delimiter_concatenation",
+        "exit_code": 0,
+        "seconds": 0.016868591075763106,
+        "log": "/big/temp/collagene2-source-recovery/test-collagene-web-collagene-web-ef48f3004b72-8279dcbbe015.log"
+      }
+    ]
+  },
+  "stdio": {
+    "command": [
+      "python3",
+      "scripts/mcp_smoke.py",
+      "/big/temp/collagene2-lean-target/debug/collagene-mcp"
+    ],
+    "binary_sha256": "99075f0274008e63c33e26fa58a935d6eba18862be200dbcbf5b68aa3e97ffa8",
+    "scope": "memory-only stdio; worker153/source corpus4 and formulation2026-11-29.2; no filesystem storage/browser/applicationHTTP/providers",
+    "exit_code": 0,
+    "seconds": 3.122990562929772
+  },
+  "layout": {
+    "rust_files": 1690,
+    "directories": 305,
+    "violations": 0,
+    "size_warnings": 0
+  },
+  "known_failures_resolved": [
+    "Array source capture now validates the actual event- namespace; current actual-history, opaque identity, resource and queue cases pass.",
+    "GG failed-selector fixture preserves earlier products with the new enclosing plan revision; actual raw failed-step alternatives remain visible."
+  ],
+  "unfinished_source_excluded_from_evidence": [
+    "Martin/AbM scratch",
+    "named-position/corpus-pin TCR foundation scratch",
+    "rhesus reference scratch",
+    "AHo and remaining accepted species/chain scope"
+  ]
+}

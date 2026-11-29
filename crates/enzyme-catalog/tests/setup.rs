@@ -13,7 +13,7 @@ fn formulation(catalog: &Catalog, id: &str) -> Formulation {
 #[test]
 fn literal_unit_assays_keep_product_substrates_buffers_and_storage_separate() {
     let catalog = Catalog::builtin().unwrap();
-    assert_eq!(catalog.edition().formulations.len(), 17);
+    assert_eq!(catalog.edition().formulations.len(), 29);
     for (id, substrate, buffer) in [
         ("R0104", "lambda DNA", "NEBuffer r2.1"),
         ("R3104", "lambda DNA", "rCutSmart"),

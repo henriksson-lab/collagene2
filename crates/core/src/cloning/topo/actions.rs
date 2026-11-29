@@ -226,9 +226,38 @@ fn inspect_preflighted(
 > {
     let original = &r.preparation;
     let prepared = topo::prepare_with_ancestry(inputs, original, capture.clone(), replay)?;
+    let fresh = topo::execute(&prepared, &original.engine_limits)?;
+    project_prepared(
+        inputs,
+        r,
+        preparation_revision,
+        prepared,
+        fresh,
+        capture.is_some(),
+        None,
+    )
+}
+
+/// Consume the SAME native execution after its source owner has validated any
+/// retained graph checkpoints. No report can recreate this execution capability.
+pub(super) fn project_prepared(
+    inputs: &[topo::Input],
+    r: &Request,
+    preparation_revision: String,
+    prepared: topo::PreparedContext,
+    fresh: physical::Executed,
+    capture: bool,
+    root_scope: Option<crate::verification::projection::TopoScope>,
+) -> Result<
+    (
+        Report,
+        Option<crate::verification::projection::GraphProjections>,
+    ),
+    Error,
+> {
+    let original = &r.preparation;
     let sources = topo::identities(&prepared.inputs);
     let context_revision = binding(&preparation_revision, &sources, r)?;
-    let fresh = topo::execute(&prepared, &original.engine_limits)?;
     let projection = projection::project_fresh(
         &prepared.evidence.substrates,
         &prepared.effective_steps,
@@ -253,7 +282,7 @@ fn inspect_preflighted(
                 m.metadata.insert("duplex_model".into(),ENGINE_VERSION.into());
                 m.metadata.insert("topo:actions_context".into(),context_revision.clone());
                 m.metadata.insert("topo:physical_evidence_required".into(),"true".into());
-                match topo_annotations::project_native(&prepared.inputs,&preparation,view,&m,capture.is_some()){
+                match topo_annotations::project_native(&prepared.inputs,&preparation,view,&m,capture){
                     Ok((evidence,captured))=>{receipts=captured;m.features=evidence.features.clone();annotations=Some(evidence);},
                     Err(error)=>bridge_notes.push(format!("Source annotations withheld: {error}. Actual duplex geometry remains retained; no substitute features were invented.")),
                 }
@@ -286,6 +315,7 @@ fn inspect_preflighted(
             prepared.source_origin_indices,
             prepared.native_origins,
             receipts,
+            root_scope,
         ),
     ))
 }

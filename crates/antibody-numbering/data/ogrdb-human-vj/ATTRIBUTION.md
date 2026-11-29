@@ -47,7 +47,7 @@ every retained translation with Collagene's existing Rust translation engine.
 [Numbering/delineation format](https://docs.airr-community.org/en/latest/datarep/germline.html).
 
 
-The current derived corpus format is version 2, replacing the V-only development
+The current derived corpus format is version 4, replacing the V-only development
 format directly. It has separate `v_entries` and `j_entries`; no old-format reader
 or migration is retained. Original provider release identities are preserved as
 source provenance, independently of this derived internal version.

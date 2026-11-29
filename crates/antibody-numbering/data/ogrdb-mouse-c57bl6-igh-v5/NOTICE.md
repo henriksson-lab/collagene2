@@ -59,7 +59,7 @@ fitness, VHH subtype, TCR or non-IMGT numbering claim is made.
 
 ## Current runtime admission
 
-`references.json` is a compact current Corpus-v3 projection: 95 functional V facts
+`references.json` is a compact current Corpus-v4 projection: 95 functional V facts
 and four J records. `runtime-provenance.json` pins its SHA-256, emitter SHA-256 and
 both source hashes. The maintainer-only stdlib `emit_runtime.py` verified those
 raw hashes and the independent 95-V/four-J translation fixture before emitting.

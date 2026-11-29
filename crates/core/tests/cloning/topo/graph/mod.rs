@@ -6,3 +6,5 @@ mod topo_graph_continuation;
 mod topo_graph_history;
 mod topo_graph_incomplete;
 mod topo_graph_protocol;
+
+mod topo_graph_material;

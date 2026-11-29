@@ -4,13 +4,14 @@
 use super::*;
 use collagene_model::PROTEIN_RESIDUES;
 use std::collections::BTreeSet;
-pub const REFERENCE_ENGINE: &str = "antibody-reference-corpus-3";
+pub const REFERENCE_ENGINE: &str = "antibody-reference-corpus-4";
 #[cfg(any(test, feature = "reference-curation"))]
 pub mod mouse_c57bl6;
 data! {
     pub enum Species {
         Human,
-        MouseC57Bl6
+        MouseC57Bl6,
+        MouseC57Bl6J
     }
 }
 data! {
@@ -35,6 +36,9 @@ data! {
     }
 }
 const HUMAN_DATA: &str = include_str!("../data/ogrdb-human-vj/references.json");
+pub(crate) const MOUSE_V_COLUMN_POLICY: &str = "Ordinals 1..104 of the paired provider-declared IMGT-gapped triplet columns, crosschecked against exact source coding DNA and CDR nucleotide intervals; JSON labels are absent.";
+pub(crate) const LAMBDA_J_POLICY: &str = "Exact C57BL/6J IGLV.1 plus provider all-strain IGLJ.1: raw J frame 2 is opaque; declared Phe at source nucleotide 8 gives offset 7. Authored conditional IMGT labels 118 through at most 128 cover only actual complete codons; exact per-allele terminal partial bases remain unnumbered. AIRR1.4/2.0 frame prose is retained as convention ambiguity, not a claim that the provider field is wrong. UWMQ lacks the admitted FGxG anchor and remains omitted with its source reason.";
+const LAMBDA_DATA: &str = include_str!("../data/ogrdb-mouse-c57bl6j-lambda-v1/references.json");
 const MOUSE_DATA: &str = include_str!("../data/ogrdb-mouse-c57bl6-igh-v5/references.json");
 data! {
     pub struct Excluded {
@@ -152,10 +156,36 @@ impl Corpus {
     pub fn j_entries(&self) -> &[JReference] {
         &self.j_entries
     }
+    pub fn diagnostics(&self) -> Result<Vec<String>> {
+        self.validate()?;
+        let mut notes = vec![format!(
+            "Authored conditional J labeling rule: {}; incomplete terminal codons remain unnumbered.",
+            self.j_label_rule
+        )];
+        if let SourcePolicy::MousePinnedColumns { j_phase_policy, .. } = &self.source_policy {
+            notes.push(j_phase_policy.clone());
+        }
+        for source in &self.sources {
+            for omitted in &source.excluded {
+                if omitted.sequence_type == "J" {
+                    notes.push(format!(
+                        "{}: omitted {}: {}",
+                        source.set_ref, omitted.allele_ref, omitted.reason
+                    ));
+                }
+            }
+        }
+        if self.species == Species::MouseC57Bl6J {
+            for entry in &self.j_entries {
+                notes.push(format!("{}: opaque raw frame {}; declared Phe starts at nucleotide {}; {} complete conditional J codons; labels {}; {} unnumbered terminal bases: {}.", entry.allele_ref, entry.provider_codon_frame, entry.provider_j_cdr3_end, entry.fr4_protein.len(), entry.fr4_positions.join(","), entry.trailing_nucleotides.len(), entry.trailing_nucleotides));
+            }
+        }
+        Ok(notes)
+    }
     pub fn revision(&self) -> Result<String> {
         self.validate()?;
         hash(
-            b"antibody-reference-corpus-3\0",
+            b"antibody-reference-corpus-4\0",
             &(REFERENCE_ENGINE, self),
             1 << 20,
         )
@@ -178,7 +208,7 @@ impl Corpus {
         }
         serde_json::to_writer(Count(1 << 20), self)
             .map_err(|_| Error::Limit("embedded reference bytes"))?;
-        if self.version != 3
+        if self.version != 4
             || self.sources.len() > 3
             || self.v_entries.len() > 354
             || self.j_entries.len() > 23
@@ -251,9 +281,41 @@ impl Corpus {
                     4,
                 )
             }
+            (
+                Species::MouseC57Bl6J,
+                SourcePolicy::MousePinnedColumns {
+                    gapped_sha256,
+                    v_label_evidence,
+                    atypical_anchors,
+                    j_phase_policy,
+                },
+            ) => {
+                if gapped_sha256
+                    != "487a1b335ffd369335059816a8b3d48b7eb01aefb6fcd618c8a223ebd8677e0a"
+                    || v_label_evidence != MOUSE_V_COLUMN_POLICY
+                    || !atypical_anchors.is_empty()
+                    || j_phase_policy != LAMBDA_J_POLICY
+                    || self.v_entries.iter().any(|entry| {
+                        entry.aligned_protein.as_bytes().get(22) != Some(&b'C')
+                            || entry.aligned_protein.as_bytes().get(40) != Some(&b'W')
+                            || entry.aligned_protein.as_bytes().get(103) != Some(&b'C')
+                    })
+                {
+                    return Err(Error::Invalid("mouse lambda pinned column/frame policy"));
+                }
+                (
+                    "mouse-C57BL6J-IGLV-and-provider-all-strain-IGLJ",
+                    vec![
+                        ("OGRDB:G00012", 1, "IGL", 3, 0),
+                        ("OGRDB:G00055", 1, "IGL", 0, 6),
+                    ],
+                    3,
+                    6,
+                )
+            }
             _ => return Err(Error::Invalid("species/reference-policy association")),
         };
-        if self.version != 3
+        if self.version != 4
             || self.license != "CC0-1.0"
             || self.license_url
                 != "https://ogrdb.airr-community.org/render_page/licensing_statement.html"
@@ -291,6 +353,24 @@ impl Corpus {
                     && (source.sha256
                         != "a557dc47e4946b015fcb5414c29c275783c464848fd13b8f4a0386c4d6e686e8"
                         || source.set_ref != "OGRDB:C57BL/6 IGH.5")
+                || self.species == Species::MouseC57Bl6J
+                    && match source.set_id.as_str() {
+                        "OGRDB:G00012" => {
+                            source.original_records != 3
+                                || !source.excluded.is_empty()
+                                || source.sha256
+                                    != "6a669951a30c635beb84dc142e67222ad130d8bee4c4cad626ed87643ab8dd8d"
+                                || source.set_ref != "OGRDB:C57BL/6J IGLV.1"
+                        }
+                        "OGRDB:G00055" => {
+                            source.original_records != 7
+                                || source.excluded.len() != 1
+                                || source.sha256
+                                    != "75726a61815f14f10d9c8a7d1f2b172af5fcd4a61f873a8e9d52332a2064e652"
+                                || source.set_ref != "OGRDB:IGLJ (all strains).1"
+                        }
+                        _ => true,
+                    }
                 || source.author.trim().is_empty()
                 || source.sha256.len() != 64
                 || !source
@@ -305,6 +385,10 @@ impl Corpus {
             for excluded in &source.excluded {
                 if !(if self.species == Species::Human {
                     excluded.reason == "not-functional-V-or-J"
+                } else if self.species == Species::MouseC57Bl6J {
+                    excluded.allele_ref == "OGRDB:Mus musculus:IGLJ-UWMQ.1"
+                        && excluded.sequence_type == "J"
+                        && excluded.reason == "provider-functional-without-canonical-J-FGxG-anchor"
                 } else {
                     matches!(
                         excluded.reason.as_str(),
@@ -395,11 +479,21 @@ impl Corpus {
                 || !(1..=3).contains(&entry.provider_codon_frame)
                 || entry.anchor_offset >= entry.coding_nucleotides.len()
                 || entry.provider_j_cdr3_end != entry.anchor_offset + 1
-                || entry.anchor_offset % 3 != usize::from(entry.provider_codon_frame - 1)
+                || if self.species == Species::MouseC57Bl6J {
+                    entry.provider_codon_frame != 2
+                        || entry.provider_j_cdr3_end != 8
+                        || entry.anchor_offset != 7
+                } else {
+                    entry.anchor_offset % 3 != usize::from(entry.provider_codon_frame - 1)
+                }
             {
                 return Err(Error::Invalid("J source interval/anchor/frame"));
             }
-            let expected_length = if entry.source == 0 { 11 } else { 10 };
+            let lambda_extended = self.species == Species::MouseC57Bl6J
+                && entry.allele_ref == "OGRDB:Mus musculus:IGLJ-PG3G.1";
+            let heavy = self.sources[entry.source].locus == "IGH";
+            let expected_length = if heavy || lambda_extended { 11 } else { 10 };
+            let expected_partial = if lambda_extended { 2 } else { 1 };
             let end = entry.anchor_offset + entry.fr4_nucleotides.len();
             if entry.fr4_protein.len() != expected_length
                 || entry.fr4_nucleotides.len() != expected_length * 3
@@ -410,7 +504,7 @@ impl Corpus {
                 || entry.coding_nucleotides.get(entry.anchor_offset..end)
                     != Some(entry.fr4_nucleotides.as_str())
                 || entry.coding_nucleotides.get(end..) != Some(entry.trailing_nucleotides.as_str())
-                || entry.trailing_nucleotides.len() != 1
+                || entry.trailing_nucleotides.len() != expected_partial
                 || !entry
                     .fr4_protein
                     .bytes()
@@ -419,10 +513,7 @@ impl Corpus {
                 return Err(Error::Invalid("J FR4 complete-codon extent/labels"));
             }
             let aa = entry.fr4_protein.as_bytes();
-            if aa[0] != if entry.source == 0 { b'W' } else { b'F' }
-                || aa[1] != b'G'
-                || aa[3] != b'G'
-            {
+            if aa[0] != if heavy { b'W' } else { b'F' } || aa[1] != b'G' || aa[3] != b'G' {
                 return Err(Error::Invalid("J FR4 anchor motif"));
             }
             j_counts[entry.source] += 1;
@@ -441,9 +532,11 @@ impl Corpus {
 pub fn load(species: &Species) -> Result<&'static Corpus> {
     static HUMAN: std::sync::OnceLock<Corpus> = std::sync::OnceLock::new();
     static MOUSE: std::sync::OnceLock<Corpus> = std::sync::OnceLock::new();
+    static LAMBDA: std::sync::OnceLock<Corpus> = std::sync::OnceLock::new();
     let (slot, data) = match species {
         Species::Human => (&HUMAN, HUMAN_DATA),
         Species::MouseC57Bl6 => (&MOUSE, MOUSE_DATA),
+        Species::MouseC57Bl6J => (&LAMBDA, LAMBDA_DATA),
     };
     if let Some(corpus) = slot.get() {
         return Ok(corpus);

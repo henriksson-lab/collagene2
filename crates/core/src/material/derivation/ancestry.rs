@@ -31,6 +31,7 @@ pub(super) struct Capture {
     applied: Vec<Applied>,
     unavailable: Option<&'static str>,
     oe: Option<crate::cloning::overlap::extension::execution::NativeStages>,
+    graph: Option<crate::verification::projection::GraphProjections>,
 }
 impl Capture {
     pub fn new(budget: TraceBudget, context_revision: &str) -> Self {
@@ -41,6 +42,7 @@ impl Capture {
             applied: vec![],
             unavailable: None,
             oe: None,
+            graph: None,
         }
     }
     pub fn source(
@@ -163,11 +165,32 @@ impl Capture {
     pub fn unavailable(&mut self, reason: &'static str) {
         self.unavailable = Some(reason);
     }
+    pub fn graph(&mut self, receipts: Option<crate::verification::projection::GraphProjections>) {
+        if receipts.is_none() {
+            self.unavailable("Selected graph native source/feature receipt retention was refused");
+        }
+        self.graph = receipts;
+    }
+    pub fn budget(&self) -> TraceBudget {
+        self.budget.clone()
+    }
     pub fn finish(self, product: &Molecule) -> Result<ReconstructionTrace, Error> {
         if let Some(reason) = self.unavailable {
             return Err(Error::Unsupported(reason.into()));
         }
         let mut builder = TraceBuilder::for_material(self.budget, &self.context_revision)?;
+        if let Some(graph) = self.graph {
+            if !self.roots.is_empty() || !self.applied.is_empty() || self.oe.is_some() {
+                return Err(Error::Format(
+                    "Graph receipt cannot be mixed with another derivation kernel".into(),
+                ));
+            }
+            let mut step = NativeStep::new(Some(&mut builder), 0);
+            let mut destination = None;
+            step.graph_sources(&[], &mut destination, product, Some(graph));
+            step.finish(destination, Some(product))?;
+            return Ok(builder.finish());
+        }
         let mut tokens = Vec::with_capacity(self.roots.len());
         for root in &self.roots {
             tokens.push(if root.retained.is_none() {

@@ -159,11 +159,16 @@ fn fixture() -> (Workspace, EventBinding, String, String, String) {
     w.documents[0].undo_events.push(old.event_id);
     w.documents[0].head = revision.clone();
     w.documents[0].head_event = Some(e.id);
-    let bytes = b"private presentation state".to_vec();
+    let private_table = collagene_core::formats::oligos::import_oligos(
+        "Name,Sequence\nPrivate oligo,ACGT\n",
+        &Default::default(),
+    )
+    .unwrap();
+    let bytes = serde_json::to_vec(&private_table).unwrap();
     w.attachments.insert(
         blake3::hash(&bytes).to_hex().to_string(),
         WorkspaceAttachment {
-            kind: "oligo-table-v1".into(),
+            kind: collagene_core::formats::oligos::TABLE_KIND.into(),
             name: "Private UI".into(),
             media_type: "application/json".into(),
             bytes,
@@ -196,7 +201,7 @@ fn actual_pcr_digest_fragment_public_and_private_closure_preserve_fresh_material
                 .workspace
                 .attachments
                 .values()
-                .all(|a| a.kind != "oligo-table-v1")
+                .all(|a| a.kind != collagene_core::formats::oligos::TABLE_KIND)
         );
         assert!(
             projected

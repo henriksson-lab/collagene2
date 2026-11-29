@@ -85,6 +85,17 @@ fn evaluate_native(
     scientific: &mut ReplayBudget<'_>,
     capture_ancestry: Option<super::ancestry::TraceBudget>,
 ) -> Evaluation {
+    scientific.with_native_evaluation(|scientific| {
+        evaluate_native_inner(plan, target, scientific, capture_ancestry)
+    })
+}
+
+fn evaluate_native_inner(
+    plan: &DesignPlan,
+    target: &Molecule,
+    scientific: &mut ReplayBudget<'_>,
+    capture_ancestry: Option<super::ancestry::TraceBudget>,
+) -> Evaluation {
     let mut report = VerificationReport {
         standard_review: None,
         plan_revision: String::new(), target_revision: String::new(),
@@ -171,7 +182,7 @@ fn evaluate_native(
     if execution.assess_standard(plan).is_err() {
         return execution.refuse_evidence();
     }
-    execution.finish()
+    execution.finish(plan)
 }
 
 /// Coordinate comparison only; this helper confers no physical or report authority.

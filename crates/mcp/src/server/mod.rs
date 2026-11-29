@@ -90,6 +90,10 @@ impl Default for CollageneServer {
             session: Session::default(),
             tool_router: Self::analysis_router()
                 + Self::codon_router()
+                + Self::codon_library_router()
+                + Self::variant_guides_router()
+                + Self::prime_editing_router()
+                + Self::crispr_arrays_router()
                 + Self::design_checks_router()
                 + Self::ivt_router()
                 + Self::ivt_linearization_router()
@@ -101,6 +105,7 @@ impl Default for CollageneServer {
                 + Self::base_editing_router()
                 + Self::assembly_intents_router()
                 + Self::assembly_router()
+                + Self::hierarchical_fusion_router()
                 + Self::catalog_router()
                 + Self::cloning_router()
                 + Self::genome_router()

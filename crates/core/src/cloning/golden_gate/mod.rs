@@ -14,6 +14,9 @@ use collagene_model::{Error, Molecule, Topology};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
+pub mod hierarchical_fusion;
+pub mod pool_scope;
+
 pub const MODEL: &str = "positional-checked-digest/one-copy-fragment-pool-1";
 const MAX_POOL: usize = 128;
 const MAX_REPORT_BASES: usize = 16 * 1024 * 1024;
@@ -57,6 +60,23 @@ pub struct GoldenGateOptions {
     pub max_products: usize,
     pub max_states: usize,
 }
+impl GoldenGateOptions {
+    pub fn validate(&self) -> Result<(), Error> {
+        if self.min_fragments == 0
+            || self.min_fragments > self.max_fragments
+            || self.max_fragments > 32
+            || self.max_products == 0
+            || self.max_products > 1000
+            || self.max_states == 0
+            || self.max_states > 1_000_000
+        {
+            return Err(bad(
+                "Golden Gate requires fragment bounds 1–32, products 1–1000 and states 1–1,000,000",
+            ));
+        }
+        Ok(())
+    }
+}
 impl Default for GoldenGateOptions {
     fn default() -> Self {
         Self {
@@ -91,6 +111,7 @@ pub struct GoldenGateFragment {
     pub right_end: Option<End>,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct OrientedFragment {
     /// Index into GoldenGateReport.fragments, not the original input list.
     pub fragment: usize,
@@ -302,6 +323,7 @@ struct Search<'a> {
     report: &'a mut GoldenGateReport,
     tracked_fragments: Vec<TrackedDuplex>,
     selected_index: Option<usize>,
+    resolution_path: Option<Vec<pool_scope::PathPart>>,
     selected: Option<TrackedDuplex>,
     budget: &'a mut CleavageBudget,
     report_bytes: usize,
@@ -401,8 +423,26 @@ impl Search<'_> {
             )
             .filter(|n| *n <= 32 * 1024 * 1024 - 65536)
             .ok_or(Error::TooLarge)?;
-        if self.selected_index == Some(self.report.candidates.len()) {
-            self.selected = Some(product)
+        let selected = if let Some(expected) = &self.resolution_path {
+            candidate.path.len() == expected.len()
+                && candidate.path.iter().zip(expected).all(|(part, expected)| {
+                    let actual = &self.report.fragments[part.fragment];
+                    actual.source_index == expected.source_index
+                        && actual.fragment_index == expected.fragment_index
+                        && part.reverse == expected.reverse
+                })
+        } else {
+            self.selected_index == Some(self.report.candidates.len())
+        };
+        if selected {
+            if self.resolution_path.is_some() && self.selected.is_some() {
+                return Err(Error::Unsupported(
+                    "Native physical path is not uniquely represented in the finite enumeration"
+                        .into(),
+                ));
+            }
+            self.selected_index = Some(self.report.candidates.len());
+            self.selected = Some(product);
         }
         self.stored_bases += bases;
         self.report.candidates.push(candidate);
@@ -481,6 +521,8 @@ pub fn simulate(
 pub struct FreshGoldenGate {
     pub report: GoldenGateReport,
     pub selected: Option<TrackedDuplex>,
+    pub(crate) selected_index: Option<usize>,
+    pub(crate) path_resolved: bool,
     _private: (),
 }
 pub fn simulate_tracked(
@@ -490,22 +532,28 @@ pub fn simulate_tracked(
     selected_index: Option<usize>,
     budget: &mut CleavageBudget,
 ) -> Result<FreshGoldenGate, Error> {
+    simulate_native(inputs, substrates, options, selected_index, budget, None)
+}
+/// Same native chemistry with an optional invocation-local assay observer.
+pub(crate) fn simulate_native(
+    inputs: &[Molecule],
+    substrates: &[TrackedDuplex],
+    options: &GoldenGateOptions,
+    selected_index: Option<usize>,
+    budget: &mut CleavageBudget,
+    scope: Option<pool_scope::Target<'_>>,
+) -> Result<FreshGoldenGate, Error> {
+    let resolution_path = scope
+        .as_ref()
+        .and_then(|scope| scope.resolution_path())
+        .map(<[_]>::to_vec);
+    let path_resolved = resolution_path.is_some();
     if inputs.len() != substrates.len() {
         return Err(bad("Golden Gate source/tracked substrate counts differ"));
     }
-    if inputs.is_empty()
-        || inputs.len() > 32
-        || options.min_fragments == 0
-        || options.min_fragments > options.max_fragments
-        || options.max_fragments > 32
-        || options.max_products == 0
-        || options.max_products > 1000
-        || options.max_states == 0
-        || options.max_states > 1_000_000
-    {
-        return Err(bad(
-            "Golden Gate needs 1–32 inputs, fragment bounds 1–32, products 1–1000 and search states 1–1,000,000",
-        ));
+    options.validate()?;
+    if inputs.is_empty() || inputs.len() > 32 {
+        return Err(bad("Golden Gate requires 1–32 source substrates"));
     }
     collagene_model::bounds::model_preflight(&inputs.iter().collect::<Vec<_>>())?;
     crate::encoding::bounded_json::hash(&(inputs, substrates))?;
@@ -645,9 +693,14 @@ pub fn simulate_tracked(
         report.enumeration_complete = false;
         report.truncation_reasons.push("Requested pool withheld: one or more complete source fragment sets are unresolved; no available subset was substituted".into());
         crate::encoding::bounded_json::hash(&report)?;
+        if let (Some(scope), Some(selected)) = (scope, selected_index) {
+            scope.record(&report, &[], selected);
+        }
         return Ok(FreshGoldenGate {
             report,
             selected: None,
+            selected_index: None,
+            path_resolved,
             _private: (),
         });
     }
@@ -696,7 +749,8 @@ pub fn simulate_tracked(
     let mut search = Search {
         report: &mut report,
         tracked_fragments,
-        selected_index,
+        selected_index: if path_resolved { None } else { selected_index },
+        resolution_path,
         selected: None,
         budget,
         report_bytes: 0,
@@ -717,6 +771,10 @@ pub fn simulate_tracked(
             break;
         }
     }
+    let selected_index = search.selected_index;
+    if let (Some(scope), Some(selected)) = (scope, selected_index) {
+        scope.record(search.report, &search.tracked_fragments, selected);
+    }
     let selected = search.selected.take();
     drop(search);
     report.comparisons = budget.used();
@@ -734,6 +792,8 @@ pub fn simulate_tracked(
     Ok(FreshGoldenGate {
         report,
         selected,
+        selected_index,
+        path_resolved,
         _private: (),
     })
 }
@@ -745,3 +805,7 @@ pub mod junction_edit;
 pub mod prepared;
 pub mod primers;
 pub mod reaction;
+
+pub mod plan_reaction;
+pub mod protocol;
+mod report;

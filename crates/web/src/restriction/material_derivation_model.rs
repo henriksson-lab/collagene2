@@ -1359,7 +1359,7 @@ mod terminal_processing_tests {
         let old_primers = frame
             .attachments
             .values()
-            .filter(|a| a.kind == "oligo-table-v1")
+            .filter(|a| a.kind == collagene_core::formats::oligos::TABLE_KIND)
             .count();
         let action = native::TerminalAction::Tail3Prime {
             base: TailingBase::A,
@@ -1389,7 +1389,7 @@ mod terminal_processing_tests {
             reopened
                 .attachments
                 .values()
-                .filter(|a| a.kind == "oligo-table-v1")
+                .filter(|a| a.kind == collagene_core::formats::oligos::TABLE_KIND)
                 .count(),
             old_primers
         );

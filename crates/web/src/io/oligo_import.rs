@@ -47,6 +47,7 @@ pub fn OligoImport(
     );
     let delimiter = RwSignal::new(initial_options.delimiter);
     let has_header = RwSignal::new(initial_options.has_header);
+    let purpose = RwSignal::new(initial_options.purpose);
     let name = RwSignal::new(initial_options.columns.name.to_string());
     let val = |index: Option<usize>| index.map(|i| i.to_string()).unwrap_or_default();
     let ordered = RwSignal::new(val(initial_options.columns.ordered_sequence));
@@ -119,6 +120,7 @@ pub fn OligoImport(
         };
         let options = (|| {
             Ok::<_, String>(OligoImportOptions {
+                purpose: purpose.get_untracked(),
                 delimiter: delimiter.get_untracked(),
                 has_header: has_header.get_untracked(),
                 columns: ColumnMapping {
@@ -160,13 +162,32 @@ pub fn OligoImport(
         <div class="oligo-import"><p>"Map the source columns explicitly. Modified or unsupported oligos remain in the collection; they are never stripped into ordinary DNA. Quantities are source fields, not stock management."</p>
         <label>"CSV/TSV source"<textarea aria-label="Oligo table source" rows="7" prop:value=move||source.get() on:input=move|e|{source.set(event_target_value(&e));headers.set(Vec::new());reset.run(());}/></label>
         <div class="oligo-grid"><label>"Delimiter"<select aria-label="Oligo table delimiter" prop:value=move||if delimiter.get()==Delimiter::Tab{"tab"}else{"comma"} on:change=move|e|{delimiter.set(if event_target_value(&e)=="tab"{Delimiter::Tab}else{Delimiter::Comma});headers.set(Vec::new());reset.run(());}><option value="comma">"Comma (CSV)"</option><option value="tab">"Tab (TSV)"</option></select></label><label class="oligo-check"><input type="checkbox" aria-label="Oligo table has header" prop:checked=move||has_header.get() on:change=move|e|{has_header.set(event_target::<web_sys::HtmlInputElement>(&e).checked());headers.set(Vec::new());reset.run(());}/>"First record is a header"</label></div>
+        <label>"Intended use"
+            <select prop:value=move || if purpose.get()==oligo_formats::OligoPurpose::Primer {"primer"} else {"design"}
+                on:change=move |event| {
+                    purpose.set(if event_target_value(&event)=="design" {oligo_formats::OligoPurpose::SequenceDesign} else {oligo_formats::OligoPurpose::Primer});
+                    reset.run(());
+                }>
+                <option value="primer">"Primer fields"</option>
+                <option value="design">"Sequence design / mixture; annealing unassessed"</option>
+            </select>
+        </label>
         <button class="button secondary" on:click=read>"Read oligo columns"</button>
         <Show when=move||!headers.with(|h|h.is_empty())><div class="oligo-grid"><ColumnChoice label="Oligo name column" value=name headers=headers on_change=reset/><ColumnChoice label="Oligo ordered sequence column" value=ordered headers=headers on_change=reset/><ColumnChoice label="Oligo annealing column" value=domain headers=headers on_change=reset/><ColumnChoice label="Oligo tail column" value=tail headers=headers on_change=reset/><ColumnChoice label="Oligo modification column" value=modification headers=headers on_change=reset/><ColumnChoice label="Oligo amount column" value=amount headers=headers on_change=reset/><ColumnChoice label="Oligo unit column" value=unit headers=headers on_change=reset/></div><button class="button primary" on:click=interpret>"Interpret oligo table"</button></Show>
         <p class="oligo-status" role="status">{move||status.get()}</p>
-        {move||table.get().map(|table|{let collection=table.clone();let original=table.clone();let csv=table.clone();let tsv=table.clone();let count=table.records.len();let start=page.get()*100;let rows=table.records.iter().skip(start).take(100).cloned().collect::<Vec<_>>();view!{
+        {move || table.get().map(|table| {
+            let collection = table.clone();
+            let original = table.clone();
+            let csv = table.clone();
+            let tsv = table.clone();
+            let count = table.records.len();
+            let start = page.get() * 100;
+            let rows = table.records.iter().skip(start).take(100).cloned().collect::<Vec<_>>();
+            let sequence_design = table.options.purpose == oligo_formats::OligoPurpose::SequenceDesign;
+            view! {
             <section class="oligo-result"><h3>{format!("{} retained source rows",count)}</h3><ul>{table.warnings.iter().cloned().map(|w|view!{<li>{w}</li>}).collect_view()}</ul>
             <div class="oligo-actions"><button class="button secondary" on:click=move|_|{let Some(t)=table_state.get_untracked()else{return;};let start=page.get_untracked()*100;selected.update(|s|for r in t.records.iter().skip(start).take(100).filter(|r|r.primer.is_some()){s.insert(r.row_index);});}>"Select convertible rows on page"</button><button class="button secondary" on:click=move|_|selected.set(BTreeSet::new())>"Clear oligo selection"</button></div>
-            <div class="oligo-table-wrap"><table><thead><tr><th>"Open"</th><th>"Source row / name"</th><th>"Ordered source / status"</th></tr></thead><tbody>{rows.into_iter().map(|row|{let index=row.row_index;let convertible=row.primer.is_some();let name=row.name;let sequence=row.raw_ordered_sequence.or(row.raw_annealing_sequence).unwrap_or_default();view!{<tr><td><input type="checkbox" aria-label=format!("Select oligo row {}",index+1) disabled=!convertible prop:checked=move||selected.with(|s|s.contains(&index)) on:change=move|e|{let checked=event_target::<web_sys::HtmlInputElement>(&e).checked();selected.update(|s|{if checked{s.insert(index);}else{s.remove(&index);}});}/></td><td>{format!("{} · {}",index+1,name.chars().take(160).collect::<String>())}</td><td><code>{sequence.chars().take(200).collect::<String>()}</code><p>{if convertible{"Unmodified DNA fields are consistent"}else{"Evidence only · unsupported notation/modification or inconsistent fields"}}</p><details><summary>"Row diagnostics"</summary><ul>{row.diagnostics.into_iter().map(|w|view!{<li>{w}</li>}).collect_view()}</ul></details></td></tr>}}).collect_view()}</tbody></table></div>
+            <div class="oligo-table-wrap"><table><thead><tr><th>"Open"</th><th>"Source row / name"</th><th>"Ordered source / status"</th></tr></thead><tbody>{rows.into_iter().map(|row|{let index=row.row_index;let convertible=row.primer.is_some();let name=row.name;let sequence=row.raw_ordered_sequence.or(row.raw_annealing_sequence).unwrap_or_default();view!{<tr><td><input type="checkbox" aria-label=format!("Select oligo row {}",index+1) disabled=!convertible prop:checked=move||selected.with(|s|s.contains(&index)) on:change=move|e|{let checked=event_target::<web_sys::HtmlInputElement>(&e).checked();selected.update(|s|{if checked{s.insert(index);}else{s.remove(&index);}});}/></td><td>{format!("{} · {}",index+1,name.chars().take(160).collect::<String>())}</td><td><code>{sequence.chars().take(200).collect::<String>()}</code><p>{if sequence_design{"Sequence-design record · annealing unassessed"}else if convertible{"Unmodified DNA fields are consistent"}else{"Evidence only · unsupported notation/modification or inconsistent fields"}}</p><details><summary>"Row diagnostics"</summary><ul>{row.diagnostics.into_iter().map(|w|view!{<li>{w}</li>}).collect_view()}</ul></details></td></tr>}}).collect_view()}</tbody></table></div>
             <div class="oligo-actions"><button class="button secondary" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous oligo rows"</button><button class="button secondary" disabled=move||{(page.get()+1)*100>=count} on:click=move|_|page.update(|p|*p+=1)>"Next oligo rows"</button><span>{move||format!("{} selected",selected.with(BTreeSet::len))}</span></div>
             <div class="oligo-actions"><button class="button primary" disabled=move||selected.with(BTreeSet::is_empty) on:click=move|_|save(selected.get_untracked().into_iter().collect())>"Keep collection and open selected primers"</button><button class="button secondary" on:click=move|_|save(Vec::new())>"Keep oligo collection only"</button></div>
             <div class="oligo-actions"><button class="button secondary" on:click=move|_|match serde_json::to_vec(collection.as_ref()){Ok(bytes)=>crate::io::download::download_with_completion("oligo-collection.json","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e)}}),Err(e)=>status.set(e.to_string())}>"Download oligo collection"</button><button class="button secondary" on:click=move|_|match original.original_bytes(){Ok(bytes)=>crate::io::download::download_with_completion("original-oligos.txt","text/plain",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e)}}),Err(e)=>status.set(e.to_string())}>"Download original oligo table"</button><button class="button secondary" on:click=move|_|match oligo_formats::export_oligos(&csv,Delimiter::Comma,TableExportMode::SpreadsheetSafe){Ok(report)=>{crate::io::download::download_with_completion("oligo-order-sheet.csv","text/csv",report.text.as_bytes(),move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e)} else {status.set(report.warnings.join(" "))}})},Err(e)=>status.set(e.to_string())}>"Spreadsheet-safe oligo CSV"</button><button class="button secondary" on:click=move|_|match oligo_formats::export_oligos(&tsv,Delimiter::Tab,TableExportMode::SpreadsheetSafe){Ok(report)=>{crate::io::download::download_with_completion("oligo-order-sheet.tsv","text/tab-separated-values",report.text.as_bytes(),move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e)} else {status.set(report.warnings.join(" "))}})},Err(e)=>status.set(e.to_string())}>"Spreadsheet-safe oligo TSV"</button></div>

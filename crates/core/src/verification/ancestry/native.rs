@@ -328,6 +328,26 @@ impl<'a> NativeStep<'a> {
             roots.push((token, actual));
         }
         for receipt in receipts.projections {
+            if receipt.reference.map.is_empty()
+                && receipt.reference.native.projection.features.is_empty()
+                && receipt
+                    .reference
+                    .native
+                    .destination_feature_indices
+                    .is_empty()
+                && receipt.reference.introduced.is_empty()
+                && receipt
+                    .reference
+                    .native
+                    .previous_feature_indices
+                    .iter()
+                    .enumerate()
+                    .all(|(index, retained)| index == *retained)
+            {
+                // The graph retains documentary unmapped/dropped-source facts,
+                // but an unused role contributes no actual product ancestry edge.
+                continue;
+            }
             let Some((token, source)) = roots.get(receipt.input) else {
                 self.unavailable("native graph receipt source exceeds actual expansion roots");
                 return;
@@ -338,7 +358,7 @@ impl<'a> NativeStep<'a> {
                 destination,
                 molecule,
                 &receipt.reference,
-                ProjectionKind::ReferenceCorrespondence,
+                receipt.kind,
                 &[],
                 IntroductionKind::NewlySynthesizedUnmappedCalls,
             );

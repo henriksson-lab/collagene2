@@ -184,7 +184,7 @@ impl CollageneServer {
         }
         self.compute(move || {
             let profiles = standards::catalogue().map_err(bad)?;
-            if profiles.len() > 32 {
+            if profiles.len() > standards::MAX_CATALOGUE_PROFILES {
                 return Err(bad("assembly-standard catalogue exceeds its discovery bound"));
             }
             let authority = "Installed documentary sequence-format profiles only; no experimental success or complete-standard compliance";

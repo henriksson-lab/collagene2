@@ -101,7 +101,15 @@ pub enum SearchLimit {
 // Intended joining pairs and literal, unpaired physical competitors. Linear
 // terminal keys in Report are assembly-top keys; the right physical 5′ end
 // therefore has the reverse-complement orientation.
-dto! {#[derive(PartialEq,Eq)] pub struct EndScope {pub intended_junctions:Vec<String>,pub physical_competitors:Vec<String>}}
+dto! {
+    #[derive(PartialEq, Eq)]
+    pub struct EndScope {
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 32>")]
+        pub intended_junctions: Vec<String>,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 256>")]
+        pub physical_competitors: Vec<String>,
+    }
+}
 pub(crate) fn candidate_end_scope(
     report: &Report,
     candidate: &Candidate,
@@ -295,95 +303,94 @@ fn from_intent(intent: &Intent, r: &Request) -> Result<String, Error> {
     crate::encoding::bounded_json::hash(&(ENGINE_VERSION, pins, r))
 }
 #[derive(Clone)]
-struct Geometry {
-    start: i64,
-    end: i64,
-    core_start: i64,
-    core_end: i64,
+pub(crate) struct Geometry {
+    pub start: i64,
+    pub end: i64,
+    pub core_start: i64,
+    pub core_end: i64,
 }
-fn geometries(
-    intent: &Intent,
-    r: &Request,
+/// Borrowed placement facts shared by original-reference design and actual
+/// native producer bindings. These are not an executable/persisted stage graph.
+pub(crate) struct LayoutRow {
+    pub start: i64,
+    pub end: i64,
+    pub core_start: i64,
+    pub core_end: i64,
+    pub reverse: bool,
+    pub primer_encoded_suffix: usize,
+    pub primer_lengths: Option<(usize, usize)>,
+}
+pub(crate) struct Layout<'a> {
+    pub sequence: &'a str,
+    pub circular: bool,
+    pub rows: &'a [LayoutRow],
+    pub tail_overhead: usize,
+    pub overhang_length: usize,
+}
+pub(crate) fn bound_geometries(
+    layout: &Layout<'_>,
     shifts: &[i32],
-    k: usize,
 ) -> Result<Option<Vec<Geometry>>, Error> {
-    let n = r.base.rows.len();
-    let count = n - 1 + usize::from(r.base.base.circular);
-    if shifts.len() != count {
-        return Err(bad("wrong ordered junction count"));
+    let n = layout.rows.len();
+    if n == 0 || n > MAX_ROWS || shifts.len() != n - 1 + usize::from(layout.circular) {
+        return Err(bad("wrong bounded ordered junction count"));
     }
-    for (i, shift) in shifts.iter().enumerate() {
-        let bounds = r
-            .windows
-            .iter()
-            .find(|w| w.junction == i)
-            .map(|w| (w.min_shift, w.max_shift))
-            .unwrap_or((0, 0));
-        if *shift < bounds.0 || *shift > bounds.1 {
-            return Err(bad("candidate exceeds declared placement windows"));
-        }
+    let k = layout.overhang_length;
+    if !matches!(k, 3 | 4) {
+        return Err(bad("unsupported placement overhang length"));
     }
     let mut result = Vec::with_capacity(n);
-    for (i, (f, row)) in intent
-        .adjusted_fragments
-        .iter()
-        .zip(&r.base.rows)
-        .enumerate()
-    {
-        let f = f.reference_fragment()?;
-        let old = &intent.fragments[i];
-        let s = old.output_start as i64;
-        let e = old.output_end as i64;
-        let core_end = s + (f.end - f.start) as i64;
+    for (i, row) in layout.rows.iter().enumerate() {
         let incoming = if i > 0 {
             shifts[i - 1]
-        } else if r.base.base.circular {
+        } else if layout.circular {
             shifts[n - 1]
         } else {
             0
         };
-        let outgoing = if i + 1 < n || r.base.base.circular {
+        let outgoing = if i + 1 < n || layout.circular {
             shifts[i]
         } else {
             0
         };
-        let start = s + i64::from(incoming);
-        let end = e + i64::from(outgoing);
-        let cs = start.max(s);
-        let ce = end.min(core_end);
+        let start = row
+            .start
+            .checked_add(i64::from(incoming))
+            .ok_or(Error::TooLarge)?;
+        let end = row
+            .end
+            .checked_add(i64::from(outgoing))
+            .ok_or(Error::TooLarge)?;
+        let cs = start.max(row.core_start);
+        let ce = end.min(row.core_end);
         if end <= start || ce <= cs || cs - start > 200 || end - ce > 200 {
             return Ok(None);
         }
-        if !r.base.base.circular && (start < 0 || end > intent.target.sequence.len() as i64) {
+        if !layout.circular && (start < 0 || end > layout.sequence.len() as i64) {
             return Ok(None);
         }
-        match row {
-            Row::Retain(_) => {
-                if start != s || end != e {
+        match row.primer_lengths {
+            None => {
+                if start != row.start || end != row.end {
                     return Ok(None);
                 }
             }
-            Row::DesignPcr {
-                forward_length,
-                reverse_length,
-                ..
-            } => {
+            Some((forward_length, reverse_length)) => {
                 let core = (ce - cs) as usize;
-                let annealed = core.checked_sub(if f.reverse { k } else { 0 });
+                let annealed = core.checked_sub(row.primer_encoded_suffix);
                 if core <= k || annealed.is_none_or(|a| a < forward_length + reverse_length) {
                     return Ok(None);
                 }
-                let tail = r.base.clamp.len()
-                    + r.base.enzyme.profile().recognition.len()
-                    + r.base.spacer.len();
                 let prefix = (cs - start) as usize;
                 let suffix = (end - ce) as usize;
-                let (ft, rt) = if f.reverse {
-                    (k + suffix, k + prefix)
+                let (ft, rt) = if row.reverse {
+                    (k + suffix, row.primer_encoded_suffix + prefix)
                 } else {
                     (prefix, k + suffix)
                 };
-                if forward_length + tail + ft > 200 || reverse_length + tail + rt > 200 {
+                if forward_length + layout.tail_overhead + ft > 200
+                    || reverse_length + layout.tail_overhead + rt > 200
+                {
                     return Ok(None);
                 }
             }
@@ -397,13 +404,85 @@ fn geometries(
     }
     Ok(Some(result))
 }
+fn geometries(
+    intent: &Intent,
+    r: &Request,
+    shifts: &[i32],
+    k: usize,
+) -> Result<Option<Vec<Geometry>>, Error> {
+    if shifts.len() != r.base.rows.len() - 1 + usize::from(r.base.base.circular) {
+        return Err(bad("wrong ordered junction count"));
+    }
+    for (i, shift) in shifts.iter().enumerate() {
+        let bounds = r
+            .windows
+            .iter()
+            .find(|w| w.junction == i)
+            .map(|w| (w.min_shift, w.max_shift))
+            .unwrap_or((0, 0));
+        if *shift < bounds.0 || *shift > bounds.1 {
+            return Err(bad("candidate exceeds declared placement windows"));
+        }
+    }
+    let rows = intent
+        .adjusted_fragments
+        .iter()
+        .zip(&r.base.rows)
+        .enumerate()
+        .map(|(index, (fragment, row))| {
+            let f = fragment.reference_fragment()?;
+            let old = &intent.fragments[index];
+            Ok(LayoutRow {
+                start: old.output_start as i64,
+                end: old.output_end as i64,
+                core_start: old.output_start as i64,
+                core_end: old.output_start as i64 + (f.end - f.start) as i64,
+                reverse: f.reverse,
+                primer_encoded_suffix: if f.reverse { k } else { 0 },
+                primer_lengths: match row {
+                    Row::Retain(_) => None,
+                    Row::DesignPcr {
+                        forward_length,
+                        reverse_length,
+                        ..
+                    } => Some((*forward_length, *reverse_length)),
+                },
+            })
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    bound_geometries(
+        &Layout {
+            sequence: intent.target.sequence.as_str(),
+            circular: r.base.base.circular,
+            rows: &rows,
+            tail_overhead: r.base.clamp.len()
+                + r.base.enzyme.profile().recognition.len()
+                + r.base.spacer.len(),
+            overhang_length: k,
+        },
+        shifts,
+    )
+}
 fn slice(intent: &Intent, start: i64, end: i64) -> Result<String, Error> {
-    let bytes = intent.target.sequence.as_str().as_bytes();
+    bound_slice(
+        intent.target.sequence.as_str(),
+        intent.base_request.circular,
+        start,
+        end,
+    )
+}
+pub(crate) fn bound_slice(
+    sequence: &str,
+    circular: bool,
+    start: i64,
+    end: i64,
+) -> Result<String, Error> {
+    let bytes = sequence.as_bytes();
     let len = end
         .checked_sub(start)
         .filter(|n| *n >= 0 && *n <= bytes.len() as i64)
         .ok_or_else(|| bad("placement exceeds one intended turn"))? as usize;
-    if !intent.base_request.circular && (start < 0 || end > bytes.len() as i64) {
+    if !circular && (start < 0 || end > bytes.len() as i64) {
         return Err(bad("linear placement crosses a free end"));
     }
     if bytes.is_empty() {
@@ -499,7 +578,11 @@ fn fixed(
     };
     Ok((ends, terminal))
 }
-fn compatible(keys: &[String], terminals: &[String], policy: &Constraints) -> Result<bool, Error> {
+pub(crate) fn compatible(
+    keys: &[String],
+    terminals: &[String],
+    policy: &Constraints,
+) -> Result<bool, Error> {
     let all = keys.iter().chain(terminals).collect::<Vec<_>>();
     for (i, key) in all.iter().enumerate() {
         let reverse = rc(key)?;
@@ -575,12 +658,23 @@ fn domains(r: &Request) -> Vec<Vec<i32>> {
     }
     domains
 }
-fn placement_work(r: &Request, k: usize, terminal_count: usize) -> Result<usize, Error> {
-    let keys = r.base.rows.len() - 1 + usize::from(r.base.base.circular) + terminal_count;
+pub(crate) fn layout_work(
+    rows: usize,
+    circular: bool,
+    k: usize,
+    terminal_count: usize,
+) -> Result<usize, Error> {
+    if rows == 0 || rows > MAX_ROWS || !matches!(k, 3 | 4) || terminal_count > 2 {
+        return Err(Error::TooLarge);
+    }
+    let keys = rows - 1 + usize::from(circular) + terminal_count;
     keys.checked_mul(keys + 1)
         .and_then(|n| n.checked_mul(k * 4))
-        .and_then(|n| n.checked_add(r.base.rows.len() * 32))
+        .and_then(|n| n.checked_add(rows * 32))
         .ok_or(Error::TooLarge)
+}
+fn placement_work(r: &Request, k: usize, terminal_count: usize) -> Result<usize, Error> {
+    layout_work(r.base.rows.len(), r.base.base.circular, k, terminal_count)
 }
 fn candidate(
     context: &str,

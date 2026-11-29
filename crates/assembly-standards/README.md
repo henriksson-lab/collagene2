@@ -4,10 +4,10 @@ Independent MIT Rust grammar and part-format checker. Dependencies are limited
 to the shared molecule model, enzyme catalog, serde and BLAKE3; there is no core,
 browser, network, filesystem or external scientific-tool dependency.
 
-The current schema 3 checker adds anchored sequence, related-context bounds and
+The current schema 4 checker adds anchored sequence, related-context bounds and
 explicit member-orientation predicates to the existing axis/item/context model.
-The coherent EMMA/native/UI integration batch is awaiting its native and WASM
-checks. Public DTOs retain optional `json-schema` support and externally
+The preceding schema 3 EMMA/native/UI integration has recorded native and WASM
+evidence below. The schema 4 producer-path and YTK integration remains uncompiled. Public DTOs retain optional `json-schema` support and externally
 represented enums suitable for Postcard.
 
 One supported built-in is **BioBrick RFC10 part-sequence format (2007)**,
@@ -80,7 +80,7 @@ paths with BsaI/BpiI body-site absence and advisory Esp3I screening for later
 hierarchy. It inserts no fusion-overlap bases and makes no frame, vector or
 functional claim. [Primary-source and rights notice](data/moclo-l0-2011/NOTICE.md).
 
-Other MoClo module/level variants, full YTK hierarchy, broader EMMA hierarchy, broader SEVA/gadget families and higher RFC1000
+Other MoClo module/level variants, broader EMMA hierarchy, broader SEVA/gadget families and higher RFC1000
 levels remain unsupported. They require separate exact source/data-rights and
 scoped grammar curation; lookup refuses unreviewed built-in IDs.
 
@@ -120,9 +120,9 @@ CGAC is an opposite-strand label, not an extra forward boundary.
 
 Bodies are the full oriented selected sequence; additions and coding rules are
 empty. BsaI body avoidance is required. The profile does not blanket-forbid
-intentional connector BsmBI or scaffold NotI. Full hierarchical domestication,
-numbered connectors, positional scaffold sites and vector/function compliance
-remain unfinished. The existing checker and coordinate owners are reused.
+intentional connector BsmBI or scaffold NotI. The contextual phases below add
+phase-specific domestication, numbered connectors and positional scaffold rules.
+They reuse the same checker and coordinate owners; function remains unassessed.
 See `data/ytk-2015/NOTICE.md` for exact primary-source and rights limits.
 
 
@@ -130,8 +130,8 @@ See `data/ytk-2015/NOTICE.md` for exact primary-source and rights limits.
 
 Part-interface profiles explicitly name their existing scope `declared-parts`;
 contextual profiles expose their separately named phases.
-There is no implicit default phase or old-schema decoder. Profile schema 3 and
-assessment engine 3 use the same catalogue/source facts; old definitions are
+There is no implicit default phase or old-schema decoder. Profile schema 4 and
+assessment engine 4 use the same catalogue/source facts; old definitions are
 unsupported. The five existing profiles retain their factual scope and severity.
 The EMMA family below has explicitly scoped source and hierarchy facts; broader
 unadmitted hierarchy remains unsupported. SEVA phases retain their own pinned scope.
@@ -231,3 +231,59 @@ negatives. The full one-copy fragment pool includes waste; independently declare
 source/fragment/orientation paths select fresh native candidate keys rather than
 assuming candidate zero. [Execution evidence](../../docs/audits/emma-context-current-integration.json).
 These scoped checks do not constitute final graphical or experimental acceptance.
+
+## YTK 2015 contextual source and multigene hierarchy
+
+The `ytk-2015-context-sources-*`, `ytk-2015-part-entry-receiver`,
+`ytk-2015-cassette-*`, `ytk-2015-prime-multigene-receiver` and
+`ytk-2015-multigene-product` definitions encode source-backed circular source,
+receiver, cassette and supplied-connector multigene phases. The named-interface
+profile remains a simple local body/interface view; the new family adds whole
+context geometry and explicit native prerequisite declarations through the same
+assessment owner.
+
+The supplied connector labels are S CTGA, 1 CCAA, 2 GATG, 3 GTTC, 4 GGTA,
+5 AAGT and E AGCA. All 36 source-backed left/right constructions are represented,
+with the original 15 named coding/maintenance paths. Numerical increasing
+connector order is a recommendation, not a requirement. Source contexts reserve
+the actual BsaI/BsmBI/NotI scaffold sites; unknown calls and capped work remain
+indeterminate. Selected output contexts are the entire actual cut-bounded arcs,
+not caller-chosen internal substrings.
+
+Receivers intentionally retaining BsaI are not site-free cycling products. An
+explicit native digest/ligation preparation models the documented final-ligation
+construction without weakening Golden Gate's stable-product guard. Next-stage
+prerequisites require genuine same-execution private producer witnesses. Local
+assessment and decoded reports do not establish native producer authority.
+
+Scope is conditional sequence/layout advice through the supplied six-cassette
+connector family. It does not establish named stock identity, transcription,
+expression, resistance, replication, integration, barcode assay specificity or
+experimental success. Shared count/byte/work caps independently apply to nested
+replay; resource refusal must stay explicit. Original source assets/collections
+are not redistributed or relicensed as MIT.
+
+## Explicit manufacture-path references
+
+A current prior requirement has a required nonempty list of up to four exact
+`ProducerRef` choices, each naming its profile, phase and output context. A local
+reference uses `ThisDefinition`; an installed self-profile alias is refused. All
+allowed edges are checked for current identity, context and acyclic closure, even
+when the eventual user selects another path. The native declaration chooses one
+explicit index in the pinned list and still needs its genuine same-execution
+body projection. No witness is relabeled, and equal format or DNA is not authority.
+
+The current schema rejects the old singleton fields and old internal versions.
+A Definition permits at most 64 prior requirements and 128 KiB. Its installed
+closure permits at most 48 Definitions and an actual aggregate of 3 MiB compact
+Definition bytes; standalone DNA/work/output limits remain unchanged. This admits
+the measured prepared YTK family while keeping cumulative metadata allocation and
+identity hashing bounded.
+
+Each YTK connector-pair lifecycle includes direct parts, prepared receiver and
+`cassette-from-receiver` paths. The latter requires the actual receiver's complete
+complementary BsaI backbone context, and the final multigene phase explicitly
+permits either exact manufacture path. Intentional connector BioBrick restriction
+words are checked as short source facts; this does not establish full RFC10
+compliance or biological function. Source/data/native integration checks for this
+new current shape remain pending.

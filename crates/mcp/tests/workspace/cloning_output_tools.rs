@@ -225,7 +225,10 @@ async fn exact_event_finalization_saved_primers_native_history_and_replay_are_at
         assert!(decoded.revisions.contains_key(&product.revision));
     }
     let primer_hash = commit.receipt.primer_attachment.as_ref().unwrap();
-    assert_eq!(decoded.attachments[primer_hash].kind, "oligo-table-v1");
+    assert_eq!(
+        decoded.attachments[primer_hash].kind,
+        collagene_core::formats::oligos::TABLE_KIND
+    );
     let oligos: oligo_formats::OligoTable =
         serde_json::from_slice(&decoded.attachments[primer_hash].bytes).unwrap();
     oligos.validate().unwrap();

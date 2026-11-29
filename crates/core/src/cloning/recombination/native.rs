@@ -83,6 +83,7 @@ impl Capture {
         self.bytes = bytes;
         self.work = units;
         self.projections.push(SourceProjection {
+            kind: crate::verification::ancestry::ProjectionKind::ReferenceCorrespondence,
             input,
             reference: ReferenceProjection {
                 map: map.to_vec(),

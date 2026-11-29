@@ -10,7 +10,7 @@ pub mod rules;
 use std::fmt;
 pub const MAX_PROFILE_BYTES: usize = 128 * 1024;
 pub const MAX_REPORT_BYTES: usize = 1024 * 1024;
-pub const ENGINE_VERSION: &str = "assembly-standard-assessment-3";
+pub const ENGINE_VERSION: &str = "assembly-standard-assessment-4";
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

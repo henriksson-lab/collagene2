@@ -2,7 +2,7 @@
 //! remapped explicitly; molecule content, targets and science are never evaluated.
 use crate::planning::plan::{DesignPlan, Operation, Source};
 use collagene_model::Error;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 pub const MAX_INPUTS: usize = 1000;
 pub const MAX_STEPS: usize = 1000;
 pub const MAX_SOURCES_PER_STEP: usize = 1000;
@@ -230,29 +230,34 @@ fn inserted_steps(
 fn replaced_steps(
     input_ids: &[String],
     steps: &[Operation],
-    index: usize,
-    operation: Operation,
+    mut replacements: BTreeMap<usize, Operation>,
 ) -> Result<EditedGraph, Error> {
-    if steps.len() > MAX_STEPS || index >= steps.len() {
+    if steps.len() > MAX_STEPS || replacements.keys().any(|index| *index >= steps.len()) {
         return Err(bad("replace index or step capacity is invalid"));
     }
     let ids = identifiers(input_ids)?;
-    // Validate the result before cloning. The replaced declaration can repair
-    // its own stale/invalid dependency, while every other node stays intact.
-    for (i, existing) in steps.iter().enumerate() {
-        validate_operation(&ids, if i == index { &operation } else { existing }, i)?;
+    for (index, existing) in steps.iter().enumerate() {
+        validate_operation(&ids, replacements.get(&index).unwrap_or(existing), index)?;
     }
-    let mut result = steps.to_vec();
-    result[index] = operation;
-    let mut changed = vec![false; result.len()];
-    changed[index] = true;
-    // Dependencies are already a validated DAG. A changed preparation also
-    // changes the coordinate meaning of every descendant preparation.
-    for current in index + 1..result.len() {
-        changed[current] = references(&result[current])?
-            .iter()
-            .any(|source| matches!(source, Source::Step(prior) if changed[*prior]));
+    let mut changed = vec![false; steps.len()];
+    for index in 0..steps.len() {
+        // A replaced producer always loses its old identity, even if it removes
+        // a dependency. Every unreplaced operation has identical old/resulting
+        // references, so this one walk propagates the union of both obligations.
+        changed[index] = replacements.contains_key(&index)
+            || references(&steps[index])?.iter().any(
+                |source| matches!(source, Source::Step(prior) if *prior < index && changed[*prior]),
+            );
     }
+    let result = steps
+        .iter()
+        .enumerate()
+        .map(|(index, operation)| {
+            replacements
+                .remove(&index)
+                .unwrap_or_else(|| operation.clone())
+        })
+        .collect();
     Ok(EditedGraph {
         steps: result,
         mapping: changed
@@ -261,6 +266,32 @@ fn replaced_steps(
             .map(|(old, changed)| (!changed).then_some(old))
             .collect(),
     })
+}
+/// Borrowed serialization of the ONE current plan with proposed operation
+/// references. Exhaustive destructuring below forces every plan field to stay in
+/// this resource-only guard; it is neither another plan format nor deserializable.
+struct ReplacementView<'a> {
+    plan: &'a DesignPlan,
+    operations: &'a [&'a Operation],
+}
+impl serde::Serialize for ReplacementView<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let DesignPlan {
+            standard,
+            name,
+            target_revision,
+            inputs,
+            steps: _,
+        } = self.plan;
+        let mut state = serializer.serialize_struct("DesignPlan", 5)?;
+        state.serialize_field("standard", standard)?;
+        state.serialize_field("name", name)?;
+        state.serialize_field("target_revision", target_revision)?;
+        state.serialize_field("inputs", inputs)?;
+        state.serialize_field("steps", self.operations)?;
+        state.end()
+    }
 }
 
 /// Native graph identity changes, shared by operation edges and advice locators.
@@ -329,8 +360,45 @@ impl DesignPlan {
     /// Replacing a preparation invalidates its and its descendants' optional
     /// prepared-coordinate bindings. Body intent remains available for rebinding.
     pub fn replaced(self, index: usize, operation: Operation) -> Result<Self, Error> {
+        self.replaced_many([(index, operation)])
+    }
+    /// Atomic replacements over exact current producer identities. One guarded
+    /// resulting DAG and one clone of retained operations, never N whole plans.
+    pub fn replaced_many(
+        self,
+        replacements: impl IntoIterator<Item = (usize, Operation)>,
+    ) -> Result<Self, Error> {
         let ids = self.edit_input_ids()?;
-        crate::material::capsule::operation_resource_preflight(&operation)?;
-        replaced_steps(&ids, &self.steps, index, operation)?.install(self)
+        let mut changes = BTreeMap::new();
+        for (index, operation) in replacements {
+            if index >= self.steps.len() || changes.len() >= MAX_STEPS {
+                return Err(bad("replace index or step capacity is invalid"));
+            }
+            if changes.insert(index, operation).is_some() {
+                return Err(bad("duplicate replacement index"));
+            }
+        }
+        if changes.is_empty() {
+            return Ok(self);
+        }
+        let operations: Vec<_> = changes.values().collect();
+        crate::material::capsule::operations_resource_preflight(&operations)?;
+        let proposed: Vec<_> = self
+            .steps
+            .iter()
+            .enumerate()
+            .map(|(index, operation)| changes.get(&index).unwrap_or(operation))
+            .collect();
+        crate::encoding::bounded_json::preflight(
+            &ReplacementView {
+                plan: &self,
+                operations: &proposed,
+            },
+            32 << 20,
+        )?;
+        replaced_steps(&ids, &self.steps, changes)?.install(self)
     }
 }
+
+#[cfg(test)]
+mod batch_tests;

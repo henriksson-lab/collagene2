@@ -387,6 +387,22 @@ impl capsule::DocumentaryVisitor for Index<'_> {
             }),
         )?;
         self.edge(&root, child.clone(), Relation::SelectedProduct)?;
+        if let derivation::Derivation::TopoGraphComponent {
+            origin, selection, ..
+        } = &record.request.derivation
+        {
+            self.edge(
+                &child,
+                Identity::SavedGraph {
+                    selection: origin.selection.clone(),
+                }
+                .key()?,
+                Relation::GraphComponent {
+                    component: selection.component,
+                    reference_seed: selection.reference_seed,
+                },
+            )?;
+        }
         for (index, source) in record.request.sources.iter().enumerate() {
             let parent = match &source.origin {
                 derivation::SourceOrigin::OriginalReference => self.original(&source.event)?,
@@ -443,6 +459,7 @@ impl capsule::DocumentaryVisitor for Index<'_> {
 }
 fn derivation_label(value: &derivation::Derivation) -> &'static str {
     match value {
+        derivation::Derivation::TopoGraphComponent { .. } => "Saved TOPO graph component",
         derivation::Derivation::ExactPcr { .. } => "Exact PCR",
         derivation::Derivation::MismatchPcr { .. } => "Mismatch PCR",
         derivation::Derivation::CatalogDigest { .. } => "Catalogue digest",

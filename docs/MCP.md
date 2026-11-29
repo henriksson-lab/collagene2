@@ -2,7 +2,7 @@
 
 `collagene-mcp` exposes the portable scientific core through the official Rust `rmcp` SDK. It uses standard newline-delimited UTF-8 JSON-RPC over stdio, separate from the application's binary worker protocol. stdout is reserved for MCP; startup errors go to stderr. The executable never starts scientific programs or AI clients.
 
-The current source registry has 229 tools, including immutable reference editing, named-product screening and the five SBOL exchange tools. Current internal versions are defined by the [worker/candidate protocol](../crates/core/src/protocol/schema.rs), [workspace plan](../crates/core/src/documents/workspace.rs), [verifier](../crates/core/src/verification/mod.rs) and [assembly draft](../crates/core/src/cloning/assembly/library_history.rs). Noncurrent internal encodings are rejected; they are not migrated or relabeled. External sequence-file profiles keep their own explicitly documented versions. Selected-construct design and batch operations
+The current source registry has 247 tools, including immutable reference editing, named-product screening and the five SBOL exchange tools. Current internal versions are defined by the [worker/candidate protocol](../crates/core/src/protocol/schema.rs), [workspace plan](../crates/core/src/documents/workspace.rs), [verifier](../crates/core/src/verification/mod.rs) and [assembly draft](../crates/core/src/cloning/assembly/library_history.rs). Noncurrent internal encodings are rejected; they are not migrated or relabeled. External sequence-file profiles keep their own explicitly documented versions. Selected-construct design and batch operations
 add exact-version matrix paging, native inspection, historical capture/list/open
 and explicit fresh replay. [Batch contracts](COMBINATORIAL_BATCHES.md).
 Reference recombination retains explicit profile discovery, source inspection,
@@ -242,13 +242,21 @@ At most four uploads can be pending. Each reserves its full expected decoded byt
 
 `list_documents {start?, limit?}` returns the first 128 summaries plus `total` and `next_start`. Supply `{start, limit}` for later pages, with a limit of 1–128. A session can hold up to 10,000 distinct molecule revisions, accommodating native workspaces with 1,000 document identities and retained history. Plan/artifact/workspace/oligo-collection limits remain separate.
 
+## Exact degenerate-codon libraries
+
+`design_codon_library` takes an immutable `document`, native `request`, explicit position/alternative/oligo page offsets and sizes, and `oligo_format:Csv|Tsv`. The request binds the source revision, coding Location/frame/genetic code,1–20 ordered positions with target residues and Nnk/Nns/TwentyTwoC/Explicit schemes, actual coding-path oligo window and resource limits. Counts are exact canonical decimal strings, never floating-point estimates.
+
+The result separates distinct DNA unions, selected-site target/off-target/stop coverage, positionwise residue signatures, requested template memberships and distinct oligo templates. It retains actual source calls and the exact code table. Single-codon alternatives disclose examined-domain completeness; they are not a whole-library optimizer. No uniform mixture, sampling or experimental-success assumption is made. Full bounded JSON and actual CSV/TSV oligo artifacts accompany the pages when the independently capped oligo roster fits. No source document or physical material is mutated. See [codon library scope](CODON_LIBRARIES.md).
+
 ## Caller reads and oligo collections
 
 `import_fastq` takes `{text, encoding}` with required `Phred33` or `Phred64`; overlapping ASCII quality ranges are never guessed. `export_fastq` takes an exact `document` and a required target encoding. Stale mappings or scores unrepresentable in that encoding fail explicitly instead of fabricating or clamping confidence. Reverse/trim transformations retain the original quality source and coordinate mapping. Each source import is bounded to 8 MiB.
 
 `validate_reads` takes `reference`, ordered `reads` document references and explicit `TraceValidationOptions`. It reconstructs SCF/ABIF/FASTQ quality, trimming, pairwise placement uniqueness, coverage and differences against the independently selected reference. The response contains bounded confidence/placement/coverage/difference previews and a full revision/options/engine-bound JSON artifact. Native ABIF/SCF confidence is not assumed calibrated Phred. Uncovered or low-confidence positions are not filled from the reference, and partial or ambiguous placement cannot establish whole-plasmid confirmation. See [read-validation model and limits](TRACE_VALIDATION.md).
 
-`import_oligos` accepts CSV/TSV `text`, explicit `options` mapping, and optional `selection` of zero-based source data-row indices. The full table is retained once as an immutable collection, with original rows, unknown columns, modifications and quantity units. Explicit selection sets are separately retained and deduplicated; selected supported primers become ssDNA reference documents carrying only their own original row and the table hash. Unsupported modified rows remain collection evidence and cannot be silently converted to DNA. Selecting such a row rejects the entire import without partially creating documents.
+`import_oligos` accepts CSV/TSV `text`, explicit `options` mapping with required `purpose:Primer|SequenceDesign`, and optional `selection` of zero-based source data-row indices. The full table is retained once as an immutable collection, with original rows, unknown columns, modifications and quantity units. Explicit selection sets are separately retained and deduplicated; selected supported primers become ssDNA reference documents carrying only their own original row and the table hash. Unsupported modified rows remain collection evidence and cannot be silently converted to DNA. Selecting such a row rejects the entire import without partially creating documents.
+
+SequenceDesign retains ordered IUPAC sequence records without a Primer, annealing domain or `primer_bind` annotation. It refuses contradictory annealing/tail mappings. Keep such a collection with an empty selection; it cannot become primer documents. Row summaries expose `primer_fields_available` and the collection's explicit purpose.
 
 `export_oligos` takes the exact `collection: {id, revision}`, an explicit delimiter and `SpreadsheetSafe` or `MachineData` mode, with optional source-row selection metadata. It returns three bounded artifacts: exact original bytes, a normalized complete CSV/TSV table, and full JSON evidence containing the table, requested selection and saved import selections. The normalized table contains every collection row; selection is preserved explicitly in JSON rather than by inventing a smaller source table. Spreadsheet-safe escaping and machine-data behavior remain explicit, and modification strings are retained. Retrieve large artifacts through `read_artifact`.
 
@@ -805,7 +813,7 @@ The response includes counts, at most 100 uses and explicit truncation, report/e
 
 `finalize_cloning_outputs` accepts an immutable uploaded native `workspace: {id, revision}`, an exact saved `plan_revision`, explicit `target_binding: {document_id, event_id, revision}`, and `input_bindings: [{input_id, event: {document_id, event_id, revision}}]`. The bindings refer to actual retained workspace events; equal DNA, names or imported claims never choose them automatically. Options default to `{name: "Assembly", show_prepared: false, save_primers: false, allow_incomplete: false}`. A target binding differing from the saved independent target rejects.
 
-The core reconstructs through the existing retained-run path and creates a **new immutable session workspace**. It retains every actual step product and source/target relationship. `show_prepared` changes presentation visibility only, never historical material retention. The final construct receives its chosen current name through a new history event (or a separate descendant when an edited final head must be preserved); the original recorded event and original sources are not rewritten. `save_primers` retains the existing `oligo-table-v1` attachment only when faithful complete nonempty plan order data is available. An opaque/unavailable required order, failed final step, incompatible ends or invalid bindings cannot partially publish outputs. Incomplete accepted evidence requires explicit opt-in and remains labeled as such.
+The core reconstructs through the existing retained-run path and creates a **new immutable session workspace**. It retains every actual step product and source/target relationship. `show_prepared` changes presentation visibility only, never historical material retention. The final construct receives its chosen current name through a new history event (or a separate descendant when an edited final head must be preserved); the original recorded event and original sources are not rewritten. `save_primers` retains the existing `oligo-table-v2` attachment only when faithful complete nonempty plan order data is available. An opaque/unavailable required order, failed final step, incompatible ends or invalid bindings cannot partially publish outputs. Incomplete accepted evidence requires explicit opt-in and remains labeled as such.
 
 The response contains a new `workspace` reference, `receipt`, full commit JSON `artifact_id`, and `native_artifact_id` for the binary `.cg2workspace` archive (`encoding: "base64"`). Receipt includes context and original-workspace fingerprint, the retained-run receipt, exact construct event, optional primer attachment hash, and visible/hidden output document IDs. The workspace, revision pool, both artifacts and capacity reservation publish atomically. Identical retry context/options deduplicate without appending events or artifacts. Existing session limits apply, including full commit JSON at most 32 MiB, native archive limits and the shared 64 MiB managed session budget.
 
@@ -1435,3 +1443,41 @@ phase rows; each row binds its profile ID and identity. Printable and compact
 reviews resolve those exact retained facts, including documentary custom facts,
 rather than substituting a current installed definition. A missing/conflicting
 entry is malformed evidence, not an unavailable-profile fallback.
+
+## Live-plan Golden Gate stages
+
+`inspect_live_golden_gate {plan_revision, step_index, offset, limit}` inspects an
+existing stored plan's actual Golden Gate step. Pages contain 1–50 retained paths;
+the complete bounded report is a JSON artifact. Inputs and earlier-step products
+remain the canonical plan's sources. Every inquiry freshly reconstructs the
+prefix and exposes finite alternatives, circular carryover and recutting limits.
+It does not infer an intermediate target or choose a path by target similarity.
+
+`select_live_golden_gate {plan_revision, step_index, selection}` takes the exact
+inquiry context, candidate index and directed/physical sequence keys. Fresh
+native reconstruction must reproduce that selection. It stores a candidate plan
+with the same independent target; it creates no product, run or stock. Use
+`verify_plan` for whole-plan checking and `export_candidate` for its binary plan.
+
+## Joint Golden Gate placements
+
+`inspect_hierarchical_fusion` takes an immutable workspace reference, stored plan
+revision, explicit input and target event bindings, selected reaction settings,
+mutable PCR step indices and native limits. A page contains 1–20 retained
+placements plus a complete bounded report artifact. Equal stored molecules never
+supply missing event identities. The report separates explored-domain, native
+eligibility and known-objective completeness.
+
+`materialize_hierarchical_fusion` takes the same source declaration and one exact
+selection, including ordered shifts and incomplete-result acknowledgement. The
+selection pin covers all those fields. Fresh native reconstruction and whole-plan
+verification precede storage of the edited candidate. It does not install a
+material, record a run or change the independently selected target.
+
+## Prime-guide sequence design
+
+`list_prime_editing_profiles` returns exact current profile pins and primary scaffold facts. `design_prime_guide` requires immutable `source` and independent `target` DocumentRefs, the native request with selected guide and literal edit, `origin_start`, `max_origins` (1–100), and explicit `format` (`Json`, `RnaFasta`, `DnaFasta`, `Csv`, `Tsv`, `Html`, `Pdf`). It returns native component/check summaries and a bounded origin page, plus complete JSON and requested export artifacts published together. RNA keeps U; DNA tables use SequenceDesign purpose. No document/material is changed, and no editing efficiency or physical nick/product is established. See [Prime guides](PRIME_GUIDES.md). Source integration awaits combined verification.
+
+## Ordered CRISPR arrays
+
+`list_crispr_array_profiles` returns exact installed source-backed architecture pins. `design_crispr_array` requires `sources` (operator `id` plus immutable `document` reference), the native ordered occurrence `request`, `row_start`/`max_rows` and `component_start`/`max_components` (each page1–64), and explicit seven-format `format`. The source roster must exactly match used roles; duplicate guides remain separate uniquely named occurrences. It returns native row/component pages and exact source-call mappings, plus complete JSON and requested export artifacts published atomically. Unsupported/unresolved rows retain their indices and suppress the entire sequence. Diagnostic JSON/HTML/PDF remain available; sequence/table export refuses without a complete output. RNA keeps U and DNA tables use SequenceDesign purpose. No promoter, terminator, vector, source mutation or physical material is inferred. See [Ordered arrays](CRISPR_ARRAYS.md). Source integration awaits combined verification.

@@ -610,7 +610,7 @@ fn walk_nodes<'a>(
                     origin.as_ref(),
                     crate::material::derivation::MAX_CAPSULE_BYTES,
                 )?;
-                if origin.schema_version != 5 {
+                if origin.schema_version != 6 {
                     return Err(bad("unsupported material capsule schema"));
                 }
                 if origin.source_snapshots.len() > crate::material::derivation::MAX_SOURCES {
@@ -638,6 +638,15 @@ fn walk_nodes<'a>(
                 derived_visit(&record, Some(&origin.source_snapshots))?;
                 if let Some(visitor) = observer.as_deref_mut() {
                     visitor.derived(Some(&origin), &record)?;
+                }
+                if let crate::material::derivation::Derivation::TopoGraphComponent {
+                    origin, ..
+                } = record.request.derivation
+                {
+                    stack.push((
+                        depth + 1,
+                        Pending::TopoGraph(std::borrow::Cow::Owned(origin)),
+                    ));
                 }
                 for source in record.request.sources {
                     if let crate::material::derivation::SourceOrigin::Saved(saved) = source.origin {
@@ -756,7 +765,7 @@ fn walk_nodes<'a>(
                     charge_serialized(&mut budget, record.as_ref())?;
                 }
                 if budget.resource_only {
-                    if record.schema_version != 5
+                    if record.schema_version != 6
                         || record.request.sources.len() > crate::material::derivation::MAX_SOURCES
                     {
                         return Err(bad("unsupported or oversized native derivation record"));
@@ -771,6 +780,12 @@ fn walk_nodes<'a>(
                 }
                 match record {
                     std::borrow::Cow::Borrowed(record) => {
+                        if let Some(origin) = record.request.graph_origin() {
+                            stack.push((
+                                depth + 1,
+                                Pending::TopoGraph(std::borrow::Cow::Borrowed(origin)),
+                            ));
+                        }
                         for source in &record.request.sources {
                             if let crate::material::derivation::SourceOrigin::Saved(saved) =
                                 &source.origin
@@ -780,6 +795,16 @@ fn walk_nodes<'a>(
                         }
                     }
                     std::borrow::Cow::Owned(record) => {
+                        if let crate::material::derivation::Derivation::TopoGraphComponent {
+                            origin,
+                            ..
+                        } = record.request.derivation
+                        {
+                            stack.push((
+                                depth + 1,
+                                Pending::TopoGraph(std::borrow::Cow::Owned(origin)),
+                            ));
+                        }
                         for source in record.request.sources {
                             if let crate::material::derivation::SourceOrigin::Saved(saved) =
                                 source.origin
@@ -845,6 +870,36 @@ pub(crate) fn operation_resource_preflight(operation: &Operation) -> Result<(), 
         None,
     )?;
     crate::encoding::bounded_json::preflight(operation, MAX_AGGREGATE_ORIGIN_BYTES)
+}
+/// One aggregate current-operation batch, through the SAME mixed-origin walker.
+/// Models are admitted before enclosing JSON is counted, without a fake plan.
+pub(crate) fn operations_resource_preflight(operations: &[&Operation]) -> Result<(), Error> {
+    if operations.len() > crate::planning::editing::MAX_STEPS {
+        return Err(Error::TooLarge);
+    }
+    let budget = Budget {
+        resource_only: true,
+        ..Budget::default()
+    };
+    let mut nodes = Vec::new();
+    for operation in operations {
+        budget.operation_resources(operation)?;
+        for node in operation_origins(operation)? {
+            if nodes.len() >= MAX_STEPS {
+                return Err(Error::TooLarge);
+            }
+            nodes.push(node);
+        }
+    }
+    walk(
+        nodes,
+        budget,
+        |_, _| Ok(()),
+        |_, _| Ok(()),
+        |_, _| Ok(()),
+        None,
+    )?;
+    crate::encoding::bounded_json::preflight(&operations, MAX_AGGREGATE_ORIGIN_BYTES)
 }
 pub fn plan_preflight(plan: &DesignPlan) -> Result<(), Error> {
     plan.parental_template_preflight()?;
@@ -1244,11 +1299,14 @@ pub fn documentary_origins(
                 )?;
                 charge_serialized_bounded(
                     &mut budget,
-                    &(2u16, &record.product),
+                    &(6u16, &record.product),
                     MAX_AGGREGATE_ORIGIN_BYTES,
                 )?;
                 add(&mut budget.bytes, 1024, MAX_AGGREGATE_ORIGIN_BYTES)?;
                 add(&mut budget.steps, 1, MAX_STEPS)?;
+                if let Some(origin) = record.request.graph_origin() {
+                    nodes.push((2, Pending::TopoGraph(std::borrow::Cow::Borrowed(origin))));
+                }
                 for binding in &record.request.sources {
                     let source = run_material::resolve(workspace, &binding.event)?;
                     charge_serialized_bounded(
@@ -1294,7 +1352,7 @@ pub fn documentary_origins(
                     return Err(bad("root kind differs"));
                 };
                 run_material::MaterialOrigin::Derived(crate::material::derivation::Capsule {
-                    schema_version: 5,
+                    schema_version: 6,
                     product: product.clone(),
                     record_bytes: workspace.attachments[&hash].bytes.clone(),
                     source_snapshots: record
@@ -1509,6 +1567,9 @@ pub(crate) fn validate_derived_request_origins(
     let mut budget = Budget::default();
     charge_serialized(&mut budget, request)?;
     let mut nodes = vec![];
+    if let Some(origin) = request.graph_origin() {
+        nodes.push((2, Pending::TopoGraph(std::borrow::Cow::Borrowed(origin))));
+    }
     for binding in &request.sources {
         let source = run_material::resolve(workspace, &binding.event)?;
         budget.model(source)?;

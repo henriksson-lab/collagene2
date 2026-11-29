@@ -2,8 +2,8 @@
 use crate::sequence::analysis::{CutSite, Enzyme, Match};
 use collagene_model::{Alphabet, Molecule};
 use serde::{Deserialize, Serialize};
-pub const WORKER_SCHEMA_VERSION: u16 = 150;
-pub const CANDIDATE_SCHEMA_VERSION: u16 = 42;
+pub const WORKER_SCHEMA_VERSION: u16 = 153;
+pub const CANDIDATE_SCHEMA_VERSION: u16 = 43;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AnalysisJob {
@@ -1065,6 +1065,85 @@ pub enum AnalysisJob {
         workspace: crate::documents::workspace::Workspace,
         request: crate::material::route::Request,
     },
+    InspectLiveGoldenGate {
+        target: Molecule,
+        request: crate::cloning::golden_gate::plan_reaction::Request,
+    },
+    SelectLiveGoldenGate {
+        target: Molecule,
+        request: crate::cloning::golden_gate::plan_reaction::Request,
+        selection: crate::cloning::golden_gate::prepared::Selection,
+    },
+    InstallTopoGraphComponent {
+        workspace: crate::documents::workspace::Workspace,
+        graph: crate::cloning::topo::graph_history::Selection,
+        selection: crate::cloning::topo::physical::projection::Selection,
+        options: crate::cloning::topo::physical::projection::Options,
+        name: String,
+    },
+    InspectHierarchicalFusion {
+        workspace: crate::documents::workspace::Workspace,
+        request: crate::cloning::golden_gate::hierarchical_fusion::Request,
+    },
+    MaterializeHierarchicalFusion {
+        workspace: crate::documents::workspace::Workspace,
+        request: crate::cloning::golden_gate::hierarchical_fusion::Request,
+        selection: crate::cloning::golden_gate::hierarchical_fusion::Selection,
+    },
+    ExportSbolLibraryDesign {
+        workspace: crate::documents::workspace::Workspace,
+        design: crate::planning::combinatorial::Design,
+        ids: crate::formats::sbol::Ids,
+    },
+    ExportSbolSelectedLibrary {
+        workspace: crate::documents::workspace::Workspace,
+        matrix: crate::planning::combinatorial::SelectedMatrix,
+        ids: crate::formats::sbol::Ids,
+    },
+    ExportSbolImplementation {
+        workspace: crate::documents::workspace::Workspace,
+        claim: crate::formats::sbol::PhysicalImplementationClaim,
+        ids: crate::formats::sbol::Ids,
+    },
+    AssessCodonLibrary {
+        molecule: Molecule,
+        request: crate::sequence::codon_library::Request,
+    },
+    ExportCodonLibrary {
+        molecule: Molecule,
+        request: crate::sequence::codon_library::Request,
+        format: crate::sequence::codon_library::ExportFormat,
+    },
+    AssessVariantGuideBatch {
+        #[serde(
+            deserialize_with = "collagene_model::decode::bounded_vec::<_, crate::sequence::crispr::ReferenceInput, 64>"
+        )]
+        references: Vec<crate::sequence::crispr::ReferenceInput>,
+        request: crate::review::variants::guides::Request,
+    },
+    ExportVariantGuideBatch {
+        report: crate::review::variants::guides::Report,
+    },
+    AssessPrimeEdit {
+        source: Molecule,
+        target: Molecule,
+        request: crate::sequence::crispr::prime_editing::Request,
+    },
+    ExportPrimeEdit {
+        source: Molecule,
+        target: Molecule,
+        request: crate::sequence::crispr::prime_editing::Request,
+        format: crate::sequence::crispr::design_export::ExportFormat,
+    },
+    AssessCrisprArray {
+        sources: Vec<crate::sequence::crispr::ReferenceInput>,
+        request: crate::sequence::crispr::arrays::Request,
+    },
+    ExportCrisprArray {
+        sources: Vec<crate::sequence::crispr::ReferenceInput>,
+        request: crate::sequence::crispr::arrays::Request,
+        format: crate::sequence::crispr::design_export::ExportFormat,
+    },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AnalysisResult {
@@ -1299,6 +1378,19 @@ pub enum AnalysisResult {
     PhysicalRecombinationGeometry(crate::cloning::recombination::physical::ReferenceReport),
     CombinatorialRecombinationCompiled(crate::planning::plan::DesignPlan),
     AssemblyRoute(crate::material::route::Report),
+    LiveGoldenGate(crate::cloning::golden_gate::plan_reaction::Report),
+    LiveGoldenGateSelected(crate::cloning::golden_gate::plan_reaction::Selected),
+    HierarchicalFusion(crate::cloning::golden_gate::hierarchical_fusion::Report),
+    HierarchicalFusionMaterialized(crate::cloning::golden_gate::hierarchical_fusion::Materialized),
+    SbolNativeExport(crate::formats::sbol::NativeExport),
+    CodonLibrary(crate::sequence::codon_library::Report),
+    CodonLibraryExport(crate::sequence::codon_library::Exported),
+    VariantGuideBatch(crate::review::variants::guides::Report),
+    VariantGuideBatchExport(crate::review::variants::guides::Exported),
+    PrimeEdit(crate::sequence::crispr::prime_editing::Report),
+    PrimeEditExport(crate::sequence::crispr::design_export::Exported),
+    CrisprArray(crate::sequence::crispr::arrays::Report),
+    CrisprArrayExport(crate::sequence::crispr::design_export::Exported),
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnnotationExportReport {

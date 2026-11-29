@@ -152,62 +152,71 @@ fn fifty_seven_actual_prior_occurrences_fit_one_bounded_profile_table() {
 }
 
 #[test]
-fn installed_catalogue_profiles_fit_one_exact_native_table_without_duplicate_definitions() {
+fn native_profile_table_admits_the_exact_bound_and_refuses_the_next_profile() {
     let profiles = crate::cloning::assembly::standards::catalogue().unwrap();
-    assert!(profiles.len() > 16);
-    let (mut plan, _, _) = fixture();
-    let input = &plan.inputs[0];
-    plan.standard = Some(Declaration {
-        reviews: profiles
-            .iter()
-            .enumerate()
-            .map(|(index, profile)| ReviewDeclaration {
-                id: format!("installed-{index}"),
-                profile: ProfileRef {
-                    profile_id: profile.profile_id.clone(),
-                    profile_identity: profile.profile_identity.clone(),
-                },
-                phase_id: profile.definition.phases[0].id.clone(),
-                views: vec![ViewDeclaration {
-                    id: "original".into(),
-                    role: ViewRole::Part(format!("catalogue-source-{index}")),
-                    roots: vec![InputAnchor {
-                        input_id: input.id.clone(),
-                        source_revision: input.revision.clone(),
+    assert!(profiles.len() > MAX_REVIEW_PROFILES);
+    for count in [MAX_REVIEW_PROFILES, MAX_REVIEW_PROFILES + 1] {
+        let (mut plan, _, _) = fixture();
+        let input = &plan.inputs[0];
+        plan.standard = Some(Declaration {
+            reviews: profiles
+                .iter()
+                .take(count)
+                .enumerate()
+                .map(|(index, profile)| ReviewDeclaration {
+                    id: format!("installed-{index}"),
+                    profile: ProfileRef {
+                        profile_id: profile.profile_id.clone(),
+                        profile_identity: profile.profile_identity.clone(),
+                    },
+                    phase_id: profile.definition.phases[0].id.clone(),
+                    views: vec![ViewDeclaration {
+                        id: "original".into(),
+                        role: ViewRole::Part(format!("catalogue-source-{index}")),
+                        roots: vec![InputAnchor {
+                            input_id: input.id.clone(),
+                            source_revision: input.revision.clone(),
+                        }],
+                        axis: PartAxis::OriginalReference,
+                        prepared_source: None,
                     }],
-                    axis: PartAxis::OriginalReference,
-                    prepared_source: None,
-                }],
-                items: vec![DeclaredItem {
-                    id: "explicitly-unclassified-item".into(),
-                    slot: "explicitly-unclassified-slot".into(),
-                    view_id: "original".into(),
-                    interval: PartInterval::Full,
-                    reverse: false,
-                    body_start: 0,
-                    body_end: input.molecule.sequence.len(),
-                }],
-                contexts: vec![],
-                prior_bindings: vec![],
-            })
-            .collect(),
-        limits: Default::default(),
-    });
-    let result = assess_declared(
-        &plan,
-        &mut DeclarationBudget::new(64_000_000).unwrap(),
-        &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES, None, &[], None),
-    )
-    .unwrap();
-    let review = result.review.unwrap();
-    review
-        .validate_binding(&plan.revision(), plan.standard.as_ref().unwrap())
+                    items: vec![DeclaredItem {
+                        id: "explicitly-unclassified-item".into(),
+                        slot: "explicitly-unclassified-slot".into(),
+                        view_id: "original".into(),
+                        interval: PartInterval::Full,
+                        reverse: false,
+                        body_start: 0,
+                        body_end: input.molecule.sequence.len(),
+                    }],
+                    contexts: vec![],
+                    prior_bindings: vec![],
+                })
+                .collect(),
+            limits: Default::default(),
+        });
+        let result = assess_declared(
+            &plan,
+            &mut DeclarationBudget::new(64_000_000).unwrap(),
+            &NativeContext::new(&[], &[], MAX_DECLARED_REVIEW_BYTES, None, &[], None),
+        )
         .unwrap();
-    assert_eq!(review.profiles.len(), profiles.len());
-    assert!(review.reviews.iter().all(|row| {
-        matches!(row.state, DeclaredReviewState::Assessed(_))
-            && row.outcome == ReviewOutcome::Violations
-    }));
-    assert!(result.witnesses.is_empty());
-    assert!(serde_json::to_vec(&review).unwrap().len() <= MAX_DECLARED_REVIEW_BYTES);
+        let review = result.review.unwrap();
+        review
+            .validate_binding(&plan.revision(), plan.standard.as_ref().unwrap())
+            .unwrap();
+        assert_eq!(review.profiles.len(), MAX_REVIEW_PROFILES);
+        assert!(review.reviews.iter().take(MAX_REVIEW_PROFILES).all(|row| {
+            matches!(row.state, DeclaredReviewState::Assessed(_))
+                && row.outcome == ReviewOutcome::Violations
+        }));
+        assert!(result.witnesses.is_empty());
+        assert!(serde_json::to_vec(&review).unwrap().len() <= MAX_DECLARED_REVIEW_BYTES);
+        if count > MAX_REVIEW_PROFILES {
+            assert_eq!(
+                review.reviews.last().unwrap().outcome,
+                ReviewOutcome::Unavailable
+            );
+        }
+    }
 }

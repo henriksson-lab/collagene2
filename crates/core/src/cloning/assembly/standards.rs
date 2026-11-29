@@ -14,6 +14,7 @@ use std::collections::BTreeSet;
 
 pub const ENGINE_VERSION: &str = "assembly-standard-review-3";
 pub const MAX_REPORT_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_CATALOGUE_PROFILES: usize = 128;
 const MAX_REQUEST_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -129,6 +130,9 @@ fn summary_bytes(profile: &Profile) -> Result<usize, Error> {
     )
 }
 pub fn catalogue() -> Result<Vec<ProfileSummary>, Error> {
+    if BUILTIN_IDS.len() > MAX_CATALOGUE_PROFILES {
+        return Err(Error::TooLarge);
+    }
     let catalog = builtin_catalog()?;
     BUILTIN_IDS
         .iter()

@@ -3,8 +3,8 @@
 use crate::io::download::ExportArtifact;
 use collagene_core::documents::workspace::WorkspaceAttachment;
 use collagene_design_exchange::{
-    self as exchange, Document, Export, ExportIds, FeatureKind, Issue, Kind, Projection,
-    ProjectionPolicy, Selection,
+    self as exchange, Document, Export, ExportIds, Issue, Kind, Projection, ProjectionPolicy,
+    Selection,
 };
 use collagene_model::{Molecule, Topology};
 use leptos::prelude::*;
@@ -125,7 +125,42 @@ fn GraphReview(doc: Arc<Document>) -> impl IntoView {
     let total = doc.objects().len();
     let issues = Arc::new(doc.issues().to_vec());
     let doc = StoredValue::new(doc);
-    view! {<details><summary>"Retained design hierarchy and relationships"</summary><p>{format!("{} Components · {} Sequences · {} Features · {} Locations · {} Constraints · {} Collections/other objects",counts[0],counts[1],counts[2],counts[3],counts[4],counts[5])}</p><p class="helper">"Relationships are design declarations. Constraints, provenance and imported reports are not current cloning verification or physical material."</p>{move||doc.with_value(|d|d.objects().iter().skip(page.get()*40).take(40).map(|(id,o)|{let summary=match &o.kind{Kind::Component(c)=>format!("Component: {} sequence links, {} owned features, {} constraints",c.sequences.len(),c.features.len(),c.constraints.len()),Kind::Sequence(s)=>format!("Sequence: {} explicit characters",s.elements.as_ref().map_or(0,String::len)),Kind::Feature(f)=>match &f.kind{FeatureKind::SequenceFeature=>format!("SequenceFeature: {} locations",f.locations.len()),FeatureKind::SubComponent{instance_of,source_locations,..}=>format!("SubComponent → {instance_of}; {} placements / {} source locations",f.locations.len(),source_locations.len())},Kind::Location(l)=>format!("Location {:?} on {} · order {:?}",l.kind,l.sequence,l.order),Kind::Constraint(c)=>format!("Constraint {} → {} via {}",c.subject,c.object,c.restriction),Kind::Collection{members,..}=>format!("Collection: {} members",members.len()),Kind::Unsupported=>"Unsupported object retained without interpretation".into()};view!{<article><p style="overflow-wrap:anywhere">{id.clone()}</p><p style="overflow-wrap:anywhere">{summary}</p></article>}}).collect_view())}<div class="method-row-actions"><button class="text-tool" disabled={move||page.get()==0} on:click=move|_|page.update(|v|*v=v.saturating_sub(1))>"Previous graph objects"</button><button class="text-tool" disabled={move||(page.get()+1)*40>=total} on:click=move|_|page.update(|v|*v+=1)>"Next graph objects"</button></div><Issues issues/></details>}
+    view! {
+        <details>
+            <summary>"Retained design hierarchy and relationships"</summary>
+            <p>{format!(
+                "{} Components · {} Sequences · {} Features · {} Locations · {} Constraints · {} Collections/other objects",
+                counts[0], counts[1], counts[2], counts[3], counts[4], counts[5]
+            )}</p>
+            <p class="helper">"Relationships are design declarations. Constraints, provenance and imported reports are not current cloning verification or physical material."</p>
+            {move || doc.with_value(|document| {
+                document.objects().iter()
+                    .skip(page.get() * 40)
+                    .take(40)
+                    .map(|(id, object)| {
+                        let summary = object.summary();
+                        view! {
+                            <article>
+                                <p style="overflow-wrap:anywhere">{id.clone()}</p>
+                                <p style="overflow-wrap:anywhere">{summary}</p>
+                            </article>
+                        }
+                    })
+                    .collect_view()
+            })}
+            <div class="method-row-actions">
+                <button class="text-tool" disabled={move || page.get() == 0}
+                    on:click=move |_| page.update(|value| *value = value.saturating_sub(1))>
+                    "Previous graph objects"
+                </button>
+                <button class="text-tool" disabled={move || (page.get() + 1) * 40 >= total}
+                    on:click=move |_| page.update(|value| *value += 1)>
+                    "Next graph objects"
+                </button>
+            </div>
+            <Issues issues/>
+        </details>
+    }
 }
 #[derive(Clone)]
 struct ProjectionReview {
@@ -145,10 +180,14 @@ pub fn SbolExchangeDialog(
     current: Arc<Molecule>,
     document_id: String,
     epoch: RwSignal<u64>,
+    draft: RwSignal<crate::assembly::draft::model::Draft>,
+    snapshot: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
+    workspace_busy: RwSignal<bool>,
     guard: Callback<(), Result<(), String>>,
     on_import: Callback<(Molecule, Option<WorkspaceAttachment>), Result<(), String>>,
     on_close: Callback<()>,
 ) -> impl IntoView {
+    let native_document_id = document_id.clone();
     let status = RwSignal::new(String::new());
     let captured_epoch = epoch.get_untracked();
     let checked = Callback::new(move |()| {
@@ -409,9 +448,12 @@ pub fn SbolExchangeDialog(
             "Saved the reviewed SBOL component/sequence/feature graph. This is design exchange, not transferred physical or verification authority.",
         );
     };
-    view! {<section class="sbol-exchange"><h2>"SBOL design exchange"</h2><p class="helper">"SBOL 3.1 structural JSON-LD profile. Design relationships and original evidence remain separate from native sequence references, cloning chemistry and current verification."</p>
+    view! {<section class="sbol-exchange"><h2>"SBOL design exchange"</h2><p class="helper">"SBOL 3.1 typed design/provenance JSON-LD profile. Design relationships and original evidence remain separate from native sequence references, cloning chemistry and current verification."</p>
      <p role="status" aria-live="polite" style="overflow-wrap:anywhere">{move||status.get()}</p>
      <Show when=move||source_present><section><h3>"Loaded design graph"</h3><button class="text-tool" on:click=move|_|graph_download.run(false)>"Save exact original file"</button>{graph.get_value().map(|doc|view!{<><button class="text-tool" on:click=move|_|graph_download.run(true)>"Save retained expanded graph"</button><GraphReview doc/><IriPicker label="Component" choices=components selected=component/><IriPicker label="Sequence" choices=sequences selected=sequence/><label>"Native topology choice"<select prop:value=move||topology.get() on:change=move|e|topology.set(event_target_value(&e))><option value="">"Use declared topology / applicable default"</option><option value="linear">"Explicit linear reference"</option><option value="circular">"Explicit circular reference"</option></select></label><p class="helper">"Unspecified DNA topology needs an explicit choice; a choice cannot override conflicting source topology. Child sequences are never assembled automatically."</p><label class="checkbox-label"><input type="checkbox" prop:checked=move||allow_projection_loss.get() on:change=move|e|allow_projection_loss.set(event_target_checked(&e))/>"Allow explicit representation losses for review"</label><button class="button secondary" on:click=review>"Review selected sequence projection"</button>{move||preview.get().map(|saved|{let value=&saved.value;let issues=Arc::new(value.issues.clone());view!{<section><h4>"Selected native reference"</h4><p style="overflow-wrap:anywhere">{format!("Component {} · Sequence {}",value.component,value.sequence)}</p><p>{format!("{} · {:?} · {} symbols · {:?} · {} mapped features",value.molecule.name,value.molecule.sequence.alphabet(),value.molecule.sequence.len(),value.molecule.topology,value.molecule.features.len())}</p>{value.warnings.iter().map(|w|view!{<p class="helper">{w.clone()}</p>}).collect_view()}<Issues issues/><p class="helper">"The full original graph will be retained locally with this sequence reference. Publishing a selected database item requires a separate scoped graph-closure check; unrelated source objects must not be silently shared."</p><button class="button primary" on:click=use_projection>"Open reviewed sequence reference"</button></section>}})}</>})}</section></Show>
-     <details open=!source_present><summary>"Export current native sequence as SBOL"</summary><p>{current.with_value(|m|format!("Current reference: {} · {:?} · {} symbols",m.name,m.sequence.alphabet(),m.sequence.len()))}</p><p class="helper">"Choose stable identities under a namespace you control. Defaults are deterministic placeholders based on the native document identity and exact revision; they do not register a public identifier. Physical/reference-only products that this profile cannot preserve require a native archive instead."</p><label>"Namespace URL"<input type="text" prop:value=move||namespace.get() on:input=move|e|namespace.set(event_target_value(&e))/></label><label>"Component IRI"<input type="text" prop:value=move||export_component.get() on:input=move|e|export_component.set(event_target_value(&e))/></label><label>"Sequence IRI"<input type="text" prop:value=move||export_sequence.get() on:input=move|e|export_sequence.set(event_target_value(&e))/></label><label class="checkbox-label"><input type="checkbox" prop:checked=move||allow_export_loss.get() on:change=move|e|allow_export_loss.set(event_target_checked(&e))/>"Allow explicit native-field omissions for review"</label><button class="button secondary" on:click=review_export>"Prepare SBOL export"</button>{move||exported.get().map(|saved|{let issues=Arc::new(saved.value.issues.clone());view!{<section><p>{format!("{} reviewed JSON-LD bytes",saved.value.bytes.len())}</p><Issues issues/><button class="button primary" on:click=save_export>"Save reviewed SBOL graph"</button></section>}})}</details><button class="button secondary" on:click=move|_|on_close.run(())>"Close"</button>
+     <details open=!source_present><summary>"Export current native sequence as SBOL"</summary><p>{current.with_value(|m|format!("Current reference: {} · {:?} · {} symbols",m.name,m.sequence.alphabet(),m.sequence.len()))}</p><p class="helper">"Choose stable identities under a namespace you control. Defaults are deterministic placeholders based on the native document identity and exact revision; they do not register a public identifier. Physical/reference-only products that this profile cannot preserve require a native archive instead."</p><label>"Namespace URL"<input type="text" prop:value=move||namespace.get() on:input=move|e|namespace.set(event_target_value(&e))/></label><label>"Component IRI"<input type="text" prop:value=move||export_component.get() on:input=move|e|export_component.set(event_target_value(&e))/></label><label>"Sequence IRI"<input type="text" prop:value=move||export_sequence.get() on:input=move|e|export_sequence.set(event_target_value(&e))/></label><label class="checkbox-label"><input type="checkbox" prop:checked=move||allow_export_loss.get() on:change=move|e|allow_export_loss.set(event_target_checked(&e))/>"Allow explicit native-field omissions for review"</label><button class="button secondary" on:click=review_export>"Prepare SBOL export"</button>{move||exported.get().map(|saved|{let issues=Arc::new(saved.value.issues.clone());view!{<section><p>{format!("{} reviewed JSON-LD bytes",saved.value.bytes.len())}</p><Issues issues/><button class="button primary" on:click=save_export>"Save reviewed SBOL graph"</button></section>}})}</details>
+        <crate::io::sbol_native_export::view::NativeSbolExport
+            draft epoch snapshot guard=checked document_id=native_document_id workspace_busy/>
+        <button class="button secondary" on:click=move|_|on_close.run(())>"Close"</button>
     </section>}
 }

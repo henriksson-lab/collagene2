@@ -2,8 +2,10 @@ pub mod assembly_library_history_tools;
 pub mod combinatorial_tools;
 pub mod domestication_tools;
 pub mod fusion_design_tools;
+pub mod hierarchical_fusion_tools;
 pub mod intents;
 pub mod library_primer_tools;
+pub mod live_reaction_tools;
 pub mod multisite_recombination_tools;
 pub mod physical_recombination_tools;
 pub mod published_ligation_tools;
@@ -1441,7 +1443,7 @@ impl CollageneServer {
             }).collect::<Result<Vec<_>,ErrorData>>()?;
             #[derive(Serialize)]
             struct Evidence<'a> {kind:&'static str,inputs:&'a [BoundInput],target:&'a DocumentRef,origin_workspaces:&'a[MaterialOriginWorkspace],report:&'a collagene_core::cloning::golden_gate::reaction::Report}
-            let text = bounded_json_limit(&Evidence {kind:"golden-gate-reaction-v1",inputs:&args.inputs,target:&args.target,origin_workspaces:&args.origin_workspaces,report:&report},32*1024*1024)?;
+            let text = bounded_json_limit(&Evidence {kind:"golden-gate-reaction-v2",inputs:&args.inputs,target:&args.target,origin_workspaces:&args.origin_workspaces,report:&report},32*1024*1024)?;
             let artifact = server.session.text_artifact(text,"application/json","golden-gate-reaction.json")?;
             output(json!({"state":"advisory","verified":false,"context_revision":report.context_revision,
                 "probe_plan_revision":report.verification.plan_revision,"target_revision":report.verification.target_revision,
@@ -1459,7 +1461,25 @@ impl CollageneServer {
         }).await
     }
     #[tool(
-        description = "Select one exact site-free candidate from an immutable whole-reaction Golden Gate artifact by context, index and both keys. Preserves original inputs, all explicit preparations and the declared reaction substrates; changes only the final GoldenGate candidate index. Atomically saves an unverified plan and binary cg2plan artifact. Does not trust serialized physical state, install product DNA or assert target agreement. verify_plan must freshly reconstruct the selected plan against the same independent target."
+        description = "Inspect a Golden Gate step in an exact stored candidate, including substrates from earlier live steps. Reconstructs the actual prefix once, with no candidate selected by target or DNA. Returns paged physical fragment paths and fresh keys, alternatives/carryover/limits, and complete documentary evidence. Does not create stock or verify the full target."
+    )]
+    pub(crate) async fn inspect_live_golden_gate(
+        &self,
+        Parameters(args): Parameters<live_reaction_tools::InspectQuery>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.live_reaction_inspect(args).await
+    }
+    #[tool(
+        description = "Choose one exact path for a live-plan Golden Gate step using its current context, index and both keys. Freshly reconstructs the native prefix; no supplied report restores material. Saves an unverified candidate with the unchanged independent target and canonical edit/rebinding guards. Use verify_plan before outputs; export_candidate provides its binary plan."
+    )]
+    pub(crate) async fn select_live_golden_gate(
+        &self,
+        Parameters(args): Parameters<live_reaction_tools::SelectQuery>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.live_reaction_select(args).await
+    }
+    #[tool(
+        description = "Select one exact site-free candidate from an immutable whole-reaction Golden Gate artifact by context, index and both keys. Preserves original inputs, all explicit preparations and the declared reaction substrates; binds the final Golden Gate candidate index and both sequence keys. Atomically saves an unverified plan and binary cg2plan artifact. Does not trust serialized physical state, install product DNA or assert target agreement. verify_plan must freshly reconstruct the selected plan against the same independent target."
     )]
     pub(crate) async fn select_golden_gate_reaction_candidate(
         &self,
@@ -1474,7 +1494,7 @@ impl CollageneServer {
                 let ArtifactData::Text(text)=&artifact.data else {return Err(bad("prepared pool evidence must be JSON"));};
                 if text.len()>32*1024*1024 {return Err(bad("prepared pool evidence exceeds32MiB"));}
                 let evidence: GoldenGateReactionEvidence=serde_json::from_str(text).map_err(bad)?;
-                if evidence.kind!="golden-gate-reaction-v1" || evidence.inputs.len()!=evidence.report.probe_plan.inputs.len() { return Err(bad("prepared pool source context changed")); }
+                if evidence.kind!="golden-gate-reaction-v2" || evidence.inputs.len()!=evidence.report.probe_plan.inputs.len() { return Err(bad("prepared pool source context changed")); }
                 evidence.report.validate_binding(&args.selection.context_revision).map_err(bad)?;
                 let target=store.document(&evidence.target)?;
                 let mut sources=Vec::with_capacity(evidence.inputs.len());

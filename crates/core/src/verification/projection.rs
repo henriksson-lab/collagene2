@@ -98,6 +98,9 @@ pub(crate) struct ReferenceProjection {
 /// An actual native source operand ordinal, never a name/content match.
 pub(crate) struct SourceProjection {
     pub input: usize,
+    /// Native operation provenance; copying template calls is not an unchanged
+    /// source occurrence even when the projected reference sequence is equal.
+    pub kind: super::ancestry::ProjectionKind,
     pub reference: ReferenceProjection,
 }
 #[derive(Clone, Debug)]

@@ -241,12 +241,12 @@ fn retained_builtin_receiver_caps_bind_exact_import_occurrence_after_archive_reo
     let mut definition = profile_definition();
     definition.id = "independent-retained-receiver-consumer".into();
     let mut consumer_phase = definition.phases.remove(1);
-    consumer_phase.prior_requirements[0].producer = ProducerPhase::Installed {
+    consumer_phase.prior_requirements[0].producers = vec![ProducerRef::Installed {
         profile_id: seva_ref.profile_id.clone(),
         profile_identity: seva_ref.profile_identity.clone(),
         phase_id: RECEIVER.into(),
-    };
-    consumer_phase.prior_requirements[0].output_context_id = "vector".into();
+        output_context_id: "vector".into(),
+    }];
     definition.phases = vec![consumer_phase];
     let consumer_profile =
         Profile::new(definition.clone(), CatalogPin::current(&catalog), &catalog).unwrap();
@@ -313,6 +313,7 @@ fn retained_builtin_receiver_caps_bind_exact_import_occurrence_after_archive_reo
                 }],
                 contexts: vec![],
                 prior_bindings: vec![PriorBinding {
+                    producer_index: 0,
                     requirement_id: "retained-cargo".into(),
                     consumer_item_id: "second-body".into(),
                     producer: ProducerBinding::Retained {
@@ -942,12 +943,12 @@ fn unused_reviewed_topo_origin_is_not_an_exact_alias_of_equal_state_unreviewed_o
     let mut definition = profile_definition();
     definition.id = "independent-actual-topo-consumer".into();
     let mut phase = definition.phases.remove(1);
-    phase.prior_requirements[0].producer = ProducerPhase::Installed {
+    phase.prior_requirements[0].producers = vec![ProducerRef::Installed {
         profile_id: reference.profile_id.clone(),
         profile_identity: reference.profile_identity.clone(),
         phase_id: RECEIVER.into(),
-    };
-    phase.prior_requirements[0].output_context_id = "vector".into();
+        output_context_id: "vector".into(),
+    }];
     phase.prior_requirements[0].use_policy = PriorUse::ExactSourceOccurrence;
     definition.phases = vec![phase];
     let consumer_profile =
@@ -996,6 +997,7 @@ fn unused_reviewed_topo_origin_is_not_an_exact_alias_of_equal_state_unreviewed_o
                 }],
                 contexts: vec![],
                 prior_bindings: vec![PriorBinding {
+                    producer_index: 0,
                     requirement_id: "retained-cargo".into(),
                     consumer_item_id: "B-body".into(),
                     producer: ProducerBinding::Retained {

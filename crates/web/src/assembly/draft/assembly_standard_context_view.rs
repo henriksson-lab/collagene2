@@ -1,9 +1,6 @@
 //! Explicit same-view layout and prior-phase choices in the existing wizard.
 use super::{assembly_standard_model::ContextRow, model::Draft};
-use collagene_core::cloning::assembly::standards::{
-    ProfileSummary,
-    declaration::{PriorBinding, ProducerBinding},
-};
+use collagene_core::cloning::assembly::standards::ProfileSummary;
 use leptos::prelude::*;
 
 #[component]
@@ -15,6 +12,7 @@ pub(crate) fn Contexts(
 ) -> impl IntoView {
     let requirement = RwSignal::new(String::new());
     let consumer = RwSignal::new(String::new());
+    let producer_path = RwSignal::new(String::new());
     let producer = RwSignal::new(String::new());
     let status = RwSignal::new(String::new());
     let retained = RwSignal::new(false);
@@ -158,7 +156,10 @@ pub(crate) fn Contexts(
             })>"Add context"</button>
             <details><summary>"Required prior phase"</summary>
                 <label>"Requirement"
-                    <select prop:value = move || requirement.get() on:change = move |e| requirement.set(event_target_value(&e))>
+                    <select prop:value = move || requirement.get() on:change = move |e| {
+                        requirement.set(event_target_value(&e));
+                        producer_path.set(String::new());
+                    }>
                         <option value = "">"Choose requirement…"</option>
                         {move || draft.with(|d| d.methods.standard.as_ref()
                             .and_then(|s| s.reviews.get(review_index.get()))
@@ -170,6 +171,35 @@ pub(crate) fn Contexts(
                                     .map(|p| view! {
                                     <option value = p.id.clone()> {format!("{} · slot {}", p.id, p.consumer_slot)}</option>
                                 }).collect_view()))))}
+                    </select>
+                </label>
+                <label>"Allowed producer path"
+                    <select disabled=move || locked.get()
+                        prop:value=move || producer_path.get()
+                        on:change=move |event| producer_path.set(event_target_value(&event))>
+                        <option value="">"Choose producer path…"</option>
+                        {move || draft.with(|draft| {
+                            let standard = draft.methods.standard.as_ref()?;
+                            let review = standard.reviews.get(review_index.get())?;
+                            catalogue.with_value(|profiles| {
+                                let profile = profiles.as_ref().ok()?.iter().find(|profile| {
+                                    profile.profile_id == review.profile.profile_id
+                                        && profile.profile_identity == review.profile.profile_identity
+                                })?;
+                                let phase = profile.definition.phases.iter()
+                                    .find(|phase| phase.id == review.phase_id)?;
+                                let requirement = phase.prior_requirements.iter()
+                                    .find(|prior| prior.id == requirement.get())?;
+                                Some(requirement.producers.iter().enumerate().map(|(index, path)| {
+                                    let selected = path.resolve(&review.profile.profile_id, &review.profile.profile_identity);
+                                    view! {
+                                        <option value=index.to_string()>
+                                            {format!("{} · {} · {}", selected.profile_id, selected.phase_id, selected.output_context_id)}
+                                        </option>
+                                    }
+                                }).collect_view())
+                            })
+                        })}
                     </select>
                 </label>
                 <label>"Consumer item"
@@ -227,6 +257,9 @@ pub(crate) fn Contexts(
                     let result = draft.with_untracked(|draft| {
                         let standard = draft.methods.standard.as_ref()
                             .ok_or("Choose a standard review.")?;
+                        let producer_index = producer_path.get_untracked().parse::<usize>()
+                            .ok().filter(|index| *index < 4)
+                            .ok_or("Choose an allowed producer path.")?;
                         if retained.get_untracked() {
                             catalogue.with_value(|profiles| {
                                 let profiles = profiles.as_ref().map_err(Clone::clone)?;
@@ -235,24 +268,24 @@ pub(crate) fn Contexts(
                                     review_index.get_untracked(),
                                     profiles,
                                     &requirement.get_untracked(),
+                                    producer_index,
                                     &consumer.get_untracked(),
                                     &saved_choice.get_untracked(),
                                 ).map(|(binding, view)|(binding, Some(view)))
                             })
                         } else {
-                            if requirement.get_untracked().is_empty()
-                                || consumer.get_untracked().is_empty()
-                                || producer.get_untracked().is_empty()
-                            {
-                                return Err("Choose a requirement, consumer item and producer review.".to_string());
-                            }
-                            Ok((PriorBinding {
-                                requirement_id: requirement.get_untracked(),
-                                consumer_item_id: consumer.get_untracked(),
-                                producer: ProducerBinding::Review {
-                                    review_id: producer.get_untracked(),
-                                },
-                            }, None))
+                            catalogue.with_value(|profiles| {
+                                let profiles = profiles.as_ref().map_err(Clone::clone)?;
+                                standard.current_prior(
+                                    draft,
+                                    review_index.get_untracked(),
+                                    profiles,
+                                    &requirement.get_untracked(),
+                                    producer_index,
+                                    &consumer.get_untracked(),
+                                    &producer.get_untracked(),
+                                ).map(|binding| (binding, None))
+                            })
                         }
                     });
                     match result {
@@ -273,7 +306,7 @@ pub(crate) fn Contexts(
                 {move || draft.with(|d| d.methods.standard.as_ref()
                     .and_then(|s| s.reviews.get(review_index.get()))
                     .map(|r|
-                    r.prior_bindings.iter().map(|p| view! {<p> {format!("{} → {} · {:?}", p.requirement_id, p.consumer_item_id, p.producer)}</p>}).collect_view()))}
+                    r.prior_bindings.iter().map(|p| view! {<p> {format!("{} → {} · selected path {} · {:?}", p.requirement_id, p.consumer_item_id, p.producer_index + 1, p.producer)}</p>}).collect_view()))}
                 <button class = "text-tool" disabled = move || locked.get() on:click = move |_| draft.update(|d|
                     if let Some(r) = d.methods.standard.as_mut().and_then(|s| s.reviews.get_mut(review_index.get_untracked())) {
                         r.prior_bindings.clear();

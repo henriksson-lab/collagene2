@@ -483,7 +483,7 @@ impl PcrController {
                     Ok(())
                 });
                 Ok(crate::restriction::digest_product::MaterialOpenRequest {
-                    request,
+                    source: crate::restriction::digest_product::MaterialCreationSource::Recipe(request),
                     epoch: choice.review.epoch,
                     guard,
                 })
@@ -651,7 +651,7 @@ impl PcrController {
                         staged_assets.insert(
                             asset_hash,
                             workspace::WorkspaceAttachment {
-                                kind: "oligo-table-v1".into(),
+                                kind: collagene_core::formats::oligos::TABLE_KIND.into(),
                                 name: format!("{} primers", choice.name),
                                 media_type: "application/json".into(),
                                 bytes,
@@ -822,7 +822,7 @@ impl PcrController {
                     assets.insert(
                         hash,
                         workspace::WorkspaceAttachment {
-                            kind: "oligo-table-v1".into(),
+                            kind: collagene_core::formats::oligos::TABLE_KIND.into(),
                             name: format!("{} primers", opened.options.name),
                             media_type: "application/json".into(),
                             bytes,

@@ -22,7 +22,19 @@ dto! {pub struct Request {
 }}
 dto! {#[derive(Copy,PartialEq,Eq)] pub enum ScoreClass {Positive,Zero,Unknown}}
 dto! {pub struct PairEstimate {pub canonical_end:String,pub reverse_complement:String,pub estimate:profiles::Estimate}}
-dto! {pub struct Score {pub class:ScoreClass,pub overall_fidelity:Option<f64>,pub log_overall_fidelity:Option<f64>,pub pairs:Vec<PairEstimate>}}
+dto! {
+    pub struct Score {
+        pub class: ScoreClass,
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
+        pub overall_fidelity: Option<f64>,
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
+        pub log_overall_fidelity: Option<f64>,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PairEstimate, 256>")]
+        pub pairs: Vec<PairEstimate>,
+    }
+}
 dto! {pub struct RankedCandidate {pub rank:usize,pub candidate_id:String,pub score:Score}}
 dto! {pub struct Report {
     pub context_revision:String,pub request:Request,pub metadata:profiles::Metadata,
@@ -124,7 +136,7 @@ fn pairs(ends: &[String], k: usize) -> Result<BTreeMap<String, String>, Error> {
     }
     Ok(result)
 }
-fn summary(report: profiles::Report) -> Result<Score, Error> {
+pub(crate) fn summary(report: profiles::Report) -> Result<Score, Error> {
     let score = Score {
         class: if report.log_overall_fidelity.is_some() {
             ScoreClass::Positive
@@ -244,7 +256,11 @@ fn compare(a: &RankedCandidate, b: &RankedCandidate) -> Ordering {
 /// Precharge the exact matrix lookup count plus conservative bounded construction
 /// and top-K retention units. The same canonical physical scope used by the
 /// numerical kernel supplies actual orientations and singleton competitors.
-fn scoring_work(scope: &fusion::EndScope, k: usize, keep: usize) -> Result<usize, Error> {
+pub(crate) fn scoring_work(
+    scope: &fusion::EndScope,
+    k: usize,
+    keep: usize,
+) -> Result<usize, Error> {
     let (physical, pairs) = crate::cloning::ligation::fidelity::physical_scope(
         k,
         &scope.intended_junctions,

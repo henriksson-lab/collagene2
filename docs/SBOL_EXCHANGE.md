@@ -1,4 +1,4 @@
-# SBOL 3.1 structural JSON-LD exchange
+# SBOL 3.1 design and provenance JSON-LD exchange
 
 Native MCP exposes `import_sbol`, `inspect_sbol`, `project_sbol`,
 `export_sbol_graph`, and `export_sbol`. Import retains an immutable original
@@ -15,7 +15,7 @@ portable to WASM and native targets. There is no external executable, RDF server
 JSON-LD download, subprocess or network dependency.
 
 The selected standard is **SBOL 3.1.0**, with implementation profile
-`collagene-sbol-3.1-structural-jsonld-1`. This is deliberately a documented
+`collagene-sbol-3.1-design-jsonld-2`. This is deliberately a documented
 structural subset, **not a claim of full SBOL structural-subset compliance or a
 complete SBOL validator**. No third-party implementation code was used.
 
@@ -96,9 +96,10 @@ visible diagnostics; nothing is fetched or assembled to fill them.
 
 Constraints are **declarations**, not proof of biological validity or a native
 cloning plan. The graph does not evaluate every positional/functional constraint
-or reconstruct interactions, combinatorial derivations, component references,
-implementations or computational models. Those objects/properties remain in
-exchange data; their semantics are not silently flattened.
+or reconstruct interactions, component references or computational models.
+Combinatorial derivations, Implementation and a bounded PROV-O subset now have
+explicit typed graph/export support described below; they are never executed
+or converted to native physical authority.
 
 ## Selected component → native sequence reference
 
@@ -254,3 +255,64 @@ fixture combines HTTPS topology/strand terms with legacy and SO orientations,
 checks HTTP/HTTPS DNA/RNA behavior, retains source IRIs exactly, rejects mixed
 conflicts/ssDNA, and confirms canonical new export. This adds no remote context
 or general RDF/JSON-LD processing capability.
+
+
+## Typed combinatorial/provenance export actions (current source batch)
+
+The normative terms/cardinalities are in SBOL 3.1 §§6.5–6.6 and Appendix A.1,
+and [W3C PROV-O](https://www.w3.org/TR/prov-o/). Current source adds typed
+CombinatorialDerivation/VariableFeature, Implementation, PROV Entity/Activity/
+Agent/Plan/Usage/Association and common derived/generated links to the same graph.
+Template ownership, reference types and local derivation cycles are checked.
+Unresolved external references stay visibly unverified; nothing is fetched.
+No derivation is executed and no physical stock or experimental result is inferred.
+
+The existing File-menu **Export SBOL** dialog now offers source-library export and
+an explicit current retained-event physical declaration within the same transient
+review. Choose namespace, source domain, exact authored rows or the physical
+statement, then prepare and acknowledge the actual limitations before saving.
+Selected correlated tuples become separate singleton derivations; the full
+Cartesian source-choice domain is a separate explicit action. Selected templates
+retain each row's declared topology. Real preparation/treatment/generation/material
+changes refuse; acknowledgment cannot discard them. The reference selector's
+orientation is not combined with physical-row orientation as a second transform.
+
+The artifact itself contains a documentary PROV export-policy record with the
+native context and every native source-field/method/target/standard limitation.
+The same facts appear in bounded UI/MCP pages. A physical Implementation requires
+an explicit retained event and user statement; ordinary native or simulated
+products never automatically emit one. It remains an unverified declaration.
+Known physical/reference-only export restrictions use the existing hard refusal
+owner for all modes, including Implementation.
+
+`export_sbol` now has one required tagged `source` plus required
+`accept_omissions` boolean. Supported actions are:
+
+- `Sequence { document, ids: { namespace, component, sequence } }` for the existing
+  guarded immutable reference export.
+- `Library { workspace, design, ids: { namespace } }` for the existing event-bound
+  source-choice Design. Material bindings/real preparation changes refuse.
+- `SelectedLibrary { workspace, matrix, ids: { namespace } }` for the existing
+  library request's exact Ready rows. Invalid rows are not silently skipped.
+- `Implementation { workspace, event, statement, ids: { namespace } }` for the
+  explicit physical statement, bound to an actual retained event.
+
+The library/matrix use existing source-selector DTOs and an immutable WorkspaceRef;
+raw graphs, imported reports and arbitrary capsules do not become native authority.
+An initial `accept_omissions: false` returns `review_required` without publishing an
+artifact. Repeating the exact immutable request with explicit acknowledgment can
+publish the complete JSON-LD artifact, with paged summary counts and all limitations
+retained inside it. No source document or candidate is mutated or created.
+
+Worker jobs are 227–229 with SbolNativeExport result 216, following current joint
+search actions. Source/workspace requests use the current bounded workspace frame;
+output is the ordinary bounded reply containing at most 16 MiB graph bytes plus
+bounded documentary fields. Fresh request contexts include exact selected events,
+workspace, declaration and IDs. Stale outbound/inbound contexts refuse. Internal
+transport gates remain the one unpublished coordinated root batch.
+
+This source-only batch is uncompiled/unexecuted. Eight source-graph, eight native
+core, three web model, one publication-boundary and two added SDK cases are authored;
+actual native/WASM/compiler/graphical checks remain integration work. The native
+code performs no chemistry replay or hierarchy-to-DNA assembly. Existing external
+original/expanded SBOL exchange remains supported independently.

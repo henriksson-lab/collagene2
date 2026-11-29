@@ -1,8 +1,8 @@
 use crate::server::CollageneServer;
 
 use crate::server::response::bad;
-use crate::server::response::bounded_json_limit;
 use crate::server::response::output;
+use crate::server::response::{bounded_json_limit, bounded_json_size};
 use crate::session::references::WorkspaceRef;
 use collagene_core::documents::workspace;
 use rmcp::ErrorData;
@@ -35,8 +35,11 @@ pub struct LibraryDesign {
     pub material_bindings: Vec<LibraryMaterialBinding>,
 }
 impl LibraryDesign {
-    fn into_native(self, frame: &workspace::Workspace) -> Result<design::Design, ErrorData> {
-        bounded_json_limit(&self, 32 * 1024 * 1024)?;
+    pub(crate) fn into_native(
+        self,
+        frame: &workspace::Workspace,
+    ) -> Result<design::Design, ErrorData> {
+        bounded_json_size(&self, 32 * 1024 * 1024)?;
         if self.bins.is_empty()
             || self.bins.len() > design::MAX_BINS
             || self.material_bindings.len() > design::MAX_CHOICES
@@ -130,10 +133,10 @@ impl LibraryRequest {
         if self.rows.is_empty() || self.rows.len() > design::MAX_SELECTED {
             return Err(bad("select1–256 current library rows"));
         }
-        bounded_json_limit(self, batch::MAX_RECORD_BYTES)?;
+        bounded_json_size(self, batch::MAX_RECORD_BYTES)?;
         Ok(())
     }
-    pub(super) fn into_native(
+    pub(crate) fn into_native(
         self,
         frame: &workspace::Workspace,
     ) -> Result<batch::Request, ErrorData> {

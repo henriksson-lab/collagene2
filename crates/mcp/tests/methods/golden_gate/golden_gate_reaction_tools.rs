@@ -114,7 +114,7 @@ async fn whole_reaction_tools_retain_vector_stuffer_amplicon_flanks_and_uncut_ca
     assert_eq!(withheld["enumeration_complete"], false);
 
     let evidence = full(&c, &inspected["artifact_id"]).await;
-    assert_eq!(evidence["kind"], "golden-gate-reaction-v1");
+    assert_eq!(evidence["kind"], "golden-gate-reaction-v2");
     assert_eq!(
         evidence["report"]["pool"]["fragments"]
             .as_array()
@@ -144,6 +144,51 @@ async fn whole_reaction_tools_retain_vector_stuffer_amplicon_flanks_and_uncut_ca
     .await;
     assert_eq!(selected["verified"], false);
     assert_eq!(selected["artifact_id"], selected["candidate_artifact_id"]);
+    // Reopen the same canonical multistep plan. The live inquiry retains the
+    // actual PCR product as Step(1), rather than importing its sequence as stock.
+    let live = call(
+        &c,
+        "inspect_live_golden_gate",
+        json!({
+            "plan_revision": selected["plan_revision"],
+            "step_index": 4,
+            "offset": 0,
+            "limit": 50,
+        }),
+    )
+    .await;
+    assert_eq!(live["state"], "reaction-inquiry");
+    assert_eq!(live["verified"], false);
+    assert_eq!(live["carryover_sources"], json!([2]));
+    assert_eq!(live["templates"], json!([{"Step":2},{"Step":1},{"Step":3}]));
+    let live_path = live["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| {
+            candidate["directed_sequence_key"] == selection["directed_sequence_key"]
+                && candidate["physical_sequence_key"] == selection["physical_sequence_key"]
+        })
+        .unwrap();
+    let live_selection = json!({
+        "context_revision": live["context_revision"],
+        "candidate_index": live_path["candidate_index"],
+        "directed_sequence_key": live_path["directed_sequence_key"],
+        "physical_sequence_key": live_path["physical_sequence_key"],
+    });
+    let live_selected = call(
+        &c,
+        "select_live_golden_gate",
+        json!({
+            "plan_revision": selected["plan_revision"],
+            "step_index": 4,
+            "selection": live_selection,
+        }),
+    )
+    .await;
+    assert_eq!(live_selected["state"], "candidate");
+    assert_eq!(live_selected["verified"], false);
+    assert_eq!(live_selected["plan_revision"], selected["plan_revision"]);
     assert_eq!(
         call(
             &c,

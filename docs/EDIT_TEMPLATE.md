@@ -4,12 +4,18 @@
 from an exact original DNA source, a literal replacement and explicit homology
 parameters. A separately supplied intended target is a comparison requirement;
 its bases and annotations are never copied into either generated molecule.
-The engine is `edit-template-1`. This is sequence/homology design, not a model of
+The engine is `edit-template-2`. This is sequence/homology design, not a model of
 cellular HDR, nuclease activity, repair efficiency or an experimental outcome.
 
-`EditTemplateOptions` gives an original zero-based edit boundary, number of
-source bases to delete, replacement DNA, positive left/right arm lengths, donor
-orientation and a maximum distance from a bound guide's nominal top-strand cut.
+`EditTemplateOptions.edit` is the shared native literal edit:
+`{start, delete_length, replacement}`. Its start is an original zero-based
+reference boundary. Other options retain explicit positive left/right arm lengths,
+donor orientation and a maximum distance from a bound guide's nominal top-strand cut.
+For example:
+
+```json
+{"edit":{"start":6,"delete_length":1,"replacement":"T"},"left_arm":3,"right_arm":3,"reverse_donor":false,"max_cut_distance":100}
+```
 Replacement can be empty for deletion. Insertion uses zero deleted bases. Empty
 edits are rejected; a replacement which leaves the biological reference unchanged
 is explicitly not a consistent editing design. Inputs/replacement are concrete

@@ -30,3 +30,12 @@ mod screening_tools;
 
 #[path = "design_consensus/mod.rs"]
 mod design_consensus_tools;
+
+#[path = "codon_library/mod.rs"]
+mod codon_library_tools;
+
+#[path = "prime_editing/mod.rs"]
+mod prime_editing_tools;
+
+#[path = "crispr_arrays/mod.rs"]
+mod crispr_array_tools;

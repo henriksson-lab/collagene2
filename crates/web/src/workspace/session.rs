@@ -126,7 +126,7 @@ impl RestoredWorkspace {
         for attachment in frame
             .attachments
             .values()
-            .filter(|a| a.kind == "oligo-table-v1")
+            .filter(|a| a.kind == collagene_core::formats::oligos::TABLE_KIND)
         {
             let table: collagene_core::formats::oligos::OligoTable =
                 serde_json::from_slice(&attachment.bytes)

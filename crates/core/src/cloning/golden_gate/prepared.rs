@@ -9,10 +9,10 @@ use crate::{
     planning::plan::{DesignPlan, Operation, PlanInput, Source},
     verification,
 };
-use collagene_model::{Error, Molecule, Topology};
+use collagene_model::{Error, Molecule};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-pub const ENGINE_VERSION: &str = "prepared-golden-gate-1";
+pub const ENGINE_VERSION: &str = "prepared-golden-gate-2";
 macro_rules! dto{($($t:tt)*)=>{#[derive(Clone,Debug,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
 dto! {pub struct Request {pub recipe:ligation_recipe::Recipe,pub options:GoldenGateOptions}}
 dto! {pub struct Assessment {pub candidate_index:usize,pub directed_sequence_key:String,pub physical_sequence_key:String,pub target_matches:bool,pub source_roles:Vec<usize>}}
@@ -26,21 +26,6 @@ fn hex(s: &str) -> bool {
     s.len() == 64
         && s.bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-}
-fn options(o: &GoldenGateOptions) -> Result<(), Error> {
-    if o.min_fragments == 0
-        || o.min_fragments > o.max_fragments
-        || o.max_fragments > 32
-        || o.max_products == 0
-        || o.max_products > 1000
-        || o.max_states == 0
-        || o.max_states > 1_000_000
-    {
-        return Err(bad(
-            "finite pool requires fragments1..32, products1..1000, states1..1000000",
-        ));
-    }
-    Ok(())
 }
 pub fn material_origins(
     r: &Request,
@@ -67,7 +52,7 @@ pub fn preflight(
     target: &Molecule,
     r: &Request,
 ) -> Result<(), Error> {
-    options(&r.options)?;
+    r.options.validate()?;
     if inputs.is_empty()
         || inputs.len() > 32
         || r.recipe.fragments.is_empty()
@@ -227,144 +212,19 @@ fn texts(v: &[String]) -> Result<(), Error> {
     Ok(())
 }
 fn pool_guard(report: &Report, pool: &GoldenGateReport) -> Result<(), Error> {
-    if pool.profile_revision != crate::chemistry::tracked_duplex::profile_revision()
-        || pool.comparisons > 100_000_000
-    {
-        return Err(bad("checked cleavage profile/budget differs"));
-    }
-    for source in &pool.source_cleavage {
-        source.validate()?;
-    }
-    for candidate in &pool.candidates {
-        candidate.cleavage.validate()?;
-    }
-    let n = report.preview.prepared.len();
-    if pool.options != report.request.options
-        || pool.model != golden_gate::MODEL
-        || pool.sources.len() != n
-        || pool.fragments.len() > 128
-        || pool.candidates.len() > pool.options.max_products
-        || pool.states_examined > pool.options.max_states
-        || pool.exhaustive_mixture_search
-        || pool.enumeration_complete != pool.truncation_reasons.is_empty()
-    {
-        return Err(bad("invalid finite pool report shape or options"));
-    }
-    texts(&pool.warnings)?;
-    texts(&pool.truncation_reasons)?;
-    let motif = pool.options.enzyme.profile().recognition.len();
-    for (i, s) in pool.sources.iter().enumerate() {
-        let actual = report.preview.prepared[i]
-            .as_ref()
-            .ok_or_else(|| bad("pool source original row is unavailable"))?;
-        if s.source_index != i
-            || s.revision != crate::encoding::bounded_json::hash(actual)?
-            || s.name != actual.name.chars().take(1024).collect::<String>()
-            || s.recognition_sites.len() > 1_000_000
-            || s.recognition_sites
-                .iter()
-                .any(|m| m.start >= actual.sequence.len() || m.length != motif)
-        {
-            return Err(bad(
-                "pool sources differ from actual ordered prepared references",
-            ));
-        }
-    }
-    let mut material = 0usize;
-    for f in &pool.fragments {
-        if f.source_index >= n
-            || f.fragment_index >= 128
-            || f.source_revision != pool.sources[f.source_index].revision
-            || report.preview.prepared[f.source_index]
+    let sources = report
+        .preview
+        .prepared
+        .iter()
+        .map(|source| {
+            source
                 .as_ref()
-                .is_none_or(|source| f.top_start > source.sequence.len())
-        {
-            return Err(bad("invalid pool source/fragment binding"));
-        }
-        f.duplex.validate()?;
-        material = material
-            .checked_add(f.duplex.top.len())
-            .and_then(|n| n.checked_add(f.duplex.bottom.len()))
-            .filter(|n| *n <= 16 << 20)
-            .ok_or(Error::TooLarge)?;
-        match f.duplex.topology {
-            Topology::Linear => {
-                let (left, right) = f.duplex.ends()?;
-                if f.left_end.as_ref() != Some(&left) || f.right_end.as_ref() != Some(&right) {
-                    return Err(bad(
-                        "fragment endpoint summaries disagree with retained duplex geometry",
-                    ));
-                }
-            }
-            Topology::Circular => {
-                if f.left_end.is_some() || f.right_end.is_some() {
-                    return Err(bad(
-                        "uncut circular carryover has no linear endpoint summaries",
-                    ));
-                }
-            }
-        }
-    }
-    let mut carry = BTreeSet::new();
-    for i in &pool.carryover_sources {
-        if *i >= n || !carry.insert(*i) {
-            return Err(bad("invalid carryover source index"));
-        }
-    }
-    let mut stable = BTreeSet::new();
-    for c in &pool.candidates {
-        if c.path.len() < pool.options.min_fragments
-            || c.path.len() > pool.options.max_fragments
-            || c.duplex.topology
-                != if pool.options.circular {
-                    Topology::Circular
-                } else {
-                    Topology::Linear
-                }
-            || c.recut_sites.len() > 1_000_000
-            || c.restriction_site_free != (c.cleavage.complete && c.cleavage.sites.is_empty())
-            || !c.duplex.nicks.is_empty()
-        {
-            return Err(bad("invalid candidate path/topology/recut shape"));
-        }
-        let mut used = BTreeSet::new();
-        for part in &c.path {
-            if part.fragment >= pool.fragments.len()
-                || !used.insert(part.fragment)
-                || part.reverse && !pool.options.both_orientations
-            {
-                return Err(bad("candidate violates one-copy/raw-orientation scope"));
-            }
-        }
-        c.duplex.validate()?;
-        material = material
-            .checked_add(c.duplex.top.len())
-            .and_then(|n| n.checked_add(c.duplex.bottom.len()))
-            .filter(|n| *n <= 16 << 20)
-            .ok_or(Error::TooLarge)?;
-        let (directed, physical) = golden_gate::sequence_keys(&c.duplex)?;
-        if c.directed_sequence_key != directed || c.physical_sequence_key != physical {
-            return Err(bad(
-                "candidate sequence keys disagree with its actual retained reference",
-            ));
-        }
-        for s in &c.recut_sites {
-            if s.recognition_start >= c.duplex.top.len()
-                || s.top_cut.unsigned_abs() > c.duplex.top.len() as u64 + 16
-                || s.bottom_cut.unsigned_abs() > c.duplex.top.len() as u64 + 16
-            {
-                return Err(bad("invalid recut coordinates"));
-            }
-        }
-        if c.restriction_site_free {
-            stable.insert(&c.physical_sequence_key);
-        }
-    }
-    if pool.stable_physical_product_count != stable.len() {
-        return Err(bad("physical product group count changed"));
-    }
-    Ok(())
+                .ok_or_else(|| bad("pool source original row is unavailable"))
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    pool.validate_sources(&sources, &report.request.options)
 }
+
 impl Report {
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
         if !hex(expected) || self.context_revision != expected {
@@ -472,6 +332,7 @@ fn selected_plan(report: &Report, selection: &Selection) -> Result<DesignPlan, E
         .ok_or_else(|| bad("candidate index is outside this retained pool"))?;
     if candidate.directed_sequence_key != selection.directed_sequence_key
         || candidate.physical_sequence_key != selection.physical_sequence_key
+        || !candidate.cleavage.complete
         || !candidate.restriction_site_free
     {
         return Err(bad(
@@ -481,10 +342,12 @@ fn selected_plan(report: &Report, selection: &Selection) -> Result<DesignPlan, E
     let mut plan = report.preview.compiled.plan.clone();
     if !matches!(plan.steps.pop(), Some(Operation::Ligate { .. })) {
         return Err(bad(
-            "selection requires the old final ordered ligation operation",
+            "selection requires the final ordered ligation operation",
         ));
     }
-    plan.steps.push(Operation::GoldenGate {
+    plan.steps.push(Operation::SelectedGoldenGate {
+        directed_sequence_key: selection.directed_sequence_key.clone(),
+        physical_sequence_key: selection.physical_sequence_key.clone(),
         templates: report
             .preview
             .compiled
@@ -500,7 +363,7 @@ fn selected_plan(report: &Report, selection: &Selection) -> Result<DesignPlan, E
 pub fn selection_revision(report: &Report, selection: &Selection) -> Result<String, Error> {
     let plan = selected_plan(report, selection)?;
     crate::encoding::bounded_json::hash(&(
-        "prepared-golden-gate-selection-1",
+        "prepared-golden-gate-selection-2",
         &report.context_revision,
         selection,
         &plan,
@@ -509,12 +372,12 @@ pub fn selection_revision(report: &Report, selection: &Selection) -> Result<Stri
 pub fn select(report: &Report, selection: &Selection) -> Result<SelectionReport, Error> {
     let plan = selected_plan(report, selection)?;
     let context_revision = crate::encoding::bounded_json::hash(&(
-        "prepared-golden-gate-selection-1",
+        "prepared-golden-gate-selection-2",
         &report.context_revision,
         selection,
         &plan,
     ))?;
-    let mut warnings=vec!["Unverified explicit candidate selection only. All original inputs and preparation/treatment steps are retained; the sole change replaces ordered Ligate with the existing native GoldenGate operation over raw prepared-source references.".into(),"Target correspondence is not a selection rule, unique-product claim or experimental result. Freshly verify this entire native plan against its separately bound target before review or output capture.".into()];
+    let mut warnings=vec!["Unverified explicit candidate selection only. All original inputs and preparation/treatment steps are retained; the sole change replaces ordered Ligate with the keyed native Golden Gate operation over exact prepared-source references.".into(),"Target correspondence is not a selection rule, unique-product claim or experimental result. Freshly verify this entire native plan against its separately bound target before review or output capture.".into()];
     if report
         .pool
         .as_ref()
@@ -626,28 +489,32 @@ impl SelectionReport {
                 }
             }
         }
-        let Operation::GoldenGate {
+        let Operation::SelectedGoldenGate {
             templates,
             options: pool_options,
             candidate_index,
+            directed_sequence_key,
+            physical_sequence_key,
         } = self
             .plan
             .steps
             .last()
             .ok_or_else(|| bad("missing selected operation"))?
         else {
-            return Err(bad("selected plan must end with native GoldenGate"));
+            return Err(bad("selected plan must end with keyed native Golden Gate"));
         };
-        options(pool_options)?;
+        pool_options.validate()?;
         if templates.is_empty()
             || templates.len() > 32
             || *candidate_index != self.selection.candidate_index
             || *candidate_index >= pool_options.max_products
+            || directed_sequence_key != &self.selection.directed_sequence_key
+            || physical_sequence_key != &self.selection.physical_sequence_key
         {
             return Err(bad("selected candidate/template mapping changed"));
         }
         if crate::encoding::bounded_json::hash(&(
-            "prepared-golden-gate-selection-1",
+            "prepared-golden-gate-selection-2",
             &self.parent_context,
             &self.selection,
             &self.plan,

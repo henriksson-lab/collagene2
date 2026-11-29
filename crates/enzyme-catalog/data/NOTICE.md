@@ -30,7 +30,7 @@ receipt are recorded in
 
 The 2026-11-28.3 schema4 source batch adds eight narrowly scoped NEB product
 records with setup/unit-assay facts: R0104, R3104, R0145, R0146, R3189, R3539,
-R0734 and R0569. Review date2026-11-28 and exact product URLs are retained in
+R0734 and R0569. Review date 2026-11-28 and exact product URLs are retained in
 sources. The independently authored encoding includes only selected quantities,
 relative-activity facts, product/lot scope and citations; it copies no supplier
 prose, HTML, images, table layout or bulk compilation. The rendered official
@@ -49,3 +49,19 @@ qualification is not silently reconciled with another supplier's statement.
 Only minimal independently authored facts and references are encoded; no supplier
 manual, webpage, figure, table layout, program code or bulk dataset is included.
 No template-removal probability or measured source occupancy is asserted.
+
+
+The 2026-11-29.2 schema 5 data-only curation adds 12 exact NEB product records from
+primary product pages: R3131, R3133, R3140, R0142, R3142, R3156, R3138, R0195, R3195,
+R3193, R0111 and R0144. The independently written factual encoding includes
+unit-assay quantities, approximate buffer activities, documentary methylation
+categories and qualified heat/star notes. No supplier prose, figures, HTML,
+bulk catalogue, software or product assets are redistributed. Exact source URLs,
+retrieval date 2026-11-29 and reviewed lot scopes are retained in the dataset.
+
+R0142 is archived documentation for a product discontinued 2021-12-15; it neither
+asserts current availability nor forwards to HF conditions. No general star-safe
+threshold, heat-based reaction success, actual modification occupancy or physical
+stock authority follows from these facts. Upstream snapshot fields remain null;
+assertion hashes seal our selected facts, not publisher content. The NEB Terms of
+Use notice above remains applicable; no broader redistribution license is claimed.

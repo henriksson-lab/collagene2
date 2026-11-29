@@ -307,7 +307,7 @@ async fn native_export_cannot_discard_physical_markers_or_mutate_its_source() {
     let exported = call(
         &c,
         "export_sbol",
-        json!({"document":plain_document,"ids":ids}),
+        json!({"source":{"Sequence":{"document":plain_document,"ids":ids}},"accept_omissions":false}),
     )
     .await;
     assert_eq!(exported["state"], "prepared");
@@ -338,8 +338,8 @@ async fn native_export_cannot_discard_physical_markers_or_mutate_its_source() {
         reimported["components"][0]["sequences"][0]["iri"],
         ids["sequence"]
     );
-    reject(&c, "export_sbol", json!({"document":plain_document,
-        "ids":{"namespace":"https://example.org/export/","component":"https://example.org/export/same","sequence":"https://example.org/export/same"},
+    reject(&c, "export_sbol", json!({"source":{"Sequence":{"document":plain_document,
+        "ids":{"namespace":"https://example.org/export/","component":"https://example.org/export/same","sequence":"https://example.org/export/same"}}},
         "accept_omissions":true})).await;
     let plain_retained = call(&c, "export_document", plain_document).await;
     assert_eq!(
@@ -360,8 +360,8 @@ async fn native_export_cannot_discard_physical_markers_or_mutate_its_source() {
     .await;
     let document = reference(&imported["documents"][0]);
     for accepted in [false, true] {
-        reject(&c, "export_sbol", json!({"document":document,
-            "ids":{"namespace":"https://example.org/export","component":"https://example.org/export/component","sequence":"https://example.org/export/sequence"},
+        reject(&c, "export_sbol", json!({"source":{"Sequence":{"document":document,
+            "ids":{"namespace":"https://example.org/export","component":"https://example.org/export/component","sequence":"https://example.org/export/sequence"}}},
             "accept_omissions":accepted})).await;
     }
     let retained = call(&c, "export_document", document.clone()).await;
@@ -369,4 +369,246 @@ async fn native_export_cannot_discard_physical_markers_or_mutate_its_source() {
     assert_eq!(documents(&c).await["total"], 2);
     c.cancel().await.unwrap();
     server.await.unwrap();
+}
+
+fn source_library_fixture() -> (
+    collagene_core::documents::workspace::Workspace,
+    collagene_core::planning::combinatorial::SelectedMatrix,
+) {
+    use collagene_core::{
+        documents::workspace::Workspace, material::lineage::EventBinding,
+        planning::combinatorial::*,
+    };
+    let workspace = Workspace::from_documents(
+        "source tuples",
+        vec![
+            Molecule::dna("independent stock", "ATGCAA", Topology::Linear).unwrap(),
+            Molecule::dna("independent stock", "ATGCAA", Topology::Linear).unwrap(),
+            Molecule::dna("independent target", "CCGGTT", Topology::Linear).unwrap(),
+        ],
+        0,
+    )
+    .unwrap();
+    let event = |index: usize| {
+        let d = &workspace.documents[index];
+        EventBinding {
+            document_id: d.id.clone(),
+            event_id: d.head_event.clone().unwrap(),
+            revision: d.head.clone(),
+        }
+    };
+    let design = Design {
+        id: "two-tuples".into(),
+        name: "exact correlated source tuples".into(),
+        circular: false,
+        material_bindings: vec![],
+        method: Method::Ligation {
+            allow_nicked: false,
+        },
+        bins: ["left", "right"]
+            .into_iter()
+            .map(|bin| Bin {
+                id: bin.into(),
+                label: bin.into(),
+                choices: (0..2)
+                    .map(|i| Choice {
+                        id: format!("{bin}-{i}"),
+                        label: format!("{bin} source {i}"),
+                        source: event(i),
+                        anneal_bottom: None,
+                        selector:
+                            collagene_core::cloning::assembly::intent::Selector::ReferenceRange {
+                                start: 0,
+                                end: 6,
+                                reverse: false,
+                            },
+                        preparation_reverse: false,
+                        preparation: None,
+                        treatment: None,
+                        generation: None,
+                    })
+                    .collect(),
+            })
+            .collect(),
+    };
+    let constructs = (0..2)
+        .map(|i| SelectedConstruct {
+            id: format!("row-{i}"),
+            name: format!("authored tuple {i}"),
+            standard: None,
+            target: TargetDeclaration::Existing(event(2)),
+            choices: ["left", "right"]
+                .into_iter()
+                .map(|bin| ChoiceSelection {
+                    bin_id: bin.into(),
+                    choice_id: format!("{bin}-{i}"),
+                })
+                .collect(),
+            overrides: Some(ConstructOverrides {
+                preparations: ["left", "right"]
+                    .into_iter()
+                    .map(|bin| PreparationOverride {
+                        bin_id: bin.into(),
+                        preparation_reverse: false,
+                        preparation: Some(
+                            collagene_core::cloning::assembly::recipe::Preparation::WholeLinear,
+                        ),
+                        treatment: None,
+                        generation: None,
+                    })
+                    .collect(),
+                method: Some(Method::Ligation {
+                    allow_nicked: false,
+                }),
+                circular: Some(i == 1),
+            }),
+        })
+        .collect();
+    (workspace, SelectedMatrix { design, constructs })
+}
+#[tokio::test]
+async fn exact_workspace_source_tuples_export_with_retained_limits_and_no_cartesian_invention() {
+    let (workspace, matrix) = source_library_fixture();
+    let bytes = collagene_core::documents::workspace::save_workspace(&workspace).unwrap();
+    let (client, server) = setup().await;
+    let imported = call(
+        &client,
+        "import_workspace_archive",
+        json!({"data_base64":STANDARD.encode(bytes)}),
+    )
+    .await;
+    let workspace_ref = reference(&imported["workspace"]);
+    let request = collagene_core::planning::combinatorial::batch::Request::from_matrix(matrix);
+    let matrix_json = serde_json::to_value(&request).unwrap();
+    let source = json!({"SelectedLibrary":{"workspace":workspace_ref,"matrix":matrix_json,"ids":{"namespace":"https://example.org/sdk/source-tuples/"}}});
+    let review = call(
+        &client,
+        "export_sbol",
+        json!({"source":source,"accept_omissions":false}),
+    )
+    .await;
+    assert_eq!(review["state"], "review_required");
+    assert!(review["artifact_id"].is_null());
+    let complete_review: Value =
+        serde_json::from_slice(&artifact(&client, &review["review_artifact_id"]).await).unwrap();
+    assert_eq!(
+        complete_review["issues"].as_array().unwrap().len(),
+        review["issues_total"].as_u64().unwrap() as usize
+    );
+    let exported = call(
+        &client,
+        "export_sbol",
+        json!({"source":source,"accept_omissions":true}),
+    )
+    .await;
+    assert_eq!(exported["state"], "prepared");
+    assert_eq!(exported["source_events"].as_array().unwrap().len(), 2);
+    let payload = artifact(&client, &exported["artifact_id"]).await;
+    let graph = collagene_design_exchange::import(&payload).unwrap();
+    use collagene_design_exchange::{CIRCULAR, Kind};
+    let derivations = graph
+        .objects()
+        .values()
+        .filter_map(|o| {
+            if let Kind::CombinatorialDerivation(d) = &o.kind {
+                Some(d)
+            } else {
+                None
+            }
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(derivations.len(), 2);
+    for derivation in &derivations {
+        for variable in &derivation.variables {
+            let Kind::VariableFeature(v) = &graph.objects()[variable].kind else {
+                panic!()
+            };
+            assert_eq!(v.variants.len(), 1);
+        }
+    }
+    let circular_templates = derivations
+        .iter()
+        .filter(|derivation| {
+            matches!(&graph.objects()[&derivation.template].kind,
+            Kind::Component(component) if component.types.iter().any(|kind|kind==CIRCULAR))
+        })
+        .count();
+    assert_eq!(circular_templates, 1);
+    assert!(
+        !graph
+            .objects()
+            .values()
+            .any(|o| matches!(&o.kind,Kind::Sequence(s) if s.elements.as_deref()==Some("CCGGTT")))
+    );
+    assert!(graph.objects().values().any(|o| {
+        matches!(o.kind, Kind::Plan)
+            && o.identity
+                .description
+                .as_ref()
+                .is_some_and(|d| d.contains("Assembly method") && d.contains("independent targets"))
+    }));
+    let mut stale = source;
+    stale["SelectedLibrary"]["matrix"]["design"]["bins"][0]["choices"][0]["source"]["revision"] =
+        json!("0".repeat(64));
+    reject(
+        &client,
+        "export_sbol",
+        json!({"source":stale,"accept_omissions":true}),
+    )
+    .await;
+    client.cancel().await.unwrap();
+    server.abort();
+}
+#[tokio::test]
+async fn implementation_requires_explicit_event_claim_and_retains_unverified_status() {
+    let (workspace, _) = source_library_fixture();
+    let document = &workspace.documents[0];
+    let event =
+        json!({"document_id":document.id,"event_id":document.head_event,"revision":document.head});
+    let (client, server) = setup().await;
+    let archive = collagene_core::documents::workspace::save_workspace(&workspace).unwrap();
+    let imported = call(
+        &client,
+        "import_workspace_archive",
+        json!({
+            "data_base64":STANDARD.encode(archive)
+        }),
+    )
+    .await;
+    let mut source = json!({"Implementation":{"workspace":reference(&imported["workspace"]),"event":event,"statement":"","ids":{"namespace":"https://example.org/sdk/physical-declaration/"}}});
+    reject(
+        &client,
+        "export_sbol",
+        json!({"source":source,"accept_omissions":true}),
+    )
+    .await;
+    source["Implementation"]["statement"] = json!(
+        "User declares this retained reference describes the sample; this statement is unverified."
+    );
+    let response = call(
+        &client,
+        "export_sbol",
+        json!({"source":source,"accept_omissions":true}),
+    )
+    .await;
+    let graph =
+        collagene_design_exchange::import(&artifact(&client, &response["artifact_id"]).await)
+            .unwrap();
+    let implementation = graph
+        .objects()
+        .values()
+        .find(|o| matches!(o.kind, collagene_design_exchange::Kind::Implementation(_)))
+        .unwrap();
+    assert!(
+        implementation
+            .identity
+            .description
+            .as_ref()
+            .unwrap()
+            .contains("unverified")
+    );
+    assert!(response["derivations"].as_array().unwrap().is_empty());
+    assert_eq!(response["limitations_in_artifact"], true);
+    client.cancel().await.unwrap();
+    server.abort();
 }

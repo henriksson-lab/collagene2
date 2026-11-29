@@ -386,3 +386,41 @@ fn documentary_source_hash_is_not_a_fresh_sequence_match_or_material_bootstrap()
             .all(|a| a.kind != collagene_core::material::lineage::WORKSPACE_ATTACHMENT_KIND)
     );
 }
+
+#[test]
+fn typed_provenance_is_not_erased_by_structural_native_publication() {
+    let mut graph = graph();
+    graph["@graph"][0][format!("{}wasGeneratedBy", sbol::workflow::PROV)] =
+        json!([{"@id":"https://example.test/sbol/activity"}]);
+    graph["@graph"].as_array_mut().unwrap().push(json!({
+        "@id":"https://example.test/sbol/activity",
+        "@type":[format!("{}Activity",sbol::workflow::PROV)]
+    }));
+    let raw = bytes(&graph);
+    let document = sbol::import(&raw).unwrap();
+    assert!(!document.objects()[C].provenance.is_empty());
+    assert!(
+        document
+            .project(
+                &sbol::Selection {
+                    component: C.into(),
+                    sequence: S.into(),
+                    topology: None
+                },
+                ProjectionPolicy::Strict
+            )
+            .is_err()
+    );
+    let molecule = project(&raw, S, ProjectionPolicy::AllowOmissions);
+    let mut workspace = Workspace::from_documents("documentary source", vec![molecule], 0).unwrap();
+    attach(&mut workspace, &raw);
+    assert!(sharing::project_document_closure(&workspace, &selected(&workspace, 0)).is_err());
+    let request = sbol::subset::Request {
+        roots: std::collections::BTreeMap::from([(
+            C.into(),
+            std::collections::BTreeSet::from([S.into()]),
+        )]),
+        alternatives: Default::default(),
+    };
+    assert!(sbol::subset::build(&document, &request).is_err());
+}

@@ -1,7 +1,7 @@
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "id": "biobrick-rfc10-part-sequence-2007",
-  "revision": "knight-2007-05-03-oww-297083-curation-1-catalog-2026-11-29.1-schema2",
+  "revision": "knight-2007-05-03-oww-297083-curation-1-catalog-2026-11-29.2-schema2",
   "name": "BioBrick RFC10 part-sequence format (2007)",
   "scope": "Required and advisory part-body/prefix/suffix sequence constraints of Knight RFC10 (3 May 2007), sections 1–3. Ordered part roles are declarations; no biological functional order is imposed.",
   "limitations": [
@@ -12,7 +12,7 @@
     "Recommended internal sites and in-frame TAATAA termination are advisory; mandatory NotI absence follows this exact 2007 draft, not a newer four-site summary."
   ],
   "curation_license": "MIT (independently authored factual selection; upstream standard prose is not copied)",
-  "expected_catalog_edition": "2026-11-29.1",
+  "expected_catalog_edition": "2026-11-29.2",
   "sources": [
     {
       "id": "knight-rfc10-2007",
@@ -160,33 +160,36 @@
         "maximum_parts": null,
         "slots": [
           {
-            "minimum": 0,
-            "maximum": null,
-            "right_addition": "TACTAGTAGCGGCCGCTGCAG",
-            "source_ids": [
-              "knight-rfc10-2007"
-            ],
             "id": "noncoding",
             "name": "Non-coding part",
-            "left_addition": "GAATTCGCGGCCGCTTCTAGAG",
-            "body_rules": [],
+            "minimum": 0,
+            "maximum": null,
             "interface": {
               "left_overhang": "CTAG",
               "right_overhang": "CTAG",
               "left_enzyme": "xbai",
               "right_enzyme": "spei"
-            }
-          },
-          {
-            "minimum": 0,
-            "maximum": null,
+            },
+            "left_addition": "GAATTCGCGGCCGCTTCTAGAG",
             "right_addition": "TACTAGTAGCGGCCGCTGCAG",
+            "body_rules": [],
             "source_ids": [
               "knight-rfc10-2007"
-            ],
+            ]
+          },
+          {
             "id": "coding",
             "name": "Protein-coding part (declared)",
+            "minimum": 0,
+            "maximum": null,
+            "interface": {
+              "left_overhang": "CTAG",
+              "right_overhang": "CTAG",
+              "left_enzyme": "xbai",
+              "right_enzyme": "spei"
+            },
             "left_addition": "GAATTCGCGGCCGCTTCTAG",
+            "right_addition": "TACTAGTAGCGGCCGCTGCAG",
             "body_rules": [
               {
                 "RequiredPrefix": "ATG"
@@ -195,14 +198,23 @@
                 "PreferredInFrameSuffix": "TAATAA"
               }
             ],
-            "interface": {
-              "left_overhang": "CTAG",
-              "right_overhang": "CTAG",
-              "left_enzyme": "xbai",
-              "right_enzyme": "spei"
-            }
+            "source_ids": [
+              "knight-rfc10-2007"
+            ]
           }
         ],
+        "order": {
+          "Linear": {
+            "starts": [
+              "noncoding",
+              "coding"
+            ],
+            "ends": [
+              "noncoding",
+              "coding"
+            ]
+          }
+        },
         "transitions": [
           {
             "from": "noncoding",
@@ -220,19 +232,7 @@
             "from": "coding",
             "to": "coding"
           }
-        ],
-        "order": {
-          "Linear": {
-            "starts": [
-              "noncoding",
-              "coding"
-            ],
-            "ends": [
-              "noncoding",
-              "coding"
-            ]
-          }
-        }
+        ]
       },
       "contexts": [],
       "rules": [

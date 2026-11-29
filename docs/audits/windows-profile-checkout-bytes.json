@@ -230,5 +230,31 @@
       "sha256": "085f1c7445612411a77528e2fdab7e8c9323c1db94a08bad1135c662f27911d5"
     }
   ],
-  "ci": "A subsequent Windows CI run is required; local Git filter evidence is not Windows execution."
+  "ci": {
+    "commit": "e7214eb05e68ed7bc86d450b09a9998c50769af9",
+    "check_run": 46238034963,
+    "windows_job": 141268315516,
+    "windows_conclusion": "success",
+    "macos_job": 141268315488,
+    "macos_conclusion": "success",
+    "ubuntu_job": 141268315491,
+    "ubuntu_conclusion": "success",
+    "web_job": 141268315284,
+    "web_conclusion": "success",
+    "scope": "Published checkout fix only. Uncommitted live workflow/schema4 batch is separate and not covered by this CI.",
+    "desktop": {
+      "run": 46238034987,
+      "frontend_job": 141268315402,
+      "frontend_conclusion": "success",
+      "macos_job": 141273095441,
+      "macos_conclusion": "success",
+      "windows_job": 141273095463,
+      "windows_conclusion": "success",
+      "linux_job": 141273095495,
+      "linux_conclusion": "success",
+      "artifacts_present": true,
+      "artifacts_expired": false,
+      "scope": "Unsigned development CI packages observed; installation/runtime acceptance not performed."
+    }
+  }
 }

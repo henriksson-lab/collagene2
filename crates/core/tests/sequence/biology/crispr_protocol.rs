@@ -149,9 +149,11 @@ fn donor_fixture() -> (Molecule, Molecule, edit_template::EditTemplateOptions) {
         Molecule::dna("source", "AAAACCCCGGGGTTTT", Topology::Linear).unwrap(),
         Molecule::dna("target", "AAAACCTCGGGGTTTT", Topology::Linear).unwrap(),
         edit_template::EditTemplateOptions {
-            edit_start: 6,
-            delete_length: 1,
-            replacement: "T".into(),
+            edit: collagene_core::sequence::literal_edit::Edit {
+                start: 6,
+                delete_length: 1,
+                replacement: "T".into(),
+            },
             left_arm: 3,
             right_arm: 3,
             reverse_donor: false,

@@ -21,7 +21,7 @@ use collagene_model::{Error, Molecule, Topology};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, io};
 
-const VERSION: &str = "combinatorial-source-design-8";
+const VERSION: &str = "combinatorial-source-design-9";
 pub const MAX_BINS: usize = 32;
 // One primary source and at most one explicitly ordered bottom oligo per bin.
 pub const MAX_INPUTS: usize = MAX_BINS * 2;
@@ -1202,7 +1202,10 @@ fn pool_bins(method: &Method, bins: &[Bin]) -> Result<(), Error> {
     }
     Ok(())
 }
-fn effective<'a>(design: &'a Design, construct: &'a SelectedConstruct) -> (&'a Method, bool) {
+pub(crate) fn effective<'a>(
+    design: &'a Design,
+    construct: &'a SelectedConstruct,
+) -> (&'a Method, bool) {
     let method = construct
         .overrides
         .as_ref()
@@ -1215,7 +1218,7 @@ fn effective<'a>(design: &'a Design, construct: &'a SelectedConstruct) -> (&'a M
         .unwrap_or(design.circular);
     (method, circular)
 }
-fn preparation_override<'a>(
+pub(crate) fn preparation_override<'a>(
     construct: &'a SelectedConstruct,
     bin_id: &str,
 ) -> Option<&'a PreparationOverride> {

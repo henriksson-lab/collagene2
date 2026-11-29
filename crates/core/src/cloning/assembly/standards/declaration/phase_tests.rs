@@ -74,10 +74,10 @@ fn profile_definition() -> Definition {
         prior_requirements: vec![PriorRequirement {
             id: "retained-cargo".into(),
             consumer_slot: "cargo".into(),
-            producer: ProducerPhase::ThisDefinition {
+            producers: vec![ProducerRef::ThisDefinition {
                 phase_id: "producer".into(),
-            },
-            output_context_id: "cargo-output".into(),
+                output_context_id: "cargo-output".into(),
+            }],
             use_policy: PriorUse::CompleteBodyProjection {
                 allow_introduced_calls: false,
             },
@@ -152,6 +152,7 @@ fn fixture() -> (DesignPlan, Molecule, Definition) {
         items: vec![item("outer-cargo", "outer", 3, 11)],
         contexts: vec![],
         prior_bindings: vec![PriorBinding {
+            producer_index: 0,
             requirement_id: "retained-cargo".into(),
             consumer_item_id: "outer-cargo".into(),
             producer: ProducerBinding::Review {
@@ -547,7 +548,7 @@ fn shared_trace_witness_count_limit_never_resets_or_changes_molecular_products()
     let retention = trace.budget();
     let mut budget = DeclarationBudget::new(64_000_000).unwrap();
     let mut count = 0;
-    for _ in 0..129 {
+    for _ in 0..=crate::verification::ancestry::MAX_PHASE_WITNESSES {
         let fresh = assess_captured(&plan, &definition, &evaluation, &mut budget);
         count += fresh.witnesses.len();
         let row = &fresh.review.as_ref().unwrap().reviews[0];
@@ -556,7 +557,7 @@ fn shared_trace_witness_count_limit_never_resets_or_changes_molecular_products()
             assert_eq!(row.priors[0].verdict, PriorVerdict::Indeterminate);
         }
     }
-    assert_eq!(count, 128);
+    assert_eq!(count, crate::verification::ancestry::MAX_PHASE_WITNESSES);
     assert!(retention.phase_witness_limited());
     assert_eq!(
         evaluation.report.final_product().unwrap().sequence.as_str(),
@@ -731,3 +732,5 @@ fn actual_blunt_circle_cut_allows_one_context_rotation_without_dna_rotation_sear
 mod retained;
 
 mod normalization;
+
+mod producer_choices;

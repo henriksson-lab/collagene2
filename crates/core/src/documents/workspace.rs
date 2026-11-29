@@ -31,7 +31,7 @@ const MAX_ENTRIES: usize = 50_000;
 const MAX_STACK: usize = 1000;
 const FORMAT: &str = "collagene-workspace";
 const VERSION: u32 = 2;
-pub const PLAN_SCHEMA_VERSION: u32 = 40;
+pub const PLAN_SCHEMA_VERSION: u32 = 41;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -426,6 +426,7 @@ impl Workspace {
                     crate::planning::combinatorial::release::KIND,
                 ),
                 ("protocol-quantities-", crate::output::quantities::KIND),
+                ("oligo-table-v", crate::formats::oligos::TABLE_KIND),
             ] {
                 if attachment.kind.starts_with(prefix) && attachment.kind != current {
                     return Err(bad("unsupported internal attachment version"));

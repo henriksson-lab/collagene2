@@ -90,6 +90,7 @@ pub fn from_primers(primers: &[Primer]) -> Result<OligoTable, Error> {
     oligo_formats::import_oligos(
         &source,
         &OligoImportOptions {
+            purpose: crate::formats::oligos::OligoPurpose::Primer,
             delimiter: Delimiter::Comma,
             has_header: true,
             columns: ColumnMapping {

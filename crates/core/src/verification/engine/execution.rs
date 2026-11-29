@@ -171,6 +171,7 @@ pub(super) struct Execution<'a, 'scope> {
     physical: Vec<Option<TrackedDuplex>>,
     reference_only: Vec<bool>,
     final_golden_gate: Option<crate::cloning::golden_gate::GoldenGateReport>,
+    golden_gate_protocol: Vec<(usize, crate::cloning::golden_gate::protocol::Pending)>,
     scientific: &'a mut ReplayBudget<'scope>,
     finding_budget: FindingBudget,
     material_budget: MaterialBudget,
@@ -197,6 +198,7 @@ impl<'a, 'scope> Execution<'a, 'scope> {
             physical: vec![None; count],
             reference_only: vec![false; count],
             final_golden_gate: None,
+            golden_gate_protocol: Vec::new(),
             scientific,
             finding_budget: FindingBudget::new(count, finding_bytes),
             material_budget: MaterialBudget::new(),
@@ -521,10 +523,11 @@ impl<'a, 'scope> Execution<'a, 'scope> {
             rule,
             notes,
             incomplete,
-            step_reports,
+            mut step_reports,
             physical_processing_reports,
             reference_step_reports,
             golden_gate,
+            golden_gate_protocol,
             ancestry_error,
         } = attempt;
         if let Some(error) = ancestry_error {
@@ -542,6 +545,24 @@ impl<'a, 'scope> Execution<'a, 'scope> {
             )
         {
             self.final_golden_gate = golden_gate;
+        }
+        // The measured <=128-byte floor is unconditional attempted-step
+        // evidence, including native failure or an unavailable pool. It shares
+        // the existing stage framing / mandatory completion reserve; optional
+        // detail never enters physical material admission.
+        if let Some(position) = step_reports
+            .iter()
+            .position(|entry| entry.golden_gate_protocol().is_some())
+        {
+            let floor = step_reports.remove(position);
+            debug_assert!(
+                evidence_bytes(
+                    &floor,
+                    crate::cloning::golden_gate::protocol::MAX_FLOOR_BYTES
+                )
+                .is_ok()
+            );
+            self.report.step_reports.push(floor);
         }
         let domain_rule = operation_rule(operation);
         for message in notes {
@@ -597,6 +618,9 @@ impl<'a, 'scope> Execution<'a, 'scope> {
             return;
         }
         self.retained_bytes += staged_bytes.unwrap_or(0);
+        if let Some(pending) = golden_gate_protocol {
+            self.golden_gate_protocol.push((index, pending));
+        }
         self.report.step_reports.extend(step_reports);
         self.report
             .physical_processing_reports
@@ -750,7 +774,150 @@ impl<'a, 'scope> Execution<'a, 'scope> {
         }
     }
 
-    pub fn finish(mut self) -> Evaluation {
+    /// Optional details use only genuinely unused final envelope space, after
+    /// all native status and phase decisions. Nested replay must not consume
+    /// shared copy work before the enclosing invocation's receipt imports.
+    fn finish_golden_gate_protocol(&mut self, plan: &DesignPlan) {
+        use crate::cloning::golden_gate::protocol::{self, Evidence, LimitReason};
+        let nested = !self.scientific.is_outermost_native_evaluation();
+        let probe = self
+            .scientific
+            .fusion_scopes
+            .as_ref()
+            .is_some_and(|capture| capture.resolving_paths());
+        if nested || probe {
+            for entry in &mut self.report.step_reports {
+                if let Some(evidence) = entry.golden_gate_protocol() {
+                    entry.evidence = super::super::evidence::StepEvidence::GoldenGateProtocol(
+                        evidence.with_reason(if nested {
+                            LimitReason::Nested
+                        } else {
+                            LimitReason::Probe
+                        }),
+                    );
+                }
+            }
+            self.golden_gate_protocol.clear();
+            return;
+        }
+        let Ok(mut used) = evidence_bytes(&self.report, VerificationReport::MAX_BYTES) else {
+            return;
+        };
+        for (index, pending) in std::mem::take(&mut self.golden_gate_protocol) {
+            let templates = match plan.steps.get(index) {
+                Some(
+                    Operation::GoldenGate { templates, .. }
+                    | Operation::SelectedGoldenGate { templates, .. },
+                ) => templates.as_slice(),
+                _ => continue,
+            };
+            let available = VerificationReport::MAX_BYTES
+                .saturating_sub(used)
+                .saturating_sub(protocol::MAX_FLOOR_BYTES);
+            let result = pending.finish(templates, available, self.scientific);
+            self.promote_golden_gate_detail(index, result, &mut used);
+        }
+        let Some(index) = plan.steps.len().checked_sub(1) else {
+            return;
+        };
+        let templates = match plan.steps.get(index) {
+            Some(
+                Operation::GoldenGate { templates, .. }
+                | Operation::SelectedGoldenGate { templates, .. },
+            ) => templates.as_slice(),
+            _ => return,
+        };
+        let accepted = self
+            .report
+            .step_reports
+            .iter()
+            .find(|entry| entry.step_index == index)
+            .and_then(StepReport::golden_gate_protocol)
+            .and_then(Evidence::accepted);
+        let Some(pool) = self.final_golden_gate.as_ref() else {
+            return;
+        };
+        let remaining = protocol::MAX_TOTAL_BYTES
+            .saturating_sub(self.material_budget.golden_gate_protocol_bytes)
+            .min(
+                VerificationReport::MAX_BYTES
+                    .saturating_sub(used)
+                    .saturating_sub(protocol::MAX_FLOOR_BYTES),
+            );
+        let result = protocol::capture_final(pool, templates, accepted, remaining, self.scientific)
+            .map(|(detail, _)| detail);
+        self.promote_golden_gate_detail(index, result, &mut used);
+    }
+    fn promote_golden_gate_detail(
+        &mut self,
+        index: usize,
+        result: Result<
+            crate::cloning::golden_gate::protocol::Details,
+            crate::cloning::golden_gate::protocol::LimitReason,
+        >,
+        used: &mut usize,
+    ) {
+        use crate::cloning::golden_gate::protocol::{self, Evidence};
+        let Some(position) =
+            self.report.step_reports.iter().position(|entry| {
+                entry.step_index == index && entry.golden_gate_protocol().is_some()
+            })
+        else {
+            return;
+        };
+        let Ok(previous) = evidence_bytes(
+            &self.report.step_reports[position],
+            protocol::MAX_FLOOR_BYTES,
+        ) else {
+            return;
+        };
+        match result {
+            Ok(details) => {
+                let replacement = StepReport {
+                    step_index: index,
+                    evidence: super::super::evidence::StepEvidence::GoldenGateProtocol(
+                        Evidence::Detailed(details),
+                    ),
+                };
+                let Ok(bytes) = evidence_bytes(
+                    &replacement,
+                    protocol::MAX_STEP_BYTES + protocol::MAX_FLOOR_BYTES,
+                ) else {
+                    return;
+                };
+                let Some(next) = used
+                    .checked_sub(previous)
+                    .and_then(|n| n.checked_add(bytes))
+                    .filter(|n| *n <= VerificationReport::MAX_BYTES)
+                else {
+                    return;
+                };
+                self.report.step_reports[position] = replacement;
+                *used = next;
+            }
+            Err(reason) => {
+                let floor = self.report.step_reports[position]
+                    .golden_gate_protocol()
+                    .expect("selected floor")
+                    .with_reason(reason);
+                let replacement = StepReport {
+                    step_index: index,
+                    evidence: super::super::evidence::StepEvidence::GoldenGateProtocol(floor),
+                };
+                if let Ok(bytes) = evidence_bytes(&replacement, protocol::MAX_FLOOR_BYTES) {
+                    if let Some(next) = used
+                        .checked_sub(previous)
+                        .and_then(|n| n.checked_add(bytes))
+                        .filter(|n| *n <= VerificationReport::MAX_BYTES)
+                    {
+                        self.report.step_reports[position] = replacement;
+                        *used = next;
+                    }
+                }
+            }
+        }
+    }
+    pub fn finish(mut self, plan: &DesignPlan) -> Evaluation {
         self.report.status = if self
             .report
             .findings
@@ -776,6 +943,7 @@ impl<'a, 'scope> Execution<'a, 'scope> {
         } else {
             Status::Incomplete
         };
+        self.finish_golden_gate_protocol(plan);
         let trace = match (self.ancestry_error, self.ancestry) {
             (Some(error), _) => Some(Err(error)),
             (None, Some(trace)) => Some(Ok(trace.finish())),

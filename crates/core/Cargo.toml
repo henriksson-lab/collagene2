@@ -7,6 +7,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+collagene-design-exchange = { path = "../design-exchange" }
 collagene-assembly-standards = { path = "../assembly-standards" }
 collagene-oligo-binding = { path = "../oligo-binding" }
 collagene-image-evidence = { path = "../image-evidence" }

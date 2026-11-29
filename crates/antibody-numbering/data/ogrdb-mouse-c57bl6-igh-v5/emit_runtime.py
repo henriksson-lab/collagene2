@@ -107,7 +107,7 @@ def main():
     require({e["label"]:e["fr4_protein"] for e in j_entries} == {e["label"]:e["fr4_protein"] for e in oracle["j_entries"]}, "independent J translation comparison")
     source = {key: raw[key] for key in ["release_date", "author", "locus"]}
     source.update(set_id=raw["germline_set_id"], set_ref=raw["germline_set_ref"], release_version=5, species="Mus musculus", taxonomy_id="NCBITAXON:10090", url=URL, sha256=JSON_SHA, original_records=114, v_records=95, j_records=4, excluded=excluded)
-    corpus = dict(version=3, species="MouseC57Bl6", source_policy={"MousePinnedColumns":dict(gapped_sha256=FASTA_SHA, v_label_evidence=V_POLICY, atypical_anchors=atypical, j_phase_policy=J_POLICY)},
+    corpus = dict(version=4, species="MouseC57Bl6", source_policy={"MousePinnedColumns":dict(gapped_sha256=FASTA_SHA, v_label_evidence=V_POLICY, atypical_anchors=atypical, j_phase_policy=J_POLICY)},
                   license="CC0-1.0", license_url="https://ogrdb.airr-community.org/render_page/licensing_statement.html", scope="mouse-C57BL6-functional-IGH-V-prefix-and-observed-J-FR4",
                   j_label_rule="IMGT-118-sequential-complete-J-codons", sources=[source], v_entries=v_entries, j_entries=j_entries)
     output = (json.dumps(corpus, separators=(",", ":"), ensure_ascii=False) + "\n").encode()

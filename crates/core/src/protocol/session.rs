@@ -27,7 +27,7 @@ impl AnalysisSession {
         // private worker state; all other jobs use ordinary stateless dispatch.
         let ((_, _, tag), _) = postcard::take_from_bytes::<(u32, &str, u32)>(&bytes[HEADER..])
             .map_err(|e| Error::Format(e.to_string()))?;
-        if !matches!(tag, 32 | 33 | 53..=66 | 77..=81 | 86..=91 | 126..=132 | 215..=218) {
+        if !matches!(tag, 32 | 33 | 53..=66 | 77..=81 | 86..=91 | 126..=132 | 215..=218 | 232) {
             return process_request(bytes);
         }
 
@@ -226,7 +226,10 @@ impl AnalysisSession {
             | AnalysisJob::CheckVariantReference { .. }
             | AnalysisJob::PreviewVariantAllele { .. }
             | AnalysisJob::ExportVariants { .. }
-            | AnalysisJob::DisposeVariants { .. }) => self.variants.process(job, &r.revision)?,
+            | AnalysisJob::DisposeVariants { .. }
+            | AnalysisJob::AssessVariantGuideBatch { .. }) => {
+                self.variants.process(job, &r.revision)?
+            }
             job @ (AnalysisJob::PrepareReadAlignments { .. }
             | AnalysisJob::ReadAlignmentPage { .. }
             | AnalysisJob::CheckReadAlignment { .. }

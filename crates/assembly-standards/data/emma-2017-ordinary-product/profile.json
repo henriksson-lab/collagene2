@@ -1,7 +1,7 @@
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "id": "emma-2017-ordinary-product",
-  "revision": "Martella2017-contexts-2026-11-29.1",
+  "revision": "Martella2017-contexts-2026-11-29.2",
   "name": "EMMA ordinary Level-I product contexts",
   "scope": "Source-bound EMMA contextual phase facts, including actual full-circle structure and native prerequisite declarations. Not authenticated stock identity or experimental verification.",
   "limitations": [
@@ -14,7 +14,7 @@
     "Overlap-based hierarchy remains a separately explicit native overlap workflow. No universal overlap length/sequence or arbitrary cassette closure is supplied."
   ],
   "curation_license": "MIT (independent minimal factual encoding; citations do not relicense source assets)",
-  "expected_catalog_edition": "2026-11-29.1",
+  "expected_catalog_edition": "2026-11-29.2",
   "sources": [
     {
       "id": "martella-si",
@@ -4078,14 +4078,16 @@
         {
           "id": "source-1",
           "consumer_slot": "position-1",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-boundaries",
-              "profile_identity": "1eeb2c7d14baf234efa8264eb549b312249602811d2dc17aa74b2a62070a7757",
-              "phase_id": "part-1-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-boundaries",
+                "profile_identity": "f85970de3c41bcb9efee7ce1472b90caef830459c82d7fae8c70f3eee3588b36",
+                "phase_id": "part-1-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4100,14 +4102,16 @@
         {
           "id": "source-2",
           "consumer_slot": "position-2",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-a-upstream",
-              "profile_identity": "11a01df6eb88fff3652c7196efa766791adca2c0280a5d4358b712799bb502d6",
-              "phase_id": "part-2-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-a-upstream",
+                "profile_identity": "7777c69ccaf289e6a50409869e18e07c1af319bab7ae7f6fba97777076e7ac42",
+                "phase_id": "part-2-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4122,14 +4126,16 @@
         {
           "id": "source-3",
           "consumer_slot": "position-3",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-a-upstream",
-              "profile_identity": "11a01df6eb88fff3652c7196efa766791adca2c0280a5d4358b712799bb502d6",
-              "phase_id": "part-3-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-a-upstream",
+                "profile_identity": "7777c69ccaf289e6a50409869e18e07c1af319bab7ae7f6fba97777076e7ac42",
+                "phase_id": "part-3-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4144,14 +4150,16 @@
         {
           "id": "source-4",
           "consumer_slot": "position-4",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-a-upstream",
-              "profile_identity": "11a01df6eb88fff3652c7196efa766791adca2c0280a5d4358b712799bb502d6",
-              "phase_id": "part-4-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-a-upstream",
+                "profile_identity": "7777c69ccaf289e6a50409869e18e07c1af319bab7ae7f6fba97777076e7ac42",
+                "phase_id": "part-4-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4166,14 +4174,16 @@
         {
           "id": "source-5",
           "consumer_slot": "position-5",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-a-upstream",
-              "profile_identity": "11a01df6eb88fff3652c7196efa766791adca2c0280a5d4358b712799bb502d6",
-              "phase_id": "part-5-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-a-upstream",
+                "profile_identity": "7777c69ccaf289e6a50409869e18e07c1af319bab7ae7f6fba97777076e7ac42",
+                "phase_id": "part-5-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4188,14 +4198,16 @@
         {
           "id": "source-6",
           "consumer_slot": "position-6",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-a-upstream",
-              "profile_identity": "11a01df6eb88fff3652c7196efa766791adca2c0280a5d4358b712799bb502d6",
-              "phase_id": "part-6-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-a-upstream",
+                "profile_identity": "7777c69ccaf289e6a50409869e18e07c1af319bab7ae7f6fba97777076e7ac42",
+                "phase_id": "part-6-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4210,14 +4222,16 @@
         {
           "id": "source-7",
           "consumer_slot": "position-7",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-a-protein",
-              "profile_identity": "dded8d0cf753e388bdf8ee11698c9d544128b564de17e7bc093ddc520e0aac6e",
-              "phase_id": "part-7-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-a-protein",
+                "profile_identity": "9924e497ef8c89840ecbb623f08689a5d6574ca6cd27274c9e733f543e603fce",
+                "phase_id": "part-7-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4232,14 +4246,16 @@
         {
           "id": "source-8",
           "consumer_slot": "position-8",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-a-protein",
-              "profile_identity": "dded8d0cf753e388bdf8ee11698c9d544128b564de17e7bc093ddc520e0aac6e",
-              "phase_id": "part-8-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-a-protein",
+                "profile_identity": "9924e497ef8c89840ecbb623f08689a5d6574ca6cd27274c9e733f543e603fce",
+                "phase_id": "part-8-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4254,14 +4270,16 @@
         {
           "id": "source-8a",
           "consumer_slot": "position-8a",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-a-protein",
-              "profile_identity": "dded8d0cf753e388bdf8ee11698c9d544128b564de17e7bc093ddc520e0aac6e",
-              "phase_id": "part-8a-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-a-protein",
+                "profile_identity": "9924e497ef8c89840ecbb623f08689a5d6574ca6cd27274c9e733f543e603fce",
+                "phase_id": "part-8a-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4276,14 +4294,16 @@
         {
           "id": "source-8b",
           "consumer_slot": "position-8b",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-a-protein",
-              "profile_identity": "dded8d0cf753e388bdf8ee11698c9d544128b564de17e7bc093ddc520e0aac6e",
-              "phase_id": "part-8b-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-a-protein",
+                "profile_identity": "9924e497ef8c89840ecbb623f08689a5d6574ca6cd27274c9e733f543e603fce",
+                "phase_id": "part-8b-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4298,14 +4318,16 @@
         {
           "id": "source-9",
           "consumer_slot": "position-9",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-a-protein",
-              "profile_identity": "dded8d0cf753e388bdf8ee11698c9d544128b564de17e7bc093ddc520e0aac6e",
-              "phase_id": "part-9-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-a-protein",
+                "profile_identity": "9924e497ef8c89840ecbb623f08689a5d6574ca6cd27274c9e733f543e603fce",
+                "phase_id": "part-9-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4320,14 +4342,16 @@
         {
           "id": "source-10",
           "consumer_slot": "position-10",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-a-output",
-              "profile_identity": "f69bdaadda18ff4720d71d6ba07172088ff602d3d6c5db9f3a3c798605dfcb1e",
-              "phase_id": "part-10-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-a-output",
+                "profile_identity": "05c0845808168733d62599343d83ebe0aa92500398e538334262aaf1ce4580c2",
+                "phase_id": "part-10-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4342,14 +4366,16 @@
         {
           "id": "source-11",
           "consumer_slot": "position-11",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-a-output",
-              "profile_identity": "f69bdaadda18ff4720d71d6ba07172088ff602d3d6c5db9f3a3c798605dfcb1e",
-              "phase_id": "part-11-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-a-output",
+                "profile_identity": "05c0845808168733d62599343d83ebe0aa92500398e538334262aaf1ce4580c2",
+                "phase_id": "part-11-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4364,14 +4390,16 @@
         {
           "id": "source-12",
           "consumer_slot": "position-12",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-a-output",
-              "profile_identity": "f69bdaadda18ff4720d71d6ba07172088ff602d3d6c5db9f3a3c798605dfcb1e",
-              "phase_id": "part-12-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-a-output",
+                "profile_identity": "05c0845808168733d62599343d83ebe0aa92500398e538334262aaf1ce4580c2",
+                "phase_id": "part-12-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4386,14 +4414,16 @@
         {
           "id": "source-13",
           "consumer_slot": "position-13",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-b",
-              "profile_identity": "a666c36da4cb4c098a3c1395842d33a318f4e62cbb2cb277b43a7d055ca6cec7",
-              "phase_id": "part-13-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-b",
+                "profile_identity": "f0a5f01e12f31473bda0636add006e2850117de730cf37d2472548620b5c948a",
+                "phase_id": "part-13-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4408,14 +4438,16 @@
         {
           "id": "source-14",
           "consumer_slot": "position-14",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-b",
-              "profile_identity": "a666c36da4cb4c098a3c1395842d33a318f4e62cbb2cb277b43a7d055ca6cec7",
-              "phase_id": "part-14-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-b",
+                "profile_identity": "f0a5f01e12f31473bda0636add006e2850117de730cf37d2472548620b5c948a",
+                "phase_id": "part-14-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4430,14 +4462,16 @@
         {
           "id": "source-15",
           "consumer_slot": "position-15",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-b",
-              "profile_identity": "a666c36da4cb4c098a3c1395842d33a318f4e62cbb2cb277b43a7d055ca6cec7",
-              "phase_id": "part-15-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-b",
+                "profile_identity": "f0a5f01e12f31473bda0636add006e2850117de730cf37d2472548620b5c948a",
+                "phase_id": "part-15-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4452,14 +4486,16 @@
         {
           "id": "source-16",
           "consumer_slot": "position-16",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-b",
-              "profile_identity": "a666c36da4cb4c098a3c1395842d33a318f4e62cbb2cb277b43a7d055ca6cec7",
-              "phase_id": "part-16-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-b",
+                "profile_identity": "f0a5f01e12f31473bda0636add006e2850117de730cf37d2472548620b5c948a",
+                "phase_id": "part-16-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4474,14 +4510,16 @@
         {
           "id": "source-17",
           "consumer_slot": "position-17",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-b",
-              "profile_identity": "a666c36da4cb4c098a3c1395842d33a318f4e62cbb2cb277b43a7d055ca6cec7",
-              "phase_id": "part-17-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-b",
+                "profile_identity": "f0a5f01e12f31473bda0636add006e2850117de730cf37d2472548620b5c948a",
+                "phase_id": "part-17-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4496,14 +4534,16 @@
         {
           "id": "source-18",
           "consumer_slot": "position-18",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-c-terminal",
-              "profile_identity": "17e5aae9c0bef8368f2ac57b422f56dbbad3dd97519756bde444f82a4f006ebd",
-              "phase_id": "part-18-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-c-terminal",
+                "profile_identity": "ddc4062f5b47bb219edb239572763b8edebc94a6a4f87f4c6afdb6abd718f22c",
+                "phase_id": "part-18-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4518,14 +4558,16 @@
         {
           "id": "source-19",
           "consumer_slot": "position-19",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-c-terminal",
-              "profile_identity": "17e5aae9c0bef8368f2ac57b422f56dbbad3dd97519756bde444f82a4f006ebd",
-              "phase_id": "part-19-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-c-terminal",
+                "profile_identity": "ddc4062f5b47bb219edb239572763b8edebc94a6a4f87f4c6afdb6abd718f22c",
+                "phase_id": "part-19-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4540,14 +4582,16 @@
         {
           "id": "source-20",
           "consumer_slot": "position-20",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-c-terminal",
-              "profile_identity": "17e5aae9c0bef8368f2ac57b422f56dbbad3dd97519756bde444f82a4f006ebd",
-              "phase_id": "part-20-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-c-terminal",
+                "profile_identity": "ddc4062f5b47bb219edb239572763b8edebc94a6a4f87f4c6afdb6abd718f22c",
+                "phase_id": "part-20-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4562,14 +4606,16 @@
         {
           "id": "source-21",
           "consumer_slot": "position-21",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-c-terminal",
-              "profile_identity": "17e5aae9c0bef8368f2ac57b422f56dbbad3dd97519756bde444f82a4f006ebd",
-              "phase_id": "part-21-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-c-terminal",
+                "profile_identity": "ddc4062f5b47bb219edb239572763b8edebc94a6a4f87f4c6afdb6abd718f22c",
+                "phase_id": "part-21-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4584,14 +4630,16 @@
         {
           "id": "source-22",
           "consumer_slot": "position-22",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-c-terminal",
-              "profile_identity": "17e5aae9c0bef8368f2ac57b422f56dbbad3dd97519756bde444f82a4f006ebd",
-              "phase_id": "part-22-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-c-terminal",
+                "profile_identity": "ddc4062f5b47bb219edb239572763b8edebc94a6a4f87f4c6afdb6abd718f22c",
+                "phase_id": "part-22-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4606,14 +4654,16 @@
         {
           "id": "source-23",
           "consumer_slot": "position-23",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-c-terminal",
-              "profile_identity": "17e5aae9c0bef8368f2ac57b422f56dbbad3dd97519756bde444f82a4f006ebd",
-              "phase_id": "part-23-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-c-terminal",
+                "profile_identity": "ddc4062f5b47bb219edb239572763b8edebc94a6a4f87f4c6afdb6abd718f22c",
+                "phase_id": "part-23-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4628,14 +4678,16 @@
         {
           "id": "source-24",
           "consumer_slot": "position-24",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-c-terminal",
-              "profile_identity": "17e5aae9c0bef8368f2ac57b422f56dbbad3dd97519756bde444f82a4f006ebd",
-              "phase_id": "part-24-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-c-terminal",
+                "profile_identity": "ddc4062f5b47bb219edb239572763b8edebc94a6a4f87f4c6afdb6abd718f22c",
+                "phase_id": "part-24-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4650,14 +4702,16 @@
         {
           "id": "source-25",
           "consumer_slot": "position-25",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-boundaries",
-              "profile_identity": "1eeb2c7d14baf234efa8264eb549b312249602811d2dc17aa74b2a62070a7757",
-              "phase_id": "part-25-source"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-boundaries",
+                "profile_identity": "f85970de3c41bcb9efee7ce1472b90caef830459c82d7fae8c70f3eee3588b36",
+                "phase_id": "part-25-source",
+                "output_context_id": "part-output"
+              }
             }
-          },
-          "output_context_id": "part-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -4672,14 +4726,16 @@
         {
           "id": "receiver-backbone",
           "consumer_slot": "backbone",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-expression-receiver",
-              "profile_identity": "3e511c0335257fb5bd83d226196406ae398543fd2b8d2cc357e6e5a9dd06ae47",
-              "phase_id": "expression-receiver"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-expression-receiver",
+                "profile_identity": "4e47031ccb7a1f7e257bf104d08dcedb38df2168a5018baf8cbc4cb53112ea53",
+                "phase_id": "expression-receiver",
+                "output_context_id": "backbone-output"
+              }
             }
-          },
-          "output_context_id": "backbone-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false

@@ -162,6 +162,7 @@ value! {
     pub struct PriorBinding {
         pub requirement_id: String,
         pub consumer_item_id: String,
+        pub producer_index: usize,
         pub producer: ProducerBinding,
     }
 }
@@ -176,13 +177,13 @@ value! {
         pub items: Vec<DeclaredItem>,
         #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, DeclaredContext, 16>")]
         pub contexts: Vec<DeclaredContext>,
-        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PriorBinding, 32>")]
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PriorBinding, 64>")]
         pub prior_bindings: Vec<PriorBinding>,
     }
 }
 value! {
     pub struct Declaration {
-        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, ReviewDeclaration, 64>")]
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, ReviewDeclaration, 96>")]
         pub reviews: Vec<ReviewDeclaration>,
         pub limits: DeclarationLimits,
     }
@@ -204,7 +205,7 @@ fn source_shape(source: &Source) -> Result<(), Error> {
 }
 impl Declaration {
     pub fn validate(&self) -> Result<(), Error> {
-        if self.reviews.is_empty() || self.reviews.len() > 64 {
+        if self.reviews.is_empty() || self.reviews.len() > 96 {
             return Err(Error::TooLarge);
         }
         bounded_json::preflight(self, MAX_DECLARATION_BYTES)?;
@@ -222,7 +223,7 @@ impl Declaration {
                 || review.items.is_empty()
                 || review.items.len() > 128
                 || review.contexts.len() > 16
-                || review.prior_bindings.len() > 32
+                || review.prior_bindings.len() > 64
             {
                 return Err(bad("phase review roster"));
             }
@@ -299,7 +300,8 @@ impl Declaration {
             }
             let mut prior_ids = BTreeSet::new();
             for prior in &review.prior_bindings {
-                if !text(&prior.requirement_id, 96)
+                if prior.producer_index >= 4
+                    || !text(&prior.requirement_id, 96)
                     || !item_ids.contains(&prior.consumer_item_id)
                     || !prior_ids.insert((&prior.requirement_id, &prior.consumer_item_id))
                 {
@@ -330,7 +332,7 @@ impl Declaration {
                 }
             }
         }
-        if views > 128 || items > 256 || contexts > 128 || priors > 64 || roots > 1024 {
+        if views > 128 || items > 256 || contexts > 192 || priors > 96 || roots > 1024 {
             return Err(Error::TooLarge);
         }
         // Declarative review dependencies are a finite DAG, not implicit execution order.

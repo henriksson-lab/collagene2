@@ -9,3 +9,6 @@ pub(crate) mod genomes;
 pub(crate) mod variant_source_library;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod variants_view;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod variant_guides;

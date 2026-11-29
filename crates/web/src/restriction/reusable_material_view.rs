@@ -487,7 +487,7 @@ pub fn ReusableMaterialView(
                 Ok(())
             });
             on_open.run(crate::restriction::digest_product::MaterialOpenRequest {
-                request,
+                source: crate::restriction::digest_product::MaterialCreationSource::Recipe(request),
                 epoch: review.source.epoch(),
                 guard: bound_guard,
             })

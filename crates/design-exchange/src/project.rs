@@ -36,7 +36,7 @@ fn orientation(iri: &str) -> Result<bool> {
     }
 }
 fn retained(object: &Object, issues: &mut Vec<Issue>) -> Result<()> {
-    if !object.retained_properties.is_empty() {
+    if !object.retained_properties.is_empty() || !object.provenance.is_empty() {
         loss(
             issues,
             &object.identity.iri,

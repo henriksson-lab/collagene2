@@ -34,8 +34,65 @@ pub struct DigestOpenRequest {
     pub guard: Callback<(), Result<(), String>>,
 }
 #[derive(Clone)]
+pub enum MaterialCreationSource {
+    Recipe(material_derivation::Request),
+    TopoGraphComponent {
+        graph: collagene_core::cloning::topo::graph_history::Selection,
+        selection: collagene_core::cloning::topo::physical::projection::Selection,
+        options: collagene_core::cloning::topo::physical::projection::Options,
+        name: String,
+    },
+}
+impl MaterialCreationSource {
+    fn revision(&self, workspace: &Workspace) -> Result<String, String> {
+        match self {
+            Self::Recipe(request) => material_derivation::revision(workspace, request),
+            Self::TopoGraphComponent {
+                graph,
+                selection,
+                options,
+                name,
+            } => {
+                Derivation::topo_graph_install_revision(workspace, graph, selection, options, name)
+            }
+        }
+        .map_err(|error| error.to_string())
+    }
+    fn job(&self, workspace: Workspace) -> AnalysisJob {
+        match self {
+            Self::Recipe(request) => AnalysisJob::InstallMaterialDerivation {
+                workspace,
+                request: request.clone(),
+            },
+            Self::TopoGraphComponent {
+                graph,
+                selection,
+                options,
+                name,
+            } => AnalysisJob::InstallTopoGraphComponent {
+                workspace,
+                graph: graph.clone(),
+                selection: selection.clone(),
+                options: options.clone(),
+                name: name.clone(),
+            },
+        }
+    }
+    fn source_bindings(&self) -> Vec<material_derivation::SourceBinding> {
+        match self {
+            Self::Recipe(request) => request.source_bindings(),
+            Self::TopoGraphComponent { .. } => vec![],
+        }
+    }
+}
+#[derive(Clone, Copy)]
+pub struct MaterialOpener {
+    pub open: Callback<MaterialOpenRequest, Result<(), String>>,
+    pub locked: Memo<bool>,
+}
+#[derive(Clone)]
 pub struct MaterialOpenRequest {
-    pub request: material_derivation::Request,
+    pub source: MaterialCreationSource,
     pub epoch: u64,
     pub guard: Callback<(), Result<(), String>>,
 }
@@ -53,7 +110,7 @@ pub fn DigestOpenPanel(
     message: RwSignal<String>,
 ) -> impl IntoView {
     let request = MaterialOpenRequest {
-        request: material_derivation::Request {
+        source: MaterialCreationSource::Recipe(material_derivation::Request {
             sources: vec![material_derivation::BoundSource {
                 role: material_derivation::SourceRole::Template,
                 event: request.source,
@@ -72,7 +129,7 @@ pub fn DigestOpenPanel(
             },
             name: format!("Digest fragment {}", request.fragment_index + 1),
             save_primers: false,
-        },
+        }),
         epoch: request.epoch,
         guard: request.guard,
     };
@@ -166,8 +223,7 @@ pub fn MaterialOpenPanel(
                 let fingerprint =
                     run_lineage::workspace_fingerprint(&frame).map_err(|e| e.to_string())?;
                 input.guard.run(())?;
-                let revision = material_derivation::revision(&frame, &input.request)
-                    .map_err(|e| e.to_string())?;
+                let revision = input.source.revision(&frame)?;
                 let w = Rc::new(CachedWorker::new()?);
                 worker.set_value(Some(w.clone()));
                 Ok((frame, fingerprint, revision, w))
@@ -192,10 +248,7 @@ pub fn MaterialOpenPanel(
                         .ask(Request {
                             id: u32::MAX - 60,
                             revision: revision.clone(),
-                            job: AnalysisJob::InstallMaterialDerivation {
-                                workspace: frame.clone(),
-                                request: input.request.clone(),
-                            },
+                            job: input.source.job(frame.clone()),
                         })
                         .await?;
                     if response.id != u32::MAX - 60 || response.revision != revision {
@@ -211,7 +264,7 @@ pub fn MaterialOpenPanel(
                     installed
                         .validate_binding(&revision)
                         .map_err(|e| e.to_string())?;
-                    if installed.receipt.sources != input.request.source_bindings() {
+                    if installed.receipt.sources != input.source.source_bindings() {
                         return Err(
                             "Material derivation receipt source roles or exact events changed."
                                 .into(),

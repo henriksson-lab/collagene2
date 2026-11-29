@@ -95,3 +95,33 @@ fn mouse_captured_v_and_authored_fr4_segments_translate_with_the_existing_core()
         );
     }
 }
+
+#[test]
+fn exact_mouse_lambda_prefixes_and_all_admitted_j_extents_agree_with_native_translation() {
+    let corpus = load(&Species::MouseC57Bl6J).unwrap();
+    for entry in corpus.v_entries() {
+        let translated = translate(
+            &Sequence::dna(&entry.aligned_nucleotides.replace('.', "")).unwrap(),
+            &TranslationOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(translated.protein, entry.aligned_protein.replace('-', ""));
+    }
+    for entry in corpus.j_entries() {
+        let whole = Sequence::dna(&entry.coding_nucleotides[entry.anchor_offset..]).unwrap();
+        let translated = translate(&whole, &TranslationOptions::default()).unwrap();
+        assert_eq!(
+            translated.protein, entry.fr4_protein,
+            "{}",
+            entry.allele_ref
+        );
+        assert_eq!(translated.trailing_bases, entry.trailing_nucleotides.len());
+        assert!(
+            entry
+                .fr4_positions
+                .iter()
+                .all(|position| position.parse::<u16>().unwrap() <= 128)
+        );
+        assert_eq!(entry.provider_codon_frame, 2);
+    }
+}

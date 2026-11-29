@@ -5,14 +5,14 @@ This crate has no dependency on Collagene's core, browser, native process APIs,
 or matching algorithms. It performs no network requests, digestion simulation,
 site matching, methylation propagation, or reaction validation.
 
-The independently curated `2026-11-29.1` edition contains **41 enzyme identities**
-(including the original twelve starter geometries) and **17 explicitly scoped
-NEB formulations**, with 136 documentary condition observations and eight
+The independently curated `2026-11-29.2` edition contains **41 enzyme identities**
+(including the original twelve starter geometries) and **29 explicitly scoped
+NEB formulations**, with 232 documentary condition observations and eight
 product-scoped documentary source-host presets. Additional
 geometries do not imply that vendor conditions have been curated for them.
 Product formulations are separate records referencing an enzyme identity;
 EcoRI-HF is a formulation of the EcoRI recognition/cut geometry, not another
-biochemical identity counted toward the forty.
+biochemical identity counted toward the forty-one.
 
 ```rust
 use collagene_enzyme_catalog::{Catalog, Condition, Lookup, Resolution};
@@ -233,3 +233,33 @@ Time-Saver labels do not establish completion or template absence.
 The core current selection retains the same requirement and distinguishes exact
 recognition-only geometry from assumed-cleavage admission. Catalogue code itself
 never digests DNA, measures modifications or establishes scientific authority.
+
+## Additional everyday cloning formulations
+
+The `2026-11-29.2` data-only edition adds 12 independently curated product records
+for 10 existing enzyme identities: NheI-HF, SpeI-HF, PstI-HF, KpnI and KpnI-HF,
+SacI-HF, SalI-HF, EcoRV and EcoRV-HF, NcoI-HF, NdeI and BglII. The 41 identity
+geometries, eight host records and scientific schema 5 remain unchanged. There
+are now 29 product formulations, 232 typed observations and 43 cited source records;
+23 of the 41 enzyme identities have at least one documented formulation. The
+remaining 18 identities have no formulation facts, and an HF record never supplies
+unreviewed ordinary-product conditions.
+
+Each new record preserves its exact product/lot scope, 37 C four-buffer observations,
+Dam/Dcm/CpG documentary category, stock glycerol and source unit-assay substrate,
+mass, volume, time and buffer. Values below 10% remain censored, not zero. Product
+heat inactivation and star information is retained only in cited qualifications:
+no new heat, star, duration, mixed-reaction, kinetics or success predicate is added.
+Empty duration guidance remains unknown; unit-assay time is not a universal dose
+or completion recommendation.
+
+R0142 is explicitly archived/discontinued supplier documentation, not a current
+availability claim or an alias for R3142. Its source distinguishes a BSA storage
+table from the rendered rAlbumin reaction-buffer table. Ordinary EcoRV and EcoRV-HF
+retain different buffer activity and heat-inactivation documentation. No product
+sizes, pricing, inventory or commercial website assets are included.
+
+Source and execution checks for this new edition are pending its parent integration
+batch. The offline seal utility computes assertion integrity, not vendor authenticity
+or scientific verification. No raw supplier snapshots or upstream byte hashes were
+fabricated. Our MIT license does not sublicense vendor documents or trademarks.

@@ -2,11 +2,15 @@ mod assembly_route;
 mod base_editing;
 mod causal_qc;
 mod codon;
+mod codon_library;
+mod crispr_arrays;
 mod design_checks;
 mod design_consensus;
 mod ivt;
 mod ivt_linearization;
+mod prime_editing;
 mod screening;
+mod variant_guides;
 mod vector_class;
 
 use crate::tools::default_inspection_page;
@@ -1404,11 +1408,11 @@ impl CollageneServer {
             let source=a::source(&doc,&args.row_id).map_err(bad)?;
             let r=a::analyze(&doc,&source,&args.options,&args.limits,&args.selection,&mut || false).map_err(bad)?;
             let artifact=server.session.analysis_artifact(&serde_json::to_value(&r).map_err(bad)?)?;
-            output(json!({"alignment":args.alignment,"source":r.source,"references":args.options.references,"models":r.analysis.evidence.v_evidence.mappings.iter().map(|m|json!({"locus":m.locus,"model_revision":m.model_revision,"training_allele_count":m.training_alleles.len(),"omitted_alleles":m.omitted_alleles})).collect::<Vec<_>>(),"engine":r.engine,"context_revision":r.context_revision,"selection":r.analysis.selection,"columns":r.column_count,"ungapped_residues":r.residue_columns.len(),"qualified_pairs_in_retained_v":r.analysis.evidence.qualified_pairs_in_retained_v,"retained_candidates":r.analysis.tracks.len(),"v_retention_truncated":r.analysis.evidence.v_retention_truncated,"pair_retention_truncated":r.analysis.evidence.pair_retention_truncated,"preview_truncated":r.analysis.tracks.len()>20,"candidates":r.analysis.tracks.iter().take(20).map(|t|json!({"candidate_id":t.candidate_id,"locus":t.locus,"unassigned_residues":t.unassigned_residues,"unassigned_regions":t.unassigned_regions,"issues":t.issues,"first_supported_row_residue":t.first_supported_source_index,"row_residue_end":t.source_end})).collect::<Vec<_>>(),"artifact_id":artifact,"authority":"Conditional explicitly selected reference/rule evidence. Alignment gaps have no residue label; no calibrated domain/species classification or independent biological numbering certification."}))
+            output(json!({"alignment":args.alignment,"source":r.source,"references":args.options.references,"models":r.analysis.evidence.v_evidence.mappings.iter().map(|m|json!({"locus":m.locus,"model_revision":m.model_revision,"training_allele_count":m.training_alleles.len(),"omitted_alleles":m.omitted_alleles})).collect::<Vec<_>>(),"engine":r.engine,"context_revision":r.context_revision,"selection":r.analysis.selection,"columns":r.column_count,"ungapped_residues":r.residue_columns.len(),"qualified_pairs_in_retained_v":r.analysis.evidence.qualified_pairs_in_retained_v,"retained_candidates":r.analysis.tracks.len(),"reference_diagnostics":r.analysis.evidence.reference_diagnostics,"v_retention_truncated":r.analysis.evidence.v_retention_truncated,"pair_retention_truncated":r.analysis.evidence.pair_retention_truncated,"preview_truncated":r.analysis.tracks.len()>20,"candidates":r.analysis.tracks.iter().take(20).map(|t|json!({"candidate_id":t.candidate_id,"locus":t.locus,"unassigned_residues":t.unassigned_residues,"unassigned_regions":t.unassigned_regions,"issues":t.issues,"first_supported_row_residue":t.first_supported_source_index,"row_residue_end":t.source_end})).collect::<Vec<_>>(),"artifact_id":artifact,"authority":"Conditional explicitly selected reference/rule evidence. Alignment gaps have no residue label; no calibrated domain/species classification or independent biological numbering certification."}))
         }).await
     }
     #[tool(
-        description = "Describe the current explicit Human or Mouse C57BL/6 IGH reference scopes, IMGT numbering/region rules, dataset provenance and explicit resource limits. Human scope includes supported IMGT/Kabat/Chothia/North rules; mouse C57BL/6 is heavy-only IMGT/IMGT. Other species, mouse light chains and unsupported mouse schemes are refused. Not calibrated species/domain classification."
+        description = "Describe the current explicit Human or Mouse C57BL/6 IGH reference scopes, IMGT numbering/region rules, dataset provenance and explicit resource limits. Human scope includes supported IMGT/Kabat/Chothia/North rules; mouse C57BL/6 is heavy-only IMGT/IMGT. Exact C57BL/6J lambda V plus provider all-strain lambda J is also available with source-pinned conditional FR4 extraction, raw-frame convention ambiguity and explicit omitted-allele reasons. Other uninstalled scopes and unsupported mouse schemes are refused. Not calibrated species/domain classification."
     )]
     pub(crate) async fn list_antibody_profiles(&self) -> Result<CallToolResult, ErrorData> {
         use collagene_core::antibody_numbering as n;
@@ -1418,6 +1422,10 @@ impl CollageneServer {
                 species: n::references::Species::MouseC57Bl6,
                 loci: vec![n::v_mapping::Locus::Heavy],
             },
+            n::v_mapping::ReferenceSelection {
+                species: n::references::Species::MouseC57Bl6J,
+                loci: vec![n::v_mapping::Locus::Lambda],
+            },
         ];
         let mut profiles = Vec::new();
         for references in selections {
@@ -1425,8 +1433,9 @@ impl CollageneServer {
             let human = references.species == n::references::Species::Human;
             profiles.push(json!({
                 "references":references,"corpus_revision":corpus.revision().map_err(bad)?,
-                "source_policy":corpus.source_policy(),"j_label_rule":corpus.j_label_rule(),"sources":corpus.sources(),
+                "source_policy":corpus.source_policy(),"j_label_rule":corpus.j_label_rule(),"sources":corpus.sources(),"reference_diagnostics":corpus.diagnostics().map_err(bad)?,
                 "v_references":corpus.v_entries().len(),"j_references":corpus.j_entries().len(),
+                "j_reference_facts":corpus.j_entries().iter().map(|entry|json!({"allele_ref":entry.allele_ref,"source_index":entry.source,"raw_provider_frame":entry.provider_codon_frame,"raw_declared_anchor_one_based":entry.provider_j_cdr3_end,"conditional_fr4_protein":entry.fr4_protein,"conditional_positions":entry.fr4_positions,"terminal_partial_bases":entry.trailing_nucleotides})).collect::<Vec<_>>(),
                 "numbering_schemes":if human {vec!["Imgt","Kabat1991","Chothia1997"]}else{vec!["Imgt"]},
                 "region_definitions":if human {vec!["Imgt","Kabat1991","ChothiaCanonical","North2011"]}else{vec!["Imgt"]},
             }));
@@ -1455,7 +1464,7 @@ impl CollageneServer {
             let r=n::analyze(&molecule,&args.options,&args.limits,&args.selection,&mut || false).map_err(bad)?;
             let artifact=server.session.analysis_artifact(&serde_json::to_value(&r).map_err(bad)?)?;
             let previews=r.tracks.iter().take(20).map(|t|json!({"candidate_id":t.candidate_id,"locus":t.locus,"numbering_scheme":t.numbering_scheme,"region_definition":t.region_definition,"invariant_position_one":t.invariant_position_one,"first_supported_source_index":t.first_supported_source_index,"source_end":t.source_end,"unassigned_residues":t.unassigned_residues,"unassigned_regions":t.unassigned_regions,"issues":t.issues})).collect::<Vec<_>>();
-            output(json!({"document":args.document,"references":args.options.references,"models":r.evidence.v_evidence.mappings.iter().map(|m|json!({"locus":m.locus,"model_revision":m.model_revision,"training_allele_count":m.training_alleles.len(),"omitted_alleles":m.omitted_alleles})).collect::<Vec<_>>(),"engine":r.engine,"context_revision":r.context_revision,"selection":r.selection,"source_revision":r.source_revision,"corpus_revision":r.evidence.v_evidence.corpus_revision,"qualified_pairs_in_retained_v":r.evidence.qualified_pairs_in_retained_v,"retained_candidates":r.tracks.len(),"v_retention_truncated":r.evidence.v_retention_truncated,"pair_retention_truncated":r.evidence.pair_retention_truncated,"preview_truncated":r.tracks.len()>20,"candidates":previews,"artifact_id":artifact,"authority":"Conditional explicitly selected reference/rule evidence. Unassigned residues and unsupported loops remain unresolved. Not independent biological numbering certification or calibrated domain/species classification."}))
+            output(json!({"document":args.document,"references":args.options.references,"models":r.evidence.v_evidence.mappings.iter().map(|m|json!({"locus":m.locus,"model_revision":m.model_revision,"training_allele_count":m.training_alleles.len(),"omitted_alleles":m.omitted_alleles})).collect::<Vec<_>>(),"engine":r.engine,"context_revision":r.context_revision,"selection":r.selection,"source_revision":r.source_revision,"corpus_revision":r.evidence.v_evidence.corpus_revision,"qualified_pairs_in_retained_v":r.evidence.qualified_pairs_in_retained_v,"retained_candidates":r.tracks.len(),"reference_diagnostics":r.evidence.reference_diagnostics,"v_retention_truncated":r.evidence.v_retention_truncated,"pair_retention_truncated":r.evidence.pair_retention_truncated,"preview_truncated":r.tracks.len()>20,"candidates":previews,"artifact_id":artifact,"authority":"Conditional explicitly selected reference/rule evidence. Unassigned residues and unsupported loops remain unresolved. Not independent biological numbering certification or calibrated domain/species classification."}))
         }).await
     }
     #[tool(

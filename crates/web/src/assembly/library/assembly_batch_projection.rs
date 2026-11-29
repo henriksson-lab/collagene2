@@ -1675,3 +1675,111 @@ mod tests {
 #[cfg(test)]
 #[path = "tests/paired_oligo_library.rs"]
 mod paired_oligo_library;
+
+/// Full Cartesian source export may not use the batch catalogue's intentionally
+/// preparation-free source roster without admitting every actual raw alternative.
+pub(crate) fn sbol_design(draft: &Draft) -> Result<design::Design, String> {
+    let stored = alternatives::for_storage(draft)?;
+    let library = stored
+        .alternatives
+        .as_ref()
+        .ok_or("Enable source alternatives before exporting a library.")?;
+    let projection = project(&stored)?;
+    let mut catalog = projection
+        .request
+        .design
+        .ok_or("Capture all library sources before export.")?;
+    let mut declared_topology = None;
+    for row in &projection.request.rows {
+        let RowRequest::Ready(row) = row else {
+            return Err("Every authored row must have a valid source declaration before full Cartesian export.".into());
+        };
+        let circular = row
+            .overrides
+            .as_ref()
+            .and_then(|o| o.circular)
+            .unwrap_or(catalog.circular);
+        if declared_topology.is_some_and(|previous| previous != circular) {
+            return Err("Authored rows have different topology declarations. Export selected tuples with their own templates instead of one Cartesian template.".into());
+        }
+        declared_topology = Some(circular);
+        if row.overrides.as_ref().is_some_and(|o| {
+            o.preparations.iter().any(|p| {
+                !matches!(
+                    p.preparation,
+                    None | Some(
+                        collagene_core::cloning::assembly::recipe::Preparation::WholeLinear
+                    )
+                ) || p.treatment.is_some()
+                    || p.generation.is_some()
+            })
+        }) {
+            return Err("An authored construct contains a real preparation or chemistry change. It cannot be omitted from full Cartesian export.".into());
+        }
+    }
+    if let Some(circular) = declared_topology {
+        catalog.circular = circular;
+    }
+    for (bin, raw_bin) in catalog.bins.iter_mut().zip(&library.bins) {
+        for choice in &mut bin.choices {
+            let raw = raw_bin
+                .choices
+                .iter()
+                .find(|r| r.id == choice.id)
+                .ok_or("The source alternative changed.")?;
+            if !matches!(
+                raw.row.preparation,
+                OverlapPreparation::WholeLinear | OverlapPreparation::WholeParent
+            ) || raw.row.treatment
+                != crate::cloning::preparation::cloning_methods_model::Treatment::Keep
+                || raw.row.source_generation.is_some()
+                || raw.row.run_origin.is_some()
+                || raw.slot.material_origin.is_some()
+                || raw.slot.digest_geometry.is_some()
+                || raw.slot.anneal_bottom.is_some()
+            {
+                return Err("The full Cartesian source export includes a prepared, treated, generated, paired or saved-material alternative. Export an explicitly supported source-only selection instead; no preparation is omitted.".into());
+            }
+            choice.preparation = if raw.row.preparation == OverlapPreparation::WholeLinear {
+                Some(collagene_core::cloning::assembly::recipe::Preparation::WholeLinear)
+            } else {
+                None
+            };
+        }
+    }
+    Ok(catalog)
+}
+
+pub(crate) fn sbol_selected(
+    draft: &Draft,
+    selected: &std::collections::BTreeSet<String>,
+) -> Result<design::SelectedMatrix, String> {
+    if selected.is_empty() {
+        return Err("Select at least one authored construct tuple.".into());
+    }
+    let projection = project(draft)?;
+    let catalog = projection
+        .request
+        .design
+        .ok_or("Capture every original library source first.")?;
+    let mut remaining = selected.clone();
+    let mut constructs = vec![];
+    for row in projection.request.rows {
+        match row {
+            RowRequest::Ready(row) if remaining.remove(&row.id) => constructs.push(row),
+            RowRequest::DraftError { id, message, .. } if selected.contains(&id) => {
+                return Err(format!("{id}: {message}"));
+            }
+            _ => (),
+        }
+    }
+    if !remaining.is_empty() {
+        return Err("The selected construct roster changed.".into());
+    }
+    let matrix = design::SelectedMatrix {
+        design: catalog,
+        constructs,
+    };
+    matrix.validate().map_err(|e| e.to_string())?;
+    Ok(matrix)
+}

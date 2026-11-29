@@ -13,12 +13,53 @@ scientific operations use Rust libraries, without external scientific programs.
 
 | Item | Current version |
 | --- | --- |
-| Worker protocol | 148 |
-| Candidate / workspace plan | 40 / 38 |
-| Active assembly draft / combinatorial design | 29 / 6 |
-| Scientific engine | science-44 |
+| Worker protocol | 153 |
+| Candidate / workspace plan | 43 / 41 |
+| Active assembly draft / combinatorial design | 32 / 9 |
+| Scientific engine | science-47 |
 | Physical recombination model / engine | lambda-int-completed-exchange-1 / physical-recombination-1 |
-| Native MCP tools | 237 |
+| Native MCP tools | 247 |
+
+Current source passes native and WASM compilation, **90 focused cases** and the
+actual **247-tool memory-only MCP stdio check**. This includes the corrected array
+event binding and Golden Gate protocol fixture. Exact commands, binary identities,
+case inventory and scope are in the [current evidence](audits/formulations-lambda-current-integration.json).
+Earlier cloning/codon/SDK runs retain their separately scoped passing evidence;
+overlapping counts must not be added as full coverage. No graphical, provider or
+installed-platform acceptance is claimed.
+
+The current cloning integration includes live-plan Golden Gate inspection and
+keyed selection, connected stage editing, joint junction placement review, saved
+TOPO-component reuse through derived material, contextual YTK/EMMA/SEVA reviews,
+and per-stage alternatives in HTML/PDF. Typed SBOL source-library, selected-tuple
+and explicitly declared Implementation/provenance export uses existing export
+actions. These are scoped sequence/material models, not universal toolkit or
+experimental compliance.
+
+Current source includes degenerate-codon coverage and sequence-design oligo
+exports, with exact finite counts, explicit pool overlaps and an independent
+coding/oligo window. The current oligo table is version2 with a required purpose:
+Primer or SequenceDesign. Mixture designs do not acquire PCR annealing authority.
+All ten native codon cases, both SDK cases, both UI model cases and the selected
+oligo-table/current workspace callers pass. Evidence is retained under
+`/big/temp/collagene2-source-recovery/codon-test-results.json`.
+
+VCF collection-aware guide assessment and prime-guide/multiplex-array authoring
+are integrated through native, binary, web, MCP and export owners. Selected antibody
+CDR/supported-interval exports add source-bound TSV, protein FASTA and colored HTML
+for proteins and focused alignment rows, with passing source/gap-map fixtures.
+[Current handoff](SESSION_HANDOFF.md).
+
+The restriction catalogue has41 enzyme identities and29 source-specific
+formulations, including12 added ordinary/HF records and explicit archived KpnI
+documentation. All60 installed assembly profiles have coherent current pins.
+The exact mouse C57BL/6J lambda scope adds3 V and6 admitted J references, retains
+one omitted provider record and distinguishes actual10/11-residue FR4 alternatives.
+It supports IMGT numbering/regions only and is separate from C57BL/6 heavy scope.
+
+Martin/AbM, named-position TCR reference support and rhesus reference curation are
+separate scratch work, excluded from the checked source above. AHo and the remaining
+accepted species/chain coverage remain unfinished.
 
 Cloning methods, supported external format profiles and platforms are summarized
 in the [README](../README.md). Current workflows include target verification,
@@ -26,7 +67,7 @@ intended and alternative products, PCR-added bases and internal edits, reusable
 materials, saved native history, HTML/PDF protocols, shared plasmid folders and
 offline desktop storage/sync. Their detailed contracts are linked from the plan.
 
-The current image batch adds **File → Images…**, bounded JPEG/PNG/TIFF/BigTIFF
+The implemented image workflow provides **File → Images…**, bounded JPEG/PNG/TIFF/BigTIFF
 original retention, private worker previews, historical document associations,
 native workspace save/load and MCP attach/list/export. Images remain documentary
 attachments and leave sequence, features, material origins and scientific verdicts
@@ -41,8 +82,9 @@ count values. Native/WASM checks and **61 focused cases pass**. Observed codon
 preferences do not predict expression. [Host integration evidence](audits/codon-host-current-integration.json).
 
 The user confirmed antibody capabilities remain in scope where supported by
-Benchling and Geneious. Parallel primary-source GUI/workflow research is mapping
-concrete gaps beyond the existing conditional human-reference tracks.
+Benchling and Geneious. Existing conditional human-reference tracks do not imply
+broader scheme/species/chain coverage; additional supported scope remains in the
+feature queue.
 
 The restriction-condition batch adds explicit formulations, contextual unit-assay
 assessment/common-condition suggestions, guarded digest controls and paired
@@ -79,8 +121,10 @@ source and run-product controls, exact source occurrence identity, explicit capp
 frontiers and read-only MCP inspection. Its named YTK BsaI interface profile covers
 16 classes and 15 paths. Native/WASM compilation, **60 focused cases** and the
 actual default **237-tool MCP stdio** check pass. [Integration evidence](audits/assembly-route-current-integration.json).
-Global hierarchy optimization and full contextual YTK/EMMA/SEVA compliance remain
-open; source-backed reserved-site and vector-context rules are the next batch.
+The current source extends that checkpoint with joint live-plan optimization and
+source-backed reserved-site/vector-context rules. Their verification is tracked
+above. Broader biological or complete-toolkit compliance is not established by
+those structural profiles.
 
 ## Verification and CI
 
@@ -121,14 +165,17 @@ in these batches. Such checks remain deferred until in-scope code is complete.
 
 ## Public preview
 
-Port **8082** remains pinned to CI frontend `48a82bc` (worker 121). It does not
-represent the newer source or image work. Its static server exposes no application
-filesystem API. Do not infer current product acceptance from this older preview.
+The last recorded preview for port **8082** was CI frontend `48a82bc` (worker121),
+served without an application filesystem API. Its current deployment has not been
+rechecked during this implementation batch. Do not infer current source or product
+acceptance from that historical preview record.
 
 ## Remaining feature work
 
-- Complete the selected-reference CRISPR bulge/variant extensions and additional
-  supported nuclease/scoring profiles recorded in the delivery queue.
+- Extend the explicit antibody reference/numbering scope from the active Martin,
+  TCR and rhesus batches; finish AHo and remaining accepted species/chains.
+  Existing selected-reference mismatch/bulge analysis remains implemented. Broader
+  reference-provider/index and supported profile scope remains in the plan.
 - Extend antibody analysis from the Benchling/Geneious GUI and feature comparison,
   including independently supported scheme/species/chain coverage and calibration.
 - Complete restriction condition data/presets. Cloning protocol-step and native
@@ -141,10 +188,10 @@ filesystem API. Do not infer current product acceptance from this older preview.
 - Retain the documented advanced contig-layout and real corpus gaps alongside
   current implemented read assembly; do not reopen deferred BAM/BAI work.
 - Finish connected ownership follow-up with the next relevant feature changes,
-  then current-source graphical/performance/platform review. The published image
-  layout inventory covers 1,273 Rust files in 223 directories, at most 17 direct
-  files per directory, with no 3,000-line warnings or hard-limit violations.
-  App is 2,454 lines. [Refactor queue](audits/REFACTOR_PLAN.md).
+  then current-source graphical/performance/platform review. The current official
+  layout inventory has1,690 Rust files in305 directories, zero violations and no
+  3,000-line warnings. The File menu is now a focused319-line component.
+  [Refactor queue](audits/REFACTOR_PLAN.md).
 
 ELN/inventory/freezers/stocks/barcodes, instrument/automation interfaces,
 scheduling/reporting, OpenGel comparison/formats, external Primer3/MSA engine

@@ -213,6 +213,11 @@ impl Collection {
     }
     /// Conservative import reservation, including bounded decode/validation scratch.
     /// This is a host budget charge, not a measurement of allocator resident bytes.
+    /// Import-validated upper bound for conservative repeated-record admission.
+    /// This is not measured parser work.
+    pub fn record_byte_limit(&self) -> usize {
+        self.limits.record_bytes
+    }
     pub fn retained_charge(&self) -> usize {
         self.retained_charge
     }

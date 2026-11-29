@@ -14,7 +14,7 @@ mod model;
 pub use model::*;
 mod index;
 mod projection;
-pub const ENGINE_VERSION: &str = "assembly-documentary-route-1";
+pub const ENGINE_VERSION: &str = "assembly-documentary-route-2";
 pub const MAX_REPORT_BYTES: usize = 4 << 20;
 pub const STATEMENT: &str = "Documentary dependency projection of the explicitly selected retained native recipe. Recorded assessments are historical; no fresh reconstruction or current material availability was assessed. Edges identify actual declared computation/source operands, not per-base incorporation, experimental success, purification, toolkit level or global assembly optimality. Original-reference operands stop at their exact selected event; history parents and equal DNA do not add material ancestry. Limits make completeness unknown beyond the explicit frontier.";
 fn bad(message: &str) -> Error {

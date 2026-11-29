@@ -73,6 +73,7 @@ fn context(id: &str, start: usize, length: usize, members: &[&str]) -> DeclaredC
 }
 fn prior(id: &str, consumer: &str, producer: &str) -> PriorBinding {
     PriorBinding {
+        producer_index: 0,
         requirement_id: id.into(),
         consumer_item_id: consumer.into(),
         producer: ProducerBinding::Review {
@@ -632,4 +633,153 @@ fn equal_dna_unrelated_source_and_shortened_cassette_context_cannot_mint_emma_pr
             PriorVerdict::Satisfied
         );
     }
+}
+
+#[test]
+fn live_reaction_editor_inspects_and_selects_exact_native_step_paths() {
+    use crate::{
+        cloning::golden_gate::{plan_reaction, prepared::Selection},
+        protocol::{
+            execution::process_request,
+            request::Request as WorkerRequest,
+            response::Response,
+            schema::{AnalysisJob, AnalysisResult},
+        },
+    };
+    let (plan, target) = fixture();
+    let Operation::SelectedGoldenGate {
+        candidate_index,
+        directed_sequence_key,
+        physical_sequence_key,
+        ..
+    } = &plan.steps[10]
+    else {
+        panic!("Independently selected final path")
+    };
+    let request = plan_reaction::Request {
+        plan: plan.clone(),
+        step_index: 10,
+    };
+    let context = request.revision(&target).unwrap();
+    let inspect_job = WorkerRequest {
+        id: 91,
+        revision: context.clone(),
+        job: AnalysisJob::InspectLiveGoldenGate {
+            target: target.clone(),
+            request: request.clone(),
+        },
+    };
+    let inspection_bytes = process_request(&inspect_job.encode().unwrap()).unwrap();
+    let inspection_response = Response::decode(&inspection_bytes).unwrap();
+    assert_eq!(inspection_response.id, 91);
+    let AnalysisResult::LiveGoldenGate(inspection) = inspection_response.result else {
+        panic!("Expected a current binary reaction inspection")
+    };
+    inspection.validate_binding(&context).unwrap();
+    assert_eq!(
+        inspection.templates,
+        [Source::Step(8), Source::Step(9), Source::Step(7)]
+    );
+    assert_eq!(inspection.upstream_states.len(), 10);
+    assert!(inspection.pool.as_ref().unwrap().enumeration_complete);
+    assert_eq!(inspection.pool.as_ref().unwrap().fragments.len(), 6);
+    assert!(
+        !inspection
+            .diagnostics
+            .iter()
+            .any(|finding| finding.rule == crate::verification::checks::RuleId::TargetAgreement)
+    );
+    let selection = Selection {
+        context_revision: context.clone(),
+        candidate_index: *candidate_index,
+        directed_sequence_key: directed_sequence_key.clone(),
+        physical_sequence_key: physical_sequence_key.clone(),
+    };
+    let selected_revision = request.selection_revision(&target, &selection).unwrap();
+    let select_job = WorkerRequest {
+        id: 92,
+        revision: selected_revision,
+        job: AnalysisJob::SelectLiveGoldenGate {
+            target: target.clone(),
+            request: request.clone(),
+            selection: selection.clone(),
+        },
+    };
+    let selected_bytes = process_request(&select_job.encode().unwrap()).unwrap();
+    let selected_response = Response::decode(&selected_bytes).unwrap();
+    assert_eq!(selected_response.id, 92);
+    let AnalysisResult::LiveGoldenGateSelected(selected) = selected_response.result else {
+        panic!("Expected a current binary reaction selection")
+    };
+    selected
+        .validate_binding(&request.selection_revision(&target, &selection).unwrap())
+        .unwrap();
+    assert_eq!(selected.plan.inputs.len(), plan.inputs.len());
+    assert!(
+        selected.plan.standard.is_some(),
+        "Authored phase intent must not be erased"
+    );
+    let verified = engine::verify(&selected.plan, &target);
+    assert_eq!(verified.final_product().unwrap().sequence, target.sequence);
+    let mut changed_response = selected.clone();
+    changed_response.plan.name.push_str(" altered");
+    assert!(
+        changed_response
+            .validate_binding(&selected.context_revision)
+            .is_err()
+    );
+    // Owned malformed trees must fail the nonrecursive model guard before
+    // report hashing or serialization can inspect them recursively.
+    let mut deep = collagene_model::Location::range(0, 1);
+    for _ in 0..=collagene_model::bounds::MAX_DEPTH {
+        deep = collagene_model::Location::Complement(Box::new(deep));
+    }
+    let mut malformed_report = inspection.clone();
+    malformed_report.diagnostics.push(
+        crate::verification::checks::CheckFinding::new(
+            crate::verification::checks::RuleId::Admission,
+            crate::verification::checks::CheckVerdict::Indeterminate,
+            crate::verification::checks::CheckScope::Step { step_index: 0 },
+            "Untrusted nested diagnostic coordinates",
+        )
+        .with_coordinates(vec![deep.clone()]),
+    );
+    assert!(matches!(
+        malformed_report.validate_binding(&context),
+        Err(collagene_model::Error::TooLarge)
+    ));
+    let mut malformed_selection = selected.clone();
+    malformed_selection.plan.inputs[0]
+        .molecule
+        .features
+        .push(collagene_model::Feature {
+            kind: "misc_feature".into(),
+            location: deep,
+            qualifiers: vec![],
+            needs_review: false,
+        });
+    assert!(matches!(
+        malformed_selection.validate_binding(&selected.context_revision),
+        Err(collagene_model::Error::TooLarge)
+    ));
+    let mut stale = request.clone();
+    stale.plan.name.push_str(" changed");
+    assert!(stale.select(&target, &selection).is_err());
+    let mut other_target = target.clone();
+    other_target.name.push_str(" another exact event");
+    assert!(request.revision(&other_target).is_err());
+    let mut forged_keys = selection;
+    forged_keys.directed_sequence_key = "0".repeat(64);
+    assert!(request.select(&target, &forged_keys).is_err());
+    // A reference-only earlier output cannot be substituted with sequence data
+    // to hydrate a native Golden Gate substrate or an available-source subset.
+    let mut unavailable = request;
+    unavailable.plan.steps[8] = Operation::Overlap {
+        fragments: vec![Source::Input("x".into())],
+        overlaps: vec![],
+        circular: false,
+    };
+    let withheld = unavailable.inspect(&target).unwrap();
+    assert!(withheld.pool.is_none());
+    assert!(!withheld.diagnostics.is_empty());
 }

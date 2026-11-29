@@ -435,6 +435,16 @@ impl Session {
     }
     pub fn process(&mut self, job: AnalysisJob, revision: &str) -> Result<AnalysisResult, Error> {
         match job {
+            AnalysisJob::AssessVariantGuideBatch {
+                references,
+                request,
+            } => {
+                binding(revision, &super::guides::revision(&references, &request)?)?;
+                let collection = self.get(&request.source_blake3)?;
+                let report = super::guides::assess(collection, &references, &request)?;
+                report.validate_request(&references, &request)?;
+                Ok(AnalysisResult::VariantGuideBatch(report))
+            }
             AnalysisJob::PrepareVariants { bytes, format } => {
                 binding(revision, &prepare_revision(&bytes, format)?)?;
                 let c = exchange::Collection::import(&bytes, format.exchange(), &browser_limits())

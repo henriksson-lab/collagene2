@@ -175,6 +175,7 @@ pub fn CodonDesignPanel(
     epoch: RwSignal<u64>,
     on_open: Callback<Molecule, Result<(), String>>,
 ) -> impl IntoView {
+    let library_open = RwSignal::new(false);
     let code = RwSignal::new(1u8);
     let preferences = RwSignal::new(super::codon_preferences::Preferences::default());
     let catalogue = StoredValue::new(hosts::catalogue().map_err(|error| error.to_string()));
@@ -500,5 +501,15 @@ pub fn CodonDesignPanel(
         {move||candidate.get().map(|value|view!{<details><summary>"DNA candidate preview"</summary><pre class="codon-candidate-dna">{preview(value.sequence.as_str())}</pre></details>})}
         <Show when=move||approved.get()><button class="button secondary full" on:click=move|_|open.run(())>"Open designed DNA"</button><button class="button secondary full" on:click=move|_|export.run(())>"Download designed GenBank"</button></Show>
         <Show when=move||design.get().is_some()||checked.get().is_some()><button class="button secondary full" on:click=move|_|report_download.run(())>"Download codon report"</button></Show>
+        <details on:toggle=move |event:web_sys::Event| {
+            use wasm_bindgen::JsCast;
+            let open=event.target().and_then(|target|target.dyn_into::<web_sys::HtmlElement>().ok()).is_some_and(|element|element.has_attribute("open"));
+            library_open.set(open);
+        }>
+            <summary>"Degenerate-codon library mixtures"</summary>
+            <Show when=move || library_open.get()>
+                <super::codon_library::CodonLibraryPanel molecule source_identity epoch/>
+            </Show>
+        </details>
     </section>}
 }

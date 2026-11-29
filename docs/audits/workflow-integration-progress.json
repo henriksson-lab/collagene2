@@ -1,0 +1,520 @@
+{
+  "status": "in-progress; not full product or batch acceptance",
+  "published_base": "e7214eb05e68ed7bc86d450b09a9998c50769af9",
+  "source_state": "uncommitted integration batch",
+  "standalone": {
+    "passed": 104,
+    "failed": 0,
+    "harnesses": [
+      {
+        "package": "collagene-assembly-standards",
+        "target": "context_relations",
+        "binary_sha256": "a74f32d40ee2a0f7f5fd7b067ac38767cda4f78e5ad02031a2ca796aef923dc7",
+        "passed": [
+          "anchored_literal_allows_extra_occurrences_and_distinguishes_uncertainty_from_contradiction",
+          "changed_context_endpoint_orientation_length_or_equal_dna_foreign_axis_cannot_inherit_bounds",
+          "explicit_member_orientation_is_geometry_not_a_blanket_layout_or_transcription_rule",
+          "exact_context_extent_handles_wrap_reverse_signed_anchors_and_explicit_full_turn",
+          "literal_ranges_never_reuse_tiny_circle_calls_or_escape_linear_views_and_work_caps"
+        ],
+        "exit_code": 0
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "moclo2011",
+        "binary_sha256": "56c65e19828dbba038a5eb9dc212b688e6fcd30ceaf803865cc6b77247465372",
+        "passed": [
+          "ambiguous_sites_partial_work_and_unclaimed_format_flanks_never_gain_conformance",
+          "both_literal_paths_are_complete_and_successor_hints_keep_the_real_branch",
+          "literal_internal_sites_are_scanned_both_strands_with_honest_hierarchy_severity",
+          "omitted_swapped_and_cross_branch_roles_cannot_masquerade_as_complete_paths",
+          "primary_figure_has_six_reference_oriented_pairs_and_explicit_body_only_scope",
+          "reserved_ids_catalog_pins_and_retained_assessments_cannot_be_cross_rebound"
+        ],
+        "exit_code": 0
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "phase_contexts",
+        "binary_sha256": "947c0d4ee4273164c790a688836527bbe8ccc49a5278acedf77d591246d10695",
+        "passed": [
+          "complete_partition_requires_actual_body_coverage_and_prior_claims_remain_unassessed",
+          "directed_spacing_and_layout_use_actual_context_members_not_equal_sequence_labels",
+          "exact_literal_identity_uses_actual_reverse_wrapped_calls_and_explicit_work_admission",
+          "exhausted_actual_scan_cannot_establish_absence_and_replay_binds_phase_and_axis",
+          "extra_certain_site_violates_and_possible_site_never_establishes_exactness",
+          "one_site_cannot_fill_two_distinct_reservations_that_resolve_to_the_same_call",
+          "origin_spanning_palindrome_is_one_actual_site_and_requires_the_full_circle",
+          "reverse_context_and_origin_spanning_member_use_declared_physical_axes",
+          "whole_context_finds_unexpected_wrap_site_but_linear_item_does_not_wrap",
+          "signed_offsets_are_checked_before_linear_indexing_and_unsupported_scalars_refuse"
+        ],
+        "exit_code": 0
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "emma2017",
+        "binary_sha256": "ab1b6dc76c96964be390c8041043cecc1678b99785b6854b7225efdd088cb42d",
+        "passed": [
+          "both_hierarchy_sources_have_exactly_reserved_bsa_i_and_entire_cut_defined_output_contexts",
+          "deposited_b_e_and_distinct_l_q_interfaces_have_only_real_grammar_connections",
+          "hierarchy_wrong_recognition_polarity_extra_site_and_wrong_cut_label_are_independent_violations",
+          "only_actual_consumer_slots_request_native_priors",
+          "ordinary_whole_product_has_native_prerequisites_and_no_automatic_imported_authority",
+          "reversing_one_physical_cassette_and_its_declaration_cannot_fake_forward_product_order",
+          "source_label_extra_site_and_arbitrary_selected_substring_fail_without_stock_identity_claims",
+          "two_cassette_order_retains_receiver_bsmbi_and_rejects_an_origin_spanning_extra_bsai_site",
+          "all_27_entry_sources_and_receivers_have_actual_labels_sites_and_exact_release_extents"
+        ],
+        "exit_code": 0
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "phytobrick2015",
+        "binary_sha256": "08effebf5076a7b36655ae673da3d3d01be4f1134cc8d457a9428f3c786737d1",
+        "passed": [
+          "baseline_domestication_and_extra_system_readiness_have_distinct_severity",
+          "builtin_membership_and_catalog_pins_cannot_be_replaced_with_claimed_identifiers",
+          "expanded_slot_and_successor_inventory_keeps_a_single_bounded_current_decoder",
+          "literal_primitive_sites_keep_one_utr_class_and_two_alternative_junction_labels",
+          "mixed_alternative_labels_reverse_order_and_overlapping_spans_are_rejected",
+          "pictured_composites_and_whole_span_never_insert_or_require_unpublished_coding_bases",
+          "every_forward_partition_and_real_branch_has_a_complete_path_without_spurious_edges"
+        ],
+        "exit_code": 0
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "producer_refs",
+        "binary_sha256": "5c49889b136b93fc062bc4c9eb1ced1344e6b603bf21f1b579dc91a05963b6a2",
+        "passed": [
+          "empty_duplicate_or_fifth_allowed_reference_refuses_in_the_current_owner",
+          "every_allowed_installed_reference_must_have_current_pin_phase_and_context",
+          "four_exact_nonrecursive_manufacture_paths_are_admitted_without_relabeling",
+          "installed_self_alias_and_old_singleton_fields_are_not_current_references"
+        ],
+        "exit_code": 0
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "rfc10",
+        "binary_sha256": "c108c6b1189329aa33289a7f83c33ba38f4f682b82964bd2b7b4f53388d68cff",
+        "passed": [
+          "coding_start_is_required_but_preferred_stop_is_advisory_not_a_functional_certificate",
+          "built_in_identity_requires_current_exact_facts_and_catalog_pin",
+          "interrupted_or_truncated_checks_never_establish_conformance",
+          "forbidden_sites_are_scanned_on_both_orientations_and_possible_is_not_certain",
+          "replay_and_binary_roundtrip_bind_scope_source_order_body_and_options",
+          "rfc10_has_no_invented_functional_order_but_custom_grammars_enforce_declared_cardinality",
+          "source_profile_distinguishes_coding_prefix_and_mandatory_noti_from_advisory_sites"
+        ],
+        "exit_code": 0
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "rfc1000",
+        "binary_sha256": "8a6951d42b716b821f1ed6e252f735b64ba5b299e39f426ad441ae30c3eef04d",
+        "passed": [
+          "documented_body_inputs_refuse_unclaimed_vector_or_fusion_additions",
+          "declared_body_retains_single_start_codon_overlapping_the_fusion_label",
+          "independent_primary_table_has_reference_oriented_four_base_fusions_and_no_invented_flanks",
+          "exact_source_site_rules_are_required_in_both_orientations_and_extra_sites_are_not_invented",
+          "ordered_role_chain_and_partial_subpaths_have_explicitly_local_grammar",
+          "reserved_profile_ids_and_assessments_cannot_be_cross_rebound"
+        ],
+        "exit_code": 0
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "ytk2015",
+        "binary_sha256": "42b56441dce2a634a79acdbd0b73493249a4439eca4d7fe184d0d6eb92f9c8a9",
+        "passed": [
+          "intentional_scaffold_sites_are_not_blanket_domestication_violations",
+          "all_fifteen_named_paths_cover_every_split_and_composite_without_closing_the_circle",
+          "invalid_split_omission_duplication_and_unadmitted_composites_are_refused",
+          "literal_forward_interfaces_distinguish_paired_strand_labels_and_named_composites"
+        ],
+        "exit_code": 0
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "seva_contexts",
+        "binary_sha256": "c9635c89e40f20abad0e3e75bdf2499a2da2e19626f71aea13575b7a72c4d47a",
+        "passed": [
+          "changed_fixed_connector_and_observed_extra_asci_do_not_gain_reference_identity",
+          "both_exact_default_contexts_have_full_partition_and_no_invented_fusion_or_activity",
+          "explicitly_selected_rotation_and_reverse_map_the_actual_reference_context",
+          "whole_item_backbone_pins_reject_hidden_extra_dna_and_principal_boundary_duplication",
+          "novel_cargo_and_explicit_rotation_preserve_pinned_backbones_without_default_cargo_identity"
+        ],
+        "exit_code": 0
+      },
+      {
+        "package": "collagene-design-exchange",
+        "target": "exchange",
+        "binary_sha256": "d66ac6b634646ca46d76d7fa0ee20b070ffcf2359930183188268c4285a83e89",
+        "passed": [
+          "absent_orientation_or_multipart_order_is_a_named_loss_not_a_guessed_feature",
+          "cut_and_entire_sequence_are_typed_and_retained_without_fabricating_base_ranges",
+          "explicit_rna_protein_and_case_normalization_never_guess_nucleic_alphabet",
+          "bounds_and_missing_sequences_fail_without_network_or_hierarchy_synthesis",
+          "real_component_sequence_hierarchy_and_constraints_are_retained_not_flattened",
+          "standalone_molecule_export_has_stable_iris_and_reverse_join_order_and_explicit_losses",
+          "explicit_so_type_aliases_preserve_graph_iris_and_semantic_orientation_without_weakening_ssdna_guards",
+          "unsupported_contexts_duplicate_properties_relative_ids_and_keyword_remapping_are_refused",
+          "wrong_sequence_ownership_cross_component_constraints_and_cyclic_hierarchies_do_not_pass"
+        ],
+        "exit_code": 0
+      },
+      {
+        "package": "collagene-design-exchange",
+        "target": "subset",
+        "binary_sha256": "c726cc9ca5ca2a95c523c272d287b7f8862d6c3df67905b25bc619c77d7c0745",
+        "passed": [
+          "independently_selected_root_can_retain_a_shared_alternative_sequence",
+          "canonical_subset_preserves_exact_selected_nodes_and_never_omitted_private_values",
+          "omitted_internal_vocabulary_references_are_not_disclosed",
+          "required_structural_edges_cannot_be_silently_redirected_to_selected_sequence",
+          "unsupported_selected_properties_and_classes_and_unused_choices_are_rejected",
+          "nested_alternatives_require_explicit_choice_without_first_sequence_default"
+        ],
+        "exit_code": 0
+      },
+      {
+        "package": "collagene-design-exchange",
+        "target": "workflow",
+        "binary_sha256": "264b07df6d2ff378a617a09897e83d027882d004c14ec87c14647dc64121a15f",
+        "passed": [
+          "borrowed_deep_retained_values_refuse_before_recursive_serialization_or_clone",
+          "external_provenance_references_stay_unverified_without_network_or_authority",
+          "nested_derivation_cycles_and_wrong_collection_members_are_rejected",
+          "optional_built_is_not_fabricated_and_provenance_cannot_be_dropped_by_subset",
+          "typed_derivation_implementation_and_qualified_provenance_round_trip_exactly",
+          "variable_must_be_owned_unique_and_inside_its_actual_template",
+          "wrong_reference_types_and_unsupported_unbounded_enumeration_refuse",
+          "typed_export_rejects_class_payload_mismatch_and_preflights_large_input"
+        ],
+        "exit_code": 0
+      },
+      {
+        "package": "collagene-library-sharing",
+        "target": "sbol_publication",
+        "binary_sha256": "01282dd2aafe3809549d3622199686afa7bb2515ff183466a5e83bf76ba8ef36",
+        "passed": [
+          "documentary_source_hash_is_not_a_fresh_sequence_match_or_material_bootstrap",
+          "alternative_sequences_require_explicit_retained_native_input_selections",
+          "selected_unknown_properties_classes_and_missing_documentary_pins_are_not_guessed",
+          "typed_provenance_is_not_erased_by_structural_native_publication",
+          "unrelated_original_graph_objects_refuse_without_whole_file_fallback",
+          "unrelated_sbol_attachment_does_not_block_legacy_publication_and_other_unknown_kinds_still_do",
+          "exact_sbol_original_survives_real_saved_pcr_and_native_capsule_replay"
+        ],
+        "exit_code": 0
+      },
+      {
+        "package": "collagene-assembly-standards",
+        "target": "ytk_contexts",
+        "binary_sha256": "15a656c0346bb8a04349094b8f769735d72c458dfa888e8cfdb0f4259ddaa517",
+        "passed": [
+          "all_supplied_connector_orders_allow_nonincreasing_internal_numbers_without_fake_priors",
+          "all_ordinary_source_classes_and_intended_bacterial_noti_sites_use_full_context",
+          "cassette_receiver_retains_bsai_while_finished_cassette_releases_exact_bsm_bi_extent",
+          "current_prior_inventory_accepts_sixty_four_and_rejects_the_next_before_decode_growth",
+          "every_supplied_numbered_and_prime_connector_has_literal_forward_labels",
+          "part_entry_receiver_reserves_actual_tcg_gacc_cuts_without_claiming_stock_function",
+          "prime_receiver_uses_bsm_bi_complementary_arc_not_arbitrary_equal_length_body",
+          "reversed_dropout_bsai_is_intentional_and_cannot_be_replaced_by_normal_donor_geometry",
+          "rotated_source_and_ambiguous_cut_labels_preserve_actual_scope",
+          "wrong_connector_label_extra_site_and_shortened_output_are_real_violations",
+          "contextual_definitions_close_current_pins_with_explicit_aggregate_byte_admission"
+        ],
+        "exit_code": 0
+      }
+    ]
+  },
+  "pending": [
+    "Corrective native and WASM builds",
+    "Core unit/scientific integration cases",
+    "Affected catalogue discovery and Golden Gate selection SDK cases",
+    "Memory-only MCP stdio check",
+    "Full feature implementation and user acceptance"
+  ],
+  "limits": "Standalone profile/exchange/publication evidence does not verify the native cloning pipeline or current graphical behavior. No browser or application HTTP checks ran.",
+  "compiler": {
+    "native": {
+      "exit_code": 0,
+      "seconds": 436.3,
+      "command_record": "/big/temp/collagene2-resumed-native-command.json",
+      "scope": "Integrated correction batch, before codon and File menu scratch patches"
+    },
+    "wasm": {
+      "exit_code": 0,
+      "seconds": 655.7,
+      "command_record": "/big/temp/collagene2-resumed-wasm-command.json",
+      "scope": "Current correction batch; elapsed includes waiting on shared Cargo cache"
+    },
+    "scientific_cases": {
+      "state": "completed",
+      "passed": 186,
+      "failed": 2,
+      "corrected_fixtures": "pending rerun"
+    }
+  },
+  "remaining_scientific": {
+    "passed": 186,
+    "failed": 2,
+    "scope": "Prior compiled correction snapshot, before codon/table2/FileMenu source integration",
+    "groups": [
+      {
+        "package": "collagene-core",
+        "target": "analysis",
+        "binary_sha256": "a9a4683e4be5625b07e9e31c003cf279158b3344f40b02e1a6312118e1bfb6fd",
+        "passed": [
+          "design_checks::standard_worker_pins_profile_source_crop_and_full_part_format_without_assembly_claim"
+        ],
+        "failed": []
+      },
+      {
+        "package": "collagene-core",
+        "target": "assembly",
+        "binary_sha256": "fdb528981d92c66691cc049d6f756d0b8fec519d8ce58186fe9d1f2fe961ff40",
+        "passed": [
+          "combinatorial::large_assemblies::thirty_two_generic_paired_rows_keep_sixty_four_explicit_operand_bindings",
+          "combinatorial::combinatorial_release::paired_oligo_release_keeps_primary_then_bottom_roles_in_fresh_runs_and_current_manifests",
+          "recipes::golden_gate_junction_protocol::golden_gate_junction_messages_bind_edits_and_reject_pre_46_selectors",
+          "recipes::golden_gate_reaction::empty_capped_or_failed_probe_keeps_its_real_enumeration_without_selecting_a_winner",
+          "recipes::golden_gate_reaction::key_bound_compilation_preserves_explicit_choice_and_refuses_stale_context",
+          "combinatorial::large_assemblies::twenty_six_modules_and_receiver_compile_through_actual_pcr_digest_and_ligation",
+          "recipes::golden_gate_reaction::keyed_reaction_protocol_and_junctions_keep_the_native_path_identity",
+          "recipes::golden_gate_reaction::key_bound_native_operation_reconstructs_the_selected_path_without_target_selection",
+          "recipes::golden_gate_reaction::reaction_protocol_is_append_only_and_changed_keys_or_substrates_cannot_reuse_context",
+          "recipes::prepared_golden_gate::bounded_search_retains_candidates_without_claiming_complete_or_exhaustive_mixture_coverage",
+          "recipes::prepared_golden_gate::missing_middle_preparation_and_metadata_only_end_claims_withhold_the_entire_pool",
+          "recipes::prepared_golden_gate::newly_recreated_recognition_site_stays_visible_but_cannot_be_selected_as_site_free",
+          "recipes::golden_gate_reaction::whole_circle_and_whole_amplicon_include_every_digest_piece_and_uncut_carryover",
+          "recipes::prepared_golden_gate::physical_pool_keeps_self_subset_and_full_alternatives_and_selection_preserves_all_preparations",
+          "recipes::prepared_golden_gate::raw_orientation_scope_ignores_ordered_reverse_flags_and_stale_or_forged_bindings_fail",
+          "recipes::prepared_golden_gate_protocol::prepared_pool_and_unverified_selection_have_append_only_bound_47_messages"
+        ],
+        "failed": []
+      },
+      {
+        "package": "collagene-core",
+        "target": "cloning",
+        "binary_sha256": "b74ba80249411bca9d6c28cf431b73e9136a73c038716698503f8ee60853d73d",
+        "passed": [
+          "topo::chemistry::topo_actions::cleavage_without_ligation_retains_two_real_chemically_explicit_nicks",
+          "topo::chemistry::topo_actions::actual_restriction_digest_consumes_the_bridged_duplex_and_keeps_modifications_unknown",
+          "topo::chemistry::topo_actions::no_requested_cut_never_erases_the_flap_or_invents_an_ordinary_product",
+          "topo::chemistry::topo_actions::literal_directional_cut_and_sealing_prove_48_main_calls_plus_free_four",
+          "topo::chemistry::topo_actions::source_context_action_order_and_imported_graph_tampering_never_authorize_replay",
+          "topo::chemistry::topo_actions_verification::current_action_encoding_preserves_original_source_context",
+          "topo::chemistry::topo_actions_verification::actual54calls_to50paired_plus4free_then_ecori_digest_matches_frozen25bp_target",
+          "topo::chemistry::topo_actions_verification::nick_only_steps_never_cut_directional_flap_or_promote_material",
+          "topo::chemistry::topo_actions_verification::no_cut_retains_anchored_flap_and_full_generic_typed_evidence_without_product_substitution",
+          "topo::chemistry::topo_actions_verification::ordered_and_blocked_actions_preserve_actual_branch_and_never_infer_phosphate",
+          "topo::chemistry::topo_actions_verification::original52call_oracle_retains_free_fragment_and_wrong_target_never_selects_material",
+          "topo::graph::topo_annotated::canonical_product_projects_annotations_and_retains_unmapped_source_evidence",
+          "topo::graph::topo_annotated::pcr_template_features_require_review_and_unproven_tailed_contours_get_no_annotation_reference",
+          "topo::graph::topo_annotated_worker::canonical_jobs_preserve_annotation_correspondence_without_restoring_authority",
+          "topo::graph::topo_annotations::actual_origin_split_maps_project_only_top_parent_and_retain_unresolved_and_absent_features",
+          "topo::graph::topo_annotations::contradictory_destinations_call_ranges_and_resource_excess_fail_before_annotation_copies",
+          "topo::graph::topo_annotations::pcr_template_offsets_exclude_primer_and_new_tails_and_require_review",
+          "topo::graph::topo_annotations::repeated_source_copy_withholds_role_annotations_and_keeps_original_evidence",
+          "topo::graph::topo_annotations::reverse_correspondence_maps_actual_source_indices_without_copying_bottom_features",
+          "topo::chemistry::topo_actions_verification::native_plan12_and_generic_run_sidecar_keep_main_and_excised_source_events_historical",
+          "topo::graph::topo_graph_continuation::effective_new_end_chemistry_and_consumed_backbones_are_not_redeclared_as_activation",
+          "topo::graph::topo_graph_continuation::stale_projection_pins_record_state_and_duplicate_native_scope_refuse",
+          "topo::graph::topo_graph_history::generated_role_allocator_never_collides_with_a_current_external_role",
+          "topo::graph::topo_graph_continuation::archived_post_flap_and_sealed_graph_continues_remaining_activation_without_losing_four_calls",
+          "topo::graph::topo_graph_history::historical_documentary_record_remains_readable_but_fresh_replay_and_wrong_source_refuse",
+          "topo::graph::topo_graph_history::nested_capture_final_run_and_protocols_keep_all_calls_without_historical_oligo_orders",
+          "topo::graph::topo_graph_history::orientation_resume_satisfies_exact_prefix_once_and_keeps_wrong_orientation_diagnostic",
+          "topo::graph::topo_graph_history::renamed_declarations_labels_and_role_aliases_cannot_create_an_extra_activated_instance",
+          "topo::graph::topo_graph_history::saved_source_events_survive_both_head_advances_and_reopen_without_ordinary_duplex_authority",
+          "topo::graph::topo_graph_history::saved_vector_new_pcr_orders_only_current_pair_then_resume_orders_none",
+          "topo::graph::topo_graph_incomplete::actual_capped_ordinary_origin_uncertainty_survives_new_pcr_and_graph_source_reuse",
+          "topo::graph::topo_graph_incomplete::completed_ta_graph_with_blocked_third_transfer_stays_incomplete_despite_target_acceptance",
+          "topo::graph::topo_graph_material::graph_component_stale_state_out_of_component_seed_and_outer_template_are_refused",
+          "topo::graph::topo_graph_material::graph_component_wrapped_payload_bound_precedes_forged_record_decoding",
+          "topo::graph::topo_graph_material::saved_reopened_graph_component_derives_exact_annotation_geometry_then_pcr_and_digest",
+          "topo::graph::topo_graph_protocol::native_capture_list_inspect_and_partial_resume_keep_all_calls_and_nicks",
+          "topo::graph::topo_graph_protocol::selector_state_record_and_workspace_ownership_cannot_be_substituted",
+          "topo::graph::topo_graph_history::large_original_documentary_bytes_never_become_protocol_capsule_json"
+        ],
+        "failed": []
+      },
+      {
+        "package": "collagene-core",
+        "target": "verification",
+        "binary_sha256": "b42e99114cce246ef2bd216bc1a15c609e36ca7700171b9ddc9f2f38c32bed6e",
+        "passed": [
+          "design::plan_editing::deletion_refuses_live_producer_and_shifts_independent_remaining_edges",
+          "design::plan_editing::insertion_uses_pre_insertion_indices_and_does_not_retarget_existing_consumers",
+          "design::plan_editing::moving_consumer_before_producer_or_producer_after_consumer_fails_atomically",
+          "design::plan_editing::moving_independent_branch_preserves_literal_dag_edges_orientation_and_pcr_parameters",
+          "design::plan_editing::borrowed_ids_unknown_inputs_forward_edges_and_native_graph_caps_are_explicit",
+          "design::plan_editing::replacement_can_repair_one_invalid_imported_dependency_without_changing_other_edges",
+          "design::plan_editing::replacement_retains_node_identity_and_separates_graph_edits_from_scientific_claims",
+          "design::plan_editing::removal_clears_deleted_prepared_binding_instead_of_retargeting_the_shifted_same_input_slot",
+          "design::plan_editing::replacing_even_identical_producer_invalidates_its_actual_descendants_but_keeps_independent_roles",
+          "design::plan_editing::shared_mutable_visitor_edits_actual_ordered_sources_without_touching_parameters",
+          "design::plan_editing::whole_plan_move_and_insert_preserve_exact_prepared_occurrences_among_equal_producers"
+        ],
+        "failed": []
+      },
+      {
+        "package": "collagene-mcp",
+        "target": "analysis",
+        "binary_sha256": "5cc16a76f580a8104d2fc81fdc57f65d21403543e1aac3847562f7b35621b0b9",
+        "passed": [
+          "design_checks::contextual_standard_query_reuses_one_actual_axis_for_two_explicit_ordered_items",
+          "design_checks::standard_discovery_and_fragment_checks_preserve_profile_scope_and_original_coordinates"
+        ],
+        "failed": []
+      },
+      {
+        "package": "collagene-mcp",
+        "target": "methods",
+        "binary_sha256": "71e32031731d22a325108b71759606daf9bc74481292e12abab420520f025f8b",
+        "passed": [
+          "golden_gate::golden_gate_junction_inspection_tools::actual_golden_gate_windows_reverse_bottom_coordinates_and_wrong_targets_share_the_existing_tool",
+          "golden_gate::golden_gate_junction_tools::inserted_junction_replans_only_selected_type_iis_pcr_and_preserves_manual_closure",
+          "golden_gate::golden_gate_junction_tools::stale_sources_row_role_aliases_order_and_invalid_catalog_pins_are_not_reinterpreted",
+          "golden_gate::golden_gate_reaction_tools::saved_circular_whole_source_requires_exact_retained_workspace_and_cannot_be_redeclared",
+          "golden_gate::golden_gate_primer_tools::site_bearing_proposals_preserve_originals_and_need_fresh_independent_ligation_check",
+          "golden_gate::prepared_golden_gate_tools::finite_caps_missing_physical_and_stale_candidate_keys_remain_explicit",
+          "golden_gate::golden_gate_reaction_tools::whole_reaction_tools_retain_vector_stuffer_amplicon_flanks_and_uncut_carryover",
+          "golden_gate::prepared_golden_gate_tools::prepared_pool_keeps_self_backgrounds_and_selected_plans_reconstruct_against_independent_target"
+        ],
+        "failed": []
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "binary_sha256": "2657a8b0180b7d718c01cdf150160fa7887cd2d2ade40fc880e4c59d4c70de47",
+        "passed": [
+          "cloning::assembly::standards::declaration::emma_tests::actual_emma_bsm_bi_then_bsa_i_products_discharge_exact_two_cassette_native_priors",
+          "cloning::assembly::standards::declaration::emma_tests::equal_dna_unrelated_source_and_shortened_cassette_context_cannot_mint_emma_priors",
+          "cloning::assembly::standards::declaration::phase_tests::actual_blunt_circle_cut_allows_one_context_rotation_without_dna_rotation_search",
+          "cloning::assembly::standards::declaration::phase_tests::actual_bottom_geometry_and_declared_reverse_context_preserve_native_top_body_correspondence",
+          "cloning::assembly::standards::declaration::phase_tests::actual_native_context_without_receipts_keeps_local_advice_but_never_issues_transferable_witness",
+          "cloning::assembly::standards::declaration::phase_tests::alias_views_intern_exact_native_axis_but_equal_dna_under_another_source_does_not",
+          "cloning::assembly::standards::declaration::phase_tests::normalization::fifty_seven_actual_prior_occurrences_fit_one_bounded_profile_table",
+          "cloning::assembly::standards::declaration::emma_tests::live_reaction_editor_inspects_and_selects_exact_native_step_paths",
+          "cloning::assembly::standards::declaration::phase_tests::normalization::repeated_native_phases_share_one_custom_profile_and_the_standalone_payload",
+          "cloning::assembly::standards::declaration::phase_tests::phase_roster_and_actual_counters_bind_historical_review_without_json_witness_authority",
+          "cloning::assembly::standards::declaration::phase_tests::producer_choices::indexed_native_manufacture_path_keeps_exact_phase_and_rejects_relabeling",
+          "cloning::assembly::standards::declaration::phase_tests::producer_choices::missing_native_binding_is_required_null_not_an_invented_first_choice",
+          "cloning::assembly::standards::declaration::phase_tests::retained::explicit_retained_locator_is_not_bypassed_by_same_snapshot_alias_fast_path",
+          "cloning::assembly::standards::declaration::phase_tests::retained::genuine_saved_event_wrapper_does_not_turn_full_length_pcr_synthesis_into_identity",
+          "cloning::assembly::standards::declaration::phase_tests::retained::original_reference_retained_prior_is_unresolved_without_changing_native_products",
+          "cloning::assembly::standards::declaration::phase_tests::normalization::native_profile_table_admits_the_exact_bound_and_refuses_the_next_profile",
+          "cloning::assembly::standards::declaration::phase_tests::retained::retained_builtin_receiver_caps_bind_exact_import_occurrence_after_archive_reopen",
+          "cloning::assembly::standards::declaration::phase_tests::retained::unused_reviewed_topo_origin_is_not_an_exact_alias_of_equal_state_unreviewed_output",
+          "cloning::assembly::standards::declaration::phase_tests::same_pass_actual_pcr_body_receipts_satisfy_full_context_but_not_truncation_or_undeclared_additions",
+          "cloning::assembly::standards::declaration::phase_tests::shared_trace_witness_descriptor_limit_is_distinct_from_count_and_keeps_local_facts",
+          "cloning::assembly::standards::declaration::phase_tests::shared_trace_witness_count_limit_never_resets_or_changes_molecular_products",
+          "cloning::assembly::standards::declaration::ytk_tests::six_actual_prepared_ytk_cassettes_keep_receiver_and_final_native_proofs",
+          "cloning::assembly::standards::declared_tests::ambiguity_and_shared_exhaustion_never_become_source_format_passes",
+          "cloning::assembly::standards::declared_tests::current_declaration_association_and_integrity_are_checked_without_restoring_authority",
+          "cloning::assembly::standards::declared_tests::current_saved_run_retains_advice_and_refuses_old_record_contract",
+          "cloning::assembly::standards::declared_tests::late_native_refusal_reservation_is_distinct_from_measured_comparisons",
+          "cloning::assembly::standards::declared_tests::marker_evidence_does_not_become_reference_coordinates_and_advice_does_not_edit_inputs",
+          "cloning::assembly::standards::declared_tests::profile_source_body_and_missing_role_bindings_are_explicit_unavailable_not_new_geometry",
+          "cloning::assembly::standards::declared_tests::reversed_circular_interval_and_real_native_finding_map_to_original_source_coordinates",
+          "cloning::assembly::standards::declared_tests::rfc10_requires_literal_formatted_additions_while_rfc1000_takes_declared_body_only",
+          "cloning::assembly::standards::declared_tests::verifier_advice_does_not_change_products_or_scientific_status_and_is_required_nullable",
+          "cloning::assembly::standards::declared_tests::whole_moclo_four_and_five_module_paths_and_rfc1000_subpath_use_existing_order_grammar",
+          "cloning::assembly::standards::mapping_tests::fixed_sequence_landmarks_map_subject_wrap_and_actual_axis_wrap_separately",
+          "cloning::assembly::standards::mapping_tests::literal_digest_mismatch_maps_only_the_reversed_body_across_original_origin",
+          "cloning::assembly::standards::mapping_tests::member_orientation_finding_uses_exact_item_identity_without_an_index_hint",
+          "cloning::assembly::standards::mapping_tests::rotated_reversed_full_circle_site_maps_to_exact_original_split_spans",
+          "cloning::assembly::standards::phyto_tests::actual_pcr_literal_additions_and_stored_bottom_axis_leave_cloning_unchanged",
+          "cloning::assembly::standards::phyto_tests::baseline_bsai_sites_and_additional_compatibility_sites_have_distinct_authority",
+          "cloning::assembly::standards::declaration::ytk_tests::ytk_equal_dna_unrelated_occurrence_and_short_output_do_not_discharge_final_proof",
+          "cloning::assembly::standards::phyto_tests::original_reverse_and_origin_crossing_intervals_retain_actual_source_coordinates",
+          "cloning::assembly::standards::prepared_tests::actual_selected_circular_digest_material_retains_staggered_axis_facts_without_chemical_pass",
+          "cloning::assembly::standards::prepared_tests::explicitly_declared_body_can_include_literal_prepared_primer_dna_without_claiming_inheritance",
+          "cloning::assembly::standards::prepared_tests::failed_or_missing_native_slots_and_stale_original_pins_are_unavailable_advice",
+          "cloning::assembly::standards::phyto_tests::pictured_three_composites_and_exact_alternative_boundary_have_literal_successors",
+          "cloning::assembly::standards::prepared_tests::literal_pcr_added_prefix_and_suffix_are_checked_in_actual_prepared_top_axis",
+          "cloning::assembly::standards::prepared_tests::native_nicked_prepared_sequence_retains_geometry_without_turning_format_advice_into_a_ligation_gate",
+          "cloning::assembly::standards::prepared_tests::prepared_bottom_is_stored_five_to_three_and_explicit_reverse_restores_top_format",
+          "cloning::assembly::standards::prepared_tests::repeated_prepared_items_share_actual_axis_admission_without_changing_products",
+          "cloning::golden_gate::fusion_rank::tests::scoring_work_refusal_precedes_any_matrix_or_report_computation",
+          "cloning::assembly::standards::prepared_tests::unrelated_equal_dna_input_cannot_supply_a_prepared_step_root_binding",
+          "cloning::golden_gate::hierarchical_fusion::tests::bounds::shared_score_budget_refuses_before_matrix_work_and_unknown_is_not_serialized_infinity",
+          "cloning::golden_gate::hierarchical_fusion::tests::bounds::global_evaluation_work_and_selection_limits_remain_explicit_and_atomic",
+          "cloning::golden_gate::hierarchical_fusion::tests::declarations::actual_trace_copy_refusal_is_reported_without_resetting_or_recommending_a_candidate",
+          "cloning::golden_gate::hierarchical_fusion::tests::declarations::actual_builtin_capabilities_have_distinct_invocation_identity_and_monotonic_global_work",
+          "cloning::golden_gate::hierarchical_fusion::tests::declarations::unchanged_authored_native_body_intervals_rebind_only_after_actual_source_call_proof",
+          "cloning::golden_gate::hierarchical_fusion::tests::joint::genuinely_coupled_three_reaction_optimum_cannot_be_built_from_independent_stage_top_one",
+          "cloning::golden_gate::hierarchical_fusion::tests::selection_binding::materialization_pin_binds_acknowledgement_and_all_ordered_shifts",
+          "cloning::golden_gate::hierarchical_fusion::tests::joint::separate_actual_pcr_steps_from_the_same_event_do_not_acquire_false_shared_end_coupling",
+          "cloning::golden_gate::hierarchical_fusion::tests::sources::mutable_reverse_selected_rows_use_real_bottom_cut_offsets_and_preserve_their_native_path",
+          "cloning::golden_gate::hierarchical_fusion::tests::sources::genuine_saved_run_stock_is_fixed_while_downstream_live_preparations_are_jointly_optimized",
+          "cloning::golden_gate::hierarchical_fusion::tests::sources::physical_source_path_is_preserved_when_fresh_native_candidate_enumeration_reorders",
+          "cloning::golden_gate::pool_scope::tests::actual_modified_or_unknown_cohesive_call_is_not_assumed_assay_comparable",
+          "cloning::golden_gate::pool_scope::tests::same_native_pool_keeps_waste_ends_and_outside_assay_blunt_ends",
+          "cloning::golden_gate::pool_scope::tests::scope_capture_never_changes_native_search_and_ignores_other_plan_invocations",
+          "cloning::golden_gate::hierarchical_fusion::tests::sources::stored_bottom_template_axis_uses_actual_native_generation_without_reference_aliases",
+          "cloning::golden_gate::protocol::tests::actual_multistage_protocol_retains_intended_alternatives_and_exact_json_without_changing_material",
+          "formats::sbol::tests::equal_dna_independent_events_remain_distinct_and_cartesian_design_is_compact",
+          "formats::sbol::tests::full_circle_sources_keep_topology_and_restricted_evidence_cannot_disappear",
+          "formats::sbol::tests::neutral_whole_reference_overrides_preserve_declared_reverse_and_per_row_topology",
+          "formats::sbol::tests::physical_implementation_is_an_explicit_unverified_retained_event_claim",
+          "formats::sbol::tests::reversed_wrapped_reference_interval_keeps_actual_source_locations",
+          "formats::sbol::tests::selected_correlation_exports_only_the_two_authored_tuples",
+          "formats::sbol::tests::source_bound_sbol_export_crosses_stateless_and_session_binary_routes",
+          "formats::sbol::tests::stale_sources_and_unrepresented_preparation_refuse_before_export",
+          "material::derivation::ancestry::tests::actual_terminal_copy_retains_material_role_and_marks_only_new_tail_calls",
+          "material::derivation::graph_component::native_tests::graph_component_subtree_uses_existing_pcr_ledger_and_restores_scope_without_refund",
+          "material::derivation::graph_component::native_tests::graph_derived_event_keeps_unchanged_alias_but_not_equal_unknown_state_full_length_pcr_copy",
+          "material::derivation::reaction_conditions::tests::distinct_context_and_serialized_byte_limits_refuse_without_truncation",
+          "material::derivation::reaction_conditions::tests::renamed_outer_event_does_not_replace_recorded_verifier_product_identity",
+          "material::derivation::reaction_conditions::tests::repeated_exact_context_deduplicates_but_inconsistent_duplicate_is_rejected",
+          "material::derivation::reaction_conditions::tests::selected_dependency_path_excludes_disconnected_earlier_digest",
+          "material::derivation::reaction_conditions::tests::shared_selected_ancestor_is_retained_once_and_unrelated_branch_stays_excluded",
+          "material::route::tests::bounded_frontier_and_stale_documentary_bindings_never_claim_absent_ancestors",
+          "material::route::tests::equal_dna_under_distinct_events_remains_distinct_original_operands",
+          "material::route::tests::two_stage_repeated_sources_keep_occurrence_edges_and_exclude_disconnected_plan_branch",
+          "planning::editing::batch_tests::batch_replacement_invalidates_old_and_new_dependency_identities_once",
+          "planning::editing::batch_tests::duplicate_range_and_late_dependency_errors_leave_the_entire_original_plan_unchanged",
+          "verification::ancestry::tests::a_foreign_trace_token_cannot_alias_an_equal_local_snapshot",
+          "verification::ancestry::tests::a_forged_original_feature_ordinal_is_rejected_without_label_matching",
+          "verification::ancestry::tests::a_homology_collapse_retains_both_actual_reference_origins",
+          "verification::ancestry::tests::actual_annotation_dedup_retains_both_declared_source_feature_origins",
+          "verification::ancestry::tests::an_appended_annotation_change_cannot_preserve_the_projection_pin",
+          "verification::ancestry::tests::an_unsealed_or_changed_native_source_cannot_supply_a_projection",
+          "verification::ancestry::tests::discarded_operation_tokens_never_rebind_when_the_same_slot_is_reused",
+          "verification::ancestry::tests::enclosing_execution_withholding_can_discard_the_latest_committed_trace_only",
+          "verification::ancestry::tests::explicit_inserted_literal_is_not_fabricated_template_or_chemical_ancestry",
+          "verification::ancestry::tests::explicit_intermediate_tokens_compose_reverse_positions_without_content_aliases",
+          "verification::ancestry::tests::identical_dna_and_labels_keep_exact_input_role_and_feature_ordinals",
+          "verification::ancestry::tests::lookup_work_is_shared_and_failed_stage_capacity_is_not_reset",
+          "verification::ancestry::tests::mapped_substitutions_require_the_actual_native_change_coordinates_and_calls",
+          "verification::ancestry::tests::material_receipts_name_actual_recipe_roles_and_share_nested_construction_limits",
+          "verification::ancestry::tests::missing_correspondence_is_incomplete_and_not_false_origin_absence",
+          "verification::ancestry::tests::native_reference_actions_bind_exact_events_without_synthetic_plan_sources",
+          "verification::ancestry::tests::retained_graph_root_roles_keep_actual_scope_and_missing_event_provenance",
+          "verification::ancestry::tests::retained_runs_with_identical_original_handles_keep_exact_native_namespaces",
+          "verification::ancestry::tests::same_executor_overlap_retains_both_junction_sources_and_exact_feature_ordinals",
+          "verification::ancestry::tests::same_executor_pcr_trace_preserves_report_and_literal_primer_tail_origins",
+          "verification::replay_budget::tests::nested_shared_loan_keeps_real_pcr_spending_and_restores_policy_after_error",
+          "verification::replay_budget::tests::separate_native_replays_share_actual_qc_pcr_work_even_without_trace_capture",
+          "cloning::golden_gate::protocol::tests::genuine_nested_saved_run_witnesses_and_outer_phase_outcomes_precede_documentary_copy_work"
+        ],
+        "failed": [
+          "cloning::golden_gate::protocol::tests::unresolved_native_selection_and_partial_capture_never_become_absent_alternatives",
+          "material::derivation::graph_component::native_tests::graph_component_saved_digest_subtree_exhausts_the_same_cleavage_ledger"
+        ]
+      }
+    ],
+    "corrections_pending_execution": [
+      "Protocol fixture now separates pre-execution rejection of malformed keyed plans from a genuinely attempted raw reaction with an unavailable selector.",
+      "Graph digest retry fixture checks actual inspection Unsupported outcome, unchanged exhausted counters and restored scope."
+    ]
+  },
+  "scratch_loss": "Task /tmp staging directories disappeared; integrated source and /big/temp compiler/test logs intact. Reconstruction and backups now use /big/temp/collagene2-source-recovery."
+}

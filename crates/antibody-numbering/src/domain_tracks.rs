@@ -4,7 +4,7 @@ use super::*;
 use crate::{domain_candidates as d, v_mapping};
 use std::collections::BTreeSet;
 
-pub const TRACK_ENGINE: &str = "antibody-domain-tracks-6";
+pub const TRACK_ENGINE: &str = "antibody-domain-tracks-7";
 const CHART: &str = "https://www.imgt.org/IMGTScientificChart/Numbering/IMGTIGVLsuperfamily.html";
 data! {
     pub enum NumberingScheme {
@@ -33,12 +33,12 @@ impl Selection {
         references: &v_mapping::ReferenceSelection,
     ) -> Result<()> {
         references.validate()?;
-        if references.species == crate::references::Species::MouseC57Bl6
+        if references.species != crate::references::Species::Human
             && (self.numbering_scheme != NumberingScheme::Imgt
                 || self.region_definition != RegionDefinition::Imgt)
         {
             return Err(Error::Invalid(
-                "mouse C57BL/6 admission supports IMGT numbering and IMGT regions only",
+                "the selected exact mouse reference admission supports IMGT numbering and IMGT regions only",
             ));
         }
         Ok(())
@@ -120,7 +120,7 @@ data! {
     }
 }
 pub fn catalog_revision() -> String {
-    hash(b"antibody-domain-track-rules-6\0", &(TRACK_ENGINE, CHART,crate::alternate_tracks::catalog_revision(),
+    hash(b"antibody-domain-track-rules-7\0", &(TRACK_ENGINE, CHART,crate::alternate_tracks::catalog_revision(),
         "IMGT regions FR1 1..26 CDR1 27..38 FR2 39..55 CDR2 56..65 FR3 66..104 CDR3 105..117 FR4 118..128; decimal insertions at111/112 only; invariant reference framework assignments; conditional loop rules; complete J FR4; unresolved rows retained; no representative start or inferred insertion labels"),65536).expect("fixed track rules")
 }
 /// Current IMGT region boundaries, applied to established IMGT labels only.
@@ -365,7 +365,7 @@ fn context_revision(
     selection: &Selection,
 ) -> Result<String> {
     hash(
-        b"antibody-domain-track-context-5\0",
+        b"antibody-domain-track-context-6\0",
         &(
             TRACK_ENGINE,
             catalog_revision(),
@@ -458,7 +458,14 @@ impl Report {
         }
         self.selection
             .validate_for_references(&e.options.references)?;
-        let corpus = references::load(&e.options.references.species)?.revision()?;
+        if e.reference_diagnostics.len() > 64
+            || e.reference_diagnostics.iter().any(|note| note.len() > 1024)
+        {
+            return Err(Error::Limit("reference diagnostic bounds"));
+        }
+        let installed = references::load(&e.options.references.species)?;
+        let diagnostics = installed.diagnostics()?;
+        let corpus = installed.revision()?;
         if self.engine != TRACK_ENGINE
             || self.source_revision != e.source_revision
             || e.source_revision.len() != 64
@@ -472,6 +479,7 @@ impl Report {
                 &e.limits,
                 &self.selection,
             )? != expected
+            || e.reference_diagnostics != diagnostics
             || e.engine != d::CANDIDATE_ENGINE
             || e.v_evidence.engine != v_mapping::MAPPING_ENGINE
             || e.v_evidence.source_revision != e.source_revision

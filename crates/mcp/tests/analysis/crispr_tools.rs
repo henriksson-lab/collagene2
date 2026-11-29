@@ -81,9 +81,11 @@ fn guide_text() -> String {
 const EDIT_TEXT: &str = ">source\nAAAACCCCGGGGTTTT\n>target\nAAAACCTCGGGGTTTT\n";
 fn edit_options() -> EditTemplateOptions {
     EditTemplateOptions {
-        edit_start: 6,
-        delete_length: 1,
-        replacement: "T".into(),
+        edit: collagene_core::sequence::literal_edit::Edit {
+            start: 6,
+            delete_length: 1,
+            replacement: "T".into(),
+        },
         left_arm: 3,
         right_arm: 3,
         reverse_donor: false,

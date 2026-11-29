@@ -3,7 +3,7 @@
 use super::*;
 use crate::{imgt_loops, references, v_mapping};
 use std::collections::BTreeMap;
-pub const CANDIDATE_ENGINE: &str = "antibody-vj-candidates-5";
+pub const CANDIDATE_ENGINE: &str = "antibody-vj-candidates-6";
 pub const MAX_CANDIDATES: usize = 64;
 pub const MAX_SCAN_WINDOWS: usize = 2_000_000;
 data! {
@@ -88,6 +88,8 @@ data! {
         pub options: Options,
         pub limits: Limits,
         pub v_evidence: v_mapping::Report,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 64>")]
+        pub reference_diagnostics: Vec<String>,
         pub windows_examined: usize,
         /// Exact pair count within retained, invariant-terminal-anchor V endpoints only.
         pub qualified_pairs_in_retained_v: usize,
@@ -124,7 +126,7 @@ pub(crate) fn validate_inputs(options: &Options, limits: &Limits) -> Result<()> 
     }
     Ok(())
 }
-fn source_index(locus: &v_mapping::Locus) -> usize {
+fn locus_bucket(locus: &v_mapping::Locus) -> usize {
     match locus {
         v_mapping::Locus::Heavy => 0,
         v_mapping::Locus::Kappa => 1,
@@ -218,7 +220,7 @@ pub fn find_candidates(
         return Err(Error::Binding);
     }
     let context_revision = hash(
-        b"antibody-vj-candidate-context-5\0",
+        b"antibody-vj-candidate-context-6\0",
         &(
             CANDIDATE_ENGINE,
             v_mapping::MAPPING_ENGINE,
@@ -231,14 +233,20 @@ pub fn find_candidates(
             &v_evidence.context_revision,
             options,
             limits,
-            "CDR1/2 from invariant26/39 and55/66; unsupported loops stay unresolved; retained invariant terminal C104 anchors; internal V ambiguity retained; all complete J FR4 windows; literal locus anchor and G119/G121; bounded substitutions; no indels; source-order retention; no biological classification",
+            "CDR1/2 from invariant26/39 and55/66; unsupported loops stay unresolved; retained invariant terminal C104 anchors; internal V ambiguity retained; all complete J FR4 windows grouped by actual matched end/length; literal locus anchor and G119/G121; bounded substitutions; no indels; source-order retention; no biological classification",
         ),
         65536,
     )?;
     let mut templates: [BTreeMap<String, Vec<String>>; 3] =
         std::array::from_fn(|_| BTreeMap::new());
     for entry in corpus.j_entries() {
-        templates[entry.source]
+        let bucket = match corpus.sources()[entry.source].locus.as_str() {
+            "IGH" => 0,
+            "IGK" => 1,
+            "IGL" => 2,
+            _ => return Err(Error::Invalid("unsupported actual J source locus")),
+        };
+        templates[bucket]
             .entry(entry.fr4_protein.clone())
             .or_default()
             .push(entry.allele_ref.clone());
@@ -252,7 +260,7 @@ pub fn find_candidates(
     let mut candidates = vec![];
     let v_retention_truncated = v_evidence.mappings.iter().any(|m| m.alignment.truncated);
     for mapping in &v_evidence.mappings {
-        let index = source_index(&mapping.locus);
+        let index = locus_bucket(&mapping.locus);
         for (endpoint, projected) in mapping.alignment.endpoints.iter().zip(&mapping.projections) {
             if cancel() {
                 return Err(Error::Cancelled);
@@ -293,7 +301,7 @@ pub fn find_candidates(
                 if cancel() {
                     return Err(Error::Cancelled);
                 }
-                let mut j_matches = vec![];
+                let mut matches_by_length = BTreeMap::<usize, Vec<JMatch>>::new();
                 for (reference_protein, allele_refs) in &templates[index] {
                     let Some(observed) = bytes.get(j_start..j_start + reference_protein.len())
                     else {
@@ -323,94 +331,92 @@ pub fn find_candidates(
                         })
                         .collect::<Vec<_>>();
                     if mismatches.len() <= options.max_fr4_mismatches {
-                        j_matches.push(JMatch {
-                            reference_protein: reference_protein.clone(),
-                            allele_refs: allele_refs.clone(),
-                            mismatches,
-                        });
+                        matches_by_length
+                            .entry(reference_protein.len())
+                            .or_default()
+                            .push(JMatch {
+                                reference_protein: reference_protein.clone(),
+                                allele_refs: allele_refs.clone(),
+                                mismatches,
+                            });
                     }
                 }
-                if j_matches.is_empty() {
+                if matches_by_length.is_empty() {
                     continue;
                 }
                 found = true;
-                qualified_pairs_in_retained_v += 1;
-                matching_j_groups += j_matches.len();
-                if candidates.len() >= limits.max_candidates {
-                    continue;
+                // Distinct actual matched ends remain separate candidates. Never
+                // truncate a longer J to the shortest retained reference tail.
+                for (fr4_length, j_matches) in matches_by_length {
+                    qualified_pairs_in_retained_v += 1;
+                    matching_j_groups += j_matches.len();
+                    if candidates.len() >= limits.max_candidates {
+                        continue;
+                    }
+                    let end = j_start + fr4_length;
+                    let anchors = Anchors {
+                        source_revision: v_evidence.source_revision.clone(),
+                        cysteine_index: cysteine,
+                        j_anchor_index: j_start,
+                        provenance: format!(
+                            "{}; conditional {:?} V end {}; V context {}; J corpus {}",
+                            CANDIDATE_ENGINE,
+                            mapping.locus,
+                            endpoint.end,
+                            v_evidence.context_revision,
+                            v_evidence.corpus_revision
+                        ),
+                    };
+                    let cdr1 = assign_loop(
+                        source,
+                        &imgt_loops::Kind::Cdr1,
+                        invariants,
+                        &v_evidence.source_revision,
+                        &v_evidence.context_revision,
+                    )?;
+                    let cdr2 = assign_loop(
+                        source,
+                        &imgt_loops::Kind::Cdr2,
+                        invariants,
+                        &v_evidence.source_revision,
+                        &v_evidence.context_revision,
+                    )?;
+                    let cdr3 =
+                        number_validated_imgt_cdr3(source, &anchors, &v_evidence.source_revision)?;
+                    let fr4 = bytes[j_start..end]
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &b)| NumberedResidue {
+                            source_index: j_start + i,
+                            residue: b as char,
+                            position: position(118 + i as u16),
+                        })
+                        .collect();
+                    let id = hash(
+                        b"antibody-vj-candidate-id-6\0",
+                        &(
+                            &context_revision,
+                            &mapping.locus,
+                            endpoint.end,
+                            j_start,
+                            end,
+                        ),
+                        65536,
+                    )?;
+                    candidates.push(Candidate {
+                        id,
+                        locus: mapping.locus.clone(),
+                        v_endpoint: endpoint.end,
+                        representative_v_start: endpoint.upper.start,
+                        v_projection_issue: projected.projection_issue.clone(),
+                        source_end: end,
+                        cdr1,
+                        cdr2,
+                        cdr3,
+                        fr4,
+                        j_matches,
+                    });
                 }
-                let fr4_length = j_matches[0].reference_protein.len();
-                // All current reference tails in a locus have one validated
-                // length. Corpus validation refuses an unsupported extension.
-                if j_matches
-                    .iter()
-                    .any(|j| j.reference_protein.len() != fr4_length)
-                {
-                    return Err(Error::Binding);
-                }
-                let end = j_start + fr4_length;
-                let anchors = Anchors {
-                    source_revision: v_evidence.source_revision.clone(),
-                    cysteine_index: cysteine,
-                    j_anchor_index: j_start,
-                    provenance: format!(
-                        "{}; conditional {:?} V end {}; V context {}; J corpus {}",
-                        CANDIDATE_ENGINE,
-                        mapping.locus,
-                        endpoint.end,
-                        v_evidence.context_revision,
-                        v_evidence.corpus_revision
-                    ),
-                };
-                let cdr1 = assign_loop(
-                    source,
-                    &imgt_loops::Kind::Cdr1,
-                    invariants,
-                    &v_evidence.source_revision,
-                    &v_evidence.context_revision,
-                )?;
-                let cdr2 = assign_loop(
-                    source,
-                    &imgt_loops::Kind::Cdr2,
-                    invariants,
-                    &v_evidence.source_revision,
-                    &v_evidence.context_revision,
-                )?;
-                let cdr3 =
-                    number_validated_imgt_cdr3(source, &anchors, &v_evidence.source_revision)?;
-                let fr4 = bytes[j_start..end]
-                    .iter()
-                    .enumerate()
-                    .map(|(i, &b)| NumberedResidue {
-                        source_index: j_start + i,
-                        residue: b as char,
-                        position: position(118 + i as u16),
-                    })
-                    .collect();
-                let id = hash(
-                    b"antibody-vj-candidate-id-5\0",
-                    &(
-                        &context_revision,
-                        &mapping.locus,
-                        endpoint.end,
-                        j_start,
-                        end,
-                    ),
-                    65536,
-                )?;
-                candidates.push(Candidate {
-                    id,
-                    locus: mapping.locus.clone(),
-                    v_endpoint: endpoint.end,
-                    representative_v_start: endpoint.upper.start,
-                    v_projection_issue: projected.projection_issue.clone(),
-                    source_end: end,
-                    cdr1,
-                    cdr2,
-                    cdr3,
-                    fr4,
-                    j_matches,
-                });
             }
             if !found {
                 v_endpoints_without_j.push(VEndpoint {
@@ -430,6 +436,7 @@ pub fn find_candidates(
         context_revision,
         options: options.clone(),
         limits: limits.clone(),
+        reference_diagnostics: corpus.diagnostics()?,
         v_evidence,
         windows_examined,
         qualified_pairs_in_retained_v,
@@ -449,6 +456,11 @@ impl Report {
         limits: &Limits,
     ) -> Result<()> {
         if self.engine != CANDIDATE_ENGINE
+            || self.reference_diagnostics.len() > 64
+            || self
+                .reference_diagnostics
+                .iter()
+                .any(|note| note.len() > 1024)
             || self.candidates.len() > MAX_CANDIDATES
             || self.candidates.iter().any(|c| {
                 !bounded_loop(&c.cdr1)

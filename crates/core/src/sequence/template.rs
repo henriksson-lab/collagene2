@@ -1,23 +1,48 @@
 //! Literal homology-donor design with an independent source/target/candidate checker.
 //! Sequence consistency is not a prediction of cellular HDR or experimental editing.
-use crate::sequence::crispr::{self, GuideCandidate, GuideOptions};
+use crate::sequence::{
+    crispr::{self, GuideCandidate, GuideOptions},
+    literal_edit::Edit,
+};
 use collagene_model::annotations::{self, MappingSegment};
 use collagene_model::{Alphabet, Error, Feature, Location, Molecule, Sequence, Topology};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
-pub const ENGINE_VERSION: &str = "edit-template-1";
+pub const ENGINE_VERSION: &str = "edit-template-2";
 const MAX_SOURCE: usize = 1_000_000;
 const MAX_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_DONOR: usize = 100_000;
-macro_rules! dto{($($x:tt)*)=>{#[derive(Debug,Clone,PartialEq,Eq,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($x)*};}
-dto! {pub struct GuideBinding{pub options:GuideOptions,pub candidate:GuideCandidate}}
-dto! {pub struct EditTemplateOptions{pub edit_start:usize,pub delete_length:usize,pub replacement:String,pub left_arm:usize,pub right_arm:usize,pub reverse_donor:bool,pub max_cut_distance:usize}}
+macro_rules! dto {
+    ($($x:tt)*) => {
+        #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+        #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+        #[serde(deny_unknown_fields)]
+        $($x)*
+    };
+}
+dto! {
+    pub struct GuideBinding {
+        pub options: GuideOptions,
+        pub candidate: GuideCandidate,
+    }
+}
+dto! {
+    pub struct EditTemplateOptions {
+        pub edit: Edit,
+        pub left_arm: usize,
+        pub right_arm: usize,
+        pub reverse_donor: bool,
+        pub max_cut_distance: usize,
+    }
+}
 impl Default for EditTemplateOptions {
     fn default() -> Self {
         Self {
-            edit_start: 0,
-            delete_length: 0,
-            replacement: "A".into(),
+            edit: Edit {
+                start: 0,
+                delete_length: 0,
+                replacement: "A".into(),
+            },
             left_arm: 30,
             right_arm: 30,
             reverse_donor: false,
@@ -25,9 +50,50 @@ impl Default for EditTemplateOptions {
         }
     }
 }
-dto! {pub struct HomologyArm{pub sequence:String,pub source_positions:Vec<usize>}}
-dto! {pub struct EditTemplateCheck{pub engine_version:String,pub source_revision:String,pub target_revision:String,pub options_revision:String,pub candidate_revision:String,pub batch_revision:String,pub donor_length:usize,pub left_matches:bool,pub replacement_matches:bool,pub right_matches:bool,pub target_matches:bool,pub changes_sequence:bool,pub guide_cut_distance:Option<usize>,pub guide_within_distance:Option<bool>,pub consistent:bool,pub warnings:Vec<String>}}
-dto! {pub struct EditTemplateReport{pub engine_version:String,pub source_revision:String,pub target_revision:String,pub options_revision:String,pub batch_revision:String,pub options:EditTemplateOptions,pub guide:Option<GuideBinding>,pub left:HomologyArm,pub right:HomologyArm,pub deleted_positions:Vec<usize>,pub donor:Molecule,pub edited_reference:Molecule,pub check:EditTemplateCheck,pub warnings:Vec<String>}}
+dto! {
+    pub struct HomologyArm {
+        pub sequence: String,
+        pub source_positions: Vec<usize>,
+    }
+}
+dto! {
+    pub struct EditTemplateCheck {
+        pub engine_version: String,
+        pub source_revision: String,
+        pub target_revision: String,
+        pub options_revision: String,
+        pub candidate_revision: String,
+        pub batch_revision: String,
+        pub donor_length: usize,
+        pub left_matches: bool,
+        pub replacement_matches: bool,
+        pub right_matches: bool,
+        pub target_matches: bool,
+        pub changes_sequence: bool,
+        pub guide_cut_distance: Option<usize>,
+        pub guide_within_distance: Option<bool>,
+        pub consistent: bool,
+        pub warnings: Vec<String>,
+    }
+}
+dto! {
+    pub struct EditTemplateReport {
+        pub engine_version: String,
+        pub source_revision: String,
+        pub target_revision: String,
+        pub options_revision: String,
+        pub batch_revision: String,
+        pub options: EditTemplateOptions,
+        pub guide: Option<GuideBinding>,
+        pub left: HomologyArm,
+        pub right: HomologyArm,
+        pub deleted_positions: Vec<usize>,
+        pub donor: Molecule,
+        pub edited_reference: Molecule,
+        pub check: EditTemplateCheck,
+        pub warnings: Vec<String>,
+    }
+}
 fn bad(text: &str) -> Error {
     Error::Unsupported(format!("edit template: {text}"))
 }
@@ -101,22 +167,12 @@ fn molecule_preflight(m: &Molecule, max: usize) -> Result<(), Error> {
     }
     Ok(())
 }
-fn replacement(o: &EditTemplateOptions) -> Result<String, Error> {
-    if o.replacement.is_empty() {
-        Ok(String::new())
-    } else {
-        let s = Sequence::dna(&o.replacement)?;
-        if s.as_str().bytes().any(|b| !b"ACGT".contains(&b)) {
-            return Err(bad("replacement must be concrete DNA"));
-        }
-        Ok(s.as_str().into())
-    }
-}
 impl EditTemplateOptions {
     pub fn validate(&self) -> Result<(), Error> {
-        if self.edit_start > MAX_SOURCE
-            || self.delete_length > MAX_SOURCE
-            || self.replacement.len() > 2 * MAX_DONOR
+        self.edit.validate()?;
+        if self.edit.start > MAX_SOURCE
+            || self.edit.delete_length > MAX_SOURCE
+            || self.edit.replacement.len() > 2 * MAX_DONOR
             || self.left_arm == 0
             || self.right_arm == 0
             || self.left_arm > MAX_DONOR
@@ -125,8 +181,8 @@ impl EditTemplateOptions {
         {
             return Err(bad("invalid edit/homology/distance bounds"));
         }
-        let r = replacement(self)?;
-        if self.delete_length == 0 && r.is_empty() {
+        let r = self.edit.replacement_sequence()?;
+        if self.edit.delete_length == 0 && r.is_empty() {
             return Err(bad("empty edit has no intended change"));
         }
         if self
@@ -150,9 +206,9 @@ pub fn source_preflight(
     molecule_preflight(source, MAX_SOURCE)?;
     molecule_preflight(target, MAX_SOURCE + MAX_DONOR)?;
     let n = source.sequence.len();
-    if o.delete_length >= n
+    if o.edit.delete_length >= n
         || o.left_arm
-            .checked_add(o.delete_length)
+            .checked_add(o.edit.delete_length)
             .and_then(|x| x.checked_add(o.right_arm))
             .is_none_or(|x| x > n)
     {
@@ -162,10 +218,11 @@ pub fn source_preflight(
     }
     match source.topology {
         Topology::Linear => {
-            if o.edit_start > n
-                || o.edit_start < o.left_arm
-                || o.edit_start
-                    .checked_add(o.delete_length)
+            if o.edit.start > n
+                || o.edit.start < o.left_arm
+                || o.edit
+                    .start
+                    .checked_add(o.edit.delete_length)
                     .and_then(|x| x.checked_add(o.right_arm))
                     .is_none_or(|x| x > n)
             {
@@ -173,7 +230,7 @@ pub fn source_preflight(
             }
         }
         Topology::Circular => {
-            if o.edit_start >= n {
+            if o.edit.start >= n {
                 return Err(bad(
                     "circular edit start must be an original source boundary",
                 ));
@@ -246,21 +303,21 @@ fn cut_distance(
     };
     let n = source.sequence.len();
     let distance = if source.topology == Topology::Circular {
-        let d = (cut + n - o.edit_start) % n;
-        if d <= o.delete_length {
+        let d = (cut + n - o.edit.start) % n;
+        if d <= o.edit.delete_length {
             0
         } else {
-            let end = (o.edit_start + o.delete_length) % n;
+            let end = (o.edit.start + o.edit.delete_length) % n;
             let near = |a: usize, b: usize| {
                 let d = a.abs_diff(b);
                 d.min(n - d)
             };
-            near(cut, o.edit_start).min(near(cut, end))
+            near(cut, o.edit.start).min(near(cut, end))
         }
     } else {
-        let end = o.edit_start + o.delete_length;
-        if cut < o.edit_start {
-            o.edit_start - cut
+        let end = o.edit.start + o.edit.delete_length;
+        if cut < o.edit.start {
+            o.edit.start - cut
         } else {
             cut.saturating_sub(end)
         }
@@ -286,15 +343,15 @@ pub fn check(
     let supplied = oriented.as_str().as_bytes();
     let old = source.sequence.as_str().as_bytes();
     let n = old.len();
-    let insert = replacement(o)?;
+    let insert = o.edit.replacement_sequence()?;
     let expected_len = o.left_arm + insert.len() + o.right_arm;
     let length_ok = supplied.len() == expected_len;
     let left_start = if source.topology == Topology::Circular {
-        (o.edit_start + n - o.left_arm) % n
+        (o.edit.start + n - o.left_arm) % n
     } else {
-        o.edit_start - o.left_arm
+        o.edit.start - o.left_arm
     };
-    let right_start = (o.edit_start + o.delete_length) % n;
+    let right_start = (o.edit.start + o.edit.delete_length) % n;
     let left_matches =
         length_ok && (0..o.left_arm).all(|j| supplied[j] == old[(left_start + j) % n]);
     let replacement_matches =
@@ -302,32 +359,8 @@ pub fn check(
     let right_matches = length_ok
         && (0..o.right_arm)
             .all(|j| supplied[o.left_arm + insert.len() + j] == old[(right_start + j) % n]);
-    let wraps = source.topology == Topology::Circular && o.edit_start + o.delete_length > n;
-    let mut edited = Vec::with_capacity(n - o.delete_length + insert.len());
-    if wraps {
-        edited.extend_from_slice(insert.as_bytes());
-        let mut i = right_start;
-        for _ in 0..n - o.delete_length {
-            edited.push(old[i]);
-            i = (i + 1) % n;
-        }
-        if i != o.edit_start {
-            return Err(bad("circular independent coordinate walk failed"));
-        }
-    } else {
-        for (i, b) in old.iter().enumerate() {
-            if i == o.edit_start {
-                edited.extend_from_slice(insert.as_bytes());
-            }
-            if i < o.edit_start || i >= o.edit_start + o.delete_length {
-                edited.push(*b);
-            }
-        }
-        if o.edit_start == n {
-            edited.extend_from_slice(insert.as_bytes());
-        }
-    }
-    let edited = String::from_utf8(edited).map_err(|_| bad("non-DNA coordinate walk"))?;
+    let resolved = o.edit.resolve(source)?;
+    let edited = resolved.sequence()?;
     let target_matches = target.topology == source.topology
         && same_reference(&edited, target.sequence.as_str(), source.topology);
     let changes_sequence = !same_reference(&edited, source.sequence.as_str(), source.topology);
@@ -464,17 +497,17 @@ pub fn design(
 ) -> Result<EditTemplateReport, Error> {
     source_preflight(source, target, o, guide)?;
     let n = source.sequence.len();
-    let insert = replacement(o)?;
+    let insert = o.edit.replacement_sequence()?;
     let left_start = if source.topology == Topology::Circular {
-        (o.edit_start + n - o.left_arm) % n
+        (o.edit.start + n - o.left_arm) % n
     } else {
-        o.edit_start - o.left_arm
+        o.edit.start - o.left_arm
     };
-    let right_start = (o.edit_start + o.delete_length) % n;
+    let right_start = (o.edit.start + o.edit.delete_length) % n;
     let left = arm(source, left_start, o.left_arm);
     let right = arm(source, right_start, o.right_arm);
-    let deleted_positions = (0..o.delete_length)
-        .map(|i| (o.edit_start + i) % n)
+    let deleted_positions = (0..o.edit.delete_length)
+        .map(|i| (o.edit.start + i) % n)
         .collect();
     let forward = format!("{}{}{}", left.sequence, insert, right.sequence);
     let donor_seq = if o.reverse_donor {
@@ -495,48 +528,10 @@ pub fn design(
             m.reverse = true;
         }
     }
-    let wraps = source.topology == Topology::Circular && o.edit_start + o.delete_length > n;
-    let mut edited_maps = vec![];
-    let edited = if wraps {
-        let right = (o.edit_start + o.delete_length) % n;
-        if right < o.edit_start {
-            edited_maps.push(MappingSegment {
-                source_start: right,
-                source_end: o.edit_start,
-                destination_start: insert.len(),
-                reverse: false,
-            });
-        }
-        format!(
-            "{}{}",
-            insert,
-            &source.sequence.as_str()[right..o.edit_start]
-        )
-    } else {
-        let end = o.edit_start + o.delete_length;
-        if o.edit_start > 0 {
-            edited_maps.push(MappingSegment {
-                source_start: 0,
-                source_end: o.edit_start,
-                destination_start: 0,
-                reverse: false,
-            });
-        }
-        if end < n {
-            edited_maps.push(MappingSegment {
-                source_start: end,
-                source_end: n,
-                destination_start: o.edit_start + insert.len(),
-                reverse: false,
-            });
-        }
-        format!(
-            "{}{}{}",
-            &source.sequence.as_str()[..o.edit_start],
-            insert,
-            &source.sequence.as_str()[end..]
-        )
-    };
+    let resolved = o.edit.resolve(source)?;
+    let wraps = resolved.wraps_origin();
+    let edited_maps = resolved.mappings().to_vec();
+    let edited = resolved.sequence()?;
     let mut edited_reference =
         Molecule::dna("intended_edited_reference", &edited, source.topology)?;
     let mut warnings=vec!["Homology arms refer to distinct original source positions and are not predictions of HDR efficiency, genome specificity or experimental success.".into(),"Original raw quality/physical evidence stays with source revisions; changed donor/reference DNA does not inherit it.".into()];
@@ -570,7 +565,7 @@ pub fn design(
             donor.features.push(f);
         }
     }
-    let at = if wraps { 0 } else { o.edit_start };
+    let at = if wraps { 0 } else { o.edit.start };
     if let Some(f) = note_feature("Intended replacement", at, at + insert.len(), false) {
         edited_reference.features.push(f);
     }
@@ -682,7 +677,7 @@ impl EditTemplateReport {
             || self.right.source_positions.len() != self.options.right_arm
             || self.left.sequence.len() != self.options.left_arm
             || self.right.sequence.len() != self.options.right_arm
-            || self.deleted_positions.len() != self.options.delete_length
+            || self.deleted_positions.len() != self.options.edit.delete_length
             || self
                 .left
                 .source_positions

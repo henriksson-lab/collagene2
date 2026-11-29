@@ -31,9 +31,8 @@ pub fn AlignmentAntibodyPanel(
         collagene_core::antibody_numbering::v_mapping::ReferenceSelection::human_all(),
     );
     let mouse = Memo::new(move |_| {
-        references.with(|r| {
-            r.species == collagene_core::antibody_numbering::references::Species::MouseC57Bl6
-        })
+        references
+            .with(|r| r.species != collagene_core::antibody_numbering::references::Species::Human)
     });
     let scheme = RwSignal::new(t::NumberingScheme::Imgt);
     let definition = RwSignal::new(t::RegionDefinition::Imgt);
@@ -81,6 +80,27 @@ pub fn AlignmentAntibodyPanel(
     let busy = RwSignal::new(false);
     let status = RwSignal::new(String::new());
     let report = RwSignal::new(None::<(Capture, Arc<a::Report>)>);
+    let prepare_export = Callback::new(move |request| {
+        if busy.get_untracked() {
+            return Err("Wait for the analysis to finish.".into());
+        }
+        report.with_untracked(|value| {
+            let (capture, report) = value.as_ref().ok_or("Analyze the row first.")?;
+            let (options, limits) = settings.get_untracked()?;
+            capture.guard(
+                epoch.get_untracked(),
+                &pin.get_untracked().ok_or("The row changed.")?,
+                &options,
+                &limits,
+                &choice.get_untracked(),
+            )?;
+            alignment.with_untracked(|current| {
+                let current = current.as_ref().ok_or("The alignment changed.")?;
+                collagene_core::protein::antibody_export::alignment(current.doc(), report, request)
+                    .map_err(|error| error.to_string())
+            })
+        })
+    });
     let generation = RwSignal::new(0u32);
     let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
     let alive = Arc::new(AtomicBool::new(true));
@@ -210,180 +230,187 @@ pub fn AlignmentAntibodyPanel(
         }
     };
     view! {
-        <details class="alignment-rows">
-            <summary>
-                "Antibody analysis of focused row"
-            </summary>
-            <p class="helper">
-                "Explicit V/J reference scope · conditional numbering and independently selected regions · up to 2,000 ungapped residues. Alignment gaps never receive labels. Focus another row to change source; moving between columns keeps the current row analysis."
-            </p>
-            <details>
+            <details class="alignment-rows">
                 <summary>
-                    "Reference scope and numbering"
-                </summary>
-                <super::reference_controls::ReferenceControls references status/>
-                <label>
-                    "Numbering scheme"
-                    <select
-                        prop:value=move || format!("{:?}", scheme.get())
-                        on:change=move |e| match antibody_model::numbering_scheme(&event_target_value(&e)) {
-                        Ok(value) => scheme.set(value),
-                        Err(error) => status.set(error),
-                    }>
-                        <option value="Imgt">
-                            "IMGT"
-                        </option>
-                        <option value="Kabat1991" disabled=move || mouse.get()>
-                            "Kabat (1991 profiles)"
-                        </option>
-                        <option value="Chothia1997" disabled=move || mouse.get()>
-                            "Chothia (1997 profiles)"
-                        </option>
-                    </select>
-                </label>
-                <label>
-                    "Region definition"
-                    <select
-                        prop:value=move || format!("{:?}", definition.get())
-                        on:change=move |e| match antibody_model::region_definition(&event_target_value(&e)) {
-                        Ok(value) => definition.set(value),
-                        Err(error) => status.set(error),
-                    }>
-                        <option value="Imgt">
-                            "IMGT"
-                        </option>
-                        <option value="Kabat1991" disabled=move || mouse.get()>
-                            "Kabat (1991)"
-                        </option>
-                        <option value="ChothiaCanonical" disabled=move || mouse.get()>
-                            "Chothia (canonical charts)"
-                        </option>
-                        <option value="North2011" disabled=move || mouse.get()>
-                            "North (2011)"
-                        </option>
-                    </select>
-                </label>
-                <p class="helper">
-                    "Number labels and CDR definitions are independent. Unsupported species/scheme combinations refuse analysis; unresolved windows are not guessed."
-                </p>
-                <p class="helper" role="alert">
-                    {move || settings.with(|r|r.as_ref().err().cloned().unwrap_or_default())}
-                </p>
-            </details>
-            <details>
-                <summary>
-                    "Analysis settings"
+                    "Antibody analysis of focused row"
                 </summary>
                 <p class="helper">
-                    "Heuristic V weights 5/8/−6, affine gaps −12/−2; minimum CDR3 length 2."
+                    "Explicit V/J reference scope · conditional numbering and independently selected regions · up to 2,000 ungapped residues. Alignment gaps never receive labels. Focus another row to change source; moving between columns keeps the current row analysis."
                 </p>
-                <label>
-                    "Minimum V score"
-                    <input
-                        type="number"
-                        prop:value=move ||minimum.get()
-                        on:input=move |e|minimum.set(event_target_value(&e))/>
-                </label>
-                <label>
-                    "Allowed FR4 substitutions (0–3)"
-                    <input
-                        type="number"
-                        min="0"
-                        max="3"
-                        prop:value=move ||substitutions.get()
-                        on:input=move |e|substitutions.set(event_target_value(&e))/>
-                </label>
-                <label>
-                    "Maximum CDR3 residues"
-                    <input
-                        type="number"
-                        min="2"
-                        max="2000"
-                        prop:value=move ||loop_max.get()
-                        on:input=move |e|loop_max.set(event_target_value(&e))/>
-                </label>
-                <label>
-                    "Retained candidates (0–64)"
-                    <input
-                        type="number"
-                        min="0"
-                        max="64"
-                        prop:value=move ||retained.get()
-                        on:input=move |e|retained.set(event_target_value(&e))/>
-                </label>
-            </details>
-            <button class="button secondary" disabled=move ||busy.get() on:click=run>
-                "Analyze focused row"
-            </button>
-            <Show when=move ||busy.get()>
-                <button
-                    class="text-tool"
-                    on:click=move |_|{generation.update(|g|*g=g.wrapping_add(1));if let Some(w)=worker.get_value(){w.close();}worker.set_value(None);busy.set(false);status.set("Analysis cancelled.".into());}>
-                    "Cancel"
-                </button>
-            </Show>
-            <p class="helper" role="status">
-                {move || status.get()}
-            </p>
-            <Show when=move ||report.with(|r|r.is_some())>
-                {
-                    move || report.with(|r|r.as_ref().map(|(capture, report)|view! {
-                        <p class="helper">
-                            {antibody_model::reference_label(&capture.options.references)}
-                        </p>
-                        <super::candidate_tracks::CandidateTracks report = Arc::new(report.analysis.clone())selected = candidate source_length = report
-                        .residue_columns.len()/>
-                    }))
-                }
-                <label>
-                    "Conditional candidate"
-                    <select
-                        prop:value=move ||candidate.get().to_string()
-                        on:change=move |e|candidate.set(event_target_value(&e).parse().unwrap_or(0))>
-                        {
-                            move || report.with(|r|r.as_ref().map(|(_, r)|r.analysis.tracks.iter().enumerate()
-                            .map(|(i, t)|view! {
-                                <option value=i.to_string()>
-                                    {format!("{} · {:?} · {} unassigned residues", i + 1, t.locus, t.unassigned_residues)}
-                                </option>
-                            }).collect_view()))
-                        }
-                    </select>
-                </label>
-                <p class="helper">
-                    {
-                        move || report.with(|r|r.as_ref().map(|(_, r)|format!("{} pairs in retained V scope; V endpoints truncated: {}; pairs truncated: {}. CDR colors are conditional; grey underlines remain unresolved. Focus cells for exact labels under the selected scheme and their origins.", r.analysis.evidence
-                        .qualified_pairs_in_retained_v, r.analysis.evidence.v_retention_truncated,
-                        r.analysis.evidence.pair_retention_truncated)).unwrap_or_default())
-                    }
-                </p>
-                {
-                    move || report.with(|r|r.as_ref().map(|(_, r)|crate::biology::antibody::antibody_overlay::cdr_summaries(&r
-                    .analysis, candidate.get()).into_iter().map(|s|view! {
-                        <p class="helper">
-                            {s}
-                        </p>
-                    }).collect_view()))
-                }
                 <details>
                     <summary>
-                        "Mapping diagnostics"
+                        "Reference scope and numbering"
                     </summary>
+                    <super::reference_controls::ReferenceControls references status/>
+                    <label>
+                        "Numbering scheme"
+                        <select
+                            prop:value=move || format!("{:?}", scheme.get())
+                            on:change=move |e| match antibody_model::numbering_scheme(&event_target_value(&e)) {
+                            Ok(value) => scheme.set(value),
+                            Err(error) => status.set(error),
+                        }>
+                            <option value="Imgt">
+                                "IMGT"
+                            </option>
+                            <option value="Kabat1991" disabled=move || mouse.get()>
+                                "Kabat (1991 profiles)"
+                            </option>
+                            <option value="Chothia1997" disabled=move || mouse.get()>
+                                "Chothia (1997 profiles)"
+                            </option>
+                        </select>
+                    </label>
+                    <label>
+                        "Region definition"
+                        <select
+                            prop:value=move || format!("{:?}", definition.get())
+                            on:change=move |e| match antibody_model::region_definition(&event_target_value(&e)) {
+                            Ok(value) => definition.set(value),
+                            Err(error) => status.set(error),
+                        }>
+                            <option value="Imgt">
+                                "IMGT"
+                            </option>
+                            <option value="Kabat1991" disabled=move || mouse.get()>
+                                "Kabat (1991)"
+                            </option>
+                            <option value="ChothiaCanonical" disabled=move || mouse.get()>
+                                "Chothia (canonical charts)"
+                            </option>
+                            <option value="North2011" disabled=move || mouse.get()>
+                                "North (2011)"
+                            </option>
+                        </select>
+                    </label>
+                    <p class="helper">
+                        "Number labels and CDR definitions are independent. Unsupported species/scheme combinations refuse analysis; unresolved windows are not guessed."
+                    </p>
+                    <p class="helper" role="alert">
+                        {move || settings.with(|r|r.as_ref().err().cloned().unwrap_or_default())}
+                    </p>
+                </details>
+                <details>
+                    <summary>
+                        "Analysis settings"
+                    </summary>
+                    <p class="helper">
+                        "Heuristic V weights 5/8/−6, affine gaps −12/−2; minimum CDR3 length 2."
+                    </p>
+                    <label>
+                        "Minimum V score"
+                        <input
+                            type="number"
+                            prop:value=move ||minimum.get()
+                            on:input=move |e|minimum.set(event_target_value(&e))/>
+                    </label>
+                    <label>
+                        "Allowed FR4 substitutions (0–3)"
+                        <input
+                            type="number"
+                            min="0"
+                            max="3"
+                            prop:value=move ||substitutions.get()
+                            on:input=move |e|substitutions.set(event_target_value(&e))/>
+                    </label>
+                    <label>
+                        "Maximum CDR3 residues"
+                        <input
+                            type="number"
+                            min="2"
+                            max="2000"
+                            prop:value=move ||loop_max.get()
+                            on:input=move |e|loop_max.set(event_target_value(&e))/>
+                    </label>
+                    <label>
+                        "Retained candidates (0–64)"
+                        <input
+                            type="number"
+                            min="0"
+                            max="64"
+                            prop:value=move ||retained.get()
+                            on:input=move |e|retained.set(event_target_value(&e))/>
+                    </label>
+                </details>
+                <button class="button secondary" disabled=move ||busy.get() on:click=run>
+                    "Analyze focused row"
+                </button>
+                <Show when=move ||busy.get()>
+                    <button
+                        class="text-tool"
+                        on:click=move |_|{generation.update(|g|*g=g.wrapping_add(1));if let Some(w)=worker.get_value(){w.close();}worker.set_value(None);busy.set(false);status.set("Analysis cancelled.".into());}>
+                        "Cancel"
+                    </button>
+                </Show>
+                <p class="helper" role="status">
+                    {move || status.get()}
+                </p>
+                <Show when=move ||report.with(|r|r.is_some())>
                     {
-                        move || report.with(|r|r.as_ref().map(|(_, r)|crate::biology::antibody::antibody_overlay::diagnostics(&r
+                        move || report.with(|r|r.as_ref().map(|(capture, report)|view! {
+                            <p class="helper">
+                                {antibody_model::reference_label(&capture.options.references)}
+                            </p>
+                            <super::candidate_tracks::CandidateTracks report = Arc::new(report.analysis.clone())selected = candidate source_length = report
+                            .residue_columns.len()/>
+                        }))
+                    }
+                    <label>
+                        "Conditional candidate"
+                        <select
+                            prop:value=move ||candidate.get().to_string()
+                            on:change=move |e|candidate.set(event_target_value(&e).parse().unwrap_or(0))>
+                            {
+                                move || report.with(|r|r.as_ref().map(|(_, r)|r.analysis.tracks.iter().enumerate()
+                                .map(|(i, t)|view! {
+                                    <option value=i.to_string()>
+                                        {format!("{} · {:?} · {} unassigned residues", i + 1, t.locus, t.unassigned_residues)}
+                                    </option>
+                                }).collect_view()))
+                            }
+                        </select>
+                    </label>
+                    <p class="helper">
+                        {
+                            move || report.with(|r|r.as_ref().map(|(_, r)|format!("{} pairs in retained V scope; V endpoints truncated: {}; pairs truncated: {}. CDR colors are conditional; grey underlines remain unresolved. Focus cells for exact labels under the selected scheme and their origins.", r.analysis.evidence
+                            .qualified_pairs_in_retained_v, r.analysis.evidence.v_retention_truncated,
+                            r.analysis.evidence.pair_retention_truncated)).unwrap_or_default())
+                        }
+                    </p>
+                    {
+                        move || report.with(|r|r.as_ref().map(|(_, r)|crate::biology::antibody::antibody_overlay::cdr_summaries(&r
                         .analysis, candidate.get()).into_iter().map(|s|view! {
                             <p class="helper">
                                 {s}
                             </p>
                         }).collect_view()))
                     }
-                </details>
-                <button
-                    class="button secondary"
-                    on:click=move |_|{let result=(||{let (c,r)=report.get_untracked().ok_or("Analyze the row first.")?;let (o,l)=settings.get_untracked()?;c.guard(epoch.get_untracked(),&pin.get_untracked().ok_or("The row changed.")?,&o,&l, &choice.get_untracked())?;serde_json::to_vec_pretty(r.as_ref()).map_err(|e|e.to_string())})();match result {Ok(bytes)=>crate::io::download::download_with_completion("alignment-antibody.json","application/json",&bytes,move |r|if status.try_get_untracked().is_some(){if let Err(e)=r{status.set(e);}}),Err(e)=>status.set(e)}}>
-                    "Download full row analysis"
-                </button>
-            </Show>
-        </details>
-    }
+                    <details>
+                        <summary>
+                            "Mapping diagnostics"
+                        </summary>
+                        {
+                            move || report.with(|r|r.as_ref().map(|(_, r)|crate::biology::antibody::antibody_overlay::diagnostics(&r
+                            .analysis, candidate.get()).into_iter().map(|s|view! {
+                                <p class="helper">
+                                    {s}
+                                </p>
+                            }).collect_view()))
+                        }
+                    </details>
+                    <button
+                        class="button secondary"
+                        on:click=move |_|{let result=(||{let (c,r)=report.get_untracked().ok_or("Analyze the row first.")?;let (o,l)=settings.get_untracked()?;c.guard(epoch.get_untracked(),&pin.get_untracked().ok_or("The row changed.")?,&o,&l, &choice.get_untracked())?;serde_json::to_vec_pretty(r.as_ref()).map_err(|e|e.to_string())})();match result {Ok(bytes)=>crate::io::download::download_with_completion("alignment-antibody.json","application/json",&bytes,move |r|if status.try_get_untracked().is_some(){if let Err(e)=r{status.set(e);}}),Err(e)=>status.set(e)}}>
+                        "Download full row analysis"
+                    </button>
+    <details><summary>"Reference evidence"</summary>
+                            {move || report.with(|value| value.as_ref().map(|(_, r)| r.analysis.evidence.reference_diagnostics.iter().map(|note| view! { <p class="helper">{note.clone()}</p> }).collect_view()))}
+                        </details>
+                                        <super::track_exports::TrackExports
+                        candidate status disabled=Signal::derive(move ||busy.get())
+                        prepare=prepare_export
+                    />
+                </Show>
+            </details>
+        }
 }

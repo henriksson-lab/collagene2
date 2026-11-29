@@ -117,6 +117,56 @@ impl VerificationReport {
                 "advisory verification plan binding changed".into(),
             ));
         }
+        let mut gg_sources = std::collections::BTreeMap::<String, String>::new();
+        for (index, operation) in plan.steps.iter().enumerate() {
+            let evidence = self
+                .step_reports
+                .iter()
+                .find(|entry| entry.step_index == index)
+                .and_then(StepReport::golden_gate_protocol);
+            if let Some(evidence) = evidence {
+                evidence.validate_for_operation(operation)?;
+                if let crate::cloning::golden_gate::protocol::Evidence::Detailed(details) = evidence
+                {
+                    for binding in &details.sources {
+                        let key = match &binding.source {
+                            Source::Input(id) => format!("input:{id}"),
+                            Source::Step(step) => format!("step:{step}"),
+                        };
+                        if !gg_sources.contains_key(&key) {
+                            let source = match &binding.source {
+                                Source::Input(id) => plan
+                                    .inputs
+                                    .iter()
+                                    .find(|input| &input.id == id)
+                                    .map(|input| &input.molecule),
+                                Source::Step(step) => self.product(*step),
+                            }
+                            .ok_or_else(|| {
+                                Error::Format("GG protocol source is unavailable".into())
+                            })?;
+                            gg_sources.insert(key.clone(), source.revision());
+                        }
+                        if gg_sources.get(&key) != Some(&binding.reference_revision) {
+                            return Err(Error::Format(
+                                "GG protocol actual source reference pin changed".into(),
+                            ));
+                        }
+                    }
+                }
+            }
+            if matches!(
+                operation,
+                crate::planning::plan::Operation::GoldenGate { .. }
+                    | crate::planning::plan::Operation::SelectedGoldenGate { .. }
+            ) && self.product(index).is_some()
+                && evidence.and_then(|evidence| evidence.accepted()).is_none()
+            {
+                return Err(Error::Format(
+                    "reconstructed Golden Gate lacks its actual accepted path evidence".into(),
+                ));
+            }
+        }
         match (&plan.standard, &self.standard_review) {
             (Some(declaration), Some(review)) => {
                 review.validate_binding(&self.plan_revision, declaration)?;
@@ -378,12 +428,34 @@ impl VerificationReport {
                 "positive verification status lacks complete outcomes/checks".into(),
             ));
         }
+        let mut gg_bytes = 0usize;
         let mut seen = BTreeSet::new();
         for step in &self.step_reports {
             if step.step_index >= self.planned_steps || !seen.insert(step.step_index) {
                 return Err(Error::Format("invalid retained step evidence index".into()));
             }
             step.validate_documentary()?;
+            if let Some(evidence) = step.golden_gate_protocol() {
+                match evidence {
+                    crate::cloning::golden_gate::protocol::Evidence::Detailed(details) => {
+                        gg_bytes = gg_bytes
+                            .checked_add(evidence_bytes(
+                                details,
+                                crate::cloning::golden_gate::protocol::MAX_STEP_BYTES,
+                            )?)
+                            .filter(|n| {
+                                *n <= crate::cloning::golden_gate::protocol::MAX_TOTAL_BYTES
+                            })
+                            .ok_or(Error::TooLarge)?;
+                    }
+                    _ => {
+                        evidence_bytes(
+                            step,
+                            crate::cloning::golden_gate::protocol::MAX_FLOOR_BYTES,
+                        )?;
+                    }
+                }
+            }
             if let Some(review) = step.parental_template_review() {
                 if review.binding.plan_revision != self.plan_revision
                     || review.binding.pcr_step != step.step_index
@@ -483,9 +555,17 @@ pub enum StepEvidence {
     ReactionConditions(crate::cloning::restriction::conditions::source::SourceReport),
     ParentalTemplate(crate::cloning::pcr::template_carryover::Review),
     PhysicalRecombination(crate::cloning::recombination::physical::Report),
+    GoldenGateProtocol(crate::cloning::golden_gate::protocol::Evidence),
 }
 
 impl StepReport {
+    pub fn golden_gate_protocol(&self) -> Option<&crate::cloning::golden_gate::protocol::Evidence> {
+        match &self.evidence {
+            StepEvidence::GoldenGateProtocol(evidence) => Some(evidence),
+            _ => None,
+        }
+    }
+
     pub fn physical_recombination(
         &self,
     ) -> Option<&crate::cloning::recombination::physical::Report> {
@@ -530,6 +610,7 @@ impl StepReport {
                 review.validate_binding(&review.context_revision)
             }
             StepEvidence::PhysicalRecombination(report) => report.validate_documentary(),
+            StepEvidence::GoldenGateProtocol(evidence) => evidence.validate_documentary(),
         }
     }
 }

@@ -537,3 +537,30 @@ pub(super) fn materialize_material_digest_fragment(
         .map(AnalysisResult::MaterialDigestProduct);
     Ok(outcome.unwrap_or_else(|error| AnalysisResult::Error(error.to_string())))
 }
+
+/// Resolve only a graph handle before entering the ONE native material installer.
+pub(super) fn install_topo_graph_component(
+    context: &RequestContext,
+    workspace: crate::documents::workspace::Workspace,
+    graph: crate::cloning::topo::graph_history::Selection,
+    selection: crate::cloning::topo::physical::projection::Selection,
+    options: crate::cloning::topo::physical::projection::Options,
+    name: String,
+) -> Result<AnalysisResult, Error> {
+    use crate::material::derivation::{Derivation, Request};
+    let expected =
+        Derivation::topo_graph_install_revision(&workspace, &graph, &selection, &options, &name)?;
+    if expected != *context.revision {
+        return Err(Error::Format(
+            "Graph component workspace/selection/options changed".into(),
+        ));
+    }
+    context.admit(None)?;
+    let request = Request {
+        sources: vec![],
+        derivation: Derivation::from_topo_graph(&workspace, &graph, selection, options)?,
+        name,
+        save_primers: false,
+    };
+    install_material_derivation(context, workspace, request)
+}

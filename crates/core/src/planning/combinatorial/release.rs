@@ -898,7 +898,7 @@ impl Manifest {
                     .attachments
                     .get(hash)
                     .ok_or_else(|| bad("released primer artifact unavailable"))?;
-                if asset.kind != "oligo-table-v1"
+                if asset.kind != crate::formats::oligos::TABLE_KIND
                     || blake3::hash(&asset.bytes).to_hex().as_str() != hash
                 {
                     return Err(bad("released primer collection differs"));

@@ -528,6 +528,7 @@ fn retained_phase_picker_requires_active_exact_saved_event_and_roundtrips_intent
         .set_prior(
             PriorBinding {
                 requirement_id: "explicit-retained-intent".into(),
+                producer_index: 0,
                 consumer_item_id: consumer,
                 producer: ProducerBinding::Retained {
                     view_id: chosen.view.id.clone(),
@@ -605,6 +606,7 @@ fn retained_phase_choice_cannot_reuse_an_id_with_different_native_axis() {
     bottom.axis = PartAxis::PreparedBottom;
     let binding = PriorBinding {
         requirement_id: "explicit-retained-intent".into(),
+        producer_index: 0,
         consumer_item_id: standard.reviews[0].rows[0].id.clone(),
         producer: ProducerBinding::Retained {
             view_id: top.id.clone(),

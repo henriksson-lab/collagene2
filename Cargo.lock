@@ -793,6 +793,7 @@ dependencies = [
  "blake3",
  "collagene-antibody-numbering",
  "collagene-assembly-standards",
+ "collagene-design-exchange",
  "collagene-enzyme-catalog",
  "collagene-genomic-index",
  "collagene-image-evidence",

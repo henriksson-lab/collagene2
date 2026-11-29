@@ -220,7 +220,7 @@ async fn prepared_pool_keeps_self_backgrounds_and_selected_plans_reconstruct_aga
             &steps[..steps.len() - 1],
             &original_steps[..original_steps.len() - 1]
         );
-        assert!(steps.last().unwrap().get("GoldenGate").is_some());
+        assert!(steps.last().unwrap().get("SelectedGoldenGate").is_some());
         let checked = call(
             &c,
             "verify_plan",

@@ -43,6 +43,9 @@ value! {
     pub struct PriorFinding {
         pub requirement_id: String,
         pub consumer_item_id: String,
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
+        pub producer_index: Option<usize>,
         pub verdict: PriorVerdict,
         #[serde(deserialize_with = "crate::encoding::required_option")]
         #[cfg_attr(feature = "json-schema", schemars(required))]
@@ -88,7 +91,7 @@ data! {
         pub item_views: Vec<String>,
         #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 16>")]
         pub context_views: Vec<String>,
-        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PriorFinding, 32>")]
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PriorFinding, 64>")]
         pub priors: Vec<PriorFinding>,
         pub outcome: ReviewOutcome,
     }
@@ -103,7 +106,7 @@ data! {
         pub maximum_review_bytes: usize,
         #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, ProfileSummary, MAX_REVIEW_PROFILES>")]
         pub profiles: Vec<ProfileSummary>,
-        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PhaseReview, 64>")]
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PhaseReview, 96>")]
         pub reviews: Vec<PhaseReview>,
         pub scope: String,
         pub review_revision: String,
@@ -230,7 +233,7 @@ impl DeclaredReview {
     pub fn validate_documentary(&self) -> Result<(), Error> {
         if self.profiles.len() > MAX_REVIEW_PROFILES
             || self.reviews.is_empty()
-            || self.reviews.len() > 64
+            || self.reviews.len() > 96
             || !(MIN_REVIEW_BYTES..=MAX_DECLARED_REVIEW_BYTES).contains(&self.maximum_review_bytes)
         {
             return Err(bad("review envelope roster/bounds"));
@@ -275,7 +278,7 @@ impl DeclaredReview {
                 || !ids.insert(&row.id)
                 || row.shared_remaining_before != remaining
                 || row.coordinates.len() > 128
-                || row.priors.len() > 32
+                || row.priors.len() > 64
                 || row.item_views.len() > 128
                 || row.context_views.len() > 16
                 || row
@@ -327,7 +330,11 @@ impl DeclaredReview {
                 return Err(bad("view occurrence has no native coordinate"));
             }
             for prior in &row.priors {
-                if !text(&prior.requirement_id, 96)
+                if prior.producer_index.is_some_and(|index| index >= 4)
+                    || (prior.producer_index.is_none()
+                        && (prior.verdict != PriorVerdict::Indeterminate
+                            || prior.producer_review_id.is_some()))
+                    || !text(&prior.requirement_id, 96)
                     || !text(&prior.consumer_item_id, 96)
                     || !text(&prior.message, 1024)
                     || prior
@@ -347,6 +354,35 @@ impl DeclaredReview {
                     );
                     used_profiles.insert(key);
                     report.validate_resolved(&report.context_revision, summary, &profiles[&key])?;
+                    let phase = summary
+                        .definition
+                        .phases
+                        .iter()
+                        .find(|phase| phase.id == report.assessment.phase_id)
+                        .ok_or_else(|| bad("retained phase definition missing"))?;
+                    let expected_priors = phase
+                        .prior_requirements
+                        .iter()
+                        .map(|requirement| {
+                            report
+                                .assessment
+                                .input
+                                .items
+                                .iter()
+                                .filter(|item| item.slot == requirement.consumer_slot)
+                                .count()
+                        })
+                        .sum::<usize>();
+                    if row.priors.len() != expected_priors {
+                        return Err(bad("incomplete documentary prior roster"));
+                    }
+                    let mut prior_ids = BTreeSet::new();
+                    for prior in &row.priors {
+                        if !prior_ids.insert((&prior.requirement_id, &prior.consumer_item_id)) {
+                            return Err(bad("duplicate documentary prior occurrence"));
+                        }
+                        self.producer_for(row, prior)?;
+                    }
                     contexts = contexts
                         .checked_add(report.assessment.input.contexts.len())
                         .ok_or(Error::TooLarge)?;
@@ -404,7 +440,8 @@ impl DeclaredReview {
                     }
                 }
                 DeclaredReviewState::Unavailable { reasons } => {
-                    if reasons.is_empty()
+                    if !row.priors.is_empty()
+                        || reasons.is_empty()
                         || reasons.len() > 128
                         || reasons.iter().any(|reason| {
                             !text(&reason.message, 4096)
@@ -423,8 +460,8 @@ impl DeclaredReview {
             return Err(bad("profile table contains unused facts"));
         }
         if coordinates > 128
-            || priors > 64
-            || contexts > 128
+            || priors > 96
+            || contexts > 192
             || items > self.requested_limits.max_items
             || bases > self.requested_limits.max_bases
             || findings > self.requested_limits.max_findings
@@ -432,6 +469,53 @@ impl DeclaredReview {
             return Err(Error::TooLarge);
         }
         Ok(())
+    }
+    /// Resolve one retained documentary choice without hashing or physics.
+    /// The caller still needs native receipt authority for an executable proof.
+    pub fn producer_for<'a>(
+        &'a self,
+        row: &'a PhaseReview,
+        prior: &PriorFinding,
+    ) -> Result<Option<ResolvedProducer<'a>>, Error> {
+        let DeclaredReviewState::Assessed(payload) = &row.state else {
+            return Err(bad("unavailable row has no resolved producer metadata"));
+        };
+        let profile = self.profile_for(payload)?;
+        let phase = profile
+            .definition
+            .phases
+            .iter()
+            .find(|phase| phase.id == payload.assessment.phase_id)
+            .ok_or_else(|| bad("prior phase is absent from retained profile"))?;
+        let requirement = phase
+            .prior_requirements
+            .iter()
+            .find(|requirement| requirement.id == prior.requirement_id)
+            .ok_or_else(|| bad("prior requirement is absent from retained phase"))?;
+        if !payload
+            .assessment
+            .input
+            .items
+            .iter()
+            .any(|item| item.id == prior.consumer_item_id && item.slot == requirement.consumer_slot)
+        {
+            return Err(bad("prior consumer differs from the required slot"));
+        }
+        match prior.producer_index {
+            None if prior.verdict == PriorVerdict::Indeterminate
+                && prior.producer_review_id.is_none() =>
+            {
+                Ok(None)
+            }
+            None => Err(bad("unselected prior cannot claim a producer verdict")),
+            Some(index) => requirement
+                .producers
+                .get(index)
+                .map(|reference| {
+                    Some(reference.resolve(&profile.profile_id, &profile.profile_identity))
+                })
+                .ok_or_else(|| bad("retained selected producer index is outside the requirement")),
+        }
     }
     pub fn validate_binding(
         &self,
@@ -563,6 +647,46 @@ impl DeclaredReview {
                     }) || !prior_ids.insert((&prior.requirement_id, &prior.consumer_item_id))
                     {
                         return Err(bad("prior item/occurrence mismatch"));
+                    }
+                    let binding = declared.prior_bindings.iter().find(|binding| {
+                        binding.requirement_id == prior.requirement_id
+                            && binding.consumer_item_id == prior.consumer_item_id
+                    });
+                    if prior.producer_index != binding.map(|binding| binding.producer_index) {
+                        return Err(bad("retained producer selection differs from the request"));
+                    }
+                    if let Some(binding) = binding {
+                        let actual = self.producer_for(row, prior)?.ok_or_else(|| {
+                            bad("explicit producer binding has no retained selection")
+                        })?;
+                        let matches = match &binding.producer {
+                            ProducerBinding::Review { review_id } => declaration
+                                .reviews
+                                .iter()
+                                .find(|review| review.id == *review_id)
+                                .is_some_and(|review| {
+                                    review.profile.profile_id == actual.profile_id
+                                        && review.profile.profile_identity
+                                            == actual.profile_identity
+                                        && review.phase_id == actual.phase_id
+                                }),
+                            ProducerBinding::Retained {
+                                profile,
+                                phase_id,
+                                output_context_id,
+                                ..
+                            } => {
+                                profile.profile_id == actual.profile_id
+                                    && profile.profile_identity == actual.profile_identity
+                                    && phase_id == actual.phase_id
+                                    && output_context_id == actual.output_context_id
+                            }
+                        };
+                        if !matches {
+                            return Err(bad(
+                                "selected producer locator differs from its exact allowed path",
+                            ));
+                        }
                     }
                     if prior.verdict == PriorVerdict::Satisfied {
                         let binding = declared

@@ -765,7 +765,7 @@ impl ImportController {
                 staged_attachments.insert(
                     blake3::hash(&bytes).to_hex().to_string(),
                     collagene_core::documents::workspace::WorkspaceAttachment {
-                        kind: "oligo-table-v1".into(),
+                        kind: collagene_core::formats::oligos::TABLE_KIND.into(),
                         name: label,
                         media_type: "application/json".into(),
                         bytes,

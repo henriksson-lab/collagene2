@@ -2,7 +2,7 @@
 use super::*;
 
 fn sources() -> (input::RawSet, Vec<input::GappedRecord>) {
-    input::decode(JSON, GAPPED).unwrap()
+    input::decode(JSON, GAPPED, 114).unwrap()
 }
 
 #[test]
@@ -163,10 +163,10 @@ fn raw_integrity_bounds_and_line_endings_are_checked_before_curation() {
 fn joins_use_exact_unique_coding_dna_never_opaque_names_or_first_match() {
     let (mut raw, records) = sources();
     raw.allele_descriptions[1].coding_sequence = raw.allele_descriptions[0].coding_sequence.clone();
-    assert!(joins(&raw, &records).is_err());
+    assert!(joins(&raw, &records, 114).is_err());
     let (raw, mut records) = sources();
     records[0] = records[1].clone();
-    assert!(joins(&raw, &records).is_err());
+    assert!(joins(&raw, &records, 114).is_err());
     let (mut raw, records) = sources();
     let label = raw.allele_descriptions[0].label.clone();
     raw.allele_descriptions[1].label = label.clone();
@@ -196,7 +196,7 @@ fn unchanged_ungapped_dna_does_not_hide_partial_codon_gaps_or_coordinate_disagre
     assert!(dot > 0 && bytes[dot - 1] != b'.');
     bytes.swap(dot - 1, dot);
     record.sequence = String::from_utf8(bytes).unwrap();
-    assert!(joins(&raw, &records).is_ok());
+    assert!(joins(&raw, &records, 114).is_ok());
     assert!(derive(&raw, &records).is_err());
     let (mut raw, records) = sources();
     let a = raw

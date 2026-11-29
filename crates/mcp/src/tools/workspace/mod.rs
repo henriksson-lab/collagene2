@@ -88,6 +88,11 @@ pub struct MaterialPcrChoice {
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub enum MaterialDerivationOperation {
+    TopoGraphComponent {
+        graph: collagene_core::cloning::topo::graph_history::Selection,
+        selection: collagene_core::cloning::topo::physical::projection::Selection,
+        options: collagene_core::cloning::topo::physical::projection::Options,
+    },
     AnnealedOligos {
         options: collagene_core::chemistry::AnnealOptions,
         selection: collagene_core::material::derivation::AnnealSelection,
@@ -806,7 +811,7 @@ impl CollageneServer {
         .await
     }
     #[tool(
-        description = "Preview or install target-free native annealed oligo adapters, exact PCR, intentional-mismatch PCR, overlap-extension PCR, catalog digestion, end treatment, single-base 3′ tailing or saved-material end repair from exact current source events in an immutable workspace. Template methods require one template role; annealed adapters require explicit top_oligo and bottom_oligo roles, which may refer to the same self-complementary event. Preview tasks return bounded metadata plus complete reference/geometry artifacts; they create no material documents. Install freshly reconstructs actual source strands, validates the literal selected PCR geometry or actual digest fragment and atomically returns a NEW session workspace, receipt and native archive, with optional newly performed PCR primers. No independent target, isolation, yield, experimental success, database write or filesystem authority is fabricated. Pass saved-origin MaterialSelection handles and explicit PCR preview index/revision or OE context/product revisions only; closed capsules and whole amplicon geometry are resolved natively, never copied into requests. Saved Run/Derived handles must match their exact retained source events; marked reference-only documents cannot bypass replay as plain originals."
+        description = "Preview or install target-free native material. TopoGraphComponent install requires an exact saved graph record/state handle, native component/source-Call selection and projection options with an empty outer sources roster and save_primers false. The graph handle is resolved natively; imported graph reports never hydrate material. Unsupported paired-contour or end chemistry remains unavailable. Other methods include annealed oligo adapters, exact PCR, intentional-mismatch PCR, overlap-extension PCR, catalog digestion, end treatment, single-base 3′ tailing or saved-material end repair from exact current source events in an immutable workspace. Template methods require one template role; annealed adapters require explicit top_oligo and bottom_oligo roles, which may refer to the same self-complementary event. Preview tasks return bounded metadata plus complete reference/geometry artifacts; they create no material documents. Install freshly reconstructs actual source strands, validates the literal selected PCR geometry or actual digest fragment and atomically returns a NEW session workspace, receipt and native archive, with optional newly performed PCR primers. No independent target, isolation, yield, experimental success, database write or filesystem authority is fabricated. Pass saved-origin MaterialSelection handles and explicit PCR preview index/revision or OE context/product revisions only; closed capsules and whole amplicon geometry are resolved natively, never copied into requests. Saved Run/Derived handles must match their exact retained source events; marked reference-only documents cannot bypass replay as plain originals."
     )]
     pub(crate) async fn material_derivation(
         &self,
@@ -898,7 +903,10 @@ impl CollageneServer {
                 MaterialDerivationTask::Install{request}=>{
                     if request.name.trim().is_empty()||request.name.trim()!=request.name||request.name.len()>256||request.name.chars().any(char::is_control){return Err(bad("Declare a bounded nonempty material product name."));}
                     use collagene_core::material::derivation::SourceRole;
-                    let expected_roles=if matches!(&request.derivation,MaterialDerivationOperation::AnnealedOligos{..}) {vec![SourceRole::TopOligo,SourceRole::BottomOligo]} else {vec![SourceRole::Template]};
+                    if matches!(&request.derivation,MaterialDerivationOperation::TopoGraphComponent{..}) && request.save_primers {
+                        return Err(bad("Selecting a saved graph component creates no new primer order."));
+                    }
+                    let expected_roles=if matches!(&request.derivation,MaterialDerivationOperation::TopoGraphComponent{..}) {vec![]} else if matches!(&request.derivation,MaterialDerivationOperation::AnnealedOligos{..}) {vec![SourceRole::TopOligo,SourceRole::BottomOligo]} else {vec![SourceRole::Template]};
                     if request.sources.len()!=expected_roles.len()||request.sources.iter().zip(&expected_roles).any(|(source,role)|source.role!=*role){return Err(bad("Declare the exact canonical source roles for the selected material operation."));}
                     if matches!(&request.derivation,MaterialDerivationOperation::AnnealedOligos{..})&&request.sources.iter().any(|source|!matches!(&source.origin,MaterialDerivationOrigin::OriginalReference)){return Err(bad("Annealing requires explicit original single-strand oligo declarations; saved duplex material is not implicitly denatured."));}
                     let mut sources=Vec::with_capacity(request.sources.len());
@@ -913,6 +921,9 @@ impl CollageneServer {
                         Ok::<_,ErrorData>((molecule,&source.origin))
                     };
                     let derivation=match request.derivation {
+                        MaterialDerivationOperation::TopoGraphComponent{graph,selection,options}=>{
+                            native::Derivation::from_topo_graph(&workspace,&graph,selection,options).map_err(bad)?
+                        },
                         MaterialDerivationOperation::ExactPcr{forward,reverse,selection,template_strand}=>{
                             let (molecule,origin)=template_context()?;
                             if selection.selected_index>=10000||selection.expected_preview_revision.len()!=64||!selection.expected_preview_revision.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b)){return Err(bad("Invalid explicit PCR preview index/revision."));}
@@ -939,7 +950,13 @@ impl CollageneServer {
                     let request=native::Request{sources,derivation,name:request.name,save_primers:request.save_primers};
                     // Selecting the requested retained source in this local copy
                     // changes presentation only; the stored input is immutable.
-                    workspace.active_document=request.sources[0].event.document_id.clone();
+                    if let Some(source) = request.sources.first() {
+                        workspace.active_document=source.event.document_id.clone();
+                    }
+                    let graph_component = match &request.derivation {
+                        native::Derivation::TopoGraphComponent{origin,selection,options} => Some(json!({"graph":origin.selection,"selection":selection,"options":options})),
+                        _ => None,
+                    };
                     let expected=native::revision(&workspace,&request).map_err(bad)?;
                     let installed=native::prepare_install(&workspace,&request).map_err(bad)?;
                     installed.receipt.validate_binding(&expected).map_err(bad)?;
@@ -950,7 +967,8 @@ impl CollageneServer {
                     let result=server.session.commit_workspace_outputs_named(installed.workspace,Some((text,receipt)),Some(archive),"material-derivation.json","Target-free material derivation in a NEW immutable session workspace only; every reuse reconstructs native source history again.")?;
                     let mut value=result.structured_content.ok_or_else(||bad("missing installed workspace receipt"))?;
                     value["source_workspace"]=json!(args.workspace);
-                    value["source_selection"]=json!("Only the derived working copy selects the requested source tab before installation; all source biological heads and the input session workspace remain unchanged.");
+                    value["graph_component"]=json!(graph_component);
+                    value["source_selection"]=json!("Ordinary template/oligo operations select their source only in the derived working copy. Graph components have an explicit graph-owned root roster and do not invent a Template source. All source heads and the input session workspace remain unchanged.");
                     value["authority"]=json!("Target-free declared-model material derivation saved to a NEW immutable session workspace/archive only. No independent target was invented or assessed, and no experimental isolation/yield, local catalog write, filesystem write or external publication occurred. Reuse freshly replays the complete native record.");
                     output(value)
                 },

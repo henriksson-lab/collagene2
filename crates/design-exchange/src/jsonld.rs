@@ -331,7 +331,7 @@ fn integer(m: &Map<String, Value>, name: &str, required: bool) -> Result<Option<
         })
         .transpose()
 }
-fn namespace(m: &Map<String, Value>, id: &str) -> Result<String> {
+pub(crate) fn namespace(m: &Map<String, Value>, id: &str) -> Result<String> {
     let ns = opt_ref(m, "hasNamespace", true)?.unwrap();
     if !(ns.starts_with("https://") || ns.starts_with("http://")) {
         return Err(invalid(
@@ -381,6 +381,24 @@ fn typed(v: &Value) -> Result<Object> {
     if known.len() > 1 {
         return Err(invalid("conflicting or repeated supported SBOL classes"));
     }
+    let workflow_classes = if known.is_empty() {
+        classes.clone()
+    } else {
+        classes
+            .iter()
+            .filter(|v| v.as_str() != format!("{}Entity", crate::workflow::PROV))
+            .cloned()
+            .collect()
+    };
+    let workflow = crate::workflow::parse(m, &workflow_classes)?;
+    if !known.is_empty() && workflow.is_some() {
+        return Err(invalid("conflicting structural and workflow classes"));
+    }
+    let provenance = crate::workflow::provenance(m)?;
+    let mut extra_consumed = vec![
+        format!("{}wasDerivedFrom", crate::workflow::PROV),
+        format!("{}wasGeneratedBy", crate::workflow::PROV),
+    ];
     let mut consumed = vec!["name", "displayId", "description"];
     let kind = match known.first().copied() {
         Some("Component") => {
@@ -507,9 +525,19 @@ fn typed(v: &Value) -> Result<Object> {
                 members: refs(m, "member")?,
             }
         }
-        _ => Kind::Unsupported,
+        _ => match workflow {
+            Some((kind, properties)) => {
+                extra_consumed.extend(properties);
+                kind
+            }
+            None => Kind::Unsupported,
+        },
     };
-    let consumed = consumed.into_iter().map(key).collect::<BTreeSet<_>>();
+    let consumed = consumed
+        .into_iter()
+        .map(key)
+        .chain(extra_consumed)
+        .collect::<BTreeSet<_>>();
     let retained_properties = m
         .iter()
         .filter(|(k, _)| !k.starts_with('@') && !consumed.contains(*k))
@@ -518,6 +546,7 @@ fn typed(v: &Value) -> Result<Object> {
     Ok(Object {
         identity,
         classes,
+        provenance,
         kind,
         retained_properties,
     })
@@ -570,7 +599,12 @@ fn graph_validate(objects: &BTreeMap<String, Object>, issues: &mut Vec<Issue>) -
                     Some(o)
                         if matches!(
                             o.kind,
-                            Kind::Feature(_) | Kind::Location(_) | Kind::Constraint(_)
+                            Kind::Feature(_)
+                                | Kind::Location(_)
+                                | Kind::Constraint(_)
+                                | Kind::VariableFeature(_)
+                                | Kind::Usage(_)
+                                | Kind::Association(_)
                         ) =>
                     {
                         return Err(invalid(
@@ -863,6 +897,7 @@ pub(crate) fn import(bytes: &[u8]) -> Result<Document> {
     }
     let mut issues = vec![];
     graph_validate(&objects, &mut issues)?;
+    crate::workflow::validate(&objects, &mut issues)?;
     Ok(Document {
         original: bytes.to_vec(),
         objects,

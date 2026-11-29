@@ -132,8 +132,37 @@ fn physical_pool_keeps_self_subset_and_full_alternatives_and_selection_preserves
     );
     assert!(matches!(
         selected.plan.steps.last(),
-        Some(Operation::GoldenGate { .. })
+        Some(Operation::SelectedGoldenGate { .. })
     ));
+    let Operation::SelectedGoldenGate {
+        directed_sequence_key,
+        physical_sequence_key,
+        ..
+    } = selected.plan.steps.last().unwrap()
+    else {
+        panic!("Saved selection keeps exact product keys")
+    };
+    assert_eq!(
+        directed_sequence_key,
+        &selection(&report, full).directed_sequence_key
+    );
+    assert_eq!(
+        physical_sequence_key,
+        &selection(&report, full).physical_sequence_key
+    );
+    let mut tampered = selected.clone();
+    if let Operation::SelectedGoldenGate {
+        physical_sequence_key,
+        ..
+    } = tampered.plan.steps.last_mut().unwrap()
+    {
+        *physical_sequence_key = "0".repeat(64);
+    }
+    assert!(
+        tampered
+            .validate_binding(&selected.context_revision)
+            .is_err()
+    );
     assert_eq!(
         verification::engine::verify(&selected.plan, &target).status,
         Status::ConsistentUnderAssumptions

@@ -520,7 +520,7 @@ pub fn EndRepairPanel(
                 Ok(())
             });
             on_material.run(crate::restriction::digest_product::MaterialOpenRequest {
-                request,
+                source: crate::restriction::digest_product::MaterialCreationSource::Recipe(request),
                 epoch: review.epoch(),
                 guard,
             })

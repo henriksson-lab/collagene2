@@ -11,7 +11,7 @@ pub(super) fn ReferenceControls(
     references: RwSignal<ReferenceSelection>,
     status: RwSignal<String>,
 ) -> impl IntoView {
-    let mouse = Memo::new(move |_| references.with(|r| r.species == Species::MouseC57Bl6));
+    let mouse = Memo::new(move |_| references.with(|r| r.species != Species::Human));
     view! {
         <label>
             "Reference species / strain"
@@ -24,12 +24,17 @@ pub(super) fn ReferenceControls(
                             species: Species::MouseC57Bl6,
                             loci: vec![Locus::Heavy],
                         }),
+                        "MouseC57Bl6J" => references.set(ReferenceSelection {
+                            species: Species::MouseC57Bl6J,
+                            loci: vec![Locus::Lambda],
+                        }),
                         _ => status.set("Unsupported antibody reference species or strain.".into()),
                     }
                 }
             >
                 <option value="Human">"Human"</option>
                 <option value="MouseC57Bl6">"Mouse C57BL/6 · IGH only"</option>
+                <option value="MouseC57Bl6J">"Mouse C57BL/6J · lambda only"</option>
             </select>
         </label>
         <Show when=move || !mouse.get()>
@@ -62,7 +67,10 @@ pub(super) fn ReferenceControls(
         <p class="helper">{move || antibody_model::reference_label(&references.get())}</p>
         <Show when=move || mouse.get()>
             <p class="helper">
-                "Mouse coverage is the pinned C57BL/6 IGH reference set only. Light chains, other strains and species, and non-IMGT numbering/regions are unsupported. Existing choices are not silently converted."
+                {move || match references.get().species {
+                    Species::MouseC57Bl6J => "Exact C57BL/6J lambda V references with provider all-strain lambda J. Raw J frame convention remains ambiguous; conditional labels retain actual complete codons through128 and terminal partial bases stay unnumbered. One noncanonical J allele is omitted with its reason. IMGT/IMGT only.",
+                    _ => "Exact C57BL/6 heavy-chain references only. Other mouse chains/strains and non-IMGT rules are unsupported in this scope. Existing choices are not converted.",
+                }}
             </p>
         </Show>
         <p class="helper" role="alert">

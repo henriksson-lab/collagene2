@@ -5,7 +5,7 @@ use super::*;
 use crate::{profile, references};
 use collagene_model::PROTEIN_RESIDUES;
 use std::collections::BTreeSet;
-pub const MAPPING_ENGINE: &str = "antibody-v-reference-mapping-5";
+pub const MAPPING_ENGINE: &str = "antibody-v-reference-mapping-6";
 pub const MAX_MODEL_ALLELES: usize = 354;
 data! {
     pub enum Locus {
@@ -15,11 +15,11 @@ data! {
     }
 }
 impl Locus {
-    pub(crate) fn source_index(&self) -> usize {
+    pub(crate) fn source_locus(&self) -> &'static str {
         match self {
-            Self::Heavy => 0,
-            Self::Kappa => 1,
-            Self::Lambda => 2,
+            Self::Heavy => "IGH",
+            Self::Kappa => "IGK",
+            Self::Lambda => "IGL",
         }
     }
 }
@@ -53,6 +53,11 @@ impl ReferenceSelection {
         if self.species == references::Species::MouseC57Bl6 && self.loci != [Locus::Heavy] {
             return Err(Error::Invalid(
                 "mouse C57BL/6 reference scope is heavy-chain IGH only",
+            ));
+        }
+        if self.species == references::Species::MouseC57Bl6J && self.loci != [Locus::Lambda] {
+            return Err(Error::Invalid(
+                "mouse C57BL/6J source scope is lambda IGL only",
             ));
         }
         Ok(())
@@ -112,7 +117,7 @@ fn admitted(entry: &references::VReference, species: &references::Species) -> bo
 }
 fn model_revision(model: &Model) -> Result<String> {
     hash(
-        b"antibody-v-reference-model-5\0",
+        b"antibody-v-reference-model-6\0",
         &(profile::PROFILE_ENGINE, model),
         1 << 20,
     )
@@ -133,11 +138,15 @@ pub fn models(
     let corpus_revision = corpus.revision()?;
     let mut models = vec![];
     for locus in &selection.loci {
-        let source = locus.source_index();
+        let source_locus = locus.source_locus();
         let mut training_alleles = vec![];
         let mut omitted_alleles = vec![];
         let mut proteins = BTreeSet::new();
-        for entry in corpus.v_entries().iter().filter(|e| e.source == source) {
+        for entry in corpus
+            .v_entries()
+            .iter()
+            .filter(|e| corpus.sources()[e.source].locus == source_locus)
+        {
             if cancel() {
                 return Err(Error::Cancelled);
             }
@@ -198,6 +207,8 @@ pub fn models(
         }
         let admission = if selection.species == references::Species::Human {
             "Human admission: provider-functional V with canonical C23/C104; atypical reference facts remain in corpus"
+        } else if selection.species == references::Species::MouseC57Bl6J {
+            "Mouse C57BL/6J lambda admission: exact three provider-functional IGLV references with observed C23/W41/C104; source and phase policy remain explicit"
         } else {
             "Mouse C57BL/6 admission: provider-functional IGH V with canonical C23/W41/C104; three atypical functional reference facts remain in corpus"
         };
@@ -207,10 +218,12 @@ pub fn models(
                 "{} {} V-prefix IMGT reference scores",
                 if selection.species == references::Species::Human {
                     "Human"
+                } else if selection.species == references::Species::MouseC57Bl6J {
+                    "Mouse C57BL/6J lambda"
                 } else {
                     "Mouse C57BL/6"
                 },
-                corpus.sources()[source].locus
+                source_locus
             ),
             provenance: format!(
                 "{}; {}; {}; distinct protein count scores; not a calibrated classifier",
@@ -368,7 +381,7 @@ pub fn map_query(
         .ok_or(Error::Limit("V-reference aggregate cells"))?;
     let corpus_revision = models[0].corpus_revision.clone();
     let context_revision = hash(
-        b"antibody-v-reference-context-5\0",
+        b"antibody-v-reference-context-6\0",
         &(
             MAPPING_ENGINE,
             profile::PROFILE_ENGINE,
@@ -531,7 +544,7 @@ impl Mapping {
             corpus
                 .v_entries()
                 .iter()
-                .filter(|entry| entry.source == self.locus.source_index())
+                .filter(|entry| corpus.sources()[entry.source].locus == self.locus.source_locus())
         };
         if !self
             .training_alleles

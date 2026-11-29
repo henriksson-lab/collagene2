@@ -18,6 +18,9 @@ pub fn reference_label(references: &n::v_mapping::ReferenceSelection) -> String 
     let species = match references.species {
         n::references::Species::Human => "Human",
         n::references::Species::MouseC57Bl6 => "Mouse C57BL/6",
+        n::references::Species::MouseC57Bl6J => {
+            "Mouse C57BL/6J lambda V + provider all-strain lambda J"
+        }
     };
     let loci = references
         .loci
@@ -233,6 +236,21 @@ mod tests {
         assert!(validate_display_scope(&mouse, &alternate).is_err());
         assert!(numbering_scheme("unknown").is_err());
         assert!(region_definition("unknown").is_err());
+    }
+    #[test]
+    fn exact_mouse_lambda_scope_stays_explicit_and_does_not_reuse_heavy_or_human_rules() {
+        let lambda = n::v_mapping::ReferenceSelection {
+            species: n::references::Species::MouseC57Bl6J,
+            loci: vec![n::v_mapping::Locus::Lambda],
+        };
+        validate_display_scope(&lambda, &test_selection()).unwrap();
+        assert!(reference_label(&lambda).contains("C57BL/6J lambda"));
+        let mut unsupported = test_selection();
+        unsupported.region_definition = domain_tracks::RegionDefinition::North2011;
+        assert!(validate_display_scope(&lambda, &unsupported).is_err());
+        let mut wrong = lambda;
+        wrong.loci = vec![n::v_mapping::Locus::Heavy];
+        assert!(validate_display_scope(&wrong, &test_selection()).is_err());
     }
 }
 

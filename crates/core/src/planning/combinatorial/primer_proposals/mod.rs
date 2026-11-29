@@ -1,6 +1,6 @@
 //! Explicit library proposal review over the existing whole-construct primer kernel.
 //! Private sessions retain execution evidence; imported summaries cannot apply edits.
-use super::{Method, Recipe, SelectedConstruct, batch};
+use super::{MAX_INPUTS, Method, Recipe, SelectedConstruct, batch};
 use crate::{
     cloning::{
         assembly::{edited_primers as native, recipe},
@@ -63,7 +63,7 @@ dto! {
         pub name: String,
         pub state: State,
         pub row_revision: String,
-        #[serde(deserialize_with="collagene_model::decode::bounded_vec::<_, InputEventBinding, 24>")]
+        #[serde(deserialize_with="collagene_model::decode::bounded_vec::<_, InputEventBinding, { MAX_INPUTS }>")]
         pub source_bindings: Vec<InputEventBinding>,
         #[serde(deserialize_with="crate::encoding::required_option")]
         #[cfg_attr(feature="json-schema",schemars(required))]

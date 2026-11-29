@@ -59,14 +59,7 @@ pub struct GraphExportQuery {
     pub source: Source,
     pub representation: Representation,
 }
-#[derive(Debug, Clone, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct NativeExportQuery {
-    pub document: DocumentRef,
-    pub ids: sbol::ExportIds,
-    #[serde(default)]
-    pub accept_omissions: bool,
-}
+
 fn source_text(bytes: &[u8]) -> Result<String, ErrorData> {
     if bytes.len() > MAX_SOURCE_BYTES {
         return Err(bad("MCP SBOL source exceeds 4 MiB"));
@@ -293,25 +286,26 @@ impl CollageneServer {
             json!({"source":args.source,"source_hash":doc.revision(),"representation":args.representation,"artifact_id":artifact,"bytes":length,"blake3":hash,"filename":FILENAME,"mime_type":MIME,"encoding":"utf-8","authority":"Full local documentary graph exchange only, not a lab publication or material/verification grant."}),
         )
     }
-    pub(crate) fn sbol_export_native(
+    pub(crate) fn sbol_export_native_sequence(
         &self,
-        args: NativeExportQuery,
+        document: DocumentRef,
+        ids: sbol::ExportIds,
+        accept_omissions: bool,
     ) -> Result<CallToolResult, ErrorData> {
-        let molecule = self
-            .session
-            .store
-            .lock()
-            .unwrap()
-            .document(&args.document)?
-            .clone();
-        collagene_core::formats::fidelity::reference_export_guard(&molecule).map_err(bad)?;
-        let exported =
-            sbol::export_molecule(&molecule, &args.ids, ProjectionPolicy::AllowOmissions)
-                .map_err(bad)?;
-        if !args.accept_omissions && !exported.issues.is_empty() {
-            return output(
-                json!({"state":"review_required","document":args.document,"ids":args.ids,"issues":exported.issues,"artifact_id":null}),
-            );
+        let exported = {
+            let store = self.session.store.lock().unwrap();
+            let molecule = store.document(&document)?;
+            collagene_core::formats::fidelity::reference_export_guard(molecule).map_err(bad)?;
+            sbol::export_molecule(molecule, &ids, ProjectionPolicy::AllowOmissions).map_err(bad)?
+        };
+        if !accept_omissions && !exported.issues.is_empty() {
+            return output(json!({
+                "state": "review_required",
+                "document": document,
+                "ids": ids,
+                "issues": exported.issues,
+                "artifact_id": null
+            }));
         }
         let length = exported.bytes.len();
         let hash = blake3::hash(&exported.bytes).to_hex().to_string();
@@ -320,8 +314,19 @@ impl CollageneServer {
             MIME,
             FILENAME,
         )?;
-        output(
-            json!({"state":"prepared","profile":sbol::PROFILE,"document":args.document,"ids":args.ids,"issues":exported.issues,"artifact_id":artifact,"bytes":length,"blake3":hash,"filename":FILENAME,"mime_type":MIME,"encoding":"utf-8","authority":"Reviewed sequence-reference design exchange; no physical or verification authority. Source is unchanged."}),
-        )
+        output(json!({
+            "state": "prepared",
+            "profile": sbol::PROFILE,
+            "document": document,
+            "ids": ids,
+            "issues": exported.issues,
+            "artifact_id": artifact,
+            "bytes": length,
+            "blake3": hash,
+            "filename": FILENAME,
+            "mime_type": MIME,
+            "encoding": "utf-8",
+            "authority": "Reviewed sequence-reference design exchange; no physical or verification authority. Source is unchanged."
+        }))
     }
 }

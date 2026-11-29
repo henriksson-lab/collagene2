@@ -54,9 +54,9 @@ pub(crate) fn AssemblyStandardControls(
                 .methods
                 .standard
                 .as_ref()
-                .is_some_and(|s| s.reviews.len() >= 64)
+                .is_some_and(|s| s.reviews.len() >= 96)
             {
-                return Err("At most 64 phase reviews.".into());
+                return Err("At most 96 phase reviews.".into());
             }
             let roles = current.methods.role_ids(current.slots.len())?;
             let standard = StandardDraft::capture(

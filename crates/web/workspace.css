@@ -563,3 +563,17 @@
 .structure-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 .structure-hash, .structure-atom { overflow-wrap: anywhere; font-size: .8rem; }
 .structure-atom { border-left: 3px solid #418c9b; padding-left: .65rem; }
+
+.live-reaction-product {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 4px 8px;
+  padding: 10px;
+  border-bottom: 1px solid var(--border, #dce3e8);
+  cursor: pointer;
+}
+.live-reaction-product > input { grid-row: 1 / 4; }
+.live-reaction-product > strong,
+.live-reaction-product > span,
+.live-reaction-product > small { grid-column: 2; overflow-wrap: anywhere; }
+.live-reaction-product > small { color: var(--muted, #596773); }

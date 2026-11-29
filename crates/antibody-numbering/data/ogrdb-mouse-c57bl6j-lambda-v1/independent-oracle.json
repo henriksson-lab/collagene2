@@ -1,0 +1,370 @@
+{
+  "status": "Independent descriptive oracle, not runtime admission or numbering model",
+  "genetic_code": {
+    "table": 1,
+    "source": "https://ftp.ncbi.nih.gov/entrez/misc/data/gc.prt",
+    "sha256": "2aecbdd09ecc5e0d233c105090a593737298ef93d88f6bc0c1bef26df6051a04"
+  },
+  "v": [
+    {
+      "allele_id": "OGRDB:A00379",
+      "allele_ref": "OGRDB:Mus musculus/C57BL/6J_IGL:IGLV-DXAF.1",
+      "label": "IGLV-DXAF",
+      "gapped_label": "IGLV0-DXAF*00",
+      "functional": true,
+      "full_coding_length": 294,
+      "gapped_length": 336,
+      "imgt_1_104_protein": "QAVVTQESA-LTTSPGETVTLTCRSSTGAVT---TSNYANWVQEKPDHLFTGLIGGT-------NNRAPGVP-ARFSGSL--IGDKAALTITGAQTEDEAIYFC",
+      "anchors": {
+        "23": "C",
+        "41": "W",
+        "104": "C"
+      },
+      "cdrs": [
+        {
+          "kind": 1,
+          "imgt_columns": [
+            27,
+            38
+          ],
+          "ungapped_dna_half_open": [
+            75,
+            102
+          ],
+          "provider_interval_one_based_inclusive": [
+            76,
+            102
+          ],
+          "exact_correspondence": true,
+          "amino_acids": "TGAVTTSNY"
+        },
+        {
+          "kind": 2,
+          "imgt_columns": [
+            56,
+            65
+          ],
+          "ungapped_dna_half_open": [
+            153,
+            162
+          ],
+          "provider_interval_one_based_inclusive": [
+            154,
+            162
+          ],
+          "exact_correspondence": true,
+          "amino_acids": "GTN"
+        }
+      ],
+      "fwr3_end": 270,
+      "cdr3_start": 271,
+      "ungapped_nt_through_column104": 270
+    },
+    {
+      "allele_id": "OGRDB:A00381",
+      "allele_ref": "OGRDB:Mus musculus/C57BL/6J_IGL:IGLV-TXCK.1",
+      "label": "IGLV-TXCK",
+      "gapped_label": "IGLV0-TXCK*00",
+      "functional": true,
+      "full_coding_length": 313,
+      "gapped_length": 349,
+      "imgt_1_104_protein": "QLVLTQSSS-ASFSLGASAKLTCTLSSQHS-----TYTIEWYQQQPLKPPKYVMELKKD---GSHSTGDGIP-DRFSGSS--SGADRYLSISNIQPEDEAIYIC",
+      "anchors": {
+        "23": "C",
+        "41": "W",
+        "104": "C"
+      },
+      "cdrs": [
+        {
+          "kind": 1,
+          "imgt_columns": [
+            27,
+            38
+          ],
+          "ungapped_dna_half_open": [
+            75,
+            96
+          ],
+          "provider_interval_one_based_inclusive": [
+            76,
+            96
+          ],
+          "exact_correspondence": true,
+          "amino_acids": "SQHSTYT"
+        },
+        {
+          "kind": 2,
+          "imgt_columns": [
+            56,
+            65
+          ],
+          "ungapped_dna_half_open": [
+            147,
+            168
+          ],
+          "provider_interval_one_based_inclusive": [
+            148,
+            168
+          ],
+          "exact_correspondence": true,
+          "amino_acids": "LKKDGSH"
+        }
+      ],
+      "fwr3_end": 276,
+      "cdr3_start": 277,
+      "ungapped_nt_through_column104": 276
+    },
+    {
+      "allele_id": "OGRDB:A00380",
+      "allele_ref": "OGRDB:Mus musculus/C57BL/6J_IGL:IGLV-ZZ4C.1",
+      "label": "IGLV-ZZ4C",
+      "gapped_label": "IGLV0-ZZ4C*00",
+      "functional": true,
+      "full_coding_length": 294,
+      "gapped_length": 336,
+      "imgt_1_104_protein": "QAVVTQESA-LTTSPGGTVILTCRSSTGAVT---TSNYANWVQEKPDHLFTGLIGGT-------SNRAPGVP-VRFSGSL--IGDKAALTITGAQTEDDAMYFC",
+      "anchors": {
+        "23": "C",
+        "41": "W",
+        "104": "C"
+      },
+      "cdrs": [
+        {
+          "kind": 1,
+          "imgt_columns": [
+            27,
+            38
+          ],
+          "ungapped_dna_half_open": [
+            75,
+            102
+          ],
+          "provider_interval_one_based_inclusive": [
+            76,
+            102
+          ],
+          "exact_correspondence": true,
+          "amino_acids": "TGAVTTSNY"
+        },
+        {
+          "kind": 2,
+          "imgt_columns": [
+            56,
+            65
+          ],
+          "ungapped_dna_half_open": [
+            153,
+            162
+          ],
+          "provider_interval_one_based_inclusive": [
+            154,
+            162
+          ],
+          "exact_correspondence": true,
+          "amino_acids": "GTS"
+        }
+      ],
+      "fwr3_end": 270,
+      "cdr3_start": 271,
+      "ungapped_nt_through_column104": 270
+    }
+  ],
+  "j": [
+    {
+      "allele_id": "OGRDB:A02517",
+      "allele_ref": "OGRDB:Mus musculus:IGLJ-2ERU.1",
+      "label": "IGLJ-2ERU",
+      "gapped_label": "IGLJ0-2ERU*00",
+      "functional": true,
+      "coding_length": 38,
+      "gene_interval": [
+        1,
+        38
+      ],
+      "j_codon_frame": 2,
+      "j_cdr3_end": 8,
+      "anchor_zero_based": 7,
+      "anchor_codon": "TTC",
+      "anchor_residue": "F",
+      "anchor_phase": 1,
+      "literal_airr_frame_phase": 2,
+      "all_three_phase_translations": [
+        "LCFRQWNQGHCP",
+        "YVFGSGTKVTVL",
+        "MFSAVEPRSLS*"
+      ],
+      "fr4_from_declared_anchor": "FGSGTKVTVL",
+      "fr4_complete_codons": 10,
+      "trailing_bases": "G",
+      "canonical_FGxG": true
+    },
+    {
+      "allele_id": "OGRDB:A02512",
+      "allele_ref": "OGRDB:Mus musculus:IGLJ-ACBW.1",
+      "label": "IGLJ-ACBW",
+      "gapped_label": "IGLJ0-ACBW*00",
+      "functional": true,
+      "coding_length": 38,
+      "gene_interval": [
+        1,
+        38
+      ],
+      "j_codon_frame": 2,
+      "j_cdr3_end": 8,
+      "anchor_zero_based": 7,
+      "anchor_codon": "TTC",
+      "anchor_residue": "F",
+      "anchor_phase": 1,
+      "literal_airr_frame_phase": 2,
+      "all_three_phase_translations": [
+        "LCFRRWNQGHCP",
+        "YVFGGGTKVTVL",
+        "MFSAVEPRSLS*"
+      ],
+      "fr4_from_declared_anchor": "FGGGTKVTVL",
+      "fr4_complete_codons": 10,
+      "trailing_bases": "G",
+      "canonical_FGxG": true
+    },
+    {
+      "allele_id": "OGRDB:A02511",
+      "allele_ref": "OGRDB:Mus musculus:IGLJ-FMEA.1",
+      "label": "IGLJ-FMEA",
+      "gapped_label": "IGLJ0-FMEA*00",
+      "functional": true,
+      "coding_length": 38,
+      "gene_interval": [
+        1,
+        38
+      ],
+      "j_codon_frame": 2,
+      "j_cdr3_end": 8,
+      "anchor_zero_based": 7,
+      "anchor_codon": "TTC",
+      "anchor_residue": "F",
+      "anchor_phase": 1,
+      "literal_airr_frame_phase": 2,
+      "all_three_phase_translations": [
+        "LGVRWRNQTDCP",
+        "WVFGGGTKLTVL",
+        "GCSVEEPN*LS*"
+      ],
+      "fr4_from_declared_anchor": "FGGGTKLTVL",
+      "fr4_complete_codons": 10,
+      "trailing_bases": "G",
+      "canonical_FGxG": true
+    },
+    {
+      "allele_id": "OGRDB:A02513",
+      "allele_ref": "OGRDB:Mus musculus:IGLJ-KL6B.1",
+      "label": "IGLJ-KL6B",
+      "gapped_label": "IGLJ0-KL6B*00",
+      "functional": true,
+      "coding_length": 38,
+      "gene_interval": [
+        1,
+        38
+      ],
+      "j_codon_frame": 2,
+      "j_cdr3_end": 8,
+      "anchor_zero_based": 7,
+      "anchor_codon": "TTC",
+      "anchor_residue": "F",
+      "anchor_phase": 1,
+      "literal_airr_frame_phase": 2,
+      "all_three_phase_translations": [
+        "VYFRQWNQGHCP",
+        "FIFGSGTKVTVL",
+        "LFSAVEPRSLS*"
+      ],
+      "fr4_from_declared_anchor": "FGSGTKVTVL",
+      "fr4_complete_codons": 10,
+      "trailing_bases": "G",
+      "canonical_FGxG": true
+    },
+    {
+      "allele_id": "OGRDB:A02515",
+      "allele_ref": "OGRDB:Mus musculus:IGLJ-PG3G.1",
+      "label": "IGLJ-PG3G",
+      "gapped_label": "IGLJ0-PG3G*00",
+      "functional": true,
+      "coding_length": 42,
+      "gene_interval": [
+        1,
+        42
+      ],
+      "j_codon_frame": 2,
+      "j_cdr3_end": 8,
+      "anchor_zero_based": 7,
+      "anchor_codon": "TTC",
+      "anchor_residue": "F",
+      "anchor_phase": 1,
+      "literal_airr_frame_phase": 2,
+      "all_three_phase_translations": [
+        "LGVRRWNQIDCPR*",
+        "WVFGGGTRLTVLD",
+        "GCSEVEPD*LS*M"
+      ],
+      "fr4_from_declared_anchor": "FGGGTRLTVLD",
+      "fr4_complete_codons": 11,
+      "trailing_bases": "GA",
+      "canonical_FGxG": true
+    },
+    {
+      "allele_id": "OGRDB:A02514",
+      "allele_ref": "OGRDB:Mus musculus:IGLJ-UWMQ.1",
+      "label": "IGLJ-UWMQ",
+      "gapped_label": "IGLJ0-UWMQ*00",
+      "functional": true,
+      "coding_length": 38,
+      "gene_interval": [
+        1,
+        38
+      ],
+      "j_codon_frame": 2,
+      "j_cdr3_end": 8,
+      "anchor_zero_based": 7,
+      "anchor_codon": "TTT",
+      "anchor_residue": "F",
+      "anchor_phase": 1,
+      "literal_airr_frame_phase": 2,
+      "all_three_phase_translations": [
+        "RFFFLKWPIVCR",
+        "GSFSSNGLLYAG",
+        "VLFPQMAYCMQE"
+      ],
+      "fr4_from_declared_anchor": "FSSNGLLYAG",
+      "fr4_complete_codons": 10,
+      "trailing_bases": "G",
+      "canonical_FGxG": false
+    },
+    {
+      "allele_id": "OGRDB:A02516",
+      "allele_ref": "OGRDB:Mus musculus:IGLJ-XVAO.1",
+      "label": "IGLJ-XVAO",
+      "gapped_label": "IGLJ0-XVAO*00",
+      "functional": true,
+      "coding_length": 38,
+      "gene_interval": [
+        1,
+        38
+      ],
+      "j_codon_frame": 2,
+      "j_cdr3_end": 8,
+      "anchor_zero_based": 7,
+      "anchor_codon": "TTC",
+      "anchor_residue": "F",
+      "anchor_phase": 1,
+      "literal_airr_frame_phase": 2,
+      "all_three_phase_translations": [
+        "LGVRWRNQIDCP",
+        "WVFGGGTKLTVL",
+        "GCSVEEPN*LS*"
+      ],
+      "fr4_from_declared_anchor": "FGGGTKLTVL",
+      "fr4_complete_codons": 10,
+      "trailing_bases": "G",
+      "canonical_FGxG": true
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+Independent minimal YTK 2015 factual parameters. No original figures, prose, annotated collection, barcode sequence library or software redistributed. Original supplements are CC BY-NC 4.0; citations do not relicense those assets as MIT. No exact stock/function claim. See source locators.

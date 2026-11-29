@@ -2,6 +2,7 @@
 //! This emits reference facts, not species probabilities, a numbering model or
 //! a second domain-analysis engine. No network, filesystem or executable calls.
 mod input;
+pub mod lambda;
 #[cfg(test)]
 mod tests;
 
@@ -131,7 +132,7 @@ impl Prepared {
         if json != JSON || gapped != GAPPED {
             return Err(Error::Binding);
         }
-        let (raw, records) = input::decode(json, gapped)?;
+        let (raw, records) = input::decode(json, gapped, 114)?;
         let dataset = derive(&raw, &records)?;
         let identity = dataset.identity()?;
         Ok(Self { dataset, identity })
@@ -148,7 +149,7 @@ impl Prepared {
         use crate::references::{Corpus, JReference, SourcePolicy, Species};
         let d = &self.dataset;
         let corpus = Corpus {
-            version: 3,
+            version: 4,
             species: Species::MouseC57Bl6,
             source_policy: SourcePolicy::MousePinnedColumns {
                 gapped_sha256: GAPPED_SHA256.into(),
@@ -228,9 +229,13 @@ fn translate(dna: &str) -> Result<String> {
     )?;
     dna.as_bytes().chunks_exact(3).map(amino).collect()
 }
-fn joins(raw: &input::RawSet, records: &[input::GappedRecord]) -> Result<Vec<(usize, usize)>> {
+fn joins(
+    raw: &input::RawSet,
+    records: &[input::GappedRecord],
+    expected: usize,
+) -> Result<Vec<(usize, usize)>> {
     check(
-        raw.allele_descriptions.len() == 114 && records.len() == 114,
+        raw.allele_descriptions.len() == expected && records.len() == expected,
         "mouse source inventory",
     )?;
     let mut source_ids = BTreeSet::new();
@@ -250,7 +255,7 @@ fn joins(raw: &input::RawSet, records: &[input::GappedRecord]) -> Result<Vec<(us
         by_dna.entry(&a.coding_sequence).or_default().push(index);
     }
     let mut used = BTreeSet::new();
-    let mut mapped = Vec::with_capacity(114);
+    let mut mapped = Vec::with_capacity(expected);
     for (fasta_index, record) in records.iter().enumerate() {
         let ungapped = record.sequence.replace('.', "");
         let Some(indices) = by_dna.get(ungapped.as_str()) else {
@@ -372,7 +377,12 @@ fn v_reference(
     ))
 }
 
-fn j_segment(a: &input::Allele) -> Result<JSegment> {
+fn j_segment(
+    a: &input::Allele,
+    anchor_residue: u8,
+    codons: usize,
+    expected_tail: &str,
+) -> Result<JSegment> {
     let start = a.gene_start.ok_or(Error::Invalid("mouse J gene start"))?;
     let end = a.gene_end.ok_or(Error::Invalid("mouse J gene end"))?;
     let frame = a.j_codon_frame.ok_or(Error::Invalid("mouse J frame"))?;
@@ -387,20 +397,19 @@ fn j_segment(a: &input::Allele) -> Result<JSegment> {
         "mouse J coding interval",
     )?;
     check(
-        (1..=3).contains(&frame)
-            && anchor < a.coding_sequence.len()
-            && anchor % 3 == usize::from(frame - 1),
-        "mouse pinned J anchor/frame disagreement",
+        (1..=3).contains(&frame) && anchor < a.coding_sequence.len(),
+        "mouse J frame field/anchor bounds",
     )?;
     let complete = (a.coding_sequence.len() - anchor) / 3 * 3;
     let dna = &a.coding_sequence[anchor..anchor + complete];
     let trailing = &a.coding_sequence[anchor + complete..];
     let protein = translate(dna)?;
     check(
-        protein.len() == 11
-            && trailing == "G"
+        protein.len() == codons
+            && (4..=11).contains(&codons)
+            && trailing == expected_tail
             && !protein.contains('*')
-            && protein.as_bytes()[0] == b'W'
+            && protein.as_bytes()[0] == anchor_residue
             && protein.as_bytes()[1] == b'G'
             && protein.as_bytes()[3] == b'G',
         "mouse J FR4 extent/motif",
@@ -469,13 +478,13 @@ fn derive(raw: &input::RawSet, records: &[input::GappedRecord]) -> Result<Datase
             && raw.release_date == "2024-10-15T00:00:00"
             && raw.species.id == "NCBITAXON:10090"
             && raw.species.label == "Mus musculus"
-            && raw.species_subgroup == "C57BL/6"
-            && raw.species_subgroup_type == "strain"
+            && raw.species_subgroup.as_deref() == Some("C57BL/6")
+            && raw.species_subgroup_type.as_deref() == Some("strain")
             && raw.locus == "IGH"
             && !raw.author.is_empty(),
         "mouse pinned source identity",
     )?;
-    let mapped = joins(raw, records)?;
+    let mapped = joins(raw, records, 114)?;
     let mut joined = Vec::new();
     let mut v_entries = Vec::new();
     let mut j_segments = Vec::new();
@@ -519,7 +528,19 @@ fn derive(raw: &input::RawSet, records: &[input::GappedRecord]) -> Result<Datase
             v_entries.push(v);
             atypical.append(&mut anchors);
         } else {
-            j_segments.push(j_segment(a)?);
+            let frame = a
+                .j_codon_frame
+                .filter(|frame| (1..=3).contains(frame))
+                .ok_or(Error::Invalid("mouse heavy J frame"))?;
+            let anchor = a
+                .j_cdr3_end
+                .and_then(|anchor| anchor.checked_sub(1))
+                .ok_or(Error::Invalid("mouse heavy J anchor"))?;
+            check(
+                anchor % 3 == usize::from(frame - 1),
+                "mouse heavy pinned phase observation",
+            )?;
+            j_segments.push(j_segment(a, b'W', 11, "G")?);
         }
     }
     check(
@@ -550,8 +571,8 @@ fn derive(raw: &input::RawSet, records: &[input::GappedRecord]) -> Result<Datase
             j_records: j_segments.len(),
             excluded,
         },
-        species_subgroup: raw.species_subgroup.clone(),
-        species_subgroup_type: raw.species_subgroup_type.clone(),
+        species_subgroup: "C57BL/6".into(),
+        species_subgroup_type: "strain".into(),
         license: "CC0-1.0".into(),
         license_url: "https://ogrdb.airr-community.org/render_page/licensing_statement.html".into(),
         captures: [

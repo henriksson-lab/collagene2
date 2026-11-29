@@ -116,6 +116,14 @@ fn new_operation(kind: &str, source: Source) -> Operation {
             template: source,
             base: TailingBase::A,
         },
+        "golden_gate" => {
+            let options = collagene_core::cloning::golden_gate::GoldenGateOptions::default();
+            Operation::GoldenGate {
+                templates: vec![source],
+                candidate_index: options.max_products,
+                options,
+            }
+        }
         "ligate" => Operation::Ligate {
             options: Default::default(),
             fragments: vec![OrientedSource {
@@ -201,6 +209,52 @@ struct EditFrame {
     operation: Operation,
 }
 
+#[derive(Clone, Copy)]
+struct SourceRows {
+    sources: RwSignal<Vec<Source>>,
+    reverse: RwSignal<Vec<bool>>,
+    page: RwSignal<usize>,
+}
+impl SourceRows {
+    fn swap(self, left: usize, right: usize) {
+        let length = self.sources.with_untracked(Vec::len);
+        if left >= length || right >= length || self.reverse.with_untracked(Vec::len) != length {
+            return;
+        }
+        batch(|| {
+            self.sources.update(|rows| rows.swap(left, right));
+            self.reverse.update(|rows| rows.swap(left, right));
+        });
+    }
+    fn remove(self, index: usize) {
+        let length = self.sources.with_untracked(Vec::len);
+        if length <= 1 || index >= length || self.reverse.with_untracked(Vec::len) != length {
+            return;
+        }
+        batch(|| {
+            self.sources.update(|rows| {
+                rows.remove(index);
+            });
+            self.reverse.update(|rows| {
+                rows.remove(index);
+            });
+            self.page
+                .update(|page| *page = (*page).min((length - 2) / 6));
+        });
+    }
+    fn append(self, source: Source, maximum: usize) {
+        let length = self.sources.with_untracked(Vec::len);
+        if length >= maximum || self.reverse.with_untracked(Vec::len) != length {
+            return;
+        }
+        batch(|| {
+            self.sources.update(|rows| rows.push(source));
+            self.reverse.update(|rows| rows.push(false));
+            self.page.set(length / 6);
+        });
+    }
+}
+
 #[component]
 pub fn PlanEditingView(
     candidate: Candidate,
@@ -208,6 +262,31 @@ pub fn PlanEditingView(
     input_sources: Memo<Vec<SourceInfo>>,
     capture_input: Callback<(String, EventBinding), Result<PlanInput, String>>,
     on_apply: Callback<DesignPlan, Result<(), String>>,
+    bind_reaction_target: Callback<
+        collagene_core::cloning::golden_gate::plan_reaction::Request,
+        Result<
+            (
+                collagene_core::cloning::golden_gate::plan_reaction::Request,
+                collagene_model::Molecule,
+            ),
+            String,
+        >,
+    >,
+    bind_joint: Callback<
+        (
+            DesignPlan,
+            crate::protocol::hierarchical_fusion_edit::model::Settings,
+        ),
+        Result<
+            (
+                collagene_core::documents::workspace::Workspace,
+                collagene_core::cloning::golden_gate::hierarchical_fusion::Request,
+            ),
+            String,
+        >,
+    >,
+    source_generation: RwSignal<u64>,
+    validate_joint_scope: Callback<(), Result<(), String>>,
     on_close: Callback<()>,
     #[prop(optional)] bound_input_ids: Vec<String>,
 ) -> impl IntoView {
@@ -237,8 +316,24 @@ pub fn PlanEditingView(
     let kind = RwSignal::new("pcr".to_string());
     let status = RwSignal::new(String::new());
     let frame = RwSignal::new(None::<Arc<EditFrame>>);
+    let joint_open = RwSignal::new(false);
     let generation = RwSignal::new(0u64);
     let stale = Memo::new(move |_| epoch.get() != opened_epoch);
+    let invalidation = RwSignal::new(0u64);
+    Effect::new(move |_| {
+        name.with(|_| ());
+        inputs.with(|_| ());
+        steps.with(|_| ());
+        standard.with(|_| ());
+        invalidation.update(|value| *value = value.wrapping_add(1));
+        // A changed plan needs a fresh roster of reaction and producer identities.
+        joint_open.set(false);
+    });
+    Effect::new(move |_| {
+        if frame.with(Option::is_some) {
+            joint_open.set(false);
+        }
+    });
     let input_labels = Memo::new(move |_| {
         inputs.with(|rows| {
             rows.iter()
@@ -304,6 +399,30 @@ pub fn PlanEditingView(
         plan.inputs = inputs
             .with_untracked(|inputs| inputs.iter().map(|input| input.as_ref().clone()).collect());
         Ok(plan)
+    });
+    let stage_joint = Callback::new(move |mut plan: DesignPlan| -> Result<(), String> {
+        validate_joint_scope.run(())?;
+        if stale.get_untracked() || frame.with_untracked(Option::is_some) {
+            return Err("The current plan editor changed. Reopen junction review.".into());
+        }
+        inputs.with_untracked(|inputs| {
+            if inputs.len() != plan.inputs.len()
+                || inputs.iter().zip(&plan.inputs).any(|(input, returned)| {
+                    input.id != returned.id
+                        || input.revision != returned.revision
+                        || input.molecule != returned.molecule
+                })
+            {
+                return Err("Joint placement changed an original source.".to_string());
+            }
+            Ok(())
+        })?;
+        batch(|| {
+            steps.set(std::mem::take(&mut plan.steps));
+            standard.set(plan.standard.take());
+        });
+        status.set("Selected placements staged. Apply edited candidate to keep this plan.".into());
+        Ok(())
     });
     let install_edit = Callback::new(move |mut plan: DesignPlan| {
         batch(|| {
@@ -506,7 +625,7 @@ pub fn PlanEditingView(
             });
             choices
         });
-        view! {<OperationEditor edit choices stale on_cancel=Callback::new(move|()|frame.set(None)) on_commit=Callback::new(move|operation:Operation|{
+        view! {<OperationEditor edit choices stale current_plan bind_reaction_target invalidation on_cancel=Callback::new(move|()|frame.set(None)) on_commit=Callback::new(move|operation:Operation|{
             if stale.get_untracked(){return Err("Workspace changed; reopen the plan editor.".into());}
             let plan = current_plan.run(())?;
             let result = if inserting { plan.inserted(at, operation) } else { plan.replaced(at, operation) }.map_err(error)?;
@@ -541,11 +660,37 @@ pub fn PlanEditingView(
             <div class="plan-edit-actions"><button class="text-tool" disabled=move||input_page.get()==0 on:click=move|_|input_page.update(|p|*p=p.saturating_sub(1))>"Previous inputs"</button><button class="text-tool" disabled=move||{(input_page.get()+1)*10>=inputs.with(|rows|rows.len())} on:click=move|_|input_page.update(|p|*p+=1)>"Next inputs"</button></div>
         </details>
         <details><summary>"Add source input"</summary><p class="helper">"Choose the original material and a new input ID. The independent target is not source material."</p><div class="plan-edit-grid"><label>"New input ID"<input aria-label="New plan input ID" maxlength="128" prop:value=move||new_id.get() on:input=move|e|new_id.set(event_target_value(&e))/></label><label>"Source document version"<select aria-label="New plan input source" prop:value=move||new_source.get() on:change=move|e|new_source.set(event_target_value(&e))><option value="">"Choose source…"</option>{move||input_sources.with(|sources|sources.iter().map(|source|view!{<option value=binding_key(&source.binding)>{format!("{} · {}…",source.name,short(&source.binding.revision))}</option>}).collect_view())}</select></label></div><button class="button secondary" on:click=add_input>"Add input version"</button></details>
+        <details><summary>"Review placements across stages"</summary>
+            <p class="helper">"Compare junction choices across explicitly selected Golden Gate reactions in this one plan."</p>
+            <button class="button secondary" disabled=move || stale.get() || frame.with(Option::is_some) || joint_open.get()
+                on:click=move |_| joint_open.set(true)>"Review joint placements"</button>
+        </details>
+        <Show when=move || joint_open.get()>
+            <crate::protocol::hierarchical_fusion_edit::JointFusionEditor current_plan bind=bind_joint stage=stage_joint
+                epoch invalidation source_generation stale validate_scope=validate_joint_scope
+                on_close=Callback::new(move |()| joint_open.set(false))/>
+        </Show>
+        <details open><summary>"Assembly stages"</summary>
+            <p class="helper">"Each stage consumes original inputs or actual products of earlier steps. Add another reaction with New operation below; all stages remain in this one candidate and keep the same independent final target."</p>
+            {move || steps.with(|rows| rows.iter().enumerate().filter(|(_,operation)| matches!(operation,
+                Operation::GoldenGate { .. } | Operation::SelectedGoldenGate { .. } | Operation::Ligate { .. }
+                    | Operation::HomologyAssembly { .. } | Operation::HomologyAnnealing { .. }
+                    | Operation::PhysicalRecombine { .. } | Operation::RecombineReference { .. }
+                    | Operation::MultiSiteRecombineReference { .. } | Operation::TopoActions { .. }
+            )).enumerate().map(|(stage,(index,operation))| {
+                let label=format!("Stage {} · {} · step {}",stage+1,title(operation),index+1);
+                let dependencies=operation.sources().into_iter().map(|source| match source {
+                    Source::Input(id)=>format!("input {id}"),Source::Step(producer)=>format!("step {} product",producer+1),
+                }).collect::<Vec<_>>().join(", ");
+                view!{<div class="plan-edit-row"><button class="text-tool" disabled=move||frame.with(Option::is_some)
+                    on:click=move|_|start_edit.run((index,false))>{label}</button><p class="helper">{dependencies}</p></div>}
+            }).collect_view())}
+        </details>
         <h3>"Ordered steps"</h3>
         <For each=move||steps.with(|rows|(page.get()*10..rows.len().min((page.get()+1)*10)).collect::<Vec<_>>()) key=|i|*i children=move|i|view!{<div class="plan-edit-row" class:active=move||selected.get()==i><button class="text-tool" disabled=move||frame.with(Option::is_some) on:click=move|_|selected.set(i)>{move||steps.with(|rows|rows.get(i).map(|op|format!("{}. {}",i+1,title(op))).unwrap_or_default())}</button></div>}/>
         <div class="plan-edit-actions"><button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous steps"</button><button class="text-tool" disabled=move||{(page.get()+1)*10>=steps.with(|rows|rows.len())} on:click=move|_|page.update(|p|*p+=1)>"Next steps"</button></div>
         <div class="plan-edit-actions"><button class="button secondary" disabled=move||frame.with(Option::is_some)||steps.with(|rows|rows.is_empty()) on:click=move|_|start_edit.run((selected.get_untracked(),false))>"Edit selected step"</button><button class="text-tool" disabled=move||frame.with(Option::is_some)||selected.get()==0 on:click=move|_|move_step.run(selected.get_untracked().saturating_sub(1))>"Move earlier"</button><button class="text-tool" disabled=move||frame.with(Option::is_some)||{selected.get()+1>=steps.with(|rows|rows.len())} on:click=move|_|move_step.run(selected.get_untracked()+1)>"Move later"</button><button class="text-tool" disabled=move||frame.with(Option::is_some)||steps.with(|rows|rows.is_empty()) on:click=remove>"Remove selected step"</button></div>
-        <label>"New operation"<select aria-label="New plan operation" prop:value=move||kind.get() on:change=move|e|kind.set(event_target_value(&e))>{[("pcr","PCR"),("digest","Restriction digest"),("resect-three","Explicit 3′ source resection"),("anneal","Oligo annealing"),("treatment","End treatment"),("repair","End repair"),("tail","3′ tailing"),("ligate","Ordered ligation")].into_iter().map(|(value,label)|view!{<option value=value>{label}</option>}).collect_view()}</select></label>
+        <label>"New operation"<select aria-label="New plan operation" prop:value=move||kind.get() on:change=move|e|kind.set(event_target_value(&e))>{[("pcr","PCR"),("digest","Restriction digest"),("resect-three","Explicit 3′ source resection"),("anneal","Oligo annealing"),("treatment","End treatment"),("repair","End repair"),("tail","3′ tailing"),("ligate","Ordered ligation"),("golden_gate","Golden Gate reaction")].into_iter().map(|(value,label)|view!{<option value=value>{label}</option>}).collect_view()}</select></label>
         <div class="plan-edit-actions"><button class="button secondary" disabled=move||frame.with(Option::is_some)||steps.with(|rows|rows.len()>=1000) on:click=move|_|start_edit.run((selected.get_untracked().min(steps.with_untracked(|rows|rows.len())),true))>"Insert before selected step"</button><button class="button secondary" disabled=move||frame.with(Option::is_some)||steps.with(|rows|rows.len()>=1000) on:click=move|_|start_edit.run((steps.with_untracked(|rows|rows.len()),true))>"Append step"</button></div>
         <For each=editing_rows key=editing_key children=editing_child/>
         <p class="helper">"Moves preserve dependencies and are refused if a source would follow its consumer. A referenced step must be disconnected before removal."</p>
@@ -724,6 +869,18 @@ fn OperationEditor(
     edit: Arc<EditFrame>,
     choices: Memo<Vec<(String, String)>>,
     stale: Memo<bool>,
+    current_plan: Callback<(), Result<DesignPlan, String>>,
+    bind_reaction_target: Callback<
+        collagene_core::cloning::golden_gate::plan_reaction::Request,
+        Result<
+            (
+                collagene_core::cloning::golden_gate::plan_reaction::Request,
+                collagene_model::Molecule,
+            ),
+            String,
+        >,
+    >,
+    invalidation: RwSignal<u64>,
     on_commit: Callback<Operation, Result<(), String>>,
     on_cancel: Callback<()>,
 ) -> impl IntoView {
@@ -739,12 +896,27 @@ fn OperationEditor(
         Operation::Ligate { fragments, .. } => {
             fragments.iter().map(|f| f.reverse).collect::<Vec<_>>()
         }
-        _ => vec![],
+        _ => vec![false; edit.operation.sources().len()],
     });
     let source_page = RwSignal::new(0usize);
+    let source_rows = SourceRows {
+        sources,
+        reverse,
+        page: source_page,
+    };
     let status = RwSignal::new(String::new());
     let is_ligation = matches!(edit.operation, Operation::Ligate { .. });
+    let is_golden_gate = matches!(
+        edit.operation,
+        Operation::GoldenGate { .. } | Operation::SelectedGoldenGate { .. }
+    );
+    let is_collection = is_ligation || is_golden_gate;
+    let source_limit = if is_golden_gate { 32 } else { 1000 };
     let params=match &edit.operation {
+        Operation::GoldenGate { options, .. } | Operation::SelectedGoldenGate { options, .. } =>
+            view! {<crate::protocol::plan_reaction_edit::GoldenGateStepEditor options=options.clone()
+                index=edit.index insert=edit.insert sources current_plan bind_target=bind_reaction_target
+                invalidation stale on_commit/>}.into_any(),
         Operation::Pcr{..}|Operation::PcrWithMismatches{..}=>view!{<div class="plan-edit-grid">
             {text_field(fields,"Forward primer name",|f|&f.forward_name,|f,v|f.forward_name=v)}{text_field(fields,"Forward annealing domain (5′→3′)",|f|&f.forward_domain,|f,v|f.forward_domain=v)}{text_field(fields,"Forward 5′ tail",|f|&f.forward_tail,|f,v|f.forward_tail=v)}
             {text_field(fields,"Reverse primer name",|f|&f.reverse_name,|f,v|f.reverse_name=v)}{text_field(fields,"Reverse annealing domain (5′→3′)",|f|&f.reverse_domain,|f,v|f.reverse_domain=v)}{text_field(fields,"Reverse 5′ tail",|f|&f.reverse_tail,|f,v|f.reverse_tail=v)}
@@ -783,13 +955,15 @@ fn OperationEditor(
                 if refs.is_empty() || refs.len() > 1000 {
                     return Err("Choose 1–1,000 ordered ligation fragments.".into());
                 }
+                if flags.len() != refs.len() {
+                    return Err(
+                        "Ligation source orientation count changed; reopen this operation.".into(),
+                    );
+                }
                 let fragments = refs
                     .into_iter()
-                    .enumerate()
-                    .map(|(i, source)| OrientedSource {
-                        source,
-                        reverse: flags.get(i).copied().unwrap_or(false),
-                    })
+                    .zip(flags)
+                    .map(|(source, reverse)| OrientedSource { source, reverse })
                     .collect();
                 let Operation::Ligate { options, .. } = &op else {
                     return Err("Expected a ligation operation.".into());
@@ -919,13 +1093,68 @@ fn OperationEditor(
     let truncated = detail.chars().count() > 50_000;
     let detail = detail.chars().take(50_000).collect::<String>();
     view! {<fieldset class="plan-edit-operation" disabled=move||stale.get()><legend>{format!("{} step {} · {}",if edit.insert{"Insert"}else{"Edit"},edit.index+1,title(&edit.operation))}</legend>
-        <h4>"Sources"</h4><p class="helper">"Select exact bound inputs or products of earlier steps. Source selection does not establish compatible chemistry."</p>
-        <For each=move||sources.with(|rows|(source_page.get()*6..rows.len().min((source_page.get()+1)*6)).collect::<Vec<_>>()) key=|i|*i children=move|i|view!{<div class="plan-edit-source">
-            <label>{source_labels.with_value(|labels|labels.get(i).cloned().unwrap_or_else(||format!("Fragment {}",i+1)))}<select aria-label=format!("Step source {}",i+1) prop:value=move||sources.with(|rows|rows.get(i).map(source_key).unwrap_or_default()) on:change=move|e|match parse_source(&event_target_value(&e)){Ok(source)=>sources.update(|rows|if let Some(row)=rows.get_mut(i){*row=source}),Err(e)=>status.set(e)}>{move||choices.with(|rows|rows.iter().map(|(value,label)|view!{<option value=value.clone()>{label.clone()}</option>}).collect_view())}</select></label>
-            <Show when=move||is_ligation><div class="plan-edit-actions"><label class="checkbox-label"><input type="checkbox" prop:checked=move||reverse.with(|rows|rows.get(i).copied().unwrap_or(false)) on:change=move|e|reverse.update(|rows|if let Some(row)=rows.get_mut(i){*row=event_target_checked(&e)})/>"Reverse fragment"</label><button class="text-tool" disabled=i==0 on:click=move|_|{if i>0{sources.update(|rows|rows.swap(i,i-1));reverse.update(|rows|rows.swap(i,i-1));}}>"Earlier fragment"</button><button class="text-tool" disabled=move||{i+1>=sources.with(|rows|rows.len())} on:click=move|_|{if i+1<sources.with_untracked(|rows|rows.len()){sources.update(|rows|rows.swap(i,i+1));reverse.update(|rows|rows.swap(i,i+1));}}>"Later fragment"</button><button class="text-tool" disabled=move||sources.with(|rows|rows.len()<=1) on:click=move|_|{sources.update(|rows|{rows.remove(i);});reverse.update(|rows|{rows.remove(i);});source_page.update(|page|*page=(*page).min(sources.with_untracked(|rows|rows.len().saturating_sub(1)/6)));}>"Remove fragment"</button></div></Show>
-        </div>}/>
-        <div class="plan-edit-actions"><button class="text-tool" disabled=move||source_page.get()==0 on:click=move|_|source_page.update(|p|*p=p.saturating_sub(1))>"Previous source references"</button><button class="text-tool" disabled=move||{(source_page.get()+1)*6>=sources.with(|rows|rows.len())} on:click=move|_|source_page.update(|p|*p+=1)>"Next source references"</button><Show when=move||is_ligation><button class="button secondary" disabled=move||sources.with(|rows|rows.len()>=1000) on:click=move|_|{if let Some((key,_))=choices.with_untracked(|rows|rows.first().cloned()){if let Ok(source)=parse_source(&key){sources.update(|rows|rows.push(source));reverse.update(|rows|rows.push(false));source_page.set(sources.with_untracked(|rows|rows.len().saturating_sub(1)/6));}}}>"Add ligation fragment"</button></Show></div>
+        <h4>"Sources"</h4>
+        <p class="helper">"Select exact bound inputs or products of earlier steps. Source selection does not establish compatible chemistry."</p>
+        <For each=move || sources.with(|rows| {
+            (source_page.get()*6..rows.len().min((source_page.get()+1)*6)).collect::<Vec<_>>()
+        }) key=|index| *index children=move |index| view! {
+            <div class="plan-edit-source">
+                <label>
+                    {source_labels.with_value(|labels| labels.get(index).cloned().unwrap_or_else(|| {
+                        format!("{} {}", if is_golden_gate {"Substrate"} else {"Fragment"}, index+1)
+                    }))}
+                    <select aria-label=format!("Step source {}",index+1)
+                        prop:value=move || sources.with(|rows| rows.get(index).map(source_key).unwrap_or_default())
+                        on:change=move |event| match parse_source(&event_target_value(&event)) {
+                            Ok(source) => sources.update(|rows| if let Some(row)=rows.get_mut(index) { *row=source; }),
+                            Err(error) => status.set(error),
+                        }>
+                        {move || choices.with(|rows| rows.iter().map(|(value,label)| {
+                            view! {<option value=value.clone()>{label.clone()}</option>}
+                        }).collect_view())}
+                    </select>
+                </label>
+                <Show when=move || is_collection>
+                    <div class="plan-edit-actions">
+                        <Show when=move || is_ligation>
+                            <label class="checkbox-label">
+                                <input type="checkbox"
+                                    prop:checked=move || reverse.with(|rows| rows.get(index).copied().unwrap_or(false))
+                                    on:change=move |event| reverse.update(|rows| if let Some(row)=rows.get_mut(index) {
+                                        *row=event_target_checked(&event);
+                                    })/>
+                                "Reverse fragment"
+                            </label>
+                        </Show>
+                        <button class="text-tool" disabled=index==0 on:click=move |_| {
+                            if index>0 { source_rows.swap(index,index-1); }
+                        }>"Earlier source"</button>
+                        <button class="text-tool" disabled=move || index+1>=sources.with(Vec::len)
+                            on:click=move |_| source_rows.swap(index,index+1)>"Later source"</button>
+                        <button class="text-tool" disabled=move || sources.with(Vec::len)<=1
+                            on:click=move |_| source_rows.remove(index)>"Remove source"</button>
+                    </div>
+                </Show>
+            </div>
+        }/>
+        <div class="plan-edit-actions">
+            <button class="text-tool" disabled=move || source_page.get()==0
+                on:click=move |_| source_page.update(|page| *page=page.saturating_sub(1))>"Previous sources"</button>
+            <button class="text-tool" disabled=move || (source_page.get()+1)*6>=sources.with(Vec::len)
+                on:click=move |_| source_page.update(|page| *page+=1)>"Next sources"</button>
+            <Show when=move || is_collection>
+                <button class="button secondary" disabled=move || sources.with(Vec::len)>=source_limit
+                    on:click=move |_| {
+                        if let Some((key,_))=choices.with_untracked(|rows| rows.first().cloned()) {
+                            match parse_source(&key) {
+                                Ok(source) => source_rows.append(source,source_limit),
+                                Err(error) => status.set(error),
+                            }
+                        }
+                    }>{if is_ligation {"Add ligation fragment"} else {"Add reaction substrate"}}</button>
+            </Show>
+        </div>
         {params}<details><summary>"Existing operation details"</summary><pre>{detail}</pre>{truncated.then(||view!{<p class="helper">"Long preparation details are abbreviated here. Use the existing method panel for its full preparation controls."</p>})}</details>
-        <div class="plan-edit-actions"><button class="button primary" on:click=commit>{if edit.insert{"Insert step declaration"}else{"Replace step declaration"}}</button><button class="button secondary" on:click=move|_|on_cancel.run(())>"Discard step edits"</button></div><p role="status">{move||status.get()}</p>
+        <div class="plan-edit-actions"><Show when=move||!is_golden_gate><button class="button primary" on:click=commit>{if edit.insert{"Insert step declaration"}else{"Replace step declaration"}}</button></Show><button class="button secondary" on:click=move|_|on_cancel.run(())>"Discard step edits"</button></div><p role="status">{move||status.get()}</p>
     </fieldset>}
 }

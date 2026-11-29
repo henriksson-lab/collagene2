@@ -479,7 +479,7 @@ fn saved_primer_table_is_atomic_presentation_and_omission_does_not_break_materia
     let keys = w
         .attachments
         .iter()
-        .filter(|(_, a)| a.kind == "oligo-table-v1")
+        .filter(|(_, a)| a.kind == collagene_core::formats::oligos::TABLE_KIND)
         .map(|(h, _)| h.clone())
         .collect::<Vec<_>>();
     assert_eq!(keys.len(), 1);

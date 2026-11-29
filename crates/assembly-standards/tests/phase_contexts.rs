@@ -512,10 +512,12 @@ fn complete_partition_requires_actual_body_coverage_and_prior_claims_remain_unas
         collagene_assembly_standards::rules::PriorRequirement {
             id: "previous-stage".into(),
             consumer_slot: "a".into(),
-            producer: collagene_assembly_standards::rules::ProducerPhase::ThisDefinition {
-                phase_id: "producer".into(),
-            },
-            output_context_id: "whole".into(),
+            producers: vec![
+                collagene_assembly_standards::rules::ProducerRef::ThisDefinition {
+                    phase_id: "producer".into(),
+                    output_context_id: "whole".into(),
+                },
+            ],
             use_policy: collagene_assembly_standards::rules::PriorUse::ExactSourceOccurrence,
             source_ids: vec![definition.sources[0].id.clone()],
         },

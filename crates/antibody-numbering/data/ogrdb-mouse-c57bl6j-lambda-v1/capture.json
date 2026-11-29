@@ -1,0 +1,90 @@
+[
+  {
+    "file": "ogrdb-license.html",
+    "url": "https://ogrdb.airr-community.org/render_page/licensing_statement.html",
+    "final_url": "https://ogrdb.airr-community.org/render_page/licensing_statement.html",
+    "bytes": 27040,
+    "sha256": "cad769771946f9dad2feb9632278ea4fa98b72c217b762c123c052032d8e9d49",
+    "retrieved_utc": "2026-11-29T11:00:58.597231+00:00"
+  },
+  {
+    "file": "imgt-terms.html",
+    "url": "https://imgt.org/about/termsofuse.php",
+    "final_url": "https://imgt.org/about/termsofuse.php",
+    "bytes": 15176,
+    "sha256": "c6f60da832255a20086021ba6b23843ade8f432676f1703de693605d24ca4bcc",
+    "retrieved_utc": "2026-11-29T11:00:58.985989+00:00"
+  },
+  {
+    "file": "ogrdb-species.json",
+    "url": "https://ogrdb.airr-community.org/api_v2/germline/species",
+    "final_url": "https://ogrdb.airr-community.org/api_v2/germline/species",
+    "bytes": 355,
+    "sha256": "81dfbeed061ac3dc95ef77d59a7112681434564f1c39492f0bf278090a4d1413",
+    "retrieved_utc": "2026-11-29T11:00:59.558272+00:00"
+  },
+  {
+    "file": "ogrdb-mouse-sets.json",
+    "url": "https://ogrdb.airr-community.org/api_v2/germline/sets/10090",
+    "final_url": "https://ogrdb.airr-community.org/api_v2/germline/sets/10090",
+    "bytes": 13506,
+    "sha256": "87f0c60248265ddde23e3b44ca01214a8501ecc20b067739e9236b9c1e19e463",
+    "retrieved_utc": "2026-11-29T11:01:00.286960+00:00"
+  },
+  {
+    "file": "ogrdb-rhesus-sets.json",
+    "url": "https://ogrdb.airr-community.org/api_v2/germline/sets/9544",
+    "final_url": "https://ogrdb.airr-community.org/api_v2/germline/sets/9544",
+    "bytes": 825,
+    "sha256": "20fcaab455722581d709e015682538ca4bd2aaaf0fa84b10876fd756ea4ab06d",
+    "retrieved_utc": "2026-11-29T11:01:00.844600+00:00"
+  },
+  {
+    "file": "mouse-c57bl6j-iglv-v1.json",
+    "url": "https://ogrdb.airr-community.org/api_v2/germline/set/10090.C57BL.sl.6J%20IGLV.C57BL.sl.6J/1",
+    "final_url": "https://ogrdb.airr-community.org/api_v2/germline/set/10090.C57BL.sl.6J%20IGLV.C57BL.sl.6J/1",
+    "bytes": 8152,
+    "sha256": "6a669951a30c635beb84dc142e67222ad130d8bee4c4cad626ed87643ab8dd8d",
+    "retrieved_utc": "2026-11-29T11:01:58.257369+00:00"
+  },
+  {
+    "file": "mouse-c57bl6j-iglv-v1-gapped.fasta",
+    "url": "https://ogrdb.airr-community.org/api_v2/germline/set/10090.C57BL.sl.6J%20IGLV.C57BL.sl.6J/1/gapped",
+    "final_url": "https://ogrdb.airr-community.org/api_v2/germline/set/10090.C57BL.sl.6J%20IGLV.C57BL.sl.6J/1/gapped",
+    "bytes": 1084,
+    "sha256": "487a1b335ffd369335059816a8b3d48b7eb01aefb6fcd618c8a223ebd8677e0a",
+    "retrieved_utc": "2026-11-29T11:01:58.824960+00:00"
+  },
+  {
+    "file": "mouse-iglj-v1.json",
+    "url": "https://ogrdb.airr-community.org/api_v2/germline/set/10090.IGLJ%20%28all%20strains%29/1",
+    "final_url": "https://ogrdb.airr-community.org/api_v2/germline/set/10090.IGLJ%20%28all%20strains%29/1",
+    "bytes": 10851,
+    "sha256": "75726a61815f14f10d9c8a7d1f2b172af5fcd4a61f873a8e9d52332a2064e652",
+    "retrieved_utc": "2026-11-29T11:01:59.419573+00:00"
+  },
+  {
+    "file": "mouse-iglj-v1-gapped.fasta",
+    "url": "https://ogrdb.airr-community.org/api_v2/germline/set/10090.IGLJ%20%28all%20strains%29/1/gapped",
+    "final_url": "https://ogrdb.airr-community.org/api_v2/germline/set/10090.IGLJ%20%28all%20strains%29/1/gapped",
+    "bytes": 382,
+    "sha256": "32358f5a892dbc5d5789e06f94e3a2e13461b364a03ab410468f7640f284e1ab",
+    "retrieved_utc": "2026-11-29T11:01:59.971620+00:00"
+  },
+  {
+    "file": "imgt-vquest-README.txt",
+    "url": "https://www.imgt.org/download/V-QUEST/README.txt",
+    "final_url": "https://www.imgt.org/download/V-QUEST/README.txt",
+    "bytes": 6260,
+    "sha256": "5e4c12fb107f72621d1c091c0ba5ff2f107eaf26f55830f539946b6da29bd9f8",
+    "retrieved_utc": "2026-11-29T11:02:00.199500+00:00"
+  },
+  {
+    "file": "imgt-release.txt",
+    "url": "https://www.imgt.org/download/V-QUEST/IMGT_vquest_release.txt",
+    "final_url": "https://www.imgt.org/download/V-QUEST/IMGT_vquest_release.txt",
+    "bytes": 26,
+    "sha256": "75a59e4171ad5e476c31921d6241c65e00bd599a96e8eb0a12e0652a03f4a21d",
+    "retrieved_utc": "2026-11-29T11:02:00.406042+00:00"
+  }
+]

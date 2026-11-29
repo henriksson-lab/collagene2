@@ -10,11 +10,14 @@ use collagene_assembly_standards::{
     assessment::{Limits, Severity},
     input::{Axis, Context, Input, Item, Span},
     profile::Profile,
-    rules::{PriorUse, ProducerPhase, RuleIssue},
+    rules::{PriorUse, ResolvedProducer, RuleIssue},
 };
 use collagene_model::{Alphabet, Error, Topology};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+
+#[cfg(test)]
+use collagene_assembly_standards::rules::ProducerRef;
 
 pub const DECLARED_ENGINE: &str = "declared-source-standard-review-4";
 pub const MAX_DECLARATION_BYTES: usize = 128 * 1024;
@@ -58,6 +61,8 @@ mod phase_tests;
 mod resolve;
 mod review;
 mod witness;
+#[cfg(test)]
+mod ytk_tests;
 pub(crate) use assessment::assess_declared;
 pub(super) use assessment::measured;
 pub use assessment::minimum_review_bytes;

@@ -9,6 +9,7 @@ pub(super) struct MaterialBudget {
     pub product_bytes: usize,
     pub step_evidence_bytes: usize,
     pub parental_review_bytes: usize,
+    pub golden_gate_protocol_bytes: usize,
 }
 impl MaterialBudget {
     pub fn new() -> Self {
@@ -17,6 +18,7 @@ impl MaterialBudget {
             product_bytes: 0,
             step_evidence_bytes: 0,
             parental_review_bytes: 0,
+            golden_gate_protocol_bytes: 0,
         }
     }
 }
@@ -29,6 +31,7 @@ pub(super) struct StepAttempt {
     pub physical_processing_reports: Vec<PhysicalProcessingStepReport>,
     pub reference_step_reports: Vec<ReferenceStepReport>,
     pub golden_gate: Option<crate::cloning::golden_gate::GoldenGateReport>,
+    pub golden_gate_protocol: Option<crate::cloning::golden_gate::protocol::Pending>,
     pub ancestry_error: Option<Error>,
 }
 impl StepAttempt {
@@ -55,6 +58,18 @@ impl StepAttempt {
         let findings = &mut notes;
         let mut incomplete = Vec::new();
         let mut step_reports = Vec::new();
+        let mut golden_gate_accepted = None;
+        if matches!(
+            step,
+            Operation::GoldenGate { .. } | Operation::SelectedGoldenGate { .. }
+        ) {
+            step_reports.push(StepReport {
+                step_index: index,
+                evidence: crate::verification::evidence::StepEvidence::GoldenGateProtocol(
+                    crate::cloning::golden_gate::protocol::Evidence::no_pool(),
+                ),
+            });
+        }
         let mut physical_processing_reports = Vec::new();
         let mut reference_step_reports = Vec::new();
         let mut golden_gate = None;
@@ -1298,6 +1313,11 @@ impl StepAttempt {
                         )));
                     }
                     let geometry = &matches[0];
+                    if let Some(capture) = scientific.fusion_scopes.as_mut() {
+                        capture.record_pcr(
+                            plan_hash, index, template, frame, geometry, forward, reverse,
+                        );
+                    }
                     rule.set(RuleId::ProductIntegrity);
                     let duplex = Duplex::exact_pcr(&geometry.product.sequence)?;
                     let mut product = duplex.molecule(format!("PCR {}", index + 1))?;
@@ -1471,52 +1491,79 @@ impl StepAttempt {
                         .iter()
                         .map(&resolve_tracked)
                         .collect::<Result<Vec<_>, _>>()?;
-                    let fresh_gate = crate::cloning::golden_gate::simulate_tracked(
+                    let scope = scientific
+                        .fusion_scopes
+                        .as_mut()
+                        .and_then(|capture| capture.for_step(plan_hash, index));
+                    let fresh_gate = crate::cloning::golden_gate::simulate_native(
                         &sources,
                         &substrates,
                         options,
                         Some(*candidate_index),
                         scientific.cleavage,
+                        scope,
                     )?;
-                    let selected_tracked = fresh_gate.selected;
-                    let mut local_report = Some(fresh_gate.report);
-                    let report = if index + 1 == plan.steps.len() {
-                        *final_golden_gate = local_report.take();
-                        final_golden_gate.as_ref().expect("fresh final enumeration")
+                    // Only the private counterfactual probe can resolve a path.
+                    // Its report cannot escape as a verified edited plan: the
+                    // joint owner materializes these fresh keys, then verifies
+                    // the complete immutable canonical plan normally.
+                    let path_resolved = fresh_gate.path_resolved;
+                    let selected_index = if path_resolved {
+                        fresh_gate.selected_index.ok_or_else(|| Error::Unsupported("The exact intended physical path is unavailable in the bounded fresh native pool".into()))?
                     } else {
-                        local_report
-                            .as_ref()
-                            .expect("fresh intermediate enumeration")
+                        *candidate_index
                     };
+                    let selected_tracked = fresh_gate.selected;
+                    // Keep the ONE owned enumeration until this attempt finishes.
+                    // Intermediate protocol metadata will move out after all
+                    // native projection uses; the final full pool stays public.
+                    *final_golden_gate = Some(fresh_gate.report);
+                    let report = final_golden_gate
+                        .as_ref()
+                        .expect("fresh native enumeration");
                     rule.set(RuleId::GoldenGateAssembly);
-                    let selected=report.candidates.get(*candidate_index).ok_or_else(||if report.enumeration_complete{Error::Format("Golden Gate candidate index does not exist".into())}else{Error::Unsupported("Golden Gate search is incomplete and the selected candidate is unavailable".into())})?;
-                    if let Operation::SelectedGoldenGate {
-                        directed_sequence_key,
-                        physical_sequence_key,
-                        ..
-                    } = step
-                    {
-                        if directed_sequence_key.len() != 64
-                            || physical_sequence_key.len() != 64
-                            || selected.directed_sequence_key != *directed_sequence_key
-                            || selected.physical_sequence_key != *physical_sequence_key
+                    let selected = (|| {
+                        let selected = report.candidates.get(selected_index).ok_or_else(|| {
+                            if report.enumeration_complete {
+                                Error::Format("Golden Gate candidate index does not exist".into())
+                            } else {
+                                Error::Unsupported("Golden Gate search is incomplete and the selected candidate is unavailable".into())
+                            }
+                        })?;
+                        if let Operation::SelectedGoldenGate {
+                            directed_sequence_key,
+                            physical_sequence_key,
+                            ..
+                        } = step
                         {
-                            return Err(Error::Format("Golden Gate explicit candidate keys disagree with the fresh native enumeration".into()));
+                            if !path_resolved
+                                && (directed_sequence_key.len() != 64
+                                    || physical_sequence_key.len() != 64
+                                    || selected.directed_sequence_key != *directed_sequence_key
+                                    || selected.physical_sequence_key != *physical_sequence_key)
+                            {
+                                return Err(Error::Format("Golden Gate explicit candidate keys disagree with the fresh native enumeration".into()));
+                            }
                         }
+                        if !selected.cleavage.complete {
+                            return Err(Error::Unsupported("Golden Gate candidate site absence is unproven: bounded recut evidence is incomplete; no site-free cycling-product claim is established".into()));
+                        }
+                        if !selected.restriction_site_free {
+                            return Err(Error::Format("Golden Gate candidate retains recognition sites; it is not a site-free cycling product".into()));
+                        }
+                        Ok(selected)
+                    })();
+                    if selected.is_ok() && !path_resolved {
+                        golden_gate_accepted = Some(selected_index);
                     }
-                    if !selected.cleavage.complete {
-                        return Err(Error::Unsupported("Golden Gate candidate site absence is unproven: bounded recut evidence is incomplete; no site-free cycling-product claim is established".into()));
-                    }
-                    if !selected.restriction_site_free {
-                        return Err(Error::Format("Golden Gate candidate retains recognition sites; it is not a site-free cycling product".into()));
-                    }
+                    let selected = selected?;
                     if !report.enumeration_complete {
                         incomplete.push(format!(
                             "Golden Gate enumeration incomplete: {}",
                             report.truncation_reasons.join(" ")
                         ));
                     }
-                    findings.push(format!("Golden Gate checked candidate {} of {} enumerated paths; {} stable physical sequence groups, {} uncut carryover sources. This finite one-copy model does not establish exhaustive reaction-mixture uniqueness.",candidate_index+1,report.candidates.len(),report.stable_physical_product_count,report.carryover_sources.len()));
+                    findings.push(format!("Golden Gate checked candidate {} of {} enumerated paths; {} stable physical sequence groups, {} uncut carryover sources. This finite one-copy model does not establish exhaustive reaction-mixture uniqueness.",selected_index+1,report.candidates.len(),report.stable_physical_product_count,report.carryover_sources.len()));
                     findings.extend(
                         report
                             .warnings
@@ -2484,6 +2531,44 @@ impl StepAttempt {
                 result.as_ref().ok().map(|(product, _, _)| product),
             )
             .err();
+        let mut golden_gate_protocol = None;
+        if matches!(
+            step,
+            Operation::GoldenGate { .. } | Operation::SelectedGoldenGate { .. }
+        ) {
+            if let Some(pool) = golden_gate.take() {
+                let count = pool.candidates.len();
+                let floor = crate::cloning::golden_gate::protocol::Evidence::Limited {
+                    candidates: Some(count),
+                    accepted: golden_gate_accepted,
+                    reason: crate::cloning::golden_gate::protocol::LimitReason::Budget,
+                };
+                if let Some(entry) = step_reports.first_mut() {
+                    entry.evidence =
+                        crate::verification::evidence::StepEvidence::GoldenGateProtocol(floor);
+                }
+                if index + 1 == plan.steps.len() {
+                    golden_gate = Some(pool);
+                } else {
+                    let templates = match step {
+                        Operation::GoldenGate { templates, .. }
+                        | Operation::SelectedGoldenGate { templates, .. } => templates.as_slice(),
+                        _ => &[],
+                    };
+                    golden_gate_protocol =
+                        crate::cloning::golden_gate::protocol::Pending::from_pool(
+                            pool,
+                            templates,
+                            golden_gate_accepted,
+                            crate::cloning::golden_gate::protocol::MAX_TOTAL_BYTES
+                                .saturating_sub(budget.golden_gate_protocol_bytes),
+                        );
+                    if let Some(pending) = &golden_gate_protocol {
+                        budget.golden_gate_protocol_bytes += pending.bytes;
+                    }
+                }
+            }
+        }
         budget.product_bases = product_bases;
         budget.product_bytes = product_bytes;
         budget.step_evidence_bytes = step_evidence_bytes;
@@ -2496,6 +2581,7 @@ impl StepAttempt {
             physical_processing_reports,
             reference_step_reports,
             golden_gate,
+            golden_gate_protocol,
             ancestry_error,
         }
     }

@@ -315,7 +315,7 @@ pub fn finalize(
         report.oligos.validate()?;
         Some(attach(
             &mut next,
-            "oligo-table-v1",
+            crate::formats::oligos::TABLE_KIND,
             format!("Assembly primers {}", captured.receipt.run_id),
             encoded(&report.oligos)?,
         )?)
@@ -467,7 +467,9 @@ impl Commit {
                 .attachments
                 .get(hash)
                 .ok_or_else(|| bad("missing primer attachment"))?;
-            if a.kind != "oligo-table-v1" || a.bytes.len() > workspace::MAX_ENTRY_BYTES {
+            if a.kind != crate::formats::oligos::TABLE_KIND
+                || a.bytes.len() > workspace::MAX_ENTRY_BYTES
+            {
                 return Err(bad("invalid primer attachment"));
             }
             let table: crate::formats::oligos::OligoTable =

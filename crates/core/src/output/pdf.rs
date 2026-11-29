@@ -665,6 +665,7 @@ Bottom strand 5prime to 3prime: {}",
 
 #[derive(Clone, Copy)]
 pub(crate) enum DocumentaryKind {
+    EditingSequence,
     SequenceComparison,
     PlateLayout,
     ReactionQuantities,
@@ -672,6 +673,7 @@ pub(crate) enum DocumentaryKind {
 impl DocumentaryKind {
     fn header(self) -> &'static str {
         match self {
+            Self::EditingSequence => "COLLAGENE 2 / EDITING SEQUENCE DESIGN",
             Self::SequenceComparison => "COLLAGENE 2 / SEQUENCE COMPARISON",
             Self::PlateLayout => "COLLAGENE 2 / PLATE LAYOUT",
             Self::ReactionQuantities => "COLLAGENE 2 / REACTION QUANTITIES",
@@ -679,6 +681,7 @@ impl DocumentaryKind {
     }
     fn footer(self) -> (&'static str, &'static str) {
         match self {
+            Self::EditingSequence => ("Source", "Design"),
             Self::SequenceComparison => ("Reference", "Query"),
             Self::PlateLayout => ("Layout", "Context"),
             Self::ReactionQuantities => ("Quantities", "Context"),
@@ -686,6 +689,7 @@ impl DocumentaryKind {
     }
     fn producer(self) -> &'static str {
         match self {
+            Self::EditingSequence => "Collagene embedded Rust editing sequence exporter",
             Self::SequenceComparison => "Collagene embedded Rust comparison exporter",
             Self::PlateLayout => "Collagene embedded Rust plate layout exporter",
             Self::ReactionQuantities => "Collagene embedded Rust reaction quantity exporter",
@@ -733,6 +737,34 @@ impl Layout {
         };
         layout.header()?;
         Ok(layout)
+    }
+    fn golden_gate_attachment(
+        &mut self,
+        step: usize,
+        evidence: &crate::cloning::golden_gate::protocol::Evidence,
+    ) -> Result<(), Error> {
+        evidence.validate_documentary()?;
+        let used = self
+            .attachments
+            .iter()
+            .try_fold(0usize, |n, attachment| {
+                n.checked_add(attachment.bytes.len())
+            })
+            .ok_or(Error::TooLarge)?;
+        let limit = MAX_PDF_BYTES
+            .checked_sub(FONT.len() + used)
+            .ok_or(Error::TooLarge)?;
+        let mut json = EvidenceBytes {
+            bytes: Vec::new(),
+            limit,
+        };
+        serde_json::to_writer(&mut json, evidence).map_err(|_| Error::TooLarge)?;
+        self.attachments.push(EmbeddedEvidence {
+            name: format!("golden-gate-step-{:04}.json", step + 1),
+            mime: b"application/json",
+            bytes: json.bytes,
+        });
+        Ok(())
     }
     fn ligation_attachments(
         &mut self,
@@ -1220,7 +1252,7 @@ impl Layout {
                 .checked_add(a.bytes.len())
                 .filter(|n| *n <= MAX_PDF_BYTES - FONT.len())
                 .ok_or(Error::TooLarge)?;
-            pdf.file_spec(*spec).path(Str(a.name.as_bytes())).unic_file(TextStr(&a.name)).description(TextStr("Ligation documentary alternatives; sequence-only FASTA does not convey material authority")).embedded_file_with_unicode(*data);
+            pdf.file_spec(*spec).path(Str(a.name.as_bytes())).unic_file(TextStr(&a.name)).description(TextStr("Native documentary evidence; sequence-only exports do not convey material authority")).embedded_file_with_unicode(*data);
             pdf.embedded_file(*data, &a.bytes).subtype(Name(a.mime));
         }
         let subject = self
@@ -1874,6 +1906,18 @@ fn export_protocol_pdf_checked_inner(
             for line in review.protocol_lines()? {
                 layout.paragraph(&line)?;
             }
+        }
+        if let Some(evidence) = report
+            .step_reports
+            .iter()
+            .find(|entry| entry.step_index == index)
+            .and_then(|entry| entry.golden_gate_protocol())
+        {
+            layout.paragraph("GOLDEN GATE INTENDED PATH AND ALTERNATIVES. Exact retained compact native evidence is embedded as a JSON attachment; candidate DNA is not duplicated and no stock authority is created.")?;
+            for line in evidence.protocol_lines()? {
+                layout.paragraph_size(&line, 9.0, INK)?;
+            }
+            layout.golden_gate_attachment(index, evidence)?;
         }
         if matches!(step, Operation::Digest { .. }) {
             layout.paragraph("Documentary reaction conditions unsupported for uncatalogued Digest: use an exact catalog selection to retain formulation-specific choices.")?;

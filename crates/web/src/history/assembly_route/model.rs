@@ -125,6 +125,15 @@ pub(crate) fn relation_label(relation: &route::Relation) -> String {
             material_index + 1,
             material_id
         ),
+        route::Relation::GraphComponent {
+            component,
+            reference_seed,
+        } => format!(
+            "Selected graph component {} · source strand {}, base {}",
+            component + 1,
+            reference_seed.strand + 1,
+            reference_seed.index + 1,
+        ),
         route::Relation::GraphBinding {
             binding_index,
             role,

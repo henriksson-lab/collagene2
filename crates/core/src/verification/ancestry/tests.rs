@@ -949,6 +949,7 @@ fn retained_graph_root_roles_keep_actual_scope_and_missing_event_provenance() {
         let map = vec![segment(0, 4, input * 4, false)];
         let projection = project(&source, &product, &map);
         projections.push(SourceProjection {
+            kind: crate::verification::ancestry::ProjectionKind::ReferenceCorrespondence,
             input,
             reference: ReferenceProjection {
                 map,

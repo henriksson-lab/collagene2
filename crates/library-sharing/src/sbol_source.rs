@@ -58,7 +58,10 @@ impl<'a> Closure<'a> {
                     "selected structural reference has an unsupported or conflicting object class",
                 ));
             }
-            if object.classes.len() != 1 || !object.retained_properties.is_empty() {
+            if object.classes.len() != 1
+                || !object.retained_properties.is_empty()
+                || !object.provenance.is_empty()
+            {
                 return Err(denied(
                     "selected SBOL objects have additional classes or properties without a publication reference contract",
                 ));

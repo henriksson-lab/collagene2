@@ -7,8 +7,7 @@ conditional IMGT, Kabat1991 and Chothia1997 tracks in workers, the Biology
 inspector, protein/alignment viewers and native MCP, with separately selected
 IMGT, Kabat1991, canonical-chart Chothia or North2011 regions. A separately pinned
 mouse C57BL/6 IGH reference scope supports IMGT numbering and IMGT regions only;
-mouse light chains, other strains/species and alternate mouse scheme/region
-combinations are refused. Unresolved paths/positions remain explicit. This is not a
+a distinct exact C57BL/6J lambda-V plus provider all-strain lambda-J scope also supports IMGT/IMGT. Other uninstalled chains/strains/species and alternate mouse scheme/region combinations are refused. Unresolved paths/positions remain explicit. This is not a
 calibrated universal antibody/domain classifier or independently certified
 biological numbering system.
 
@@ -19,6 +18,25 @@ full-domain tracks. North2011 structural regions are implemented in the current
 source; broader reference/species coverage and independent natural residue-level
 validation remain part of F34. The sections
 below describe the component contracts and the validation evidence for each stage.
+
+## Region and track export
+
+The protein and focused alignment-row antibody inspectors now provide one collapsed
+export control for the selected candidate: supported interval or CDR1/2/3, as
+numbered-residue TSV, ungapped protein FASTA or colored HTML tracks. These source
+changes await the next coherent native/WASM check. Unresolved CDR boundaries refuse
+complete-region export; partial assignments remain blank in supported-interval
+tables. A supported interval is not asserted to be a complete biological domain.
+
+The shared core exporter binds the exact document event or alignment revision/row,
+analysis context, selected numbering and region definition, reference scope,
+corpus, rule revision and candidate. It checks actual source letters and the
+alignment gap map without rerunning alignment. TSV uses one rectangular table;
+alignment columns and protein residue coordinates remain separate. HTML escapes
+opaque identifiers and colors CDR tracks; FASTA headers encode arbitrary identifiers
+without permitting new records. Nucleotide sequences and coordinates are not
+invented from imported protein-only sources. This is a read-only projection of
+fresh local analysis, not independent calibration of biological numbering.
 
 ## Explicit species, loci and model identity
 
@@ -47,10 +65,10 @@ alternative hypotheses, not certified separate domains. The selected candidate
 still controls the detailed sequence/alignment overlay. No permanent toolbar row,
 calibrated confidence score or new numbering conversion is introduced.
 
-Current references use corpus engine `antibody-reference-corpus-3`, V mapping
-`antibody-v-reference-mapping-5`, V/J candidates `antibody-vj-candidates-5`, domain
-tracks `antibody-domain-tracks-6`, and the core alignment wrapper
-`alignment-antibody-5`. Older internal encodings are rejected directly. The mouse
+Current references use corpus engine `antibody-reference-corpus-4`, V mapping
+`antibody-v-reference-mapping-6`, V/J candidates `antibody-vj-candidates-6`, domain
+tracks `antibody-domain-tracks-7`, and the core alignment wrapper
+`alignment-antibody-6`. Older internal encodings are rejected directly. The mouse
 routing fixture joins a captured canonical V prefix, an authored CDR3 and a captured
 FR4; it tests source/scope/projection plumbing, not independent biological accuracy.
 
@@ -269,7 +287,7 @@ not assigned an FR4 amino acid or combined with invented constant-region bases.
 · [Coding/splice boundary](https://imgt.org/IMGTScientificChart/Numbering/IMGTnumberingCR.html).
 
 The single current corpus representation is version 2 / engine
-`antibody-reference-corpus-3`. Old internal versions are rejected. V-reference
+`antibody-reference-corpus-4`. Old internal versions are rejected. V-reference
 models and tests consume the updated corpus directly; there is no V-only adapter
 or fallback. Counts and source-exclusion ledgers cover V and J separately. Native
 fixtures check every J translation with the existing Rust engine, including the
@@ -300,7 +318,7 @@ they are not exhaustively enumerated. This mode also does not enumerate suboptim
 starts at a shared endpoint. Its counts describe score-qualified endpoints, not
 biologically confirmed domains or all possible numbering assignments.
 
-V mapping now uses engine `antibody-v-reference-mapping-5`. Its former single-best
+V mapping now uses engine `antibody-v-reference-mapping-6`. Its former single-best
 representation is replaced directly: one endpoint report per locus and explicitly
 end-bound projections. The caller supplies an aggregate grid-cell budget and a
 per-locus retention cap. Counts, truncation, thresholds and exact model/source
@@ -349,7 +367,7 @@ The algorithm does not enumerate suboptimal V paths or infer omitted endpoints.
 At most 64 candidate payloads and two million complete-FR4 scan windows are
 allowed; callers can choose smaller limits. Exceeding work bounds or cancellation
 returns an error, never a partial successful report. Native engine
-`antibody-vj-candidates-5` binds the exact source, current V/reference/endpoint and
+`antibody-vj-candidates-6` binds the exact source, current V/reference/endpoint and
 CDR3-rule engines, options and limits. Report reconstruction checks all candidates,
 coordinates, loop labels, FR4 residues, J alternatives, counts and truncation flags.
 
@@ -724,7 +742,7 @@ reconstructs the native scientific analysis. UI replies use actual-source map
 validation, and independently supplied scientific evidence needs full reconstruction.
 
 Worker 124 carries job 196/result 186 with required selection under unchanged
-ordinary message limits. The alignment report engine is `alignment-antibody-5`. The
+ordinary message limits. The alignment report engine is `alignment-antibody-6`. The
 protein alignment inspector supplies explicit settings, cancellable row analysis,
 retained-candidate selection, CDR colors, unresolved underlines, exact focused-cell
 numbering/evidence readouts and full report download. Changing rows, alignment,
@@ -739,3 +757,11 @@ scientific state. Neither UI nor MCP modifies imported rows, annotations or sour
 bytes, guesses labels for gaps or treats imported column annotations as computed
 confidence. Broader independent biology validation and whole-product acceptance
 remain open.
+
+## Exact C57BL/6J lambda reference scope
+
+The explicit reference menu and existing MCP profile discovery now include `MouseC57Bl6J`: OGRDB:G00012 IGLV release1 (C57BL/6J) with OGRDB:G00055 IGLJ release1 (provider all strains). This admits three observed canonical V prefixes and six canonical J reference tails; one provider-functional J lacking FGxG remains in the source/omission ledger. It does not extend the existing C57BL/6 heavy scope to arbitrary mouse light chains. Data are CC0; captured sources, hashes and the independent all-allele oracle are in the [corpus notice](../crates/antibody-numbering/data/ogrdb-mouse-c57bl6j-lambda-v1/NOTICE.md).
+
+The raw J frame2 is retained as opaque metadata with a recorded convention ambiguity. The exact source declares the Phe anchor at nucleotide8. Our explicitly authored conditional rule numbers only complete codons from118 through at most128; terminal partial bases remain unnumbered. Five retained alleles have ten complete codons plus one trailing base; PG3G has eleven codons (D conditionally128) plus two trailing bases. No provider-authored J numbering is claimed.
+
+Matches with different actual FR4 ends are separate candidate alternatives, with allele ties retained within each length. Neither a shortest-tail choice nor a species-winning score substitutes for the explicit scope. Existing shared profile/scan/retention limits apply; truncation stays visible. Native report diagnostics, expandable UI evidence and MCP summaries preserve the source policy and omitted-J reason. No classifier calibration or experimental activity is implied. Combined verification remains pending; no graphical acceptance claim.

@@ -464,3 +464,125 @@ async fn mouse_antibody_sdk_binds_explicit_heavy_reference_scope_and_refuses_ext
     client.cancel().await.unwrap();
     server.await.unwrap();
 }
+
+#[tokio::test]
+async fn mouse_lambda_sdk_discovers_exact_sources_and_retains_frame_omission_and_end_alternatives()
+{
+    use collagene_core::antibody_numbering::{
+        self as n, domain_candidates as d, domain_tracks as t,
+    };
+    let (a, b) = tokio::io::duplex(65536);
+    let server = tokio::spawn(async move {
+        CollageneServer::default()
+            .serve(a)
+            .await
+            .unwrap()
+            .waiting()
+            .await
+            .unwrap();
+    });
+    let client = ().serve(b).await.unwrap();
+    let profiles = call(&client, "list_antibody_profiles", json!({})).await;
+    let profile = profiles["profiles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|profile| profile["references"]["species"] == "MouseC57Bl6J")
+        .unwrap();
+    assert_eq!(profile["references"]["loci"], json!(["Lambda"]));
+    assert_eq!(profile["v_references"], 3);
+    assert_eq!(profile["j_references"], 6);
+    assert_eq!(profile["sources"][0]["set_ref"], "OGRDB:C57BL/6J IGLV.1");
+    assert_eq!(
+        profile["sources"][1]["set_ref"],
+        "OGRDB:IGLJ (all strains).1"
+    );
+    assert!(
+        profile["reference_diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|note| note.as_str().unwrap().contains("opaque"))
+    );
+    let corpus = n::references::load(&n::references::Species::MouseC57Bl6J).unwrap();
+    let prefix = corpus
+        .v_entries()
+        .iter()
+        .find(|entry| entry.label == "IGLV-DXAF")
+        .unwrap()
+        .aligned_protein
+        .replace('-', "");
+    let sequence = format!("{prefix}ARDYFGGGTRLTVLD");
+    let imported=call(&client,"import_compat_sequence",json!({"text":format!(">declared lambda reference mosaic\n{sequence}\n"),"profile":{"Fasta":{"alphabet":"Protein"}}})).await;
+    let document = json!({"id":imported["documents"][0]["id"],"revision":imported["documents"][0]["revision"]});
+    let before = call(&client, "list_documents", json!({})).await;
+    let options = d::Options {
+        references: serde_json::from_value(profile["references"].clone()).unwrap(),
+        v_scoring: n::v_mapping::Scoring {
+            observed_reward: 5,
+            frequency_bonus: 8,
+            unseen_penalty: -6,
+            gap_open: -12,
+            gap_extend: -2,
+            minimum_score: 300,
+        },
+        min_cdr3_residues: 2,
+        max_cdr3_residues: 64,
+        max_fr4_mismatches: 3,
+    };
+    let limits = d::Limits {
+        v_mapping: n::v_mapping::Limits {
+            max_cells: n::profile::MAX_CELLS,
+            max_endpoints_per_locus: n::profile::MAX_ENDPOINTS,
+            max_trace_states: n::profile::MAX_TRACE_STATES,
+        },
+        max_scan_windows: d::MAX_SCAN_WINDOWS,
+        max_candidates: d::MAX_CANDIDATES,
+    };
+    let selection = t::Selection {
+        numbering_scheme: t::NumberingScheme::Imgt,
+        region_definition: t::RegionDefinition::Imgt,
+    };
+    let args = json!({"document":document,"options":options,"limits":limits,"selection":selection});
+    let result = call(&client, "analyze_antibody", args.clone()).await;
+    let report: t::Report =
+        serde_json::from_str(&artifact_text(&client, &result["artifact_id"]).await).unwrap();
+    report
+        .validate_binding(result["context_revision"].as_str().unwrap())
+        .unwrap();
+    let j_start = prefix.len() + 4;
+    let lengths = report
+        .evidence
+        .candidates
+        .iter()
+        .filter(|candidate| {
+            candidate.v_endpoint == prefix.len() && candidate.cdr3.anchors.j_anchor_index == j_start
+        })
+        .map(|candidate| candidate.fr4.len())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(
+        lengths,
+        [10, 11]
+            .into_iter()
+            .collect::<std::collections::BTreeSet<_>>()
+    );
+    assert!(
+        report
+            .evidence
+            .reference_diagnostics
+            .iter()
+            .any(|note| note.contains("UWMQ"))
+    );
+    let mut wrong = args.clone();
+    wrong["options"]["references"]["loci"] = json!(["Kappa"]);
+    reject(&client, "analyze_antibody", wrong).await;
+    let mut wrong = args.clone();
+    wrong["selection"]["numbering_scheme"] = json!("Kabat1991");
+    reject(&client, "analyze_antibody", wrong).await;
+    let mut stale = args;
+    stale["document"]["revision"] = json!("0".repeat(64));
+    reject(&client, "analyze_antibody", stale).await;
+    assert_eq!(call(&client, "list_documents", json!({})).await, before);
+    client.cancel().await.unwrap();
+    server.await.unwrap();
+}

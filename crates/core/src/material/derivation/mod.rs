@@ -2,6 +2,7 @@
 //! packages break typed recursion; only fresh native execution yields material.
 use crate::documents::history::transition::{AnalysisOrigin, AnalysisProducer, Transition};
 pub mod digest_export;
+mod graph_component;
 pub mod reaction_conditions;
 use crate::{
     chemistry::{
@@ -30,15 +31,15 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     io::Write,
 };
-pub const ENGINE_VERSION: &str = "material-derivation-5";
-pub const WORKSPACE_ATTACHMENT_KIND: &str = "material-derivation-v5";
+pub const ENGINE_VERSION: &str = "material-derivation-6";
+pub const WORKSPACE_ATTACHMENT_KIND: &str = "material-derivation-v6";
 pub const MEDIA_TYPE: &str = "application/vnd.collagene.material-derivation";
-pub const EVENT_OPERATION: &str = "Target-free native material derivation v5";
+pub const EVENT_OPERATION: &str = "Target-free native material derivation v6";
 pub const MAX_RECORD_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_CAPSULE_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_RECORDS: usize = 128;
 pub const MAX_SOURCES: usize = 2;
-const MAGIC: &[u8; 8] = b"MDRV\0\0\0\x05";
+const MAGIC: &[u8; 8] = b"MDRV\0\0\0\x06";
 const HEADER: usize = 44;
 const CONTEXT_KEY: &str = "source:material_derivation:context";
 macro_rules! dto{($($t:tt)*)=>{#[derive(Debug,Clone,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
@@ -62,6 +63,11 @@ dto! {#[derive(Copy,PartialEq,Eq)]pub enum TerminalAction{TreatEnds{treatment:ch
 dto! {pub struct AnnealSelection{pub expected_preview_revision:String,pub candidate_id:String,pub expected_product_revision:String}}
 dto! {
     pub enum Derivation {
+        TopoGraphComponent {
+            origin: crate::cloning::topo::graph_history::Capsule,
+            selection: crate::cloning::topo::physical::projection::Selection,
+            options: crate::cloning::topo::physical::projection::Options,
+        },
         ExactPcr {
             forward: Primer,
             reverse: Primer,
@@ -283,6 +289,48 @@ fn name(s: &str) -> Result<(), Error> {
     }
     Ok(())
 }
+impl Derivation {
+    /// Resolve a graph HANDLE through the canonical capsule owner only after its
+    /// full eventual wrapper/model bytes fit this derivation's retained format.
+    pub fn from_topo_graph(
+        workspace: &Workspace,
+        graph: &crate::cloning::topo::graph_history::Selection,
+        selection: crate::cloning::topo::physical::projection::Selection,
+        options: crate::cloning::topo::physical::projection::Options,
+    ) -> Result<Self, Error> {
+        graph_component::selection_preflight(&selection, &options)?;
+        let origin = crate::cloning::topo::graph_history::component_capsule(
+            workspace,
+            graph,
+            MAX_RECORD_BYTES - HEADER - 16384,
+        )?;
+        Ok(Self::TopoGraphComponent {
+            origin,
+            selection,
+            options,
+        })
+    }
+    /// Canonical handle-job pin, also used by the resolved native recipe. The
+    /// closed graph record/snapshots remain separately validated by their owner.
+    pub fn topo_graph_install_revision(
+        workspace: &Workspace,
+        graph: &crate::cloning::topo::graph_history::Selection,
+        selection: &crate::cloning::topo::physical::projection::Selection,
+        options: &crate::cloning::topo::physical::projection::Options,
+        name: &str,
+    ) -> Result<String, Error> {
+        let fingerprint = run_lineage::workspace_fingerprint(workspace)?;
+        graph_component::context(
+            &fingerprint,
+            graph,
+            selection,
+            options,
+            name,
+            verification::ENGINE_VERSION,
+        )
+    }
+}
+
 impl SourceOrigin {
     pub fn validate_shallow_for(&self, event: &EventBinding) -> Result<(), Error> {
         run_material::event_shape(event)?;
@@ -295,6 +343,23 @@ impl SourceOrigin {
     }
 }
 impl Request {
+    pub(crate) fn graph_origin(&self) -> Option<&crate::cloning::topo::graph_history::Capsule> {
+        match &self.derivation {
+            Derivation::TopoGraphComponent { origin, .. } => Some(origin),
+            _ => None,
+        }
+    }
+    fn input_events(&self) -> Result<Vec<EventBinding>, Error> {
+        if let Some(origin) = self.graph_origin() {
+            graph_component::input_events(origin)
+        } else {
+            Ok(self
+                .sources
+                .iter()
+                .map(|source| source.event.clone())
+                .collect())
+        }
+    }
     pub fn template(&self) -> Result<&BoundSource, Error> {
         if self.sources.len() != 1 || self.sources[0].role != SourceRole::Template {
             return Err(bad(
@@ -314,7 +379,9 @@ impl Request {
     }
     fn validate_sources(&self) -> Result<(), Error> {
         let expected: &[SourceRole] =
-            if matches!(self.derivation, Derivation::AnnealedOligos { .. }) {
+            if matches!(self.derivation, Derivation::TopoGraphComponent { .. }) {
+                &[]
+            } else if matches!(self.derivation, Derivation::AnnealedOligos { .. }) {
                 &[SourceRole::TopOligo, SourceRole::BottomOligo]
             } else {
                 &[SourceRole::Template]
@@ -348,6 +415,13 @@ impl Request {
         name(&self.name)?;
         self.validate_sources()?;
         match &self.derivation {
+            Derivation::TopoGraphComponent {
+                origin,
+                selection,
+                options,
+            } => {
+                graph_component::preflight(self, origin, selection, options)?;
+            }
             Derivation::AnnealedOligos { options, selection } => {
                 if self.save_primers {
                     return Err(bad(
@@ -491,14 +565,30 @@ impl Request {
     }
 }
 fn context(fingerprint: &str, request: &Request, science: &str) -> Result<String, Error> {
-    crate::encoding::bounded_json::hash(&(ENGINE_VERSION, science, fingerprint, request))
+    if let Derivation::TopoGraphComponent {
+        origin,
+        selection,
+        options,
+    } = &request.derivation
+    {
+        graph_component::context(
+            fingerprint,
+            &origin.selection,
+            selection,
+            options,
+            &request.name,
+            science,
+        )
+    } else {
+        crate::encoding::bounded_json::hash(&(ENGINE_VERSION, science, fingerprint, request))
+    }
 }
 impl Record {
     pub fn validate_documentary(&self) -> Result<(), Error> {
         crate::material::capsule::derived_record_preflight(self)
     }
     pub(crate) fn validate_shallow(&self) -> Result<(), Error> {
-        if self.schema_version != 5
+        if self.schema_version != 6
             || self.engine_version != ENGINE_VERSION
             || self.scientific_engine.is_empty()
             || self.scientific_engine.len() > 128
@@ -657,7 +747,7 @@ pub(crate) fn decode_record_resources(bytes: &[u8]) -> Result<Record, Error> {
     }
     let record: Record = serde_json::from_slice(&bytes[HEADER..])
         .map_err(|_| bad("invalid native derivation JSON"))?;
-    if record.schema_version != 5 || record.request.sources.len() > MAX_SOURCES {
+    if record.schema_version != 6 || record.request.sources.len() > MAX_SOURCES {
         return Err(bad("unsupported or oversized native derivation record"));
     }
     Ok(record)
@@ -835,6 +925,11 @@ fn fresh_template(
         None => fresh_source(source, &template.origin)?,
     };
     let (mut reference, tracked, local) = match &request.derivation {
+        Derivation::TopoGraphComponent { .. } => {
+            return Err(bad(
+                "graph components require their graph-owned source path",
+            ));
+        }
         Derivation::AnnealedOligos { .. } => {
             return Err(bad("annealing requires the plural oligo source path"));
         }
@@ -1205,18 +1300,19 @@ pub fn prepare_install(w: &Workspace, request: &Request) -> Result<PreparedInsta
     let snapshots = workspace_snapshots(w, request)?;
     let fresh = fresh(&snapshots, request, &context_revision)?;
     let histories = DocumentHistory::restore_all(w)?;
-    let parent_histories = request
-        .sources
+    let parent_events = request.input_events()?;
+    let parent_histories = parent_events
         .iter()
-        .map(|s| {
+        .map(|event| {
             let history = histories
                 .iter()
-                .find(|h| h.id == s.event.document_id)
+                .find(|h| h.id == event.document_id)
                 .ok_or_else(|| bad("source history absent"))?;
-            Ok((history, s.event.event_id.as_str()))
+            Ok((history, event.event_id.as_str()))
         })
         .collect::<Result<Vec<_>, Error>>()?;
     let prefix = match request.derivation {
+        Derivation::TopoGraphComponent { .. } => "topo-component",
         Derivation::ExactPcr { .. } => "pcr",
         Derivation::CatalogDigest { .. } => "material-digest",
         Derivation::MismatchPcr { .. } => "mismatch-pcr",
@@ -1249,7 +1345,7 @@ pub fn prepare_install(w: &Workspace, request: &Request) -> Result<PreparedInsta
     };
     let modifications = fresh.tracked.summary()?;
     let record = Record {
-        schema_version: 5,
+        schema_version: 6,
         engine_version: ENGINE_VERSION.into(),
         scientific_engine: verification::ENGINE_VERSION.into(),
         source_workspace_fingerprint: fingerprint,
@@ -1268,7 +1364,7 @@ pub fn prepare_install(w: &Workspace, request: &Request) -> Result<PreparedInsta
         let table_bytes = encoded(&table, MAX_RECORD_BYTES)?;
         let hash = blake3::hash(&table_bytes).to_hex().to_string();
         if let Some(existing) = next.attachments.get(&hash) {
-            if existing.kind != "oligo-table-v1"
+            if existing.kind != crate::formats::oligos::TABLE_KIND
                 || existing.media_type != "application/json"
                 || existing.bytes != table_bytes
             {
@@ -1281,7 +1377,7 @@ pub fn prepare_install(w: &Workspace, request: &Request) -> Result<PreparedInsta
             next.attachments.insert(
                 hash.clone(),
                 WorkspaceAttachment {
-                    kind: "oligo-table-v1".into(),
+                    kind: crate::formats::oligos::TABLE_KIND.into(),
                     name: format!("PCR primers: {}", request.name),
                     media_type: "application/json".into(),
                     bytes: table_bytes,
@@ -1310,6 +1406,13 @@ pub fn prepare_install(w: &Workspace, request: &Request) -> Result<PreparedInsta
         return Err(bad("native derivation attachment collision"));
     }
     next.validate()?;
+    if matches!(&request.derivation, Derivation::TopoGraphComponent { .. }) {
+        // Installing a source must not create a record that ordinary saved-origin
+        // capture cannot subsequently retain. The canonical factory admits the
+        // complete future opaque wrapper/tree before its bounded copy; no science
+        // is replayed and no source material is hydrated from this document.
+        let _ = capsule(&next, &product)?;
+    }
     let receipt = Receipt {
         engine_version: ENGINE_VERSION.into(),
         context_revision,
@@ -1407,7 +1510,7 @@ pub(crate) fn attest_record_shallow(
             origin: expected_origin,
         })
         || event.operation != EVENT_OPERATION
-        || event.parents != distinct_parent_events(&record.request)
+        || event.parents != distinct_parent_events(&record.request)?
         || product.metadata.get(CONTEXT_KEY) != Some(&record.context_revision)
         || !product.metadata.contains_key("duplex_model")
     {
@@ -1418,6 +1521,13 @@ pub(crate) fn attest_record_shallow(
     Ok(())
 }
 pub fn validate_workspace_records(w: &Workspace) -> Result<(), Error> {
+    if w.attachments.values().any(|asset| {
+        asset.kind.starts_with("material-derivation-v") && asset.kind != WORKSPACE_ATTACHMENT_KIND
+    }) {
+        return Err(bad(
+            "unsupported internal material derivation attachment version",
+        ));
+    }
     let mut products = BTreeSet::new();
     let mut count = 0;
     for (hash, asset) in w
@@ -1695,7 +1805,7 @@ impl Receipt {
                 .attachments
                 .get(hash)
                 .ok_or_else(|| bad("Installation primer table unavailable."))?;
-            if asset.kind != "oligo-table-v1"
+            if asset.kind != crate::formats::oligos::TABLE_KIND
                 || asset.media_type != "application/json"
                 || asset.bytes != expected
                 || blake3::hash(&asset.bytes).to_hex().as_str() != hash
@@ -1821,6 +1931,7 @@ fn workspace_source<'a>(
 
 fn validate_source_bindings(sources: &[SourceBinding]) -> Result<(), Error> {
     let expected: &[SourceRole] = match sources.len() {
+        0 => &[],
         1 => &[SourceRole::Template],
         2 => &[SourceRole::TopOligo, SourceRole::BottomOligo],
         _ => return Err(bad("unsupported source count")),
@@ -1833,15 +1944,16 @@ fn validate_source_bindings(sources: &[SourceBinding]) -> Result<(), Error> {
     }
     Ok(())
 }
-fn distinct_parent_events(request: &Request) -> Vec<String> {
+fn distinct_parent_events(request: &Request) -> Result<Vec<String>, Error> {
     let mut parents = Vec::new();
-    for source in &request.sources {
-        if !parents.contains(&source.event.event_id) {
-            parents.push(source.event.event_id.clone())
+    for event in request.input_events()? {
+        if !parents.contains(&event.event_id) {
+            parents.push(event.event_id);
         }
     }
-    parents
+    Ok(parents)
 }
+
 fn declared_oligo_source(molecule: &Molecule) -> Result<(), Error> {
     collagene_model::bounds::model_preflight(&[molecule])?;
     verification::terminal::declared_oligo(molecule)?;
@@ -1911,6 +2023,16 @@ fn fresh_observed(
     replay: &mut verification::replay_budget::ReplayBudget<'_>,
 ) -> Result<FreshMaterial, Error> {
     validate_source_snapshots(request, snapshots)?;
+    if let Derivation::TopoGraphComponent {
+        origin,
+        selection,
+        options,
+    } = &request.derivation
+    {
+        return graph_component::fresh(
+            request, origin, selection, options, revision, capture, replay,
+        );
+    }
     if let Derivation::AnnealedOligos { options, selection } = &request.derivation {
         let mut findings = Vec::new();
         let preview = verification::terminal::simulate_oligo_annealing(

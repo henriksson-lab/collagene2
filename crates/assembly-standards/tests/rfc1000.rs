@@ -40,7 +40,7 @@ fn independent_primary_table_has_reference_oriented_four_base_fusions_and_no_inv
     assert!(BUILTIN_IDS.contains(&RFC1000_L0_ID));
     assert_eq!(
         BUILTIN_IDS.len(),
-        17,
+        60,
         "all current installed phase definitions are discoverable"
     );
     let literal = [

@@ -82,6 +82,13 @@ def main():
         assert initialized["protocolVersion"] == "2025-11-25", initialized
         send("notifications/initialized", {}, notification=True)
         tools = send("tools/list", {})["tools"]
+        assert {
+            "inspect_live_golden_gate",
+            "select_live_golden_gate",
+            "inspect_hierarchical_fusion",
+            "materialize_hierarchical_fusion",
+        } <= {entry["name"] for entry in tools}
+
         count_source = (root / "crates/mcp/src/lib.rs").read_text()
         current_tool_count = int(re.search(r"pub const CURRENT_TOOL_COUNT: usize = (\d+);", count_source).group(1))
         engine_source = (root / "crates/core/src/verification/mod.rs").read_text()
@@ -295,7 +302,7 @@ def main():
         assert crispr_off["hit_count"]==4 and sum(hit["is_intended"] for hit in crispr_full["hits"])==1,crispr_full
         edit_documents=tool("import_document",{"text":">edit_source\nAAAACCCCGGGGTTTT\n>edit_target\nAAAACCTCGGGGTTTT\n"})["documents"]
         edit_refs={d["name"]:{"id":d["id"],"revision":d["revision"]} for d in edit_documents}
-        edit_options={"edit_start":6,"delete_length":1,"replacement":"T","left_arm":3,"right_arm":3,"reverse_donor":False,"max_cut_distance":100}
+        edit_options={"edit":{"start":6,"delete_length":1,"replacement":"T"},"left_arm":3,"right_arm":3,"reverse_donor":False,"max_cut_distance":100}
         edit=tool("design_edit_template",{"source":edit_refs["edit_source"],"target":edit_refs["edit_target"],"options":edit_options})
         assert edit["consistent"] and edit["donor_preview"]=="ACCTCGG" and edit["donor_document"],edit
         edit_donor={"id":edit["donor_document"]["id"],"revision":edit["donor_document"]["revision"]}

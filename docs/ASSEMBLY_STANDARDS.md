@@ -118,13 +118,13 @@ item/context descriptors; it makes no edits. `propose_plan` requires nullable
 outcome, local findings, prior evidence, limits and pins. Full JSON artifacts
 retain complete evidence. [Exact MCP fields](MCP.md).
 
-Hard aggregate declaration limits are 64 reviews, 128 views, 256 items, 128
-contexts and 64 priors. Each phase admits at most 128 items, 16 contexts and 32
+Hard aggregate declaration limits are 96 reviews, 128 views, 256 items, 192
+contexts and 96 priors. Each phase admits at most 128 items, 16 contexts and 64
 prior bindings. The exact native profile table holds at most 32 definitions, each
 stored once. Local assessments retain two million admitted axis bases, 64 million
 shared format/projection work units and 4,096 local findings as hard bounds. Declarations are bounded to 128 KiB; local
 assessment JSON to 1 MiB, source-bound reports to 2 MiB and native declared review
-envelopes to 2 MiB + 256 KiB. Private native proof retention shares a 128-witness /
+envelopes to 2 MiB + 256 KiB. Private native proof retention shares a 192-witness /
 1 MiB descriptor budget across nested replay. Caps remain explicit; phases do
 not multiply whole-job allowances. These are resource limits, not calibrated
 accuracy or experimental-success estimates.
@@ -148,3 +148,18 @@ assignment. Bulk assignment fills untouched default rows, then appends; existing
 sources, preparation settings and inactive primer intent are preserved. Review
 exact source events and destination rows before applying. Moving or assigning
 sources resets junction declarations, which must then be reviewed again.
+
+## Explicit YTK producer paths
+
+The contextual YTK family separates source modules, cassette receivers, direct
+cassette manufacture, cassette manufacture from a prepared receiver, and the
+multigene receiver/product. A prepared receiver requires its own genuine backbone
+prerequisite. These are structural assertions over explicitly selected material;
+they do not establish biological function, deposited-stock identity or successful
+experimental manufacture. Source and rights notices accompany the definitions.
+
+For each prerequisite, choose the allowed **producer path** as well as the actual
+producer review or selected saved source. The path fixes the exact pinned profile,
+phase and output context. Verification checks that one chosen path; it does not
+search alternatives for whichever proof happens to pass. Changing the definition
+or source requires explicit rebinding. Missing native proof stays unresolved.

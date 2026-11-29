@@ -1,7 +1,7 @@
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "id": "igem-rfc1000-level0-documented-body-2026",
-  "revision": "igem-live-2026-11-28-factual-curation-1-catalog-2026-11-29.1-schema2",
+  "revision": "igem-live-2026-11-28-factual-curation-1-catalog-2026-11-29.2-schema2",
   "name": "iGEM RFC1000 Level-0 documented bodies and declared fusion sites",
   "scope": "Documented Level-0 part bodies only, with separately declared four-role fusion-site facts. Grammar accepts nonempty contiguous subpaths of the four roles; not full transcription-unit, vector or registry compliance.",
   "limitations": [
@@ -14,7 +14,7 @@
     "The rules are factual curation of the official live page reviewed 2026-11-28; no immutable upstream document version or raw-byte snapshot hash is asserted."
   ],
   "curation_license": "MIT (independently authored factual curation; upstream prose/assets are not redistributed)",
-  "expected_catalog_edition": "2026-11-29.1",
+  "expected_catalog_edition": "2026-11-29.2",
   "sources": [
     {
       "id": "igem-type-iis-2026-11-28",
@@ -78,42 +78,48 @@
             "name": "Promoter",
             "minimum": 0,
             "maximum": 1,
-            "left_addition": "",
-            "right_addition": "",
-            "body_rules": [],
-            "source_ids": [
-              "igem-type-iis-2026-11-28"
-            ],
             "interface": {
               "left_overhang": "GGAG",
               "right_overhang": "TACT",
               "left_enzyme": "bsai",
               "right_enzyme": "bsai"
-            }
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "igem-type-iis-2026-11-28"
+            ]
           },
           {
             "id": "five-prime-utr",
             "name": "5-prime UTR / RBS",
             "minimum": 0,
             "maximum": 1,
-            "left_addition": "",
-            "right_addition": "",
-            "body_rules": [],
-            "source_ids": [
-              "igem-type-iis-2026-11-28"
-            ],
             "interface": {
               "left_overhang": "TACT",
               "right_overhang": "AATG",
               "left_enzyme": "bsai",
               "right_enzyme": "bsai"
-            }
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "igem-type-iis-2026-11-28"
+            ]
           },
           {
             "id": "cds",
             "name": "CDS (declared)",
             "minimum": 0,
             "maximum": 1,
+            "interface": {
+              "left_overhang": "AATG",
+              "right_overhang": "GCTT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
             "left_addition": "",
             "right_addition": "",
             "body_rules": [
@@ -123,45 +129,25 @@
             ],
             "source_ids": [
               "igem-type-iis-2026-11-28"
-            ],
-            "interface": {
-              "left_overhang": "AATG",
-              "right_overhang": "GCTT",
-              "left_enzyme": "bsai",
-              "right_enzyme": "bsai"
-            }
+            ]
           },
           {
             "id": "terminator",
             "name": "Terminator",
             "minimum": 0,
             "maximum": 1,
-            "left_addition": "",
-            "right_addition": "",
-            "body_rules": [],
-            "source_ids": [
-              "igem-type-iis-2026-11-28"
-            ],
             "interface": {
               "left_overhang": "GCTT",
               "right_overhang": "CGCT",
               "left_enzyme": "bsai",
               "right_enzyme": "bsai"
-            }
-          }
-        ],
-        "transitions": [
-          {
-            "from": "promoter",
-            "to": "five-prime-utr"
-          },
-          {
-            "from": "five-prime-utr",
-            "to": "cds"
-          },
-          {
-            "from": "cds",
-            "to": "terminator"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "igem-type-iis-2026-11-28"
+            ]
           }
         ],
         "order": {
@@ -179,7 +165,21 @@
               "terminator"
             ]
           }
-        }
+        },
+        "transitions": [
+          {
+            "from": "promoter",
+            "to": "five-prime-utr"
+          },
+          {
+            "from": "five-prime-utr",
+            "to": "cds"
+          },
+          {
+            "from": "cds",
+            "to": "terminator"
+          }
+        ]
       },
       "contexts": [],
       "rules": [

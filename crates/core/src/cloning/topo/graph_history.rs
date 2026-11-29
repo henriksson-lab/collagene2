@@ -24,7 +24,36 @@ dto! {#[derive(PartialEq,Eq)]pub struct Selection{pub record_hash:String,pub sta
 dto! {pub struct SourceBinding{pub role:String,pub event:EventBinding,pub origin:Option<MaterialOrigin>}}
 dto! {pub struct CaptureRequest{pub name:String,pub bindings:Vec<SourceBinding>,pub request:topo::Request}}
 dto! {pub struct Record{pub schema_version:u16,pub engine_version:String,pub scientific_engine:String,pub source_workspace_fingerprint:String,pub context_revision:String,pub request:CaptureRequest,pub state_revision:String,pub incomplete:bool,pub state:StateSummary}}
-dto! {pub struct Capsule{pub schema_version:u16,pub selection:Selection,#[serde(with="opaque_bytes")]#[cfg_attr(feature="json-schema",schemars(with="String"))]pub record_bytes:Vec<u8>,pub source_snapshots:Vec<topo::Input>}}
+#[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Capsule {
+    pub schema_version: u16,
+    pub selection: Selection,
+    #[serde(with = "opaque_bytes")]
+    #[cfg_attr(feature = "json-schema", schemars(with = "String"))]
+    pub record_bytes: Vec<u8>,
+    pub source_snapshots: Vec<topo::Input>,
+}
+#[derive(Serialize)]
+struct CapsuleWire<'a, T: Serialize> {
+    schema_version: u16,
+    selection: &'a Selection,
+    #[serde(serialize_with = "opaque_bytes::serialize")]
+    record_bytes: &'a [u8],
+    source_snapshots: T,
+}
+impl Serialize for Capsule {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        CapsuleWire {
+            schema_version: self.schema_version,
+            selection: &self.selection,
+            record_bytes: &self.record_bytes,
+            source_snapshots: &self.source_snapshots,
+        }
+        .serialize(serializer)
+    }
+}
 dto! {pub struct StateSummary{pub source_bases:usize,pub chains:usize,pub components:usize,pub remaining_activations:Vec<String>,pub released_activations:Vec<String>,pub findings:Vec<String>,pub assumptions:Vec<String>}}
 dto! {pub struct Summary{pub selection:Selection,pub name:String,pub source_events:Vec<EventBinding>,pub source_bases:usize,pub chains:usize,pub components:usize,pub remaining_activations:Vec<String>,pub released_activations:Vec<String>,pub incomplete:bool,pub findings:Vec<String>,pub assumptions:Vec<String>}}
 dto! {pub struct Receipt{pub context_revision:String,pub source_workspace_fingerprint:String,pub record_hash:String,pub selection:Selection,pub summary:Summary}}
@@ -52,7 +81,7 @@ mod opaque_bytes {
             return Err(serde::ser::Error::custom("graph record bytes bound"));
         }
         if s.is_human_readable() {
-            s.serialize_str(&STANDARD.encode(b))
+            s.collect_str(&base64::display::Base64Display::new(b, &STANDARD))
         } else {
             s.serialize_bytes(b)
         }
@@ -427,7 +456,14 @@ pub fn required_run_ids(r: &Record) -> Result<Vec<String>, Error> {
     Ok(ids.into_iter().collect())
 }
 fn state(report: &topo::TopoReport) -> Result<(String, StateSummary), Error> {
-    let p = &report.physical.product;
+    state_parts(&report.preparation, &report.findings, &report.physical)
+}
+fn state_parts(
+    preparation: &topo::PreparationEvidence,
+    findings: &[String],
+    physical: &topo::physical::Report,
+) -> Result<(String, StateSummary), Error> {
+    let p = &physical.product;
     let mut remaining = BTreeSet::new();
     for c in &p.chains {
         if let topo::physical::ChainEnds::Linear {
@@ -439,17 +475,16 @@ fn state(report: &topo::TopoReport) -> Result<(String, StateSummary), Error> {
         }
     }
     let s = StateSummary {
-        source_bases: report.physical.source_bases,
+        source_bases: physical.source_bases,
         chains: p.chains.len(),
         components: p.components.len(),
         remaining_activations: remaining.into_iter().collect(),
         released_activations: p.released_activations.clone(),
-        findings: report.findings.clone(),
-        assumptions: report
-            .preparation
+        findings: findings.to_vec(),
+        assumptions: preparation
             .assumptions
             .iter()
-            .chain(&report.physical.assumptions)
+            .chain(&physical.assumptions)
             .take(128)
             .map(|s| s.chars().take(4096).collect())
             .collect(),
@@ -608,6 +643,43 @@ pub fn documentary_capsule(w: &Workspace, s: &Selection) -> Result<Capsule, Erro
     }
     Ok(origins.graphs.remove(0))
 }
+/// Borrow the EXACT eventual capsule fields before copying source models or
+/// opaque bytes into a more tightly bounded enclosing native derivation.
+pub(crate) fn component_capsule(
+    workspace: &Workspace,
+    selection: &Selection,
+    maximum_bytes: usize,
+) -> Result<Capsule, Error> {
+    let record = load(workspace, &selection.record_hash)?;
+    if record.state_revision != selection.state_revision {
+        return Err(bad("selected retained graph state changed"));
+    }
+    #[derive(Serialize)]
+    struct InputView<'a> {
+        role: &'a str,
+        molecule: &'a collagene_model::Molecule,
+    }
+    let snapshots = record
+        .request
+        .bindings
+        .iter()
+        .map(|binding| {
+            Ok(InputView {
+                role: &binding.role,
+                molecule: run_material::resolve(workspace, &binding.event)?,
+            })
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    let wire = CapsuleWire {
+        schema_version: 2,
+        selection,
+        record_bytes: &workspace.attachments[&selection.record_hash].bytes,
+        source_snapshots: &snapshots,
+    };
+    crate::encoding::bounded_json::preflight(&wire, maximum_bytes)?;
+    documentary_capsule(workspace, selection)
+}
+
 pub fn validate_capsule_for_workspace(w: &Workspace, c: &Capsule) -> Result<(), Error> {
     crate::material::capsule::validate_native_origins(
         w,
@@ -641,6 +713,110 @@ pub fn replay(c: &Capsule) -> Result<FreshGraph, Error> {
         report,
     })
 }
+
+/// A fresh selected contour plus the receipts emitted by that SAME execution.
+/// This is private native state, never a deserializable material receipt.
+pub(crate) struct ComponentReplay {
+    pub report: topo::actions::Report,
+    pub projections: Option<crate::verification::projection::GraphProjections>,
+    pub incomplete: bool,
+    pub reaction_conditions: Vec<crate::cloning::restriction::conditions::source::SourceReport>,
+}
+
+pub(crate) fn replay_component(
+    capsule: &Capsule,
+    selection: &topo::physical::projection::Selection,
+    options: &topo::physical::projection::Options,
+    capture: Option<crate::verification::ancestry::TraceBudget>,
+    replay: &mut crate::verification::replay_budget::ReplayBudget<'_>,
+) -> Result<ComponentReplay, Error> {
+    crate::material::capsule::native_origins_preflight([
+        crate::material::capsule::NativeOriginRef::TopoGraph(capsule),
+    ])?;
+    let record = capsule.validate_shallow()?;
+    if record.engine_version != ENGINE_VERSION
+        || record.scientific_engine != verification::ENGINE_VERSION
+    {
+        return Err(bad(
+            "historical graph model cannot establish current source material",
+        ));
+    }
+    let request = topo::actions::Request {
+        preparation: record.request.request,
+        selection: selection.clone(),
+        options: options.clone(),
+    };
+    topo::actions::request_preflight(&request)?;
+    let roles = record
+        .request
+        .bindings
+        .iter()
+        .filter(|binding| binding.origin.is_some())
+        .map(|binding| binding.role.clone())
+        .collect::<BTreeSet<_>>();
+    topo::source_preflight_inner(&capsule.source_snapshots, &request.preparation, &roles)?;
+    let mut reaction_conditions = vec![];
+    let prepared = topo::prepare_bound(
+        &capsule.source_snapshots,
+        &request.preparation,
+        &record.request.bindings,
+        capture.clone(),
+        Some(replay),
+        Some(&mut reaction_conditions),
+    )?;
+    let fresh = topo::execute(&prepared, &request.preparation.engine_limits)?;
+    let (revision, summary) = state_parts(&prepared.evidence, &prepared.findings, fresh.report())?;
+    let incomplete = prepared.incomplete
+        || fresh.report().unsupported_or_unknown
+        || !fresh.report().all_requested_steps_applied;
+    if revision != capsule.selection.state_revision
+        || crate::encoding::bounded_json::hash(&summary)?
+            != crate::encoding::bounded_json::hash(&record.state)?
+        || incomplete != record.incomplete
+    {
+        return Err(bad(
+            "fresh graph differs from exact retained source/transcript",
+        ));
+    }
+    // The selection is relative to the original recorded graph, not a synthetic
+    // SavedGraph wrapper with a new source/activation namespace.
+    let preparation_revision =
+        topo::batch_binding(&capsule.source_snapshots, &request.preparation)?;
+    let scope = capture
+        .as_ref()
+        .map(|_| crate::verification::projection::TopoScope {
+            occurrence: 0,
+            binding: std::sync::Arc::new(crate::verification::ancestry::OriginBinding::TopoGraph {
+                selection: capsule.selection.clone(),
+                context_revision: record.context_revision,
+                sources: record
+                    .request
+                    .bindings
+                    .into_iter()
+                    .map(|binding| crate::verification::ancestry::TopoRootBinding {
+                        role: binding.role,
+                        event: Some(binding.event),
+                    })
+                    .collect(),
+            }),
+        });
+    let (report, projections) = topo::actions::project_prepared(
+        &capsule.source_snapshots,
+        &request,
+        preparation_revision,
+        prepared,
+        fresh,
+        capture.is_some(),
+        scope,
+    )?;
+    Ok(ComponentReplay {
+        report,
+        projections,
+        incomplete,
+        reaction_conditions,
+    })
+}
+
 pub fn list_revision(w: &Workspace) -> Result<String, Error> {
     w.validate()?;
     let hashes = w

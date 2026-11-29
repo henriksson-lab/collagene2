@@ -13,6 +13,7 @@ These tables summarize implemented capabilities; see the linked profiles for lim
 - Sequence editing, annotation merges with source provenance, translations and synchronized circular/linear maps.
 - Restriction-site filtering, virtual digests, primer design and named-outcome screening.
 - Bounded pairwise comparison, circular-origin search and conditional design/consensus CDS review.
+- Source-bound CRISPR/VCF guide assessment, pegRNA/repeat-array design and degenerate-codon libraries.
 - [Structural construct checks, assembly-standard checks and oligo collection binding](docs/DESIGN_CHECKS.md).
 - Independent target verification, retained intermediate products and alternative cloning products.
 - Saved history and [multistage assembly routes](docs/ASSEMBLY_ROUTES.md), [reaction choices](docs/CLONING_REACTION_CONDITIONS.md), primer orders and HTML/PDF protocols.
@@ -44,8 +45,9 @@ These tables summarize implemented capabilities; see the linked profiles for lim
 | Original Collagene XML | Import and original download |
 | PDB, mmCIF coordinates | Source-preserving import, 3D view and original download |
 | Aligned FASTA, CLUSTAL, Stockholm, PHYLIP, MSF, NEXUS, PIR, GDE, SELEX | Alignment import/export; no external aligner |
-| FASTQ, GFF3/GTF/BED, primer CSV/TSV | Quality, annotation and oligo exchange |
-| SBOL 3.1 JSON-LD | Selected structural profile |
+| FASTQ, GFF3/GTF/BED, primer/oligo CSV/TSV | Quality, annotation and oligo exchange |
+| SAM/BAM, VCF/BCF | Bounded alignment and variant evidence exchange |
+| SBOL 3.1 JSON-LD | Selected structural, combinatorial and provenance profiles |
 | Native Collagene 2 | Documents, workspaces, designs and history |
 | HTML/PDF, SVG/PNG | Protocols, maps and predicted gel export |
 

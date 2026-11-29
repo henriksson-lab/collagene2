@@ -32,3 +32,11 @@ pub(crate) mod topo_view;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod recombination_execution;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "crispr/prime_editing/mod.rs"]
+mod prime_editing_tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "crispr/arrays/mod.rs"]
+mod array_design_tests;

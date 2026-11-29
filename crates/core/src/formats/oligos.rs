@@ -12,6 +12,8 @@ use std::{
     io,
 };
 
+pub const TABLE_VERSION: u16 = 2;
+pub const TABLE_KIND: &str = "oligo-table-v2";
 pub const MAX_TABLE_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_TABLE_ROWS: usize = 10_000;
 pub const MAX_TABLE_COLUMNS: usize = 64;
@@ -93,9 +95,18 @@ impl Default for ColumnMapping {
         }
     }
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub enum OligoPurpose {
+    Primer,
+    SequenceDesign,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct OligoImportOptions {
+    pub purpose: OligoPurpose,
     pub delimiter: Delimiter,
     pub has_header: bool,
     pub columns: ColumnMapping,
@@ -103,6 +114,7 @@ pub struct OligoImportOptions {
 impl Default for OligoImportOptions {
     fn default() -> Self {
         Self {
+            purpose: OligoPurpose::Primer,
             delimiter: Delimiter::Comma,
             has_header: true,
             columns: Default::default(),
@@ -331,6 +343,15 @@ fn quantity(
     })
 }
 pub fn import_oligos(text: &str, options: &OligoImportOptions) -> Result<OligoTable, Error> {
+    if options.purpose == OligoPurpose::SequenceDesign
+        && (options.columns.ordered_sequence.is_none()
+            || options.columns.annealing_sequence.is_some()
+            || options.columns.tail.is_some())
+    {
+        return Err(invalid(
+            "Sequence-design records require an ordered-sequence column and no annealing-domain/tail mappings",
+        ));
+    }
     let parsed = parse_table(text, options.delimiter, options.has_header)?;
     mapping(
         &options.columns,
@@ -365,7 +386,8 @@ pub fn import_oligos(text: &str, options: &OligoImportOptions) -> Result<OligoTa
             get(options.columns.unit),
             &mut diagnostics,
         );
-        let primer=(||->Result<Primer,Error>{
+        let primer = if options.purpose == OligoPurpose::Primer {
+            (||->Result<Primer,Error>{
             if name.trim().is_empty()||name.len()>1024||name.chars().any(char::is_control){return Err(invalid("oligo name is empty, too long or contains controls"));}
             for column in [Some(options.columns.name),options.columns.ordered_sequence,options.columns.annealing_sequence,options.columns.tail,options.columns.modification,options.columns.amount,options.columns.unit].into_iter().flatten(){if column>=fields.len(){return Err(invalid("data row lacks a mapped column"));}}
             if modification.is_some(){return Err(unsupported("explicit modification retained; chemical semantics are not an unmodified DNA oligo"));}
@@ -377,7 +399,15 @@ pub fn import_oligos(text: &str, options: &OligoImportOptions) -> Result<OligoTa
             if p.ordered_sequence().len()>200{return Err(unsupported("oligo exceeds the initial 200 ordered-base primer profile"));}
             if let Some(ordered)=ordered{if ordered.as_str()!=p.ordered_sequence(){return Err(invalid("ordered sequence disagrees with separate tail/domain fields"));}}
             Ok(p)
-        })().map_err(|e|diagnostics.push(e.to_string())).ok();
+        })().map_err(|e|diagnostics.push(e.to_string())).ok()
+        } else {
+            match raw_ordered_sequence.as_deref().map(Sequence::dna) {
+                Some(Ok(_)) => diagnostics.push("Sequence-design mixture retained without a declared annealing domain, Primer or physical product.".into()),
+                Some(Err(error)) => diagnostics.push(format!("Ordered sequence is not admitted IUPAC DNA: {error}")),
+                None => diagnostics.push("Missing ordered sequence; retained as documentary row only.".into()),
+            }
+            None
+        };
         if primer.is_some()
             && options.columns.annealing_sequence.is_none()
             && options.columns.tail.is_none()
@@ -412,7 +442,7 @@ pub fn import_oligos(text: &str, options: &OligoImportOptions) -> Result<OligoTa
         warnings.push("Some source rows are evidence-only. They remain in the collection/original table and are not converted to DNA documents.".into());
     }
     let table = OligoTable {
-        schema_version: 1,
+        schema_version: TABLE_VERSION,
         source_blake3,
         original_base64: STANDARD.encode(text),
         options: options.clone(),
@@ -444,7 +474,7 @@ impl OligoTable {
         decode_attachment(&self.original_base64)
     }
     pub fn validate(&self) -> Result<(), Error> {
-        if self.schema_version != 1 {
+        if self.schema_version != TABLE_VERSION {
             return Err(unsupported("unknown oligo collection schema"));
         }
         bounded_json(self)?;
@@ -562,6 +592,7 @@ pub fn export_oligos(
             "Unit",
             "Original fields JSON",
             "Source row",
+            "Intended use",
         ])
         .map_err(|e| invalid(e.to_string()))?;
     let mut escaped = 0;
@@ -595,6 +626,11 @@ pub fn export_oligos(
                 .unwrap_or_default(),
             serde_json::to_string(&r.original_fields).map_err(|e| invalid(e.to_string()))?,
             (r.row_index + 1).to_string(),
+            match table.options.purpose {
+                OligoPurpose::Primer => "Primer",
+                OligoPurpose::SequenceDesign => "Sequence design; annealing unassessed",
+            }
+            .into(),
         ];
         for cell in &mut row {
             if formula_cell(cell) {

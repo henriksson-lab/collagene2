@@ -313,6 +313,32 @@ fn thirty_two_generic_paired_rows_keep_sixty_four_explicit_operand_bindings() {
             .len(),
         64
     );
+    // A legitimate full operand roster must also survive the proposal summary
+    // transport. Unsupported is documentary; this does not assert annealing.
+    let summary = design::primer_proposals::Row {
+        index: 0,
+        construct_id: row.id.clone(),
+        name: row.name.clone(),
+        state: design::primer_proposals::State::Unsupported,
+        row_revision: "a".repeat(64),
+        source_bindings: bindings.clone(),
+        target_revision: None,
+        status: None,
+        message: Some("Paired oligos retain their explicit preparation workflow".into()),
+        proposal_revision: None,
+        report_bytes: 0,
+    };
+    let mut encoded = serde_json::to_value(&summary).unwrap();
+    let decoded: design::primer_proposals::Row = serde_json::from_value(encoded.clone()).unwrap();
+    assert_eq!(decoded.source_bindings, bindings);
+    let binary = postcard::to_allocvec(&summary).unwrap();
+    let decoded: design::primer_proposals::Row = postcard::from_bytes(&binary).unwrap();
+    assert_eq!(decoded.source_bindings, bindings);
+    encoded["source_bindings"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::to_value(&bindings[0]).unwrap());
+    assert!(serde_json::from_value::<design::primer_proposals::Row>(encoded).is_err());
     let mut excessive = library;
     let mut extra = excessive.bins[0].clone();
     extra.id = "bin-extra".into();

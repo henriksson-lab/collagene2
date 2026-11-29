@@ -468,11 +468,11 @@ impl CollageneServer {
         if args.name.trim().is_empty()
             || args.name.len() > 1024
             || args.steps.is_empty()
-            || args.steps.len() > 100
-            || args.inputs.len() > 128
+            || args.steps.len() > collagene_core::planning::editing::MAX_STEPS
+            || args.inputs.len() > collagene_core::planning::editing::MAX_INPUTS
         {
             return Err(bad(
-                "plan requires a name, 1–100 steps, at most 128 inputs and at most 2 MiB",
+                "plan requires a name, 1–1,000 steps, at most 1,000 inputs and at most 2 MiB of declarations",
             ));
         }
         if let Some(declaration) = &args.standard {

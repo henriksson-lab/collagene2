@@ -15,6 +15,8 @@ use std::{
     },
 };
 
+pub(crate) const MAX_PHASE_WITNESSES: usize = 192;
+
 static NEXT_TRACE_ID: AtomicUsize = AtomicUsize::new(1);
 
 pub(crate) mod native;
@@ -107,9 +109,210 @@ struct Ledger {
 }
 /// One enclosing native replay job, including all retained-origin replays.
 /// Cloning this capability shares counters; it never resets construction limits.
+/// Cumulative capture admissions across distinct counterfactual invocations.
+/// Local trace/witness quotas still apply independently within one invocation.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct CaptureUsage {
+    pub model_bytes: usize,
+    /// Exact compact documentary encoding admitted before owned metadata copies.
+    pub documentary_bytes: usize,
+    pub phase_descriptor_bytes: usize,
+    /// Remaining copy-admission allowance closed by an unsuccessful bounded
+    /// model scan; it is not claimed as copied or measured retained memory.
+    pub refused_budget_bytes: usize,
+    pub planned_slots: usize,
+    pub snapshots: usize,
+    pub projections: usize,
+    pub segments: usize,
+    pub feature_ordinals: usize,
+    pub namespace_links: usize,
+    pub witness_issues: usize,
+}
+impl CaptureUsage {
+    pub fn total_bytes(&self) -> Result<usize, Error> {
+        self.model_bytes
+            .checked_add(self.phase_descriptor_bytes)
+            .and_then(|n| n.checked_add(self.documentary_bytes))
+            .and_then(|n| n.checked_add(self.refused_budget_bytes))
+            .ok_or(Error::TooLarge)
+    }
+
+    pub(crate) fn validate(&self, evaluations: usize, maximum_bytes: usize) -> Result<(), Error> {
+        let local = Limits::default();
+        if evaluations == 0
+            || evaluations > 64
+            || maximum_bytes == 0
+            || maximum_bytes > 64 << 20
+            || self.total_bytes().map_or(true, |n| n > maximum_bytes)
+            || self.planned_slots > evaluations * 1000
+            || self.snapshots > evaluations * local.max_snapshots
+            || self.projections > evaluations * local.max_projections
+            || self.segments > evaluations * local.max_segments
+            || self.feature_ordinals > evaluations * local.max_feature_ordinals
+            || self.namespace_links > evaluations * 32768
+            || self.witness_issues > evaluations * MAX_PHASE_WITNESSES
+            || self.phase_descriptor_bytes > evaluations * 1024 * 1024
+            || self.documentary_bytes
+                > evaluations * crate::cloning::golden_gate::protocol::MAX_TOTAL_BYTES
+        {
+            return Err(Error::TooLarge);
+        }
+        Ok(())
+    }
+}
+#[derive(Debug)]
+struct CaptureLedger {
+    maximum_bytes: usize,
+    usage: CaptureUsage,
+    limited: bool,
+}
+#[derive(Clone, Debug)]
+pub(crate) struct CaptureWork(Arc<Mutex<CaptureLedger>>);
+impl CaptureWork {
+    pub fn new(maximum_bytes: usize) -> Result<Self, Error> {
+        if maximum_bytes == 0 || maximum_bytes > 64 << 20 {
+            return Err(Error::TooLarge);
+        }
+        Ok(Self(Arc::new(Mutex::new(CaptureLedger {
+            maximum_bytes,
+            usage: CaptureUsage::default(),
+            limited: false,
+        }))))
+    }
+    pub fn usage(&self) -> Result<CaptureUsage, Error> {
+        self.0
+            .lock()
+            .map(|ledger| ledger.usage.clone())
+            .map_err(|_| bad("capture-work ledger unavailable"))
+    }
+    pub fn limited(&self) -> bool {
+        self.0
+            .lock()
+            .map(|ledger| {
+                ledger.limited
+                    || ledger
+                        .usage
+                        .model_bytes
+                        .saturating_add(ledger.usage.phase_descriptor_bytes)
+                        .saturating_add(ledger.usage.documentary_bytes)
+                        .saturating_add(ledger.usage.refused_budget_bytes)
+                        >= ledger.maximum_bytes
+            })
+            .unwrap_or(true)
+    }
+    fn remaining_bytes(&self) -> Result<usize, Error> {
+        let ledger = self
+            .0
+            .lock()
+            .map_err(|_| bad("capture-work ledger unavailable"))?;
+        Ok(ledger.maximum_bytes.saturating_sub(
+            ledger
+                .usage
+                .model_bytes
+                .saturating_add(ledger.usage.phase_descriptor_bytes)
+                .saturating_add(ledger.usage.documentary_bytes)
+                .saturating_add(ledger.usage.refused_budget_bytes),
+        ))
+    }
+    fn charge(&self, resource: Resource, amount: usize) -> Result<(), Error> {
+        let mut ledger = self
+            .0
+            .lock()
+            .map_err(|_| bad("capture-work ledger unavailable"))?;
+        if matches!(resource, Resource::ScannedBytes)
+            && ledger
+                .usage
+                .model_bytes
+                .checked_add(ledger.usage.phase_descriptor_bytes)
+                .and_then(|n| n.checked_add(ledger.usage.documentary_bytes))
+                .and_then(|n| n.checked_add(ledger.usage.refused_budget_bytes))
+                .and_then(|n| n.checked_add(amount))
+                .is_none_or(|n| n > ledger.maximum_bytes)
+        {
+            ledger.limited = true;
+            return Err(Error::TooLarge);
+        }
+        let target = match resource {
+            Resource::PlannedSlots => &mut ledger.usage.planned_slots,
+            Resource::Snapshots => &mut ledger.usage.snapshots,
+            Resource::Projections => &mut ledger.usage.projections,
+            Resource::Segments => &mut ledger.usage.segments,
+            Resource::FeatureOrdinals => &mut ledger.usage.feature_ordinals,
+            Resource::NamespaceLinks => &mut ledger.usage.namespace_links,
+            Resource::ScannedBytes => &mut ledger.usage.model_bytes,
+        };
+        *target = target.checked_add(amount).ok_or(Error::TooLarge)?;
+        Ok(())
+    }
+    fn close_scan(&self) {
+        if let Ok(mut ledger) = self.0.lock() {
+            ledger.limited = true;
+            ledger.usage.refused_budget_bytes = ledger.maximum_bytes.saturating_sub(
+                ledger
+                    .usage
+                    .model_bytes
+                    .saturating_add(ledger.usage.phase_descriptor_bytes)
+                    .saturating_add(ledger.usage.documentary_bytes),
+            );
+        }
+    }
+    pub(crate) fn documentary(&self, bytes: usize) -> Result<(), Error> {
+        let mut ledger = self
+            .0
+            .lock()
+            .map_err(|_| bad("capture-work ledger unavailable"))?;
+        if ledger
+            .usage
+            .total_bytes()?
+            .checked_add(bytes)
+            .is_none_or(|n| n > ledger.maximum_bytes)
+        {
+            ledger.limited = true;
+            return Err(Error::TooLarge);
+        }
+        ledger.usage.documentary_bytes = ledger
+            .usage
+            .documentary_bytes
+            .checked_add(bytes)
+            .ok_or(Error::TooLarge)?;
+        Ok(())
+    }
+    fn descriptor(&self, bytes: usize, issues: usize) -> Result<(), Error> {
+        let mut ledger = self
+            .0
+            .lock()
+            .map_err(|_| bad("capture-work ledger unavailable"))?;
+        if ledger
+            .usage
+            .model_bytes
+            .checked_add(ledger.usage.phase_descriptor_bytes)
+            .and_then(|n| n.checked_add(ledger.usage.documentary_bytes))
+            .and_then(|n| n.checked_add(ledger.usage.refused_budget_bytes))
+            .and_then(|n| n.checked_add(bytes))
+            .is_none_or(|n| n > ledger.maximum_bytes)
+        {
+            ledger.limited = true;
+            return Err(Error::TooLarge);
+        }
+        ledger.usage.phase_descriptor_bytes = ledger
+            .usage
+            .phase_descriptor_bytes
+            .checked_add(bytes)
+            .ok_or(Error::TooLarge)?;
+        ledger.usage.witness_issues = ledger
+            .usage
+            .witness_issues
+            .checked_add(issues)
+            .ok_or(Error::TooLarge)?;
+        Ok(())
+    }
+}
 #[derive(Clone, Debug)]
 pub(crate) struct TraceBudget {
     ledger: Arc<Mutex<Ledger>>,
+    capture_work: Option<CaptureWork>,
     limits: Limits,
 }
 #[derive(Clone, Copy)]
@@ -127,8 +330,14 @@ impl TraceBudget {
         limits.validate()?;
         Ok(Self {
             ledger: Arc::new(Mutex::new(Ledger::default())),
+            capture_work: None,
             limits,
         })
+    }
+    pub(crate) fn for_counterfactual(limits: Limits, work: CaptureWork) -> Result<Self, Error> {
+        let mut budget = Self::new(limits)?;
+        budget.capture_work = Some(work);
+        Ok(budget)
     }
     /// Shared optional capability admission BEFORE witness descriptor cloning.
     /// A refusal closes this sidecar ledger, without affecting trace/science caps.
@@ -140,21 +349,26 @@ impl TraceBudget {
         let count = ledger.phase_witnesses.checked_add(1);
         let size = ledger.phase_descriptor_bytes.checked_add(bytes);
         if ledger.phase_witness_limit
-            || count.is_none_or(|n| n > 128)
+            || count.is_none_or(|n| n > MAX_PHASE_WITNESSES)
             || size.is_none_or(|n| n > 1024 * 1024)
         {
             ledger.phase_witness_limit = true;
             return Err(Error::TooLarge);
+        }
+        if let Some(work) = &self.capture_work {
+            work.descriptor(bytes, 1)?;
         }
         ledger.phase_witnesses = count.unwrap();
         ledger.phase_descriptor_bytes = size.unwrap();
         Ok(())
     }
     pub(crate) fn phase_witness_limited(&self) -> bool {
-        self.ledger
-            .lock()
-            .map(|ledger| ledger.phase_witness_limit)
-            .unwrap_or(true)
+        self.capture_work.as_ref().is_some_and(CaptureWork::limited)
+            || self
+                .ledger
+                .lock()
+                .map(|ledger| ledger.phase_witness_limit)
+                .unwrap_or(true)
     }
     fn extend_phase_witness_scope(&self) -> Result<(), Error> {
         let mut ledger = self
@@ -167,6 +381,9 @@ impl TraceBudget {
         if ledger.phase_witness_limit || size.is_none_or(|n| n > 1024 * 1024) {
             ledger.phase_witness_limit = true;
             return Err(Error::TooLarge);
+        }
+        if let Some(work) = &self.capture_work {
+            work.descriptor(std::mem::size_of::<OriginOccurrence>(), 0)?;
         }
         ledger.phase_descriptor_bytes = size.unwrap();
         Ok(())
@@ -224,19 +441,31 @@ impl TraceBudget {
             Resource::NamespaceLinks => (&mut ledger.namespace_links, 32768),
             Resource::ScannedBytes => (&mut ledger.scanned_bytes, self.limits.max_scanned_bytes),
         };
-        add(counter, amount, maximum)
+        add(counter, amount, maximum)?;
+        if let Some(work) = &self.capture_work {
+            work.charge(resource, amount)?;
+        }
+        Ok(())
     }
     fn remaining_scan(&self) -> Result<usize, Error> {
         let ledger = self
             .ledger
             .lock()
             .map_err(|_| bad("shared native trace ledger is unavailable"))?;
-        Ok(self
+        let local = self
             .limits
             .max_scanned_bytes
-            .saturating_sub(ledger.scanned_bytes))
+            .saturating_sub(ledger.scanned_bytes);
+        Ok(if let Some(work) = &self.capture_work {
+            local.min(work.remaining_bytes()?)
+        } else {
+            local
+        })
     }
     fn exhaust_scan(&self) {
+        if let Some(work) = &self.capture_work {
+            work.close_scan();
+        }
         if let Ok(mut ledger) = self.ledger.lock() {
             ledger.scanned_bytes = self.limits.max_scanned_bytes;
         }
@@ -1602,6 +1831,9 @@ impl ReconstructionTrace {
         }
         Err(Error::TooLarge)
     }
+    pub(crate) fn discard_phase_witnesses(&mut self) {
+        self.phase_witnesses.clear();
+    }
     pub(crate) fn phase_witnesses(&self) -> &[NativePhaseWitness] {
         &self.phase_witnesses
     }
@@ -1638,6 +1870,9 @@ impl ReconstructionTrace {
             .get(token.index)
             .filter(|snapshot| snapshot.token == token)
             .and_then(|snapshot| snapshot.step)
+    }
+    pub(crate) fn snapshot_count(&self) -> usize {
+        self.snapshots.len()
     }
     pub fn sources(&self) -> impl Iterator<Item = (SnapshotToken, &SourceIdentity)> {
         self.snapshots.iter().filter_map(|snapshot| {

@@ -1,0 +1,1965 @@
+{
+  "schema_version": 4,
+  "id": "ytk-2015-sources-maintenance",
+  "revision": "Lee2015-contexts-2026-11-29.2",
+  "name": "YTK 2015 sources-maintenance",
+  "scope": "Contextual part, receiver, cassette and supplied-connector multigene structure, with native prerequisite declarations.",
+  "limitations": [
+    "Sequence/layout format and explicit native prerequisites only; no expression, resistance, replication, integration, reaction success or probability claim.",
+    "User-supplied structural source contexts are supported. No original stock identity, barcode function, full reference library or experimental authenticity is inferred.",
+    "Supplied connector labels S/1/2/3/4/5/E are CTGA/CCAA/GATG/GTTC/GGTA/AAGT/AGCA. Numerical increasing order is recommended by the paper, never required.",
+    "Only supplied ConLS prime and ConRE prime are admitted prime classes; additional numbered prime connectors and novel fusion labels are not invented.",
+    "BsaI receiver sites, connector BsmBI sites and bacterial-module NotI sites are intentional phase-specific scaffolds, not blanket domestication failures.",
+    "Receiver construction ending on ligation requires an explicit native digest/ligation operation; a recuttable receiver is not a site-free Golden Gate cycling product.",
+    "Full native prior requirements are unassessed in local standalone format assessment. Decoded reports and equal DNA cannot grant private native authority.",
+    "The source describes both 20-base and 21-base barcode/scar wording; no universal scar length, sequence, uniqueness or assay specificity is inferred.",
+    "The published supplied-connector workflow supports up to six cassettes; complete larger hierarchy needs separately admitted additional connector facts.",
+    "Resource admission is independent of structural completeness: repeated nested replay can exhaust the shared descriptor/work/byte ledger and must remain explicitly unavailable."
+  ],
+  "curation_license": "MIT (independent factual encoding; source assets retain their own rights)",
+  "expected_catalog_edition": "2026-11-29.2",
+  "sources": [
+    {
+      "id": "lee2015-si",
+      "author": "Lee, DeLoache, Cervantes and Dueber",
+      "url": "https://doi.org/10.1021/sb500366v.s001",
+      "revision": "Original publisher supplement, version 1, file 3625425",
+      "reviewed_on": "2026-11-29",
+      "locator": "Table S1; Figures S7, S15, S17-S21; actual strand diagrams inspected.",
+      "source_license": "CC BY-NC 4.0 source assets; no assets redistributed",
+      "upstream_sha256": "ff71f51025fbff09464015c996e5cd303da359c966dbe6733ad71716d001d437",
+      "snapshot_note": "Independently encoded short structural parameters. Arbitrary internal connector numerical order is allowed; source barcode-length wording is not a universal predicate."
+    },
+    {
+      "id": "lee2015-sequences",
+      "author": "Lee et al., original deposited supplementary records",
+      "url": "https://doi.org/10.1021/sb500366v.s002",
+      "revision": "Original publisher ZIP, version 1, file 3625419",
+      "reviewed_on": "2026-11-29",
+      "locator": "Selected original pYTK001-008, 047, 067-073, 083, 089, 095-096 records; zero-based source locators in independent admission note.",
+      "source_license": "CC BY-NC 4.0 source assets; no annotated collection, barcode DNA or software redistributed",
+      "upstream_sha256": "43e07c2431353c4d694d7a82d97ee49e420ea4207b46c2a5be9cb7b553e5a7b2",
+      "snapshot_note": "Minimal cut-label/orientation facts independently inspected from primary sequence bytes; named-stock identity, function and physical stock eligibility are not established."
+    }
+  ],
+  "enzymes": [
+    {
+      "id": "bsai",
+      "geometry": {
+        "recognition": "GGTCTC",
+        "top_cut": 7,
+        "bottom_cut": 11
+      }
+    },
+    {
+      "id": "bsmbi",
+      "geometry": {
+        "recognition": "CGTCTC",
+        "top_cut": 7,
+        "bottom_cut": 11
+      }
+    },
+    {
+      "id": "noti",
+      "geometry": {
+        "recognition": "GCGGCCGC",
+        "top_cut": 2,
+        "bottom_cut": 6
+      }
+    }
+  ],
+  "motifs": [
+    {
+      "id": "bsai",
+      "recognition": "GGTCTC",
+      "enzyme_id": "bsai",
+      "source_ids": [
+        "lee2015-si",
+        "lee2015-sequences"
+      ]
+    },
+    {
+      "id": "bsmbi",
+      "recognition": "CGTCTC",
+      "enzyme_id": "bsmbi",
+      "source_ids": [
+        "lee2015-si",
+        "lee2015-sequences"
+      ]
+    },
+    {
+      "id": "noti",
+      "recognition": "GCGGCCGC",
+      "enzyme_id": "noti",
+      "source_ids": [
+        "lee2015-si",
+        "lee2015-sequences"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "part-6-source",
+      "name": "YTK 2015 part-6-source",
+      "scope": "Whole actual source/product geometry and explicitly cut-bounded contexts; no function, stock or reaction-outcome claim.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 2,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "TACA",
+              "right_overhang": "GAGT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GAGT",
+              "right_overhang": "TACA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "TACA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "GAGT"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bsai-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bsmbi",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "noti",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "noti",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "lee2015-si",
+        "lee2015-sequences"
+      ]
+    },
+    {
+      "id": "part-7-source",
+      "name": "YTK 2015 part-7-source",
+      "scope": "Whole actual source/product geometry and explicitly cut-bounded contexts; no function, stock or reaction-outcome claim.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 2,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "GAGT",
+              "right_overhang": "CCGA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CCGA",
+              "right_overhang": "GAGT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "GAGT"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "CCGA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bsai-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bsmbi",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "noti",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "noti",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "lee2015-si",
+        "lee2015-sequences"
+      ]
+    },
+    {
+      "id": "part-8-source",
+      "name": "YTK 2015 part-8-source",
+      "scope": "Whole actual source/product geometry and explicitly cut-bounded contexts; no function, stock or reaction-outcome claim.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 2,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CCGA",
+              "right_overhang": "CCCT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CCCT",
+              "right_overhang": "CCGA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "CCGA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "CCCT"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bsai-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bsmbi",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bacterial-module-noti",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "noti",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 11
+                      },
+                      "orientation": "Either"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -19
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "lee2015-si",
+        "lee2015-sequences"
+      ]
+    },
+    {
+      "id": "part-8a-source",
+      "name": "YTK 2015 part-8a-source",
+      "scope": "Whole actual source/product geometry and explicitly cut-bounded contexts; no function, stock or reaction-outcome claim.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 2,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CCGA",
+              "right_overhang": "CAAT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CAAT",
+              "right_overhang": "CCGA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "CCGA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "CAAT"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bsai-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bsmbi",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bacterial-module-noti",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "noti",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 11
+                      },
+                      "orientation": "Either"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -19
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "lee2015-si",
+        "lee2015-sequences"
+      ]
+    },
+    {
+      "id": "part-8b-source",
+      "name": "YTK 2015 part-8b-source",
+      "scope": "Whole actual source/product geometry and explicitly cut-bounded contexts; no function, stock or reaction-outcome claim.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 2,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CAAT",
+              "right_overhang": "CCCT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CCCT",
+              "right_overhang": "CAAT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "CAAT"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "CCCT"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bsai-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bsmbi",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "noti",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "noti",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "lee2015-si",
+        "lee2015-sequences"
+      ]
+    },
+    {
+      "id": "part-678-source",
+      "name": "YTK 2015 part-678-source",
+      "scope": "Whole actual source/product geometry and explicitly cut-bounded contexts; no function, stock or reaction-outcome claim.",
+      "grammar": {
+        "minimum_parts": 2,
+        "maximum_parts": 2,
+        "slots": [
+          {
+            "id": "module",
+            "name": "module",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "TACA",
+              "right_overhang": "CCCT",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          },
+          {
+            "id": "backbone",
+            "name": "backbone",
+            "minimum": 1,
+            "maximum": 1,
+            "interface": {
+              "left_overhang": "CCCT",
+              "right_overhang": "TACA",
+              "left_enzyme": "bsai",
+              "right_enzyme": "bsai"
+            },
+            "left_addition": "",
+            "right_addition": "",
+            "body_rules": [],
+            "source_ids": [
+              "lee2015-si",
+              "lee2015-sequences"
+            ]
+          }
+        ],
+        "order": "Circular",
+        "transitions": [
+          {
+            "from": "module",
+            "to": "backbone"
+          },
+          {
+            "from": "backbone",
+            "to": "module"
+          }
+        ]
+      },
+      "contexts": [
+        {
+          "id": "vector",
+          "topology": "Circular",
+          "coverage": "FullAxis",
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "part-output",
+          "topology": "Circular",
+          "coverage": "SelectedInterval",
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "whole-partition",
+          "requirement": "Required",
+          "predicate": {
+            "Layout": {
+              "context_id": "vector",
+              "require_disjoint_bodies": true,
+              "coverage": "CompletePartition"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-module",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "module",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "orientation-backbone",
+          "requirement": "Required",
+          "predicate": {
+            "MemberOrientation": {
+              "context_id": "vector",
+              "slot_id": "backbone",
+              "reverse": false
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "left-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectStart",
+                "offset": 7
+              },
+              "sequence": "TACA"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "right-cut-label",
+          "requirement": "Required",
+          "predicate": {
+            "SequenceAt": {
+              "subject": {
+                "SlotWhole": {
+                  "slot_id": "module"
+                }
+              },
+              "position": {
+                "landmark": "SubjectEnd",
+                "offset": -11
+              },
+              "sequence": "CCCT"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bsai-pair",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsai",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 0
+                      },
+                      "orientation": "Forward"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -6
+                      },
+                      "orientation": "Reverse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "part-output-bounds",
+          "requirement": "Required",
+          "predicate": {
+            "ContextBounds": {
+              "context_id": "part-output",
+              "relative_to_context_id": "vector",
+              "start": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Left"
+                  }
+                },
+                "offset": 7
+              },
+              "end": {
+                "landmark": {
+                  "MemberBoundary": {
+                    "slot_id": "module",
+                    "side": "Right"
+                  }
+                },
+                "offset": -11
+              },
+              "direction": "Forward"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bsmbi",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "bsmbi",
+              "occurrences": "Absent"
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        },
+        {
+          "id": "bacterial-module-noti",
+          "requirement": "Required",
+          "predicate": {
+            "Sites": {
+              "subject": {
+                "Context": {
+                  "context_id": "vector"
+                }
+              },
+              "motif_id": "noti",
+              "occurrences": {
+                "ExactlyAt": {
+                  "reserved": [
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Left"
+                          }
+                        },
+                        "offset": 11
+                      },
+                      "orientation": "Either"
+                    },
+                    {
+                      "position": {
+                        "landmark": {
+                          "MemberBoundary": {
+                            "slot_id": "module",
+                            "side": "Right"
+                          }
+                        },
+                        "offset": -19
+                      },
+                      "orientation": "Either"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "source_ids": [
+            "lee2015-si",
+            "lee2015-sequences"
+          ]
+        }
+      ],
+      "prior_requirements": [],
+      "unresolved_facts": [],
+      "source_ids": [
+        "lee2015-si",
+        "lee2015-sequences"
+      ]
+    }
+  ]
+}

@@ -36,6 +36,7 @@ pub fn ManualPlanEditor(
     active: RwSignal<usize>,
     epoch: RwSignal<u64>,
     locked: Memo<bool>,
+    snapshot: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
     on_apply: Callback<(Candidate, EventBinding, Vec<InputEventBinding>), Result<(), String>>,
     on_close: Callback<()>,
 ) -> impl IntoView {
@@ -144,6 +145,64 @@ pub fn ManualPlanEditor(
         })?;
         Ok(())
     });
+    let source_generation = RwSignal::new(0u64);
+    let bind_joint = Callback::new(
+        move |(plan, settings): (
+            DesignPlan,
+            crate::protocol::hierarchical_fusion_edit::model::Settings,
+        )| {
+            guard.run(())?;
+            let target = frame.with_value(|frame| frame.target.clone());
+            let inputs = bindings.with_untracked(|bindings| {
+                plan.inputs
+                    .iter()
+                    .map(|input| {
+                        let event = bindings
+                            .get(&input.id)
+                            .ok_or("Bind every original input to an exact source version first.")?;
+                        if event.revision != input.revision {
+                            return Err("Source revision changed.".to_string());
+                        }
+                        Ok(InputEventBinding {
+                            input_id: input.id.clone(),
+                            event: event.clone(),
+                        })
+                    })
+                    .collect::<Result<Vec<_>, String>>()
+            })?;
+            let request = collagene_core::cloning::golden_gate::hierarchical_fusion::Request {
+                plan,
+                target,
+                inputs,
+                reactions: settings.reactions,
+                mutable_preparations: settings.mutable_preparations,
+                limits: settings.limits,
+            };
+            // Snapshot only when an explicit inspect/materialize action needs it.
+            let workspace = snapshot.run(())?;
+            request
+                .preflight(&workspace)
+                .map_err(|error| error.to_string())?;
+            Ok((workspace, request))
+        },
+    );
+    let bind_reaction_target = Callback::new(
+        move |request: collagene_core::cloning::golden_gate::plan_reaction::Request| {
+            guard.run(())?;
+            documents.with_untracked(|docs| {
+                let target_binding = frame.with_value(|frame| frame.target.clone());
+                let target = bindings.with_untracked(|bindings| {
+                    plan_editing_sources::bind_live_reaction(
+                        docs,
+                        &target_binding,
+                        bindings,
+                        &request,
+                    )
+                })?;
+                Ok((request, target.clone()))
+            })
+        },
+    );
     let capture_input = Callback::new(
         move |(id, binding): (String, EventBinding)| -> Result<PlanInput, String> {
             guard.run(())?;
@@ -192,6 +251,7 @@ pub fn ManualPlanEditor(
             bindings.update(|b| {
                 b.insert(id, binding);
             });
+            source_generation.update(|value| *value = value.wrapping_add(1));
             Ok(input)
         },
     );
@@ -286,5 +346,5 @@ pub fn ManualPlanEditor(
     let target_label=frame.with_value(|f|format!("Independent target: document {} · event {} · revision {}. Viewer navigation does not replace this target.",f.target.document_id,f.target.event_id,f.target.revision));
     view! {<p class="helper">{target_label}</p><p class="helper">"Choose an exact event for each unbound original input. Equal DNA in another document does not choose its ancestry."</p>
         <p class="helper" role="status">{move||catalog.with(|result|match result {Err(error)=>error.clone(),Ok(catalog) if catalog.omitted>0=>format!("{} additional historical source choices omitted. Activate the wanted event in its document history and reopen this editor to include it as a current source.",catalog.omitted),_=>String::new()})}</p>
-        <PlanEditingView candidate=original epoch input_sources capture_input bound_input_ids on_apply=apply on_close/>}.into_any()
+        <PlanEditingView candidate=original epoch input_sources capture_input bound_input_ids bind_reaction_target bind_joint source_generation validate_joint_scope=guard on_apply=apply on_close/>}.into_any()
 }

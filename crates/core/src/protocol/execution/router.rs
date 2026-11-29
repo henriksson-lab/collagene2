@@ -11,6 +11,211 @@ pub(super) fn dispatch(
     context: &RequestContext,
 ) -> Result<AnalysisResult, Error> {
     match job {
+        AnalysisJob::AssessCrisprArray { sources, request } => {
+            let borrowed = sources
+                .iter()
+                .map(|source| crate::sequence::crispr::ReferenceBorrow {
+                    id: &source.id,
+                    molecule: &source.molecule,
+                    build: source.build.as_deref(),
+                    accession: source.accession.as_deref(),
+                })
+                .collect::<Vec<_>>();
+            if crate::sequence::crispr::arrays::revision(&borrowed, &request)? != *context.revision
+            {
+                return Err(Error::Format(
+                    "Array sources, order or settings changed".into(),
+                ));
+            }
+            let report = crate::sequence::crispr::arrays::assess(&borrowed, &request)?;
+            report.validate_request(&borrowed, &request)?;
+            Ok(AnalysisResult::CrisprArray(report))
+        }
+        AnalysisJob::ExportCrisprArray {
+            sources,
+            request,
+            format,
+        } => {
+            let borrowed = sources
+                .iter()
+                .map(|source| crate::sequence::crispr::ReferenceBorrow {
+                    id: &source.id,
+                    molecule: &source.molecule,
+                    build: source.build.as_deref(),
+                    accession: source.accession.as_deref(),
+                })
+                .collect::<Vec<_>>();
+            if crate::sequence::crispr::arrays::export_revision(&borrowed, &request, format)?
+                != *context.revision
+            {
+                return Err(Error::Format("Array export context changed".into()));
+            }
+            let export = crate::sequence::crispr::arrays::export(&borrowed, &request, format)?;
+            export.validate_binding(context.revision)?;
+            Ok(AnalysisResult::CrisprArrayExport(export))
+        }
+        AnalysisJob::AssessPrimeEdit {
+            source,
+            target,
+            request,
+        } => {
+            let revision =
+                crate::sequence::crispr::prime_editing::revision(&source, &target, &request)?;
+            if revision != *context.revision {
+                return Err(Error::Format("Prime-guide context changed".into()));
+            }
+            let report =
+                crate::sequence::crispr::prime_editing::assess(&source, &target, &request)?;
+            report.validate_request(&source, &target, &request)?;
+            Ok(AnalysisResult::PrimeEdit(report))
+        }
+        AnalysisJob::ExportPrimeEdit {
+            source,
+            target,
+            request,
+            format,
+        } => {
+            let revision = crate::sequence::crispr::prime_editing::export_revision(
+                &source, &target, &request, format,
+            )?;
+            if revision != *context.revision {
+                return Err(Error::Format("Prime-guide export context changed".into()));
+            }
+            let export =
+                crate::sequence::crispr::prime_editing::export(&source, &target, &request, format)?;
+            export.validate_binding(context.revision)?;
+            Ok(AnalysisResult::PrimeEditExport(export))
+        }
+        AnalysisJob::AssessVariantGuideBatch { .. } => Err(Error::Unsupported(
+            "Variant guide batches require the private prepared collection session".into(),
+        )),
+        AnalysisJob::ExportVariantGuideBatch { report } => {
+            if crate::review::variants::guides::export_revision(&report)? != *context.revision {
+                return Err(Error::Format("Variant guide export context changed".into()));
+            }
+            Ok(AnalysisResult::VariantGuideBatchExport(
+                crate::review::variants::guides::export(&report)?,
+            ))
+        }
+        AnalysisJob::AssessCodonLibrary { molecule, request } => {
+            let revision = crate::sequence::codon_library::revision(&molecule, &request)?;
+            if revision != *context.revision {
+                return Err(Error::Format(
+                    "Codon library source/settings changed".into(),
+                ));
+            }
+            let report = crate::sequence::codon_library::assess(&molecule, &request)?;
+            report.validate_request(&molecule, &request)?;
+            Ok(AnalysisResult::CodonLibrary(report))
+        }
+        AnalysisJob::ExportCodonLibrary {
+            molecule,
+            request,
+            format,
+        } => {
+            let revision =
+                crate::sequence::codon_library::export_revision(&molecule, &request, format)?;
+            if revision != *context.revision {
+                return Err(Error::Format("Codon library export context changed".into()));
+            }
+            let report = crate::sequence::codon_library::export(&molecule, &request, format)?;
+            report.validate_binding(context.revision)?;
+            Ok(AnalysisResult::CodonLibraryExport(report))
+        }
+        AnalysisJob::ExportSbolLibraryDesign {
+            workspace,
+            design,
+            ids,
+        } => {
+            if crate::formats::sbol::design_revision(&workspace, &design, &ids)?
+                != *context.revision
+            {
+                return Err(Error::Format("SBOL library source context changed".into()));
+            }
+            let export = crate::formats::sbol::export_design(&workspace, &design, &ids)?;
+            export.validate_binding(context.revision)?;
+            Ok(AnalysisResult::SbolNativeExport(export))
+        }
+        AnalysisJob::ExportSbolSelectedLibrary {
+            workspace,
+            matrix,
+            ids,
+        } => {
+            if crate::formats::sbol::selected_revision(&workspace, &matrix, &ids)?
+                != *context.revision
+            {
+                return Err(Error::Format("SBOL selected tuples context changed".into()));
+            }
+            let export = crate::formats::sbol::export_selected(&workspace, &matrix, &ids)?;
+            export.validate_binding(context.revision)?;
+            Ok(AnalysisResult::SbolNativeExport(export))
+        }
+        AnalysisJob::ExportSbolImplementation {
+            workspace,
+            claim,
+            ids,
+        } => {
+            if crate::formats::sbol::implementation_revision(&workspace, &claim, &ids)?
+                != *context.revision
+            {
+                return Err(Error::Format(
+                    "SBOL physical declaration context changed".into(),
+                ));
+            }
+            let export = crate::formats::sbol::export_implementation(&workspace, &claim, &ids)?;
+            export.validate_binding(context.revision)?;
+            Ok(AnalysisResult::SbolNativeExport(export))
+        }
+        AnalysisJob::InspectHierarchicalFusion { workspace, request } => {
+            let report =
+                crate::cloning::golden_gate::hierarchical_fusion::inspect(&workspace, &request)?;
+            report.validate_binding(context.revision)?;
+            report.validate_request(&workspace, &request)?;
+            Ok(AnalysisResult::HierarchicalFusion(report))
+        }
+        AnalysisJob::MaterializeHierarchicalFusion {
+            workspace,
+            request,
+            selection,
+        } => {
+            let source_context =
+                crate::cloning::golden_gate::hierarchical_fusion::revision(&workspace, &request)?;
+            if crate::cloning::golden_gate::hierarchical_fusion::selection_revision(
+                &source_context,
+                &selection,
+            )? != *context.revision
+            {
+                return Err(Error::Format("Joint selection context changed".into()));
+            }
+            let result = crate::cloning::golden_gate::hierarchical_fusion::materialize(
+                &workspace, &request, &selection,
+            )?;
+            result.validate_request(&workspace, &request)?;
+            result.validate_selection_binding(context.revision)?;
+            Ok(AnalysisResult::HierarchicalFusionMaterialized(result))
+        }
+        AnalysisJob::InspectLiveGoldenGate { target, request } => {
+            if request.revision(&target)? != *context.revision {
+                return Err(Error::Format(
+                    "Live reaction request context changed".into(),
+                ));
+            }
+            request.inspect(&target).map(AnalysisResult::LiveGoldenGate)
+        }
+        AnalysisJob::SelectLiveGoldenGate {
+            target,
+            request,
+            selection,
+        } => {
+            if request.selection_revision(&target, &selection)? != *context.revision {
+                return Err(Error::Format(
+                    "Live reaction selection context changed".into(),
+                ));
+            }
+            request
+                .select(&target, &selection)
+                .map(AnalysisResult::LiveGoldenGateSelected)
+        }
         AnalysisJob::ProjectAssemblyRoute { workspace, request } => {
             if crate::material::route::revision(&workspace, &request)? != *context.revision {
                 return Err(Error::Format(
@@ -866,6 +1071,15 @@ pub(super) fn dispatch(
         AnalysisJob::InstallMaterialDerivation { workspace, request } => {
             material::install_material_derivation(context, workspace, request)
         }
+        AnalysisJob::InstallTopoGraphComponent {
+            workspace,
+            graph,
+            selection,
+            options,
+            name,
+        } => material::install_topo_graph_component(
+            context, workspace, graph, selection, options, name,
+        ),
         AnalysisJob::InspectMaterialDigest {
             source_role,
             source,

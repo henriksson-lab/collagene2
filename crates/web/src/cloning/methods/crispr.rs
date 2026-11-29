@@ -1,6 +1,8 @@
 //! Revision-bound guide design, selected-record search and literal donor review.
 use collagene_core::documents::history::transition::{AnalysisOrigin, AnalysisProducer};
+mod arrays;
 mod base_editing_view;
+mod prime_editing;
 mod search_view;
 use crate::io::download::ExportArtifact;
 use crate::platform::worker::CachedWorker;
@@ -254,6 +256,20 @@ pub fn CrisprPanel(
     source: Memo<DocumentInfo>,
     documents: Memo<Vec<DocumentInfo>>,
     get_document: Callback<String, Option<Molecule>>,
+    capture_array_sources: Callback<
+        crate::sources::array_references::ReferenceCapture,
+        Result<
+            (
+                Vec<ReferenceInput>,
+                collagene_core::sequence::crispr::arrays::Request,
+            ),
+            String,
+        >,
+    >,
+    validate_array_sources: Callback<
+        Vec<crate::sources::array_references::SourceBinding>,
+        Result<(), String>,
+    >,
     epoch: RwSignal<u64>,
     on_navigate: Callback<ReadNavigation>,
     on_record: Callback<DonorRequest, Result<(), String>>,
@@ -474,17 +490,31 @@ pub fn CrisprPanel(
                 .cloned()
         })
     });
+    let literal_edit = Memo::new(
+        move |_| -> Result<collagene_core::sequence::literal_edit::Edit, String> {
+            if edit_start.get().len() > 20
+                || delete_length.get().len() > 20
+                || replacement.get().len() > 200_000
+            {
+                return Err("Literal edit fields exceed their bounds.".into());
+            }
+            Ok(collagene_core::sequence::literal_edit::Edit {
+                start: whole::<usize>(&edit_start.get(), "1-based edit start")?
+                    .checked_sub(1)
+                    .ok_or("Edit start is 1-based.")?,
+                delete_length: whole(&delete_length.get(), "deleted bases")?,
+                replacement: replacement
+                    .get()
+                    .chars()
+                    .filter(|call| !call.is_whitespace())
+                    .collect::<String>()
+                    .to_ascii_uppercase(),
+            })
+        },
+    );
     let donor_options = Memo::new(move |_| -> Result<EditTemplateOptions, String> {
         Ok(EditTemplateOptions {
-            edit_start: whole::<usize>(&edit_start.get(), "1-based edit start")?
-                .checked_sub(1)
-                .ok_or("Edit start must be at least 1.")?,
-            delete_length: whole(&delete_length.get(), "deleted length")?,
-            replacement: replacement
-                .get()
-                .split_whitespace()
-                .collect::<String>()
-                .to_uppercase(),
+            edit: literal_edit.get()?,
             left_arm: whole(&left_arm.get(), "left arm length")?,
             right_arm: whole(&right_arm.get(), "right arm length")?,
             reverse_donor: reverse_donor.get(),
@@ -538,6 +568,23 @@ pub fn CrisprPanel(
         }
         Ok(())
     });
+    let capture_array_guide =
+        Callback::new(move |()| -> Result<(DocumentInfo, GuideBinding), String> {
+            let bound = guides
+                .get_untracked()
+                .ok_or("Design and select a current guide first.")?;
+            guide_guard.run(bound.clone())?;
+            let candidate = selected_guide
+                .get_untracked()
+                .ok_or("Select a current guide.")?;
+            Ok((
+                bound.source.clone(),
+                GuideBinding {
+                    options: bound.report.options.clone(),
+                    candidate,
+                },
+            ))
+        });
     let donor_guard = Callback::new(move |data: Arc<DonorRequest>| -> Result<(), String> {
         let guide = selected_guide
             .get_untracked()
@@ -1165,6 +1212,8 @@ pub fn CrisprPanel(
             <div class="crispr-actions"><button class="button secondary" disabled=move||guide_page.get()==0 on:click=move|_|guide_page.update(|p|*p=p.saturating_sub(1))>"Previous guides"</button><button class="button secondary" disabled=move||{(guide_page.get()+1)*25>=passing_indices.with(Vec::len)} on:click=move|_|guide_page.update(|p|*p+=1)>"Next guides"</button></div>{data.report.limits.iter().map(|v|view!{<p class="crispr-limit">{v.clone()}</p>}).collect_view()}{data.report.warnings.iter().map(|v|view!{<p class="helper">{v.clone()}</p>}).collect_view()}</div>})}
         {move||selected_guide.get().map(|g|{let start=g.guide_positions.first().copied();view!{<article class="crispr-guide-detail"><h3>"Selected guide"</h3><p><strong>{g.guide_sequence.clone()}</strong>" · DNA spacer (5′→3′), not a complete guide RNA/scaffold"</p><p>{format!("PAM {} · {} · {} · homopolymer {}",g.pam_sequence,if g.reverse{"reverse strand"}else{"forward strand"},if g.pam_certain{"certain PAM"}else{"possible PAM"},g.longest_homopolymer.map(|n|n.to_string()).unwrap_or_else(||"uncertain".into()))}</p><p>{format!("Guide source bases {} · PAM source bases {} (1-based, ordered)",positions(&g.guide_positions),positions(&g.pam_positions))}</p><p>{format!("Nominal top boundary: {}; nominal bottom boundary: {}. These advisory coordinates do not establish physical cut products.",boundary(g.nominal_top_cut),boundary(g.nominal_bottom_cut))}</p>{g.rejections.into_iter().map(|r|view!{<p class="helper">{r}</p>}).collect_view()}<button class="button secondary" disabled=start.is_none() on:click=move|_|if let Some(at)=start{navigate_guide.run(at)}>"Open guide 5′ position"</button></article>}})}
         <base_editing_view::BaseEditingPanel source options guide=selected_guide get_document epoch on_navigate/>
+        <prime_editing::PrimeEditingPanel source target options guide=selected_guide edit=literal_edit get_document epoch on_navigate/>
+        <arrays::ArraysPanel capture_guide=capture_array_guide capture_sources=capture_array_sources validate_sources=validate_array_sources epoch on_navigate/>
         <h3>"Search selected reference records"</h3><p class="helper">"Choose named DNA records and optional build/accession labels. Limits are 64 records, 20 million aggregate bases and 16 MiB of serialized reference data. The declared global alignment and screening-PAM policy define the searched sites, including bounded DNA/RNA gaps when enabled. Chromatin, expression, whole-genome completeness and cellular activity are not assessed. Intended-site tagging keeps all retained paths and additional loci."</p><details class="crispr-reference-picker"><summary>"Reference records and labels"</summary><button class="button secondary" on:click=move|_|selected_refs.set(vec![source.get_untracked().binding.document_id])>"Use source as sole reference"</button><button class="button secondary" on:click=move|_|selected_refs.set(vec![])>"Clear CRISPR references"</button>{move||documents.with(|docs|docs.iter().skip(reference_page.get()*25).take(25).map(|d|{let id=d.binding.document_id.clone();let check_id=id.clone();let changed=id.clone();view!{<label class="crispr-reference-choice"><input type="checkbox" aria-label=format!("CRISPR reference {id}") disabled=d.alphabet!=Alphabet::Dna prop:checked=move||selected_refs.with(|v|v.contains(&check_id)) on:change=move|e|{let yes=event_target_checked(&e);selected_refs.update(|v|if yes{if !v.contains(&changed){v.push(changed.clone());}}else{v.retain(|id|id!=&changed);});}/><span><strong>{d.name.clone()}</strong><small>{format!("{} nt · {}",d.length,d.binding.document_id)}</small></span></label>}}).collect_view())}<button class="button secondary" disabled=move||reference_page.get()==0 on:click=move|_|reference_page.update(|p|*p=p.saturating_sub(1))>"Previous references"</button><button class="button secondary" disabled=move||{(reference_page.get()+1)*25>=documents.with(Vec::len)} on:click=move|_|reference_page.update(|p|*p+=1)>"Next references"</button>
         {move||reference_documents.get().ok().map(|refs|refs.into_iter().enumerate().map(|(i,r)|{let build_id=r.binding.document_id.clone();let set_build=build_id.clone();let accession_id=build_id.clone();let set_accession=build_id.clone();let build_label=format!("CRISPR build {build_id}");let accession_label=format!("CRISPR accession {accession_id}");view!{<article class="crispr-reference-label"><strong>{format!("reference_{} · {}",i+1,r.name)}</strong><p>{format!("Document {} · event {} · revision {}",r.binding.document_id,r.binding.event_id,r.binding.revision)}</p><label>"Build label (optional)"<input aria-label=build_label prop:value=move||builds.with(|v|v.get(&build_id).cloned().unwrap_or_default()) on:input=move|e|builds.update(|v|{v.insert(set_build.clone(),event_target_value(&e));})/></label><label>"Accession (optional)"<input aria-label=accession_label prop:value=move||accessions.with(|v|v.get(&accession_id).cloned().unwrap_or_default()) on:input=move|e|accessions.update(|v|{v.insert(set_accession.clone(),event_target_value(&e));})/></label></article>}}).collect_view())}</details>
         <label>"Declared reference scope"<input aria-label="CRISPR reference scope" prop:value=move||scope.get() on:input=move|e|scope.set(event_target_value(&e))/></label><label class="checkbox-label"><input type="checkbox" aria-label="CRISPR mark intended locus" prop:checked=move||intended.get() on:change=move|e|intended.set(event_target_checked(&e))/>"Tag only this selected guide locus in the exact source reference role as intended"</label>
@@ -1216,7 +1265,7 @@ pub fn CrisprPanel(
         <search_view::SearchResults
             search page=hit_page selected=selected_hit navigate=navigate_hit export=export_search
         />
-        <h3>"Literal homology donor template"</h3><p class="helper">"Provide an intended edited DNA target as a separate document. The donor uses original-source arms and your literal replacement; the target is a noncausal comparison only. Donors are bounded to 100,000 nt, source to 1 million nt and target to 1.1 million nt, with 8 MiB rich-input bounds. This does not model cellular HDR, editing efficiency, repair mechanisms or physical synthesis."</p><label>"Independent intended edited target"<select aria-label="CRISPR independent target" prop:value=move||target_id.get() on:change=move|e|target_id.set(event_target_value(&e))><option value="">"Choose a separate target document"</option>{move||documents.with(|docs|docs.iter().filter(|d|d.alphabet==Alphabet::Dna&&d.binding.document_id!=source.get().binding.document_id).map(|d|view!{<option value=d.binding.document_id.clone()>{format!("{} · {}",d.name,d.binding.document_id)}</option>}).collect_view())}</select></label><div class="crispr-options"><label>"Edit starts before source base (1-based; linear length+1 appends)"<input aria-label="CRISPR edit start" prop:value=move||edit_start.get() on:input=move|e|edit_start.set(event_target_value(&e))/></label><label>"Deleted source bases"<input aria-label="CRISPR delete length" prop:value=move||delete_length.get() on:input=move|e|delete_length.set(event_target_value(&e))/></label><label>"Left arm length"<input aria-label="CRISPR left arm" prop:value=move||left_arm.get() on:input=move|e|left_arm.set(event_target_value(&e))/></label><label>"Right arm length"<input aria-label="CRISPR right arm" prop:value=move||right_arm.get() on:input=move|e|right_arm.set(event_target_value(&e))/></label><label>"Maximum nominal cut-to-edit distance"<input aria-label="CRISPR cut distance" prop:value=move||cut_distance.get() on:input=move|e|cut_distance.set(event_target_value(&e))/></label></div><label>"Literal replacement (empty permits deletion)"<textarea aria-label="CRISPR replacement" prop:value=move||replacement.get() on:input=move|e|replacement.set(event_target_value(&e))></textarea></label><label class="checkbox-label"><input type="checkbox" aria-label="CRISPR reverse donor" prop:checked=move||reverse_donor.get() on:change=move|e|reverse_donor.set(event_target_checked(&e))/>"Write donor as reverse complement"</label><div class="crispr-actions"><button class="button primary" disabled=move||donor_job.busy.get()||selected_guide.get().is_none_or(|g|!g.passes_filters)||target.get().is_none() on:click=donor_design>"Design and check donor"</button><button class="button secondary" disabled=move||!donor_job.busy.get() on:click=move|_|{donor_job.stop();donor_status.set("Donor computation cancelled.".into());}>"Cancel donor computation"</button></div><p class="crispr-donor-status" role="status">{move||donor_status.get()}</p>
+        <h3>"Literal homology donor template"</h3><p class="helper">"Provide an intended edited DNA target as a separate document. The donor uses original-source arms and your literal replacement; the target is a noncausal comparison only. Donors are bounded to 100,000 nt, source to 1 million nt and target to 1.1 million nt, with 8 MiB rich-input bounds. This does not model cellular HDR, editing efficiency, repair mechanisms or physical synthesis."</p><label>"Independent intended edited target"<select aria-label="CRISPR independent target" prop:value=move||target_id.get() on:change=move|e|target_id.set(event_target_value(&e))><option value="">"Choose a separate target document"</option>{move||documents.with(|docs|docs.iter().filter(|d|d.alphabet==Alphabet::Dna&&d.binding.document_id!=source.get().binding.document_id).map(|d|view!{<option value=d.binding.document_id.clone()>{format!("{} · {}",d.name,d.binding.document_id)}</option>}).collect_view())}</select></label><div class="crispr-options"><label>"Edit starts before source base (1-based; linear length+1 appends)"<input aria-label="CRISPR edit start" maxlength="20" prop:value=move||edit_start.get() on:input=move|e|edit_start.set(event_target_value(&e))/></label><label>"Deleted source bases"<input aria-label="CRISPR delete length" maxlength="20" prop:value=move||delete_length.get() on:input=move|e|delete_length.set(event_target_value(&e))/></label><label>"Left arm length"<input aria-label="CRISPR left arm" prop:value=move||left_arm.get() on:input=move|e|left_arm.set(event_target_value(&e))/></label><label>"Right arm length"<input aria-label="CRISPR right arm" prop:value=move||right_arm.get() on:input=move|e|right_arm.set(event_target_value(&e))/></label><label>"Maximum nominal cut-to-edit distance"<input aria-label="CRISPR cut distance" prop:value=move||cut_distance.get() on:input=move|e|cut_distance.set(event_target_value(&e))/></label></div><label>"Literal replacement (empty permits deletion)"<textarea aria-label="CRISPR replacement" maxlength="200000" prop:value=move||replacement.get() on:input=move|e|replacement.set(event_target_value(&e))></textarea></label><label class="checkbox-label"><input type="checkbox" aria-label="CRISPR reverse donor" prop:checked=move||reverse_donor.get() on:change=move|e|reverse_donor.set(event_target_checked(&e))/>"Write donor as reverse complement"</label><div class="crispr-actions"><button class="button primary" disabled=move||donor_job.busy.get()||selected_guide.get().is_none_or(|g|!g.passes_filters)||target.get().is_none() on:click=donor_design>"Design and check donor"</button><button class="button secondary" disabled=move||!donor_job.busy.get() on:click=move|_|{donor_job.stop();donor_status.set("Donor computation cancelled.".into());}>"Cancel donor computation"</button></div><p class="crispr-donor-status" role="status">{move||donor_status.get()}</p>
         {move||donor.get().map(|data|view!{<article class="crispr-donor-result"><h4>{if data.checked.consistent{"Independent sequence check passed"}else{"Independent sequence check failed"}}</h4><p>{format!("Left arm: {} · replacement: {} · right arm: {} · target: {} · sequence changed: {}",if data.checked.left_matches{"matches"}else{"does not match"},if data.checked.replacement_matches{"matches"}else{"does not match"},if data.checked.right_matches{"matches"}else{"does not match"},if data.checked.target_matches{"matches"}else{"does not match"},if data.checked.changes_sequence{"yes"}else{"no"})}</p><p>{format!("{} donor bases · nominal cut distance {} · {}",data.checked.donor_length,data.checked.guide_cut_distance.map(|v|v.to_string()).unwrap_or_else(||"unavailable".into()),match data.checked.guide_within_distance{Some(true)=>"within declared distance",Some(false)=>"outside declared distance",None=>"no guide-distance assertion"})}</p><p>{format!("Left original source bases {} · right original source bases {} · deleted source bases {}",positions(&data.report.left.source_positions),positions(&data.report.right.source_positions),positions(&data.report.deleted_positions))}</p><pre>{preview(data.report.donor.sequence.as_str())}</pre><details><summary>"Source, guide and noncausal target bindings"</summary><p>{format!("Source document {} · event {} · revision {}",data.source.binding.document_id,data.source.binding.event_id,data.source.binding.revision)}</p><p>{format!("Target requirement document {} · event {} · revision {}",data.target.binding.document_id,data.target.binding.event_id,data.target.binding.revision)}</p><p>{format!("Source-only product ancestry. Engine {} · options {} · batch {}",data.report.engine_version,data.report.options_revision,data.report.batch_revision)}</p></details><p class="helper">"FASTA and GenBank omit full source-event and per-call design evidence. Keep the JSON review/native workspace. Restoring producer provenance never restores current verification."</p><button class="button secondary" on:click=export_donor>"Download donor review JSON"</button><div class="crispr-actions"><button class="button primary" disabled=move||!can_release.get() on:click=move|_|release.run("open-donor")>"Open checked donor template"</button><button class="button secondary" disabled=move||!can_release.get() on:click=move|_|release.run("open-edited")>"Open checked edited reference"</button><button class="button secondary" disabled=move||!can_release.get() on:click=move|_|release.run("fasta")>"Export checked donor FASTA"</button><button class="button secondary" disabled=move||!can_release.get() on:click=move|_|release.run("genbank")>"Export checked donor GenBank"</button></div>{data.report.warnings.iter().chain(data.checked.warnings.iter()).map(|v|view!{<p class="helper">{v.clone()}</p>}).collect_view()}</article>})}
     </section>}
 }

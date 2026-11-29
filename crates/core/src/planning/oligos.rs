@@ -894,6 +894,7 @@ pub fn build(plan: &DesignPlan, target: &Molecule, options: &Options) -> Result<
     let oligos = oligo_formats::import_oligos(
         &text,
         &OligoImportOptions {
+            purpose: crate::formats::oligos::OligoPurpose::Primer,
             delimiter: Delimiter::Comma,
             has_header: true,
             columns: ColumnMapping {

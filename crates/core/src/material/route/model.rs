@@ -183,6 +183,10 @@ dto! {
             material_index: usize,
             material_id: String,
         },
+        GraphComponent {
+            component: usize,
+            reference_seed: crate::cloning::topo::physical::Call,
+        },
         GraphBinding {
             binding_index: usize,
             role: String,
@@ -345,6 +349,17 @@ impl Report {
                 } => {
                     if *material_index >= 64 || material_id.is_empty() || material_id.len() > 256 {
                         return Err(bad("invalid saved graph operand"));
+                    }
+                }
+                Relation::GraphComponent {
+                    component,
+                    reference_seed,
+                } => {
+                    if *component >= 64
+                        || reference_seed.strand >= 32
+                        || reference_seed.index >= 100_000
+                    {
+                        return Err(bad("invalid selected graph component/Call"));
                     }
                 }
                 Relation::GraphBinding {

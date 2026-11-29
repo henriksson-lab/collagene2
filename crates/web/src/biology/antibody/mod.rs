@@ -15,3 +15,5 @@ pub(crate) mod antibody_view;
 pub(crate) mod candidate_tracks;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod reference_controls;
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod track_exports;

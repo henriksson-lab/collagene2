@@ -4,6 +4,7 @@ use collagene_model::Location;
 
 fn options() -> OligoImportOptions {
     OligoImportOptions {
+        purpose: collagene_core::formats::oligos::OligoPurpose::Primer,
         delimiter: Delimiter::Comma,
         has_header: true,
         columns: ColumnMapping {
@@ -103,6 +104,7 @@ fn csv_and_tsv_quotes_unicode_bom_and_multiline_extra_fields_retain_source() {
     );
     table.validate().unwrap();
     let opts = OligoImportOptions {
+        purpose: collagene_core::formats::oligos::OligoPurpose::Primer,
         delimiter: Delimiter::Tab,
         has_header: false,
         columns: Default::default(),
@@ -490,4 +492,28 @@ fn oligo_collection_json_roundtrip_preserves_mapped_quantities_and_validation() 
         decoded.selected_molecules(&[0, 1]).unwrap().molecules.len(),
         2
     );
+}
+
+#[test]
+fn explicit_sequence_design_purpose_retains_iupac_without_annealing_or_primer_authority() {
+    let options = OligoImportOptions {
+        purpose: OligoPurpose::SequenceDesign,
+        ..Default::default()
+    };
+    let table = import_oligos("Name,Sequence\nfirst,NDT\nsecond,TGG\n", &options).unwrap();
+    assert!(table.records.iter().all(|row| row.primer.is_none()
+        && row.raw_annealing_sequence.is_none()
+        && row.raw_tail.is_none()));
+    assert_eq!(
+        table.records[0].raw_ordered_sequence.as_deref(),
+        Some("NDT")
+    );
+    table.validate().unwrap();
+    assert!(table.selected_molecules(&[0]).is_err());
+    let mut contradictory = options.clone();
+    contradictory.columns.annealing_sequence = Some(1);
+    assert!(import_oligos("Name,Sequence\nfirst,NDT\n", &contradictory).is_err());
+    let mut missing = serde_json::to_value(&options).unwrap();
+    missing.as_object_mut().unwrap().remove("purpose");
+    assert!(serde_json::from_value::<OligoImportOptions>(missing).is_err());
 }

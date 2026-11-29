@@ -377,9 +377,11 @@ fn evaluate(
             .iter()
             .find(|requirement| requirement.id == binding.requirement_id)
             .is_some_and(|requirement| {
-                declared.items.iter().any(|item| {
-                    item.id == binding.consumer_item_id && item.slot == requirement.consumer_slot
-                })
+                binding.producer_index < requirement.producers.len()
+                    && declared.items.iter().any(|item| {
+                        item.id == binding.consumer_item_id
+                            && item.slot == requirement.consumer_slot
+                    })
             });
         if !valid {
             row.set_unavailable(UnavailableKind::InvalidPriorBinding,
@@ -398,7 +400,7 @@ fn evaluate(
                 .count()
         })
         .sum::<usize>();
-    if prior_pairs > 64usize.saturating_sub(retained_priors) {
+    if prior_pairs > 96usize.saturating_sub(retained_priors) {
         row.set_unavailable(
             UnavailableKind::ResourceLimit,
             "Aggregate native prior occurrence evidence exceeds its cap.",
@@ -510,6 +512,7 @@ fn evaluate(
             let mut prior = PriorFinding {
                 requirement_id: requirement.id.clone(),
                 consumer_item_id: item.id.clone(),
+                producer_index: None,
                 verdict: PriorVerdict::Indeterminate,
                 producer_review_id: None,
                 message: "No exact same-execution producer occurrence/body proof is available."
@@ -522,6 +525,47 @@ fn evaluate(
                 row.priors.push(prior);
                 continue;
             };
+            prior.producer_index = Some(binding.producer_index);
+            budget.charge_projection_work(1)?;
+            let reference = requirement
+                .producers
+                .get(binding.producer_index)
+                .ok_or_else(|| bad("selected producer index is outside the exact requirement"))?;
+            let expected = reference.resolve(
+                &declared.profile.profile_id,
+                &declared.profile.profile_identity,
+            );
+            let declared_path_matches = match &binding.producer {
+                ProducerBinding::Review { review_id } => declaration
+                    .reviews
+                    .iter()
+                    .find(|review| review.id == *review_id)
+                    .is_some_and(|review| {
+                        review.profile.profile_id == expected.profile_id
+                            && review.profile.profile_identity == expected.profile_identity
+                            && review.phase_id == expected.phase_id
+                    }),
+                ProducerBinding::Retained {
+                    profile,
+                    phase_id,
+                    output_context_id,
+                    ..
+                } => {
+                    profile.profile_id == expected.profile_id
+                        && profile.profile_identity == expected.profile_identity
+                        && phase_id == expected.phase_id
+                        && output_context_id == expected.output_context_id
+                }
+            };
+            if !declared_path_matches {
+                row.set_unavailable(
+                    UnavailableKind::InvalidPriorBinding,
+                    "The selected producer binding differs from the indexed profile/phase/context.",
+                );
+                row.projection_work = budget.projection_work() - prior_start;
+                row.priors.clear();
+                return Ok(row);
+            }
             if let ProducerBinding::Retained { view_id, .. } = &binding.producer {
                 let view = declared
                     .views
@@ -534,22 +578,6 @@ fn evaluate(
                     continue;
                 }
             }
-            let (expected_profile, expected_phase) = match &requirement.producer {
-                ProducerPhase::ThisDefinition { phase_id } => {
-                    (declared.profile.clone(), phase_id.as_str())
-                }
-                ProducerPhase::Installed {
-                    profile_id,
-                    profile_identity,
-                    phase_id,
-                } => (
-                    ProfileRef {
-                        profile_id: profile_id.clone(),
-                        profile_identity: profile_identity.clone(),
-                    },
-                    phase_id.as_str(),
-                ),
-            };
             let locator = match &binding.producer {
                 ProducerBinding::Retained { view_id, .. } => declared
                     .views
@@ -578,6 +606,10 @@ fn evaluate(
                 continue;
             };
             for producer in witnesses.iter().chain(native.retained_witnesses) {
+                if budget.charge_projection_work(1).is_err() {
+                    uncertain = true;
+                    break;
+                }
                 let selected = match &binding.producer {
                     ProducerBinding::Review { review_id } => {
                         producer.review_id() == review_id
@@ -598,9 +630,10 @@ fn evaluate(
                 if !selected {
                     continue;
                 }
-                if producer.profile() != &expected_profile
-                    || producer.phase_id() != expected_phase
-                    || producer.context().class_id != requirement.output_context_id
+                if producer.profile().profile_id != expected.profile_id
+                    || producer.profile().profile_identity != expected.profile_identity
+                    || producer.phase_id() != expected.phase_id
+                    || producer.context().class_id != expected.output_context_id
                 {
                     definite_failure = true;
                     continue;

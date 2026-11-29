@@ -233,9 +233,20 @@ pub fn preview_revision(
         r,
     ))
 }
-fn extract(m: &Molecule, start: usize, end: usize) -> Result<String, Error> {
-    let n = m.sequence.len();
-    let len = end - start;
+fn extract_sequence(
+    sequence: &Sequence,
+    topology: Topology,
+    start: usize,
+    end: usize,
+) -> Result<String, Error> {
+    let n = sequence.len();
+    let len = end
+        .checked_sub(start)
+        .filter(|v| *v > 0 && *v <= n)
+        .ok_or_else(|| bad("source interval must fit one nonempty native turn"))?;
+    if n == 0 || (topology == Topology::Linear && end > n) {
+        return Err(bad("linear template interval crosses a free end"));
+    }
     let first = len.min(n - start % n);
     let loc = if first == len {
         Location::range(start % n, start % n + len)
@@ -245,15 +256,179 @@ fn extract(m: &Molecule, start: usize, end: usize) -> Result<String, Error> {
             Location::range(0, len - first),
         ])
     };
-    loc.extract(&m.sequence)
+    loc.extract(sequence)
 }
-fn tail(r: &Request, fusion: String) -> TailSegments {
-    TailSegments {
-        clamp: r.clamp.clone(),
-        motif: r.enzyme.profile().recognition,
-        spacer: r.spacer.clone(),
-        fusion,
+pub(crate) struct TailConfig<'a> {
+    pub enzyme: GoldenGateEnzyme,
+    pub clamp: &'a str,
+    pub spacer: &'a str,
+}
+impl TailConfig<'_> {
+    fn tail(&self, fusion: String) -> TailSegments {
+        TailSegments {
+            clamp: self.clamp.into(),
+            motif: self.enzyme.profile().recognition,
+            spacer: self.spacer.into(),
+            fusion,
+        }
     }
+}
+pub(crate) struct PairGeometry<'a> {
+    pub start: usize,
+    pub end: usize,
+    pub reverse: bool,
+    pub forward_length: usize,
+    pub reverse_length: usize,
+    pub right_overhang: &'a str,
+    pub prefix: &'a str,
+    pub inserted: &'a str,
+    pub forward_name: &'a str,
+    pub reverse_name: &'a str,
+}
+pub(crate) struct ConstructedPair {
+    pub forward: Primer,
+    pub reverse: Primer,
+    pub forward_tail: TailSegments,
+    pub reverse_tail: TailSegments,
+    core: String,
+    annealed: String,
+    annealed_end: usize,
+}
+fn pair_options(config: &TailConfig<'_>, geometry: &PairGeometry<'_>) -> Result<usize, Error> {
+    let f = geometry;
+    let profile = config.enzyme.profile();
+    let k = usize::try_from(profile.bottom_cut - profile.top_cut).map_err(|_| Error::TooLarge)?;
+    let spacer = usize::try_from(profile.top_cut)
+        .map_err(|_| Error::TooLarge)?
+        .checked_sub(profile.recognition.len())
+        .ok_or(Error::TooLarge)?;
+    if !matches!(k, 3 | 4)
+        || config.clamp.len() > 12
+        || !dna(config.clamp)
+        || config.spacer.len() != spacer
+        || !dna(config.spacer)
+        || f.right_overhang.len() != k
+        || !dna(f.right_overhang)
+        || f.prefix.len() > 200
+        || f.inserted.len() > 200
+        || !f
+            .prefix
+            .bytes()
+            .chain(f.inserted.bytes())
+            .all(|b| b"ACGT".contains(&b))
+        || !(8..=80).contains(&f.forward_length)
+        || !(8..=80).contains(&f.reverse_length)
+    {
+        return Err(bad("invalid bounded native primer construction"));
+    }
+    Ok(k)
+}
+fn finish_pair(
+    config: &TailConfig<'_>,
+    f: &PairGeometry<'_>,
+    annealed: &str,
+    prefix: &str,
+) -> Result<(Primer, Primer, TailSegments, TailSegments), Error> {
+    if f.forward_length
+        .checked_add(f.reverse_length)
+        .is_none_or(|n| n > annealed.len())
+    {
+        return Err(bad(
+            "introduced flanks cannot replace overlapping or missing original annealing domains",
+        ));
+    }
+    let mut ft = config.tail(if f.reverse {
+        rc(f.right_overhang)?
+    } else {
+        prefix.into()
+    });
+    let mut rt = config.tail(if f.reverse {
+        prefix.into()
+    } else {
+        rc(f.right_overhang)?
+    });
+    if !f.inserted.is_empty() {
+        if f.reverse {
+            ft.fusion.push_str(&rc(f.inserted)?);
+        } else {
+            rt.fusion.push_str(&rc(f.inserted)?);
+        }
+    }
+    let forward = Primer::new(
+        f.forward_name,
+        &annealed[..f.forward_length],
+        &ft.sequence(),
+    )?;
+    let reverse = Primer::new(
+        f.reverse_name,
+        &rc(&annealed[annealed.len() - f.reverse_length..])?,
+        &rt.sequence(),
+    )?;
+    if forward.annealing.len() + forward.tail.len() > 200
+        || reverse.annealing.len() + reverse.tail.len() > 200
+    {
+        return Err(bad(
+            "complete ordered oligo including literal insert exceeds200 bases",
+        ));
+    }
+    Ok((forward, reverse, ft, rt))
+}
+/// Original selected source intervals include a reverse terminal fusion that is
+/// encoded by the existing oligo design. This preserves that exact native rule.
+pub(crate) fn construct_pair(
+    frame: crate::cloning::pcr::source::Template<'_>,
+    config: &TailConfig<'_>,
+    geometry: &PairGeometry<'_>,
+) -> Result<ConstructedPair, Error> {
+    let k = pair_options(config, geometry)?;
+    let f = geometry;
+    let core = extract_sequence(frame.sequence, frame.topology, f.start, f.end)?;
+    let annealed_end = f
+        .end
+        .checked_sub(if f.reverse { k } else { 0 })
+        .ok_or_else(|| bad("source interval is shorter than its oriented fusion"))?;
+    let annealed = extract_sequence(frame.sequence, frame.topology, f.start, annealed_end)?;
+    let prefix = if f.reverse {
+        let suffix = core
+            .len()
+            .checked_sub(k)
+            .ok_or_else(|| bad("source core is shorter than the terminal fusion"))?;
+        format!("{}{}", f.prefix, rc(&core[suffix..])?)
+    } else {
+        f.prefix.into()
+    };
+    let (forward, reverse, forward_tail, reverse_tail) =
+        finish_pair(config, f, &annealed, &prefix)?;
+    Ok(ConstructedPair {
+        forward,
+        reverse,
+        forward_tail,
+        reverse_tail,
+        core,
+        annealed,
+        annealed_end,
+    })
+}
+/// Actual native frames supply the already inherited annealing span. Introduced
+/// prefix/suffix remain literal obligations, never inferred source correspondence.
+pub(crate) fn construct_pair_from_span(
+    frame: crate::cloning::pcr::source::Template<'_>,
+    config: &TailConfig<'_>,
+    geometry: &PairGeometry<'_>,
+) -> Result<ConstructedPair, Error> {
+    pair_options(config, geometry)?;
+    let annealed = extract_sequence(frame.sequence, frame.topology, geometry.start, geometry.end)?;
+    let (forward, reverse, forward_tail, reverse_tail) =
+        finish_pair(config, geometry, &annealed, geometry.prefix)?;
+    Ok(ConstructedPair {
+        forward,
+        reverse,
+        forward_tail,
+        reverse_tail,
+        core: annealed.clone(),
+        annealed,
+        annealed_end: geometry.end,
+    })
 }
 pub fn design(inputs: &[PlanInput], target: &Molecule, r: &Request) -> Result<Report, Error> {
     let context_revision = preview_revision(inputs, target, r)?;
@@ -308,74 +483,36 @@ pub(crate) fn design_row_with_flanks(
     enzymes: &[analysis::Enzyme],
 ) -> Result<(FragmentSpec, Row), Error> {
     let (_, k) = dimensions(r)?;
-    if prefix.len() > 200
-        || !prefix.bytes().all(|b| b"ACGT".contains(&b))
-        || inserted.len() > 200
-        || !inserted.bytes().all(|b| b"ACGT".contains(&b))
-    {
-        return Err(bad("literal outgoing insert must be bounded concrete DNA"));
-    }
     let profile = r.enzyme.profile();
     let m = &input.molecule;
-    let core = extract(m, f.start, f.end)?;
-    let annealed_end = f
-        .end
-        .checked_sub(if f.reverse { k } else { 0 })
-        .ok_or_else(|| bad("source interval is shorter than its oriented fusion"))?;
-    let annealed = extract(m, f.start, annealed_end)?;
-    if f.forward_length
-        .checked_add(f.reverse_length)
-        .is_none_or(|n| n > annealed.len())
-    {
-        return Err(bad(
-            "introduced flanks cannot replace overlapping or missing original annealing domains",
-        ));
-    }
-    let mut ft = tail(
-        r,
-        if f.reverse {
-            rc(&f.right_overhang)?
-        } else {
-            String::new()
+    let ConstructedPair {
+        forward,
+        reverse,
+        forward_tail: ft,
+        reverse_tail: rt,
+        core,
+        annealed,
+        annealed_end,
+    } = construct_pair(
+        crate::cloning::pcr::source::Template::reference(m)?,
+        &TailConfig {
+            enzyme: r.enzyme,
+            clamp: &r.clamp,
+            spacer: &r.spacer,
         },
-    );
-    let mut rt = tail(
-        r,
-        if f.reverse {
-            rc(&core[core.len() - k..])?
-        } else {
-            rc(&f.right_overhang)?
+        &PairGeometry {
+            start: f.start,
+            end: f.end,
+            reverse: f.reverse,
+            forward_length: f.forward_length,
+            reverse_length: f.reverse_length,
+            right_overhang: &f.right_overhang,
+            prefix,
+            inserted,
+            forward_name: &format!("{}-forward", f.role),
+            reverse_name: &format!("{}-reverse", f.role),
         },
-    );
-    if f.reverse {
-        rt.fusion = format!("{prefix}{}", rt.fusion);
-    } else {
-        ft.fusion.push_str(prefix);
-    }
-    if !inserted.is_empty() {
-        if f.reverse {
-            ft.fusion.push_str(&rc(inserted)?);
-        } else {
-            rt.fusion.push_str(&rc(inserted)?);
-        }
-    }
-    let forward = Primer::new(
-        format!("{}-forward", f.role),
-        &annealed[..f.forward_length],
-        &ft.sequence(),
     )?;
-    let reverse = Primer::new(
-        format!("{}-reverse", f.role),
-        &rc(&annealed[annealed.len() - f.reverse_length..])?,
-        &rt.sequence(),
-    )?;
-    if forward.annealing.len() + forward.tail.len() > 200
-        || reverse.annealing.len() + reverse.tail.len() > 200
-    {
-        return Err(bad(
-            "complete ordered oligo including literal insert exceeds200 bases",
-        ));
-    }
     // Reject alternate binding sites before the PCR materializer can enumerate/copy them.
     let fwd = analysis::find_matches(m, forward.annealing.as_str(), false)?;
     let frev = analysis::find_matches(m, &rc(forward.annealing.as_str())?, false)?;

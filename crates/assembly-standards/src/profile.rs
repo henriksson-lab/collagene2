@@ -4,11 +4,16 @@ use crate::grammar::{Grammar, Successors};
 use crate::{Error, MAX_PROFILE_BYTES, Result, bounded_json, mask, require, text};
 use crate::{
     input::Input,
-    rules::{ContextClass, Motif, PriorRequirement, ProducerPhase, Rule},
+    rules::{ContextClass, Motif, PriorRequirement, ProducerRef, Rule},
 };
 use collagene_enzyme_catalog::{Catalog, Geometry};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Bounded installed-prior closure, including the root Definition.
+pub const MAX_DEPENDENCY_PROFILES: usize = 48;
+/// Actual cumulative compact Definition admission for a full contextual closure.
+pub const MAX_DEPENDENCY_BYTES: usize = 3 * 1024 * 1024;
 
 pub const RFC10_ID: &str = "biobrick-rfc10-part-sequence-2007";
 pub const RFC1000_L0_ID: &str = "igem-rfc1000-level0-documented-body-2026";
@@ -46,6 +51,49 @@ pub const BUILTIN_IDS: &[&str] = &[
     EMMA_2017_FIRST_CASSETTE_ID,
     EMMA_2017_SECOND_CASSETTE_ID,
     EMMA_2017_TWO_CASSETTE_ID,
+    "ytk-2015-sources-tu-modules",
+    "ytk-2015-sources-maintenance",
+    "ytk-2015-sources-left-connectors",
+    "ytk-2015-sources-right-connectors",
+    "ytk-2015-part-entry-receiver",
+    "ytk-2015-cassette-s-1",
+    "ytk-2015-cassette-s-2",
+    "ytk-2015-cassette-s-3",
+    "ytk-2015-cassette-s-4",
+    "ytk-2015-cassette-s-5",
+    "ytk-2015-cassette-s-e",
+    "ytk-2015-cassette-1-1",
+    "ytk-2015-cassette-1-2",
+    "ytk-2015-cassette-1-3",
+    "ytk-2015-cassette-1-4",
+    "ytk-2015-cassette-1-5",
+    "ytk-2015-cassette-1-e",
+    "ytk-2015-cassette-2-1",
+    "ytk-2015-cassette-2-2",
+    "ytk-2015-cassette-2-3",
+    "ytk-2015-cassette-2-4",
+    "ytk-2015-cassette-2-5",
+    "ytk-2015-cassette-2-e",
+    "ytk-2015-cassette-3-1",
+    "ytk-2015-cassette-3-2",
+    "ytk-2015-cassette-3-3",
+    "ytk-2015-cassette-3-4",
+    "ytk-2015-cassette-3-5",
+    "ytk-2015-cassette-3-e",
+    "ytk-2015-cassette-4-1",
+    "ytk-2015-cassette-4-2",
+    "ytk-2015-cassette-4-3",
+    "ytk-2015-cassette-4-4",
+    "ytk-2015-cassette-4-5",
+    "ytk-2015-cassette-4-e",
+    "ytk-2015-cassette-5-1",
+    "ytk-2015-cassette-5-2",
+    "ytk-2015-cassette-5-3",
+    "ytk-2015-cassette-5-4",
+    "ytk-2015-cassette-5-5",
+    "ytk-2015-cassette-5-e",
+    "ytk-2015-prime-multigene-receiver",
+    "ytk-2015-multigene-product",
 ];
 
 fn builtin_bytes(id: &str) -> Result<&'static [u8]> {
@@ -88,6 +136,63 @@ fn builtin_bytes(id: &str) -> Result<&'static [u8]> {
         )),
         EMMA_2017_TWO_CASSETTE_ID => Ok(include_bytes!(
             "../data/emma-2017-two-cassette-product/profile.json"
+        )),
+        "ytk-2015-sources-tu-modules" => Ok(include_bytes!(
+            "../data/ytk-2015-sources-tu-modules/profile.json"
+        )),
+        "ytk-2015-sources-maintenance" => Ok(include_bytes!(
+            "../data/ytk-2015-sources-maintenance/profile.json"
+        )),
+        "ytk-2015-sources-left-connectors" => Ok(include_bytes!(
+            "../data/ytk-2015-sources-left-connectors/profile.json"
+        )),
+        "ytk-2015-sources-right-connectors" => Ok(include_bytes!(
+            "../data/ytk-2015-sources-right-connectors/profile.json"
+        )),
+        "ytk-2015-part-entry-receiver" => Ok(include_bytes!(
+            "../data/ytk-2015-part-entry-receiver/profile.json"
+        )),
+        "ytk-2015-cassette-s-1" => Ok(include_bytes!("../data/ytk-2015-cassette-s-1/profile.json")),
+        "ytk-2015-cassette-s-2" => Ok(include_bytes!("../data/ytk-2015-cassette-s-2/profile.json")),
+        "ytk-2015-cassette-s-3" => Ok(include_bytes!("../data/ytk-2015-cassette-s-3/profile.json")),
+        "ytk-2015-cassette-s-4" => Ok(include_bytes!("../data/ytk-2015-cassette-s-4/profile.json")),
+        "ytk-2015-cassette-s-5" => Ok(include_bytes!("../data/ytk-2015-cassette-s-5/profile.json")),
+        "ytk-2015-cassette-s-e" => Ok(include_bytes!("../data/ytk-2015-cassette-s-e/profile.json")),
+        "ytk-2015-cassette-1-1" => Ok(include_bytes!("../data/ytk-2015-cassette-1-1/profile.json")),
+        "ytk-2015-cassette-1-2" => Ok(include_bytes!("../data/ytk-2015-cassette-1-2/profile.json")),
+        "ytk-2015-cassette-1-3" => Ok(include_bytes!("../data/ytk-2015-cassette-1-3/profile.json")),
+        "ytk-2015-cassette-1-4" => Ok(include_bytes!("../data/ytk-2015-cassette-1-4/profile.json")),
+        "ytk-2015-cassette-1-5" => Ok(include_bytes!("../data/ytk-2015-cassette-1-5/profile.json")),
+        "ytk-2015-cassette-1-e" => Ok(include_bytes!("../data/ytk-2015-cassette-1-e/profile.json")),
+        "ytk-2015-cassette-2-1" => Ok(include_bytes!("../data/ytk-2015-cassette-2-1/profile.json")),
+        "ytk-2015-cassette-2-2" => Ok(include_bytes!("../data/ytk-2015-cassette-2-2/profile.json")),
+        "ytk-2015-cassette-2-3" => Ok(include_bytes!("../data/ytk-2015-cassette-2-3/profile.json")),
+        "ytk-2015-cassette-2-4" => Ok(include_bytes!("../data/ytk-2015-cassette-2-4/profile.json")),
+        "ytk-2015-cassette-2-5" => Ok(include_bytes!("../data/ytk-2015-cassette-2-5/profile.json")),
+        "ytk-2015-cassette-2-e" => Ok(include_bytes!("../data/ytk-2015-cassette-2-e/profile.json")),
+        "ytk-2015-cassette-3-1" => Ok(include_bytes!("../data/ytk-2015-cassette-3-1/profile.json")),
+        "ytk-2015-cassette-3-2" => Ok(include_bytes!("../data/ytk-2015-cassette-3-2/profile.json")),
+        "ytk-2015-cassette-3-3" => Ok(include_bytes!("../data/ytk-2015-cassette-3-3/profile.json")),
+        "ytk-2015-cassette-3-4" => Ok(include_bytes!("../data/ytk-2015-cassette-3-4/profile.json")),
+        "ytk-2015-cassette-3-5" => Ok(include_bytes!("../data/ytk-2015-cassette-3-5/profile.json")),
+        "ytk-2015-cassette-3-e" => Ok(include_bytes!("../data/ytk-2015-cassette-3-e/profile.json")),
+        "ytk-2015-cassette-4-1" => Ok(include_bytes!("../data/ytk-2015-cassette-4-1/profile.json")),
+        "ytk-2015-cassette-4-2" => Ok(include_bytes!("../data/ytk-2015-cassette-4-2/profile.json")),
+        "ytk-2015-cassette-4-3" => Ok(include_bytes!("../data/ytk-2015-cassette-4-3/profile.json")),
+        "ytk-2015-cassette-4-4" => Ok(include_bytes!("../data/ytk-2015-cassette-4-4/profile.json")),
+        "ytk-2015-cassette-4-5" => Ok(include_bytes!("../data/ytk-2015-cassette-4-5/profile.json")),
+        "ytk-2015-cassette-4-e" => Ok(include_bytes!("../data/ytk-2015-cassette-4-e/profile.json")),
+        "ytk-2015-cassette-5-1" => Ok(include_bytes!("../data/ytk-2015-cassette-5-1/profile.json")),
+        "ytk-2015-cassette-5-2" => Ok(include_bytes!("../data/ytk-2015-cassette-5-2/profile.json")),
+        "ytk-2015-cassette-5-3" => Ok(include_bytes!("../data/ytk-2015-cassette-5-3/profile.json")),
+        "ytk-2015-cassette-5-4" => Ok(include_bytes!("../data/ytk-2015-cassette-5-4/profile.json")),
+        "ytk-2015-cassette-5-5" => Ok(include_bytes!("../data/ytk-2015-cassette-5-5/profile.json")),
+        "ytk-2015-cassette-5-e" => Ok(include_bytes!("../data/ytk-2015-cassette-5-e/profile.json")),
+        "ytk-2015-prime-multigene-receiver" => Ok(include_bytes!(
+            "../data/ytk-2015-prime-multigene-receiver/profile.json"
+        )),
+        "ytk-2015-multigene-product" => Ok(include_bytes!(
+            "../data/ytk-2015-multigene-product/profile.json"
         )),
         _ => Err(Error::UnsupportedProfile),
     }
@@ -154,7 +259,7 @@ pub struct Phase {
     pub contexts: Vec<ContextClass>,
     #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Rule, 256>")]
     pub rules: Vec<Rule>,
-    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PriorRequirement, 32>")]
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PriorRequirement, 64>")]
     pub prior_requirements: Vec<PriorRequirement>,
     #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 16>")]
     pub unresolved_facts: Vec<String>,
@@ -188,7 +293,7 @@ impl Definition {
         // Native DTO proposals receive the same bounded serialization before
         // normalization, hashing or any installation clone.
         bounded_json(self, MAX_PROFILE_BYTES)?;
-        if self.schema_version != 3 {
+        if self.schema_version != 4 {
             return Err(Error::UnsupportedVersion);
         }
         require(
@@ -285,7 +390,7 @@ impl Definition {
                     && refs_valid(&phase.source_ids)
                     && phase.contexts.len() <= 16
                     && phase.rules.len() <= 256
-                    && phase.prior_requirements.len() <= 32
+                    && phase.prior_requirements.len() <= 64
                     && phase.unresolved_facts.len() <= 16
                     && phase.unresolved_facts.iter().all(|fact| text(fact, 2048)),
                 "phase fields",
@@ -302,7 +407,7 @@ impl Definition {
             transitions += phase.grammar.transitions.len();
             rule_count += phase.rules.len();
             priors += phase.prior_requirements.len();
-            if slots > 128 || transitions > 256 || rule_count > 256 || priors > 32 {
+            if slots > 128 || transitions > 256 || rule_count > 256 || priors > 64 {
                 return Err(Error::Limit("aggregate phase inventory"));
             }
             let mut contexts = BTreeSet::new();
@@ -339,37 +444,47 @@ impl Definition {
                         && ids.insert(prior.id.as_str())
                         && !rules.contains(prior.id.as_str())
                         && phase.grammar.slot(&prior.consumer_slot).is_some()
-                        && text(&prior.output_context_id, 96)
+                        && !prior.producers.is_empty()
+                        && prior.producers.len() <= 4
                         && refs_valid(&prior.source_ids),
                     "prior requirement",
                 )?;
-                match &prior.producer {
-                    ProducerPhase::ThisDefinition { phase_id } => {
-                        let producer = self
-                            .phases
-                            .iter()
-                            .find(|p| p.id == *phase_id)
-                            .ok_or(Error::Invalid("prior producer phase"))?;
-                        require(
-                            producer
-                                .contexts
+                let mut allowed = BTreeSet::new();
+                for reference in &prior.producers {
+                    let resolved = reference.resolve(&self.id, "");
+                    require(
+                        text(resolved.phase_id, 96)
+                            && text(resolved.output_context_id, 96)
+                            && allowed.insert(resolved),
+                        "unique producer reference",
+                    )?;
+                    match reference {
+                        ProducerRef::ThisDefinition {
+                            phase_id,
+                            output_context_id,
+                        } => {
+                            let producer = self
+                                .phases
                                 .iter()
-                                .any(|c| c.id == prior.output_context_id),
-                            "prior output context",
-                        )?;
-                    }
-                    ProducerPhase::Installed {
-                        profile_id,
-                        profile_identity,
-                        phase_id,
-                    } => {
-                        require(
-                            profile_id != &self.id
-                                && BUILTIN_IDS.contains(&profile_id.as_str())
-                                && hex(profile_identity)
-                                && text(phase_id, 96),
-                            "installed prior reference",
-                        )?;
+                                .find(|p| p.id == *phase_id)
+                                .ok_or(Error::Invalid("prior producer phase"))?;
+                            require(
+                                producer.contexts.iter().any(|c| c.id == *output_context_id),
+                                "prior output context",
+                            )?;
+                        }
+                        ProducerRef::Installed {
+                            profile_id,
+                            profile_identity,
+                            ..
+                        } => {
+                            require(
+                                profile_id != &self.id
+                                    && BUILTIN_IDS.contains(&profile_id.as_str())
+                                    && hex(profile_identity),
+                                "installed prior reference",
+                            )?;
+                        }
                     }
                 }
             }
@@ -383,7 +498,7 @@ impl Definition {
         while !pending.is_empty() {
             let ready = pending.iter().copied().filter(|id| {
                 self.phases.iter().find(|p| p.id == *id).unwrap().prior_requirements.iter().all(|r| {
-                    !matches!(&r.producer, ProducerPhase::ThisDefinition { phase_id } if pending.contains(phase_id.as_str()))
+                    r.producers.iter().all(|producer| !matches!(producer, ProducerRef::ThisDefinition { phase_id, .. } if pending.contains(phase_id.as_str())))
                 })
             }).collect::<Vec<_>>();
             require(!ready.is_empty(), "phase dependency cycle")?;
@@ -429,7 +544,7 @@ impl Profile {
         };
         let bytes = bounded_json(&(kind, &definition, &pin), MAX_PROFILE_BYTES)?;
         let mut h = blake3::Hasher::new();
-        h.update(b"assembly-standard-profile-3\0");
+        h.update(b"assembly-standard-profile-4\0");
         h.update(&bytes);
         Ok(Self {
             definition,
@@ -444,11 +559,14 @@ impl Profile {
         let mut definitions = std::collections::BTreeMap::<String, Definition>::new();
         let mut agenda = vec![root.id.clone()];
         let mut graph = std::collections::BTreeMap::<String, BTreeSet<String>>::new();
+        let mut identities = BTreeMap::new();
+        let mut retained_bytes = bounded_json(root, MAX_DEPENDENCY_BYTES)?.len();
+        let catalog_pin = CatalogPin::current(catalog);
         while let Some(id) = agenda.pop() {
             if graph.contains_key(&id) {
                 continue;
             }
-            if graph.len() >= 16 {
+            if graph.len() >= MAX_DEPENDENCY_PROFILES {
                 return Err(Error::Limit("profile dependency inventory"));
             }
             let definition = if id == root.id {
@@ -461,40 +579,52 @@ impl Profile {
                 .phases
                 .iter()
                 .flat_map(|phase| phase.prior_requirements.iter())
-                .filter_map(|prior| match &prior.producer {
-                    ProducerPhase::Installed {
+                .flat_map(|prior| &prior.producers)
+                .filter_map(|producer| match producer {
+                    ProducerRef::Installed {
                         profile_id,
                         profile_identity,
                         phase_id,
+                        output_context_id,
                     } => Some((
                         profile_id.clone(),
                         profile_identity.clone(),
                         phase_id.clone(),
-                        prior.output_context_id.clone(),
+                        output_context_id.clone(),
                     )),
                     _ => None,
                 })
                 .collect::<Vec<_>>();
             for (profile_id, expected, phase_id, output) in references {
                 if !definitions.contains_key(&profile_id) {
-                    if definitions.len() >= 16 {
+                    if definitions.len() + 1 >= MAX_DEPENDENCY_PROFILES {
                         return Err(Error::Limit("profile dependency inventory"));
                     }
-                    let loaded: Definition = serde_json::from_slice(builtin_bytes(&profile_id)?)
+                    let source = builtin_bytes(&profile_id)?;
+                    if source.len() > MAX_PROFILE_BYTES {
+                        return Err(Error::Limit("profile JSON bytes"));
+                    }
+                    let loaded: Definition = serde_json::from_slice(source)
                         .map_err(|_| Error::Invalid("installed prior definition"))?;
                     loaded.validate(catalog)?;
+                    let remaining = MAX_DEPENDENCY_BYTES.saturating_sub(retained_bytes);
+                    let bytes = bounded_json(&loaded, remaining)?;
+                    retained_bytes = retained_bytes
+                        .checked_add(bytes.len())
+                        .ok_or(Error::Limit("profile dependency bytes"))?;
+                    let identity_bytes = bounded_json(
+                        &(ProfileKind::Builtin, &loaded, &catalog_pin),
+                        MAX_PROFILE_BYTES,
+                    )?;
+                    let mut hash = blake3::Hasher::new();
+                    hash.update(b"assembly-standard-profile-4\0");
+                    hash.update(&identity_bytes);
+                    identities.insert(profile_id.clone(), hash.finalize().to_hex().to_string());
                     definitions.insert(profile_id.clone(), loaded);
                 }
                 let loaded = &definitions[&profile_id];
-                let bytes = bounded_json(
-                    &(ProfileKind::Builtin, loaded, CatalogPin::current(catalog)),
-                    MAX_PROFILE_BYTES,
-                )?;
-                let mut hash = blake3::Hasher::new();
-                hash.update(b"assembly-standard-profile-3\0");
-                hash.update(&bytes);
                 require(
-                    hash.finalize().to_hex().as_str() == expected.as_str(),
+                    identities[&profile_id] == expected,
                     "installed prior profile pin",
                 )?;
                 let phase = loaded
@@ -537,7 +667,7 @@ impl Profile {
         }
         let version: Version =
             serde_json::from_slice(bytes).map_err(|_| Error::Invalid("profile JSON"))?;
-        if version.schema_version != 3 {
+        if version.schema_version != 4 {
             return Err(Error::UnsupportedVersion);
         }
         let definition =

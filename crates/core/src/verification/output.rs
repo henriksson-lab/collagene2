@@ -272,7 +272,40 @@ impl<'a> CheckedProtocol<'a> {
                 body.push_str("<li>Golden Gate mixture documentary conditions unassessed: supplier formulations, buffer, temperature schedule, ligase, duration and star-activity compatibility are not assessed.</li>");
             }
         }
-        body.push_str("</ol><h2>Reconstructed products</h2><ul>");
+        body.push_str("</ol>");
+        if report
+            .step_reports
+            .iter()
+            .any(|entry| entry.golden_gate_protocol().is_some())
+        {
+            body.push_str("<h2>Golden Gate intended paths and alternatives</h2>");
+            for entry in &report.step_reports {
+                let Some(evidence) = entry.golden_gate_protocol() else {
+                    continue;
+                };
+                body.push_str(&format!(
+                    "<section><h3>Reaction step {}</h3>",
+                    entry.step_index + 1
+                ));
+                match evidence.protocol_lines() {
+                    Ok(lines) => {
+                        for line in lines {
+                            body.push_str(&format!("<p>{}</p>", e(&line)));
+                        }
+                    }
+                    Err(error) => body.push_str(&format!(
+                        "<p>Documentary reaction evidence unavailable: {}</p>",
+                        e(&error.to_string())
+                    )),
+                }
+                body.push_str("<details><summary>Full retained native pool summary (JSON; no product DNA or material authority)</summary><pre>");
+                body.push_str(&e(&evidence
+                    .json()
+                    .unwrap_or_else(|error| format!("Documentary JSON refused: {error}"))));
+                body.push_str("</pre></details></section>");
+            }
+        }
+        body.push_str("<h2>Reconstructed products</h2><ul>");
         for outcome in &report.steps {
             let index = outcome.step_index;
             let Some(product) = &outcome.product else {

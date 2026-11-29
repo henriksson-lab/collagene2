@@ -72,6 +72,45 @@ impl Response {
         let maximum = Self::admitted_frame_limit(bytes, bytes.len())?;
         let response: Response = decode_with_limit(b"CGR\0", bytes, maximum)?;
         match &response.result {
+            AnalysisResult::CrisprArray(report) => report.validate_binding(&response.revision)?,
+            AnalysisResult::CrisprArrayExport(export) => {
+                if export.kind != crate::sequence::crispr::design_export::DesignKind::CrisprArray {
+                    return Err(Error::Format("Wrong native array export kind".into()));
+                }
+                export.validate_binding(&response.revision)?;
+            }
+            AnalysisResult::PrimeEdit(report) => report.validate_binding(&response.revision)?,
+            AnalysisResult::PrimeEditExport(export) => {
+                if export.kind != crate::sequence::crispr::design_export::DesignKind::PrimeGuide {
+                    return Err(Error::Format("Wrong native prime-guide export kind".into()));
+                }
+                export.validate_binding(&response.revision)?;
+            }
+            AnalysisResult::VariantGuideBatch(report) => {
+                report.validate_binding(&response.revision)?
+            }
+            AnalysisResult::VariantGuideBatchExport(export) => {
+                export.validate_binding(&response.revision)?
+            }
+            AnalysisResult::CodonLibrary(report) => report.validate_binding(&response.revision)?,
+            AnalysisResult::CodonLibraryExport(report) => {
+                report.validate_binding(&response.revision)?
+            }
+            AnalysisResult::SbolNativeExport(export) => {
+                export.validate_binding(&response.revision)?
+            }
+            AnalysisResult::HierarchicalFusion(report) => {
+                report.validate_binding(&response.revision)?
+            }
+            AnalysisResult::HierarchicalFusionMaterialized(result) => {
+                result.validate_selection_binding(&response.revision)?
+            }
+            AnalysisResult::LiveGoldenGate(report) => {
+                report.validate_binding(&response.revision)?
+            }
+            AnalysisResult::LiveGoldenGateSelected(selected) => {
+                selected.validate_binding(&response.revision)?
+            }
             AnalysisResult::AssemblyRoute(report) => {
                 report.validate_binding(&response.revision)?;
             }

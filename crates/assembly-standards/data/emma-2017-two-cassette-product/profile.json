@@ -1,7 +1,7 @@
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "id": "emma-2017-two-cassette-product",
-  "revision": "Martella2017-contexts-2026-11-29.1",
+  "revision": "Martella2017-contexts-2026-11-29.2",
   "name": "EMMA two-cassette Level-II product",
   "scope": "Source-bound EMMA contextual phase facts, including actual full-circle structure and native prerequisite declarations. Not authenticated stock identity or experimental verification.",
   "limitations": [
@@ -14,7 +14,7 @@
     "Overlap-based hierarchy remains a separately explicit native overlap workflow. No universal overlap length/sequence or arbitrary cassette closure is supplied."
   ],
   "curation_license": "MIT (independent minimal factual encoding; citations do not relicense source assets)",
-  "expected_catalog_edition": "2026-11-29.1",
+  "expected_catalog_edition": "2026-11-29.2",
   "sources": [
     {
       "id": "martella-si",
@@ -438,14 +438,16 @@
         {
           "id": "first-cassette-producer",
           "consumer_slot": "first-cassette",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-first-cassette",
-              "profile_identity": "8be7f97a79c7be9ea2ab4a1759147e51ac7ecf2cd135a31375222be21c48ee84",
-              "phase_id": "level-i-first-cassette"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-first-cassette",
+                "profile_identity": "446d48a41d19cc3f937132c5e73b91317867f3a55b953f35eb58d1abdaedd07a",
+                "phase_id": "level-i-first-cassette",
+                "output_context_id": "cassette-output"
+              }
             }
-          },
-          "output_context_id": "cassette-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -460,14 +462,16 @@
         {
           "id": "second-cassette-producer",
           "consumer_slot": "second-cassette",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-second-cassette",
-              "profile_identity": "e7b32e249f64d5cdecf451c6ac879a0977264320c97439d4f952c5cba8b55478",
-              "phase_id": "level-i-second-cassette"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-second-cassette",
+                "profile_identity": "993f248354824c73a7706dee5e94114892b0bb578d4e3eafb401f4a7ebaf32d3",
+                "phase_id": "level-i-second-cassette",
+                "output_context_id": "cassette-output"
+              }
             }
-          },
-          "output_context_id": "cassette-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false
@@ -482,14 +486,16 @@
         {
           "id": "receiver-backbone-producer",
           "consumer_slot": "backbone",
-          "producer": {
-            "Installed": {
-              "profile_id": "emma-2017-entry-tu-a-upstream",
-              "profile_identity": "11a01df6eb88fff3652c7196efa766791adca2c0280a5d4358b712799bb502d6",
-              "phase_id": "part-4-receiver"
+          "producers": [
+            {
+              "Installed": {
+                "profile_id": "emma-2017-entry-tu-a-upstream",
+                "profile_identity": "7777c69ccaf289e6a50409869e18e07c1af319bab7ae7f6fba97777076e7ac42",
+                "phase_id": "part-4-receiver",
+                "output_context_id": "receiver-backbone-output"
+              }
             }
-          },
-          "output_context_id": "receiver-backbone-output",
+          ],
           "use_policy": {
             "CompleteBodyProjection": {
               "allow_introduced_calls": false

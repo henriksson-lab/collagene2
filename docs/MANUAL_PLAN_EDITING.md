@@ -80,3 +80,36 @@ Scientific checking remains the existing deterministic verifier. Current focused
 execution evidence is recorded in [the prepared-standard audit](audits/prepared-standard-current.md).
 Browser checks stay deferred; this document makes no rendered-layout acceptance
 claim.
+
+## Golden Gate stages in a live plan
+
+Add a Golden Gate operation or open one from the assembly-stage overview. Choose
+original input substrates or actual earlier-step products, the enzyme, topology
+and finite search limits. **Inspect reaction** reconstructs the preceding steps
+and shows candidate paths with their source, fragment and orientation. It also
+shows carryover, recutting and search findings. The final independent target does
+not choose an intermediate product.
+
+Choose the intended path and use **Use selected product path**. The worker
+reconstructs the reaction again and checks its exact keys before changing the
+operation. This does not create a product or stock. Apply the complete edited
+candidate and Verify it against the unchanged independent target. Changed sources,
+settings or workspace state require another inspection; cancellation discards
+late replies. Recuttable candidates and candidates with incomplete recut checking
+cannot be selected as stable cycling products.
+
+## Review junction placements across stages
+
+Open **Review placements across stages** in the manual editor. Explicitly choose
+the Golden Gate reactions and mutable PCR preparations, then select each
+reaction's assay profile and formulation. Empty placement windows inspect the
+unchanged assignment. Add bounded junction windows to compare other placements;
+a shared PCR producer remains one shared preparation across its consumers.
+
+Review the intended paths, changed placements, native status and search limits.
+Conditional assay scores are in the details section and are not experimental
+success probabilities. Choose a retained placement and stage it only after fresh
+native materialization. An incomplete native result needs explicit acknowledgement.
+The existing Apply action saves the edited candidate; no material or stock is
+created by this review. Changing the parent plan closes the review so its source
+and reaction roster must be opened afresh.

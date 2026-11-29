@@ -25,3 +25,6 @@ pub(crate) mod sequence_export_model;
 pub(crate) mod source_gateway_client;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod source_import;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod sbol_native_export;

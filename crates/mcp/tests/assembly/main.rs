@@ -14,3 +14,5 @@ mod primer_reuse_tools;
 mod selective_junction_tools;
 
 mod library_primer_tools;
+
+mod hierarchical_fusion_tools;

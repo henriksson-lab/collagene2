@@ -132,12 +132,21 @@ pub(crate) fn lines(
             }
         }
         for prior in &row.priors {
+            let selected = match review.producer_for(row, prior)? {
+                Some(path) => format!(
+                    "Selected profile {} ({}), phase {}, output context {}",
+                    path.profile_id, path.profile_identity, path.phase_id, path.output_context_id
+                ),
+                None => "No producer binding was supplied".into(),
+            };
             lines.push(format!(
-                "Native prerequisite {} for item {}: {:?}; producer review {:?}. {}",
+                "Native prerequisite {} for item {}: {:?}; producer index {:?}, producer review {:?}. {}. {}",
                 prior.requirement_id,
                 prior.consumer_item_id,
                 prior.verdict,
+                prior.producer_index,
                 prior.producer_review_id,
+                selected,
                 prior.message
             ));
         }

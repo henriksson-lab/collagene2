@@ -169,14 +169,16 @@ data! {
     }
 }
 data! {
-    pub enum ProducerPhase {
+    pub enum ProducerRef {
         ThisDefinition {
             phase_id: String,
+            output_context_id: String,
         },
         Installed {
             profile_id: String,
             profile_identity: String,
             phase_id: String,
+            output_context_id: String,
         },
     }
 }
@@ -192,11 +194,63 @@ data! {
     pub struct PriorRequirement {
         pub id: String,
         pub consumer_slot: String,
-        pub producer: ProducerPhase,
-        pub output_context_id: String,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, ProducerRef, 4>")]
+        pub producers: Vec<ProducerRef>,
         pub use_policy: PriorUse,
         #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 16>")]
         pub source_ids: Vec<String>,
+    }
+}
+/// Borrowed exact identity for one allowed manufacture path. This grants no
+/// native authority; callers still need the selected private receipt proof.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ResolvedProducer<'a> {
+    pub profile_id: &'a str,
+    pub profile_identity: &'a str,
+    pub phase_id: &'a str,
+    pub output_context_id: &'a str,
+}
+impl ProducerRef {
+    pub fn resolve<'a>(
+        &'a self,
+        this_profile_id: &'a str,
+        this_profile_identity: &'a str,
+    ) -> ResolvedProducer<'a> {
+        match self {
+            Self::ThisDefinition {
+                phase_id,
+                output_context_id,
+            } => ResolvedProducer {
+                profile_id: this_profile_id,
+                profile_identity: this_profile_identity,
+                phase_id,
+                output_context_id,
+            },
+            Self::Installed {
+                profile_id,
+                profile_identity,
+                phase_id,
+                output_context_id,
+            } => ResolvedProducer {
+                profile_id,
+                profile_identity,
+                phase_id,
+                output_context_id,
+            },
+        }
+    }
+}
+impl PriorRequirement {
+    /// Exact structural membership only; never substitutes for native proof.
+    pub fn allows(
+        &self,
+        this_profile_id: &str,
+        this_profile_identity: &str,
+        actual: ResolvedProducer<'_>,
+    ) -> bool {
+        self.producers
+            .iter()
+            .any(|producer| producer.resolve(this_profile_id, this_profile_identity) == actual)
     }
 }
 impl Subject {

@@ -242,3 +242,56 @@ async fn private_variant_sources_fresh_reference_checks_and_atomic_reference_onl
     drop(c);
     s.abort();
 }
+
+#[tokio::test]
+async fn collection_guide_batch_retains_phased_contexts_and_refuses_stale_source() {
+    let (client, server) = setup().await;
+    let dna = "AAAACCCCGGGGTTTTAAAACCCCGGGGTTTT";
+    let vcf = b"##fileformat=VCFv4.3\n##contig=<ID=chr1,length=32>\n##FORMAT=<ID=GT,Number=1,Type=String,Description=\"Genotype\">\n##FORMAT=<ID=PS,Number=1,Type=Integer,Description=\"Phase set\">\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tsample\nchr1\t5\t.\tC\tT\t.\tPASS\t.\tGT:PS\t0|1:7\nchr1\t9\t.\tG\tA\t.\tPASS\t.\tGT:PS\t0|1:7\n";
+    let reference = document(&client, dna).await;
+    let imported = call(
+        &client,
+        "import_variants",
+        json!({"data_base64":STANDARD.encode(vcf),"format":"vcf"}),
+    )
+    .await;
+    let args = json!({
+        "collection": imported["collection"],
+        "references": [{"id":"reference","document":reference,"build":null,"accession":null}],
+        "request": {
+            "source_blake3": imported["source_blake3"],
+            "mappings": [{"id":"reference","reference_name":"chr1","expected_reference_revision":reference["revision"],"source_start":0}],
+            "contexts": [{"Phased":{"mapping_id":"reference","sample":"sample","record_indices":[0,1],"policy":"ExplicitPhaseSet"}}],
+            "flank_bases":32,
+            "guide":collagene_core::sequence::crispr::GuideOptions::default(),
+            "screening":collagene_core::sequence::crispr::OffTargetOptions::default(),
+            "limits":collagene_core::review::variants::guides::Limits::default(),
+        },
+        "context_start":0,
+        "max_contexts":2,
+    });
+    let result = call(&client, "assess_variant_guide_batch", args.clone()).await;
+    assert_eq!(result["context_counts"], json!([2]));
+    assert_eq!(result["whole_genome_coverage"], false);
+    assert_eq!(result["measured_haplotype_claim"], false);
+    assert_eq!(result["physical_material_authority"], false);
+    let (bytes, _) = artifact(&client, &result["artifact_id"]).await;
+    let report: collagene_core::review::variants::guides::Report =
+        serde_json::from_slice(&bytes).unwrap();
+    report
+        .validate_binding(result["context_revision"].as_str().unwrap())
+        .unwrap();
+    assert_eq!(report.contexts[0].sequence, dna);
+    assert_eq!(
+        report.contexts[1].sequence,
+        "AAAATCCCAGGGTTTTAAAACCCCGGGGTTTT"
+    );
+    let mut stale = args.clone();
+    stale["request"]["source_blake3"] = json!("0".repeat(64));
+    reject(&client, "assess_variant_guide_batch", stale).await;
+    let mut missing = args;
+    missing["references"][0]["document"]["revision"] = json!("0".repeat(64));
+    reject(&client, "assess_variant_guide_batch", missing).await;
+    client.cancel().await.unwrap();
+    server.await.unwrap();
+}

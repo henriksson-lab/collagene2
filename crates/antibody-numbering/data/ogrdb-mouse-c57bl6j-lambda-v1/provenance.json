@@ -1,0 +1,10 @@
+{
+  "independent_oracle_script_sha256": "203fd1ab08278bbca93703fe3e861d6c45dd9a7ec846e2aaac44574df80de4a1",
+  "independent_oracle_sha256": "0238bb01922d15157b6b9d28dbb20e87f9d2220fc76a97102a1442a4d2d5b611",
+  "runtime_sha256": "e6e9a8cb1369416d2e78e757bea7343d4e226e6494a5b3273f6d6d50e8473897",
+  "code1_gc_prt_sha256": "2aecbdd09ecc5e0d233c105090a593737298ef93d88f6bc0c1bef26df6051a04",
+  "source_bytes_preserved": true,
+  "status": "source authored; combined verification pending",
+  "runtime_bytes": 9053,
+  "oracle_method": "Independent stdlib source/gapped parser plus captured NCBI code1; no Rust analysis/curation calls"
+}

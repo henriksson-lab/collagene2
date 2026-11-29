@@ -121,7 +121,7 @@ fn engine_error(error: physical::Error) -> Error {
         physical::Error::Limit { .. } => Error::TooLarge,
     }
 }
-fn projection_error(error: projection::Error) -> Error {
+pub(crate) fn projection_error(error: projection::Error) -> Error {
     match error {
         projection::Error::Engine(error) => engine_error(error),
         projection::Error::InvalidSelection(reason) => invalid(reason),
@@ -1265,7 +1265,7 @@ fn prepare_with_ancestry(
     budget: Option<crate::verification::ancestry::TraceBudget>,
     replay: Option<&mut crate::verification::replay_budget::ReplayBudget<'_>>,
 ) -> Result<PreparedContext, Error> {
-    prepare_bound(inputs, r, &[], budget, replay)
+    prepare_bound(inputs, r, &[], budget, replay, None)
 }
 fn prepare_bound(
     inputs: &[Input],
@@ -1273,6 +1273,9 @@ fn prepare_bound(
     root_bindings: &[crate::cloning::topo::graph_history::SourceBinding],
     trace_budget: Option<crate::verification::ancestry::TraceBudget>,
     mut replay: Option<&mut crate::verification::replay_budget::ReplayBudget<'_>>,
+    retained_conditions: Option<
+        &mut Vec<crate::cloning::restriction::conditions::source::SourceReport>,
+    >,
 ) -> Result<PreparedContext, Error> {
     let expanded = expand(
         inputs,
@@ -1372,6 +1375,13 @@ fn prepare_bound(
     // These flags are compared with actual scoped execution before any result
     // is published; the retained record is never authority for completeness.
     incomplete |= evidence.graph_origins.iter().any(|o| o.incomplete);
+    if let Some(retained_conditions) = retained_conditions {
+        *retained_conditions = crate::material::derivation::reaction_conditions::collect(
+            cache
+                .values()
+                .flat_map(|(fresh, _)| fresh.reaction_conditions().iter()),
+        )?;
+    }
     let mut native_origins = Vec::new();
     let mut origin_indices = std::collections::BTreeMap::new();
     for (key, (_, retained)) in cache {
@@ -1555,7 +1565,7 @@ pub(crate) fn simulate_bound(
         .map(|b| b.role.clone())
         .collect::<BTreeSet<_>>();
     source_preflight_inner(inputs, r, &roles)?;
-    let prepared = prepare_bound(inputs, r, bindings, None, None)?;
+    let prepared = prepare_bound(inputs, r, bindings, None, None, None)?;
     report_prepared(inputs, r, prepared)
 }
 fn report_prepared(
@@ -1678,6 +1688,7 @@ fn product_native(
             prepared.source_origin_indices,
             prepared.native_origins,
             receipts,
+            None,
         ),
     ))
 }
@@ -1689,6 +1700,7 @@ fn graph_projections(
     origin_indices: Vec<Option<usize>>,
     retained: Vec<crate::material::run::RetainedReplay>,
     receipts: Option<Vec<crate::verification::projection::SourceProjection>>,
+    root_scope: Option<crate::verification::projection::TopoScope>,
 ) -> Option<crate::verification::projection::GraphProjections> {
     use crate::verification::projection::{GraphProjectionSource, GraphProjections};
     let projections = receipts?;
@@ -1703,10 +1715,19 @@ fn graph_projections(
         .zip(scopes)
         .zip(origin_indices)
         .map(|((input, scope), retained_index)| match scope {
-            PreparedSourceScope::CurrentInput { index } => {
-                GraphProjectionSource::CurrentInput { index }
-            }
-            PreparedSourceScope::RetainedGraph { role, scopes } => {
+            PreparedSourceScope::CurrentInput { index } => match &root_scope {
+                Some(scope) => GraphProjectionSource::RetainedGraph {
+                    role: input.role,
+                    scopes: vec![scope.clone()],
+                    molecule: input.molecule,
+                    retained_index,
+                },
+                None => GraphProjectionSource::CurrentInput { index },
+            },
+            PreparedSourceScope::RetainedGraph { role, mut scopes } => {
+                if let Some(scope) = &root_scope {
+                    scopes.insert(0, scope.clone());
+                }
                 GraphProjectionSource::RetainedGraph {
                     role,
                     scopes,
@@ -1812,11 +1833,43 @@ fn check_fresh_product(
         &target_revision,
         policy,
     ))?;
-    let outcome=match (&product.projection.outcome,&product.reference){(projection::Outcome::Proven(v),Some(m))=>{let mut reasons=vec![];if !policy.allow_nicks&&!v.nicks.is_empty(){reasons.push("selected contour retains nicks".into());}
-if !policy.allow_unknown_terminal_chemistry&&!v.fully_known_terminal_chemistry{reasons.push("terminal chemistry is unknown".into());}
-if !policy.allow_unapplied_steps&&!v.all_requested_steps_applied{reasons.push("requested step did not apply".into());}
-if !policy.allow_other_components&&product.projection.physical.product.components.len()!=1{reasons.push("other physical components remain".into());}let dna=target.sequence.as_str();let same=|candidate:&str| candidate==dna||m.topology==Topology::Circular&&policy.allow_circular_rotation&&analysis::rotation_offset(candidate,dna).is_some();let sequence_matches=same(m.sequence.as_str())||policy.allow_reverse_complement&&same(m.sequence.reverse_complement()?.as_str());if m.topology!=target.topology||!sequence_matches{reasons.push("independent target DNA/topology differs under declared comparison policy".into());}
-if reasons.is_empty(){TargetOutcome::AcceptedUnderDeclaredGraph}else{TargetOutcome::Rejected{reasons}}},_=>TargetOutcome::Withheld{reason:"No unique paired contour; full physical graph and withheld projection evidence retained. No flap/nick repair or target-derived path is attempted.".into()}};
+    let outcome = match (&product.projection.outcome, &product.reference) {
+        (projection::Outcome::Proven(view), Some(reference)) => {
+            let mut reasons = vec![];
+            if !policy.allow_nicks && !view.nicks.is_empty() {
+                reasons.push("selected contour retains nicks".into());
+            }
+            if !policy.allow_unknown_terminal_chemistry && !view.fully_known_terminal_chemistry {
+                reasons.push("terminal chemistry is unknown".into());
+            }
+            if !policy.allow_unapplied_steps && !view.all_requested_steps_applied {
+                reasons.push("requested step did not apply".into());
+            }
+            if !policy.allow_other_components && product.projection.physical.product.components.len() != 1 {
+                reasons.push("other physical components remain".into());
+            }
+            let dna = target.sequence.as_str();
+            let same = |candidate: &str| {
+                candidate == dna || reference.topology == Topology::Circular
+                    && policy.allow_circular_rotation
+                    && analysis::rotation_offset(candidate, dna).is_some()
+            };
+            let sequence_matches = same(reference.sequence.as_str())
+                || policy.allow_reverse_complement
+                    && same(reference.sequence.reverse_complement()?.as_str());
+            if reference.topology != target.topology || !sequence_matches {
+                reasons.push("independent target DNA/topology differs under declared comparison policy".into());
+            }
+            if reasons.is_empty() {
+                TargetOutcome::AcceptedUnderDeclaredGraph
+            } else {
+                TargetOutcome::Rejected { reasons }
+            }
+        }
+        _ => TargetOutcome::Withheld {
+            reason: "No unique paired contour; full physical graph and withheld projection evidence retained. No flap/nick repair or target-derived path is attempted.".into(),
+        },
+    };
     let result = TargetAssessment {
         engine_version: ENGINE_VERSION.into(),
         batch_revision,

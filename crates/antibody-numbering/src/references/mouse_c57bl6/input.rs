@@ -23,8 +23,8 @@ pub(super) struct RawSet {
     pub release_version: serde_json::Number,
     pub release_date: String,
     pub species: Taxon,
-    pub species_subgroup: String,
-    pub species_subgroup_type: String,
+    pub species_subgroup: Option<String>,
+    pub species_subgroup_type: Option<String>,
     pub locus: String,
     pub author: String,
     pub allele_descriptions: Vec<Allele>,
@@ -39,7 +39,7 @@ pub(super) struct Allele {
     pub coding_sequence: String,
     pub locus: String,
     pub species: Taxon,
-    pub species_subgroup: String,
+    pub species_subgroup: Option<String>,
     pub sequence_type: String,
     pub functional: bool,
     pub gene_start: Option<usize>,
@@ -72,8 +72,16 @@ pub(super) fn version(value: &serde_json::Number) -> Result<u32> {
         .ok_or(Error::Invalid("mouse source release version"))?;
     Ok(n as u32)
 }
-pub(super) fn decode(json: &[u8], fasta: &[u8]) -> Result<(RawSet, Vec<GappedRecord>)> {
-    if json.len() > MAX_JSON || fasta.len() > MAX_FASTA {
+pub(super) fn decode(
+    json: &[u8],
+    fasta: &[u8],
+    expected_records: usize,
+) -> Result<(RawSet, Vec<GappedRecord>)> {
+    if json.len() > MAX_JSON
+        || fasta.len() > MAX_FASTA
+        || expected_records == 0
+        || expected_records > 114
+    {
         return Err(Error::Limit("mouse source bytes"));
     }
     let mut envelope: Envelope =
@@ -83,9 +91,9 @@ pub(super) fn decode(json: &[u8], fasta: &[u8]) -> Result<(RawSet, Vec<GappedRec
     }
     let text = std::str::from_utf8(fasta).map_err(|_| Error::Invalid("mouse FASTA UTF-8"))?;
     let mut records = Vec::<GappedRecord>::new();
-    for line in text.lines() {
+    for line in text.lines().filter(|line| !line.is_empty()) {
         if let Some(label) = line.strip_prefix('>') {
-            if records.len() >= 114
+            if records.len() >= expected_records
                 || label.is_empty()
                 || label.len() > 128
                 || !label.bytes().all(|b| b.is_ascii_graphic())
@@ -109,7 +117,7 @@ pub(super) fn decode(json: &[u8], fasta: &[u8]) -> Result<(RawSet, Vec<GappedRec
             current.sequence.push_str(line);
         }
     }
-    if records.len() != 114 || records.iter().any(|r| r.sequence.is_empty()) {
+    if records.len() != expected_records || records.iter().any(|r| r.sequence.is_empty()) {
         return Err(Error::Invalid("mouse FASTA record inventory"));
     }
     Ok((envelope.sets.remove(0), records))

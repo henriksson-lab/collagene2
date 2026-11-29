@@ -18,3 +18,6 @@ pub(crate) mod saved_run_review_view;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod assembly_route;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod graph_component;

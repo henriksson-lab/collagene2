@@ -171,6 +171,45 @@ pub fn resolve_target<'a>(
     }
     Ok(molecule)
 }
+/// Admit a live reaction against explicit retained input and target events before
+/// the host copies target DNA into a worker request.
+pub fn bind_live_reaction<'a>(
+    docs: &'a [DocumentHistory],
+    target_binding: &EventBinding,
+    bindings: &BTreeMap<String, EventBinding>,
+    request: &collagene_core::cloning::golden_gate::plan_reaction::Request,
+) -> Result<&'a Molecule, String> {
+    use collagene_core::material::{capsule, lineage::InputEventBinding};
+    let target = resolve_target(docs, target_binding, &request.plan.target_revision)?;
+    // Bound the complete borrowed model before allocating the ordered event list.
+    request
+        .revision(target)
+        .map_err(|error| error.to_string())?;
+    let mut ordered = Vec::with_capacity(request.plan.inputs.len());
+    for input in &request.plan.inputs {
+        let binding = bindings.get(&input.id).ok_or_else(|| {
+            format!(
+                "Bind the exact source event for input {} before inspecting a live reaction",
+                input.id
+            )
+        })?;
+        if binding == target_binding {
+            return Err("Choose source events separately from the independent target".into());
+        }
+        let actual = resolve(docs, binding)?;
+        if input.revision != binding.revision || &input.molecule != actual {
+            return Err(
+                "A live reaction input differs from its exact retained source event".into(),
+            );
+        }
+        ordered.push(InputEventBinding {
+            input_id: input.id.clone(),
+            event: binding.clone(),
+        });
+    }
+    capsule::validate_input_origins(&request.plan, &ordered).map_err(|error| error.to_string())?;
+    Ok(target)
+}
 /// Resolve the same exact event from a native immutable archive before recording outputs.
 pub fn workspace_target<'a>(
     workspace: &'a collagene_core::documents::workspace::Workspace,
@@ -241,6 +280,57 @@ mod tests {
             event_id: d.head_event().into(),
             revision: d.head_revision().into(),
         }
+    }
+    #[test]
+    fn live_reaction_admission_requires_explicit_inputs_and_independent_target() {
+        use collagene_core::{
+            cloning::golden_gate::{GoldenGateOptions, plan_reaction::Request},
+            planning::plan::{DesignPlan, Operation, PlanInput, Source},
+        };
+        let source = DocumentHistory::new("stock", molecule("ACGTAC")).unwrap();
+        let target = DocumentHistory::new("target", molecule("GGCC")).unwrap();
+        let source_binding = binding(&source);
+        let target_binding = binding(&target);
+        let docs = vec![source, target];
+        let stock = resolve(&docs, &source_binding).unwrap();
+        let options = GoldenGateOptions::default();
+        let request = Request {
+            plan: DesignPlan {
+                name: "Explicit reaction".into(),
+                standard: None,
+                target_revision: target_binding.revision.clone(),
+                inputs: vec![PlanInput {
+                    id: "stock".into(),
+                    revision: stock.revision(),
+                    molecule: stock.clone(),
+                }],
+                steps: vec![Operation::GoldenGate {
+                    templates: vec![Source::Input("stock".into())],
+                    candidate_index: options.max_products,
+                    options,
+                }],
+            },
+            step_index: 0,
+        };
+        let mut bindings = BTreeMap::new();
+        assert!(bind_live_reaction(&docs, &target_binding, &bindings, &request).is_err());
+        bindings.insert("stock".into(), source_binding.clone());
+        let admitted = bind_live_reaction(&docs, &target_binding, &bindings, &request).unwrap();
+        assert!(std::ptr::eq(
+            admitted,
+            resolve(&docs, &target_binding).unwrap()
+        ));
+        let mut foreign = source_binding.clone();
+        foreign.document_id = "target".into();
+        bindings.insert("stock".into(), foreign);
+        assert!(bind_live_reaction(&docs, &target_binding, &bindings, &request).is_err());
+        bindings.insert("stock".into(), source_binding.clone());
+        let mut changed = request.clone();
+        changed.plan.inputs[0].molecule.name = "Changed snapshot".into();
+        assert!(bind_live_reaction(&docs, &target_binding, &bindings, &changed).is_err());
+        changed = request;
+        changed.plan.target_revision = source_binding.revision.clone();
+        assert!(bind_live_reaction(&docs, &source_binding, &bindings, &changed).is_err());
     }
     #[test]
     fn current_a_and_retained_b_with_same_dna_remain_two_explicit_event_choices() {

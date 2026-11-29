@@ -5000,7 +5000,7 @@ every analysis. [Benchling evidence](audits/benchling-antibody-gui-current.md) Â
 | Domain arrangements and ambiguity | Support explicit heavy/light, scFv/linker and tandem/VHH arrangements with source-coordinate evidence. Keep alternative assignments, missing regions, unsupported scope, incomplete search and genuinely no qualifying candidate distinct. Annotation completeness does not establish an in-frame stop-free construct. |
 | Protein display | Consolidate visibility/settings into the existing coherent menu/inspector system. Separate source coordinates, numbering and CDR/framework tracks; explain hidden labels at low zoom. Add liability marks with same-type highlighting, accessible hit inspection and exact selection. |
 | Alignment display | Extend the focused-row implementation to simultaneous source-bound per-row tracks, independent global/per-row visibility and correct gap/source mappings. This does not resume deferred MSA engine ports. |
-| Comparisons, details and exports | Inspect/select numbered residues and regions; expose reference/allele provenance, alternatives and per-region nucleotide/amino-acid detail when available. Export selected regions/rows, structured tables and displayed tracks with exact scheme/definition/source bindings. Reuse current export owners. |
+| Comparisons, details and exports | Inspect/select numbered residues and regions; expose reference/allele provenance, alternatives and per-region nucleotide/amino-acid detail when available. Current source adds selected protein/focused alignment-row CDR or supported-interval export as source-bound residue TSV, protein FASTA and colored HTML. Verification is pending; multirow exports and nucleotide detail where genuinely linked remain. Reuse current export owners. |
 | Liability rules | Retain independently sourced configurable motif/positional rules, context and certain/possible distinction. Missing numbered positions differ from substituted residues. Heuristic rankings must disclose their derivation/applicability and never become measured PTM or success probabilities. |
 
 These requirements come from observed UI or documented features, not copied code
@@ -6174,3 +6174,154 @@ The following workflow work remains within the full product goal:
 
 These items do not replace other requirements in this plan. Final graphical and
 installed-platform review remains distinct from compiler and fixture evidence.
+
+### In-progress source batch: live reaction authoring and saved-material reuse
+
+The plan editor now has authored source for inspecting a Golden Gate step against
+its actual original inputs and earlier-step products, selecting an explicit native
+product path, and applying that operation to the same canonical plan. The worker
+and MCP interfaces use the same native prefix inspection and fresh selection.
+The independent final target never selects an intermediate product. Full finite
+fragment pools, carryover, recutting and search bounds remain visible. Exact
+retained input events and saved reconstruction origins are checked before worker
+submission; equal DNA does not substitute for a selected event. This source is
+not yet compiled or fixture-verified and does not establish graphical acceptance.
+
+Parallel source batches cover contextual YTK producer alternatives, joint fusion
+optimization on live plan dependencies, and saved TOPO component reuse through
+ordinary derived material. Integrate their schema, receipt, transport and GUI
+callers before the next focused native/WASM check. Do not treat earlier passing
+checkpoint evidence as verification of this unfinished batch.
+
+The separate Windows checkout fix preserves exact embedded profile bytes with
+Git attributes. Two CRLF-expanded profiles exceeded the existing 128 KiB limit;
+the runtime bound and scientific definitions are unchanged. Exact Git checkout
+filter evidence is recorded in
+[audit evidence](audits/windows-profile-checkout-bytes.json). The subsequent
+Check run 46238034963 has passed, including Windows, macOS, Linux and web.
+Desktop build run 46238034987 has successful frontend and Windows/macOS/Linux
+packaging jobs, with their unsigned development artifacts present.
+Those results cover the published checkout fix, not this new workflow batch.
+
+The contextual YTK schema-4 source and native multistage fixture have now been
+integrated into this unverified batch. The GUI requires an explicit allowed
+producer path for both current-review and saved-origin prerequisites; it keeps
+the chosen index in the declaration and refuses mismatched producer profiles or
+phases. Current batch format versions are worker151/candidate43/plan41/science47,
+active draft32/combinatorial design9. Previous checkpoint evidence applies only
+to the earlier formats. TOPO reuse and the joint native optimizer are now
+integrated. Native/WASM compiler checks run in the background; the first collected
+caller errors and two nonrecursive admission-order defects have been corrected
+as one batch. Their focused scientific fixtures have not yet run. Thin joint
+optimization GUI/MCP callers and typed SBOL combinatorial/provenance exchange
+remain separate parallel implementation batches.
+
+### Required protocol-output completion
+
+Ordinary ligation already retains and exports intended and alternative one-copy
+paths, including blunt/TA use. The current source audit found a narrower actual
+gap: intermediate Golden Gate pools are discarded, and HTML/PDF protocols show
+the selected operation but omit those reactions' alternatives. Retain compact
+same-execution per-reaction intended/alternative path evidence through the
+existing verification evidence owner, including carryover, recutting, counts and
+finite-search limits. Render it in both protocol formats and the documentary
+attachment. Avoid copying every intermediate candidate's DNA or rerunning the
+reaction just for output. Evidence-capture limits must remain explicit and must
+not alter the molecular result. This is active parallel implementation work;
+the live reaction inspector does not itself satisfy protocol export.
+
+### Additional concrete feature gaps from the current source audit
+
+These remain in scope after the active cloning integration; existing related
+features do not replace them:
+
+- **F27/F41: degenerate-codon libraries.** Concrete recoding and enumerated source
+  choices exist, but there is no explicit degenerate-codon scheme/finite coverage
+  owner or corresponding controls. Add bounded scheme selection and exact
+  combinatorial coverage accounting; do not treat mixtures as one proven PCR
+  annealing domain.
+- **F25: supplied-VCF batch guide assessment.** One selected variant allele can
+  already become an immutable document and be searched for guides. Add the actual
+  Variant Collection/batch assessment path, with explicit genotype/phasing and
+  bounded allele scope; the single-allele continuation does not satisfy this.
+- **F41: pegRNA and multiplex-repeat authoring.** Existing guide/base-editing and
+  literal donor-arm checking do not supply PBS/RTT/pegRNA or repeat-array design.
+  Add explicit sequence/strand/model assumptions and accessible authoring;
+  reference donor matching must not imply physical donor strandedness or success.
+
+The audit found existing implementations for multiround domestication, internal
+combinatorial edits, plate quantities, library/desktop synchronization, IVT
+linearization, In-Fusion and saved-stage continuation. Do not reopen those as
+absent features without a concrete contrary source finding.
+
+The first scientific fixture pass identified a curation packaging error and
+malformed YTK anchors. Six updated base definitions now replace their original
+canonical files; duplicate directories are removed. Fourteen module-local anchor
+rules now use subject boundaries rather than context-only member landmarks,
+without changing their literal sequence or signed offsets. Forty dependent
+definitions have coherently regenerated identity pins. These fixes await the next
+combined check; initial failure counts are not evidence of relaxed acceptance.
+
+The joint native optimizer now has authored worker/MCP and manual-editor callers,
+including full-selection transport pins and source/target/workspace guards. The
+editor closes that review when its parent plan or operation editor changes.
+The two TOPO ledger fixtures now check the existing precise refusal contract,
+actual exhausted counters and restored scope, rather than requiring every owner
+to report resource exhaustion with the same error variant. These changes await
+combined verification with the curation fixes. The first scientific pass executed
+237 selected cases: 123 passed; 112 failures shared the two corrected curation
+causes and two reflected those ledger-fixture expectations.
+
+Degenerate-codon library design is now active parallel work: exact finite codon,
+amino-acid and stop/off-target coverage, explicitly bounded oligo expansion and
+source-bound coding/strand intent. Pool frequency and sampling predictions are
+not inferred. Genetic barcode design remains pending scope clarification and is
+not included. SBOL's actual export actions and per-stage GG protocol evidence are
+also still in progress; no compiler evidence for an earlier source snapshot is
+claimed to verify these newer changes.
+
+Resumed verification:104 standalone profile/exchange/publication cases now pass,
+including all corrected YTK contexts. The initial caller pass has59 passes and3
+failures: two from a stale32-profile discovery cap and one from index-only versus
+keyed saved Golden Gate selection. Catalogue discovery now has its own128-profile
+bound; the native report table remains32. Prepared and whole-reaction selection
+now both persist the existing keyed SelectedGoldenGate operation. Their current
+engines/selection domains advance directly; no raw-selection fallback is retained.
+The affected corrective batch is compiling; scientific core cases and those caller
+failures still require execution. The earlier integrated WASM check passed.
+
+The codon source batch includes degenerate-codon library coverage, source-bound
+mixture oligos, exact decimal large-count transport, UI/MCP/export controls, and
+the required Primer/SequenceDesign oligo purpose under current table version2.
+It also extracts the compressed File menu into a319-line coherent component,
+without changing controls or export behavior. Native and WASM compilation now
+pass for that snapshot. Its focused run has27 passes and one remaining protocol
+fixture failure: the verifier retains valid products preceding a malformed later
+step. The assertion now checks the rejected operation and preserves those earlier
+products; focused reexecution remains. VCF batch guides and prime/array authoring
+are being integrated with the shared literal-edit owner and antibody region/track
+exports. They require one coherent native/WASM check; this does not establish
+full-goal completion.
+
+Current connected checkpoint: VCF/prime/array callers, antibody region/track
+exports, the12-product restriction formulation extension and exact C57BL/6J lambda
+references are integrated. Native/WASM compilation,90 focused cases and the actual
+247-tool memory-only stdio check pass. The failed-selector fixture now preserves
+earlier products with the new enclosing plan revision; array capture validates
+actual `event-` identifiers. Catalogue schema5/edition2026-11-29.2 has41 enzyme
+identities/29formulations, with all60 standard profiles coherently repinned.
+Worker153, corpus4/mapping6/candidates6/tracks7/alignment6 are current; layout1690
+Rust files/305directories has no violations or size warnings.
+[Execution evidence](audits/formulations-lambda-current-integration.json).
+
+The next source-only batches cover primary Martin/AbM rules and explicit TCR and
+rhesus reference scope. TCR source inspection found real prerequisites: ordered
+named V positions (mouse8A/84A are not raw column ordinals), per-source J extents
+including129, and explicit corpus pins separating taxonomy/cohort from locus.
+Update the single current reference representation and its callers directly;
+do not add species-per-dataset enums, old decoders or aliases. Original profiles
+remain supported as legitimate current data scopes. Rhesus F/ORF/P provider
+metadata stays separate from coding/coordinate eligibility and biological function.
+Martin's exceptional disputed framework lengths remain explicit unresolved cases;
+AHo cannot be supplied by a generic total-loop-length conversion. These are
+unfinished feature work, not proof of full-goal completion or GUI acceptance.

@@ -79,7 +79,7 @@ pub struct ReviewDraft {
     pub rows: Vec<Row>,
     #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, ContextRow, 16>")]
     pub contexts: Vec<ContextRow>,
-    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PriorBinding, 32>")]
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PriorBinding, 64>")]
     pub prior_bindings: Vec<PriorBinding>,
     #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, ViewDeclaration, 128>")]
     pub retained_views: Vec<ViewDeclaration>,
@@ -89,7 +89,7 @@ pub struct ReviewDraft {
 pub struct StandardDraft {
     #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, CapturedBinding, 128>")]
     pub sources: Vec<CapturedBinding>,
-    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, ReviewDraft, 64>")]
+    #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, ReviewDraft, 96>")]
     pub reviews: Vec<ReviewDraft>,
 }
 impl Row {
@@ -121,12 +121,15 @@ impl ReviewDraft {
         binding: PriorBinding,
         view: Option<ViewDeclaration>,
     ) -> Result<(), String> {
+        if binding.producer_index >= 4 {
+            return Err("Choose a bounded explicit producer path.".into());
+        }
         let replacing = self.prior_bindings.iter().any(|prior| {
             prior.requirement_id == binding.requirement_id
                 && prior.consumer_item_id == binding.consumer_item_id
         });
-        if self.prior_bindings.len() >= 32 && !replacing {
-            return Err("At most 32 explicit prior bindings.".into());
+        if self.prior_bindings.len() >= 64 && !replacing {
+            return Err("At most 64 explicit prior bindings.".into());
         }
         if let Some(view) = view {
             if let Some(existing) = self
@@ -176,7 +179,11 @@ impl StandardDraft {
             || review.phase_id.len() > 128
             || review.rows.len() > 128
             || review.contexts.len() > 16
-            || review.prior_bindings.len() > 32
+            || review.prior_bindings.len() > 64
+            || review
+                .prior_bindings
+                .iter()
+                .any(|binding| binding.producer_index >= 4)
             || review.retained_views.len() > 128
             || review.profile.profile_id.is_empty()
             || review.profile.profile_id.len() > 128
@@ -247,7 +254,7 @@ impl StandardDraft {
     pub fn validate_storage(&self) -> Result<(), String> {
         collagene_core::encoding::bounded_json::preflight(self, 128 * 1024)
             .map_err(|e| e.to_string())?;
-        if self.sources.len() > 128 || self.reviews.len() > 64 {
+        if self.sources.len() > 128 || self.reviews.len() > 96 {
             return Err("Captured source or phase-review roster exceeds its bound.".into());
         }
         let mut source_ids = std::collections::BTreeSet::new();
@@ -307,7 +314,7 @@ impl StandardDraft {
         if used != source_ids {
             return Err("Captured source table is not a closed referenced roster.".into());
         }
-        if items > 256 || views > 128 || contexts > 128 || priors > 64 {
+        if items > 256 || views > 128 || contexts > 192 || priors > 96 {
             return Err("Aggregate standard declaration bounds exceeded.".into());
         }
         Ok(())
@@ -330,7 +337,7 @@ impl StandardDraft {
         captured.validate_storage()?;
         if captured.reviews.len() != 1
             || replace.is_some_and(|index| index >= self.reviews.len())
-            || replace.is_none() && self.reviews.len() >= 64
+            || replace.is_none() && self.reviews.len() >= 96
         {
             return Err("Choose one current bounded phase review.".into());
         }
@@ -645,12 +652,75 @@ impl StandardDraft {
         }
         Ok(choices)
     }
+    pub(crate) fn current_prior(
+        &self,
+        draft: &Draft,
+        index: usize,
+        profiles: &[collagene_core::cloning::assembly::standards::ProfileSummary],
+        requirement_id: &str,
+        producer_index: usize,
+        consumer_id: &str,
+        producer_id: &str,
+    ) -> Result<PriorBinding, String> {
+        self.validate_sources(draft)?;
+        let review = self.reviews.get(index).ok_or("Choose a phase review.")?;
+        let profile = profiles
+            .iter()
+            .find(|profile| {
+                profile.profile_id == review.profile.profile_id
+                    && profile.profile_identity == review.profile.profile_identity
+            })
+            .ok_or("The exact profile changed; recapture the review.")?;
+        let requirement = profile
+            .definition
+            .phases
+            .iter()
+            .find(|phase| phase.id == review.phase_id)
+            .and_then(|phase| {
+                phase
+                    .prior_requirements
+                    .iter()
+                    .find(|requirement| requirement.id == requirement_id)
+            })
+            .ok_or("Choose a requirement from this exact phase.")?;
+        let selected = requirement
+            .producers
+            .get(producer_index)
+            .ok_or("Choose an allowed producer path.")?
+            .resolve(&review.profile.profile_id, &review.profile.profile_identity);
+        if !review.rows.iter().any(|row| {
+            row.included && row.id == consumer_id && row.slot == requirement.consumer_slot
+        }) {
+            return Err("Choose a consumer item with the required slot.".into());
+        }
+        let actual = self
+            .reviews
+            .iter()
+            .find(|review| review.id == producer_id)
+            .ok_or("Choose an actual producer phase review.")?;
+        if actual.profile.profile_id != selected.profile_id
+            || actual.profile.profile_identity != selected.profile_identity
+            || actual.phase_id != selected.phase_id
+        {
+            return Err("The selected review does not match the allowed producer path.".into());
+        }
+        Ok(PriorBinding {
+            requirement_id: requirement_id.to_owned(),
+            producer_index,
+            consumer_item_id: consumer_id.to_owned(),
+            producer:
+                collagene_core::cloning::assembly::standards::declaration::ProducerBinding::Review {
+                    review_id: producer_id.to_owned(),
+                },
+        })
+    }
     pub(crate) fn retained_prior(
         &self,
         draft: &Draft,
         index: usize,
         profiles: &[collagene_core::cloning::assembly::standards::ProfileSummary],
         requirement_id: &str,
+        producer_index: usize,
         consumer_id: &str,
         choice_key: &str,
     ) -> Result<(PriorBinding, ViewDeclaration), String> {
@@ -684,31 +754,25 @@ impl StandardDraft {
             .into_iter()
             .find(|c| c.key == choice_key)
             .ok_or("The saved source changed; choose it again.")?;
-        let (profile, phase_id) = match &requirement.producer {
-            collagene_assembly_standards::rules::ProducerPhase::ThisDefinition { phase_id } => {
-                (review.profile.clone(), phase_id.clone())
-            }
-            collagene_assembly_standards::rules::ProducerPhase::Installed {
-                profile_id,
-                profile_identity,
-                phase_id,
-            } => (
-                ProfileRef {
-                    profile_id: profile_id.clone(),
-                    profile_identity: profile_identity.clone(),
-                },
-                phase_id.clone(),
-            ),
+        let selected = requirement
+            .producers
+            .get(producer_index)
+            .ok_or("Choose an allowed producer path.")?
+            .resolve(&review.profile.profile_id, &review.profile.profile_identity);
+        let profile = ProfileRef {
+            profile_id: selected.profile_id.to_owned(),
+            profile_identity: selected.profile_identity.to_owned(),
         };
         Ok((
             PriorBinding {
                 requirement_id: requirement_id.to_owned(),
+                producer_index,
                 consumer_item_id: consumer_id.to_owned(),
                 producer: collagene_core::cloning::assembly::standards::declaration::ProducerBinding::Retained {
                     view_id: choice.view.id.clone(),
                     profile,
-                    phase_id,
-                    output_context_id: requirement.output_context_id.clone(),
+                    phase_id: selected.phase_id.to_owned(),
+                    output_context_id: selected.output_context_id.to_owned(),
                 },
             },
             choice.view,

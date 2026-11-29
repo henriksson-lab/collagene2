@@ -741,6 +741,11 @@ pub(crate) fn project_native(
         if let Some(receipts) = &mut receipts {
             receipts.push(crate::verification::projection::SourceProjection {
                 input: role,
+                kind: if pcr[role] {
+                    crate::verification::ancestry::ProjectionKind::TemplateSynthesis
+                } else {
+                    crate::verification::ancestry::ProjectionKind::ReferenceCorrespondence
+                },
                 reference: crate::verification::projection::ReferenceProjection {
                     map: result.maps.clone(),
                     introduced: vec![],

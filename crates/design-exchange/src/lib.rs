@@ -1,7 +1,9 @@
-//! Explicit structural SBOL3.1 JSON-LD profile; no remote context fetches.
+//! Typed SBOL 3.1 design/provenance JSON-LD profile; no remote context fetches.
+pub mod graph;
 mod jsonld;
 mod project;
 pub mod subset;
+pub mod workflow;
 mod write;
 pub use collagene_model::{Alphabet, Feature, Location, Molecule, Sequence, Topology};
 pub use project::{Projection, ProjectionPolicy, Selection};
@@ -9,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 pub use write::{Export, ExportIds};
-pub const PROFILE: &str = "collagene-sbol-3.1-structural-jsonld-1";
+pub const PROFILE: &str = "collagene-sbol-3.1-design-jsonld-2";
 pub const SBOL: &str = "http://sbols.org/v3#";
 pub const DNA: &str = "https://identifiers.org/SBO:0000251";
 pub const RNA: &str = "https://identifiers.org/SBO:0000250";
@@ -48,7 +50,7 @@ pub enum Error {
     Limit,
     #[error("invalid JSON-LD profile: {0}")]
     Json(&'static str),
-    #[error("invalid SBOL structural profile: {0}")]
+    #[error("invalid SBOL design profile: {0}")]
     Invalid(String),
     #[error("unsupported or lossy selected conversion: {0}")]
     Projection(String),
@@ -130,12 +132,22 @@ pub enum Kind {
         namespace: String,
         members: Vec<String>,
     },
+    CombinatorialDerivation(workflow::CombinatorialDerivation),
+    VariableFeature(workflow::VariableFeature),
+    Implementation(workflow::Implementation),
+    Entity,
+    Activity(workflow::Activity),
+    Agent,
+    Plan,
+    Usage(workflow::Usage),
+    Association(workflow::Association),
     Unsupported,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Object {
     pub identity: Identified,
     pub classes: Vec<String>,
+    pub provenance: workflow::Provenance,
     pub kind: Kind,
     pub retained_properties: BTreeMap<String, Value>,
 }
@@ -186,5 +198,89 @@ fn issue(subject: &str, code: &str, message: &str) -> Issue {
         subject: subject.into(),
         code: code.into(),
         message: message.into(),
+    }
+}
+
+impl Object {
+    /// Bounded graph-record summary, independent of any native verification.
+    pub fn summary(&self) -> String {
+        let summary = match &self.kind {
+            Kind::Component(c) => format!(
+                "Component: {} sequence links, {} features, {} constraints",
+                c.sequences.len(),
+                c.features.len(),
+                c.constraints.len()
+            ),
+            Kind::Sequence(s) => format!(
+                "Sequence: {} explicit characters",
+                s.elements.as_ref().map_or(0, String::len)
+            ),
+            Kind::Feature(f) => match &f.kind {
+                FeatureKind::SequenceFeature => {
+                    format!("SequenceFeature: {} locations", f.locations.len())
+                }
+                FeatureKind::SubComponent {
+                    instance_of,
+                    source_locations,
+                    ..
+                } => format!(
+                    "SubComponent → {instance_of}; {} placements / {} source locations",
+                    f.locations.len(),
+                    source_locations.len()
+                ),
+            },
+            Kind::Location(l) => format!(
+                "Location {:?} on {} · order {:?}",
+                l.kind, l.sequence, l.order
+            ),
+            Kind::Constraint(c) => format!(
+                "Constraint {} → {} via {}",
+                c.subject, c.object, c.restriction
+            ),
+            Kind::Collection { members, .. } => format!("Collection: {} members", members.len()),
+            Kind::CombinatorialDerivation(d) => format!(
+                "CombinatorialDerivation: template {}; {} variables; {:?}",
+                d.template,
+                d.variables.len(),
+                d.strategy
+            ),
+            Kind::VariableFeature(v) => format!(
+                "VariableFeature: {}; {:?}; {} variants, {} collections, {} derivations",
+                v.variable,
+                v.cardinality,
+                v.variants.len(),
+                v.variant_collections.len(),
+                v.variant_derivations.len()
+            ),
+            Kind::Implementation(i) => format!(
+                "Implementation declaration: built {} (not independently verified)",
+                i.built.as_deref().unwrap_or("unspecified")
+            ),
+            Kind::Entity => "Documentary PROV Entity".into(),
+            Kind::Activity(a) => format!(
+                "PROV Activity: {} used entities, {} qualified usages, {} associations",
+                a.used.len(),
+                a.usages.len(),
+                a.associations.len()
+            ),
+            Kind::Agent => "PROV Agent declaration".into(),
+            Kind::Plan => "Documentary PROV Plan (not a native executable plan)".into(),
+            Kind::Usage(u) => format!("PROV Usage: {}; {} roles", u.entity, u.roles.len()),
+            Kind::Association(a) => format!(
+                "PROV Association: {}; plan {}",
+                a.agent,
+                a.plan.as_deref().unwrap_or("unspecified")
+            ),
+            Kind::Unsupported => "Unsupported object retained without interpretation".into(),
+        };
+        if self.provenance.is_empty() {
+            summary
+        } else {
+            format!(
+                "{summary}; {} documentary derivation links / {} generation links",
+                self.provenance.derived_from.len(),
+                self.provenance.generated_by.len()
+            )
+        }
     }
 }

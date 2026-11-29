@@ -3,6 +3,7 @@ pub(crate) mod genome_store;
 pub(crate) mod presentation;
 pub(crate) mod primer_proposals;
 pub mod references;
+mod scientific_exports;
 #[cfg(test)]
 mod tests;
 

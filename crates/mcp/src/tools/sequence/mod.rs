@@ -1,6 +1,7 @@
 use crate::session::presentation::summary;
 pub mod annotation_merge;
 pub mod reference_edit;
+pub mod sbol_export_tools;
 pub mod sbol_tools;
 pub mod sequence_exchange_tools;
 
@@ -551,7 +552,7 @@ impl CollageneServer {
         }).await
     }
     #[tool(
-        description = "Import a CSV/TSV oligo collection using explicit column mapping. Retain the whole source table once, exact rows/modifications/units, and explicit selected source-row indices. Only supported selected primers become ssDNA reference documents; unsupported modifications stay evidence. Atomic; <=8 MiB source."
+        description = "Import a CSV/TSV oligo collection using explicit Primer or SequenceDesign purpose and column mappings. Retain the whole source table once and exact rows/modifications/units. SequenceDesign requires ordered DNA and no annealing/tail mappings; it creates no Primer, primer_bind feature or DNA document. Only supported explicitly selected Primer-purpose rows become ssDNA reference documents. Atomic; <=8 MiB source."
     )]
     pub(crate) async fn import_oligos(
         &self,
@@ -575,8 +576,8 @@ impl CollageneServer {
             if !store.oligos.contains_key(&id)&&store.oligos.len()>=MAX_ITEMS{return Err(bad("at most 128 oligo collections"));}
             let (count,bytes)=pending.iter().filter(|(r,_)|!store.documents.contains_key(*r)).try_fold((0usize,(if store.oligos.contains_key(&id){0}else{serialized.len()})+(if store.oligo_selections.contains_key(&selection_id){0}else{selection_bytes.len()})),|(n,b),(_,m)|Ok::<_,ErrorData>((n+1,b.checked_add(serde_json::to_vec(m).map_err(bad)?.len()).ok_or_else(||bad("session accounting overflow"))?)))?;
             if store.documents.len()+count>MAX_DOCUMENT_REVISIONS{return Err(bad("at most 10000 session document revisions"));}
-            let rows=table.records.iter().take(100).map(|r|json!({"row_index":r.row_index,"row_id":r.row_id,"name":r.name.chars().take(256).collect::<String>(),"dna_supported":r.primer.is_some(),"modification":r.modification.as_ref().map(|m|m.chars().take(512).collect::<String>()),"diagnostics":r.diagnostics.iter().take(10).map(|s|s.chars().take(512).collect::<String>()).collect::<Vec<_>>()})).collect::<Vec<_>>();
-            let result=json!({"collection":{"id":id,"revision":id},"source_blake3":table.source_blake3,"row_count":table.records.len(),"rows":rows,"rows_truncated":table.records.len()>100,"selection":args.selection,"selection_id":selection_id,"documents":pending.iter().take(128).map(|(r,m)|summary(r,m)).collect::<Vec<_>>(),"documents_truncated":pending.len()>128,"warnings":selected.warnings,"table_warnings":table.warnings.iter().take(100).collect::<Vec<_>>(),"persistence":"session only"});
+            let rows=table.records.iter().take(100).map(|r|json!({"row_index":r.row_index,"row_id":r.row_id,"name":r.name.chars().take(256).collect::<String>(),"primer_fields_available":r.primer.is_some(),"modification":r.modification.as_ref().map(|m|m.chars().take(512).collect::<String>()),"diagnostics":r.diagnostics.iter().take(10).map(|s|s.chars().take(512).collect::<String>()).collect::<Vec<_>>()})).collect::<Vec<_>>();
+            let result=json!({"collection":{"id":id,"revision":id},"source_blake3":table.source_blake3,"purpose":table.options.purpose,"row_count":table.records.len(),"rows":rows,"rows_truncated":table.records.len()>100,"selection":args.selection,"selection_id":selection_id,"documents":pending.iter().take(128).map(|(r,m)|summary(r,m)).collect::<Vec<_>>(),"documents_truncated":pending.len()>128,"warnings":selected.warnings,"table_warnings":table.warnings.iter().take(100).collect::<Vec<_>>(),"persistence":"session only"});
             store.reserve(bytes)?;store.documents.extend(pending);store.oligos.entry(id).or_insert(table);store.oligo_selections.entry(selection_id).or_insert(selection);
             output(result)
         }).await
@@ -804,11 +805,11 @@ use collagene_model::Alphabet;
         self.compute(move || server.sbol_export_graph(args)).await
     }
     #[tool(
-        description = "Export an exact immutable native reference as SBOL 3.1 structural JSON-LD using explicit namespace/Component/Sequence identities. Reuses the existing core adapter and the shared reference-export restriction guard used by the browser. Losses require accept_omissions=true; physical, tracked, modified or reference-only state cannot be erased through acknowledgment. Emits reviewed design data only, never imported experimental history or material/verification authority. Source remains unchanged."
+        description = "Export SBOL 3.1 from an immutable native Sequence, exact workspace Library source-choice domain, explicit correlated SelectedLibrary tuples, or an explicit unverified physical Implementation declaration. Source is a required tagged action; library data uses current event-bound native declarations, never an arbitrary graph or capsule payload. All output uses one typed exchange owner and bounded artifact. Selected tuples never widen into unauthored Cartesian combinations. Unsupported physical/material/preparation changes refuse. Method/target/standard limitations remain inside the artifact and must be acknowledged with accept_omissions before publication. Implementation requires an exact retained event and a user statement; simulation is never evidence of fabrication. No source mutation, experimental success, native stock or verification authority is exported."
     )]
     pub(crate) async fn export_sbol(
         &self,
-        Parameters(args): Parameters<sbol_tools::NativeExportQuery>,
+        Parameters(args): Parameters<sbol_export_tools::Query>,
     ) -> Result<CallToolResult, ErrorData> {
         let server = self.clone();
         self.compute(move || server.sbol_export_native(args)).await

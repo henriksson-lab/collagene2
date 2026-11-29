@@ -5,7 +5,7 @@ use crate::{
     cloning::{
         assembly::recipe::{self as assembly_recipe, FragmentSpec, Preparation},
         golden_gate::{
-            self, GoldenGateOptions, GoldenGateReport,
+            GoldenGateOptions, GoldenGateReport,
             prepared::{Assessment, Selection, SelectionReport},
         },
     },
@@ -15,7 +15,7 @@ use crate::{
 use collagene_model::{Alphabet, Error, Molecule};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-pub const ENGINE_VERSION: &str = "golden-gate-reaction-2";
+pub const ENGINE_VERSION: &str = "golden-gate-reaction-3";
 macro_rules! dto{($($t:tt)*)=>{#[derive(Clone,Debug,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
 dto! {pub enum Substrate{WholeSource{#[serde(deserialize_with="crate::encoding::required_option")]#[cfg_attr(feature="json-schema",schemars(required))]origin:Option<crate::material::run::MaterialOrigin>},Prepared{preparation:Preparation,treatment:Option<EndTreatment>}}}
 dto! {pub struct Row{pub role:String,pub input_id:String,pub substrate:Substrate,#[serde(deserialize_with="crate::encoding::required_option")]#[cfg_attr(feature="json-schema",schemars(required))]pub generation:Option<crate::chemistry::tracked_duplex::GenerationAssumptions>}}
@@ -32,19 +32,6 @@ fn bad(s: &str) -> Error {
 }
 fn token(s: &str, n: usize) -> bool {
     !s.is_empty() && s.len() <= n && !s.chars().any(char::is_control)
-}
-fn options(o: &GoldenGateOptions) -> Result<(), Error> {
-    if o.min_fragments == 0
-        || o.min_fragments > o.max_fragments
-        || o.max_fragments > 32
-        || o.max_products == 0
-        || o.max_products > 1000
-        || o.max_states == 0
-        || o.max_states > 1_000_000
-    {
-        return Err(bad("invalid finite fragment/product/state limits"));
-    }
-    Ok(())
 }
 fn specs(r: &Request) -> Vec<FragmentSpec> {
     r.rows
@@ -98,7 +85,7 @@ pub fn preflight(
         standard.validate()?;
     }
 
-    options(&r.options)?;
+    r.options.validate()?;
     if inputs.is_empty()
         || inputs.len() > 32
         || r.rows.is_empty()
@@ -438,91 +425,34 @@ impl Report {
             }
         }
         if let Some(pool) = &self.pool {
-            if pool.model != golden_gate::MODEL
-                || crate::encoding::bounded_json::hash(&pool.options)?
-                    != crate::encoding::bounded_json::hash(&self.request.options)?
-                || pool.sources.len() != materials.len()
-                || pool.fragments.len() > 128
-                || pool.candidates.len() > self.request.options.max_products
-                || pool.states_examined > self.request.options.max_states + 1
-                || pool.exhaustive_mixture_search
-                || self
-                    .verification
-                    .steps
-                    .iter()
-                    .take(plan.steps.len().saturating_sub(1))
-                    .any(|step| {
-                        step.state != crate::verification::evidence::StepState::Reconstructed
-                            || step.product.is_none()
-                    })
+            if self
+                .verification
+                .steps
+                .iter()
+                .take(plan.steps.len().saturating_sub(1))
+                .any(|step| {
+                    step.state != crate::verification::evidence::StepState::Reconstructed
+                        || step.product.is_none()
+                })
             {
-                return Err(bad("reaction enumeration scope changed"));
+                return Err(bad("reaction preparation unavailable"));
             }
-            for (index, (material, s)) in materials.iter().zip(&pool.sources).enumerate() {
-                let actual = match &material.source {
-                    Source::Input(id) => {
-                        &plan
-                            .inputs
-                            .iter()
-                            .find(|i| &i.id == id)
-                            .ok_or_else(|| bad("reaction original missing"))?
-                            .molecule
-                    }
-                    Source::Step(i) => self
+            let actual = materials
+                .iter()
+                .map(|material| match &material.source {
+                    Source::Input(id) => plan
+                        .inputs
+                        .iter()
+                        .find(|input| &input.id == id)
+                        .map(|input| &input.molecule)
+                        .ok_or_else(|| bad("reaction original missing")),
+                    Source::Step(index) => self
                         .verification
-                        .product(*i)
-                        .ok_or_else(|| bad("actual preparation missing"))?,
-                };
-                if s.source_index != index || s.revision != actual.revision() {
-                    return Err(bad(
-                        "reaction substrate revision differs from its actual source",
-                    ));
-                }
-            }
-            for f in &pool.fragments {
-                f.duplex.validate()?;
-                if f.source_index >= materials.len()
-                    || f.source_revision != pool.sources[f.source_index].revision
-                {
-                    return Err(bad("reaction fragment source changed"));
-                }
-            }
-            let mut stable = BTreeSet::new();
-            for c in &pool.candidates {
-                c.duplex.validate()?;
-                if c.restriction_site_free != c.recut_sites.is_empty()
-                    || (c.duplex.topology == collagene_model::Topology::Circular)
-                        != self.request.options.circular
-                {
-                    return Err(bad("reaction candidate topology or recut scope changed"));
-                }
-                if c.restriction_site_free {
-                    stable.insert(&c.physical_sequence_key);
-                }
-                let (directed, physical) = golden_gate::sequence_keys(&c.duplex)?;
-                if c.directed_sequence_key != directed
-                    || c.physical_sequence_key != physical
-                    || c.path.len() < self.request.options.min_fragments
-                    || c.path.len() > self.request.options.max_fragments
-                {
-                    return Err(bad("reaction candidate identity or path scope changed"));
-                }
-                let mut used = BTreeSet::new();
-                for p in &c.path {
-                    if p.fragment >= pool.fragments.len()
-                        || !used.insert(p.fragment)
-                        || p.reverse && !self.request.options.both_orientations
-                    {
-                        return Err(bad("reaction path violates one-copy/orientation scope"));
-                    }
-                }
-            }
-            if stable.len() != pool.stable_physical_product_count
-                || pool.carryover_sources.iter().any(|i| *i >= materials.len())
-                || pool.enumeration_complete && !pool.truncation_reasons.is_empty()
-            {
-                return Err(bad("reaction completeness or carryover scope changed"));
-            }
+                        .product(*index)
+                        .ok_or_else(|| bad("actual preparation missing")),
+                })
+                .collect::<Result<Vec<_>, Error>>()?;
+            pool.validate_sources(&actual, &self.request.options)?;
             if crate::encoding::bounded_json::hash(&self.assessments)?
                 != crate::encoding::bounded_json::hash(&assessments(&plan, &self.target, pool)?)?
             {
@@ -547,23 +477,30 @@ fn selected_plan(report: &Report, s: &Selection) -> Result<DesignPlan, Error> {
         .ok_or_else(|| bad("reaction candidate unavailable"))?;
     if c.directed_sequence_key != s.directed_sequence_key
         || c.physical_sequence_key != s.physical_sequence_key
+        || !c.cleavage.complete
         || !c.restriction_site_free
     {
         return Err(bad("candidate keys changed or recognition sites remain"));
     }
     let mut plan = report.probe_plan.clone();
     let Some(Operation::GoldenGate {
-        candidate_index, ..
-    }) = plan.steps.last_mut()
+        templates, options, ..
+    }) = plan.steps.pop()
     else {
         return Err(bad("final reaction operation missing"));
     };
-    *candidate_index = s.candidate_index;
+    plan.steps.push(Operation::SelectedGoldenGate {
+        templates,
+        options,
+        candidate_index: s.candidate_index,
+        directed_sequence_key: s.directed_sequence_key.clone(),
+        physical_sequence_key: s.physical_sequence_key.clone(),
+    });
     Ok(plan)
 }
 pub fn selection_revision(report: &Report, s: &Selection) -> Result<String, Error> {
     crate::encoding::bounded_json::hash(&(
-        "prepared-golden-gate-selection-1",
+        "prepared-golden-gate-selection-2",
         &report.context_revision,
         s,
         selected_plan(report, s)?,
@@ -572,7 +509,7 @@ pub fn selection_revision(report: &Report, s: &Selection) -> Result<String, Erro
 pub fn select(report: &Report, s: &Selection) -> Result<SelectionReport, Error> {
     let plan = selected_plan(report, s)?;
     let context_revision = crate::encoding::bounded_json::hash(&(
-        "prepared-golden-gate-selection-1",
+        "prepared-golden-gate-selection-2",
         &report.context_revision,
         s,
         &plan,

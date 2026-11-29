@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.88"
-description = "Bounded independently implemented SBOL 3.1 structural JSON-LD exchange"
+description = "Bounded independently implemented SBOL 3.1 design and provenance JSON-LD exchange"
 [dependencies]
 collagene-model = { path = "../model" }
 serde = { version = "1", features = ["derive"] }

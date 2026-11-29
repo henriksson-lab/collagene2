@@ -1410,3 +1410,13 @@ and definite internal-stop comparisons, with explicit preview truncation. The
 complete source/request/workspace-bound JSON is available through the immutable
 artifact. No workspace, source, history or material is modified; this is structural
 evidence under declared annotation assumptions, without an overall biological pass.
+
+## Documentary assembly routes
+
+`inspect_assembly_route` takes an exact immutable workspace reference and a native
+`material::route::Request` rooted in a selected saved product. It projects retained
+recipe dependencies with separate operand occurrences and exact event identities.
+Node/edge pages accompany a complete bounded JSON artifact; capped display exposes
+frontier omissions. Original operands stop at their selected events. Recorded
+assessments remain historical; this tool does not replay material reconstruction,
+publish stock or establish current availability or per-base physical ancestry.

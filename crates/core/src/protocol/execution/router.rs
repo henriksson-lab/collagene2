@@ -11,6 +11,16 @@ pub(super) fn dispatch(
     context: &RequestContext,
 ) -> Result<AnalysisResult, Error> {
     match job {
+        AnalysisJob::ProjectAssemblyRoute { workspace, request } => {
+            if crate::material::route::revision(&workspace, &request)? != *context.revision {
+                return Err(Error::Format(
+                    "Assembly route source/selection context changed".into(),
+                ));
+            }
+            let report = crate::material::route::project(&workspace, &request)?;
+            report.validate_binding(context.revision)?;
+            Ok(AnalysisResult::AssemblyRoute(report))
+        }
         AnalysisJob::InspectPhysicalRecombinationGeometry { inputs, exchange } => {
             let report = crate::cloning::recombination::physical::discover(&inputs, &exchange)?;
             report.validate_binding(context.revision)?;

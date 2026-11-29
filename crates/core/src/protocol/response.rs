@@ -72,6 +72,9 @@ impl Response {
         let maximum = Self::admitted_frame_limit(bytes, bytes.len())?;
         let response: Response = decode_with_limit(b"CGR\0", bytes, maximum)?;
         match &response.result {
+            AnalysisResult::AssemblyRoute(report) => {
+                report.validate_binding(&response.revision)?;
+            }
             AnalysisResult::AnnotationMergePreview(report) => {
                 report.validate_binding(&response.revision)?
             }

@@ -9,7 +9,7 @@ pub(super) const WORKSPACE_REQUEST_SELECTORS: &[u32] = &[
     19, 20, 23, 25, 42, 43, 69, 72, 82, 83, 84, 85, 96, 100, 103, 104, 105, 106, 107, 122, 126,
     128, 129, 132, 133, 140, 145, 146, 150, 153, 154, 156, 157, 158, 159, 160, 161, 163, 164, 165,
     166, 167, 168, 169, 171, 172, 173, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186,
-    187, 188, 189, 190, 191, 197, 212, 214, 215, 218, 220,
+    187, 188, 189, 190, 191, 197, 212, 214, 215, 218, 220, 221,
 ];
 
 fn current_version(magic: &[u8; 4]) -> u16 {
@@ -208,6 +208,39 @@ mod tests {
         }
         assert!(matches!(
             worker_limit(b"CGQ\0", &prefix(0), frame_len, WORKSPACE_REQUEST_SELECTORS),
+            Err(Error::TooLarge)
+        ));
+    }
+
+    #[test]
+    fn assembly_route_workspace_prefix_is_large_but_documentary_reply_stays_ordinary() {
+        let payload_len = MAX_IMPORT_BYTES + 1;
+        let frame_len = HEADER + payload_len;
+        let prefix = |magic: &[u8; 4], selector| {
+            let mut bytes = magic.to_vec();
+            bytes.extend_from_slice(&WORKER_SCHEMA_VERSION.to_le_bytes());
+            bytes.extend_from_slice(&(payload_len as u32).to_le_bytes());
+            bytes.extend_from_slice(&[0; 32]);
+            bytes.extend(postcard::to_allocvec(&(1u32, "a".repeat(64), selector)).unwrap());
+            bytes
+        };
+        let request = prefix(b"CGQ\0", 221u32);
+        assert!(request.len() < 256);
+        assert_eq!(
+            worker_limit(b"CGQ\0", &request, frame_len, WORKSPACE_REQUEST_SELECTORS).unwrap(),
+            MAX_WORKSPACE_MESSAGE_BYTES
+        );
+        let mut obsolete = request;
+        obsolete[4..6].copy_from_slice(&(WORKER_SCHEMA_VERSION - 1).to_le_bytes());
+        assert!(matches!(
+            worker_limit(b"CGQ\0", &obsolete, frame_len, WORKSPACE_REQUEST_SELECTORS),
+            Err(Error::Unsupported(_))
+        ));
+        assert!(matches!(
+            crate::protocol::response::Response::admitted_frame_limit(
+                &prefix(b"CGR\0", 211u32),
+                frame_len
+            ),
             Err(Error::TooLarge)
         ));
     }

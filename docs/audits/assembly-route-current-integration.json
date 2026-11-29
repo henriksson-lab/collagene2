@@ -1,0 +1,393 @@
+{
+  "recorded_at": "2026-11-29T03:25:37.747117+00:00",
+  "scope": "Selected saved-material documentary assembly routes across canonical native mixed-origin walker, bounded worker transport, existing saved-source/product UI and read-only MCP; independently encoded named YTK BsaI part-interface profile.",
+  "source": {
+    "captured_at": "2026-11-29T03:17:16.829789+00:00",
+    "base_commit": "54ff8522f568d30659bb1bf6f1fa2e77c923ea9d",
+    "changed_input_files": {
+      "crates/assembly-standards/data/ytk-2015/profile.json": {
+        "sha256": "7e68cc24c620e247d3eb34b877c41c1f5f68879589f6e671d73fdd9772b1368c",
+        "bytes": 12077
+      },
+      "crates/assembly-standards/data/ytk-2015/source-provenance.json": {
+        "sha256": "87bccc174e11494a6f5af37708a4a6c8cd7638880966b41552339219c61ea6af",
+        "bytes": 624
+      },
+      "crates/assembly-standards/src/profile.rs": {
+        "sha256": "e287d5fe2d5d6891653f0e491c87228f6050c6f1e2eeb3f4c9bd967342339445",
+        "bytes": 11448
+      },
+      "crates/assembly-standards/tests/rfc1000.rs": {
+        "sha256": "3ccda20cf253810110d5d289cc602e00d17de677c90a42d1d9611a8dc964bd6b",
+        "bytes": 8853
+      },
+      "crates/assembly-standards/tests/ytk2015.rs": {
+        "sha256": "d611dde56519a96aad029174b84ca0596f959625a0b2c43890d728dde0c45ad7",
+        "bytes": 6301
+      },
+      "crates/core/src/material/capsule.rs": {
+        "sha256": "f44b0e12d3c89f99ad4f3454abfd357fec55e2b0e5a58c6b5a8699c88977612a",
+        "bytes": 74497
+      },
+      "crates/core/src/material/mod.rs": {
+        "sha256": "6cca3f66ec6890d54a31768a23ba0bbcf5fd25539dfa01b6efecaab5a4f073c8",
+        "bytes": 218
+      },
+      "crates/core/src/material/route/index.rs": {
+        "sha256": "b3b4390828871a808f16a448d229a9f416fedc4efa8ac0ffb19141b96ffb7c93",
+        "bytes": 18199
+      },
+      "crates/core/src/material/route/mod.rs": {
+        "sha256": "259126e9d58f03e13541440436fc64541342b064fee0eda314f9c75639fb6f9a",
+        "bytes": 3288
+      },
+      "crates/core/src/material/route/model.rs": {
+        "sha256": "c96d57d9bb4f43e8fe1be17f274f255a257f56493f65f7ae9af960894e7833bf",
+        "bytes": 12730
+      },
+      "crates/core/src/material/route/projection.rs": {
+        "sha256": "67e767ecc10fb9a1d637d877d5eb04d4cf7a8df04cf4ac56a80b09762c6f3bb1",
+        "bytes": 6342
+      },
+      "crates/core/src/material/route/tests.rs": {
+        "sha256": "60e0a0ee4966e81f49a2683032e5b2eabe99d4c6d77a1ac339515dbe55e953a9",
+        "bytes": 11973
+      },
+      "crates/core/src/protocol/envelope.rs": {
+        "sha256": "27e06c56beaae147d5c4df5330a7de31df60521a8f5105e361f2cfce2740bc06",
+        "bytes": 10371
+      },
+      "crates/core/src/protocol/execution/router.rs": {
+        "sha256": "436cc528d313fb863070b4f2a1c6091731ee25c3819ebecd24352785c17eb0e5",
+        "bytes": 40863
+      },
+      "crates/core/src/protocol/request.rs": {
+        "sha256": "874ca84b08e530ae697d45539a4151f2dad0f360614ee4a8424a997255873463",
+        "bytes": 37298
+      },
+      "crates/core/src/protocol/response.rs": {
+        "sha256": "ffb8d1b032d673e1442353bc92d64f0e6b6b065118a33bb65414179ba0616950",
+        "bytes": 46413
+      },
+      "crates/core/src/protocol/schema.rs": {
+        "sha256": "884d4e83c0a5cd4c6b056ece8b7999d9a595eb5567dddf81fb4d827870628e53",
+        "bytes": 53331
+      },
+      "crates/core/tests/history/runs/assembly_route_protocol.rs": {
+        "sha256": "362d80ed464274d488a077e4e67b7b10983dae96e771a994916a5d827a25ef98",
+        "bytes": 8548
+      },
+      "crates/core/tests/history/runs/mod.rs": {
+        "sha256": "31fc79bf71d040907a6bed6af6755d6422a08686d4a2e8202c4d352e1d9445a1",
+        "bytes": 319
+      },
+      "crates/core/tests/history/runs/run_material_continuation.rs": {
+        "sha256": "bf000b0eab1c839684475f153558142b988ff2bb0115e4f1a4a2ea242af651e2",
+        "bytes": 42332
+      },
+      "crates/mcp/src/lib.rs": {
+        "sha256": "b7ae017b531f9ead8f25f61b0c8f1f0faacd1745437377f6892f72ea6a8b11bc",
+        "bytes": 223
+      },
+      "crates/mcp/src/server/mod.rs": {
+        "sha256": "4d139ef610ec0d19ce53068fb037650924ff20a4fdcafba0025fb9364c8d5632",
+        "bytes": 6642
+      },
+      "crates/mcp/src/tools/analysis/assembly_route.rs": {
+        "sha256": "8363e96a0ad1e62ee4a4e3d23386bd3280de4263d21ee6db41c213e92aa76455",
+        "bytes": 6303
+      },
+      "crates/mcp/src/tools/analysis/mod.rs": {
+        "sha256": "3d9f149c8bf260d40b04d3074b43475dfaff958ab09fdcb8e5a20869f76a3231",
+        "bytes": 117978
+      },
+      "crates/mcp/tests/workspace/assembly_route/fixture.rs": {
+        "sha256": "767b2e877cb09b8acc27cfc159c0e5743f5b717b477669b3a60e0af1d8c6e0b6",
+        "bytes": 6148
+      },
+      "crates/mcp/tests/workspace/assembly_route/mod.rs": {
+        "sha256": "1457291f460b8aab80decaa1bd2190005a5660c1f1261ee654546a54d92a6e78",
+        "bytes": 6081
+      },
+      "crates/mcp/tests/workspace/main.rs": {
+        "sha256": "62371dc0a6c1f6931e7a778d2cbd1dbc4bb6008c96d1cf78acce7aae90edfeef",
+        "bytes": 391
+      },
+      "crates/web/src/app/mod.rs": {
+        "sha256": "324e825e7139482c7b945dc92886597fb642d3875bcd6fc49af0642357d17945",
+        "bytes": 242530
+      },
+      "crates/web/src/assembly/library/assembly_batch_projection.rs": {
+        "sha256": "0efc364e49c8d98c9445417fcdd95231638ccf8419bddf3e9d732e8cc865c719",
+        "bytes": 66067
+      },
+      "crates/web/src/history/assembly_route/details.rs": {
+        "sha256": "88f785afdd109dd01cc66f3c7dec1be97855923ad01c514c7f534040f8d53593",
+        "bytes": 8672
+      },
+      "crates/web/src/history/assembly_route/mod.rs": {
+        "sha256": "ba5c72886f695570f650176d43ad54c4dc9ed1069198b509254aaead64d8af40",
+        "bytes": 224
+      },
+      "crates/web/src/history/assembly_route/model.rs": {
+        "sha256": "ad474a693460075f82bfd9458a8d070dc3630bfd1ad26972075611f30c69c123",
+        "bytes": 6305
+      },
+      "crates/web/src/history/assembly_route/tests.rs": {
+        "sha256": "9842c6c4091017928917eba4116ccbc5e0575cd32fc358a05feb10b36ef8e7f4",
+        "bytes": 5739
+      },
+      "crates/web/src/history/assembly_route/view.rs": {
+        "sha256": "fc19a9cd87836194e5da4416f27e4144acc3265161e29850e1b205b55853cdb1",
+        "bytes": 8092
+      },
+      "crates/web/src/history/mod.rs": {
+        "sha256": "ef71aa7fe7a8bd7ecc18bfc0aa611fdeba1f60d6039aee367ce2999e9c7bbfc4",
+        "bytes": 649
+      },
+      "crates/web/src/history/run_capture.rs": {
+        "sha256": "d1e87665c172a91b115162c72cd58aa00340ba0b5e73ef50ef86c8042305d532",
+        "bytes": 44638
+      },
+      "crates/web/src/history/run_event_view.rs": {
+        "sha256": "42e14a87cf15f13874bcf27d4b4df2a8ef06f5bed9a2dba20e6868a5dedc3d68",
+        "bytes": 6269
+      },
+      "crates/web/src/history/run_origin_view.rs": {
+        "sha256": "0741c9d2276f1936244fbd25c521e0f7700fa24ae2518bfbf21c11cd569de957",
+        "bytes": 12493
+      }
+    }
+  },
+  "compilation": {
+    "native": {
+      "exit_code": 0,
+      "seconds": 556.7756552696228,
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-core",
+        "-p",
+        "collagene-mcp",
+        "-p",
+        "collagene-web",
+        "-p",
+        "collagene-recombination",
+        "-p",
+        "collagene-assembly-standards",
+        "-p",
+        "collagene-desktop-host",
+        "-p",
+        "collagene-desktop-mcp",
+        "-p",
+        "collagene-desktop-sync-host",
+        "-p",
+        "collagene-library-host",
+        "-p",
+        "collagene-library-sharing",
+        "-p",
+        "collagene-repository",
+        "-p",
+        "collagene-design-exchange",
+        "--features",
+        "collagene-core/json-schema",
+        "--no-run",
+        "--message-format=json"
+      ],
+      "env": {
+        "TMPDIR": "/big/temp/collagene2-tmp",
+        "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_TEST_DEBUG": "0"
+      }
+    },
+    "wasm": {
+      "exit_code": 0,
+      "seconds": 153.7451012134552,
+      "command": [
+        "cargo",
+        "check",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-web",
+        "--bins",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--message-format=json"
+      ],
+      "env": {
+        "TMPDIR": "/big/temp/collagene2-tmp",
+        "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_TEST_DEBUG": "0"
+      }
+    }
+  },
+  "compilation_source_delta": "Native compilation began after the shared WASM Cargo lock. While it was waiting, a CI-discovered web cfg(test)-only fixture was corrected. Initial WASM production input matches capture1. Final capture3 also includes the cfg(test)-only fixture correction and the WASM-only Show attribute brace fix. Native scientific code is unchanged by both corrections; final native execution explicitly includes the corrected case.",
+  "initial_wasm_check": {
+    "result": {
+      "exit_code": 101,
+      "seconds": 183.66454195976257
+    },
+    "diagnostic": "E0308: unbraced > comparison in a Leptos Show attribute was parsed as a tag boundary. Braced the frontier_count > 0 expression; no native scientific change."
+  },
+  "parent_ci_fixture": {
+    "head": "54ff8522f568d30659bb1bf6f1fa2e77c923ea9d",
+    "run": 46218864876,
+    "job": 141208930014,
+    "platform": "macos-latest",
+    "diagnostic": [
+      "2026-11-29T03:12:50.7994610Z test assembly::library::assembly_batch_projection::tests::reference_projection_refuses_to_discard_an_existing_preparation_or_treatment ... FAILED",
+      "2026-11-29T03:12:53.9234800Z ---- assembly::library::assembly_batch_projection::tests::reference_projection_refuses_to_discard_an_existing_preparation_or_treatment stdout ----",
+      "2026-11-29T03:12:53.9235810Z thread 'assembly::library::assembly_batch_projection::tests::reference_projection_refuses_to_discard_an_existing_preparation_or_treatment' (64421) panicked at crates/web/src/assembly/library/assembly_batch_projection.rs:1385:9:",
+      "2026-11-29T03:12:53.9236580Z assertion failed: active(&draft).unwrap_err().contains(\"without preparation\")",
+      "2026-11-29T03:12:53.9237560Z     assembly::library::assembly_batch_projection::tests::reference_projection_refuses_to_discard_an_existing_preparation_or_treatment",
+      "2026-11-29T03:12:53.9238100Z test result: FAILED. 475 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.62s"
+    ],
+    "fix": "Use the current explicit WholeParent choice. Check a valid baseline, refusal of ExactPcr and treatment requests, byte-identical draft retention after refusal and success after Keep; do not bind this behavioral invariant to error-message wording. Production projection/rejection is unchanged."
+  },
+  "focused_cases": 60,
+  "harness_results": [
+    {
+      "package": "collagene-assembly-standards",
+      "target": "moclo2011",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/moclo2011-099ca3d5b6730f18",
+      "binary_sha256": "3c28c581afeef0f9e0142d422ef4c32711ac9767f15951385ed9fe31b5c95737",
+      "exit_code": 0,
+      "log": "/tmp/collagene2-route-test-collagene-assembly-standards-moclo2011.log",
+      "selected_count": 6
+    },
+    {
+      "package": "collagene-assembly-standards",
+      "target": "rfc10",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/rfc10-eb7b00703b4807b6",
+      "binary_sha256": "f5fbe1a9c3acb646bbb826550200ecf68e23c6e74a19bf365fcc67ed7ca0292c",
+      "exit_code": 0,
+      "log": "/tmp/collagene2-route-test-collagene-assembly-standards-rfc10.log",
+      "selected_count": 7
+    },
+    {
+      "package": "collagene-assembly-standards",
+      "target": "rfc1000",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/rfc1000-154217b8705abf17",
+      "binary_sha256": "196dd1e06b7bb0245589844e31ddf304296f4ad449d64563a5c11da3fbcb1cd2",
+      "exit_code": 0,
+      "log": "/tmp/collagene2-route-test-collagene-assembly-standards-rfc1000.log",
+      "selected_count": 6
+    },
+    {
+      "package": "collagene-assembly-standards",
+      "target": "ytk2015",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/ytk2015-27d9f55cbf1cd7a5",
+      "binary_sha256": "78efaff100a6627cfcff324f17db81387434b248fb1c59ba98c6c0fd87070d96",
+      "exit_code": 0,
+      "log": "/tmp/collagene2-route-test-collagene-assembly-standards-ytk2015.log",
+      "selected_count": 4
+    },
+    {
+      "package": "collagene-assembly-standards",
+      "target": "phytobrick2015",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/phytobrick2015-6dee9df124d7f4e0",
+      "binary_sha256": "ff8478be71094faeb9aa23614eaa9cedb8ab5aaf9d1ed7726b8902352a985d7d",
+      "exit_code": 0,
+      "log": "/tmp/collagene2-route-test-collagene-assembly-standards-phytobrick2015.log",
+      "selected_count": 7
+    },
+    {
+      "package": "collagene-core",
+      "target": "cloning",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/cloning-41b1732649832921",
+      "binary_sha256": "f1957e25e926fd3fd48819d3bc281696ff4cef50201fd7ca558799f5b25b3956",
+      "exit_code": 0,
+      "log": "/tmp/collagene2-route-test-collagene-core-cloning.log",
+      "selected_count": 1
+    },
+    {
+      "package": "collagene-core",
+      "target": "collagene_core",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_core-49eb800000b80d8a",
+      "binary_sha256": "7e69c1b6e34b36cbc2160c16fb846383abcf771690e042419b44d7d8bf2abc07",
+      "exit_code": 0,
+      "log": "/tmp/collagene2-route-test-collagene-core-collagene_core.log",
+      "selected_count": 10
+    },
+    {
+      "package": "collagene-mcp",
+      "target": "analysis",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/analysis-b15c68fb485621cc",
+      "binary_sha256": "8a8c0231e0ddba20ed7cf939ab39b8964cef72957688fbafb3b87e1f46adf5c1",
+      "exit_code": 0,
+      "log": "/tmp/collagene2-route-test-collagene-mcp-analysis.log",
+      "selected_count": 1
+    },
+    {
+      "package": "collagene-core",
+      "target": "history",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/history-d8048439e0bc04a9",
+      "binary_sha256": "6a154793e4b24f457aa1f842ef27723c20bb8cac471c37cb5265514ed579e1c6",
+      "exit_code": 0,
+      "log": "/tmp/collagene2-route-test-collagene-core-history.log",
+      "selected_count": 14
+    },
+    {
+      "package": "collagene-web",
+      "target": "collagene-web",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-99131f5bf5197f3f",
+      "binary_sha256": "4ea24c24faa11aebae5a932171735c8e75eaac474e459d2e93057449c9dd0af1",
+      "exit_code": 0,
+      "log": "/tmp/collagene2-route-test-collagene-web-collagene-web.log",
+      "selected_count": 3
+    },
+    {
+      "package": "collagene-mcp",
+      "target": "workspace",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/workspace-2a2275b094d36e98",
+      "binary_sha256": "b1a79dc895ceaa5f3f04f3c26bb26373f3bc35326fe7fde26246dde81822339b",
+      "exit_code": 0,
+      "log": "/tmp/collagene2-route-test-collagene-mcp-workspace.log",
+      "selected_count": 1
+    }
+  ],
+  "case_inventory": "assembly-route-current-cases.tsv",
+  "mcp_stdio": {
+    "exit_code": 0,
+    "seconds": 2.7767348289489746,
+    "command": [
+      "python3",
+      "scripts/mcp_smoke.py",
+      "/big/temp/collagene2-lean-target/debug/collagene-mcp"
+    ],
+    "binary_sha256": "58c878882f079a301a21032ddc14dc74d941beea054c589f45595c53724a191e",
+    "tool_count": 237,
+    "configuration": "Default memory-only stdio; no external storage/provider flags."
+  },
+  "versions": {
+    "worker_schema": 148,
+    "plan_schema": 38,
+    "candidate_schema": 40,
+    "science": 44,
+    "active_draft": 29,
+    "mcp_tools": 237,
+    "route_engine": "assembly-documentary-route-1"
+  },
+  "layout": {
+    "rust_files": 1545,
+    "directories": 277,
+    "violations": 0,
+    "size_warnings": 0
+  },
+  "not_performed": [
+    "Browser/CDP/screenshot/application HTTP checks",
+    "Installed GUI acceptance",
+    "Fresh full-product completion audit"
+  ],
+  "remaining_scope": "Global hierarchical optimization, full YTK/EMMA/SEVA context and broader product delivery queue remain unfinished; goal active."
+}

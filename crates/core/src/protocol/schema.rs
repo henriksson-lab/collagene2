@@ -2,7 +2,7 @@
 use crate::sequence::analysis::{CutSite, Enzyme, Match};
 use collagene_model::{Alphabet, Molecule};
 use serde::{Deserialize, Serialize};
-pub const WORKER_SCHEMA_VERSION: u16 = 147;
+pub const WORKER_SCHEMA_VERSION: u16 = 148;
 pub const CANDIDATE_SCHEMA_VERSION: u16 = 40;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1061,6 +1061,10 @@ pub enum AnalysisJob {
         design: crate::planning::combinatorial::Design,
         construct: crate::planning::combinatorial::SelectedConstruct,
     },
+    ProjectAssemblyRoute {
+        workspace: crate::documents::workspace::Workspace,
+        request: crate::material::route::Request,
+    },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AnalysisResult {
@@ -1294,6 +1298,7 @@ pub enum AnalysisResult {
     LibraryPrimerProposalsApplied(crate::planning::combinatorial::primer_proposals::Applied),
     PhysicalRecombinationGeometry(crate::cloning::recombination::physical::ReferenceReport),
     CombinatorialRecombinationCompiled(crate::planning::plan::DesignPlan),
+    AssemblyRoute(crate::material::route::Report),
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnnotationExportReport {

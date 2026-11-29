@@ -279,5 +279,10 @@ pub fn SourceOriginPicker(
         <button class="button secondary" disabled=move||busy.get()||context.get().is_none() on:click=move|_|run.run(None)>"Find saved material origins"</button>
         {move||choices.get().map(|inspection|inspection.origins.iter().take(100).cloned().map(|selection|{let (label,title)=match &selection{MaterialSelection::Run(s)=>(format!("Reconstruct run {}… · product {}",s.run_id.chars().take(12).collect::<String>(),s.step_index+1),s.run_id.clone()),MaterialSelection::Derived(e)=>("Reconstruct reusable PCR/digest material".to_string(),e.event_id.clone())};view!{<button class="text-tool" title=title disabled=move||busy.get() on:click=move|_|run.run(Some(selection.clone()))>{label}</button>}}).collect_view())}
         <p class="helper" role="status" aria-live="polite">{move||status.get()}</p>
+        <Show when=move ||selected.with(Option::is_some)>
+            <super::assembly_route::view::AssemblyRoutePanel
+                root=Memo::new(move |_|selected.get().map(|pin|pin.selection()))
+                epoch snapshot=get_workspace locked=Memo::new(move |_|busy.get())/>
+        </Show>
     </details>}.into_any()
 }

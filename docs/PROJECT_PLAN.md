@@ -6031,3 +6031,31 @@ control now provides that action through its existing exact-event/epoch owner,
 with visible selected status and unknown chemical calls retained. Final WASM
 compilation passes; native scientific code and the 107 focused cases are unchanged.
 [Correction evidence](audits/physical-parent-choice-current.json).
+
+### Current batch: documentary multistage route and YTK interface syntax
+
+Add a bounded route view rooted in an explicit retained material selection. The
+same canonical mixed-origin walker supplies exact recipe dependencies. Repeated
+operand uses remain distinct occurrences; identical DNA and event-history parents
+do not establish incorporation. Retained assessments stay historical, display
+limits expose an explicit frontier, and current material eligibility still uses
+fresh native inspection. No new persisted hierarchy or global optimizer is added.
+Native route projection, worker148 request221/result211, MCP inspection and compact
+saved-source/run-product controls are integrated as one batch.
+
+The assembly-standard catalogue gains independently encoded YTK 2015 named BsaI
+interfaces: 16 explicitly named classes, 19 transitions and 15 admitted paths.
+This is declared body/interface syntax, not complete YTK hierarchy or physical
+compliance. Intentional connector BsmBI and scaffold NotI sites are not blanket
+forbidden. Source figures/PDFs are not redistributed; factual data and code are
+independently MIT licensed. EMMA, SEVA and broader hierarchical planning remain
+unfinished. Native and WASM compilation, all 60 focused cases and the actual
+237-tool default memory-only MCP stdio check pass. The WASM template needed one
+braced comparison; the published parent CI also exposed an outdated BP/LR fixture.
+That fixture now checks a valid baseline, explicit whole-parent selection,
+rejection of active preparation/treatment and unchanged raw drafts, independently
+of error-message wording. [Source and execution evidence](audits/assembly-route-current-integration.json)
+records the current scientific cases, wire contracts and correction scope.
+The consumer review found no actionable source/event/epoch, quota, injection or
+report-authority defect in this route path. Browser/platform acceptance remains
+deferred and the full product goal remains active.

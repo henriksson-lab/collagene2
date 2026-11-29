@@ -1380,13 +1380,18 @@ mod tests {
     #[test]
     fn reference_projection_refuses_to_discard_an_existing_preparation_or_treatment() {
         let mut draft = reference_draft();
+        assert!(active(&draft).is_ok());
         draft.methods.rows[0].preparation = OverlapPreparation::ExactPcr;
         draft.methods.rows[0].forward = "ACGT".into();
-        assert!(active(&draft).unwrap_err().contains("without preparation"));
+        let before = serde_json::to_vec(&draft).unwrap();
+        assert!(active(&draft).is_err());
+        assert_eq!(serde_json::to_vec(&draft).unwrap(), before);
         assert_eq!(draft.methods.rows[0].forward, "ACGT");
-        draft.methods.rows[0].preparation = OverlapPreparation::WholeLinear;
+        draft.methods.rows[0].preparation = OverlapPreparation::WholeParent;
         draft.methods.rows[0].treatment = Treatment::Phosphorylate;
-        assert!(active(&draft).unwrap_err().contains("without preparation"));
+        let before = serde_json::to_vec(&draft).unwrap();
+        assert!(active(&draft).is_err());
+        assert_eq!(serde_json::to_vec(&draft).unwrap(), before);
         draft.methods.rows[0].treatment = Treatment::Keep;
         assert!(active(&draft).is_ok());
     }

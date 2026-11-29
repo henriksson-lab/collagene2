@@ -15,7 +15,7 @@ These tables summarize implemented capabilities; see the linked profiles for lim
 - Bounded pairwise comparison, circular-origin search and conditional design/consensus CDS review.
 - [Structural construct checks, assembly-standard checks and oligo collection binding](docs/DESIGN_CHECKS.md).
 - Independent target verification, retained intermediate products and alternative cloning products.
-- Saved history, [reaction choices](docs/CLONING_REACTION_CONDITIONS.md), primer orders and HTML/PDF protocols.
+- Saved history and [multistage assembly routes](docs/ASSEMBLY_ROUTES.md), [reaction choices](docs/CLONING_REACTION_CONDITIONS.md), primer orders and HTML/PDF protocols.
 - Protein properties, [conditional antibody numbering and North CDR regions](docs/ANTIBODY_NUMBERING.md), [sequence-liability screening](docs/PROTEIN_LIABILITIES.md), declared [RNA chemistry](docs/RNA_MODIFICATIONS.md) and imported structure viewing.
 - MCP-assisted design, optional WebMCP, shared plasmid folders and offline desktop storage/sync.
 

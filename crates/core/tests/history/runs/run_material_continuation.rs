@@ -721,11 +721,11 @@ fn equal_reference_alias_is_not_the_capsules_exact_saved_source_event() {
 }
 
 #[test]
-fn saved_material_operation_and_report_require_candidate17_and_worker73() {
+fn saved_material_operation_and_report_require_current_candidate_and_worker_versions() {
     use collagene_core::protocol::{
         self,
         request::Request,
-        schema::{AnalysisJob, AnalysisResult},
+        schema::{AnalysisJob, AnalysisResult, CANDIDATE_SCHEMA_VERSION, WORKER_SCHEMA_VERSION},
     };
     let original = pcr();
     let (w, plan, target) = continuation(
@@ -741,8 +741,11 @@ fn saved_material_operation_and_report_require_candidate17_and_worker73() {
     );
     let candidate = Candidate::new(plan.clone());
     let mut encoded = transfer::save_candidate(&candidate).unwrap();
-    assert!(u16::from_le_bytes([encoded[4], encoded[5]]) >= 17);
-    encoded[4..6].copy_from_slice(&16u16.to_le_bytes());
+    assert_eq!(
+        u16::from_le_bytes([encoded[4], encoded[5]]),
+        CANDIDATE_SCHEMA_VERSION
+    );
+    encoded[4..6].copy_from_slice(&(CANDIDATE_SCHEMA_VERSION - 1).to_le_bytes());
     assert!(transfer::load_candidate(&encoded).is_err());
     let request = Request {
         id: 902,
@@ -753,17 +756,13 @@ fn saved_material_operation_and_report_require_candidate17_and_worker73() {
         },
     };
     let encoded = protocol::request::Request::encode(&request).unwrap();
-    assert!(u16::from_le_bytes([encoded[4], encoded[5]]) >= 73);
+    assert_eq!(
+        u16::from_le_bytes([encoded[4], encoded[5]]),
+        WORKER_SCHEMA_VERSION
+    );
     let mut old = encoded.clone();
-    old[4..6].copy_from_slice(&72u16.to_le_bytes());
-    if let Ok(response) = protocol::execution::process_request(&old) {
-        assert!(matches!(
-            protocol::response::Response::decode(&response)
-                .unwrap()
-                .result,
-            AnalysisResult::Error(_)
-        ));
-    }
+    old[4..6].copy_from_slice(&(WORKER_SCHEMA_VERSION - 1).to_le_bytes());
+    assert!(protocol::execution::process_request(&old).is_err());
     let mut response = protocol::execution::process_request(&encoded).unwrap();
     assert!(matches!(
         protocol::response::Response::decode(&response)
@@ -771,7 +770,7 @@ fn saved_material_operation_and_report_require_candidate17_and_worker73() {
             .result,
         AnalysisResult::Verification(_)
     ));
-    response[4..6].copy_from_slice(&72u16.to_le_bytes());
+    response[4..6].copy_from_slice(&(WORKER_SCHEMA_VERSION - 1).to_le_bytes());
     assert!(protocol::response::Response::decode(&response).is_err());
 }
 

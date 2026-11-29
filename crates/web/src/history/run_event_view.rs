@@ -19,6 +19,8 @@ fn role_label(role: &Role) -> String {
 pub fn RunEventPanel(
     snapshot: Arc<Snapshot>,
     epoch: RwSignal<u64>,
+    get_workspace: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
+    locked: Memo<bool>,
     on_fork: Callback<Request, Result<(), String>>,
     on_back: Callback<String>,
     on_continue: Callback<Request, Result<(), String>>,
@@ -102,6 +104,19 @@ pub fn RunEventPanel(
                         on:click=move |_| continue_product.run(())>"Use in another assembly"</button>
                 </Show>
             </div>
+            <Show when=move ||is_product>
+                <super::assembly_route::view::AssemblyRoutePanel
+                    root=Memo::new(move |_|snapshot.with_value(|snapshot|match &snapshot.request.role {
+                        Role::Product {step_index}=>Some(collagene_core::material::run::MaterialSelection::Run(
+                            collagene_core::material::run::Selection {
+                                run_id:snapshot.request.run_id.clone(),step_index:*step_index,
+                                event:snapshot.request.binding.clone(),
+                            },
+                        )),
+                        _=>None,
+                    })) epoch snapshot=get_workspace
+                    locked=Memo::new(move |_|locked.get()||!current.get())/>
+            </Show>
             <p class="helper">"Forking creates a separate document from this recorded version and preserves its ancestry. It does not replace the original head."</p>
             <p class="helper" role="status">{move||if current.get(){status.get()}else{"Workspace context changed. Reopen this version from its cloning run.".into()}}</p>
             <crate::assembly::review::assembly_product_view::ReferenceCanvas product identity current on_message=Callback::new(move|message|status.set(message))/>

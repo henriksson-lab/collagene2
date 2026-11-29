@@ -499,6 +499,7 @@ fn walk<'a>(
         &crate::cloning::topo::graph_history::Record,
         Option<&[crate::cloning::topo::Input]>,
     ) -> Result<(), Error>,
+    observer: Option<&mut dyn DocumentaryVisitor>,
 ) -> Result<(), Error> {
     // No source clone, opaque decode, hash or recursive JSON pass precedes this
     // bounded borrowed model phase. Decoded opaque children subsequently enter
@@ -516,8 +517,9 @@ fn walk<'a>(
         |_, _| Ok(()),
         |_, _| Ok(()),
         |_, _| Ok(()),
+        None,
     )?;
-    walk_nodes(roots, budget, visit, derived_visit, graph_visit)
+    walk_nodes(roots, budget, visit, derived_visit, graph_visit, observer)
 }
 
 fn walk_nodes<'a>(
@@ -532,6 +534,7 @@ fn walk_nodes<'a>(
         &crate::cloning::topo::graph_history::Record,
         Option<&[crate::cloning::topo::Input]>,
     ) -> Result<(), Error>,
+    mut observer: Option<&mut dyn DocumentaryVisitor>,
 ) -> Result<(), Error> {
     let mut stack = roots;
     while let Some((depth, node)) = stack.pop() {
@@ -571,6 +574,9 @@ fn walk_nodes<'a>(
                     shallow_binding(&origin, &candidate)?;
                 }
                 visit(&origin, &candidate)?;
+                if let Some(visitor) = observer.as_deref_mut() {
+                    visitor.run(&origin, &candidate)?;
+                }
                 for step in candidate.plan.steps {
                     match step {
                         Operation::ReconstructRunProduct { origin, .. } => {
@@ -630,6 +636,9 @@ fn walk_nodes<'a>(
                 }
                 add(&mut budget.steps, 1, MAX_STEPS)?;
                 derived_visit(&record, Some(&origin.source_snapshots))?;
+                if let Some(visitor) = observer.as_deref_mut() {
+                    visitor.derived(Some(&origin), &record)?;
+                }
                 for source in record.request.sources {
                     if let crate::material::derivation::SourceOrigin::Saved(saved) = source.origin {
                         stack.push((depth + 1, material_owned(saved)));
@@ -676,6 +685,9 @@ fn walk_nodes<'a>(
                     MAX_STEPS,
                 )?;
                 graph_visit(&record, Some(&origin.source_snapshots))?;
+                if let Some(visitor) = observer.as_deref_mut() {
+                    visitor.graph(Some(&origin), &record)?;
+                }
                 for b in record.request.bindings {
                     if let Some(o) = b.origin {
                         stack.push((depth + 1, material_owned(o)));
@@ -715,6 +727,9 @@ fn walk_nodes<'a>(
                     MAX_STEPS,
                 )?;
                 graph_visit(&record, None)?;
+                if let Some(visitor) = observer.as_deref_mut() {
+                    visitor.graph(None, &record)?;
+                }
                 match record {
                     std::borrow::Cow::Borrowed(record) => {
                         for b in &record.request.bindings {
@@ -751,6 +766,9 @@ fn walk_nodes<'a>(
                 }
                 add(&mut budget.steps, 1, MAX_STEPS)?;
                 derived_visit(&record, None)?;
+                if let Some(visitor) = observer.as_deref_mut() {
+                    visitor.derived(None, &record)?;
+                }
                 match record {
                     std::borrow::Cow::Borrowed(record) => {
                         for source in &record.request.sources {
@@ -785,6 +803,7 @@ impl Capsule {
             |_, _| Ok(()),
             |_, _| Ok(()),
             |_, _| Ok(()),
+            None,
         )
     }
 }
@@ -805,6 +824,7 @@ pub fn plan_resource_preflight(plan: &DesignPlan) -> Result<(), Error> {
         |_, _| Ok(()),
         |_, _| Ok(()),
         |_, _| Ok(()),
+        None,
     )?;
     crate::encoding::bounded_json::preflight(plan, MAX_AGGREGATE_ORIGIN_BYTES)
 }
@@ -822,6 +842,7 @@ pub(crate) fn operation_resource_preflight(operation: &Operation) -> Result<(), 
         |_, _| Ok(()),
         |_, _| Ok(()),
         |_, _| Ok(()),
+        None,
     )?;
     crate::encoding::bounded_json::preflight(operation, MAX_AGGREGATE_ORIGIN_BYTES)
 }
@@ -836,7 +857,14 @@ pub fn plan_preflight(plan: &DesignPlan) -> Result<(), Error> {
     let mut budget = Budget::default();
     budget.plan(plan)?;
     let nodes = origins(plan)?;
-    walk(nodes, budget, |_, _| Ok(()), |_, _| Ok(()), |_, _| Ok(()))
+    walk(
+        nodes,
+        budget,
+        |_, _| Ok(()),
+        |_, _| Ok(()),
+        |_, _| Ok(()),
+        None,
+    )
 }
 pub fn capsules_preflight<'a>(origins: impl IntoIterator<Item = &'a Capsule>) -> Result<(), Error> {
     walk(
@@ -848,6 +876,7 @@ pub fn capsules_preflight<'a>(origins: impl IntoIterator<Item = &'a Capsule>) ->
         |_, _| Ok(()),
         |_, _| Ok(()),
         |_, _| Ok(()),
+        None,
     )
 }
 /// Borrowed roots let compilers reserve their aggregate budget before cloning.
@@ -877,6 +906,7 @@ pub fn material_capsules_preflight<'a>(
         |_, _| Ok(()),
         |_, _| Ok(()),
         |_, _| Ok(()),
+        None,
     )
 }
 /// Scope references only; graph origins never become ordinary duplex MaterialOrigin.
@@ -913,6 +943,7 @@ pub fn native_origins_preflight<'a>(
         |_, _| Ok(()),
         |_, _| Ok(()),
         |_, _| Ok(()),
+        None,
     )
 }
 /// Exact native ownership only. Safe inside Workspace validation; no recursive
@@ -949,6 +980,7 @@ pub fn material_origins_preflight<'a>(
         |_, _| Ok(()),
         |_, _| Ok(()),
         |_, _| Ok(()),
+        None,
     )
 }
 
@@ -962,6 +994,7 @@ pub(crate) fn derived_capsule_preflight(
         |_, _| Ok(()),
         |_, _| Ok(()),
         |_, _| Ok(()),
+        None,
     )
 }
 pub(crate) fn derived_record_preflight(
@@ -976,6 +1009,7 @@ pub(crate) fn derived_record_preflight(
         |_, _| Ok(()),
         |_, _| Ok(()),
         |_, _| Ok(()),
+        None,
     )
 }
 /// Documentary dependency enumeration across all native material families.
@@ -1001,6 +1035,7 @@ pub(crate) fn derived_ancestry_walk(
         visit,
         derived_visit,
         graph_visit,
+        None,
     )
 }
 
@@ -1027,6 +1062,7 @@ pub(crate) fn graph_ancestry_walk(
         run_visit,
         derived_visit,
         graph_visit,
+        None,
     )
 }
 
@@ -1419,6 +1455,7 @@ fn workspace_walk(
         |_, _| Ok(()),
         |_, _| Ok(()),
         |_, _| Ok(()),
+        None,
     )?;
     let mut records = BTreeMap::new();
     for attachment in workspace
@@ -1441,6 +1478,7 @@ fn workspace_walk(
         |record, snapshots| {
             crate::cloning::topo::graph_history::attest_record_shallow(workspace, record, snapshots)
         },
+        None,
     )
 }
 pub fn validate_plan_origins(workspace: &Workspace, plan: &DesignPlan) -> Result<(), Error> {
@@ -1519,6 +1557,7 @@ pub fn visit_candidate_plans(
         |_, candidate| visit(candidate),
         |_, _| Ok(()),
         |_, _| Ok(()),
+        None,
     )
 }
 
@@ -1858,3 +1897,34 @@ mod scoped_replay_tests {
 
 #[cfg(test)]
 mod admission_tests;
+
+/// Borrowed documentary facts emitted by the canonical mixed-family decoder.
+/// Callbacks never receive material authority and may retain compact identities
+/// only after their own output admission. All native package bounds still apply.
+pub(crate) trait DocumentaryVisitor {
+    fn run(&mut self, origin: &Capsule, candidate: &Candidate) -> Result<(), Error>;
+    fn derived(
+        &mut self,
+        origin: Option<&crate::material::derivation::Capsule>,
+        record: &crate::material::derivation::Record,
+    ) -> Result<(), Error>;
+    fn graph(
+        &mut self,
+        origin: Option<&crate::cloning::topo::graph_history::Capsule>,
+        record: &crate::cloning::topo::graph_history::Record,
+    ) -> Result<(), Error>;
+}
+
+pub(crate) fn visit_documentary(
+    origin: &run_material::MaterialOrigin,
+    visitor: &mut dyn DocumentaryVisitor,
+) -> Result<(), Error> {
+    walk(
+        vec![(1, material_node(origin))],
+        Budget::default(),
+        |_, _| Ok(()),
+        |_, _| Ok(()),
+        |_, _| Ok(()),
+        Some(visitor),
+    )
+}

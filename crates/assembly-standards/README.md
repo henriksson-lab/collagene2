@@ -102,3 +102,18 @@ prefix, source, profile/report-byte and comparison budgets are unchanged.
 See `data/phytobrick-2015/NOTICE.md` for source/rights scope. Code and independent
 factual encoding are MIT; source citations do not relicense publisher assets.
 The profile uses the existing native grammar and source-bound review workflow.
+
+## YTK 2015 named BsaI part interfaces
+
+`profile::YTK_2015_ID` selects the 16 explicitly named source-part classes,
+including 3a/3b, 4a/4b, 8a/8b and 234/678. The 19 transitions admit 15 cut-linear
+paths from type 1 through type 8, 8b or 678. Other arbitrary composites and circular
+closure are outside this scope. Forward 4a/4b labels are ATCC→TGGC→GCTG;
+CGAC is an opposite-strand label, not an extra forward boundary.
+
+Bodies are the full oriented selected sequence; additions and coding rules are
+empty. BsaI body avoidance is required. The profile does not blanket-forbid
+intentional connector BsmBI or scaffold NotI. Full hierarchical domestication,
+numbered connectors, positional scaffold sites and vector/function compliance
+remain unfinished. The existing checker and coordinate owners are reused.
+See `data/ytk-2015/NOTICE.md` for exact primary-source and rights limits.

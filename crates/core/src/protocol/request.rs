@@ -45,6 +45,13 @@ impl Request {
             crate::alignment::context::preflight(report, reference, query, *translate)?;
         }
         match &self.job {
+            AnalysisJob::ProjectAssemblyRoute { workspace, request } => {
+                if crate::material::route::revision(workspace, request)? != self.revision {
+                    return Err(Error::Format(
+                        "Assembly route source/selection context changed".into(),
+                    ));
+                }
+            }
             AnalysisJob::InspectPhysicalRecombinationGeometry { inputs, exchange } => {
                 if crate::cloning::recombination::physical::geometry_revision(inputs, exchange)?
                     != self.revision
@@ -862,6 +869,7 @@ impl Request {
                 | AnalysisJob::BeginCombinatorialBatch { .. }
                 | AnalysisJob::BeginLibraryPrimerProposals { .. }
                 | AnalysisJob::CompileCombinatorialRecombination { .. }
+                | AnalysisJob::ProjectAssemblyRoute { .. }
                 | AnalysisJob::ApplyLibraryPrimerProposals { .. }
                 | AnalysisJob::CaptureCombinatorialBatch { .. }
                 | AnalysisJob::BeginCombinatorialRelease { .. }

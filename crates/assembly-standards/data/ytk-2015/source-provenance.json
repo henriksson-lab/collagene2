@@ -1,0 +1,19 @@
+{
+  "reviewed_on": "2026-11-29",
+  "primary_article_doi": "10.1021/sb500366v",
+  "supporting_doi": "10.1021/sb500366v.s001",
+  "publisher_version": 1,
+  "document_url": "https://ndownloader.figshare.com/files/3625425",
+  "bytes": 4971958,
+  "sha256": "ff71f51025fbff09464015c996e5cd303da359c966dbe6733ad71716d001d437",
+  "publisher_license": "CC BY-NC4.0",
+  "source_asset_stored": false,
+  "derived_named_class_graph": {
+    "slots": 16,
+    "edges": 19,
+    "complete_paths": 15,
+    "minimum_parts": 4,
+    "maximum_parts": 11
+  },
+  "source_scope": "Named classes only, not all arbitrary composites or full hierarchy"
+}

@@ -758,6 +758,11 @@ pub fn RunDetailsPanel(
                         <div class="run-products">{record.products.into_iter().skip(product_page.get()*25).take(25).map(|product|{
                             let binding=EventBinding{document_id:product.document_id.clone(),event_id:product.event_id.clone(),revision:product.revision.clone()};
                             let step_index=product.step_index;
+                            let route_root=StoredValue::new(collagene_core::material::run::MaterialSelection::Run(
+                                collagene_core::material::run::Selection {
+                                    run_id:run_id.get_value(),step_index,event:binding.clone(),
+                                },
+                            ));
                             let operation_details=record.plan.steps.get(product.step_index).map(crate::protocol::step_description::describe_step).unwrap_or_default();
                             let operation=record.plan.steps.get(product.step_index).map(operation_title).unwrap_or("Missing operation");
                             view!{<div class="run-product" data-step-index=product.step_index data-document-id=product.document_id.clone() data-event-id=product.event_id.clone()>
@@ -770,6 +775,9 @@ pub fn RunDetailsPanel(
                                     on:click=move |_| continue_product.run(step_index)>
                                     "Use in another assembly"
                                 </button>
+                                <super::assembly_route::view::AssemblyRoutePanel
+                                    root=Memo::new(move |_|Some(route_root.get_value())) epoch snapshot
+                                    locked=Memo::new(move |_|workspace_busy.get()||epoch.get()!=opened_epoch)/>
                             </div>}
                         }).collect_view()}</div>
                         <button class="button secondary" disabled=move||product_page.get()==0 on:click=move|_|product_page.update(|p|*p=p.saturating_sub(1))>"Previous product steps"</button>

@@ -1,3 +1,4 @@
+mod assembly_route;
 mod base_editing;
 mod causal_qc;
 mod codon;

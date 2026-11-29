@@ -1,0 +1,420 @@
+{
+  "schema_version": 1,
+  "id": "ytk-2015-bsai-named-part-interface-syntax",
+  "revision": "Lee2015-S7-S18-named-interfaces-2026-11-29.1",
+  "name": "YTK 2015 BsaI named part-interface syntax",
+  "scope": "Declared BsaI part-interface syntax along one linear type 1 to type 8 traversal of the 16 explicitly named classes. Body-only advice; not whole plasmid, full hierarchy, entry-vector, translation or physical compliance.",
+  "limitations": [
+    "Exactly 16 explicitly named classes are represented, including splits 3a/3b, 4a/4b, 8a/8b and composites 234/678. Other arbitrary composite spans permitted by the paper are not included in this scoped profile.",
+    "The declared path starts at type 1 and ends at type 8, 8b or 678. Equal terminal CCCT labels do not assert circular closure, vector identity, origin/marker function, expression or integration.",
+    "Fusion labels follow the forward assembled reference strand. Opposite-strand CGAC is not a forward junction; the split 4 path is ATCC to TGGC to GCTG.",
+    "The entire oriented selected sequence is the declared body. Additions and body coding rules are empty. No enzyme site, fusion label, spacer, primer clamp, start/stop or linker is inserted or inferred from source DNA.",
+    "Internal BsaI absence is required within the selected body only. Intentional BsmBI sites in connector scaffolds and NotI sites in propagation scaffolds are not blanket forbidden by this interface profile.",
+    "Full hierarchical source-insert domestication, positional reserved scaffold sites, numbered BsmBI connectors and destination-vector context remain unsupported. This profile does not establish conformity to the complete YTK scheme.",
+    "Named biological roles are documentary classes, not verified biological identity or function. Coding/linker conventions and complete-frame checks require an independently explicit coding context.",
+    "Advice consumes the exact selected original or native prepared-strand axis. No stock authority, covalent compatibility, conditions, probabilities or experimental outcome follows."
+  ],
+  "curation_license": "MIT (independently authored minimal factual encoding; citations do not relicense source assets)",
+  "expected_catalog_edition": "2026-11-29.1",
+  "sources": [
+    {
+      "id": "lee-2015-si-v1",
+      "author": "Michael E. Lee, William C. DeLoache, Bernardo Cervantes and John E. Dueber",
+      "url": "https://acs.figshare.com/articles/journal_contribution/A_Highly_Characterized_Yeast_Toolkit_for_Modular_Multipart_Assembly/2054070",
+      "revision": "10.1021/sb500366v.s001, publisher version 1, file 3625425",
+      "reviewed_on": "2026-11-29",
+      "locator": "Supplementary Figure S6 (all 14 basic/split interfaces), Figures S7-S18 and Miscellaneous; article Figure 2 for named composites 234/678",
+      "source_license": "Publisher metadata: CC BY-NC 4.0; no source assets redistributed or relicensed as MIT",
+      "upstream_sha256": "ff71f51025fbff09464015c996e5cd303da359c966dbe6733ad71716d001d437",
+      "snapshot_note": "Original SI PDF, 4,971,958 bytes, supplied/computed MD5 b77fcc4261f4f2954586ccb9f8c9f72c; retrieved 2026-11-29. Independently transcribed minimal interface facts; no source PDF, figures, prose or plasmid sequences included. Figure S6 and S14/S15 visually inspected 2026-11-29."
+    }
+  ],
+  "enzymes": [
+    {
+      "id": "bsai",
+      "geometry": {
+        "recognition": "GGTCTC",
+        "top_cut": 7,
+        "bottom_cut": 11
+      }
+    }
+  ],
+  "grammar": {
+    "minimum_parts": 4,
+    "maximum_parts": 11,
+    "slots": [
+      {
+        "id": "type-1",
+        "name": "YTK Type 1",
+        "minimum": 1,
+        "maximum": 1,
+        "left_overhang": "CCCT",
+        "right_overhang": "AACG",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-2",
+        "name": "YTK Type 2",
+        "minimum": 0,
+        "maximum": 1,
+        "left_overhang": "AACG",
+        "right_overhang": "TATG",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-3",
+        "name": "YTK Type 3",
+        "minimum": 0,
+        "maximum": 1,
+        "left_overhang": "TATG",
+        "right_overhang": "ATCC",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-3a",
+        "name": "YTK Type 3a",
+        "minimum": 0,
+        "maximum": 1,
+        "left_overhang": "TATG",
+        "right_overhang": "TTCT",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-3b",
+        "name": "YTK Type 3b",
+        "minimum": 0,
+        "maximum": 1,
+        "left_overhang": "TTCT",
+        "right_overhang": "ATCC",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-4",
+        "name": "YTK Type 4",
+        "minimum": 0,
+        "maximum": 1,
+        "left_overhang": "ATCC",
+        "right_overhang": "GCTG",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-4a",
+        "name": "YTK Type 4a",
+        "minimum": 0,
+        "maximum": 1,
+        "left_overhang": "ATCC",
+        "right_overhang": "TGGC",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-4b",
+        "name": "YTK Type 4b",
+        "minimum": 0,
+        "maximum": 1,
+        "left_overhang": "TGGC",
+        "right_overhang": "GCTG",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-5",
+        "name": "YTK Type 5",
+        "minimum": 1,
+        "maximum": 1,
+        "left_overhang": "GCTG",
+        "right_overhang": "TACA",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-6",
+        "name": "YTK Type 6",
+        "minimum": 0,
+        "maximum": 1,
+        "left_overhang": "TACA",
+        "right_overhang": "GAGT",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-7",
+        "name": "YTK Type 7",
+        "minimum": 0,
+        "maximum": 1,
+        "left_overhang": "GAGT",
+        "right_overhang": "CCGA",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-8",
+        "name": "YTK Type 8",
+        "minimum": 0,
+        "maximum": 1,
+        "left_overhang": "CCGA",
+        "right_overhang": "CCCT",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-8a",
+        "name": "YTK Type 8a",
+        "minimum": 0,
+        "maximum": 1,
+        "left_overhang": "CCGA",
+        "right_overhang": "CAAT",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-8b",
+        "name": "YTK Type 8b",
+        "minimum": 0,
+        "maximum": 1,
+        "left_overhang": "CAAT",
+        "right_overhang": "CCCT",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-234",
+        "name": "YTK Type 234",
+        "minimum": 0,
+        "maximum": 1,
+        "left_overhang": "AACG",
+        "right_overhang": "GCTG",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      },
+      {
+        "id": "type-678",
+        "name": "YTK Type 678",
+        "minimum": 0,
+        "maximum": 1,
+        "left_overhang": "TACA",
+        "right_overhang": "CCCT",
+        "left_enzyme": "bsai",
+        "right_enzyme": "bsai",
+        "left_addition": "",
+        "right_addition": "",
+        "extra_avoided_sites": [],
+        "body_rules": [],
+        "source_ids": [
+          "lee-2015-si-v1"
+        ]
+      }
+    ],
+    "starts": [
+      "type-1"
+    ],
+    "ends": [
+      "type-8",
+      "type-8b",
+      "type-678"
+    ],
+    "transitions": [
+      {
+        "from": "type-1",
+        "to": "type-2"
+      },
+      {
+        "from": "type-1",
+        "to": "type-234"
+      },
+      {
+        "from": "type-2",
+        "to": "type-3"
+      },
+      {
+        "from": "type-2",
+        "to": "type-3a"
+      },
+      {
+        "from": "type-3",
+        "to": "type-4"
+      },
+      {
+        "from": "type-3",
+        "to": "type-4a"
+      },
+      {
+        "from": "type-3a",
+        "to": "type-3b"
+      },
+      {
+        "from": "type-3b",
+        "to": "type-4"
+      },
+      {
+        "from": "type-3b",
+        "to": "type-4a"
+      },
+      {
+        "from": "type-4",
+        "to": "type-5"
+      },
+      {
+        "from": "type-4a",
+        "to": "type-4b"
+      },
+      {
+        "from": "type-4b",
+        "to": "type-5"
+      },
+      {
+        "from": "type-5",
+        "to": "type-6"
+      },
+      {
+        "from": "type-5",
+        "to": "type-678"
+      },
+      {
+        "from": "type-6",
+        "to": "type-7"
+      },
+      {
+        "from": "type-7",
+        "to": "type-8"
+      },
+      {
+        "from": "type-7",
+        "to": "type-8a"
+      },
+      {
+        "from": "type-8a",
+        "to": "type-8b"
+      },
+      {
+        "from": "type-234",
+        "to": "type-5"
+      }
+    ]
+  },
+  "avoided_sites": [
+    {
+      "id": "bsai",
+      "name": "BsaI",
+      "recognition": "GGTCTC",
+      "requirement": "Required",
+      "source_ids": [
+        "lee-2015-si-v1"
+      ]
+    }
+  ],
+  "default_avoided_sites": [
+    "bsai"
+  ]
+}

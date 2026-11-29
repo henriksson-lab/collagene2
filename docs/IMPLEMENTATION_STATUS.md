@@ -13,12 +13,12 @@ scientific operations use Rust libraries, without external scientific programs.
 
 | Item | Current version |
 | --- | --- |
-| Worker protocol | 147 |
+| Worker protocol | 148 |
 | Candidate / workspace plan | 40 / 38 |
 | Active assembly draft / combinatorial design | 29 / 6 |
 | Scientific engine | science-44 |
 | Physical recombination model / engine | lambda-int-completed-exchange-1 / physical-recombination-1 |
-| Native MCP tools | 236 |
+| Native MCP tools | 237 |
 
 Cloning methods, supported external format profiles and platforms are summarized
 in the [README](../README.md). Current workflows include target verification,
@@ -74,7 +74,13 @@ reciprocal products, inherited strand/modification evidence and MCP discovery.
 Native and WASM compilation, **107 focused cases** and the default **236-tool MCP
 stdio check pass**. Activity remains an explicit hypothesis; no experimental
 success or isolation is inferred. [Current integration evidence](audits/physical-exchange-current-integration.json).
-Compact multistage ancestry display and global hierarchy optimization remain open.
+The following ancestry/YTK batch adds the compact selected-product route at saved
+source and run-product controls, exact source occurrence identity, explicit capped
+frontiers and read-only MCP inspection. Its named YTK BsaI interface profile covers
+16 classes and 15 paths. Native/WASM compilation, **60 focused cases** and the
+actual default **237-tool MCP stdio** check pass. [Integration evidence](audits/assembly-route-current-integration.json).
+Global hierarchy optimization and full contextual YTK/EMMA/SEVA compliance remain
+open; source-backed reserved-site and vector-context rules are the next batch.
 
 ## Verification and CI
 

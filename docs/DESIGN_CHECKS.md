@@ -43,12 +43,15 @@ deleting a pinned reference; removing one comparison does not delete its referen
 ## Assembly standard format
 
 Choose **Assembly standards…**, an installed profile and a declared slot.
-Two deliberately scoped profiles are available:
+The installed profiles have deliberately limited scopes:
 
 | Profile | Checked scope |
 | --- | --- |
 | BioBrick RFC10 part-sequence format (2007) | Distinct coding/noncoding flanks, mandatory forbidden sites and advisory rules; no whole-vector, strain or registry certification |
 | iGEM RFC1000 Level-0 documented body | Four declared role/fusion pairs, CDS `ATG` overlap, BsaI/SapI absence and adjacent role-subpath hints; no full transcription-unit or vector certification |
+| Original MoClo 2011 Level-0 | Cytosolic and signal-peptide module paths, declared fusion labels and scoped body-site checks; no higher-level or physical assembly certification |
+| PhytoBrick 2015 | Contiguous-span syntax across 65 forward fusion variants; no backbone, translation or whole-toolkit certification |
+| YTK 2015 named BsaI interfaces | 16 explicitly named classes and 15 paths, including named splits/composites; no full hierarchy, scaffold positioning or physical assembly certification |
 
 RFC1000 bodies exclude external flanks. Its CDS `ATG` overlaps the declared fusion
 label; do not prepend an extra fusion label to the body. The profile does not guess
@@ -63,8 +66,7 @@ finding, its mandatory/advisory status and any search limits.
 
 This panel inspects one formatted source part. Multi-part slot/order assessment is
 available through MCP; grammar hints are not chemical compatibility or successful
-assembly predictions. Other toolkit profiles and assembly-wizard integration
-remain planned.
+assembly predictions. Broader toolkit compliance and additional assembly-wizard coverage remain planned.
 
 ## Design versus supplied consensus
 

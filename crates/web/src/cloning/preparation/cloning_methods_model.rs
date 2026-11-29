@@ -20,7 +20,7 @@ pub enum Mode {
     Overlap,
     Ligation,
     GoldenGate,
-    MultiSiteReference,
+    Recombination,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Treatment {
@@ -53,6 +53,7 @@ impl TailInput {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OverlapPreparation {
+    WholeParent,
     WholeLinear,
     DeclaredDuplex,
     Digest,
@@ -683,6 +684,9 @@ impl OverlapInput {
     }
     pub(crate) fn summary(&self) -> String {
         let preparation = match self.preparation {
+            OverlapPreparation::WholeParent => {
+                "Whole BP/LR parent; no fragmentation or linearization".into()
+            }
             OverlapPreparation::WholeLinear => {
                 "Whole linear source (circular DNA requires preparation)".into()
             }
@@ -1238,7 +1242,7 @@ impl MethodsState {
         Ok(indices)
     }
     pub(crate) fn role_ids(&self, count: usize) -> Result<Vec<Role>, String> {
-        if self.mode == Mode::MultiSiteReference && self.source_roles.is_none() {
+        if self.mode == Mode::Recombination && self.source_roles.is_none() {
             return crate::cloning::methods::multisite_form::ordinary_roles(count);
         }
         crate::assembly::draft::assembly_role_ids::resolve(&self.source_roles, count)

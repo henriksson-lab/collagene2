@@ -44,6 +44,30 @@ pub(crate) fn describe_step(step: &Operation) -> String {
             .unwrap_or_else(|| format!("invalid step index {i}")),
     };
     match step {
+        Operation::PhysicalRecombine { sources, request } => {
+            let family = match &request.exchange {
+                collagene_core::cloning::recombination::physical::Exchange::TwoParent(_) => {
+                    "two-parent"
+                }
+                collagene_core::cloning::recombination::physical::Exchange::MultiSite(_) => {
+                    "multi-parent"
+                }
+            };
+            let collagene_core::cloning::recombination::physical::ActivityAssumption::DeclaredActive { rationale } = &request.hypothesis.substrate_activity;
+            format!(
+                "Completed {family} BP/LR exchange under declared assumptions\n{}\nModel {}\nActivity rationale: {}\nSelected candidate {}, component {} · geometry {}\nNo yield, purification or experimental success is established.",
+                sources
+                    .iter()
+                    .map(|parent| format!("{} = {}", parent.role, source(&parent.source)))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+                request.hypothesis.model_version,
+                rationale,
+                request.selection.candidate_id + 1,
+                request.selection.component_id + 1,
+                request.selection.batch_revision
+            )
+        }
         Operation::OverlapExtension {
             left,
             right,

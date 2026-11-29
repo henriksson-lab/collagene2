@@ -13,3 +13,6 @@ mod combinatorial_tailing;
 
 mod primer_proposal_protocol;
 mod primer_proposals;
+
+mod combinatorial_physical;
+mod physical_protocol;

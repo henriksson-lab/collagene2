@@ -11,6 +11,30 @@ pub(super) fn dispatch(
     context: &RequestContext,
 ) -> Result<AnalysisResult, Error> {
     match job {
+        AnalysisJob::InspectPhysicalRecombinationGeometry { inputs, exchange } => {
+            let report = crate::cloning::recombination::physical::discover(&inputs, &exchange)?;
+            report.validate_binding(context.revision)?;
+            Ok(AnalysisResult::PhysicalRecombinationGeometry(report))
+        }
+        AnalysisJob::CompileCombinatorialRecombination {
+            workspace,
+            design,
+            construct,
+        } => {
+            if crate::planning::combinatorial::inspect_multisite_revision(
+                &design, &construct, &workspace,
+            )? != *context.revision
+            {
+                return Err(Error::Format(
+                    "Recombination compile source/intent context changed".into(),
+                ));
+            }
+            let resolved =
+                crate::planning::combinatorial::resolve_multisite(&design, &construct, &workspace)?;
+            Ok(AnalysisResult::CombinatorialRecombinationCompiled(
+                resolved.compile()?,
+            ))
+        }
         AnalysisJob::AssessDesignConsensus { workspace, request } => {
             super::design_checks::design_consensus(context, workspace, request)
         }

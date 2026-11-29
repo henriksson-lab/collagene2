@@ -105,7 +105,7 @@ pub fn ExtensionPrimerProposalView(
     let eligible = Memo::new(move |_| {
         draft.with(|d| {
             if d.alternatives.is_some()
-                || d.methods.mode == crate::cloning::preparation::cloning_methods_model::Mode::MultiSiteReference
+                || d.methods.mode == crate::cloning::preparation::cloning_methods_model::Mode::Recombination
             {
                 return false;
             }
@@ -298,7 +298,7 @@ pub fn ExtensionPrimerProposalView(
         proposal.set(None);
         Ok::<_, String>(())
     });
-    view! {<Show when=move||draft.with(|d|d.methods.mode!=crate::cloning::preparation::cloning_methods_model::Mode::MultiSiteReference)><details class="assembly-fragment-options"><summary>"Propose overlap-extension primers"</summary>
+    view! {<Show when=move||draft.with(|d|d.methods.mode!=crate::cloning::preparation::cloning_methods_model::Mode::Recombination)><details class="assembly-fragment-options"><summary>"Propose overlap-extension primers"</summary>
         <p class="helper">"Prepare the active contribution’s internal edits using two source PCRs, reciprocal extension and an outer PCR. Partial, reversed and origin-crossing contributions retain their original source coordinates. Your intended construct stays fixed."</p>
         <Show when=move||!eligible.get()><p class="helper">"Select a pinned contribution with an internal edit or substitution. Paired-oligo contributions retain their separate preparation."</p></Show>
         <div class="primer-grid">

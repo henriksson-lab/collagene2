@@ -67,6 +67,7 @@ pub(crate) fn prepared_rows(
             return Err("Preparation fields exceed the 64 KiB field limit".into());
         }
         let preparation = match row.preparation {
+            OverlapPreparation::WholeParent => return Err("Whole-parent inputs belong only to the BP/LR workflow. Choose an explicit preparation for this method.".into()),
             OverlapPreparation::AnnealedOligos=>Preparation::AnnealedOligos {
                 bottom_input_id:state.bottom_input_id(i)?,
                 options:row.anneal_options.clone(),

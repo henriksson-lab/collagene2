@@ -24,3 +24,6 @@ pub(crate) mod model;
 pub(crate) mod assembly_standard_model;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod assembly_standard_view;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod continuation;

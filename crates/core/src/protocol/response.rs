@@ -16,7 +16,7 @@ pub struct Response {
 
 const LARGE_REPLY_SELECTORS: &[u32] = &[
     20, 21, 24, 40, 41, 62, 65, 92, 95, 98, 120, 124, 125, 157, 158, 159, 160, 161, 162, 163, 165,
-    166, 168, 169, 171, 174, 176, 178, 179, 180, 182, 187, 188, 204, 205, 207, 208,
+    166, 168, 169, 171, 174, 176, 178, 179, 180, 182, 187, 188, 204, 205, 207, 208, 209, 210,
 ];
 /// Bounded serialization of only the id/revision/selector prefix. Bulk fields
 /// are never serialized into a temporary full-size buffer to choose a budget.
@@ -359,6 +359,34 @@ impl Response {
             }
             AnalysisResult::LibraryPrimerProposalProgress(progress) => {
                 progress.validate_binding(&response.revision)?;
+            }
+            AnalysisResult::PhysicalRecombinationGeometry(report) => {
+                report.validate_binding(&response.revision)?;
+            }
+            AnalysisResult::CombinatorialRecombinationCompiled(plan) => {
+                crate::material::capsule::plan_resource_preflight(plan)?;
+                let models = plan
+                    .inputs
+                    .iter()
+                    .map(|input| &input.molecule)
+                    .collect::<Vec<_>>();
+                collagene_model::bounds::model_preflight(&models)?;
+                for input in &plan.inputs {
+                    input.molecule.validate()?;
+                    if input.revision != input.molecule.revision() {
+                        return Err(Error::Format(
+                            "Compiled exchange input revision changed".into(),
+                        ));
+                    }
+                }
+                crate::planning::editing::validate_steps(
+                    &plan
+                        .inputs
+                        .iter()
+                        .map(|input| input.id.clone())
+                        .collect::<Vec<_>>(),
+                    &plan.steps,
+                )?;
             }
             AnalysisResult::LibraryPrimerProposalInspection(inspection) => {
                 inspection.validate_binding(&response.revision)?;

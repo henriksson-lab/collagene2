@@ -673,7 +673,7 @@ pub(super) fn MethodsReview(
     });
     let compute = Callback::new(move |()| {
         let state = config.get_untracked();
-        if state.mode == Mode::MultiSiteReference {
+        if state.mode == Mode::Recombination {
             status.set(
                 "Use the ordinary assembly reference-exchange review against its frozen intent."
                     .into(),

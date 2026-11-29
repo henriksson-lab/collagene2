@@ -82,13 +82,21 @@ fn method_overview(methods: &MethodsState) -> String {
             },
             methods.golden_gate.enzyme
         ),
-        Mode::MultiSiteReference => "Multi-parent BP/LR reference exchange".into(),
+        Mode::Recombination => "BP/LR recombination".into(),
         Mode::Tailing => "TA / GC tailing and ligation".into(),
     }
 }
 fn preparation_overview(methods: &MethodsState, index: usize) -> String {
-    if methods.mode == Mode::MultiSiteReference {
-        return "Whole original reference parent; contribution region defines intent only".into();
+    if methods.mode == Mode::Recombination {
+        return if methods
+            .rows
+            .get(index)
+            .is_some_and(|row| row.preparation == OverlapPreparation::WholeParent)
+        {
+            "Whole BP/LR parent; contribution region defines independent intent only".into()
+        } else {
+            "Choose whole-parent preparation explicitly in BP/LR setup".into()
+        };
     }
     if methods.mode == Mode::GoldenGate {
         if let Some(pool) = methods
@@ -870,11 +878,11 @@ pub fn AssemblyWorkspace(
         <crate::assembly::library::assembly_saved_designs_view::SavedDesigns draft epoch busy=saved_busy snapshot
             apply_attachments=apply_saved_attachments replace_draft=load_saved/>
         <Show when=move||!strategy_chosen.get()>
-            <crate::assembly::draft::assembly_strategy_view::AssemblyStrategyPicker initial=draft.with_untracked(|d|d.methods.mode) on_start=Callback::new(move|mode|{
+            <crate::assembly::draft::assembly_strategy_view::AssemblyStrategyPicker group="assembly-strategy" action_label="Start design" initial=draft.with_untracked(|d|d.methods.mode) on_start=Callback::new(move|mode|{
                 draft.update(|d|{
                     d.methods.mode=mode;
                     d.sync_rows();
-                    if mode==Mode::MultiSiteReference && d.methods.multisite.is_none(){d.methods.multisite=Some(crate::cloning::methods::multisite_form::Form::default());}
+                    if mode==Mode::Recombination && d.methods.multisite.is_none(){d.methods.multisite=Some(crate::cloning::methods::multisite_form::Form::default());}
                 });
                 strategy_chosen.set(true);
             })/>
@@ -882,12 +890,12 @@ pub fn AssemblyWorkspace(
         <Show when=move||strategy_chosen.get()>
         <details class="assembly-design-settings"><summary>{move||draft.with(|d|format!("{} · {} · {}",d.name,method_overview(&d.methods),if d.circular{"circular"}else{"linear"}))}</summary>
         <div class="assembly-draft-settings"><label>"Assembly name"<input maxlength="256" aria-label="Assembly draft name" prop:value=move||draft.with(|d|d.name.clone()) on:input=move|e|draft.update(|d|d.name=event_target_value(&e))/></label><label class="checkbox-label"><input type="checkbox" aria-label="Intended assembly circular" prop:checked=move||draft.with(|d|d.circular) on:change=move|e|draft.update(|d|{d.circular=event_target_checked(&e);d.junction_edits.clear();d.sync_rows();})/>"Circular intended construct"</label></div>
-        <label>"Cloning method"<select aria-label="Ordinary assembly cloning method" disabled=move||workspace_busy.get() prop:value=move||draft.with(|d|match d.methods.mode{Mode::Overlap=>"overlap",Mode::Ligation=>"ligation",Mode::GoldenGate=>"golden_gate",Mode::MultiSiteReference=>"multisite",Mode::Tailing=>"tailing"}) on:change=move|e|draft.update(|d|{
-            d.methods.mode=match event_target_value(&e).as_str(){"ligation"=>Mode::Ligation,"golden_gate"=>Mode::GoldenGate,"multisite"=>Mode::MultiSiteReference,"tailing"=>Mode::Tailing,_=>Mode::Overlap};
-            if d.methods.mode==Mode::MultiSiteReference && d.methods.multisite.is_none(){d.methods.multisite=Some(crate::cloning::methods::multisite_form::Form::default());}
+        <label>"Cloning method"<select aria-label="Ordinary assembly cloning method" disabled=move||workspace_busy.get() prop:value=move||draft.with(|d|match d.methods.mode{Mode::Overlap=>"overlap",Mode::Ligation=>"ligation",Mode::GoldenGate=>"golden_gate",Mode::Recombination=>"multisite",Mode::Tailing=>"tailing"}) on:change=move|e|draft.update(|d|{
+            d.methods.mode=match event_target_value(&e).as_str(){"ligation"=>Mode::Ligation,"golden_gate"=>Mode::GoldenGate,"multisite"=>Mode::Recombination,"tailing"=>Mode::Tailing,_=>Mode::Overlap};
+            if d.methods.mode==Mode::Recombination && d.methods.multisite.is_none(){d.methods.multisite=Some(crate::cloning::methods::multisite_form::Form::default());}
             d.sync_rows();
-        })><option value="overlap">"Gibson / HiFi / In-Fusion overlap"</option><option value="ligation">"Ordered ligation"</option><option value="golden_gate">"Type IIS / Golden Gate"</option><option value="multisite">"BP/LR multi-parent reference exchange"</option><option value="tailing">"TA / GC tailing and ligation"</option></select></label>
-        <Show when=move||draft.with(|d|d.methods.mode==Mode::MultiSiteReference)><crate::assembly::draft::assembly_multisite_view::MultisiteSettings draft epoch busy=workspace_busy/></Show>
+        })><option value="overlap">"Gibson / HiFi / In-Fusion overlap"</option><option value="ligation">"Ordered ligation"</option><option value="golden_gate">"Type IIS / Golden Gate"</option><option value="multisite">"BP/LR recombination"</option><option value="tailing">"TA / GC tailing and ligation"</option></select></label>
+        <Show when=move||draft.with(|d|d.methods.mode==Mode::Recombination)><crate::assembly::draft::assembly_multisite_view::MultisiteSettings draft epoch busy=workspace_busy/></Show>
         <p class="helper" aria-label="Current assembly method"><strong>"Current method: "</strong>{move||draft.with(|d|method_overview(&d.methods))}". Review the intended construct to edit preparation settings in step 3."</p>
         </details>
         <nav class="assembly-slot-ribbon" aria-label="Assembly fragment order">
@@ -1231,8 +1239,8 @@ fn FrozenWorkspace(
         {bound.with_value(|f|{let count=f.intent.fragments().len().saturating_sub(1)+usize::from(f.intent.target().topology==Topology::Circular);if count==0{return view!{<p>"One linear fragment has no internal junction."</p>}.into_any();}view!{<div class="assembly-intended-junction">{move||bound.with_value(|f|{let i=junction.get().min(count-1);let next=(i+1)%f.intent.fragments().len();let boundary=f.intent.fragments()[i].output_end;view!{<h4>{format!("Intended junction {} · {} → {}{}",i+1,f.identity.slot_label(i).expect("Frozen intent source slot"),f.identity.slot_label(next).expect("Frozen intent downstream slot"),if i+1==f.intent.fragments().len(){" · circle closure"}else{""})}</h4><pre>{intended_window(f.intent.target(),boundary)}</pre><p class="helper">{format!("| marks intended product boundary {} (zero-based). These letters are not a digest/ligation/homology validation.",if boundary==f.intent.target().sequence.len()&&f.intent.target().topology==Topology::Circular{0}else{boundary})}</p><button class="text-tool" on:click=move|_|navigate.run(i)>"View upstream source"</button><button class="text-tool" on:click=move|_|navigate.run(next)>"View downstream source"</button>}})}<div class="method-row-actions"><button class="text-tool" disabled=move||junction.get()==0 on:click=move|_|junction.update(|i|*i=i.saturating_sub(1))>"Previous intended junction"</button><button class="text-tool" disabled=move||{junction.get()+1>=count} on:click=move|_|junction.update(|i|*i=(*i+1).min(count-1))>"Next intended junction"</button></div></div>}.into_any()})}
         </details>
         {bound.with_value(|f|f.intent.warnings().iter().map(|warning|view!{<p class="helper">{warning.clone()}</p>}).collect_view())}
-        <h3>{move||draft.with(|d|if d.methods.mode==Mode::MultiSiteReference{"3. Reconstruct and choose a reference component"}else{"3. Prepare fragments and verify the method"})}</h3><p class="helper">{move||draft.with(|d|if d.methods.mode==Mode::MultiSiteReference{"Reconstruct the whole original parents under the reviewed site profile, then choose a reciprocal component explicitly. The intended reference remains a separate requirement; sequence agreement does not establish physical recombination."}else{"PCR rows begin with no primer sequences. Suggest and explicitly apply primers, or choose another declared preparation. The pinned original sources remain the inputs; the intended reference is never used as physical source material."})}</p>
-        <Show when=move||draft.with(|d|d.methods.mode==Mode::MultiSiteReference)><crate::assembly::draft::assembly_multisite_view::MultisiteReview draft epoch busy=workspace_busy snapshot capture=reference_inputs guard=reference_guard target_revision=bound.with_value(|f|f.target_revision.clone()) on_review=review on_finalize=finalize/></Show>
+        <h3>{move||draft.with(|d|if d.methods.mode==Mode::Recombination{"3. Inspect BP/LR geometry and choose a component"}else{"3. Prepare fragments and verify the method"})}</h3><p class="helper">{move||draft.with(|d|if d.methods.mode==Mode::Recombination{"Reconstruct the whole original parents under the reviewed site profile, then choose a reciprocal component explicitly. The intended reference remains a separate requirement; sequence agreement does not establish physical recombination."}else{"PCR rows begin with no primer sequences. Suggest and explicitly apply primers, or choose another declared preparation. The pinned original sources remain the inputs; the intended reference is never used as physical source material."})}</p>
+        <Show when=move||draft.with(|d|d.methods.mode==Mode::Recombination)><crate::assembly::draft::assembly_multisite_view::MultisiteReview draft epoch busy=workspace_busy snapshot guard=reference_guard target_revision=bound.with_value(|f|f.target_revision.clone()) on_review=review on_finalize=finalize/></Show>
         {bound.with_value(|f| {
             let edited=matches!(&f.intent,IntendedReference::Edits(_)|IntendedReference::Substitutions(_));
             let material=f.identity.has_material_sources();
@@ -1244,7 +1252,7 @@ fn FrozenWorkspace(
                 <Show when=move||edited><crate::assembly::primer_design::assembly_extension_primer_view::ExtensionPrimerProposalView draft intent=selected_intent.get_value() epoch snapshot current=reference_current guard=reference_guard on_use=use_extension_primers/></Show>
             })
         })}
-        <Show when=move||draft.with(|d|d.methods.mode!=Mode::MultiSiteReference)>        <CloningMethodsPanel molecule=target query_options get_query source_info target_info selected_region=Callback::new(|()|None) config=methods epoch on_candidate=review on_finalize=Some(finalize) on_products primer_sources list_primers resolve_primer active_row=Some(active_preparation) on_edit_row=Some(edit_preparation) fixed_sources=true get_workspace=Some(snapshot) disable_plain_primer_design=bound.with_value(|f|f.identity.has_sequence_edits()||f.identity.has_material_sources()) on_source=Some(diagnostic_source)/></Show>
+        <Show when=move||draft.with(|d|d.methods.mode!=Mode::Recombination)>        <CloningMethodsPanel molecule=target query_options get_query source_info target_info selected_region=Callback::new(|()|None) config=methods epoch on_candidate=review on_finalize=Some(finalize) on_products primer_sources list_primers resolve_primer active_row=Some(active_preparation) on_edit_row=Some(edit_preparation) fixed_sources=true get_workspace=Some(snapshot) disable_plain_primer_design=bound.with_value(|f|f.identity.has_sequence_edits()||f.identity.has_material_sources()) on_source=Some(diagnostic_source)/></Show>
         <p role="status">{move||status.get()}</p>
     </section>}
 }

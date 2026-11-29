@@ -21,7 +21,7 @@ use collagene_model::{Error, Molecule, Topology};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, io};
 
-const VERSION: &str = "combinatorial-source-design-5";
+const VERSION: &str = "combinatorial-source-design-6";
 pub const MAX_BINS: usize = 12;
 pub const MAX_INPUTS: usize = 24;
 pub const MAX_CHOICES: usize = 256;
@@ -56,6 +56,12 @@ dto! {pub enum Method {
     GoldenGatePool{options:GoldenGateOptions,substrates:Vec<PoolSubstrate>,selection:Option<PoolSelection>},
     /// Whole original reference parents; contribution intervals only define independent intent.
     MultiSiteReference{request:crate::cloning::recombination::multisite::Request,selection:Option<MultiSiteSelection>},
+    PhysicalRecombination {
+        request:crate::cloning::recombination::multisite::Request,
+        selection:Option<MultiSiteSelection>,
+        hypothesis:crate::cloning::recombination::physical::Hypothesis,
+        capture_limits:crate::cloning::recombination::physical::CaptureLimits,
+    },
 }}
 dto! {pub enum PoolSubstrateKind {WholeSource,Prepared}}
 dto! {pub struct PoolSubstrate {pub bin_id:String,pub kind:PoolSubstrateKind}}
@@ -63,7 +69,7 @@ dto! {pub struct PoolSubstrate {pub bin_id:String,pub kind:PoolSubstrateKind}}
 // The outer revision also pins equal-DNA distinct workspace events and geometry.
 dto! {pub struct PoolSelection {pub selection:crate::cloning::golden_gate::prepared::Selection,pub source_revision:String}}
 dto! {pub struct MultiSiteSelection {pub selection:crate::cloning::recombination::Selection,pub source_revision:String}}
-dto! {pub struct MultiSiteInspection {pub context_revision:String,pub source_revision:String,pub batch:crate::cloning::recombination::multisite::Batch}}
+dto! {pub struct MultiSiteInspection {pub context_revision:String,pub source_revision:String,pub selection_revision:String,pub batch:crate::cloning::recombination::multisite::Batch}}
 dto! {pub struct LibraryMaterialBinding {pub event:EventBinding,pub origin:crate::material::run::MaterialOrigin}}
 dto! {pub struct Design {
 pub id:String,pub name:String,pub circular:bool,pub bins:Vec<Bin>,pub method:Method,pub material_bindings:Vec<LibraryMaterialBinding>}}
@@ -97,6 +103,7 @@ pub enum IndependentIntent {
 }
 #[derive(Clone, Debug)]
 pub enum Recipe {
+    PhysicalRecombination(recombination::PhysicalRecipe),
     Tailing {
         recipe: tailing_recipe::Recipe,
     },
@@ -381,7 +388,7 @@ impl Design {
                         "paired original oligos cannot receive a duplex generation reset",
                     ));
                 }
-                if matches!(method, Method::MultiSiteReference { .. })
+                if method.recombination().is_some()
                     || matches!(method, Method::GoldenGatePool { substrates, .. }
                         if substrates.iter().any(|row| row.bin_id == bin.id && matches!(row.kind, PoolSubstrateKind::WholeSource)))
                 {
@@ -394,7 +401,9 @@ impl Design {
         pool_bins(method, &self.bins)?;
         if matches!(
             method,
-            Method::GoldenGatePool { .. } | Method::MultiSiteReference { .. }
+            Method::GoldenGatePool { .. }
+                | Method::MultiSiteReference { .. }
+                | Method::PhysicalRecombination { .. }
         ) && self.selected(&construct.choices)?.iter().any(|(b, c)| {
             preparation_override(construct, &b.id)
                 .map(|o| o.preparation_reverse)
@@ -436,7 +445,7 @@ impl Design {
                 }
             }
         }
-        if matches!(method, Method::MultiSiteReference { .. }) {
+        if method.recombination().is_some() {
             for (bin, choice) in self.selected(&construct.choices)? {
                 let preparation = preparation_override(construct, &bin.id)
                     .map(|p| &p.preparation)
@@ -446,7 +455,7 @@ impl Design {
                     .unwrap_or(choice.treatment);
                 if preparation.is_some() || treatment.is_some() {
                     return Err(bad(
-                        "multi-site reference parents must use no preparation or terminal treatment; clear those declarations explicitly instead of treating a reference as prepared physical material",
+                        "whole BP/LR parents must use no active fragment preparation or terminal treatment; clear those declarations explicitly instead of treating a reference as prepared physical material",
                     ));
                 }
             }
@@ -572,6 +581,7 @@ impl Resolved {
     /// enumeration. Callers must not treat the resulting plan as verification evidence.
     pub fn compile(&self) -> Result<crate::planning::plan::DesignPlan, Error> {
         match &self.recipe {
+            Recipe::PhysicalRecombination(recipe) => recipe.compile(self),
             Recipe::Tailing { recipe } => {
                 Ok(tailing_recipe::compile(&self.inputs, &self.target, recipe)?.plan)
             }
@@ -658,7 +668,7 @@ impl Resolved {
                 recipe,
                 *cleavage_policy,
             )?),
-            Recipe::MultiSiteReference { .. } => {
+            Recipe::MultiSiteReference { .. } | Recipe::PhysicalRecombination(_) => {
                 let plan = self.compile()?;
                 let verification = crate::verification::engine::verify(&plan, &self.target);
                 let preparation_complete = verification.planned_steps == plan.steps.len()
@@ -666,7 +676,7 @@ impl Resolved {
                         step.state == crate::verification::evidence::StepState::Reconstructed
                             && step.product.is_some()
                     });
-                Preview::MultiSiteReference(PoolPreview {
+                Preview::Recombination(PoolPreview {
                     plan,
                     verification,
                     preparation_complete,
@@ -715,7 +725,7 @@ impl Resolved {
             Recipe::GoldenGatePool { request, .. } => {
                 crate::cloning::golden_gate::reaction::preflight(&borrowed, &self.target, request)
             }
-            Recipe::MultiSiteReference { .. } => Ok(()),
+            Recipe::MultiSiteReference { .. } | Recipe::PhysicalRecombination(_) => Ok(()),
         }
     }
 
@@ -734,7 +744,7 @@ pub enum Preview {
     Overlap(assembly_recipe::Preview),
     Ligation(ligation_recipe::Preview),
     GoldenGatePool(PoolPreview),
-    MultiSiteReference(PoolPreview),
+    Recombination(PoolPreview),
 }
 pub struct PoolPreview {
     pub plan: crate::planning::plan::DesignPlan,
@@ -1098,7 +1108,16 @@ fn method_shape(method: &Method, bins: usize, circular: bool) -> Result<(), Erro
         }
         finishing.validate_geometry(bins, overlaps, circular, options)?;
     }
-    if let Method::MultiSiteReference { request, selection } = method {
+    if let Method::PhysicalRecombination {
+        hypothesis,
+        capture_limits,
+        ..
+    } = method
+    {
+        hypothesis.validate()?;
+        capture_limits.validate()?;
+    }
+    if let Some((request, selection)) = method.recombination() {
         if !(2..=5).contains(&bins) {
             return Err(bad(
                 "multi-site reference exchange requires two to five original parent bins",
@@ -1319,7 +1338,7 @@ fn resolved_work(
             )
             .ok_or(Error::TooLarge)?;
     }
-    if let Method::MultiSiteReference { request, .. } = method {
+    if let Some((request, _)) = method.recombination() {
         let limit = &request.reaction.limits;
         work = work
             .checked_add(usize::try_from(limit.max_comparisons).map_err(|_| Error::TooLarge)?)
@@ -1331,6 +1350,13 @@ fn resolved_work(
                 )
             })
             .and_then(|work| work.checked_add(limit.max_product_bases))
+            .ok_or(Error::TooLarge)?;
+    }
+    if let Method::PhysicalRecombination { capture_limits, .. } = method {
+        work = work
+            .checked_add(capture_limits.max_audit_calls)
+            .and_then(|work| work.checked_add(capture_limits.max_segments))
+            .and_then(|work| work.checked_add(capture_limits.max_bonds))
             .ok_or(Error::TooLarge)?;
     }
     Ok(work.max(1))
@@ -1451,14 +1477,14 @@ pub(crate) fn resolve_validated(
                     }),
             ),
     )?;
-    if let Method::MultiSiteReference { request, .. } = method {
+    if let Some((request, _)) = method.recombination() {
         crate::cloning::recombination::multisite::source_preflight(&originals, request)?;
     }
     let existing = match &construct.target {
         TargetDeclaration::Existing(target) => Some(resolve_event(workspace, target)?),
         _ => None,
     };
-    if matches!(method, Method::MultiSiteReference { .. }) {
+    if method.recombination().is_some() {
         if let Some(target) = existing {
             if target.sequence.alphabet() != collagene_model::Alphabet::Dna
                 || (target.topology == Topology::Circular) != circular
@@ -1623,7 +1649,24 @@ pub(crate) fn resolve_validated(
         }
     };
     drop(source_context);
-    let recipe = if let Method::MultiSiteReference { request, selection } = method {
+    let recipe = if let Method::PhysicalRecombination {
+        request,
+        selection,
+        hypothesis,
+        capture_limits,
+    } = method
+    {
+        Recipe::PhysicalRecombination(recombination::recipe(
+            design,
+            construct,
+            &identities,
+            &target,
+            request,
+            selection,
+            hypothesis,
+            capture_limits,
+        )?)
+    } else if let Method::MultiSiteReference { request, selection } = method {
         let sources = identities
             .iter()
             .map(|(id, role)| crate::planning::plan::TopoSource {
@@ -1867,7 +1910,9 @@ pub(crate) fn resolve_validated(
                     },
                 }
             }
-            Method::GoldenGatePool { .. } | Method::MultiSiteReference { .. } => {
+            Method::GoldenGatePool { .. }
+            | Method::MultiSiteReference { .. }
+            | Method::PhysicalRecombination { .. } => {
                 unreachable!("whole-parent reaction compiled above")
             }
         }
@@ -1899,6 +1944,9 @@ pub(crate) fn resolve_validated(
 fn multisite_inputs(
     resolved: &Resolved,
 ) -> Result<Vec<crate::cloning::recombination::reference::Input>, Error> {
+    if let Recipe::PhysicalRecombination(recipe) = &resolved.recipe {
+        return recipe.inputs(resolved);
+    }
     let Recipe::MultiSiteReference {
         request, sources, ..
     } = &resolved.recipe
@@ -1953,7 +2001,10 @@ pub fn resolve_multisite(
     workspace: &Workspace,
 ) -> Result<Resolved, Error> {
     let resolved = resolve(design, construct, workspace)?;
-    if !matches!(&resolved.recipe, Recipe::MultiSiteReference { .. }) {
+    if !matches!(
+        &resolved.recipe,
+        Recipe::MultiSiteReference { .. } | Recipe::PhysicalRecombination(_)
+    ) {
         return Err(bad(
             "selected construct is not a multi-site reference design",
         ));
@@ -1970,7 +2021,7 @@ pub fn inspect_multisite_revision(
     design.validate_construct(construct)?;
     workspace_guard(workspace)?;
     let (method, circular) = effective(design, construct);
-    let Method::MultiSiteReference { request, .. } = method else {
+    let Some((request, _)) = method.recombination() else {
         return Err(bad(
             "selected construct is not a multi-site reference design",
         ));
@@ -2016,6 +2067,29 @@ pub fn inspect_multisite(
 ) -> Result<MultiSiteInspection, Error> {
     let context_revision = inspect_multisite_revision(design, construct, workspace)?;
     let resolved = resolve_multisite(design, construct, workspace)?;
+    if let Recipe::PhysicalRecombination(recipe) = &resolved.recipe {
+        let inputs = recipe.inputs(&resolved)?;
+        let geometry = crate::cloning::recombination::physical::discover(
+            &inputs,
+            &crate::cloning::recombination::physical::Exchange::MultiSite(recipe.request.clone()),
+        )?;
+        let selection_revision = geometry.geometry_revision().to_string();
+        let crate::cloning::recombination::physical::ReferenceBatch::MultiSite(batch) =
+            geometry.batch
+        else {
+            return Err(bad(
+                "physical multi-parent discovery returned another exchange kind",
+            ));
+        };
+        let result = MultiSiteInspection {
+            context_revision,
+            source_revision: recipe.source_revision.clone(),
+            selection_revision,
+            batch,
+        };
+        result.validate_binding(&result.context_revision)?;
+        return Ok(result);
+    }
     let Recipe::MultiSiteReference {
         request,
         source_revision,
@@ -2029,15 +2103,47 @@ pub fn inspect_multisite(
     let result = MultiSiteInspection {
         context_revision: context_revision.clone(),
         source_revision: source_revision.clone(),
+        selection_revision: batch.batch_revision.clone(),
         batch,
     };
     result.validate_binding(&context_revision)?;
     Ok(result)
 }
 impl MultiSiteInspection {
+    /// Explicit documentary choice; actual physical execution must freshly
+    /// reconstruct its source states and the same selected reciprocal graph.
+    pub fn selection(
+        &self,
+        candidate_id: usize,
+        component_id: usize,
+    ) -> Result<crate::cloning::recombination::Selection, Error> {
+        if !digest(&self.selection_revision)
+            || candidate_id >= 256
+            || component_id >= 32
+            || self.batch.documents.len() > 8192
+        {
+            return Err(bad("invalid bounded reciprocal component choice"));
+        }
+        if !self.batch.documents.iter().any(|document| {
+            document.selection.candidate_id == candidate_id
+                && document.selection.component_id == component_id
+        }) {
+            return Err(bad(
+                "requested reciprocal component is not in this discovery",
+            ));
+        }
+        Ok(crate::cloning::recombination::Selection {
+            batch_revision: self.selection_revision.clone(),
+            candidate_id,
+            component_id,
+        })
+    }
     /// Readonly current response/source-selection context, not a scientific replay.
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
-        if !digest(expected) || self.context_revision != expected || !digest(&self.source_revision)
+        if !digest(expected)
+            || self.context_revision != expected
+            || !digest(&self.source_revision)
+            || !digest(&self.selection_revision)
         {
             return Err(bad("multi-site inspection context differs"));
         }
@@ -2099,7 +2205,7 @@ impl Evaluation {
             Preview::Tailing(preview) => &preview.verification,
             Preview::Overlap(preview) => &preview.verification,
             Preview::Ligation(preview) => &preview.verification,
-            Preview::GoldenGatePool(preview) | Preview::MultiSiteReference(preview) => {
+            Preview::GoldenGatePool(preview) | Preview::Recombination(preview) => {
                 &preview.verification
             }
         }
@@ -2109,9 +2215,7 @@ impl Evaluation {
             Preview::Tailing(preview) => &preview.compiled.plan,
             Preview::Overlap(preview) => &preview.compiled.plan,
             Preview::Ligation(preview) => &preview.compiled.plan,
-            Preview::GoldenGatePool(preview) | Preview::MultiSiteReference(preview) => {
-                &preview.plan
-            }
+            Preview::GoldenGatePool(preview) | Preview::Recombination(preview) => &preview.plan,
         }
     }
     pub fn preparation_complete(&self) -> bool {
@@ -2119,7 +2223,7 @@ impl Evaluation {
             Preview::Tailing(preview) => preview.preparation_complete,
             Preview::Overlap(preview) => preview.preparation_complete,
             Preview::Ligation(preview) => preview.preparation_complete,
-            Preview::GoldenGatePool(preview) | Preview::MultiSiteReference(preview) => {
+            Preview::GoldenGatePool(preview) | Preview::Recombination(preview) => {
                 preview.preparation_complete
             }
         }
@@ -2160,3 +2264,4 @@ impl IndependentIntent {
 }
 
 pub mod primer_proposals;
+mod recombination;

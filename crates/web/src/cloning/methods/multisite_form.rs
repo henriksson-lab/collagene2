@@ -1,5 +1,5 @@
 //! Persisted declarations only; profile acceptance and component selection are not proof.
-use collagene_core::cloning::recombination::{ProfileSnapshot, multisite as science, reference};
+use collagene_core::cloning::recombination::{multisite as science, reference};
 use serde::{Deserialize, Serialize};
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -17,19 +17,21 @@ pub struct Form {
     pub specificities: String,
     pub reviewed: bool,
     pub selection: Option<ComponentIntent>,
+    pub execution: super::recombination_execution::model::Execution,
 }
 impl Default for Form {
     fn default() -> Self {
-        let profile_json = ProfileSnapshot::manufacturer_context().ok().and_then(|s| {
-            let p=s.profile;
-            serde_json::to_string_pretty(&reference::multisite::Profile {id:p.id,edition:p.edition,sources:p.sources,variants:p.variants,limitations:vec!["Registered deposited contexts for specificities1 and2 only; not a complete MultiSite kit or a physical activity profile. Import a reviewed full-context profile for other specificities.".into()]}).ok()
-        }).unwrap_or_default();
+        let profile_json = reference::multisite::manufacturer_context_profile()
+            .ok()
+            .and_then(|profile| serde_json::to_string_pretty(&profile).ok())
+            .unwrap_or_default();
         Self {
             profile_json,
             reaction: reference::Reaction::LR,
             specificities: "1,2".into(),
             reviewed: false,
             selection: None,
+            execution: Default::default(),
         }
     }
 }
@@ -37,6 +39,11 @@ fn digest(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
 }
 impl Form {
+    pub fn replace_profile(&mut self, preset: Self) {
+        let execution = self.execution.clone();
+        *self = preset;
+        self.execution = execution;
+    }
     pub fn three_entry() -> Result<Self, String> {
         let profile =
             reference::multisite::three_entry_source_contexts().map_err(|e| e.to_string())?;
@@ -46,9 +53,11 @@ impl Form {
             specificities: "4,1,2,3".into(),
             reviewed: false,
             selection: None,
+            execution: Default::default(),
         })
     }
     pub fn validate_shape(&self) -> Result<(), String> {
+        self.execution.validate_shape()?;
         if self.profile_json.len() > 512 * 1024 || self.specificities.len() > 128 {
             return Err("Reference profile exceeds its bounded editable fields.".into());
         }
@@ -137,6 +146,32 @@ mod tests {
         standard.reviewed = true;
         let request = standard.request().unwrap();
         assert_eq!(request.reaction.specificities, vec![1, 2]);
+        assert_eq!(
+            request.reaction.profile,
+            reference::multisite::manufacturer_context_profile().unwrap()
+        );
+        standard.execution =
+            super::super::recombination_execution::model::Execution::CompletedExchange {
+                rationale:
+                    "Explicitly declared active parents for the installed full-context profile"
+                        .into(),
+            };
+        let physical = standard
+            .execution
+            .request(
+                collagene_core::cloning::recombination::physical::Exchange::MultiSite(
+                    standard.request().unwrap(),
+                ),
+                collagene_core::cloning::recombination::Selection {
+                    batch_revision: "a".repeat(64),
+                    candidate_id: 0,
+                    component_id: 0,
+                },
+            )
+            .unwrap()
+            .unwrap();
+        physical.validate().unwrap();
+
         assert_eq!(request.reaction.limits.max_components_per_candidate, 32);
         let mut three = Form::three_entry().unwrap();
         assert!(!three.reviewed);
@@ -165,5 +200,29 @@ mod tests {
                 .iter()
                 .any(|s| s.vector_name == "p5E-MCS")
         );
+    }
+}
+
+#[cfg(test)]
+mod execution_tests {
+    use super::*;
+    use crate::cloning::methods::recombination_execution::model::Execution;
+    #[test]
+    fn profile_preset_does_not_silently_switch_physical_execution_to_reference_only() {
+        let mut form = Form::default();
+        form.execution = Execution::CompletedExchange {
+            rationale: "Explicitly declared active original parents".into(),
+        };
+        let execution = form.execution.clone();
+        form.replace_profile(Form::three_entry().unwrap());
+        assert!(form.execution == execution);
+        assert!(!form.reviewed);
+        assert!(form.selection.is_none());
+        let encoded = serde_json::to_vec(&form).unwrap();
+        let reopened: Form = serde_json::from_slice(&encoded).unwrap();
+        assert!(reopened.execution == execution);
+        let mut missing = serde_json::to_value(&form).unwrap();
+        missing.as_object_mut().unwrap().remove("execution");
+        assert!(serde_json::from_value::<Form>(missing).is_err());
     }
 }

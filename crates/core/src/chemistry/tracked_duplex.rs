@@ -312,13 +312,13 @@ fn normalize(out: &mut StrandModifications, seq: &Sequence) -> Result<(), Error>
     }
     out.validate_for(seq)
 }
-struct Piece<'a> {
-    source: &'a TrackedDuplex,
-    strand: Strand,
-    start: usize,
-    len: usize,
-    destination: Strand,
-    offset: usize,
+pub(crate) struct Piece<'a> {
+    pub(crate) source: &'a TrackedDuplex,
+    pub(crate) strand: Strand,
+    pub(crate) start: usize,
+    pub(crate) len: usize,
+    pub(crate) destination: Strand,
+    pub(crate) offset: usize,
 }
 
 fn from_pieces(
@@ -1847,5 +1847,30 @@ impl CheckedCleavageEvidence {
             }
         }
         bounded(self)
+    }
+}
+
+impl TrackedDuplex {
+    /// Native inherited pieces only: no synthesis, metadata hydration or decoded
+    /// report can create state through this crate-private composition boundary.
+    pub(crate) fn from_inherited_pieces(
+        duplex: Duplex,
+        pieces: &[Piece<'_>],
+    ) -> Result<Self, Error> {
+        if pieces.len() > 1024 {
+            return Err(Error::TooLarge);
+        }
+        duplex_preflight(&duplex)?;
+        let mut sources: Vec<&TrackedDuplex> = Vec::new();
+        for piece in pieces {
+            if !sources.iter().any(|old| std::ptr::eq(*old, piece.source)) {
+                if sources.len() >= 5 {
+                    return Err(Error::TooLarge);
+                }
+                piece.source.validate()?;
+                sources.push(piece.source);
+            }
+        }
+        from_pieces(duplex, pieces, &[], provenance(sources.iter().copied())?)
     }
 }

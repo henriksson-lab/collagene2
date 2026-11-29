@@ -438,16 +438,27 @@ impl CollageneServer {
             let frame = server.session.restore_workspace(&args.workspace)?;let declared=args.design.into_native(&frame)?;
             let report = design::inspect_multisite(&declared, &args.construct, &frame).map_err(bad)?;
             report.validate_binding(&design::inspect_multisite_revision(&declared, &args.construct, &frame).map_err(bad)?).map_err(bad)?;
-            let candidates = report.batch.reference.candidates.iter().take(25).map(|candidate| json!({
-                "candidate_id":candidate.id,"sites":candidate.sites,"pairs":candidate.pairs,
-                "components":candidate.products.iter().enumerate().map(|(i,p)|json!({"component_id":i,"length":p.molecule.sequence.len(),"topology":p.molecule.topology,"reference_revision":p.molecule.revision()})).collect::<Vec<_>>()
-            })).collect::<Vec<_>>();
+            let candidates = report.batch.reference.candidates.iter().take(25).map(|candidate| {
+                let components = candidate.products.iter().enumerate().map(|(component_id, product)| {
+                    let selection = report.selection(candidate.id, component_id).map_err(bad)?;
+                    Ok(json!({
+                        "component_id": component_id,
+                        "length": product.molecule.sequence.len(),
+                        "topology": product.molecule.topology,
+                        "reference_revision": product.molecule.revision(),
+                        "selection": selection
+                    }))
+                }).collect::<Result<Vec<_>, ErrorData>>()?;
+                Ok(json!({"candidate_id":candidate.id,"sites":candidate.sites,
+                    "pairs":candidate.pairs,"components":components}))
+            }).collect::<Result<Vec<_>, ErrorData>>()?;
             let artifact = server.session.text_artifact(bounded_json_limit(&json!({
                 "workspace":args.workspace,"design":declared,"construct":args.construct,"inspection":report,
                 "state":"fresh-reference-network-discovery","verified":false
             }),32*1024*1024)?,"application/json","combinatorial-multisite-reference.json")?;
             output(json!({"workspace":args.workspace,"context_revision":report.context_revision,"source_revision":report.source_revision,
-                "batch_revision":report.batch.batch_revision,"complete":report.batch.reference.complete,
+                "batch_revision":report.batch.batch_revision,"selection_revision":report.selection_revision,
+                "complete":report.batch.reference.complete,
                 "candidate_count":report.batch.reference.candidates.len(),"candidates":candidates,
                 "candidates_truncated":report.batch.reference.candidates.len()>25,
                 "warnings":report.batch.warnings,"unsupported":report.batch.reference.unsupported,"limits":report.batch.reference.limits,
@@ -465,7 +476,18 @@ impl CollageneServer {
             let resolved=design::resolve(&declared,&args.construct,&frame).map_err(bad)?;
             let mut summary=summaries(&resolved);
             let intent=match &resolved.intent{Some(design::IndependentIntent::Regions(report))=>json!({"OriginalRegions":report}),Some(design::IndependentIntent::Junctions(report))=>json!({"OriginalJunctions":report}),Some(design::IndependentIntent::Substitutions(report))=>json!({"OriginalSubstitutions":report}),Some(design::IndependentIntent::Edits(report))=>json!({"OriginalEdits":report}),None=>Value::Null};
-            let recipe=match &resolved.recipe{design::Recipe::Overlap{recipe,finishing}=>json!({"Overlap":{"recipe":recipe,"finishing":finishing}}),design::Recipe::Tailing{recipe}=>json!({"Tailing":{"recipe":recipe}}),design::Recipe::Ligation{recipe,cleavage_policy}=>json!({"Ligation":{"recipe":recipe,"cleavage_policy":cleavage_policy}}),design::Recipe::GoldenGatePool{request,selection,source_revision}=>json!({"GoldenGatePool":{"request":request,"selection":selection,"source_revision":source_revision}}),design::Recipe::MultiSiteReference{request,selection,source_revision,sources}=>json!({"MultiSiteReference":{"request":request,"selection":selection,"source_revision":source_revision,"sources":sources}})};
+            let recipe=match &resolved.recipe{design::Recipe::Overlap{recipe,finishing}=>json!({"Overlap":{"recipe":recipe,"finishing":finishing}}),design::Recipe::Tailing{recipe}=>json!({"Tailing":{"recipe":recipe}}),design::Recipe::Ligation{recipe,cleavage_policy}=>json!({"Ligation":{"recipe":recipe,"cleavage_policy":cleavage_policy}}),design::Recipe::GoldenGatePool{request,selection,source_revision}=>json!({"GoldenGatePool":{"request":request,"selection":selection,"source_revision":source_revision}}),design::Recipe::MultiSiteReference{request,selection,source_revision,sources}=>json!({"MultiSiteReference":{"request":request,"selection":selection,"source_revision":source_revision,"sources":sources}}),
+                design::Recipe::PhysicalRecombination(recipe) => json!({
+                    "PhysicalRecombination": {
+                        "request": recipe.request,
+                        "selection": recipe.selection,
+                        "source_revision": recipe.source_revision,
+                        "parents": recipe.parents,
+                        "hypothesis": recipe.hypothesis,
+                        "capture_limits": recipe.capture_limits
+                    }
+                }),
+            };
             let evidence=json!({"workspace":args.workspace,"design":declared,"construct":args.construct,"construct_id":resolved.construct_id,"combination_id":resolved.combination_id,"declaration_revision":resolved.declaration_revision,"input_bindings":resolved.bindings,"inputs":resolved.inputs,"independent_target":resolved.target,"target_binding":resolved.target_binding,"independent_intent":intent,"recipe":recipe,"verified":false});
             let artifact=server.session.text_artifact(bounded_json_limit(&evidence,32*1024*1024)?,"application/json","combinatorial-construct.json")?;
             summary["workspace"]=serde_json::to_value(args.workspace).map_err(bad)?;summary["artifact_id"]=json!(artifact);

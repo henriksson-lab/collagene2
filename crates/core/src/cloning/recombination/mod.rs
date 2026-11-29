@@ -484,6 +484,15 @@ fn simulate_native(
         request.reaction,
         &request.limits,
     )?;
+    assemble_reference(inputs, request, reference, batch_revision, capture)
+}
+fn assemble_reference(
+    inputs: &[reference::Input],
+    request: &Request,
+    reference: reference::Report,
+    batch_revision: String,
+    capture: &mut Option<Capture>,
+) -> Result<RecombinationReport, Error> {
     let (documents, work) = documents(inputs, request, &reference, &batch_revision, capture)?;
     let report=RecombinationReport{engine_version:ENGINE_VERSION.into(),batch_revision,reference,documents,annotation_work:work.units,annotation_copy_bytes:work.bytes,annotation_features:work.features,warnings:vec!["All reciprocal components and source/profile uncertainty remain in the reference report. Producer recipes are descriptive, never imported reaction/chemistry authority. Unsupported annotation projection requires the retained immutable sources.".into()]};
     report.validate()?;
@@ -1233,3 +1242,62 @@ fn literal_target_match(
 }
 
 pub mod multisite;
+
+/// One graph invocation supplies both exact annotations and physical strand maps.
+pub(crate) fn simulate_physical(
+    inputs: &[reference::Input],
+    request: &Request,
+    selection: &Selection,
+    limits: reference::physical::Limits,
+) -> Result<
+    (
+        RecombinationReport,
+        reference::physical::Capture,
+        Option<Vec<crate::verification::projection::SourceProjection>>,
+    ),
+    Error,
+> {
+    let canonical = physical::geometry_inputs(inputs)?;
+    let actual_revision = batch_revision(inputs, request)?;
+    let (raw, physical) = reference::recombine_with_physical_maps(
+        &canonical,
+        &request.profile.profile,
+        request.reaction,
+        &request.limits,
+        selection.candidate_id,
+        limits,
+    )?;
+    let mut capture = Some(Capture::new(Selection {
+        batch_revision: actual_revision.clone(),
+        candidate_id: selection.candidate_id,
+        component_id: selection.component_id,
+    }));
+    let report = assemble_reference(inputs, request, raw, actual_revision, &mut capture)?;
+    let capture = capture.expect("native capture retained");
+    Ok((
+        report,
+        physical,
+        capture.complete.then_some(capture.projections),
+    ))
+}
+pub(crate) fn discover_geometry(
+    inputs: &[reference::Input],
+    request: &Request,
+) -> Result<RecombinationReport, Error> {
+    let canonical = physical::geometry_inputs(inputs)?;
+    let raw = reference::recombine(
+        &canonical,
+        &request.profile.profile,
+        request.reaction,
+        &request.limits,
+    )?;
+    assemble_reference(
+        inputs,
+        request,
+        raw,
+        batch_revision(inputs, request)?,
+        &mut None,
+    )
+}
+
+pub mod physical;

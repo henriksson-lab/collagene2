@@ -129,6 +129,46 @@ impl VerificationReport {
             }
         }
         for entry in &self.step_reports {
+            if let Some(report) = entry.physical_recombination() {
+                let Some(crate::planning::plan::Operation::PhysicalRecombine { sources, request }) =
+                    plan.steps.get(entry.step_index)
+                else {
+                    return Err(Error::Format(
+                        "Physical exchange evidence names another operation".into(),
+                    ));
+                };
+                report.validate_for_operation(sources, request)?;
+                if let Some(actual) = self.product(entry.step_index) {
+                    let expected = report.reference.selected_document(&request.selection)?;
+                    if actual.sequence != expected.sequence
+                        || actual.topology != expected.topology
+                        || actual.features != expected.features
+                    {
+                        return Err(Error::Format("Physical exchange product differs from its retained selected component".into()));
+                    }
+                }
+                for (source, binding) in sources.iter().zip(&report.sources) {
+                    let actual = match &source.source {
+                        Source::Input(id) => plan
+                            .inputs
+                            .iter()
+                            .find(|input| &input.id == id)
+                            .map(|input| &input.molecule),
+                        Source::Step(index) => self.product(*index),
+                    }
+                    .ok_or_else(|| {
+                        Error::Format("Physical exchange evidence lacks its actual source".into())
+                    })?;
+                    if binding.reference_revision != actual.revision()
+                        || binding.length != actual.sequence.len()
+                        || binding.topology != actual.topology
+                    {
+                        return Err(Error::Format(
+                            "Physical exchange source evidence changed".into(),
+                        ));
+                    }
+                }
+            }
             if let Some(review) = entry.parental_template_review() {
                 let Some(crate::planning::plan::Operation::Pcr {
                     template,
@@ -149,6 +189,21 @@ impl VerificationReport {
             }
         }
         for (index, operation) in plan.steps.iter().enumerate() {
+            if matches!(
+                operation,
+                crate::planning::plan::Operation::PhysicalRecombine { .. }
+            ) && self
+                .steps
+                .get(index)
+                .is_some_and(|step| step.state == StepState::Reconstructed)
+                && !self.step_reports.iter().any(|entry| {
+                    entry.step_index == index && entry.physical_recombination().is_some()
+                })
+            {
+                return Err(Error::Format(
+                    "Reconstructed physical exchange lacks reciprocal strand evidence".into(),
+                ));
+            }
             if matches!(
                 operation,
                 crate::planning::plan::Operation::Pcr {
@@ -427,9 +482,18 @@ pub enum StepEvidence {
     Topo(crate::cloning::topo::Product),
     ReactionConditions(crate::cloning::restriction::conditions::source::SourceReport),
     ParentalTemplate(crate::cloning::pcr::template_carryover::Review),
+    PhysicalRecombination(crate::cloning::recombination::physical::Report),
 }
 
 impl StepReport {
+    pub fn physical_recombination(
+        &self,
+    ) -> Option<&crate::cloning::recombination::physical::Report> {
+        match &self.evidence {
+            StepEvidence::PhysicalRecombination(report) => Some(report),
+            _ => None,
+        }
+    }
     pub fn topo(&self) -> Option<&crate::cloning::topo::Product> {
         match &self.evidence {
             StepEvidence::Topo(product) => Some(product),
@@ -465,6 +529,7 @@ impl StepReport {
             StepEvidence::ParentalTemplate(review) => {
                 review.validate_binding(&review.context_revision)
             }
+            StepEvidence::PhysicalRecombination(report) => report.validate_documentary(),
         }
     }
 }

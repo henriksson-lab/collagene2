@@ -10,7 +10,7 @@ pub use reference::multisite;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, io::Write};
 
-pub const ENGINE_VERSION: &str = "multisite-reference-adapter-2";
+pub const ENGINE_VERSION: &str = "multisite-reference-adapter-3";
 pub const RECIPE_KEY: &str = "multisite_recombination:unverified_recipe";
 pub const MAX_REPORT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_RECIPE_BYTES: usize = 256 * 1024;
@@ -18,7 +18,7 @@ const MAX_INPUTS: usize = 5;
 const MAX_DOCUMENTS: usize = 256 * 32;
 macro_rules! dto {($($t:tt)*)=>{#[derive(Debug,Clone,Serialize,Deserialize)]#[cfg_attr(feature="json-schema",derive(schemars::JsonSchema))]#[serde(deny_unknown_fields)]$($t)*};}
 dto! {pub struct Request{pub reaction:multisite::Request,pub annotation_limits:AnnotationLimits}}
-dto! {pub struct Batch{pub engine_version:String,pub batch_revision:String,pub request:Request,pub sources:Vec<SourceIdentity>,pub reference:multisite::Report,pub documents:Vec<ProductDocument>,pub warnings:Vec<String>}}
+dto! {pub struct Batch{pub engine_version:String,pub batch_revision:String,pub request:Request,#[serde(deserialize_with="collagene_model::decode::bounded_vec::<_, SourceIdentity, 5>")]pub sources:Vec<SourceIdentity>,#[serde(deserialize_with="collagene_model::decode::bounded_vec::<_, SourceIdentity, 5>")]pub geometry_sources:Vec<SourceIdentity>,pub reference:multisite::Report,pub documents:Vec<ProductDocument>,pub warnings:Vec<String>}}
 dto! {pub struct ProductDocument{pub engine_version:String,pub selection:Selection,pub reference_product_revision:String,pub reciprocal_components:Vec<ComponentIdentity>,pub molecule:Molecule,pub annotation_evidence:Vec<SourceAnnotationEvidence>,pub warnings:Vec<String>}}
 dto! {pub struct Assessment{pub target_revision:String,pub target_matches:bool,pub complete:bool,pub findings:Vec<String>}}
 dto! {pub struct CheckedProduct{pub product:ProductDocument,pub assessment:Assessment}}
@@ -439,6 +439,15 @@ fn simulate_native(
 ) -> Result<Batch, Error> {
     preflight(inputs, request)?;
     let raw = multisite::recombine(inputs, &request.reaction)?;
+    assemble_reference(inputs, request, raw, sources(inputs), capture)
+}
+fn assemble_reference(
+    inputs: &[reference::Input],
+    request: &Request,
+    raw: multisite::Report,
+    geometry_sources: Vec<SourceIdentity>,
+    capture: &mut Option<adapter::native::Capture>,
+) -> Result<Batch, Error> {
     let identities = sources(inputs);
     let batch_revision = binding(&raw.batch_revision, request, &identities)?;
     let mut documents = Vec::new();
@@ -464,7 +473,7 @@ fn simulate_native(
             )?);
         }
     }
-    let out=Batch{engine_version:ENGINE_VERSION.into(),batch_revision:batch_revision.clone(),request:request.clone(),sources:identities,reference:raw,documents,warnings:vec!["All declared reciprocal reference components and uncertainty are retained. Source-coordinate features are correspondence, not chemical inheritance; stored producer recipes never restore current authority.".into()]};
+    let out=Batch{engine_version:ENGINE_VERSION.into(),batch_revision:batch_revision.clone(),request:request.clone(),sources:identities,geometry_sources,reference:raw,documents,warnings:vec!["All declared reciprocal reference components and uncertainty are retained. Source-coordinate features are correspondence, not chemical inheritance; stored producer recipes never restore current authority.".into()]};
     out.validate_binding(&batch_revision)?;
     Ok(out)
 }
@@ -737,6 +746,16 @@ impl Batch {
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
         request_shape(&self.request)?;
         source_shape(&self.sources)?;
+        source_shape(&self.geometry_sources)?;
+        if self.sources.len() != self.geometry_sources.len()
+            || self
+                .sources
+                .iter()
+                .zip(&self.geometry_sources)
+                .any(|(a, b)| a.role != b.role)
+        {
+            return Err(bad("geometry/annotation source roles differ"));
+        }
         texts(&self.warnings)?;
         if self.engine_version != ENGINE_VERSION
             || !hex(expected)
@@ -751,7 +770,7 @@ impl Batch {
             || self.reference.reaction != self.request.reaction.reaction
             || self.reference.input_revisions
                 != self
-                    .sources
+                    .geometry_sources
                     .iter()
                     .map(|s| s.revision.clone())
                     .collect::<Vec<_>>()
@@ -874,4 +893,47 @@ impl CheckedProduct {
         size(self, MAX_REPORT_BYTES)?;
         Ok(())
     }
+}
+
+pub(crate) fn simulate_physical(
+    inputs: &[reference::Input],
+    request: &Request,
+    selection: &Selection,
+    limits: reference::physical::Limits,
+) -> Result<
+    (
+        Batch,
+        reference::physical::Capture,
+        Option<Vec<crate::verification::projection::SourceProjection>>,
+    ),
+    Error,
+> {
+    let canonical = adapter::physical::geometry_inputs(inputs)?;
+    let (raw, physical) = multisite::recombine_with_physical_maps(
+        &canonical,
+        &request.reaction,
+        selection.candidate_id,
+        limits,
+    )?;
+    let actual_revision = binding(&raw.batch_revision, request, &sources(inputs))?;
+    let mut capture = Some(adapter::native::Capture::new(Selection {
+        batch_revision: actual_revision,
+        candidate_id: selection.candidate_id,
+        component_id: selection.component_id,
+    }));
+    let report = assemble_reference(inputs, request, raw, sources(&canonical), &mut capture)?;
+    let capture = capture.expect("native capture retained");
+    Ok((
+        report,
+        physical,
+        capture.complete.then_some(capture.projections),
+    ))
+}
+pub(crate) fn discover_geometry(
+    inputs: &[reference::Input],
+    request: &Request,
+) -> Result<Batch, Error> {
+    let canonical = adapter::physical::geometry_inputs(inputs)?;
+    let raw = multisite::recombine(&canonical, &request.reaction)?;
+    assemble_reference(inputs, request, raw, sources(&canonical), &mut None)
 }

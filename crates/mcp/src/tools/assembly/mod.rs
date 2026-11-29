@@ -5,6 +5,7 @@ pub mod fusion_design_tools;
 pub mod intents;
 pub mod library_primer_tools;
 pub mod multisite_recombination_tools;
+pub mod physical_recombination_tools;
 pub mod published_ligation_tools;
 pub mod recombination_tools;
 pub mod topo_actions_tools;
@@ -670,6 +671,17 @@ impl CollageneServer {
                 "authority":"Conditional comparison under declared physical graph and explicit allowances, not a repaired molecule or experimental verification."}))
         }).await
     }
+    #[tool(
+        name = "inspect_physical_recombination",
+        description = "Discover canonical BP/LR/MultiSite geometry or Inspect conditional completed exchange from exact retained workspace events, explicit original generation assumptions or selected saved native materials. Discover returns explicit native selections. Inspect requires a full exact admitted profile, a returned candidate/component selection and substrate-activity hypothesis. Fresh native replay retains all reciprocal components, physical Top/Bottom ancestry and positional modifications; no target chooses the pairing. Returns documentary evidence only, never reusable physical stock or experimental success. Use the canonical PhysicalRecombine operation with an independent target in propose_plan."
+    )]
+    pub(crate) async fn inspect_physical_recombination(
+        &self,
+        Parameters(args): Parameters<physical_recombination_tools::InspectQuery>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.physical_recombination_inspect(args).await
+    }
+
     #[tool(
         description = "Inspect explicitly profiled BP/LR reciprocal reference-sequence alternatives from exactly two ordered immutable source roles. Mandatory full profile snapshot and resource limits; all reciprocal components and uncertainty retained in immutable JSON. Bounded candidate page only, no automatic winner or product installation, no chemical activity claims."
     )]

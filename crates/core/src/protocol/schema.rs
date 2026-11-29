@@ -2,8 +2,8 @@
 use crate::sequence::analysis::{CutSite, Enzyme, Match};
 use collagene_model::{Alphabet, Molecule};
 use serde::{Deserialize, Serialize};
-pub const WORKER_SCHEMA_VERSION: u16 = 146;
-pub const CANDIDATE_SCHEMA_VERSION: u16 = 39;
+pub const WORKER_SCHEMA_VERSION: u16 = 147;
+pub const CANDIDATE_SCHEMA_VERSION: u16 = 40;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AnalysisJob {
@@ -1049,6 +1049,18 @@ pub enum AnalysisJob {
         )]
         decisions: Vec<crate::planning::combinatorial::primer_proposals::Decision>,
     },
+    InspectPhysicalRecombinationGeometry {
+        #[serde(
+            deserialize_with = "collagene_model::decode::bounded_vec::<_, crate::cloning::recombination::reference::Input, 5>"
+        )]
+        inputs: Vec<crate::cloning::recombination::reference::Input>,
+        exchange: crate::cloning::recombination::physical::Exchange,
+    },
+    CompileCombinatorialRecombination {
+        workspace: crate::documents::workspace::Workspace,
+        design: crate::planning::combinatorial::Design,
+        construct: crate::planning::combinatorial::SelectedConstruct,
+    },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AnalysisResult {
@@ -1280,6 +1292,8 @@ pub enum AnalysisResult {
     LibraryPrimerProposalProgress(crate::planning::combinatorial::primer_proposals::Progress),
     LibraryPrimerProposalInspection(crate::planning::combinatorial::primer_proposals::Inspection),
     LibraryPrimerProposalsApplied(crate::planning::combinatorial::primer_proposals::Applied),
+    PhysicalRecombinationGeometry(crate::cloning::recombination::physical::ReferenceReport),
+    CombinatorialRecombinationCompiled(crate::planning::plan::DesignPlan),
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnnotationExportReport {

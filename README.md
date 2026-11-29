@@ -28,7 +28,7 @@ These tables summarize implemented capabilities; see the linked profiles for lim
 | Gibson/HiFi, In-Fusion | Overlap preparation, selected-library primer proposals and method-specific finishing assumptions |
 | Overlap-extension PCR | Source PCRs, reciprocal extension, outer PCR and reusable products |
 | Golden Gate | Type IIS preparation, fusion design and construct libraries |
-| Gateway, TOPO | BP/LR, selected MultiSite profiles and explicit strand-transfer chemistry |
+| Gateway, TOPO | Conditional physical BP/LR, selected MultiSite profiles and explicit strand-transfer chemistry |
 | TA/GC, end processing | Tails, phosphate treatment, blunting and oligo annealing |
 | Domestication | Checked substitutions with inverse-PCR or overlap-extension preparation |
 

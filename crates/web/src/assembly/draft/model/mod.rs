@@ -445,7 +445,7 @@ pub(crate) fn validate_controls(
                 methods.mode,
                 Mode::Overlap
                     | Mode::GoldenGate
-                    | Mode::MultiSiteReference
+                    | Mode::Recombination
                     | Mode::Tailing
                     | Mode::Ligation
             ))
@@ -801,7 +801,7 @@ impl Draft {
             name: self.name.clone(),
             circular: self.circular,
             roles: self.methods.source_roles.clone().or_else(|| {
-                (self.methods.mode == Mode::MultiSiteReference)
+                (self.methods.mode == Mode::Recombination)
                     .then(|| self.methods.role_ids(self.slots.len()).ok())
                     .flatten()
             }),

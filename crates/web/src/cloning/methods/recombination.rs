@@ -1,4 +1,9 @@
-//! Exact-event-bound reference exchange. Positive chemistry remains outside this model.
+//! Exact-event-bound BP/LR geometry and explicit completed-exchange plan intent.
+use super::recombination_execution::{
+    model::Execution,
+    parents::{Choice as ParentChoice, PhysicalParents},
+    view::ExecutionControls,
+};
 use crate::platform::worker;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
@@ -36,11 +41,14 @@ struct Context {
     target: SourceInfo,
     request: recombination::Request,
     epoch: u64,
+    execution: Execution,
+    parents: Vec<ParentChoice>,
 }
 struct Bound {
     context: Context,
     captured: Arc<Captured>,
     report: RecombinationReport,
+    selections: Vec<Selection>,
 }
 fn whole<T: std::str::FromStr>(text: &str, name: &str) -> Result<T, String> {
     text.trim()
@@ -60,9 +68,12 @@ pub fn RecombinationPanel(
     sources: Memo<Vec<SourceInfo>>,
     capture: Callback<CaptureRequest, Result<Captured, String>>,
     epoch: RwSignal<u64>,
+    get_workspace: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
     locked: Memo<bool>,
     on_candidate: Callback<(Candidate, Vec<InputEventBinding>)>,
 ) -> impl IntoView {
+    let execution = RwSignal::new(Execution::ReferenceOnly);
+    let parent_choices = RwSignal::new(Vec::<ParentChoice>::new());
     let first = RwSignal::new(String::new());
     let second = RwSignal::new(String::new());
     let profile_enabled = RwSignal::new(false);
@@ -107,6 +118,8 @@ pub fn RecombinationPanel(
             target,
             request,
             epoch: epoch.get(),
+            execution: execution.get(),
+            parents: parent_choices.get(),
         })
     });
     let report = RwSignal::new(None::<Arc<Bound>>);
@@ -168,7 +181,14 @@ pub fn RecombinationPanel(
                 return;
             }
         };
-        let revision = match recombination::batch_revision(&captured.inputs, &ctx.request) {
+        let revision = match if ctx.execution.physical() {
+            recombination::physical::geometry_revision(
+                &captured.inputs,
+                &recombination::physical::Exchange::TwoParent(ctx.request.clone()),
+            )
+        } else {
+            recombination::batch_revision(&captured.inputs, &ctx.request)
+        } {
             Ok(v) => v,
             Err(e) => {
                 status.set(e.to_string());
@@ -194,9 +214,18 @@ pub fn RecombinationPanel(
                 WireRequest {
                     id: token,
                     revision: revision.clone(),
-                    job: AnalysisJob::InspectRecombination {
-                        inputs: captured.inputs.clone(),
-                        request: ctx.request.clone(),
+                    job: if ctx.execution.physical() {
+                        AnalysisJob::InspectPhysicalRecombinationGeometry {
+                            inputs: captured.inputs.clone(),
+                            exchange: recombination::physical::Exchange::TwoParent(
+                                ctx.request.clone(),
+                            ),
+                        }
+                    } else {
+                        AnalysisJob::InspectRecombination {
+                            inputs: captured.inputs.clone(),
+                            request: ctx.request.clone(),
+                        }
                     },
                 },
                 job_alive,
@@ -211,23 +240,55 @@ pub fn RecombinationPanel(
             busy.set(false);
             match result {
                 Ok(response) if response.id == token && response.revision == revision => {
-                    match response.result {
-                        AnalysisResult::RecombinationInspection(value) => {
-                            if let Err(e) =
-                                value.validate_bindings_for(&captured.inputs, &ctx.request)
+                    let normalized = (|| -> Result<_, String> {
+                        match response.result {
+                            AnalysisResult::PhysicalRecombinationGeometry(geometry)
+                                if ctx.execution.physical() =>
                             {
-                                status.set(e.to_string());
-                                return;
+                                geometry
+                                    .validate_geometry(
+                                        &captured.inputs,
+                                        &recombination::physical::Exchange::TwoParent(
+                                            ctx.request.clone(),
+                                        ),
+                                    )
+                                    .map_err(|error| error.to_string())?;
+                                let selections = geometry.selections();
+                                let recombination::physical::ReferenceBatch::TwoParent(report) =
+                                    geometry.batch
+                                else {
+                                    return Err("Wrong physical geometry family.".into());
+                                };
+                                Ok((report, selections))
                             }
-                            status.set(format!("{} candidates · {} reciprocal components · search complete within this profile: {}. Select a component explicitly.", value.reference.candidates.len(), value.documents.len(), value.reference.complete));
+                            AnalysisResult::RecombinationInspection(report)
+                                if !ctx.execution.physical() =>
+                            {
+                                report
+                                    .validate_bindings_for(&captured.inputs, &ctx.request)
+                                    .map_err(|error| error.to_string())?;
+                                let selections = report
+                                    .documents
+                                    .iter()
+                                    .map(|document| document.selection.clone())
+                                    .collect();
+                                Ok((report, selections))
+                            }
+                            AnalysisResult::Error(error) => Err(error),
+                            _ => Err("Unexpected recombination response.".into()),
+                        }
+                    })();
+                    match normalized {
+                        Ok((value, selections)) => {
+                            status.set(format!("{} candidates · {} reciprocal components · geometry search complete: {}. Select a component explicitly; physical admission still requires Verify.",value.reference.candidates.len(),value.documents.len(),value.reference.complete));
                             report.set(Some(Arc::new(Bound {
                                 context: ctx,
                                 captured,
                                 report: value,
+                                selections,
                             })));
                         }
-                        AnalysisResult::Error(e) => status.set(e),
-                        _ => status.set("Unexpected recombination response.".into()),
+                        Err(error) => status.set(error),
                     }
                 }
                 Ok(_) => status.set("Recombination response binding changed.".into()),
@@ -241,6 +302,10 @@ pub fn RecombinationPanel(
             return;
         };
         if context.get_untracked().as_ref().ok() != Some(&bound.context) {
+            return;
+        }
+        if bound.context.execution.physical() {
+            status.set("Open the selected component in Plan and use Verify for fresh physical-source admission and independent target comparison.".into());
             return;
         }
         let policy = reference::TargetPolicy {
@@ -324,15 +389,10 @@ pub fn RecombinationPanel(
         if busy.get_untracked() || context.get_untracked().as_ref().ok() != Some(&bound.context) {
             return;
         }
-        if !bound
-            .report
-            .documents
-            .iter()
-            .any(|d| d.selection == selected)
-        {
+        if !bound.selections.contains(&selected) {
             return;
         }
-        let inputs = bound
+        let inputs: Vec<PlanInput> = bound
             .captured
             .inputs
             .iter()
@@ -353,20 +413,61 @@ pub fn RecombinationPanel(
                 event: source.binding.clone(),
             })
             .collect();
+        let mut steps = Vec::new();
+        let operation = match bound.context.execution.request(
+            recombination::physical::Exchange::TwoParent(bound.context.request.clone()),
+            selected.clone(),
+        ) {
+            Ok(Some(request)) => {
+                let roles = bound
+                    .captured
+                    .inputs
+                    .iter()
+                    .map(|input| input.role.clone())
+                    .collect::<Vec<_>>();
+                let (prefix, sources) = match ParentChoice::prepare_sources(
+                    &inputs,
+                    &bound.context.sources,
+                    &roles,
+                    &bound.context.parents,
+                    bound.context.epoch,
+                ) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        status.set(error);
+                        return;
+                    }
+                };
+                steps = prefix;
+                Operation::PhysicalRecombine { sources, request }
+            }
+            Ok(None) => Operation::RecombineReference {
+                sources: input_sources(),
+                request: bound.context.request.clone(),
+                selection: selected,
+            },
+            Err(error) => {
+                status.set(error);
+                return;
+            }
+        };
+        steps.push(operation);
         on_candidate.run((
             Candidate::new(DesignPlan {
                 standard: None,
                 name: format!(
-                    "{:?} reference exchange to {}",
-                    bound.context.request.reaction, bound.context.target.name
+                    "{:?} {} exchange to {}",
+                    bound.context.request.reaction,
+                    if bound.context.execution.physical() {
+                        "completed physical"
+                    } else {
+                        "reference-only"
+                    },
+                    bound.context.target.name
                 ),
                 target_revision: bound.context.target.binding.revision.clone(),
                 inputs,
-                steps: vec![Operation::RecombineReference {
-                    sources: input_sources(),
-                    request: bound.context.request.clone(),
-                    selection: selected,
-                }],
+                steps,
             }),
             preferred,
         ));
@@ -378,7 +479,11 @@ pub fn RecombinationPanel(
         if context.get_untracked().as_ref().ok() != Some(&bound.context) {
             return;
         }
-        match serde_json::to_vec_pretty(&bound.report) {
+        match serde_json::to_vec_pretty(&(
+            &bound.report,
+            &bound.selections,
+            &bound.context.execution,
+        )) {
             Ok(bytes) => crate::io::download::download_with_completion(
                 "recombination-reference-evidence.json",
                 "application/json",
@@ -397,8 +502,16 @@ pub fn RecombinationPanel(
     };
     view! {
         <div class="inspector-content recombination-panel">
-            <h2>"Recombination"</h2>
-            <p class="helper">"BP/LR reference exchange under an explicit full-site profile. All reciprocal components remain visible. End chemistry, host selection and experimental success require further modeling."</p>
+            <h2>"BP/LR recombination"</h2>
+            <ExecutionControls value=Memo::new(move |_|execution.get())
+                on_change=Callback::new(move |value|execution.set(value))
+                locked=Memo::new(move |_|locked.get()||busy.get())/>
+            <Show when=move ||execution.get().physical()>
+                <PhysicalParents sources=Memo::new(move |_| {
+                    let available=sources.get();[first.get(),second.get()].iter().filter_map(|id|available.iter().find(|source|source.binding.document_id==*id).cloned()).collect()
+                }) choices=parent_choices epoch get_workspace/>
+            </Show>
+            <p class="helper">"The geometry search uses an explicit full-site profile and retains reciprocal components. Reference-only mode remains documentary; completed physical mode requires native source and chemistry admission in Plan. Neither establishes experimental success."</p>
             <p><strong>"Independent target: "</strong>{move || target.get().name}</p>
             <label>"First source"<select aria-label="Recombination first source" prop:value=move || first.get() on:change=move |e| first.set(event_target_value(&e))>
                 <option value="">"Choose source"</option>
@@ -429,8 +542,8 @@ pub fn RecombinationPanel(
                     <h3>"Reciprocal components"</h3>
                     <p class="helper">{format!("{} exact/possible site hits · {} attempted combinations · {} materialized bases. Annotation work: {} units.",reference.sites.len(),reference.combinations,reference.materialized_bases,bound.report.annotation_work)}</p>
                     <ul>{reference.diagnostics.iter().chain(bound.report.warnings.iter()).map(|w| view! {<li>{w.clone()}</li>}).collect_view()}</ul>
-                    {move || report.get().map(|b| b.report.documents.iter().skip(page.get()*8).take(8).map(|doc| {
-                        let choice=doc.selection.clone(); let id=choice.clone();
+                    {move || report.get().map(|b| b.report.documents.iter().enumerate().skip(page.get()*8).take(8).map(|(index,doc)| {
+                        let choice=b.selections[index].clone(); let id=choice.clone();
                         let label=format!("Candidate {}, component {} · {} bases · {:?}",choice.candidate_id+1,choice.component_id+1,doc.molecule.sequence.len(),doc.molecule.topology);
                         let warnings=doc.warnings.clone();
                         view! {<div class="candidate-review"><label class="checkbox-label"><input type="radio" name="recombination-component" aria-label=label.clone() prop:checked=move || selection.get().as_ref()==Some(&id) on:change=move |_| selection.set(Some(choice.clone()))/>{label}</label>
@@ -440,7 +553,7 @@ pub fn RecombinationPanel(
                         </div>}
                     }).collect_view())}
                     <div class="plan-exchange"><button class="button secondary" disabled=move || page.get()==0 on:click=move |_| page.update(|p| *p=p.saturating_sub(1))>"Previous components"</button><button class="button secondary" disabled=move || report.get().is_none_or(|b| (page.get()+1)*8>=b.report.documents.len()) on:click=move |_| page.update(|p| *p+=1)>"Next components"</button></div>
-                    <button class="button secondary full" disabled=move || busy.get() on:click=move |_| check_target.run(())>"Check independent target"</button>
+                    <button class="button secondary full" disabled=move || busy.get() || execution.get().physical() on:click=move |_| check_target.run(())>"Check independent target"</button>
                     <button class="button secondary full" disabled=move || busy.get() || selection.get().is_none() on:click=plan>"Review selected component in Plan"</button>
                     <button class="button secondary full" on:click=export>"Download reference evidence JSON"</button>
                 </section>}

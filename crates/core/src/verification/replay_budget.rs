@@ -18,6 +18,7 @@ pub(crate) struct ReplayBudget<'a> {
     /// Shared optional advice cannot consume work reserved for physical operations.
     pub(crate) parental_template: CleavageBudget,
     pub(crate) cleavage: &'a mut CleavageBudget,
+    pub(crate) physical: crate::cloning::recombination::physical::Budget,
     scope: ReplayScope,
 }
 impl<'a> ReplayBudget<'a> {
@@ -30,6 +31,7 @@ impl<'a> ReplayBudget<'a> {
             pcr: ExactSearchBudget::default(),
             parental_template: CleavageBudget::new(4_000_000).expect("fixed parental advice bound"),
             cleavage,
+            physical: Default::default(),
             scope: ReplayScope::PlanLocal,
         }
     }
@@ -42,6 +44,7 @@ impl<'a> ReplayBudget<'a> {
             pcr: ExactSearchBudget::default(),
             parental_template: CleavageBudget::new(4_000_000).expect("fixed parental advice bound"),
             cleavage,
+            physical: Default::default(),
             scope: ReplayScope::SharedJob,
         }
     }

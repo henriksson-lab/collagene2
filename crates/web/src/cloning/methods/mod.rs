@@ -29,3 +29,6 @@ pub(crate) mod topo_graph_view;
 pub(crate) mod topo_preparation;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod topo_view;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod recombination_execution;

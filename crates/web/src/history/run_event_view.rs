@@ -21,6 +21,7 @@ pub fn RunEventPanel(
     epoch: RwSignal<u64>,
     on_fork: Callback<Request, Result<(), String>>,
     on_back: Callback<String>,
+    on_continue: Callback<Request, Result<(), String>>,
 ) -> impl IntoView {
     let captured_epoch = snapshot.request.epoch;
     let current = Memo::new(move |_| epoch.get() == captured_epoch);
@@ -34,6 +35,7 @@ pub fn RunEventPanel(
         snapshot.request.binding.event_id,
         snapshot.request.binding.revision,
     );
+    let is_product = matches!(&snapshot.request.role, Role::Product { .. });
     let product = snapshot.molecule.clone();
     let snapshot = StoredValue::new(snapshot);
     let status = RwSignal::new(String::new());
@@ -58,6 +60,18 @@ pub fn RunEventPanel(
         }
         on_back.run(snapshot.with_value(|snapshot| snapshot.request.run_id.clone()));
     };
+    let continue_product = Callback::new(move |()| {
+        if epoch.get_untracked() != captured_epoch {
+            status
+                .set("The workspace changed; reopen this saved product before continuing.".into());
+            return;
+        }
+        if let Err(error) =
+            on_continue.run(snapshot.with_value(|snapshot| snapshot.request.clone()))
+        {
+            status.set(error);
+        }
+    });
     view! {
         <section class="run-event-view" aria-label="Recorded cloning version">
             <header style="overflow-wrap:anywhere">
@@ -83,6 +97,10 @@ pub fn RunEventPanel(
             <div class="method-row-actions">
                 <button class="button secondary" disabled=move||!current.get() on:click=back>"Back to cloning run"</button>
                 <button class="button primary" disabled=move||!current.get() on:click=fork>"Fork editable copy"</button>
+                <Show when=move || is_product>
+                    <button class="button secondary" disabled=move || !current.get()
+                        on:click=move |_| continue_product.run(())>"Use in another assembly"</button>
+                </Show>
             </div>
             <p class="helper">"Forking creates a separate document from this recorded version and preserves its ancestry. It does not replace the original head."</p>
             <p class="helper" role="status">{move||if current.get(){status.get()}else{"Workspace context changed. Reopen this version from its cloning run.".into()}}</p>

@@ -119,7 +119,7 @@ fn linear_terminal_intent_is_tailing_only_and_has_no_downstream_trim() {
     draft.junction_edits[0].remove_right = 1;
     assert!(draft.validate().is_err());
     draft.junction_edits[0].remove_right = 0;
-    for mode in [Mode::Overlap, Mode::GoldenGate, Mode::MultiSiteReference] {
+    for mode in [Mode::Overlap, Mode::GoldenGate, Mode::Recombination] {
         draft.methods.mode = mode;
         assert!(draft.validate().is_err());
     }

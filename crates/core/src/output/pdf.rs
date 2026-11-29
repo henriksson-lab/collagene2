@@ -1583,6 +1583,17 @@ fn export_protocol_pdf_checked_inner(
             Operation::TopoActions { sources, request } => {
                 topo_actions_step_text(sources, request, plan, &report)?
             }
+            Operation::PhysicalRecombine { sources, request } => format!(
+                "Completed lambda-derived BP/LR exchange of {} under the explicit active-substrate hypothesis, model {}. Select declared candidate {}, reciprocal component {}. All reciprocal components and actual inherited strands are reconstructed. This does not establish activity, isolation, host repair or experimental success.",
+                sources
+                    .iter()
+                    .map(|source| format!("{}: {}", source.role, source_name(&source.source)))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                request.hypothesis.model_version,
+                request.selection.candidate_id + 1,
+                request.selection.component_id + 1,
+            ),
             Operation::MultiSiteRecombineReference {
                 sources,
                 request,
@@ -1866,6 +1877,16 @@ fn export_protocol_pdf_checked_inner(
         }
         if matches!(step, Operation::Digest { .. }) {
             layout.paragraph("Documentary reaction conditions unsupported for uncatalogued Digest: use an exact catalog selection to retain formulation-specific choices.")?;
+        }
+        if let Some(exchange) = report
+            .step_reports
+            .iter()
+            .find(|entry| entry.step_index == index)
+            .and_then(|entry| entry.physical_recombination())
+        {
+            for line in exchange.protocol_lines()? {
+                layout.paragraph(&line)?;
+            }
         }
         if matches!(
             step,

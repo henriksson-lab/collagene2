@@ -158,6 +158,22 @@ fn resolve_molecule<'a>(
     Ok((molecule, current_head))
 }
 
+impl Request {
+    /// Bind a continuation action to a retained PRODUCT role without cloning a
+    /// viewer molecule or treating recorded status as current material authority.
+    pub(crate) fn retained_product<'a>(
+        &'a self,
+        frame: &Workspace,
+        current_epoch: u64,
+    ) -> Result<&'a EventBinding, String> {
+        if self.epoch != current_epoch || !matches!(&self.role, Role::Product { .. }) {
+            return Err("Reopen an exact saved product before continuing its assembly.".into());
+        }
+        resolve_molecule(frame, self)?;
+        Ok(&self.binding)
+    }
+}
+
 /// Clone only the selected, bounded immutable version for the read-only viewer.
 /// Equal DNA in another event never substitutes for missing run membership.
 pub fn resolve(frame: &Workspace, request: &Request) -> Result<Snapshot, String> {

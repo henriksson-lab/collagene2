@@ -327,7 +327,7 @@ fn pair_or_options_changes_invalidate_intent_and_a_different_preparation_cannot_
         RowRequest::DraftError { .. }
     ));
     let mut reference = first;
-    reference.methods.mode = Mode::MultiSiteReference;
+    reference.methods.mode = Mode::Recombination;
     assert!(reference.validate().is_err());
 }
 

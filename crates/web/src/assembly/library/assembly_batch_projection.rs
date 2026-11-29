@@ -144,26 +144,36 @@ fn typed_row(
                 }
             }
         }
-        Mode::MultiSiteReference => {
+        Mode::Recombination => {
             if !(2..=5).contains(&library.bins.len()) {
-                return Err("Reference exchange requires2..5 whole original parents.".into());
+                return Err("BP/LR exchange requires 2–5 whole parents.".into());
             }
             for raw in &state.rows {
-                if raw.preparation != OverlapPreparation::WholeLinear
+                if raw.preparation != OverlapPreparation::WholeParent
                     || raw.treatment
                         != crate::cloning::preparation::cloning_methods_model::Treatment::Keep
                     || raw.repair.is_some()
                 {
-                    return Err("Explicitly choose whole original parents without preparation, repair or treatment for reference exchange.".into());
+                    return Err("Explicitly choose whole BP/LR parents without fragmentation, repair or treatment.".into());
                 }
             }
             let form = state
                 .multisite
                 .as_ref()
                 .ok_or("Configure the reference profile first.")?;
-            Method::MultiSiteReference {
-                request: form.request()?,
-                selection: form.selection(),
+            if let Some(hypothesis) = form.execution.hypothesis()? {
+                Method::PhysicalRecombination {
+                    request: form.request()?,
+                    selection: form.selection(),
+                    hypothesis,
+                    capture_limits:
+                        collagene_core::cloning::recombination::physical::CaptureLimits::default(),
+                }
+            } else {
+                Method::MultiSiteReference {
+                    request: form.request()?,
+                    selection: form.selection(),
+                }
             }
         }
         Mode::Tailing => {
@@ -193,9 +203,11 @@ fn typed_row(
     };
     let ordered_preparations = !matches!(
         &method,
-        Method::GoldenGatePool { .. } | Method::MultiSiteReference { .. }
+        Method::GoldenGatePool { .. }
+            | Method::MultiSiteReference { .. }
+            | Method::PhysicalRecombination { .. }
     );
-    let preparations = if state.mode == Mode::MultiSiteReference {
+    let preparations = if state.mode == Mode::Recombination {
         library
             .bins
             .iter()
@@ -1307,12 +1319,12 @@ mod tests {
     }
     fn reference_draft() -> Draft {
         let mut draft = ordinary();
-        draft.methods.mode = Mode::MultiSiteReference;
+        draft.methods.mode = Mode::Recombination;
         let mut form = crate::cloning::methods::multisite_form::Form::default();
         form.reviewed = true;
         draft.methods.multisite = Some(form);
         for row in &mut draft.methods.rows {
-            row.preparation = OverlapPreparation::WholeLinear;
+            row.preparation = OverlapPreparation::WholeParent;
             row.treatment = Treatment::Keep;
             row.repair = None;
         }

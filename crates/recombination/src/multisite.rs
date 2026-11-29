@@ -108,6 +108,27 @@ pub fn three_entry_source_contexts() -> Result<Profile, Error> {
     Ok(profile)
 }
 
+/// The same exact installed manufacturer BP/LR facts, represented by the
+/// multi-parent graph owner. This does not admit caller-edited or inferred sites.
+pub fn manufacturer_context_profile() -> Result<Profile, Error> {
+    let super::Profile {
+        id,
+        edition,
+        sources,
+        variants,
+        limitations,
+    } = super::manufacturer_context_profile()?;
+    let profile = Profile {
+        id,
+        edition,
+        sources,
+        variants,
+        limitations,
+    };
+    profile.validate()?;
+    Ok(profile)
+}
+
 pub fn limits_preflight(l: &Limits) -> Result<(), Error> {
     if l.max_input_bases == 0
         || l.max_input_bases > 2_000_000
@@ -416,6 +437,7 @@ fn materialize(
     graph: &Graph,
     r: Reaction,
     profile: &Profile,
+    mut physical: Option<&mut super::physical::Builder>,
 ) -> Result<Option<Vec<Product>>, Error> {
     let Graph {
         edges,
@@ -455,7 +477,11 @@ fn materialize(
             }
             let e = &edges[idx];
             let reverse = current == e.b;
+            let reference_start = sequence.len();
             append_edge(e, reverse, inputs, &mut sequence, &mut maps);
+            if let Some(capture) = physical.as_deref_mut() {
+                capture.edge(inputs, graph, idx, reverse, reference_start, sequence.len());
+            }
             let exit = if reverse { e.a } else { e.b };
             let Some(&next) = joins.get(&exit) else { break };
             if !port_hit.contains_key(&exit) {
@@ -544,11 +570,15 @@ fn materialize(
             &sequence,
             topology,
         )?;
-        products.push(Product {
+        let product = Product {
             molecule,
             segments: maps,
             junctions,
-        });
+        };
+        if let Some(capture) = physical.as_deref_mut() {
+            capture.finish_product(products.len(), &product);
+        }
+        products.push(product);
     }
     Ok(Some(products))
 }
@@ -743,15 +773,16 @@ pub fn audit_candidate(inputs: &[Input], profile: &Profile, c: &Candidate) -> Re
     }
     Ok(())
 }
-struct Search<'a> {
+struct Search<'a, 'b> {
     inputs: &'a [Input],
     request: &'a Request,
     groups: Vec<(Vec<usize>, Vec<usize>)>,
     report: Report,
     spent_bases: usize,
     stop: bool,
+    capture: Option<&'b mut super::physical::Capture>,
 }
-impl Search<'_> {
+impl Search<'_, '_> {
     fn halt(&mut self, note: &str) {
         self.report.complete = false;
         if !self.report.limits.iter().any(|s| s == note) {
@@ -797,13 +828,22 @@ impl Search<'_> {
                 return Ok(());
             }
             self.spent_bases += bases;
-            let Some(products) = materialize(
+            let mut pending = self
+                .capture
+                .as_deref()
+                .and_then(|c| c.begin(self.report.candidates.len()));
+            let products = materialize(
                 self.inputs,
                 &graph,
                 self.request.reaction,
                 &self.request.profile,
-            )?
-            else {
+                pending.as_mut(),
+            )?;
+            if let (Some(capture), Some(pending)) = (self.capture.as_deref_mut(), pending.as_ref())
+            {
+                capture.charge_attempt(pending);
+            }
+            let Some(products) = products else {
                 self.report.complete = false;
                 if !self
                     .report
@@ -834,6 +874,15 @@ impl Search<'_> {
             {
                 self.halt("Report-byte limit reached; whole candidate withheld");
                 return Ok(());
+            }
+            if let (Some(capture), Some(pending)) = (self.capture.as_deref_mut(), pending) {
+                capture.install(
+                    candidate.id,
+                    &self.report.batch_revision,
+                    self.inputs,
+                    &candidate.products,
+                    pending,
+                );
             }
             self.report.candidates.push(candidate);
             return Ok(());
@@ -880,6 +929,30 @@ impl Search<'_> {
 /// Reconstruct all explicitly selected cognate exchanges in one whole-reference graph.
 /// No target, selection marker, host repair, expression or material-yield model is used.
 pub fn recombine(inputs: &[Input], request: &Request) -> Result<Report, Error> {
+    recombine_inner(inputs, request, None)
+}
+/// Selected-candidate transient capture over the same graph enumeration and walk.
+pub fn recombine_with_physical_maps(
+    inputs: &[Input],
+    request: &Request,
+    selected_candidate: usize,
+    capture_limits: super::physical::Limits,
+) -> Result<(Report, super::physical::Capture), Error> {
+    preflight(inputs, request)?;
+    if selected_candidate >= request.limits.max_candidates {
+        return Err(bad("selected candidate exceeds declared candidate domain"));
+    }
+    let admitted = request.profile == three_entry_source_contexts()?
+        || request.profile == manufacturer_context_profile()?;
+    let mut capture = super::physical::Capture::new(selected_candidate, capture_limits, admitted);
+    let report = recombine_inner(inputs, request, Some(&mut capture))?;
+    Ok((report, capture))
+}
+fn recombine_inner(
+    inputs: &[Input],
+    request: &Request,
+    capture: Option<&mut super::physical::Capture>,
+) -> Result<Report, Error> {
     let batch_revision = revision(inputs, request)?;
     let (sites, comparisons, complete) = scan(inputs, request);
     let mut report=Report{engine:ENGINE.into(),batch_revision,profile_revision:request.profile.revision()?,reaction:request.reaction,input_revisions:inputs.iter().map(|i|i.molecule.revision()).collect(),complete,comparisons,combinations:0,sites,candidates:vec![],warnings:vec![
@@ -937,6 +1010,7 @@ pub fn recombine(inputs: &[Input], request: &Request) -> Result<Report, Error> {
         report,
         spent_bases: 0,
         stop: false,
+        capture,
     };
     search.visit(0, &mut vec![])?;
     if search.report.candidates.is_empty() {
@@ -1127,3 +1201,6 @@ pub fn replay(inputs: &[Input], request: &Request, report: &Report) -> Result<()
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod physical_tests;

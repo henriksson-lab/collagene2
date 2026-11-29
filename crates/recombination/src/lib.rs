@@ -754,6 +754,7 @@ fn materialize(
     graph: &Graph,
     r: Reaction,
     profile: &Profile,
+    mut physical: Option<&mut physical::Builder>,
 ) -> Result<Option<Vec<Product>>, Error> {
     let Graph {
         edges,
@@ -793,7 +794,11 @@ fn materialize(
             }
             let e = &edges[idx];
             let reverse = current == e.b;
+            let reference_start = sequence.len();
             append_edge(e, reverse, inputs, &mut sequence, &mut maps);
+            if let Some(capture) = physical.as_deref_mut() {
+                capture.edge(inputs, graph, idx, reverse, reference_start, sequence.len());
+            }
             let exit = if reverse { e.a } else { e.b };
             let Some(&next) = joins.get(&exit) else { break };
             let (from, from_right) = &port_hit[&exit];
@@ -878,11 +883,15 @@ fn materialize(
             &sequence,
             topology,
         )?;
-        products.push(Product {
+        let product = Product {
             molecule,
             segments: maps,
             junctions,
-        });
+        };
+        if let Some(capture) = physical.as_deref_mut() {
+            capture.finish_product(products.len(), &product);
+        }
+        products.push(product);
     }
     Ok(Some(products))
 }
@@ -893,6 +902,36 @@ pub fn recombine(
     profile: &Profile,
     reaction: Reaction,
     limits: &Limits,
+) -> Result<Report, Error> {
+    recombine_inner(inputs, profile, reaction, limits, None)
+}
+/// Capture an explicitly selected candidate from this same fresh invocation.
+/// No decoded report or caller-provided geometry is accepted as physical authority.
+pub fn recombine_with_physical_maps(
+    inputs: &[Input],
+    profile: &Profile,
+    reaction: Reaction,
+    limits: &Limits,
+    selected_candidate: usize,
+    capture_limits: physical::Limits,
+) -> Result<(Report, physical::Capture), Error> {
+    preflight(inputs, profile, limits)?;
+    if selected_candidate >= limits.max_candidates {
+        return Err(Error::Format(
+            "selected candidate exceeds declared candidate domain".into(),
+        ));
+    }
+    let admitted = *profile == manufacturer_context_profile()?;
+    let mut capture = physical::Capture::new(selected_candidate, capture_limits, admitted);
+    let report = recombine_inner(inputs, profile, reaction, limits, Some(&mut capture))?;
+    Ok((report, capture))
+}
+fn recombine_inner(
+    inputs: &[Input],
+    profile: &Profile,
+    reaction: Reaction,
+    limits: &Limits,
+    mut capture: Option<&mut physical::Capture>,
 ) -> Result<Report, Error> {
     let revision = batch_revision(inputs, profile, reaction, limits)?;
     let (sites, comparisons, scan_complete) = scan(inputs, profile, reaction, limits);
@@ -1012,7 +1051,17 @@ pub fn recombine(
                     // Charge BEFORE copying, even if later report-size/shape checks withhold this attempt.
                     report.materialized_bases = charged;
                     report.materializations += 1;
-                    let Some(products) = materialize(inputs, &graph, reaction, profile)? else {
+                    let mut pending = capture
+                        .as_deref()
+                        .and_then(|c| c.begin(report.candidates.len()));
+                    let products =
+                        materialize(inputs, &graph, reaction, profile, pending.as_mut())?;
+                    if let (Some(capture), Some(pending)) =
+                        (capture.as_deref_mut(), pending.as_ref())
+                    {
+                        capture.charge_attempt(pending);
+                    }
+                    let Some(products) = products else {
                         report.unsupported_combinations += 1;
                         report.diagnostics.push("Unsupported orientation/topology: empty DNA component in declared graph".into());
                         continue;
@@ -1048,6 +1097,15 @@ pub fn recombine(
                             .diagnostics
                             .push("Report-byte limit reached; candidate withheld".into());
                         break 'search;
+                    }
+                    if let (Some(capture), Some(pending)) = (capture.as_deref_mut(), pending) {
+                        capture.install(
+                            candidate.id,
+                            &report.batch_revision,
+                            inputs,
+                            &candidate.products,
+                            pending,
+                        );
                     }
                     report.candidates.push(candidate);
                 }
@@ -1573,3 +1631,5 @@ pub fn manufacturer_context_profile() -> Result<Profile, Error> {
 
 /// Bounded whole-network multi-parent reference exchange.
 pub mod multisite;
+
+pub mod physical;

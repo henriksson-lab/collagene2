@@ -1,4 +1,4 @@
-# Reference-only BP/LR tools
+# BP/LR tools
 
 Three session-scoped MCP tools expose the bounded reciprocal reference engine. They accept exactly two ordered `{role, document: {id, revision}}` sources and a mandatory full adapter `Request`: explicit `ProfileSnapshot`, reaction (`BP` or `LR`), engine limits and annotation limits. Role identity remains distinct even for identical DNA. All three tools optionally accept `plan_sources: [Source; 2]`; when supplied, the adapter derives the exact typed-plan slot roles and returns the slots alongside its result. Supply those same slots, request and returned selection to `propose_plan` with `RecombineReference`. Clients do not compute internal role hashes. Omitting the field retains standalone caller role behavior. Rich sources and the independent target are checked while borrowed before copying them.
 
@@ -10,6 +10,31 @@ The read-only resource `collagene://recombination/profile/manufacturer-context-v
 
 Artifacts are read through bounded `read_artifact` chunks. Reference products carry explicit reference-only/chemistry-unmapped metadata. Imported metadata and saved positive JSON do not grant authority. Native causal history is recorded through a typed `RecombineReference` plan and the existing fresh verify/record workflow. The target is not a causal source-event parent. Reference ancestry remains chemically incomplete; it cannot be converted into physical PCR, annealing or other substrate authority by importing or re-exporting a document.
 
-Worker schema 22 appends requests 73–75 and results 66–68. These use the ordinary 32 MiB envelope and exact adapter source/profile/order/options/target/selection revisions. Earlier headers reject these variants before owned payload decoding. Candidate schema 7 and run/workspace plan schema 5 carry the typed operation; the verifier is science-9. Historical layouts remain readable as historical data.
+Current formats are worker147, candidate40, plan38 and science44. Reference requests 73–75/results 66–68 and physical geometry request219/result209 use the ordinary bounded envelope with exact context binding. Canonical combinatorial compilation uses request220/result210. Unsupported internal versions are rejected before owned payload decoding; no historical internal decoder is retained.
 
 The tools do not accept paths, shell commands, credentials, remote profile URLs or permissions, and perform no runtime network fetch or external scientific execution. Source annotations and names are untrusted data. Full evidence can contain source annotations and sequences; clients should treat artifacts as private sequence data. Tool errors and resource limits never become absence or successful-reaction claims.
+
+## Conditional physical exchange
+
+`inspect_physical_recombination` accepts an exact `workspace`, two to five ordered
+`sources` and a required `action`. Each source binds its input ID and actual event,
+with an explicit saved-material selection or original generation declaration when
+applicable. It never accepts imported physical report bytes as source authority.
+
+1. Send `Discover { exchange }` to reconstruct the actual bound sources and obtain
+   canonical geometry selections. Choose a returned candidate/component explicitly.
+2. Send `Inspect { request }` with that selection, the exact exchange settings,
+   capture limits and `Hypothesis::completed` activity rationale. Inspection checks
+   actual strand admissibility and retains every reciprocal component, inherited
+   modifications, source-strand intervals and newly sealed exchange bonds.
+3. Submit the typed `PhysicalRecombine` operation through `propose_plan` with the
+   actual source preparations and an independent target. Ordinary fresh plan
+   verification reconstructs the product; neither discovery nor inspection
+   publishes product documents or isolated stock.
+
+Geometry pins bind ordered roles, Top DNA, topology and exchange settings. Native
+source references, original events, saved origins and strand-state pins remain
+separate. Only installed exact profile contexts are admitted to physical exchange;
+caller-edited profiles remain available solely to the reference engine. Activity
+is an explicit hypothesis, not measured tolerance, yield, purification or success.
+See the [scientific admission and limits](audits/physical-exchange-admission-current.md).

@@ -76,6 +76,7 @@ pub fn AssemblyFinalizePanel(
     recovery_snapshot: Callback<(), Result<Workspace, String>>,
     validate: Callback<Workspace, Result<(), String>>,
     on_restore: Callback<Workspace>,
+    on_created: Callback<EventBinding>,
     db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     busy: RwSignal<bool>,
     loaded: RwSignal<bool>,
@@ -384,10 +385,10 @@ pub fn AssemblyFinalizePanel(
                     let previous = crate::workspace::session::encode_workspace(previous,u32::MAX - 212).await?;
                     guard()?;
                     crate::platform::storage::replace_workspace_cancellable(&database,&current,&previous,transaction.clone()).await?;
-                    Ok::<_,String>(commit.workspace)
+                    Ok::<_,String>((commit.workspace, commit.receipt.construct))
                 }.await;
                 match result {
-                    Ok(workspace) => {
+                    Ok((workspace, construct)) => {
                         // The durable transaction is the commit point. Restore even
                         // if the modal was closed just after that transaction committed.
                         loaded.set(true);
@@ -397,6 +398,9 @@ pub fn AssemblyFinalizePanel(
                             status.set("Assembly outputs created.".into());
                         }
                         on_restore.run(workspace);
+                        // The exact finalized presentation event survives durable
+                        // restore. Selecting a usable native origin remains explicit.
+                        on_created.run(construct);
                     }
                     Err(error) => {
                         if alive.load(Ordering::Relaxed) {

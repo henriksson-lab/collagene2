@@ -26,6 +26,10 @@ fn source_label(source: &Source) -> String {
 }
 pub(crate) fn operation_label(operation: &Operation) -> String {
     match operation {
+        Operation::PhysicalRecombine { sources, .. } => format!(
+            "Completed physical BP/LR exchange · {} explicit parent occurrences",
+            sources.len()
+        ),
         Operation::OverlapExtension {
             left,
             right,

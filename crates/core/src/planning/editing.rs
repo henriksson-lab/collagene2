@@ -28,6 +28,7 @@ pub(crate) fn reference_count(op: &Operation) -> usize {
         Operation::Topo { sources, .. }
         | Operation::CheckedTopo { sources, .. }
         | Operation::TopoActions { sources, .. }
+        | Operation::PhysicalRecombine { sources, .. }
         | Operation::MultiSiteRecombineReference { sources, .. } => sources.len(),
         Operation::Overlap { fragments, .. }
         | Operation::GoldenGate {

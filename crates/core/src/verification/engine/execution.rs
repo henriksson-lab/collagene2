@@ -46,6 +46,7 @@ pub(super) fn admit(plan: &DesignPlan, target: &Molecule) -> Result<(), Error> {
     ReferenceChecks::current(plan)?;
     for operation in &plan.steps {
         match operation {
+            Operation::PhysicalRecombine { request, .. } => request.validate()?,
             Operation::RecombineReference { request, .. } => {
                 request.profile.profile.resource_preflight()?;
                 crate::cloning::recombination::reference::limits_preflight(&request.limits)?;

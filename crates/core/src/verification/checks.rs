@@ -31,6 +31,7 @@ rules! {
     TopoReconstruction, TopoSelection, TopoTargetPolicy, SavedMaterial,
     MaterialOrigin, ProductIntegrity, ProductBudget, EvidenceBudget, CheckBudget,
     ReferenceOnlyAuthority, TargetAgreement, StepCompletion, DependencyBlocked,
+    PhysicalRecombination,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -161,6 +162,9 @@ impl CheckFinding {
 impl RuleId {
     pub fn predicate(self) -> &'static str {
         match self {
+            Self::PhysicalRecombination => {
+                "The explicit completed-exchange hypothesis, admitted actual source strands and same selected reciprocal graph support the reconstructed physical components."
+            }
             Self::Admission => {
                 "The bounded request and nested source representation can be admitted before hashing or reconstruction."
             }

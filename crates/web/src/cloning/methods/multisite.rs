@@ -1,9 +1,14 @@
 //! Ordered parent contributions, explicit full-context profiles and reference-only results.
+use super::recombination_execution::{
+    model::Execution,
+    parents::{Choice as ParentChoice, PhysicalParents},
+    view::ExecutionControls,
+};
 use crate::platform::worker;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
     cloning::recombination::{
-        ProfileSnapshot, Selection,
+        Selection,
         multisite::{self as science, Request},
         reference,
     },
@@ -38,12 +43,12 @@ struct Bound {
     captured: Captured,
     request: Request,
     batch: science::Batch,
+    selections: Vec<Selection>,
+    execution: Execution,
+    parents: Vec<ParentChoice>,
 }
 fn initial_profile() -> Result<reference::multisite::Profile, String> {
-    let old = ProfileSnapshot::manufacturer_context()
-        .map_err(|e| e.to_string())?
-        .profile;
-    Ok(reference::multisite::Profile { id: old.id, edition: old.edition, sources: old.sources, variants: old.variants, limitations: vec!["Registered manufacturer contexts for specificities 1 and 2 only. This is not a complete MultiSite kit profile. Import a reviewed full-context profile for other sites.".into()] })
+    reference::multisite::manufacturer_context_profile().map_err(|error| error.to_string())
 }
 #[component]
 pub fn MultiSitePanel(
@@ -51,9 +56,12 @@ pub fn MultiSitePanel(
     sources: Memo<Vec<SourceInfo>>,
     capture: Callback<CaptureRequest, Result<Captured, String>>,
     epoch: RwSignal<u64>,
+    get_workspace: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
     locked: Memo<bool>,
     on_candidate: Callback<(Candidate, Vec<InputEventBinding>)>,
 ) -> impl IntoView {
+    let execution = RwSignal::new(Execution::ReferenceOnly);
+    let parent_choices = RwSignal::new(Vec::<ParentChoice>::new());
     let slots = RwSignal::new(vec![String::new(), String::new()]);
     let profile = RwSignal::new(initial_profile());
     let reaction = RwSignal::new(reference::Reaction::LR);
@@ -134,6 +142,22 @@ pub fn MultiSitePanel(
                 selected.iter().map(|s| &s.binding).collect::<Vec<_>>(),
                 &target.binding,
                 &request,
+                &execution.get(),
+                parent_choices.with(|choices| {
+                    choices
+                        .iter()
+                        .map(|choice| {
+                            (
+                                &choice.event,
+                                choice.origin.as_ref().map(|origin| origin.revision()),
+                                choice.epoch,
+                            )
+                        })
+                        .map(|(event, origin, epoch)| {
+                            (event.clone(), origin.map(String::from), epoch)
+                        })
+                        .collect::<Vec<_>>()
+                }),
             ))
             .map_err(|e| e.to_string())?;
             Ok((key, selected, target, request))
@@ -182,7 +206,16 @@ pub fn MultiSitePanel(
                 return;
             }
         };
-        let revision = match science::revision(&captured.inputs, &request) {
+        let revision = match if execution.get_untracked().physical() {
+            collagene_core::cloning::recombination::physical::geometry_revision(
+                &captured.inputs,
+                &collagene_core::cloning::recombination::physical::Exchange::MultiSite(
+                    request.clone(),
+                ),
+            )
+        } else {
+            science::revision(&captured.inputs, &request)
+        } {
             Ok(v) => v,
             Err(e) => {
                 status.set(e.to_string());
@@ -207,10 +240,10 @@ pub fn MultiSitePanel(
                 WireRequest {
                     id: token,
                     revision: revision.clone(),
-                    job: AnalysisJob::SimulateMultiSiteRecombination {
-                        inputs: captured.inputs.clone(),
-                        request: request.clone(),
-                    },
+                    job: if execution.get_untracked().physical() {
+                        AnalysisJob::InspectPhysicalRecombinationGeometry {inputs:captured.inputs.clone(),
+                            exchange:collagene_core::cloning::recombination::physical::Exchange::MultiSite(request.clone())}
+                    } else {AnalysisJob::SimulateMultiSiteRecombination {inputs:captured.inputs.clone(),request:request.clone()}},
                 },
                 job,
             )
@@ -223,25 +256,52 @@ pub fn MultiSitePanel(
             }
             busy.set(false);
             match response {
-                Ok(r) if r.id == token && r.revision == revision => match r.result {
-                    AnalysisResult::MultiSiteRecombination(batch) => {
-                        if let Err(e) = batch.validate_binding(&revision) {
-                            status.set(e.to_string());
-                            return;
+                Ok(r) if r.id == token && r.revision == revision => {
+                    let normalized = (|| -> Result<_, String> {
+                        match r.result {
+                            AnalysisResult::PhysicalRecombinationGeometry(geometry)
+                                if execution.get_untracked().physical() =>
+                            {
+                                geometry.validate_geometry(&captured.inputs,&collagene_core::cloning::recombination::physical::Exchange::MultiSite(request.clone())).map_err(|error|error.to_string())?;
+                                let selections = geometry.selections();
+                                let collagene_core::cloning::recombination::physical::ReferenceBatch::MultiSite(batch)=geometry.batch else{return Err("Wrong physical geometry family.".into());};
+                                Ok((batch, selections))
+                            }
+                            AnalysisResult::MultiSiteRecombination(batch)
+                                if !execution.get_untracked().physical() =>
+                            {
+                                batch
+                                    .validate_binding(&revision)
+                                    .map_err(|error| error.to_string())?;
+                                let selections = batch
+                                    .documents
+                                    .iter()
+                                    .map(|document| document.selection.clone())
+                                    .collect();
+                                Ok((batch, selections))
+                            }
+                            AnalysisResult::Error(error) => Err(error),
+                            _ => Err("Unexpected multi-parent response.".into()),
                         }
-                        status.set(format!("{} candidate networks; {} components. Search complete: {}. Select a component explicitly.",batch.reference.candidates.len(),batch.documents.len(),batch.reference.complete));
-                        result.set(Some(Arc::new(Bound {
-                            key,
-                            sources: selected,
-                            target,
-                            captured,
-                            request,
-                            batch,
-                        })));
+                    })();
+                    match normalized {
+                        Ok((batch, selections)) => {
+                            status.set(format!("{} candidate networks; {} components. Geometry search complete: {}. Physical admission still requires Verify.",batch.reference.candidates.len(),batch.documents.len(),batch.reference.complete));
+                            result.set(Some(Arc::new(Bound {
+                                key,
+                                sources: selected,
+                                target,
+                                captured,
+                                request,
+                                batch,
+                                selections,
+                                execution: execution.get_untracked(),
+                                parents: parent_choices.get_untracked(),
+                            })));
+                        }
+                        Err(error) => status.set(error),
                     }
-                    AnalysisResult::Error(e) => status.set(e),
-                    _ => status.set("Unexpected multi-parent response.".into()),
-                },
+                }
                 Ok(_) => status.set("Response binding changed.".into()),
                 Err(e) => status.set(e),
             }
@@ -254,6 +314,10 @@ pub fn MultiSitePanel(
             return;
         };
         if !current.run(bound.key.clone()) {
+            return;
+        }
+        if bound.execution.physical() {
+            status.set("Open the component in Plan and use Verify for physical-source admission and independent target comparison.".into());
             return;
         }
         let revision = match science::check_revision(
@@ -323,15 +387,11 @@ pub fn MultiSitePanel(
         };
         if busy.get_untracked()
             || !current.run(bound.key.clone())
-            || !bound
-                .batch
-                .documents
-                .iter()
-                .any(|d| d.selection == selection)
+            || !bound.selections.contains(&selection)
         {
             return;
         }
-        let inputs = bound
+        let inputs: Vec<PlanInput> = bound
             .captured
             .inputs
             .iter()
@@ -361,20 +421,66 @@ pub fn MultiSitePanel(
                 source: Source::Input(format!("parent_{}", i + 1)),
             })
             .collect();
+        let mut steps = Vec::new();
+        let operation = match bound.execution.request(
+            collagene_core::cloning::recombination::physical::Exchange::MultiSite(
+                bound.request.clone(),
+            ),
+            selection.clone(),
+        ) {
+            Ok(Some(request)) => {
+                let roles = bound
+                    .captured
+                    .inputs
+                    .iter()
+                    .map(|input| input.role.clone())
+                    .collect::<Vec<_>>();
+                let (prefix, physical_sources) = match ParentChoice::prepare_sources(
+                    &inputs,
+                    &bound.sources,
+                    &roles,
+                    &bound.parents,
+                    epoch.get_untracked(),
+                ) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        status.set(error);
+                        return;
+                    }
+                };
+                steps = prefix;
+                Operation::PhysicalRecombine {
+                    sources: physical_sources,
+                    request,
+                }
+            }
+            Ok(None) => Operation::MultiSiteRecombineReference {
+                sources,
+                request: bound.request.clone(),
+                selection,
+            },
+            Err(error) => {
+                status.set(error);
+                return;
+            }
+        };
+        steps.push(operation);
         on_candidate.run((
             Candidate::new(DesignPlan {
                 standard: None,
                 name: format!(
-                    "Multi-parent {:?} reference exchange to {}",
-                    bound.request.reaction.reaction, bound.target.name
+                    "Multi-parent {:?} {} exchange to {}",
+                    bound.request.reaction.reaction,
+                    if bound.execution.physical() {
+                        "completed physical"
+                    } else {
+                        "reference-only"
+                    },
+                    bound.target.name
                 ),
                 target_revision: bound.target.binding.revision.clone(),
                 inputs,
-                steps: vec![Operation::MultiSiteRecombineReference {
-                    sources,
-                    request: bound.request.clone(),
-                    selection,
-                }],
+                steps,
             }),
             bindings,
         ));
@@ -422,7 +528,15 @@ pub fn MultiSitePanel(
         });
     };
     view! {<section class="inspector-content">
-        <h2>"Multi-parent reference exchange"</h2><p class="helper">"Choose original parents, a declared full-context site profile and an independent intended target. This predicts reference DNA and all reciprocal components; chemical strand state and experimental selection remain unestablished."</p>
+        <h2>"Multi-parent BP/LR exchange"</h2>
+        <ExecutionControls value=Memo::new(move |_|execution.get())
+            on_change=Callback::new(move |value|execution.set(value))
+            locked=Memo::new(move |_|locked.get()||busy.get())/>
+        <Show when=move ||execution.get().physical()>
+            <PhysicalParents sources=Memo::new(move |_| {
+                let available=sources.get();slots.get().iter().filter_map(|id|available.iter().find(|source|source.binding.document_id==*id).cloned()).collect()
+            }) choices=parent_choices epoch get_workspace/>
+        </Show><p class="helper">"Choose parent documents, a declared site profile and an independent target. Geometry search retains reciprocal components. Completed physical execution must pass fresh native checks in Plan; experimental selection and success remain unestablished."</p>
         <p><strong>"Independent target: "</strong>{move||target.get().name}</p>
         {move||slots.get().into_iter().enumerate().map(|(index,id)|view!{<label>{format!("Parent {}",index+1)}<select prop:value=id on:change=move|e|slots.update(|v|v[index]=event_target_value(&e))><option value="">"Choose original parent"</option>{move||sources.get().into_iter().map(|s|view!{<option value=s.binding.document_id>{format!("{} · {} bases",s.name,s.length)}</option>}).collect_view()}</select></label>}).collect_view()}
         <div class="plan-exchange"><button class="button secondary" disabled=move||slots.with(|v|v.len()>=5)||busy.get() on:click=move |_|slots.update(|v|v.push(String::new()))>"Add parent"</button><button class="button secondary" disabled=move||slots.with(|v|v.len()<=2)||busy.get() on:click=move |_|slots.update(|v|{v.pop();})>"Remove last parent"</button></div>
@@ -434,10 +548,10 @@ pub fn MultiSitePanel(
         <Show when=move||busy.get()><button class="button secondary full" on:click=move |_|{if let Some(job)=cancellation.get_untracked(){job.store(false,Ordering::Relaxed);}generation.update(|g|*g=g.wrapping_add(1));busy.set(false);status.set("Computation cancelled.".into());}>"Cancel"</button></Show>
         <p class="helper" role="status">{move||if status.get().is_empty(){draft.get().err().unwrap_or_default()}else{status.get()}}</p>
         {move||result.get().map(|bound|view!{<section><h3>"Candidate networks and reciprocal components"</h3><p>{format!("{} registered site hits · {} explored assignments · {} comparisons",bound.batch.reference.sites.len(),bound.batch.reference.combinations,bound.batch.reference.comparisons)}</p><ul>{bound.batch.reference.warnings.iter().chain(&bound.batch.reference.limits).chain(&bound.batch.reference.unsupported).chain(&bound.batch.warnings).map(|s|view!{<li>{s.clone()}</li>}).collect_view()}</ul>
-            {move||result.get().map(|b|b.batch.documents.iter().skip(page.get()*8).take(8).map(|d|{let selection=d.selection.clone();let id=selection.clone();view!{<div class="candidate-review"><label class="checkbox-label"><input type="radio" name="multisite-component" disabled=move||busy.get() prop:checked=move||choice.get().as_ref()==Some(&id) on:change=move |_|{choice.set(Some(selection.clone()));checked.set(None);}/>{format!("Candidate {}, component {} · {} bases · {:?}",d.selection.candidate_id+1,d.selection.component_id+1,d.molecule.sequence.len(),d.molecule.topology)}</label><p class="helper">{format!("{} reciprocal components retained · {} mapped annotations",d.reciprocal_components.len(),d.molecule.features.len())}</p><ul>{d.warnings.iter().map(|w|view!{<li>{w.clone()}</li>}).collect_view()}</ul></div>}}).collect_view())}
+            {move||result.get().map(|b|b.batch.documents.iter().enumerate().skip(page.get()*8).take(8).map(|(index,d)|{let selection=b.selections[index].clone();let id=selection.clone();view!{<div class="candidate-review"><label class="checkbox-label"><input type="radio" name="multisite-component" disabled=move||busy.get() prop:checked=move||choice.get().as_ref()==Some(&id) on:change=move |_|{choice.set(Some(selection.clone()));checked.set(None);}/>{format!("Candidate {}, component {} · {} bases · {:?}",d.selection.candidate_id+1,d.selection.component_id+1,d.molecule.sequence.len(),d.molecule.topology)}</label><p class="helper">{format!("{} reciprocal components retained · {} mapped annotations",d.reciprocal_components.len(),d.molecule.features.len())}</p><ul>{d.warnings.iter().map(|w|view!{<li>{w.clone()}</li>}).collect_view()}</ul></div>}}).collect_view())}
             <div class="plan-exchange"><button class="button secondary" disabled=move||page.get()==0 on:click=move |_|page.update(|p|*p=p.saturating_sub(1))>"Previous"</button><button class="button secondary" disabled=move||result.get().is_none_or(|b|(page.get()+1)*8>=b.batch.documents.len()) on:click=move |_|page.update(|p|*p+=1)>"Next"</button></div>
-            <button class="button secondary full" disabled=move||busy.get()||choice.get().is_none() on:click=move |_|check.run(())>"Check selected component against target"</button><button class="button secondary full" disabled=move||busy.get()||choice.get().is_none() on:click=plan>"Review selected component in Plan"</button>
-            <button class="button secondary full" on:click=move |_|{if let Some(b)=result.get_untracked(){if current.run(b.key.clone()){match serde_json::to_vec_pretty(&b.batch){Ok(bytes)=>crate::io::download::download_with_completion("multisite-reference-evidence.json","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e);}}),Err(e)=>status.set(e.to_string())}}}}>"Download full reference evidence"</button>
+            <button class="button secondary full" disabled=move||busy.get()||choice.get().is_none()||execution.get().physical() on:click=move |_|check.run(())>"Check selected component against target"</button><button class="button secondary full" disabled=move||busy.get()||choice.get().is_none() on:click=plan>"Review selected component in Plan"</button>
+            <button class="button secondary full" on:click=move |_|{if let Some(b)=result.get_untracked(){if current.run(b.key.clone()){match serde_json::to_vec_pretty(&(&b.batch,&b.selections,&b.execution)){Ok(bytes)=>crate::io::download::download_with_completion("multisite-reference-evidence.json","application/json",&bytes,move|result|{if status.try_get_untracked().is_none(){return;}if let Err(e)=result {status.set(e);}}),Err(e)=>status.set(e.to_string())}}}}>"Download full reference evidence"</button>
         </section>})}
         {move||checked.get().map(|r|view!{<section><h3>"Independent target comparison"</h3><p>{format!("Reference match: {} · complete within declared model: {}",r.assessment.target_matches,r.assessment.complete)}</p><ul>{r.assessment.findings.iter().map(|s|view!{<li>{s.clone()}</li>}).collect_view()}</ul></section>})}
     </section>}

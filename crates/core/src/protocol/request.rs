@@ -45,6 +45,29 @@ impl Request {
             crate::alignment::context::preflight(report, reference, query, *translate)?;
         }
         match &self.job {
+            AnalysisJob::InspectPhysicalRecombinationGeometry { inputs, exchange } => {
+                if crate::cloning::recombination::physical::geometry_revision(inputs, exchange)?
+                    != self.revision
+                {
+                    return Err(Error::Format(
+                        "Physical exchange geometry context changed".into(),
+                    ));
+                }
+            }
+            AnalysisJob::CompileCombinatorialRecombination {
+                workspace,
+                design,
+                construct,
+            } => {
+                if crate::planning::combinatorial::inspect_multisite_revision(
+                    design, construct, workspace,
+                )? != self.revision
+                {
+                    return Err(Error::Format(
+                        "Physical exchange compile context changed".into(),
+                    ));
+                }
+            }
             AnalysisJob::BeginLibraryPrimerProposals { workspace, request }
             | AnalysisJob::ApplyLibraryPrimerProposals {
                 workspace, request, ..
@@ -838,6 +861,7 @@ impl Request {
                 | AnalysisJob::InstallCatalogDigestFragment { .. }
                 | AnalysisJob::BeginCombinatorialBatch { .. }
                 | AnalysisJob::BeginLibraryPrimerProposals { .. }
+                | AnalysisJob::CompileCombinatorialRecombination { .. }
                 | AnalysisJob::ApplyLibraryPrimerProposals { .. }
                 | AnalysisJob::CaptureCombinatorialBatch { .. }
                 | AnalysisJob::BeginCombinatorialRelease { .. }

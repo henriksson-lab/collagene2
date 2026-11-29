@@ -250,8 +250,7 @@ pub fn request(
     if draft.alternatives.is_some() {
         return Err("Choose an ordinary construct before preparing an edited contribution.".into());
     }
-    if draft.methods.mode
-        == crate::cloning::preparation::cloning_methods_model::Mode::MultiSiteReference
+    if draft.methods.mode == crate::cloning::preparation::cloning_methods_model::Mode::Recombination
     {
         return Err("Multi-parent reference recombination uses whole original parents; it does not consume row PCR preparations.".into());
     }
@@ -1258,7 +1257,7 @@ mod tests {
         let (draft, intended, frame, options) = fixture(false);
         let p = proposal(&draft, &intended, &frame, &options);
         let mut multisite = draft.clone();
-        multisite.methods.mode = Mode::MultiSiteReference;
+        multisite.methods.mode = Mode::Recombination;
         assert!(request(&multisite, &intended, 1, &p.capture.source, &options, None).is_err());
         assert!(
             p.apply(&multisite, &intended, &p.capture.source, &options, None)

@@ -307,6 +307,7 @@ fn operation_title(operation: &Operation) -> &'static str {
         Operation::CheckedTopo { .. } => "TOPO graph with explicit target acceptance",
         Operation::Topo { .. } => "TOPO physical strand reconstruction",
         Operation::TopoActions { .. } => "TOPO ordered source-backed physical actions",
+        Operation::PhysicalRecombine { .. } => "Completed physical BP/LR exchange",
         Operation::MultiSiteRecombineReference { .. } => "Multi-parent reference exchange",
         Operation::RecombineReference { .. } => "Reference-only BP/LR exchange",
         Operation::TreatEnds { .. } => "Treat ends",
@@ -417,6 +418,7 @@ pub fn RunDetailsPanel(
     save_generation: RwSignal<u64>,
     message: RwSignal<String>,
     on_open_event: Callback<EventRequest, Result<(), String>>,
+    on_continue: Callback<EventRequest, Result<(), String>>,
 ) -> impl IntoView {
     let opened_epoch = epoch.get_untracked();
     let frame = snapshot.run(());
@@ -446,6 +448,36 @@ pub fn RunDetailsPanel(
             epoch: opened_epoch,
             role,
         }) {
+            status.set(error);
+        }
+    });
+    let continue_product = Callback::new(move |step_index: usize| {
+        let selected = (|| -> Result<EventRequest, String> {
+            if workspace_busy.get_untracked() || epoch.get_untracked() != opened_epoch {
+                return Err(
+                    "The workspace changed; reopen this cloning run before continuing.".into(),
+                );
+            }
+            record.with_value(|record| {
+                let record = record.as_ref().map_err(Clone::clone)?;
+                let product = record
+                    .products
+                    .iter()
+                    .find(|product| product.step_index == step_index)
+                    .ok_or("This step has no retained product.")?;
+                Ok(EventRequest {
+                    run_id: record.run_id.clone(),
+                    epoch: opened_epoch,
+                    role: Role::Product { step_index },
+                    binding: EventBinding {
+                        document_id: product.document_id.clone(),
+                        event_id: product.event_id.clone(),
+                        revision: product.revision.clone(),
+                    },
+                })
+            })
+        })();
+        if let Err(error) = selected.and_then(|request| on_continue.run(request)) {
             status.set(error);
         }
     });
@@ -733,6 +765,11 @@ pub fn RunDetailsPanel(
                                 <details><summary>"Operation parameters and source references"</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{operation_details}</pre></details>
                                 <p>{format!("Document {} · event {} · revision {}",product.document_id,product.event_id,product.revision)}</p>
                                 <button class="button secondary" disabled=move||epoch.get()!=opened_epoch on:click=move|_|open_event.run((Role::Product{step_index},binding.clone()))>"Open product version"</button>
+                                <button class="button secondary"
+                                    disabled=move || epoch.get() != opened_epoch || workspace_busy.get()
+                                    on:click=move |_| continue_product.run(step_index)>
+                                    "Use in another assembly"
+                                </button>
                             </div>}
                         }).collect_view()}</div>
                         <button class="button secondary" disabled=move||product_page.get()==0 on:click=move|_|product_page.update(|p|*p=p.saturating_sub(1))>"Previous product steps"</button>

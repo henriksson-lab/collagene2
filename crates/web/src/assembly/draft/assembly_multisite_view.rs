@@ -8,13 +8,10 @@ use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
 use crate::cloning::preparation::cloning_methods_model::Treatment;
 use crate::platform::worker::CachedWorker;
 use collagene_core::{
-    cloning::recombination::{multisite as science, reference},
+    cloning::recombination::reference,
     documents::{transfer::Candidate, workspace::Workspace},
     material::lineage as run_lineage,
-    planning::{
-        combinatorial as design,
-        plan::{DesignPlan, Operation, PlanInput, Source, TopoSource},
-    },
+    planning::combinatorial as design,
     protocol::{
         request::Request,
         schema::{AnalysisJob, AnalysisResult},
@@ -108,31 +105,38 @@ pub fn MultisiteSettings(
             }
         });
     };
-    view! {<section class="assembly-multisite-settings"><h3>"Reference recombination setup"</h3><p class="helper">"Declare BP/LR site contexts for the whole original parents. Your selected source regions define a separate intended reference. This workflow does not digest, amplify, modify termini or establish physical recombinase activity."</p>
-        <button class="button secondary" disabled=move||busy.get() on:click=move|_|draft.update(|d|{
-            if d.methods.multisite.is_none(){d.methods.multisite=Some(Form::default());}
-            for row in &mut d.methods.rows{row.preparation=OverlapPreparation::WholeLinear;row.treatment=Treatment::Keep;row.repair=None;}
-            d.methods.allow_nicked=false;
-            if let Some(f)=&mut d.methods.multisite{f.selection=None;}
-        })>"Use whole original parents without preparation or treatment"</button>
-        <p class="helper">"This explicit choice preserves source regions, orientation and saved primer text. It clears the selected physical preparation, end repair and treatment for this reference design."</p>
-        <div class="method-row-actions"><button class="button secondary" disabled=move||busy.get() on:click=move|_|{draft.update(|d|d.methods.multisite=Some(Form::default()));status.set("Loaded registered1/2 contexts. Review their specific source scope.".into());}>"Registered1/2 source contexts"</button><button class="button secondary" disabled=move||busy.get() on:click=move|_|match Form::three_entry(){Ok(form)=>{draft.update(|d|d.methods.multisite=Some(form));status.set("Loaded exact228/383/302 + VectorII LR contexts. This finite profile is not a universal kit model; p5E-MCS is an MCS cassette, not a promoter.".into());},Err(e)=>status.set(e)}>"Three-entry source-edition LR contexts"</button></div>
-        <label>"Reference reaction"<select disabled=move||busy.get() prop:value=move||draft.with(|d|if d.methods.multisite.as_ref().is_some_and(|f|f.reaction==reference::Reaction::BP){"BP"}else{"LR"}) on:change=move|e|draft.update(|d|{let f=d.methods.multisite.get_or_insert_with(Form::default);f.reaction=if event_target_value(&e)=="BP"{reference::Reaction::BP}else{reference::Reaction::LR};f.selection=None;})><option value="LR">"LR · L/R reciprocal reference exchange"</option><option value="BP">"BP · B/P reciprocal reference exchange"</option></select></label>
-        <label>"Declared specificity IDs"<input maxlength="128" disabled=move||busy.get() prop:value=move||draft.with(|d|d.methods.multisite.as_ref().map(|f|f.specificities.clone()).unwrap_or_default()) on:input=move|e|draft.update(|d|{let f=d.methods.multisite.get_or_insert_with(Form::default);f.specificities=event_target_value(&e);f.selection=None;})/></label>
-        <p class="helper">"The default profile covers1 and2. The optional three-entry preset covers only its exact deposited parent contexts; other sources require reviewed compatible contexts."</p>
-        <details><summary>"Review profile sources, exact contexts and limitations"</summary>{move||match parsed.get(){Ok(p)=>view!{<p>{format!("{} · edition {} · {} full contexts",p.id,p.edition,p.variants.len())}</p>{p.limitations.into_iter().map(|s|view!{<p class="helper">{s}</p>}).collect_view()}{p.variants.into_iter().map(|v|view!{<details><summary>{format!("{} · {:?}{} · {} bases · core offset {}",v.id,v.family,v.subtype,v.sequence.len(),v.overlap_start)}</summary><pre>{v.sequence}</pre><p>{format!("Source record {}",v.source_id)}</p></details>}).collect_view()}{p.sources.into_iter().map(|s|view!{<p><a href=s.url target="_blank" rel="noopener noreferrer">{s.vector_name}</a>{format!(" · {}..{} · {} · SHA256 {}",s.start_1based,s.end_1based,if s.reverse_extraction{"reverse extraction"}else{"forward extraction"},s.raw_sha256)}</p>}).collect_view()}}.into_any(),Err(e)=>view!{<p role="alert">{format!("Profile not ready: {e}")}</p>}.into_any()}}</details>
-        <label>"Import reviewed full-context profile JSON"<input type="file" accept=".json,application/json" disabled=move||busy.get() on:change=import/></label>
-        <label class="checkbox-label"><input type="checkbox" disabled=move||busy.get() prop:checked=move||draft.with(|d|d.methods.multisite.as_ref().is_some_and(|f|f.reviewed)) on:change=move|e|draft.update(|d|{let f=d.methods.multisite.get_or_insert_with(Form::default);f.reviewed=event_target_checked(&e);f.selection=None;})/>"I reviewed this declared profile and its finite context scope"</label>
-        {move||draft.with(|d|d.methods.multisite.as_ref().and_then(|f|f.selection.as_ref()).map(|s|view!{<p class="helper">{format!("Saved intent: candidate {}, component {} · source context {}… . Inspect again for fresh evidence; this saved choice is not a restored verification.",s.candidate_id+1,s.component_id+1,s.source_revision.chars().take(12).collect::<String>())}</p>}))}
-        <p class="helper">"Limits: at most5 parents,16 specificity pairs,256 candidates,32 components per candidate and32MiB evidence. Search limits and possible sites remain explicit; target matching cannot close incomplete evidence."</p><p role="status">{move||status.get()}</p>
-    </section>}
+    view! {<section class="assembly-multisite-settings"><h3>"BP/LR recombination setup"</h3>
+            <crate::cloning::methods::recombination_execution::view::ExecutionControls
+                value=Memo::new(move |_|draft.with(|d|d.methods.multisite.as_ref().map(|f|f.execution.clone()).unwrap_or_default()))
+                locked=Memo::new(move |_|busy.get())
+                on_change=Callback::new(move |value|draft.update(|d|{
+                    let form=d.methods.multisite.get_or_insert_with(Form::default);
+                    form.execution=value;form.selection=None;
+                }))/>
+    <p class="helper">"Declare BP/LR site contexts for the whole original parents. Your selected source regions define a separate intended reference. Whole-parent selection does not digest, amplify or alter termini. Reference sequence search is shared by both execution modes; physical checks run only under an explicit completed-exchange hypothesis."</p>
+            <button class="button secondary" disabled=move||busy.get() on:click=move|_|draft.update(|d|{
+                if d.methods.multisite.is_none(){d.methods.multisite.get_or_insert_with(Form::default).replace_profile(Form::default());}
+                for row in &mut d.methods.rows{row.preparation=OverlapPreparation::WholeParent;row.treatment=Treatment::Keep;row.repair=None;}
+                d.methods.allow_nicked=false;
+                if let Some(f)=&mut d.methods.multisite{f.selection=None;}
+            })>"Use whole BP/LR parents without fragmentation or treatment"</button>
+            <p class="helper">"This explicit choice preserves source regions, orientation and saved primer text. It clears the selected physical preparation, end repair and treatment for this reference design."</p>
+            <div class="method-row-actions"><button class="button secondary" disabled=move||busy.get() on:click=move|_|{draft.update(|d|d.methods.multisite.get_or_insert_with(Form::default).replace_profile(Form::default()));status.set("Loaded registered1/2 contexts. Review their specific source scope.".into());}>"Registered1/2 source contexts"</button><button class="button secondary" disabled=move||busy.get() on:click=move|_|match Form::three_entry(){Ok(form)=>{draft.update(|d|d.methods.multisite.get_or_insert_with(Form::default).replace_profile(form));status.set("Loaded exact228/383/302 + VectorII LR contexts. This finite profile is not a universal kit model; p5E-MCS is an MCS cassette, not a promoter.".into());},Err(e)=>status.set(e)}>"Three-entry source-edition LR contexts"</button></div>
+            <label>"Reference reaction"<select disabled=move||busy.get() prop:value=move||draft.with(|d|if d.methods.multisite.as_ref().is_some_and(|f|f.reaction==reference::Reaction::BP){"BP"}else{"LR"}) on:change=move|e|draft.update(|d|{let f=d.methods.multisite.get_or_insert_with(Form::default);f.reaction=if event_target_value(&e)=="BP"{reference::Reaction::BP}else{reference::Reaction::LR};f.selection=None;})><option value="LR">"LR · L/R reciprocal reference exchange"</option><option value="BP">"BP · B/P reciprocal reference exchange"</option></select></label>
+            <label>"Declared specificity IDs"<input maxlength="128" disabled=move||busy.get() prop:value=move||draft.with(|d|d.methods.multisite.as_ref().map(|f|f.specificities.clone()).unwrap_or_default()) on:input=move|e|draft.update(|d|{let f=d.methods.multisite.get_or_insert_with(Form::default);f.specificities=event_target_value(&e);f.selection=None;})/></label>
+            <p class="helper">"The default profile covers1 and2. The optional three-entry preset covers only its exact deposited parent contexts; other sources require reviewed compatible contexts."</p>
+            <details><summary>"Review profile sources, exact contexts and limitations"</summary>{move||match parsed.get(){Ok(p)=>view!{<p>{format!("{} · edition {} · {} full contexts",p.id,p.edition,p.variants.len())}</p>{p.limitations.into_iter().map(|s|view!{<p class="helper">{s}</p>}).collect_view()}{p.variants.into_iter().map(|v|view!{<details><summary>{format!("{} · {:?}{} · {} bases · core offset {}",v.id,v.family,v.subtype,v.sequence.len(),v.overlap_start)}</summary><pre>{v.sequence}</pre><p>{format!("Source record {}",v.source_id)}</p></details>}).collect_view()}{p.sources.into_iter().map(|s|view!{<p><a href=s.url target="_blank" rel="noopener noreferrer">{s.vector_name}</a>{format!(" · {}..{} · {} · SHA256 {}",s.start_1based,s.end_1based,if s.reverse_extraction{"reverse extraction"}else{"forward extraction"},s.raw_sha256)}</p>}).collect_view()}}.into_any(),Err(e)=>view!{<p role="alert">{format!("Profile not ready: {e}")}</p>}.into_any()}}</details>
+            <label>"Import reviewed full-context profile JSON"<input type="file" accept=".json,application/json" disabled=move||busy.get() on:change=import/></label>
+            <label class="checkbox-label"><input type="checkbox" disabled=move||busy.get() prop:checked=move||draft.with(|d|d.methods.multisite.as_ref().is_some_and(|f|f.reviewed)) on:change=move|e|draft.update(|d|{let f=d.methods.multisite.get_or_insert_with(Form::default);f.reviewed=event_target_checked(&e);f.selection=None;})/>"I reviewed this declared profile and its finite context scope"</label>
+            {move||draft.with(|d|d.methods.multisite.as_ref().and_then(|f|f.selection.as_ref()).map(|s|view!{<p class="helper">{format!("Saved intent: candidate {}, component {} · source context {}… . Inspect again for fresh evidence; this saved choice is not a restored verification.",s.candidate_id+1,s.component_id+1,s.source_revision.chars().take(12).collect::<String>())}</p>}))}
+            <p class="helper">"Limits: at most5 parents,16 specificity pairs,256 candidates,32 components per candidate and32MiB evidence. Search limits and possible sites remain explicit; target matching cannot close incomplete evidence."</p><p role="status">{move||status.get()}</p>
+        </section>}
 }
 
 struct Evidence {
     before: Arc<Draft>,
     epoch: u64,
     fingerprint: String,
-    inputs: Vec<PlanInput>,
     report: design::MultiSiteInspection,
 }
 #[component]
@@ -141,7 +145,6 @@ pub fn MultisiteReview(
     epoch: RwSignal<u64>,
     busy: RwSignal<bool>,
     snapshot: Callback<(), Result<Workspace, String>>,
-    capture: Callback<(), Result<Vec<PlanInput>, String>>,
     guard: Callback<(), Result<(), String>>,
     target_revision: String,
     on_review: Callback<Candidate>,
@@ -201,10 +204,9 @@ pub fn MultisiteReview(
         let prepared = (|| -> Result<_, String> {
             guard.run(())?;
             let before = Arc::new(draft.get_untracked());
-            if before.methods.mode != Mode::MultiSiteReference {
+            if before.methods.mode != Mode::Recombination {
                 return Err("Choose multi-parent reference exchange first.".into());
             }
-            let inputs = capture.run(())?;
             let (catalog, construct) = assembly_batch_projection::active(&before)?;
             let frame = snapshot.run(())?;
             let fingerprint =
@@ -214,7 +216,6 @@ pub fn MultisiteReview(
             let w = Rc::new(CachedWorker::new()?);
             Ok((
                 before,
-                inputs,
                 fingerprint,
                 revision,
                 w,
@@ -225,7 +226,7 @@ pub fn MultisiteReview(
                 },
             ))
         })();
-        let (before, inputs, fingerprint, revision, w, job) = match prepared {
+        let (before, fingerprint, revision, w, job) = match prepared {
             Ok(v) => v,
             Err(e) => {
                 status.set(e);
@@ -272,7 +273,6 @@ pub fn MultisiteReview(
                     before,
                     epoch: saved_epoch,
                     fingerprint,
-                    inputs,
                     report,
                 });
                 current.run(saved.clone())?;
@@ -287,82 +287,182 @@ pub fn MultisiteReview(
             }
         });
     };
+    let apply_alive = alive.clone();
     let apply = Callback::new(
         move |(saved, selection, finalize): (
             Arc<Evidence>,
             collagene_core::cloning::recombination::Selection,
             bool,
         )| {
-            let result = (|| -> Result<(), String> {
+            if pending.get_untracked() {
+                return;
+            }
+            let prepared = (|| -> Result<_, String> {
                 current.run(saved.clone())?;
-                let document = saved
+                if !saved.report.batch.documents.iter().any(|document| {
+                    document.selection.candidate_id == selection.candidate_id
+                        && document.selection.component_id == selection.component_id
+                }) || saved
                     .report
-                    .batch
-                    .documents
-                    .iter()
-                    .find(|d| d.selection == selection)
-                    .ok_or("Selected reciprocal component is unavailable.")?;
+                    .selection(selection.candidate_id, selection.component_id)
+                    .map_err(|error| error.to_string())?
+                    != selection
+                {
+                    return Err(
+                        "Selected reciprocal component is unavailable or has another geometry pin."
+                            .into(),
+                    );
+                }
                 let mut next = saved.before.as_ref().clone();
-                let form = next
-                    .methods
+                next.methods
                     .multisite
                     .as_mut()
-                    .ok_or("Reference profile unavailable.")?;
-                let request = form.request()?;
-                form.selection = Some(ComponentIntent {
+                    .ok_or("BP/LR profile unavailable.")?
+                    .selection = Some(ComponentIntent {
                     batch_revision: selection.batch_revision.clone(),
                     candidate_id: selection.candidate_id,
                     component_id: selection.component_id,
                     source_revision: saved.report.source_revision.clone(),
                 });
-                let roles = next.methods.role_ids(saved.inputs.len())?;
-                if document.selection.batch_revision != saved.report.batch.batch_revision {
-                    return Err("Component source binding differs.".into());
-                }
-                let plan = DesignPlan {
-                    standard: next.methods.standard_declaration()?,
-                    name: format!(
-                        "{} · {:?} reference exchange",
-                        next.name, request.reaction.reaction
-                    ),
-                    target_revision: target_revision.get_value(),
-                    inputs: saved.inputs.clone(),
-                    steps: vec![Operation::MultiSiteRecombineReference {
-                        sources: roles
-                            .iter()
-                            .map(|r| TopoSource {
-                                role: r.role.clone(),
-                                source: Source::Input(r.input_id.clone()),
-                            })
-                            .collect(),
-                        request,
-                        selection,
-                    }],
-                };
                 next = if next.alternatives.is_some() {
                     crate::assembly::draft::assembly_alternatives::save_active(&next)?
                 } else {
                     next.validate()?;
                     next
                 };
-                draft.set(next);
-                let candidate = Candidate::new(plan);
-                if finalize {
-                    on_finalize.run(candidate)?;
-                } else {
-                    on_review.run(candidate);
-                }
-                Ok(())
+                let (design, construct) = assembly_batch_projection::active(&next)?;
+                let frame = snapshot.run(())?;
+                let revision = design::inspect_multisite_revision(&design, &construct, &frame)
+                    .map_err(|error| error.to_string())?;
+                let worker = Rc::new(CachedWorker::new()?);
+                Ok((next, design, construct, frame, revision, worker))
             })();
-            match result{Ok(())=>status.set("Explicit component intent saved and passed to the existing independent-target plan review. Reference-only incompleteness remains visible.".into()),Err(e)=>status.set(e)}
+            let (next, design, construct, frame, revision, w) = match prepared {
+                Ok(value) => value,
+                Err(error) => {
+                    status.set(error);
+                    return;
+                }
+            };
+            generation.update(|value| *value = value.wrapping_add(1));
+            let token = generation.get_untracked();
+            worker.set_value(Some(w.clone()));
+            pending.set(true);
+            let alive = apply_alive.clone();
+            spawn_local(async move {
+                let response = w
+                    .ask(Request {
+                        id: token,
+                        revision: revision.clone(),
+                        job: AnalysisJob::CompileCombinatorialRecombination {
+                            workspace: frame,
+                            design,
+                            construct,
+                        },
+                    })
+                    .await;
+                w.close();
+                if !alive.load(Ordering::Relaxed) || generation.get_untracked() != token {
+                    return;
+                }
+                pending.set(false);
+                worker.set_value(None);
+                let checked = (|| -> Result<(), String> {
+                    current.run(saved.clone())?;
+                    let response = response?;
+                    if response.id != token || response.revision != revision {
+                        return Err("Compiled BP/LR request binding changed.".into());
+                    }
+                    let plan = match response.result {
+                        AnalysisResult::CombinatorialRecombinationCompiled(plan) => plan,
+                        AnalysisResult::Error(error) => return Err(error),
+                        _ => return Err("Unexpected BP/LR compilation response.".into()),
+                    };
+                    if plan.target_revision != target_revision.get_value() {
+                        return Err("The compiled independent target changed.".into());
+                    }
+                    let candidate = Candidate::new(plan);
+                    // Publish only the validated native compiled intent. Physical
+                    // source admission and target agreement still require Verify.
+                    draft.set(next);
+                    if finalize {
+                        on_finalize.run(candidate)?;
+                    } else {
+                        on_review.run(candidate);
+                    }
+                    Ok(())
+                })();
+                match checked {
+                Ok(())=>status.set("Component intent compiled. Verify the independent target and physical assumptions before creating outputs.".into()),
+                Err(error)=>status.set(error),
+            }
+            });
         },
     );
-    view! {<section class="assembly-multisite-review"><h3>"Inspect whole-parent reference exchange"</h3><p class="helper">"The intended reference above was frozen from your original source-region choices before this computation. Both desired and reciprocal components remain inspectable. A saved component choice is intent, not verified chemistry."</p><button class="button primary" disabled=move||busy.get()||pending.get() on:click=inspect>"Inspect reciprocal reference components"</button><button class="text-tool" disabled=move||!pending.get() on:click=move|_|cancel.run(())>"Cancel reference inspection"</button><p role="status">{move||status.get()}</p>
-        {move||evidence.get().map(|saved|{
-            let batch=&saved.report.batch;let count=batch.documents.len();let pages=count.max(1).div_ceil(8);let start=page.get().min(pages-1)*8;
-            let notes=batch.reference.warnings.iter().chain(&batch.reference.limits).chain(&batch.reference.unsupported).chain(&batch.warnings).map(|s|view!{<p class="helper">{s.clone()}</p>}).collect_view();
-            let docs=batch.documents.iter().skip(start).take(8).map(|d|{let selected=d.selection.clone();let saved=saved.clone();let for_finalize=saved.clone();let finalized=selected.clone();let preview=d.molecule.sequence.as_str().chars().take(240).collect::<String>();view!{<article class="candidate-review"><h4>{format!("Candidate {} · component {}",selected.candidate_id+1,selected.component_id+1)}</h4><p>{format!("{} bases · {:?} · {} reciprocal components retained · {} mapped features",d.molecule.sequence.len(),d.molecule.topology,d.reciprocal_components.len(),d.molecule.features.len())}</p><pre>{format!("{}{}",preview,if d.molecule.sequence.len()>240{"… (preview only)"}else{""})}</pre><details><summary>"Exact identity and reciprocal component inventory"</summary><p>{format!("Reference revision {}",d.reference_product_revision)}</p>{d.reciprocal_components.iter().map(|c|view!{<p>{format!("Component {} · {} bases · {:?} · {}",c.component_id+1,c.length,c.topology,c.reference_revision)}</p>}).collect_view()}{d.warnings.iter().map(|s|view!{<p>{s.clone()}</p>}).collect_view()}</details><button class="button primary" disabled=move||busy.get() on:click=move|_|apply.run((saved.clone(),selected.clone(),false))>"Use this component and review plan"</button><button class="button secondary" disabled=move||busy.get() on:click=move|_|apply.run((for_finalize.clone(),finalized.clone(),true))>"Use this component and prepare outputs"</button></article>}}).collect_view();
-            view!{<p>{format!("{} candidates · {} reciprocal documents · declared search {}",batch.reference.candidates.len(),count,if batch.reference.complete{"complete within its scope"}else{"incomplete"})}</p>{notes}{docs}<div class="method-row-actions"><button class="text-tool" disabled=page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous components"</button><span>{format!("Page {} of {}",page.get()+1,pages)}</span><button class="text-tool" disabled=page.get()+1>=pages on:click=move|_|page.update(|p|*p=(*p+1).min(pages-1))>"Next components"</button></div>}
-        })}
-    </section>}
+    view! {
+        <section class="assembly-multisite-review">
+            <h3>"Inspect whole-parent BP/LR geometry"</h3>
+            <p class="helper">"The intended construct is independent of this geometry search. Reciprocal components remain visible. Completed physical execution requires fresh source and chemistry checks in Verify."</p>
+            <button class="button primary" disabled=move || busy.get() || pending.get()
+                on:click=inspect>"Inspect reciprocal components"</button>
+            <button class="text-tool" disabled=move || !pending.get()
+                on:click=move |_| cancel.run(())>"Cancel inspection"</button>
+            <p role="status">{move || status.get()}</p>
+            {move || evidence.get().map(|saved| {
+                let batch=&saved.report.batch;
+                let count=batch.documents.len();
+                let pages=count.max(1).div_ceil(8);
+                let start=page.get().min(pages-1)*8;
+                let notes=batch.reference.warnings.iter().chain(&batch.reference.limits)
+                    .chain(&batch.reference.unsupported).chain(&batch.warnings)
+                    .map(|note|view!{<p class="helper">{note.clone()}</p>}).collect_view();
+                let documents=batch.documents.iter().skip(start).take(8).map(|document| {
+                    let selection=match saved.report.selection(document.selection.candidate_id,document.selection.component_id) {
+                        Ok(selection)=>selection,
+                        Err(error)=>return view!{<p role="alert">{error.to_string()}</p>}.into_any(),
+                    };
+                    let review=saved.clone();let finalize=saved.clone();let final_selection=selection.clone();
+                    let label=format!("Candidate {} · component {}",selection.candidate_id+1,selection.component_id+1);
+                    let preview=document.molecule.sequence.as_str().chars().take(240).collect::<String>();
+                    view! {
+                        <article class="candidate-review">
+                            <h4>{label}</h4>
+                            <p>{format!("{} bases · {:?} · {} reciprocal components retained · {} mapped features",
+                                document.molecule.sequence.len(),document.molecule.topology,
+                                document.reciprocal_components.len(),document.molecule.features.len())}</p>
+                            <pre>{format!("{}{}",preview,if document.molecule.sequence.len()>240 {"… (preview only)"}else{""})}</pre>
+                            <details><summary>"Identity and reciprocal component inventory"</summary>
+                                <p>{format!("Reference revision {}",document.reference_product_revision)}</p>
+                                {document.reciprocal_components.iter().map(|component|view! {
+                                    <p>{format!("Component {} · {} bases · {:?} · {}",component.component_id+1,
+                                        component.length,component.topology,component.reference_revision)}</p>
+                                }).collect_view()}
+                                {document.warnings.iter().map(|warning|view!{<p>{warning.clone()}</p>}).collect_view()}
+                            </details>
+                            <button class="button primary" disabled=move || busy.get() || pending.get()
+                                on:click=move |_|apply.run((review.clone(),selection.clone(),false))>
+                                "Use this component and review plan"
+                            </button>
+                            <button class="button secondary" disabled=move || busy.get() || pending.get()
+                                on:click=move |_|apply.run((finalize.clone(),final_selection.clone(),true))>
+                                "Use this component and prepare outputs"
+                            </button>
+                        </article>
+                    }.into_any()
+                }).collect_view();
+                view! {
+                    <p>{format!("{} candidates · {count} reciprocal documents · declared search {}",
+                        batch.reference.candidates.len(),if batch.reference.complete {"complete within its scope"}else{"incomplete"})}</p>
+                    {notes}{documents}
+                    <div class="method-row-actions">
+                        <button class="text-tool" disabled=page.get()==0
+                            on:click=move |_|page.update(|page|*page=page.saturating_sub(1))>"Previous components"</button>
+                        <span>{format!("Page {} of {pages}",page.get()+1)}</span>
+                        <button class="text-tool" disabled=page.get()+1>=pages
+                            on:click=move |_|page.update(|page|*page=(*page+1).min(pages-1))>"Next components"</button>
+                    </div>
+                }
+            })}
+        </section>
+    }
 }

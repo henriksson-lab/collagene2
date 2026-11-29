@@ -724,13 +724,15 @@ pub fn build(plan: &DesignPlan, target: &Molecule, options: &Options) -> Result<
                     origin.product.event_id
                 ),
             ),
-            Operation::MultiSiteRecombineReference { .. } => warning(
-                &mut builder.warnings,
-                format!(
-                    "Step {} MultiSite reference exchange supplies no PCR oligos. No attachment-site primer or upstream entry-clone preparation was inferred; only separately declared typed PCR steps contribute primers.",
-                    index + 1
-                ),
-            ),
+            Operation::MultiSiteRecombineReference { .. } | Operation::PhysicalRecombine { .. } => {
+                warning(
+                    &mut builder.warnings,
+                    format!(
+                        "Step {} BP/LR exchange supplies no PCR oligos. No attachment-site primer or upstream entry-clone preparation was inferred; only separately declared typed PCR steps contribute primers.",
+                        index + 1
+                    ),
+                )
+            }
             Operation::Topo { .. }
             | Operation::CheckedTopo { .. }
             | Operation::TopoActions { .. } => {

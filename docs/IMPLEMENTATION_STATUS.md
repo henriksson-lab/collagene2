@@ -13,15 +13,12 @@ scientific operations use Rust libraries, without external scientific programs.
 
 | Item | Current version |
 | --- | --- |
-| Worker protocol | 131 |
-| Candidate / workspace plan | 32 / 30 |
-| Assembly draft / batch / release | 21 / 4 / 2 |
-| Scientific / search engine | science-36 / sequence-search-2 |
-| Construct QC options / engine | 2 / construct-qc-2 |
-| Material derivation / digest export | 3 / material-digest-export-3 |
-| Documentary image engine | documentary-image-1 |
-| Desktop sync | 5 |
-| Native MCP tools | 219 |
+| Worker protocol | 147 |
+| Candidate / workspace plan | 40 / 38 |
+| Active assembly draft / combinatorial design | 29 / 6 |
+| Scientific engine | science-44 |
+| Physical recombination model / engine | lambda-int-completed-exchange-1 / physical-recombination-1 |
+| Native MCP tools | 236 |
 
 Cloning methods, supported external format profiles and platforms are summarized
 in the [README](../README.md). Current workflows include target verification,
@@ -71,9 +68,17 @@ with shared bounded searches and indeterminate uncertainty. The assembly-standar
 catalogue now includes the scoped RFC1000 Level-0 documented-body profile. Final
 native/WASM compilation and all 86 focused cases pass. [Integration evidence](audits/reaction-elements-current-integration.json) · [Reaction choices](CLONING_REACTION_CONDITIONS.md).
 
+The saved-product/physical-exchange batch adds guarded continuation from actual
+retained products, conditional physical BP/LR and selected MultiSite execution,
+reciprocal products, inherited strand/modification evidence and MCP discovery.
+Native and WASM compilation, **107 focused cases** and the default **236-tool MCP
+stdio check pass**. Activity remains an explicit hypothesis; no experimental
+success or isolation is inferred. [Current integration evidence](audits/physical-exchange-current-integration.json).
+Compact multistage ancestry display and global hierarchy optimization remain open.
+
 ## Verification and CI
 
-Native and web/worker WASM checks pass. The connected batch executes **302 unique
+An earlier connected batch passed native and web/worker WASM checks and **302 unique
 focused cases**, including the four oversized-source cases found by the preceding
 scientific CI, image codec/admission/orientation, native archive/transport, actual
 in-memory MCP and UI state models. All 1,449 prior names in the 19 compared harnesses

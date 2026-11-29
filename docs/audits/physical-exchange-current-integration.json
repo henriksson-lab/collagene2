@@ -1,0 +1,2845 @@
+{
+  "recorded_at": "2026-11-29T03:03:17.945582+00:00",
+  "scope": "Conditional native physical BP/LR/MultiSite reconstruction, exact saved-product assembly continuation, worker geometry/compilation and MCP discovery/inspection/typed-plan integration.",
+  "source": {
+    "captured_at": "2026-11-29T03:01:22.087824+00:00",
+    "base_commit": "7151cef5bbb619e7c9db6904a3004f868b5823b9",
+    "changed_input_files": {
+      "crates/core/src/chemistry/tracked_duplex.rs": {
+        "sha256": "d158fafca9d15ccb154ac30037d51302eca22b9fae6fe728a1b941b74789255b",
+        "bytes": 73987
+      },
+      "crates/core/src/cloning/assembly/library_history.rs": {
+        "sha256": "c3a62680277b8cd7649fe302b82fcc1f5adac6a13901a1f3f89c6d3f11e059b0",
+        "bytes": 19404
+      },
+      "crates/core/src/cloning/recombination/mod.rs": {
+        "sha256": "2997044af6cec80efba6071414da86eb58960618d65fd46733a84acf37b27bce",
+        "bytes": 50432
+      },
+      "crates/core/src/cloning/recombination/multisite.rs": {
+        "sha256": "da2a2c7482844338252e38f3ee2f14997ef0afc3536906a4cd93c702a2630c37",
+        "bytes": 36737
+      },
+      "crates/core/src/cloning/recombination/physical/independent_tests.rs": {
+        "sha256": "fe35e010a7faec830e3a982aec17c61343cee6bfea54904832934464c0e0089a",
+        "bytes": 14452
+      },
+      "crates/core/src/cloning/recombination/physical/mod.rs": {
+        "sha256": "a187ad8fc4dd7b5ef6f69b14971fe89d5730718b966de89461c0fb78b869fdcb",
+        "bytes": 57915
+      },
+      "crates/core/src/cloning/recombination/physical/plan.rs": {
+        "sha256": "ed1b0e6e1a8fc4c03157b703ef443158998ccfce190667e8015ad13ebfcc3dcb",
+        "bytes": 5700
+      },
+      "crates/core/src/cloning/recombination/physical/strand_state.rs": {
+        "sha256": "51a8c410a71f801bebcb70d27ca547bc9203ac3197bd73ba0223d45e6bd67528",
+        "bytes": 8756
+      },
+      "crates/core/src/documents/workspace.rs": {
+        "sha256": "ca85a33b3bddea494ac60d8fbe8e810ab6a7b6a17a88c1308e19f0e36818bbb1",
+        "bytes": 54931
+      },
+      "crates/core/src/output/pdf.rs": {
+        "sha256": "f22af75d646f573fef60ca8945f0c30e0ef7f1f9810674ac8071f00c1aade8a5",
+        "bytes": 105870
+      },
+      "crates/core/src/planning/combinatorial/mod.rs": {
+        "sha256": "c99268a5db101fecbfbcf9df3f9068aebb1761b413e39cd010bf491fc3b5a7ee",
+        "bytes": 91297
+      },
+      "crates/core/src/planning/combinatorial/recombination.rs": {
+        "sha256": "dea9dc393bce9c9c7e422b8af47b5869fa56ada34a37da0ba795f7e86177f418",
+        "bytes": 5378
+      },
+      "crates/core/src/planning/editing.rs": {
+        "sha256": "76750324892df7188db8e78305ab5c0be863df4fff27157fb29c880f192d3f82",
+        "bytes": 12461
+      },
+      "crates/core/src/planning/oligos.rs": {
+        "sha256": "a784207dd43e8b8876a1af7719ef9d7c9baefe7698e8cf362960cf4eacc7314e",
+        "bytes": 41268
+      },
+      "crates/core/src/planning/plan.rs": {
+        "sha256": "a10462472bfa37d69dd1d53c17cd750f45ece5e4ce8dbdf75cbf953ee3b44ec1",
+        "bytes": 17346
+      },
+      "crates/core/src/protocol/envelope.rs": {
+        "sha256": "1062b82ddf70fba297293c3c43ea2348e6977bd225d2cd94a71c22d84c8cb798",
+        "bytes": 8989
+      },
+      "crates/core/src/protocol/execution/router.rs": {
+        "sha256": "b48faefcdddd086288658af565e564ca32b0b1d631559bc012c180816360bc8c",
+        "bytes": 40344
+      },
+      "crates/core/src/protocol/request.rs": {
+        "sha256": "56577b457d4541a5a082d2c1e4f49469b8a593a76cfdf5e04e8fa18052967090",
+        "bytes": 36889
+      },
+      "crates/core/src/protocol/response.rs": {
+        "sha256": "0bcdd8bab9dd6ca9902731bfd700bc283312ba66274757d95ecf30ce03fe80e1",
+        "bytes": 46282
+      },
+      "crates/core/src/protocol/schema.rs": {
+        "sha256": "1666c1ce923e356407c43e926c6c0645eb290f7ec40f2f82d6c1c983781d8956",
+        "bytes": 53137
+      },
+      "crates/core/src/verification/checks.rs": {
+        "sha256": "b90999dbc064dd3394fffc951bb0b78fc7862661abdb10ecce2398df639bdc71",
+        "bytes": 13611
+      },
+      "crates/core/src/verification/engine/execution.rs": {
+        "sha256": "c75d12477f7e9f1b789677d7dc0f667fc5d16c2df50d5e7cbe3bd6ff900dce94",
+        "bytes": 34354
+      },
+      "crates/core/src/verification/engine/operation.rs": {
+        "sha256": "17f70c1f31caf18a630bdf3fbabcc817b9abfe5309280da4c09c87e752df1550",
+        "bytes": 142067
+      },
+      "crates/core/src/verification/evidence.rs": {
+        "sha256": "81db9a8c95712b90682004e034feef485a214797c695cf4226389962c010661b",
+        "bytes": 32164
+      },
+      "crates/core/src/verification/mod.rs": {
+        "sha256": "d03757e661a9ce9f1dce9e4198e5e10ece9f4e27630cfa9e2d8094a0d0120ef8",
+        "bytes": 364
+      },
+      "crates/core/src/verification/output.rs": {
+        "sha256": "9090b14c13db9659601cc36158a014bd2fb8271b0c632c04a0f4e6dfc1540e89",
+        "bytes": 52791
+      },
+      "crates/core/src/verification/replay_budget.rs": {
+        "sha256": "42c7975762ef5965c72069322bfa321d8b5ed5244b8110415f2c18c898be176b",
+        "bytes": 5626
+      },
+      "crates/core/src/verification/sources.rs": {
+        "sha256": "9cedb0a287a6c64114641d3aef4f15fd8a9acbdb28d5066a39569f4ec4bca7dc",
+        "bytes": 25031
+      },
+      "crates/core/tests/assembly/combinatorial/combinatorial_physical.rs": {
+        "sha256": "8ede0d84393d7d6cf0ae43b1447975bf9c5dae1c62e87928b9f7be38c56326f6",
+        "bytes": 10778
+      },
+      "crates/core/tests/assembly/combinatorial/mod.rs": {
+        "sha256": "ba9cdf80d43a3e7e75a5eff43d5c5c511a38926f41465a83987c4dda15219889",
+        "bytes": 476
+      },
+      "crates/core/tests/assembly/combinatorial/physical_protocol.rs": {
+        "sha256": "dc53b9b169b1ba2e7cb77b3aeb829cbbd78d0c146f794a113350e144b78d16a0",
+        "bytes": 5592
+      },
+      "crates/core/tests/cloning/recombination/mod.rs": {
+        "sha256": "f1dc85fe0adf9c6720ad9b1b9d9387e6a767ac13b7c8ef3b746a859d609fa0ab",
+        "bytes": 238
+      },
+      "crates/core/tests/cloning/recombination/physical_gateway.rs": {
+        "sha256": "658a0c2169919e281a9770aae61c9a949082a2a8ac4a637c698d2faabcc09c4d",
+        "bytes": 26829
+      },
+      "crates/mcp/src/lib.rs": {
+        "sha256": "c7215b6b3956328f14a3ac289b04ef526c9d608084cd042e5d2d47c62f2d2439",
+        "bytes": 223
+      },
+      "crates/mcp/src/tools/assembly/combinatorial_tools.rs": {
+        "sha256": "ae615d99e942d48c052715f6b87d5952677868ab6cf7e407664defa4ba18414b",
+        "bytes": 29962
+      },
+      "crates/mcp/src/tools/assembly/intents.rs": {
+        "sha256": "395ddd4f5f9fb4b83c631e4e12ee27b2571eaba3b140d0fc35bdb3a51dd60e5d",
+        "bytes": 43947
+      },
+      "crates/mcp/src/tools/assembly/mod.rs": {
+        "sha256": "6ab538b0d90918ae370d83e2992740b2b832564fcecaed5e16f67b27d6efef3f",
+        "bytes": 123833
+      },
+      "crates/mcp/src/tools/assembly/physical_recombination_tools.rs": {
+        "sha256": "cfdae6a78714118824437b5b044584c8b0a598579a452816dd4f246933751699",
+        "bytes": 5737
+      },
+      "crates/mcp/tests/methods/recombination/mod.rs": {
+        "sha256": "5a054fda61c8bdcb101a0e1f68e5fb2759c3367e9c75657fcd27558e123b997f",
+        "bytes": 95
+      },
+      "crates/mcp/tests/methods/recombination/physical_recombination_tools.rs": {
+        "sha256": "954e25379aaed663d241c32b4b2f5dc0135fef336b23dda5b30fcbcb9585aa16",
+        "bytes": 10504
+      },
+      "crates/recombination/src/lib.rs": {
+        "sha256": "4fcf1da0c9531b7893dd87463b05d0d1921cb24c0c7de67dd3eab72b5be6e816",
+        "bytes": 61557
+      },
+      "crates/recombination/src/multisite.rs": {
+        "sha256": "035fa709c8c1aa12d0a76667d07b8532225b8bd451ecbb30908a5f0a6507d2ca",
+        "bytes": 47927
+      },
+      "crates/recombination/src/multisite/physical_tests.rs": {
+        "sha256": "2c68cf40b50d1946e0a48cf03c42a733d940bce016f9cb9f4b5f4cb1a3d659b5",
+        "bytes": 1857
+      },
+      "crates/recombination/src/physical.rs": {
+        "sha256": "addd6b369050c6de2be948358d7a6603bf66636dac507f22929f69fdc9023b0a",
+        "bytes": 21696
+      },
+      "crates/recombination/src/physical/tests.rs": {
+        "sha256": "cbdf2f1dd073cd00e0589874556c6a860e5f52b0d285ce7eb218b0051d9d9401",
+        "bytes": 7786
+      },
+      "crates/recombination/tests/physical_capture.rs": {
+        "sha256": "64fc986bbf56fd02ef84c68a5eef3d9debcc4f83124de741250c1619d88a84e5",
+        "bytes": 6183
+      },
+      "crates/web/src/app/mod.rs": {
+        "sha256": "11e6fab8a6457caa8005934616d2ece505b7e445a5ec3f1a1dc7d81aaee96f44",
+        "bytes": 242416
+      },
+      "crates/web/src/assembly/draft/assembly_multisite_view.rs": {
+        "sha256": "1ca152651aea0cf35cc4ed9393ca70312331746fc05579929a42f4d0426756fe",
+        "bytes": 26104
+      },
+      "crates/web/src/assembly/draft/assembly_strategy_view.rs": {
+        "sha256": "5a54a2e638d948a5747fe07c58f767df998e10afaff7d38184a99eb0a6f084f1",
+        "bytes": 1959
+      },
+      "crates/web/src/assembly/draft/assembly_workspace.rs": {
+        "sha256": "c51b89a6bf186f5280161e31e166dc06817b6197851538ae7a1a92a8eb4afdef",
+        "bytes": 114766
+      },
+      "crates/web/src/assembly/draft/continuation/mod.rs": {
+        "sha256": "d51fe7b43e985885f837c5dafbf0a02c4067b06070bdca27905fe180ae61dbce",
+        "bytes": 177
+      },
+      "crates/web/src/assembly/draft/continuation/model.rs": {
+        "sha256": "a268e85a0ff49b979f9a8641aac03e28823d62b91ace188118e66d144a9c2e93",
+        "bytes": 9804
+      },
+      "crates/web/src/assembly/draft/continuation/tests.rs": {
+        "sha256": "0a83362397957bff313315ed53d1a6eb85eb4d104c8ba43dcb764eaf06daed5f",
+        "bytes": 17320
+      },
+      "crates/web/src/assembly/draft/continuation/view.rs": {
+        "sha256": "f6f85d7a73fc56bc9f2ab906025ef00e939f782201c65ee4da06681514269da0",
+        "bytes": 13724
+      },
+      "crates/web/src/assembly/draft/mod.rs": {
+        "sha256": "95d7b5009b6ef866339f5c67fc9413b1a1307ba4916b5245a21ed50946ee0352",
+        "bytes": 972
+      },
+      "crates/web/src/assembly/draft/model/mod.rs": {
+        "sha256": "4da6e8b84b00a78a34d323a008e463dc6483928e71d120494ec2d371b28d47d4",
+        "bytes": 59810
+      },
+      "crates/web/src/assembly/draft/model/tests/tailing_tests.rs": {
+        "sha256": "00296cebbc5c7e85d7e26ef0f55d5248542e2944802aa6574053cf59ea65696c",
+        "bytes": 12174
+      },
+      "crates/web/src/assembly/library/assembly_batch_projection.rs": {
+        "sha256": "3d4063cc8b958516734dfc2d4edfb3e9a734d50abbdcc82bb88f50a05bc5f270",
+        "bytes": 65852
+      },
+      "crates/web/src/assembly/library/tests/paired_oligo_library.rs": {
+        "sha256": "7a62b693faec14654f3d68b7e46fbf9bfc31708131eec34bd49d94a5ca63cfe4",
+        "bytes": 13343
+      },
+      "crates/web/src/assembly/primer_design/assembly_extension_primer_model.rs": {
+        "sha256": "4026049f5ec9e05ac31f8803ec5c68255e2599bc295cc4c2119eac795ae0ed84",
+        "bytes": 57612
+      },
+      "crates/web/src/assembly/primer_design/assembly_extension_primer_view.rs": {
+        "sha256": "c18597ff7271097b648394c8fbc3623e2690895ed2a570305ad2bad842de47ae",
+        "bytes": 17653
+      },
+      "crates/web/src/assembly/review/assembly_finalize.rs": {
+        "sha256": "1cc23ddf02c37209f7591ca9d7bf5c7591597be97af2c295e1ce5db7a593a5f8",
+        "bytes": 22366
+      },
+      "crates/web/src/assembly/review/assembly_product_model.rs": {
+        "sha256": "b292c2b65c9933a3e45eb99932a5ac8c3c341b4bbd2bcd1b1a3978da08dcac89",
+        "bytes": 19568
+      },
+      "crates/web/src/cloning/methods/mod.rs": {
+        "sha256": "906bc1bb9a025563df1925b6ac1c269dd9e0f400b193bd297e743cea33b14f3e",
+        "bytes": 1123
+      },
+      "crates/web/src/cloning/methods/multisite.rs": {
+        "sha256": "1cb0fca9da86663264b24c8768134b297d406026885dfb6bb7007e197897e70d",
+        "bytes": 27327
+      },
+      "crates/web/src/cloning/methods/multisite_form.rs": {
+        "sha256": "3afb5ea36ac253e67054ebdc095d7b182dee7a77d6a95326460f0faae0a7dd09",
+        "bytes": 8743
+      },
+      "crates/web/src/cloning/methods/recombination.rs": {
+        "sha256": "b0f2cf539501eaeb25abd1b8d39d39a5128283d6f2b696ba7bab8bf45c04adba",
+        "bytes": 28492
+      },
+      "crates/web/src/cloning/methods/recombination_execution/mod.rs": {
+        "sha256": "8721c471bac489fea2a826266f23f7a14b89b301b52ef5c4ca43604834949ed0",
+        "bytes": 163
+      },
+      "crates/web/src/cloning/methods/recombination_execution/model.rs": {
+        "sha256": "d8fec302453fa45cb569e221cb833b2eee6de4981ac47b604a79843cf297c445",
+        "bytes": 2878
+      },
+      "crates/web/src/cloning/methods/recombination_execution/parents.rs": {
+        "sha256": "bce95c5162a7450d888f7c6533a80e14fbeca783028cdded29a7fba38e21f112",
+        "bytes": 5312
+      },
+      "crates/web/src/cloning/methods/recombination_execution/view.rs": {
+        "sha256": "2a4e7768998c90b2911d74265fceb3378710cb4b15ecd15bbdbe4ba401e42003",
+        "bytes": 4785
+      },
+      "crates/web/src/cloning/preparation/cloning_methods.rs": {
+        "sha256": "46ae15edd26978f9e6654a1374cc96fcfaca873c0fc4b9410f25f6c5d5c1f5d4",
+        "bytes": 51582
+      },
+      "crates/web/src/cloning/preparation/cloning_methods_model.rs": {
+        "sha256": "ac9d0b1e6c9cc0355aee412551a84037039e51dde584dd5f19e5fa6057dd7298",
+        "bytes": 69146
+      },
+      "crates/web/src/cloning/preparation/cloning_preparations.rs": {
+        "sha256": "bce249250f99175ef49a6b89ff72c810d169d115f915f804d768b4d1c458a31e",
+        "bytes": 55948
+      },
+      "crates/web/src/cloning/preparation/review/mod.rs": {
+        "sha256": "9e02f2e889eaa271b296d42076ec62bde0eeb7e46d0ee7bcd729a61293bc015a",
+        "bytes": 79527
+      },
+      "crates/web/src/history/run_capture.rs": {
+        "sha256": "c624f461cd7022a79d9f3929aa33d3c9944918628af228ad44377fdc80745d33",
+        "bytes": 43988
+      },
+      "crates/web/src/history/run_event_model.rs": {
+        "sha256": "e37fc8fcb34561ce1e5c946d5661d58e1ff9280d273fcef11924b7ee507262fb",
+        "bytes": 18262
+      },
+      "crates/web/src/history/run_event_view.rs": {
+        "sha256": "639bb28a899dc1b5b6ddaa0dfc2576f3f2a77e45bf281227f95092696a66134e",
+        "bytes": 5344
+      },
+      "crates/web/src/protocol/plan_editing_view.rs": {
+        "sha256": "d129d51805df12ef287af3adf3eafe8fbb58abb50831c6113f29b6459c671158",
+        "bytes": 50331
+      },
+      "crates/web/src/protocol/step_description.rs": {
+        "sha256": "e321446931b185df1c9a825539f545eb9314fae5122029f76c7221a0586781a8",
+        "bytes": 18196
+      },
+      "crates/web/src/protocol/verification_view.rs": {
+        "sha256": "015f141da75452554f0938ccf6674a3a9abb9d2c5a60f0d7cbe57de9e16331ac",
+        "bytes": 9383
+      }
+    }
+  },
+  "compilation": {
+    "native": {
+      "exit_code": 0,
+      "seconds": 11.267816305160522,
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-core",
+        "-p",
+        "collagene-mcp",
+        "-p",
+        "collagene-web",
+        "-p",
+        "collagene-recombination",
+        "-p",
+        "collagene-desktop-host",
+        "-p",
+        "collagene-desktop-mcp",
+        "-p",
+        "collagene-desktop-sync-host",
+        "-p",
+        "collagene-library-host",
+        "-p",
+        "collagene-library-sharing",
+        "-p",
+        "collagene-repository",
+        "-p",
+        "collagene-design-exchange",
+        "--features",
+        "collagene-core/json-schema",
+        "--no-run",
+        "--message-format=json"
+      ],
+      "env": {
+        "TMPDIR": "/big/temp/collagene2-tmp",
+        "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_TEST_DEBUG": "0"
+      }
+    },
+    "wasm": {
+      "exit_code": 0,
+      "seconds": 137.84147572517395,
+      "command": [
+        "cargo",
+        "check",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-web",
+        "--bins",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--message-format=json"
+      ],
+      "env": {
+        "TMPDIR": "/big/temp/collagene2-tmp",
+        "CARGO_TARGET_DIR": "/big/temp/collagene2-lean-target",
+        "CARGO_INCREMENTAL": "0",
+        "CARGO_PROFILE_DEV_DEBUG": "0",
+        "CARGO_PROFILE_TEST_DEBUG": "0"
+      }
+    }
+  },
+  "native_compilation_source": {
+    "captured_at": "2026-11-29T02:57:30.116264+00:00",
+    "base_commit": "7151cef5bbb619e7c9db6904a3004f868b5823b9",
+    "changed_input_files": {
+      "crates/core/src/chemistry/tracked_duplex.rs": {
+        "sha256": "d158fafca9d15ccb154ac30037d51302eca22b9fae6fe728a1b941b74789255b",
+        "bytes": 73987
+      },
+      "crates/core/src/cloning/assembly/library_history.rs": {
+        "sha256": "c3a62680277b8cd7649fe302b82fcc1f5adac6a13901a1f3f89c6d3f11e059b0",
+        "bytes": 19404
+      },
+      "crates/core/src/cloning/recombination/mod.rs": {
+        "sha256": "2997044af6cec80efba6071414da86eb58960618d65fd46733a84acf37b27bce",
+        "bytes": 50432
+      },
+      "crates/core/src/cloning/recombination/multisite.rs": {
+        "sha256": "da2a2c7482844338252e38f3ee2f14997ef0afc3536906a4cd93c702a2630c37",
+        "bytes": 36737
+      },
+      "crates/core/src/cloning/recombination/physical/independent_tests.rs": {
+        "sha256": "fe35e010a7faec830e3a982aec17c61343cee6bfea54904832934464c0e0089a",
+        "bytes": 14452
+      },
+      "crates/core/src/cloning/recombination/physical/mod.rs": {
+        "sha256": "a187ad8fc4dd7b5ef6f69b14971fe89d5730718b966de89461c0fb78b869fdcb",
+        "bytes": 57915
+      },
+      "crates/core/src/cloning/recombination/physical/plan.rs": {
+        "sha256": "ed1b0e6e1a8fc4c03157b703ef443158998ccfce190667e8015ad13ebfcc3dcb",
+        "bytes": 5700
+      },
+      "crates/core/src/cloning/recombination/physical/strand_state.rs": {
+        "sha256": "51a8c410a71f801bebcb70d27ca547bc9203ac3197bd73ba0223d45e6bd67528",
+        "bytes": 8756
+      },
+      "crates/core/src/documents/workspace.rs": {
+        "sha256": "ca85a33b3bddea494ac60d8fbe8e810ab6a7b6a17a88c1308e19f0e36818bbb1",
+        "bytes": 54931
+      },
+      "crates/core/src/output/pdf.rs": {
+        "sha256": "f22af75d646f573fef60ca8945f0c30e0ef7f1f9810674ac8071f00c1aade8a5",
+        "bytes": 105870
+      },
+      "crates/core/src/planning/combinatorial/mod.rs": {
+        "sha256": "c99268a5db101fecbfbcf9df3f9068aebb1761b413e39cd010bf491fc3b5a7ee",
+        "bytes": 91297
+      },
+      "crates/core/src/planning/combinatorial/recombination.rs": {
+        "sha256": "dea9dc393bce9c9c7e422b8af47b5869fa56ada34a37da0ba795f7e86177f418",
+        "bytes": 5378
+      },
+      "crates/core/src/planning/editing.rs": {
+        "sha256": "76750324892df7188db8e78305ab5c0be863df4fff27157fb29c880f192d3f82",
+        "bytes": 12461
+      },
+      "crates/core/src/planning/oligos.rs": {
+        "sha256": "a784207dd43e8b8876a1af7719ef9d7c9baefe7698e8cf362960cf4eacc7314e",
+        "bytes": 41268
+      },
+      "crates/core/src/planning/plan.rs": {
+        "sha256": "a10462472bfa37d69dd1d53c17cd750f45ece5e4ce8dbdf75cbf953ee3b44ec1",
+        "bytes": 17346
+      },
+      "crates/core/src/protocol/envelope.rs": {
+        "sha256": "1062b82ddf70fba297293c3c43ea2348e6977bd225d2cd94a71c22d84c8cb798",
+        "bytes": 8989
+      },
+      "crates/core/src/protocol/execution/router.rs": {
+        "sha256": "b48faefcdddd086288658af565e564ca32b0b1d631559bc012c180816360bc8c",
+        "bytes": 40344
+      },
+      "crates/core/src/protocol/request.rs": {
+        "sha256": "56577b457d4541a5a082d2c1e4f49469b8a593a76cfdf5e04e8fa18052967090",
+        "bytes": 36889
+      },
+      "crates/core/src/protocol/response.rs": {
+        "sha256": "0bcdd8bab9dd6ca9902731bfd700bc283312ba66274757d95ecf30ce03fe80e1",
+        "bytes": 46282
+      },
+      "crates/core/src/protocol/schema.rs": {
+        "sha256": "1666c1ce923e356407c43e926c6c0645eb290f7ec40f2f82d6c1c983781d8956",
+        "bytes": 53137
+      },
+      "crates/core/src/verification/checks.rs": {
+        "sha256": "b90999dbc064dd3394fffc951bb0b78fc7862661abdb10ecce2398df639bdc71",
+        "bytes": 13611
+      },
+      "crates/core/src/verification/engine/execution.rs": {
+        "sha256": "c75d12477f7e9f1b789677d7dc0f667fc5d16c2df50d5e7cbe3bd6ff900dce94",
+        "bytes": 34354
+      },
+      "crates/core/src/verification/engine/operation.rs": {
+        "sha256": "17f70c1f31caf18a630bdf3fbabcc817b9abfe5309280da4c09c87e752df1550",
+        "bytes": 142067
+      },
+      "crates/core/src/verification/evidence.rs": {
+        "sha256": "81db9a8c95712b90682004e034feef485a214797c695cf4226389962c010661b",
+        "bytes": 32164
+      },
+      "crates/core/src/verification/mod.rs": {
+        "sha256": "d03757e661a9ce9f1dce9e4198e5e10ece9f4e27630cfa9e2d8094a0d0120ef8",
+        "bytes": 364
+      },
+      "crates/core/src/verification/output.rs": {
+        "sha256": "9090b14c13db9659601cc36158a014bd2fb8271b0c632c04a0f4e6dfc1540e89",
+        "bytes": 52791
+      },
+      "crates/core/src/verification/replay_budget.rs": {
+        "sha256": "42c7975762ef5965c72069322bfa321d8b5ed5244b8110415f2c18c898be176b",
+        "bytes": 5626
+      },
+      "crates/core/src/verification/sources.rs": {
+        "sha256": "9cedb0a287a6c64114641d3aef4f15fd8a9acbdb28d5066a39569f4ec4bca7dc",
+        "bytes": 25031
+      },
+      "crates/core/tests/assembly/combinatorial/combinatorial_physical.rs": {
+        "sha256": "8ede0d84393d7d6cf0ae43b1447975bf9c5dae1c62e87928b9f7be38c56326f6",
+        "bytes": 10778
+      },
+      "crates/core/tests/assembly/combinatorial/mod.rs": {
+        "sha256": "ba9cdf80d43a3e7e75a5eff43d5c5c511a38926f41465a83987c4dda15219889",
+        "bytes": 476
+      },
+      "crates/core/tests/assembly/combinatorial/physical_protocol.rs": {
+        "sha256": "dc53b9b169b1ba2e7cb77b3aeb829cbbd78d0c146f794a113350e144b78d16a0",
+        "bytes": 5592
+      },
+      "crates/core/tests/cloning/recombination/mod.rs": {
+        "sha256": "f1dc85fe0adf9c6720ad9b1b9d9387e6a767ac13b7c8ef3b746a859d609fa0ab",
+        "bytes": 238
+      },
+      "crates/core/tests/cloning/recombination/physical_gateway.rs": {
+        "sha256": "658a0c2169919e281a9770aae61c9a949082a2a8ac4a637c698d2faabcc09c4d",
+        "bytes": 26829
+      },
+      "crates/mcp/src/lib.rs": {
+        "sha256": "c7215b6b3956328f14a3ac289b04ef526c9d608084cd042e5d2d47c62f2d2439",
+        "bytes": 223
+      },
+      "crates/mcp/src/tools/assembly/combinatorial_tools.rs": {
+        "sha256": "ae615d99e942d48c052715f6b87d5952677868ab6cf7e407664defa4ba18414b",
+        "bytes": 29962
+      },
+      "crates/mcp/src/tools/assembly/intents.rs": {
+        "sha256": "395ddd4f5f9fb4b83c631e4e12ee27b2571eaba3b140d0fc35bdb3a51dd60e5d",
+        "bytes": 43947
+      },
+      "crates/mcp/src/tools/assembly/mod.rs": {
+        "sha256": "6ab538b0d90918ae370d83e2992740b2b832564fcecaed5e16f67b27d6efef3f",
+        "bytes": 123833
+      },
+      "crates/mcp/src/tools/assembly/physical_recombination_tools.rs": {
+        "sha256": "cfdae6a78714118824437b5b044584c8b0a598579a452816dd4f246933751699",
+        "bytes": 5737
+      },
+      "crates/mcp/tests/methods/recombination/mod.rs": {
+        "sha256": "5a054fda61c8bdcb101a0e1f68e5fb2759c3367e9c75657fcd27558e123b997f",
+        "bytes": 95
+      },
+      "crates/mcp/tests/methods/recombination/physical_recombination_tools.rs": {
+        "sha256": "954e25379aaed663d241c32b4b2f5dc0135fef336b23dda5b30fcbcb9585aa16",
+        "bytes": 10504
+      },
+      "crates/recombination/src/lib.rs": {
+        "sha256": "4fcf1da0c9531b7893dd87463b05d0d1921cb24c0c7de67dd3eab72b5be6e816",
+        "bytes": 61557
+      },
+      "crates/recombination/src/multisite.rs": {
+        "sha256": "035fa709c8c1aa12d0a76667d07b8532225b8bd451ecbb30908a5f0a6507d2ca",
+        "bytes": 47927
+      },
+      "crates/recombination/src/multisite/physical_tests.rs": {
+        "sha256": "2c68cf40b50d1946e0a48cf03c42a733d940bce016f9cb9f4b5f4cb1a3d659b5",
+        "bytes": 1857
+      },
+      "crates/recombination/src/physical.rs": {
+        "sha256": "addd6b369050c6de2be948358d7a6603bf66636dac507f22929f69fdc9023b0a",
+        "bytes": 21696
+      },
+      "crates/recombination/src/physical/tests.rs": {
+        "sha256": "cbdf2f1dd073cd00e0589874556c6a860e5f52b0d285ce7eb218b0051d9d9401",
+        "bytes": 7786
+      },
+      "crates/recombination/tests/physical_capture.rs": {
+        "sha256": "64fc986bbf56fd02ef84c68a5eef3d9debcc4f83124de741250c1619d88a84e5",
+        "bytes": 6183
+      },
+      "crates/web/src/app/mod.rs": {
+        "sha256": "a6dc2be27a6d9519fcd3a2069a63b841a19727699468e501a2db42c9d7855cad",
+        "bytes": 242300
+      },
+      "crates/web/src/assembly/draft/assembly_multisite_view.rs": {
+        "sha256": "1ca152651aea0cf35cc4ed9393ca70312331746fc05579929a42f4d0426756fe",
+        "bytes": 26104
+      },
+      "crates/web/src/assembly/draft/assembly_strategy_view.rs": {
+        "sha256": "5a54a2e638d948a5747fe07c58f767df998e10afaff7d38184a99eb0a6f084f1",
+        "bytes": 1959
+      },
+      "crates/web/src/assembly/draft/assembly_workspace.rs": {
+        "sha256": "c51b89a6bf186f5280161e31e166dc06817b6197851538ae7a1a92a8eb4afdef",
+        "bytes": 114766
+      },
+      "crates/web/src/assembly/draft/continuation/mod.rs": {
+        "sha256": "d51fe7b43e985885f837c5dafbf0a02c4067b06070bdca27905fe180ae61dbce",
+        "bytes": 177
+      },
+      "crates/web/src/assembly/draft/continuation/model.rs": {
+        "sha256": "a268e85a0ff49b979f9a8641aac03e28823d62b91ace188118e66d144a9c2e93",
+        "bytes": 9804
+      },
+      "crates/web/src/assembly/draft/continuation/tests.rs": {
+        "sha256": "0a83362397957bff313315ed53d1a6eb85eb4d104c8ba43dcb764eaf06daed5f",
+        "bytes": 17320
+      },
+      "crates/web/src/assembly/draft/continuation/view.rs": {
+        "sha256": "f6f85d7a73fc56bc9f2ab906025ef00e939f782201c65ee4da06681514269da0",
+        "bytes": 13724
+      },
+      "crates/web/src/assembly/draft/mod.rs": {
+        "sha256": "95d7b5009b6ef866339f5c67fc9413b1a1307ba4916b5245a21ed50946ee0352",
+        "bytes": 972
+      },
+      "crates/web/src/assembly/draft/model/mod.rs": {
+        "sha256": "4da6e8b84b00a78a34d323a008e463dc6483928e71d120494ec2d371b28d47d4",
+        "bytes": 59810
+      },
+      "crates/web/src/assembly/draft/model/tests/tailing_tests.rs": {
+        "sha256": "00296cebbc5c7e85d7e26ef0f55d5248542e2944802aa6574053cf59ea65696c",
+        "bytes": 12174
+      },
+      "crates/web/src/assembly/library/assembly_batch_projection.rs": {
+        "sha256": "3d4063cc8b958516734dfc2d4edfb3e9a734d50abbdcc82bb88f50a05bc5f270",
+        "bytes": 65852
+      },
+      "crates/web/src/assembly/library/tests/paired_oligo_library.rs": {
+        "sha256": "7a62b693faec14654f3d68b7e46fbf9bfc31708131eec34bd49d94a5ca63cfe4",
+        "bytes": 13343
+      },
+      "crates/web/src/assembly/primer_design/assembly_extension_primer_model.rs": {
+        "sha256": "4026049f5ec9e05ac31f8803ec5c68255e2599bc295cc4c2119eac795ae0ed84",
+        "bytes": 57612
+      },
+      "crates/web/src/assembly/primer_design/assembly_extension_primer_view.rs": {
+        "sha256": "c18597ff7271097b648394c8fbc3623e2690895ed2a570305ad2bad842de47ae",
+        "bytes": 17653
+      },
+      "crates/web/src/assembly/review/assembly_finalize.rs": {
+        "sha256": "1cc23ddf02c37209f7591ca9d7bf5c7591597be97af2c295e1ce5db7a593a5f8",
+        "bytes": 22366
+      },
+      "crates/web/src/assembly/review/assembly_product_model.rs": {
+        "sha256": "b292c2b65c9933a3e45eb99932a5ac8c3c341b4bbd2bcd1b1a3978da08dcac89",
+        "bytes": 19568
+      },
+      "crates/web/src/cloning/methods/mod.rs": {
+        "sha256": "906bc1bb9a025563df1925b6ac1c269dd9e0f400b193bd297e743cea33b14f3e",
+        "bytes": 1123
+      },
+      "crates/web/src/cloning/methods/multisite.rs": {
+        "sha256": "1cb0fca9da86663264b24c8768134b297d406026885dfb6bb7007e197897e70d",
+        "bytes": 27327
+      },
+      "crates/web/src/cloning/methods/multisite_form.rs": {
+        "sha256": "3afb5ea36ac253e67054ebdc095d7b182dee7a77d6a95326460f0faae0a7dd09",
+        "bytes": 8743
+      },
+      "crates/web/src/cloning/methods/recombination.rs": {
+        "sha256": "b0f2cf539501eaeb25abd1b8d39d39a5128283d6f2b696ba7bab8bf45c04adba",
+        "bytes": 28492
+      },
+      "crates/web/src/cloning/methods/recombination_execution/mod.rs": {
+        "sha256": "8721c471bac489fea2a826266f23f7a14b89b301b52ef5c4ca43604834949ed0",
+        "bytes": 163
+      },
+      "crates/web/src/cloning/methods/recombination_execution/model.rs": {
+        "sha256": "d8fec302453fa45cb569e221cb833b2eee6de4981ac47b604a79843cf297c445",
+        "bytes": 2878
+      },
+      "crates/web/src/cloning/methods/recombination_execution/parents.rs": {
+        "sha256": "bce95c5162a7450d888f7c6533a80e14fbeca783028cdded29a7fba38e21f112",
+        "bytes": 5312
+      },
+      "crates/web/src/cloning/methods/recombination_execution/view.rs": {
+        "sha256": "2a4e7768998c90b2911d74265fceb3378710cb4b15ecd15bbdbe4ba401e42003",
+        "bytes": 4785
+      },
+      "crates/web/src/cloning/preparation/cloning_methods.rs": {
+        "sha256": "46ae15edd26978f9e6654a1374cc96fcfaca873c0fc4b9410f25f6c5d5c1f5d4",
+        "bytes": 51582
+      },
+      "crates/web/src/cloning/preparation/cloning_methods_model.rs": {
+        "sha256": "ac9d0b1e6c9cc0355aee412551a84037039e51dde584dd5f19e5fa6057dd7298",
+        "bytes": 69146
+      },
+      "crates/web/src/cloning/preparation/cloning_preparations.rs": {
+        "sha256": "bce249250f99175ef49a6b89ff72c810d169d115f915f804d768b4d1c458a31e",
+        "bytes": 55948
+      },
+      "crates/web/src/cloning/preparation/review/mod.rs": {
+        "sha256": "9e02f2e889eaa271b296d42076ec62bde0eeb7e46d0ee7bcd729a61293bc015a",
+        "bytes": 79527
+      },
+      "crates/web/src/history/run_capture.rs": {
+        "sha256": "c624f461cd7022a79d9f3929aa33d3c9944918628af228ad44377fdc80745d33",
+        "bytes": 43988
+      },
+      "crates/web/src/history/run_event_model.rs": {
+        "sha256": "e37fc8fcb34561ce1e5c946d5661d58e1ff9280d273fcef11924b7ee507262fb",
+        "bytes": 18262
+      },
+      "crates/web/src/history/run_event_view.rs": {
+        "sha256": "639bb28a899dc1b5b6ddaa0dfc2576f3f2a77e45bf281227f95092696a66134e",
+        "bytes": 5344
+      },
+      "crates/web/src/protocol/plan_editing_view.rs": {
+        "sha256": "d129d51805df12ef287af3adf3eafe8fbb58abb50831c6113f29b6459c671158",
+        "bytes": 50331
+      },
+      "crates/web/src/protocol/step_description.rs": {
+        "sha256": "e321446931b185df1c9a825539f545eb9314fae5122029f76c7221a0586781a8",
+        "bytes": 18196
+      },
+      "crates/web/src/protocol/verification_view.rs": {
+        "sha256": "015f141da75452554f0938ccf6674a3a9abb9d2c5a60f0d7cbe57de9e16331ac",
+        "bytes": 9383
+      }
+    }
+  },
+  "wasm_only_final_delta": "After native compilation, added the missing PhysicalRecombine candidate-review summary arm in the WASM-only App component. No native scientific implementation or fixture changed.",
+  "retained_execution_source": {
+    "captured_at": "2026-11-29T02:48:25.033421+00:00",
+    "base_commit": "7151cef5bbb619e7c9db6904a3004f868b5823b9",
+    "changed_input_files": {
+      "crates/core/src/chemistry/tracked_duplex.rs": {
+        "sha256": "d158fafca9d15ccb154ac30037d51302eca22b9fae6fe728a1b941b74789255b",
+        "bytes": 73987
+      },
+      "crates/core/src/cloning/assembly/library_history.rs": {
+        "sha256": "c3a62680277b8cd7649fe302b82fcc1f5adac6a13901a1f3f89c6d3f11e059b0",
+        "bytes": 19404
+      },
+      "crates/core/src/cloning/recombination/mod.rs": {
+        "sha256": "2997044af6cec80efba6071414da86eb58960618d65fd46733a84acf37b27bce",
+        "bytes": 50432
+      },
+      "crates/core/src/cloning/recombination/multisite.rs": {
+        "sha256": "da2a2c7482844338252e38f3ee2f14997ef0afc3536906a4cd93c702a2630c37",
+        "bytes": 36737
+      },
+      "crates/core/src/cloning/recombination/physical/independent_tests.rs": {
+        "sha256": "fe35e010a7faec830e3a982aec17c61343cee6bfea54904832934464c0e0089a",
+        "bytes": 14452
+      },
+      "crates/core/src/cloning/recombination/physical/mod.rs": {
+        "sha256": "a187ad8fc4dd7b5ef6f69b14971fe89d5730718b966de89461c0fb78b869fdcb",
+        "bytes": 57915
+      },
+      "crates/core/src/cloning/recombination/physical/plan.rs": {
+        "sha256": "ed1b0e6e1a8fc4c03157b703ef443158998ccfce190667e8015ad13ebfcc3dcb",
+        "bytes": 5700
+      },
+      "crates/core/src/cloning/recombination/physical/strand_state.rs": {
+        "sha256": "51a8c410a71f801bebcb70d27ca547bc9203ac3197bd73ba0223d45e6bd67528",
+        "bytes": 8756
+      },
+      "crates/core/src/documents/workspace.rs": {
+        "sha256": "ca85a33b3bddea494ac60d8fbe8e810ab6a7b6a17a88c1308e19f0e36818bbb1",
+        "bytes": 54931
+      },
+      "crates/core/src/output/pdf.rs": {
+        "sha256": "f22af75d646f573fef60ca8945f0c30e0ef7f1f9810674ac8071f00c1aade8a5",
+        "bytes": 105870
+      },
+      "crates/core/src/planning/combinatorial/mod.rs": {
+        "sha256": "c99268a5db101fecbfbcf9df3f9068aebb1761b413e39cd010bf491fc3b5a7ee",
+        "bytes": 91297
+      },
+      "crates/core/src/planning/combinatorial/recombination.rs": {
+        "sha256": "dea9dc393bce9c9c7e422b8af47b5869fa56ada34a37da0ba795f7e86177f418",
+        "bytes": 5378
+      },
+      "crates/core/src/planning/editing.rs": {
+        "sha256": "76750324892df7188db8e78305ab5c0be863df4fff27157fb29c880f192d3f82",
+        "bytes": 12461
+      },
+      "crates/core/src/planning/oligos.rs": {
+        "sha256": "a784207dd43e8b8876a1af7719ef9d7c9baefe7698e8cf362960cf4eacc7314e",
+        "bytes": 41268
+      },
+      "crates/core/src/planning/plan.rs": {
+        "sha256": "a10462472bfa37d69dd1d53c17cd750f45ece5e4ce8dbdf75cbf953ee3b44ec1",
+        "bytes": 17346
+      },
+      "crates/core/src/protocol/envelope.rs": {
+        "sha256": "1062b82ddf70fba297293c3c43ea2348e6977bd225d2cd94a71c22d84c8cb798",
+        "bytes": 8989
+      },
+      "crates/core/src/protocol/execution/router.rs": {
+        "sha256": "b48faefcdddd086288658af565e564ca32b0b1d631559bc012c180816360bc8c",
+        "bytes": 40344
+      },
+      "crates/core/src/protocol/request.rs": {
+        "sha256": "56577b457d4541a5a082d2c1e4f49469b8a593a76cfdf5e04e8fa18052967090",
+        "bytes": 36889
+      },
+      "crates/core/src/protocol/response.rs": {
+        "sha256": "0bcdd8bab9dd6ca9902731bfd700bc283312ba66274757d95ecf30ce03fe80e1",
+        "bytes": 46282
+      },
+      "crates/core/src/protocol/schema.rs": {
+        "sha256": "1666c1ce923e356407c43e926c6c0645eb290f7ec40f2f82d6c1c983781d8956",
+        "bytes": 53137
+      },
+      "crates/core/src/verification/checks.rs": {
+        "sha256": "b90999dbc064dd3394fffc951bb0b78fc7862661abdb10ecce2398df639bdc71",
+        "bytes": 13611
+      },
+      "crates/core/src/verification/engine/execution.rs": {
+        "sha256": "c75d12477f7e9f1b789677d7dc0f667fc5d16c2df50d5e7cbe3bd6ff900dce94",
+        "bytes": 34354
+      },
+      "crates/core/src/verification/engine/operation.rs": {
+        "sha256": "17f70c1f31caf18a630bdf3fbabcc817b9abfe5309280da4c09c87e752df1550",
+        "bytes": 142067
+      },
+      "crates/core/src/verification/evidence.rs": {
+        "sha256": "81db9a8c95712b90682004e034feef485a214797c695cf4226389962c010661b",
+        "bytes": 32164
+      },
+      "crates/core/src/verification/mod.rs": {
+        "sha256": "d03757e661a9ce9f1dce9e4198e5e10ece9f4e27630cfa9e2d8094a0d0120ef8",
+        "bytes": 364
+      },
+      "crates/core/src/verification/output.rs": {
+        "sha256": "9090b14c13db9659601cc36158a014bd2fb8271b0c632c04a0f4e6dfc1540e89",
+        "bytes": 52791
+      },
+      "crates/core/src/verification/replay_budget.rs": {
+        "sha256": "42c7975762ef5965c72069322bfa321d8b5ed5244b8110415f2c18c898be176b",
+        "bytes": 5626
+      },
+      "crates/core/src/verification/sources.rs": {
+        "sha256": "9cedb0a287a6c64114641d3aef4f15fd8a9acbdb28d5066a39569f4ec4bca7dc",
+        "bytes": 25031
+      },
+      "crates/core/tests/assembly/combinatorial/combinatorial_physical.rs": {
+        "sha256": "8ede0d84393d7d6cf0ae43b1447975bf9c5dae1c62e87928b9f7be38c56326f6",
+        "bytes": 10778
+      },
+      "crates/core/tests/assembly/combinatorial/mod.rs": {
+        "sha256": "ba9cdf80d43a3e7e75a5eff43d5c5c511a38926f41465a83987c4dda15219889",
+        "bytes": 476
+      },
+      "crates/core/tests/assembly/combinatorial/physical_protocol.rs": {
+        "sha256": "dc53b9b169b1ba2e7cb77b3aeb829cbbd78d0c146f794a113350e144b78d16a0",
+        "bytes": 5592
+      },
+      "crates/core/tests/cloning/recombination/mod.rs": {
+        "sha256": "f1dc85fe0adf9c6720ad9b1b9d9387e6a767ac13b7c8ef3b746a859d609fa0ab",
+        "bytes": 238
+      },
+      "crates/core/tests/cloning/recombination/physical_gateway.rs": {
+        "sha256": "658a0c2169919e281a9770aae61c9a949082a2a8ac4a637c698d2faabcc09c4d",
+        "bytes": 26829
+      },
+      "crates/mcp/src/lib.rs": {
+        "sha256": "c7215b6b3956328f14a3ac289b04ef526c9d608084cd042e5d2d47c62f2d2439",
+        "bytes": 223
+      },
+      "crates/mcp/src/tools/assembly/combinatorial_tools.rs": {
+        "sha256": "ae615d99e942d48c052715f6b87d5952677868ab6cf7e407664defa4ba18414b",
+        "bytes": 29962
+      },
+      "crates/mcp/src/tools/assembly/intents.rs": {
+        "sha256": "395ddd4f5f9fb4b83c631e4e12ee27b2571eaba3b140d0fc35bdb3a51dd60e5d",
+        "bytes": 43947
+      },
+      "crates/mcp/src/tools/assembly/mod.rs": {
+        "sha256": "6ab538b0d90918ae370d83e2992740b2b832564fcecaed5e16f67b27d6efef3f",
+        "bytes": 123833
+      },
+      "crates/mcp/src/tools/assembly/physical_recombination_tools.rs": {
+        "sha256": "cfdae6a78714118824437b5b044584c8b0a598579a452816dd4f246933751699",
+        "bytes": 5737
+      },
+      "crates/mcp/tests/methods/recombination/mod.rs": {
+        "sha256": "5a054fda61c8bdcb101a0e1f68e5fb2759c3367e9c75657fcd27558e123b997f",
+        "bytes": 95
+      },
+      "crates/mcp/tests/methods/recombination/physical_recombination_tools.rs": {
+        "sha256": "17b52323ca14d04364e020ff38c6968aa9224ea28acf8c7a0b828bd46ec095a3",
+        "bytes": 10085
+      },
+      "crates/recombination/src/lib.rs": {
+        "sha256": "4fcf1da0c9531b7893dd87463b05d0d1921cb24c0c7de67dd3eab72b5be6e816",
+        "bytes": 61557
+      },
+      "crates/recombination/src/multisite.rs": {
+        "sha256": "035fa709c8c1aa12d0a76667d07b8532225b8bd451ecbb30908a5f0a6507d2ca",
+        "bytes": 47927
+      },
+      "crates/recombination/src/multisite/physical_tests.rs": {
+        "sha256": "2c68cf40b50d1946e0a48cf03c42a733d940bce016f9cb9f4b5f4cb1a3d659b5",
+        "bytes": 1857
+      },
+      "crates/recombination/src/physical.rs": {
+        "sha256": "addd6b369050c6de2be948358d7a6603bf66636dac507f22929f69fdc9023b0a",
+        "bytes": 21696
+      },
+      "crates/recombination/src/physical/tests.rs": {
+        "sha256": "cbdf2f1dd073cd00e0589874556c6a860e5f52b0d285ce7eb218b0051d9d9401",
+        "bytes": 7786
+      },
+      "crates/recombination/tests/physical_capture.rs": {
+        "sha256": "64fc986bbf56fd02ef84c68a5eef3d9debcc4f83124de741250c1619d88a84e5",
+        "bytes": 6183
+      },
+      "crates/web/src/app/mod.rs": {
+        "sha256": "a6dc2be27a6d9519fcd3a2069a63b841a19727699468e501a2db42c9d7855cad",
+        "bytes": 242300
+      },
+      "crates/web/src/assembly/draft/assembly_multisite_view.rs": {
+        "sha256": "1ca152651aea0cf35cc4ed9393ca70312331746fc05579929a42f4d0426756fe",
+        "bytes": 26104
+      },
+      "crates/web/src/assembly/draft/assembly_strategy_view.rs": {
+        "sha256": "5a54a2e638d948a5747fe07c58f767df998e10afaff7d38184a99eb0a6f084f1",
+        "bytes": 1959
+      },
+      "crates/web/src/assembly/draft/assembly_workspace.rs": {
+        "sha256": "c51b89a6bf186f5280161e31e166dc06817b6197851538ae7a1a92a8eb4afdef",
+        "bytes": 114766
+      },
+      "crates/web/src/assembly/draft/continuation/mod.rs": {
+        "sha256": "d51fe7b43e985885f837c5dafbf0a02c4067b06070bdca27905fe180ae61dbce",
+        "bytes": 177
+      },
+      "crates/web/src/assembly/draft/continuation/model.rs": {
+        "sha256": "a268e85a0ff49b979f9a8641aac03e28823d62b91ace188118e66d144a9c2e93",
+        "bytes": 9804
+      },
+      "crates/web/src/assembly/draft/continuation/tests.rs": {
+        "sha256": "0a83362397957bff313315ed53d1a6eb85eb4d104c8ba43dcb764eaf06daed5f",
+        "bytes": 17320
+      },
+      "crates/web/src/assembly/draft/continuation/view.rs": {
+        "sha256": "f6f85d7a73fc56bc9f2ab906025ef00e939f782201c65ee4da06681514269da0",
+        "bytes": 13724
+      },
+      "crates/web/src/assembly/draft/mod.rs": {
+        "sha256": "95d7b5009b6ef866339f5c67fc9413b1a1307ba4916b5245a21ed50946ee0352",
+        "bytes": 972
+      },
+      "crates/web/src/assembly/draft/model/mod.rs": {
+        "sha256": "4da6e8b84b00a78a34d323a008e463dc6483928e71d120494ec2d371b28d47d4",
+        "bytes": 59810
+      },
+      "crates/web/src/assembly/draft/model/tests/tailing_tests.rs": {
+        "sha256": "00296cebbc5c7e85d7e26ef0f55d5248542e2944802aa6574053cf59ea65696c",
+        "bytes": 12174
+      },
+      "crates/web/src/assembly/library/assembly_batch_projection.rs": {
+        "sha256": "3d4063cc8b958516734dfc2d4edfb3e9a734d50abbdcc82bb88f50a05bc5f270",
+        "bytes": 65852
+      },
+      "crates/web/src/assembly/library/tests/paired_oligo_library.rs": {
+        "sha256": "7a62b693faec14654f3d68b7e46fbf9bfc31708131eec34bd49d94a5ca63cfe4",
+        "bytes": 13343
+      },
+      "crates/web/src/assembly/primer_design/assembly_extension_primer_model.rs": {
+        "sha256": "4026049f5ec9e05ac31f8803ec5c68255e2599bc295cc4c2119eac795ae0ed84",
+        "bytes": 57612
+      },
+      "crates/web/src/assembly/primer_design/assembly_extension_primer_view.rs": {
+        "sha256": "c18597ff7271097b648394c8fbc3623e2690895ed2a570305ad2bad842de47ae",
+        "bytes": 17653
+      },
+      "crates/web/src/assembly/review/assembly_finalize.rs": {
+        "sha256": "1cc23ddf02c37209f7591ca9d7bf5c7591597be97af2c295e1ce5db7a593a5f8",
+        "bytes": 22366
+      },
+      "crates/web/src/assembly/review/assembly_product_model.rs": {
+        "sha256": "b292c2b65c9933a3e45eb99932a5ac8c3c341b4bbd2bcd1b1a3978da08dcac89",
+        "bytes": 19568
+      },
+      "crates/web/src/cloning/methods/mod.rs": {
+        "sha256": "906bc1bb9a025563df1925b6ac1c269dd9e0f400b193bd297e743cea33b14f3e",
+        "bytes": 1123
+      },
+      "crates/web/src/cloning/methods/multisite.rs": {
+        "sha256": "1cb0fca9da86663264b24c8768134b297d406026885dfb6bb7007e197897e70d",
+        "bytes": 27327
+      },
+      "crates/web/src/cloning/methods/multisite_form.rs": {
+        "sha256": "3afb5ea36ac253e67054ebdc095d7b182dee7a77d6a95326460f0faae0a7dd09",
+        "bytes": 8743
+      },
+      "crates/web/src/cloning/methods/recombination.rs": {
+        "sha256": "b0f2cf539501eaeb25abd1b8d39d39a5128283d6f2b696ba7bab8bf45c04adba",
+        "bytes": 28492
+      },
+      "crates/web/src/cloning/methods/recombination_execution/mod.rs": {
+        "sha256": "8721c471bac489fea2a826266f23f7a14b89b301b52ef5c4ca43604834949ed0",
+        "bytes": 163
+      },
+      "crates/web/src/cloning/methods/recombination_execution/model.rs": {
+        "sha256": "d8fec302453fa45cb569e221cb833b2eee6de4981ac47b604a79843cf297c445",
+        "bytes": 2878
+      },
+      "crates/web/src/cloning/methods/recombination_execution/parents.rs": {
+        "sha256": "bce95c5162a7450d888f7c6533a80e14fbeca783028cdded29a7fba38e21f112",
+        "bytes": 5312
+      },
+      "crates/web/src/cloning/methods/recombination_execution/view.rs": {
+        "sha256": "2a4e7768998c90b2911d74265fceb3378710cb4b15ecd15bbdbe4ba401e42003",
+        "bytes": 4785
+      },
+      "crates/web/src/cloning/preparation/cloning_methods.rs": {
+        "sha256": "46ae15edd26978f9e6654a1374cc96fcfaca873c0fc4b9410f25f6c5d5c1f5d4",
+        "bytes": 51582
+      },
+      "crates/web/src/cloning/preparation/cloning_methods_model.rs": {
+        "sha256": "ac9d0b1e6c9cc0355aee412551a84037039e51dde584dd5f19e5fa6057dd7298",
+        "bytes": 69146
+      },
+      "crates/web/src/cloning/preparation/cloning_preparations.rs": {
+        "sha256": "bce249250f99175ef49a6b89ff72c810d169d115f915f804d768b4d1c458a31e",
+        "bytes": 55948
+      },
+      "crates/web/src/cloning/preparation/review/mod.rs": {
+        "sha256": "9e02f2e889eaa271b296d42076ec62bde0eeb7e46d0ee7bcd729a61293bc015a",
+        "bytes": 79527
+      },
+      "crates/web/src/history/run_capture.rs": {
+        "sha256": "c624f461cd7022a79d9f3929aa33d3c9944918628af228ad44377fdc80745d33",
+        "bytes": 43988
+      },
+      "crates/web/src/history/run_event_model.rs": {
+        "sha256": "e37fc8fcb34561ce1e5c946d5661d58e1ff9280d273fcef11924b7ee507262fb",
+        "bytes": 18262
+      },
+      "crates/web/src/history/run_event_view.rs": {
+        "sha256": "639bb28a899dc1b5b6ddaa0dfc2576f3f2a77e45bf281227f95092696a66134e",
+        "bytes": 5344
+      },
+      "crates/web/src/protocol/plan_editing_view.rs": {
+        "sha256": "d129d51805df12ef287af3adf3eafe8fbb58abb50831c6113f29b6459c671158",
+        "bytes": 50331
+      },
+      "crates/web/src/protocol/step_description.rs": {
+        "sha256": "e321446931b185df1c9a825539f545eb9314fae5122029f76c7221a0586781a8",
+        "bytes": 18196
+      },
+      "crates/web/src/protocol/verification_view.rs": {
+        "sha256": "015f141da75452554f0938ccf6674a3a9abb9d2c5a60f0d7cbe57de9e16331ac",
+        "bytes": 9383
+      }
+    }
+  },
+  "fixture_retry_source": {
+    "captured_at": "2026-11-29T02:57:30.116264+00:00",
+    "base_commit": "7151cef5bbb619e7c9db6904a3004f868b5823b9",
+    "changed_input_files": {
+      "crates/core/src/chemistry/tracked_duplex.rs": {
+        "sha256": "d158fafca9d15ccb154ac30037d51302eca22b9fae6fe728a1b941b74789255b",
+        "bytes": 73987
+      },
+      "crates/core/src/cloning/assembly/library_history.rs": {
+        "sha256": "c3a62680277b8cd7649fe302b82fcc1f5adac6a13901a1f3f89c6d3f11e059b0",
+        "bytes": 19404
+      },
+      "crates/core/src/cloning/recombination/mod.rs": {
+        "sha256": "2997044af6cec80efba6071414da86eb58960618d65fd46733a84acf37b27bce",
+        "bytes": 50432
+      },
+      "crates/core/src/cloning/recombination/multisite.rs": {
+        "sha256": "da2a2c7482844338252e38f3ee2f14997ef0afc3536906a4cd93c702a2630c37",
+        "bytes": 36737
+      },
+      "crates/core/src/cloning/recombination/physical/independent_tests.rs": {
+        "sha256": "fe35e010a7faec830e3a982aec17c61343cee6bfea54904832934464c0e0089a",
+        "bytes": 14452
+      },
+      "crates/core/src/cloning/recombination/physical/mod.rs": {
+        "sha256": "a187ad8fc4dd7b5ef6f69b14971fe89d5730718b966de89461c0fb78b869fdcb",
+        "bytes": 57915
+      },
+      "crates/core/src/cloning/recombination/physical/plan.rs": {
+        "sha256": "ed1b0e6e1a8fc4c03157b703ef443158998ccfce190667e8015ad13ebfcc3dcb",
+        "bytes": 5700
+      },
+      "crates/core/src/cloning/recombination/physical/strand_state.rs": {
+        "sha256": "51a8c410a71f801bebcb70d27ca547bc9203ac3197bd73ba0223d45e6bd67528",
+        "bytes": 8756
+      },
+      "crates/core/src/documents/workspace.rs": {
+        "sha256": "ca85a33b3bddea494ac60d8fbe8e810ab6a7b6a17a88c1308e19f0e36818bbb1",
+        "bytes": 54931
+      },
+      "crates/core/src/output/pdf.rs": {
+        "sha256": "f22af75d646f573fef60ca8945f0c30e0ef7f1f9810674ac8071f00c1aade8a5",
+        "bytes": 105870
+      },
+      "crates/core/src/planning/combinatorial/mod.rs": {
+        "sha256": "c99268a5db101fecbfbcf9df3f9068aebb1761b413e39cd010bf491fc3b5a7ee",
+        "bytes": 91297
+      },
+      "crates/core/src/planning/combinatorial/recombination.rs": {
+        "sha256": "dea9dc393bce9c9c7e422b8af47b5869fa56ada34a37da0ba795f7e86177f418",
+        "bytes": 5378
+      },
+      "crates/core/src/planning/editing.rs": {
+        "sha256": "76750324892df7188db8e78305ab5c0be863df4fff27157fb29c880f192d3f82",
+        "bytes": 12461
+      },
+      "crates/core/src/planning/oligos.rs": {
+        "sha256": "a784207dd43e8b8876a1af7719ef9d7c9baefe7698e8cf362960cf4eacc7314e",
+        "bytes": 41268
+      },
+      "crates/core/src/planning/plan.rs": {
+        "sha256": "a10462472bfa37d69dd1d53c17cd750f45ece5e4ce8dbdf75cbf953ee3b44ec1",
+        "bytes": 17346
+      },
+      "crates/core/src/protocol/envelope.rs": {
+        "sha256": "1062b82ddf70fba297293c3c43ea2348e6977bd225d2cd94a71c22d84c8cb798",
+        "bytes": 8989
+      },
+      "crates/core/src/protocol/execution/router.rs": {
+        "sha256": "b48faefcdddd086288658af565e564ca32b0b1d631559bc012c180816360bc8c",
+        "bytes": 40344
+      },
+      "crates/core/src/protocol/request.rs": {
+        "sha256": "56577b457d4541a5a082d2c1e4f49469b8a593a76cfdf5e04e8fa18052967090",
+        "bytes": 36889
+      },
+      "crates/core/src/protocol/response.rs": {
+        "sha256": "0bcdd8bab9dd6ca9902731bfd700bc283312ba66274757d95ecf30ce03fe80e1",
+        "bytes": 46282
+      },
+      "crates/core/src/protocol/schema.rs": {
+        "sha256": "1666c1ce923e356407c43e926c6c0645eb290f7ec40f2f82d6c1c983781d8956",
+        "bytes": 53137
+      },
+      "crates/core/src/verification/checks.rs": {
+        "sha256": "b90999dbc064dd3394fffc951bb0b78fc7862661abdb10ecce2398df639bdc71",
+        "bytes": 13611
+      },
+      "crates/core/src/verification/engine/execution.rs": {
+        "sha256": "c75d12477f7e9f1b789677d7dc0f667fc5d16c2df50d5e7cbe3bd6ff900dce94",
+        "bytes": 34354
+      },
+      "crates/core/src/verification/engine/operation.rs": {
+        "sha256": "17f70c1f31caf18a630bdf3fbabcc817b9abfe5309280da4c09c87e752df1550",
+        "bytes": 142067
+      },
+      "crates/core/src/verification/evidence.rs": {
+        "sha256": "81db9a8c95712b90682004e034feef485a214797c695cf4226389962c010661b",
+        "bytes": 32164
+      },
+      "crates/core/src/verification/mod.rs": {
+        "sha256": "d03757e661a9ce9f1dce9e4198e5e10ece9f4e27630cfa9e2d8094a0d0120ef8",
+        "bytes": 364
+      },
+      "crates/core/src/verification/output.rs": {
+        "sha256": "9090b14c13db9659601cc36158a014bd2fb8271b0c632c04a0f4e6dfc1540e89",
+        "bytes": 52791
+      },
+      "crates/core/src/verification/replay_budget.rs": {
+        "sha256": "42c7975762ef5965c72069322bfa321d8b5ed5244b8110415f2c18c898be176b",
+        "bytes": 5626
+      },
+      "crates/core/src/verification/sources.rs": {
+        "sha256": "9cedb0a287a6c64114641d3aef4f15fd8a9acbdb28d5066a39569f4ec4bca7dc",
+        "bytes": 25031
+      },
+      "crates/core/tests/assembly/combinatorial/combinatorial_physical.rs": {
+        "sha256": "8ede0d84393d7d6cf0ae43b1447975bf9c5dae1c62e87928b9f7be38c56326f6",
+        "bytes": 10778
+      },
+      "crates/core/tests/assembly/combinatorial/mod.rs": {
+        "sha256": "ba9cdf80d43a3e7e75a5eff43d5c5c511a38926f41465a83987c4dda15219889",
+        "bytes": 476
+      },
+      "crates/core/tests/assembly/combinatorial/physical_protocol.rs": {
+        "sha256": "dc53b9b169b1ba2e7cb77b3aeb829cbbd78d0c146f794a113350e144b78d16a0",
+        "bytes": 5592
+      },
+      "crates/core/tests/cloning/recombination/mod.rs": {
+        "sha256": "f1dc85fe0adf9c6720ad9b1b9d9387e6a767ac13b7c8ef3b746a859d609fa0ab",
+        "bytes": 238
+      },
+      "crates/core/tests/cloning/recombination/physical_gateway.rs": {
+        "sha256": "658a0c2169919e281a9770aae61c9a949082a2a8ac4a637c698d2faabcc09c4d",
+        "bytes": 26829
+      },
+      "crates/mcp/src/lib.rs": {
+        "sha256": "c7215b6b3956328f14a3ac289b04ef526c9d608084cd042e5d2d47c62f2d2439",
+        "bytes": 223
+      },
+      "crates/mcp/src/tools/assembly/combinatorial_tools.rs": {
+        "sha256": "ae615d99e942d48c052715f6b87d5952677868ab6cf7e407664defa4ba18414b",
+        "bytes": 29962
+      },
+      "crates/mcp/src/tools/assembly/intents.rs": {
+        "sha256": "395ddd4f5f9fb4b83c631e4e12ee27b2571eaba3b140d0fc35bdb3a51dd60e5d",
+        "bytes": 43947
+      },
+      "crates/mcp/src/tools/assembly/mod.rs": {
+        "sha256": "6ab538b0d90918ae370d83e2992740b2b832564fcecaed5e16f67b27d6efef3f",
+        "bytes": 123833
+      },
+      "crates/mcp/src/tools/assembly/physical_recombination_tools.rs": {
+        "sha256": "cfdae6a78714118824437b5b044584c8b0a598579a452816dd4f246933751699",
+        "bytes": 5737
+      },
+      "crates/mcp/tests/methods/recombination/mod.rs": {
+        "sha256": "5a054fda61c8bdcb101a0e1f68e5fb2759c3367e9c75657fcd27558e123b997f",
+        "bytes": 95
+      },
+      "crates/mcp/tests/methods/recombination/physical_recombination_tools.rs": {
+        "sha256": "954e25379aaed663d241c32b4b2f5dc0135fef336b23dda5b30fcbcb9585aa16",
+        "bytes": 10504
+      },
+      "crates/recombination/src/lib.rs": {
+        "sha256": "4fcf1da0c9531b7893dd87463b05d0d1921cb24c0c7de67dd3eab72b5be6e816",
+        "bytes": 61557
+      },
+      "crates/recombination/src/multisite.rs": {
+        "sha256": "035fa709c8c1aa12d0a76667d07b8532225b8bd451ecbb30908a5f0a6507d2ca",
+        "bytes": 47927
+      },
+      "crates/recombination/src/multisite/physical_tests.rs": {
+        "sha256": "2c68cf40b50d1946e0a48cf03c42a733d940bce016f9cb9f4b5f4cb1a3d659b5",
+        "bytes": 1857
+      },
+      "crates/recombination/src/physical.rs": {
+        "sha256": "addd6b369050c6de2be948358d7a6603bf66636dac507f22929f69fdc9023b0a",
+        "bytes": 21696
+      },
+      "crates/recombination/src/physical/tests.rs": {
+        "sha256": "cbdf2f1dd073cd00e0589874556c6a860e5f52b0d285ce7eb218b0051d9d9401",
+        "bytes": 7786
+      },
+      "crates/recombination/tests/physical_capture.rs": {
+        "sha256": "64fc986bbf56fd02ef84c68a5eef3d9debcc4f83124de741250c1619d88a84e5",
+        "bytes": 6183
+      },
+      "crates/web/src/app/mod.rs": {
+        "sha256": "a6dc2be27a6d9519fcd3a2069a63b841a19727699468e501a2db42c9d7855cad",
+        "bytes": 242300
+      },
+      "crates/web/src/assembly/draft/assembly_multisite_view.rs": {
+        "sha256": "1ca152651aea0cf35cc4ed9393ca70312331746fc05579929a42f4d0426756fe",
+        "bytes": 26104
+      },
+      "crates/web/src/assembly/draft/assembly_strategy_view.rs": {
+        "sha256": "5a54a2e638d948a5747fe07c58f767df998e10afaff7d38184a99eb0a6f084f1",
+        "bytes": 1959
+      },
+      "crates/web/src/assembly/draft/assembly_workspace.rs": {
+        "sha256": "c51b89a6bf186f5280161e31e166dc06817b6197851538ae7a1a92a8eb4afdef",
+        "bytes": 114766
+      },
+      "crates/web/src/assembly/draft/continuation/mod.rs": {
+        "sha256": "d51fe7b43e985885f837c5dafbf0a02c4067b06070bdca27905fe180ae61dbce",
+        "bytes": 177
+      },
+      "crates/web/src/assembly/draft/continuation/model.rs": {
+        "sha256": "a268e85a0ff49b979f9a8641aac03e28823d62b91ace188118e66d144a9c2e93",
+        "bytes": 9804
+      },
+      "crates/web/src/assembly/draft/continuation/tests.rs": {
+        "sha256": "0a83362397957bff313315ed53d1a6eb85eb4d104c8ba43dcb764eaf06daed5f",
+        "bytes": 17320
+      },
+      "crates/web/src/assembly/draft/continuation/view.rs": {
+        "sha256": "f6f85d7a73fc56bc9f2ab906025ef00e939f782201c65ee4da06681514269da0",
+        "bytes": 13724
+      },
+      "crates/web/src/assembly/draft/mod.rs": {
+        "sha256": "95d7b5009b6ef866339f5c67fc9413b1a1307ba4916b5245a21ed50946ee0352",
+        "bytes": 972
+      },
+      "crates/web/src/assembly/draft/model/mod.rs": {
+        "sha256": "4da6e8b84b00a78a34d323a008e463dc6483928e71d120494ec2d371b28d47d4",
+        "bytes": 59810
+      },
+      "crates/web/src/assembly/draft/model/tests/tailing_tests.rs": {
+        "sha256": "00296cebbc5c7e85d7e26ef0f55d5248542e2944802aa6574053cf59ea65696c",
+        "bytes": 12174
+      },
+      "crates/web/src/assembly/library/assembly_batch_projection.rs": {
+        "sha256": "3d4063cc8b958516734dfc2d4edfb3e9a734d50abbdcc82bb88f50a05bc5f270",
+        "bytes": 65852
+      },
+      "crates/web/src/assembly/library/tests/paired_oligo_library.rs": {
+        "sha256": "7a62b693faec14654f3d68b7e46fbf9bfc31708131eec34bd49d94a5ca63cfe4",
+        "bytes": 13343
+      },
+      "crates/web/src/assembly/primer_design/assembly_extension_primer_model.rs": {
+        "sha256": "4026049f5ec9e05ac31f8803ec5c68255e2599bc295cc4c2119eac795ae0ed84",
+        "bytes": 57612
+      },
+      "crates/web/src/assembly/primer_design/assembly_extension_primer_view.rs": {
+        "sha256": "c18597ff7271097b648394c8fbc3623e2690895ed2a570305ad2bad842de47ae",
+        "bytes": 17653
+      },
+      "crates/web/src/assembly/review/assembly_finalize.rs": {
+        "sha256": "1cc23ddf02c37209f7591ca9d7bf5c7591597be97af2c295e1ce5db7a593a5f8",
+        "bytes": 22366
+      },
+      "crates/web/src/assembly/review/assembly_product_model.rs": {
+        "sha256": "b292c2b65c9933a3e45eb99932a5ac8c3c341b4bbd2bcd1b1a3978da08dcac89",
+        "bytes": 19568
+      },
+      "crates/web/src/cloning/methods/mod.rs": {
+        "sha256": "906bc1bb9a025563df1925b6ac1c269dd9e0f400b193bd297e743cea33b14f3e",
+        "bytes": 1123
+      },
+      "crates/web/src/cloning/methods/multisite.rs": {
+        "sha256": "1cb0fca9da86663264b24c8768134b297d406026885dfb6bb7007e197897e70d",
+        "bytes": 27327
+      },
+      "crates/web/src/cloning/methods/multisite_form.rs": {
+        "sha256": "3afb5ea36ac253e67054ebdc095d7b182dee7a77d6a95326460f0faae0a7dd09",
+        "bytes": 8743
+      },
+      "crates/web/src/cloning/methods/recombination.rs": {
+        "sha256": "b0f2cf539501eaeb25abd1b8d39d39a5128283d6f2b696ba7bab8bf45c04adba",
+        "bytes": 28492
+      },
+      "crates/web/src/cloning/methods/recombination_execution/mod.rs": {
+        "sha256": "8721c471bac489fea2a826266f23f7a14b89b301b52ef5c4ca43604834949ed0",
+        "bytes": 163
+      },
+      "crates/web/src/cloning/methods/recombination_execution/model.rs": {
+        "sha256": "d8fec302453fa45cb569e221cb833b2eee6de4981ac47b604a79843cf297c445",
+        "bytes": 2878
+      },
+      "crates/web/src/cloning/methods/recombination_execution/parents.rs": {
+        "sha256": "bce95c5162a7450d888f7c6533a80e14fbeca783028cdded29a7fba38e21f112",
+        "bytes": 5312
+      },
+      "crates/web/src/cloning/methods/recombination_execution/view.rs": {
+        "sha256": "2a4e7768998c90b2911d74265fceb3378710cb4b15ecd15bbdbe4ba401e42003",
+        "bytes": 4785
+      },
+      "crates/web/src/cloning/preparation/cloning_methods.rs": {
+        "sha256": "46ae15edd26978f9e6654a1374cc96fcfaca873c0fc4b9410f25f6c5d5c1f5d4",
+        "bytes": 51582
+      },
+      "crates/web/src/cloning/preparation/cloning_methods_model.rs": {
+        "sha256": "ac9d0b1e6c9cc0355aee412551a84037039e51dde584dd5f19e5fa6057dd7298",
+        "bytes": 69146
+      },
+      "crates/web/src/cloning/preparation/cloning_preparations.rs": {
+        "sha256": "bce249250f99175ef49a6b89ff72c810d169d115f915f804d768b4d1c458a31e",
+        "bytes": 55948
+      },
+      "crates/web/src/cloning/preparation/review/mod.rs": {
+        "sha256": "9e02f2e889eaa271b296d42076ec62bde0eeb7e46d0ee7bcd729a61293bc015a",
+        "bytes": 79527
+      },
+      "crates/web/src/history/run_capture.rs": {
+        "sha256": "c624f461cd7022a79d9f3929aa33d3c9944918628af228ad44377fdc80745d33",
+        "bytes": 43988
+      },
+      "crates/web/src/history/run_event_model.rs": {
+        "sha256": "e37fc8fcb34561ce1e5c946d5661d58e1ff9280d273fcef11924b7ee507262fb",
+        "bytes": 18262
+      },
+      "crates/web/src/history/run_event_view.rs": {
+        "sha256": "639bb28a899dc1b5b6ddaa0dfc2576f3f2a77e45bf281227f95092696a66134e",
+        "bytes": 5344
+      },
+      "crates/web/src/protocol/plan_editing_view.rs": {
+        "sha256": "d129d51805df12ef287af3adf3eafe8fbb58abb50831c6113f29b6459c671158",
+        "bytes": 50331
+      },
+      "crates/web/src/protocol/step_description.rs": {
+        "sha256": "e321446931b185df1c9a825539f545eb9314fae5122029f76c7221a0586781a8",
+        "bytes": 18196
+      },
+      "crates/web/src/protocol/verification_view.rs": {
+        "sha256": "015f141da75452554f0938ccf6674a3a9abb9d2c5a60f0d7cbe57de9e16331ac",
+        "bytes": 9383
+      }
+    }
+  },
+  "initial_compilation_failures": {
+    "native": {
+      "exit_code": 101,
+      "seconds": 99.95407319068909
+    },
+    "wasm": {
+      "exit_code": 101,
+      "seconds": 43.926971673965454
+    },
+    "fix": "Added the missing exhaustive RuleId::PhysicalRecombination predicate description."
+  },
+  "wasm_recheck_failure": {
+    "result": {
+      "exit_code": 101,
+      "seconds": 537.7604846954346
+    },
+    "fix": "Added the explicit PhysicalRecombine candidate-review summary arm."
+  },
+  "fixture_retry": {
+    "original_results": [
+      {
+        "package": "collagene-core",
+        "target": "assembly",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/assembly-bbdb790fc36e1fef",
+        "binary_sha256": "915a8fc3b0f2829ea155304b3500f7b8c92d55e6118253cf0dd182aa39f6c68d",
+        "selected": [
+          "combinatorial::combinatorial_multisite::exact_event_or_target_changes_invalidate_pins_even_when_literal_dna_matches",
+          "combinatorial::combinatorial_multisite::existing_batch_release_and_export_preserve_incomplete_reference_status_and_all_graphs",
+          "combinatorial::combinatorial_multisite::original_contribution_intent_is_frozen_before_whole_parent_discovery_and_explicit_selection",
+          "combinatorial::combinatorial_multisite::preparation_treatment_and_topology_are_explicit_and_per_construct_reference_overrides_work",
+          "combinatorial::combinatorial_multisite_protocol::job155_returns_bound_inspection147_before_component_choice_and_is_never_worker68",
+          "combinatorial::combinatorial_multisite_protocol::multisite_design_and_explicit_override_use_current_batch_encoding",
+          "combinatorial::combinatorial_multisite_protocol::nested_method_in_immutable_batch_workspace_is_gated_on_save_load_and_capture_reply",
+          "combinatorial::combinatorial_physical::hypothesis_target_and_equal_dna_different_saved_origin_changes_refuse_the_old_selection",
+          "combinatorial::combinatorial_physical::installed_bp_method_compiles_real_saved_and_generation_sources_then_verifies_independent_target",
+          "combinatorial::physical_protocol::compile_job220_result210_retains_native_source_prefix_and_independent_target",
+          "combinatorial::physical_protocol::geometry_job219_result209_bind_actual_sources_and_refuse_stale_current_frames"
+        ],
+        "cases": [
+          {
+            "test": "combinatorial::combinatorial_multisite::exact_event_or_target_changes_invalidate_pins_even_when_literal_dna_matches",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::combinatorial_multisite::original_contribution_intent_is_frozen_before_whole_parent_discovery_and_explicit_selection",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::combinatorial_multisite::preparation_treatment_and_topology_are_explicit_and_per_construct_reference_overrides_work",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::combinatorial_multisite_protocol::job155_returns_bound_inspection147_before_component_choice_and_is_never_worker68",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::combinatorial_multisite_protocol::multisite_design_and_explicit_override_use_current_batch_encoding",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::combinatorial_multisite_protocol::nested_method_in_immutable_batch_workspace_is_gated_on_save_load_and_capture_reply",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::combinatorial_physical::hypothesis_target_and_equal_dna_different_saved_origin_changes_refuse_the_old_selection",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::combinatorial_multisite::existing_batch_release_and_export_preserve_incomplete_reference_status_and_all_graphs",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::combinatorial_physical::installed_bp_method_compiles_real_saved_and_generation_sources_then_verifies_independent_target",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::physical_protocol::compile_job220_result210_retains_native_source_prefix_and_independent_target",
+            "result": "ok"
+          },
+          {
+            "test": "combinatorial::physical_protocol::geometry_job219_result209_bind_actual_sources_and_refuse_stale_current_frames",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-physical-test-collagene-core-assembly.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "cloning",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/cloning-41b1732649832921",
+        "binary_sha256": "0b9e482ef0f2c84419fbd494d222b448b837a77ca74a0b9f50bae896b1abf24f",
+        "selected": [
+          "recombination::multisite_recombination::aggregate_annotation_and_native_search_budgets_reject_before_copying_partial_documents",
+          "recombination::multisite_recombination::four_original_parents_produce_literal_main_and_reciprocal_circles_without_chemical_authority",
+          "recombination::multisite_recombination::payload_origin_and_cosourced_annotations_keep_source_sequence_and_review_boundaries",
+          "recombination::multisite_recombination::retained_multisite_run_requires_exact_immutable_reference_evidence",
+          "recombination::multisite_recombination::retained_reference_graphs_bind_exact_source_and_product_events_without_replaying_old_labels",
+          "recombination::multisite_recombination::reversed_and_origin_shifted_parents_retain_annotation_correspondence",
+          "recombination::multisite_recombination::source_selection_and_independent_target_contexts_cannot_be_reused_or_rewritten",
+          "recombination::multisite_recombination::typed_plan_preserves_whole_batch_and_withholds_physical_ancestry",
+          "recombination::physical_gateway::deposited_bp_reciprocals_preserve_literal_strand_atoms_including_identical_seven_base_cores",
+          "recombination::physical_gateway::discovery_before_execution_binds_actual_generation_and_retained_pcr_sources_without_plan_hash_cycle",
+          "recombination::physical_gateway::physical_plan_keeps_reciprocals_and_replays_genuine_saved_origin_after_binary_reopen",
+          "recombination::physical_gateway::physical_selection_profile_sources_and_capture_refusals_cannot_release_a_product",
+          "recombination::physical_gateway::pinned_three_entry_lr_network_keeps_four_exchange_pairs_and_all_reciprocal_atoms",
+          "recombination::physical_gateway::reverse_input_and_origin_crossing_sites_retain_the_same_original_atom_cycles",
+          "recombination::recombination_plan::forged_embedded_snapshot_is_rejected_before_plan_hashing",
+          "recombination::recombination_plan::imported_reference_guard_cannot_be_redeclared_as_materialized_annealing_input",
+          "recombination::recombination_plan::literal_both_components_match_only_as_reference_models_and_protocols_retain_pins",
+          "recombination::recombination_plan::native_capture_is_explicitly_incomplete_has_exact_two_parents_and_replays",
+          "recombination::recombination_plan::native_manifest_cannot_downcast_reference_graph_even_with_valid_step_blobs",
+          "recombination::recombination_plan::native_source_and_target_trees_are_bounded_before_plan_or_target_hashing",
+          "recombination::recombination_plan::pinned_custom_profile_replays_without_installed_catalog_lookup",
+          "recombination::recombination_plan::reference_ancestry_cannot_gain_physical_authority_directly_or_after_overlap",
+          "recombination::recombination_plan::stale_source_profile_policy_slot_and_component_never_rebind_by_target",
+          "recombination::recombination_plan::text_roundtrips_keep_annotations_and_unverified_recipe_but_never_chemical_authority"
+        ],
+        "cases": [
+          {
+            "test": "recombination::multisite_recombination::aggregate_annotation_and_native_search_budgets_reject_before_copying_partial_documents",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::multisite_recombination::four_original_parents_produce_literal_main_and_reciprocal_circles_without_chemical_authority",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::multisite_recombination::payload_origin_and_cosourced_annotations_keep_source_sequence_and_review_boundaries",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::multisite_recombination::retained_multisite_run_requires_exact_immutable_reference_evidence",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::multisite_recombination::reversed_and_origin_shifted_parents_retain_annotation_correspondence",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::multisite_recombination::source_selection_and_independent_target_contexts_cannot_be_reused_or_rewritten",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::multisite_recombination::retained_reference_graphs_bind_exact_source_and_product_events_without_replaying_old_labels",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::physical_gateway::deposited_bp_reciprocals_preserve_literal_strand_atoms_including_identical_seven_base_cores",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::multisite_recombination::typed_plan_preserves_whole_batch_and_withholds_physical_ancestry",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::physical_gateway::discovery_before_execution_binds_actual_generation_and_retained_pcr_sources_without_plan_hash_cycle",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::physical_gateway::physical_selection_profile_sources_and_capture_refusals_cannot_release_a_product",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::physical_gateway::pinned_three_entry_lr_network_keeps_four_exchange_pairs_and_all_reciprocal_atoms",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::physical_gateway::reverse_input_and_origin_crossing_sites_retain_the_same_original_atom_cycles",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::recombination_plan::forged_embedded_snapshot_is_rejected_before_plan_hashing",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::recombination_plan::imported_reference_guard_cannot_be_redeclared_as_materialized_annealing_input",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::recombination_plan::literal_both_components_match_only_as_reference_models_and_protocols_retain_pins",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::physical_gateway::physical_plan_keeps_reciprocals_and_replays_genuine_saved_origin_after_binary_reopen",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::recombination_plan::native_manifest_cannot_downcast_reference_graph_even_with_valid_step_blobs",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::recombination_plan::native_source_and_target_trees_are_bounded_before_plan_or_target_hashing",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::recombination_plan::pinned_custom_profile_replays_without_installed_catalog_lookup",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::recombination_plan::native_capture_is_explicitly_incomplete_has_exact_two_parents_and_replays",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::recombination_plan::reference_ancestry_cannot_gain_physical_authority_directly_or_after_overlap",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::recombination_plan::stale_source_profile_policy_slot_and_component_never_rebind_by_target",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::recombination_plan::text_roundtrips_keep_annotations_and_unverified_recipe_but_never_chemical_authority",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-physical-test-collagene-core-cloning.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_core-49eb800000b80d8a",
+        "binary_sha256": "193170326f6e86000a6e356eb4ffda79b1690c1e6d55aae3423058913615d78b",
+        "selected": [
+          "cloning::recombination::native::tests::capture_keeps_whole_batch_identical_and_records_selected_literal_feature_ordinals",
+          "cloning::recombination::physical::independent_tests::carried_hemi_and_unknown_dpni_sites_remain_unresolved_after_completed_exchange",
+          "cloning::recombination::physical::independent_tests::crossover_backbone_nick_is_refused_but_exterior_nick_is_retained",
+          "cloning::recombination::physical::independent_tests::every_reciprocal_call_inherits_literal_parent_strand_modifications_without_synthesis",
+          "cloning::recombination::physical::independent_tests::selected_dna_receipts_trace_only_actual_top_parent_at_both_equal_letter_crossover_cores"
+        ],
+        "cases": [
+          {
+            "test": "cloning::recombination::native::tests::capture_keeps_whole_batch_identical_and_records_selected_literal_feature_ordinals",
+            "result": "ok"
+          },
+          {
+            "test": "cloning::recombination::physical::independent_tests::carried_hemi_and_unknown_dpni_sites_remain_unresolved_after_completed_exchange",
+            "result": "ok"
+          },
+          {
+            "test": "cloning::recombination::physical::independent_tests::crossover_backbone_nick_is_refused_but_exterior_nick_is_retained",
+            "result": "ok"
+          },
+          {
+            "test": "cloning::recombination::physical::independent_tests::every_reciprocal_call_inherits_literal_parent_strand_modifications_without_synthesis",
+            "result": "ok"
+          },
+          {
+            "test": "cloning::recombination::physical::independent_tests::selected_dna_receipts_trace_only_actual_top_parent_at_both_equal_letter_crossover_cores",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-physical-test-collagene-core-collagene_core.log"
+      },
+      {
+        "package": "collagene-core",
+        "target": "history",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/history-d8048439e0bc04a9",
+        "binary_sha256": "cd55133902e4520557b96742eae3c4744708642dd5cf064a5cdae22bc2e81313",
+        "selected": [
+          "runs::run_material_continuation::bounded_wrong_saved_origin_fails_locally_and_preserves_independent_indexed_sibling",
+          "runs::run_material_continuation::capsule_nesting_and_advertised_oversize_fail_before_unbounded_decoding",
+          "runs::run_material_continuation::capsule_target_source_product_checksum_and_schema_tampering_are_rejected",
+          "runs::run_material_continuation::context_pinned_processed_topo_origin_replays_before_pcr_instead_of_trusting_its_projection",
+          "runs::run_material_continuation::equal_reference_alias_is_not_the_capsules_exact_saved_source_event",
+          "runs::run_material_continuation::saved_material_operation_and_report_require_candidate17_and_worker73",
+          "runs::run_material_continuation::saved_modified_circle_remains_noti_blocked_in_durable_checked_digest",
+          "runs::run_material_continuation::saved_nicked_circle_cannot_become_an_intact_pcr_template_or_lose_nicks",
+          "runs::run_material_continuation::saved_pcr_can_seed_new_pcr_after_binary_roundtrip_and_outer_run_finalization",
+          "workspace::workspace::current_archive_plan_records_preserve_declared_and_null_standard_and_require_the_field"
+        ],
+        "cases": [
+          {
+            "test": "runs::run_material_continuation::bounded_wrong_saved_origin_fails_locally_and_preserves_independent_indexed_sibling",
+            "result": "ok"
+          },
+          {
+            "test": "runs::run_material_continuation::capsule_target_source_product_checksum_and_schema_tampering_are_rejected",
+            "result": "ok"
+          },
+          {
+            "test": "runs::run_material_continuation::capsule_nesting_and_advertised_oversize_fail_before_unbounded_decoding",
+            "result": "ok"
+          },
+          {
+            "test": "runs::run_material_continuation::equal_reference_alias_is_not_the_capsules_exact_saved_source_event",
+            "result": "ok"
+          },
+          {
+            "test": "runs::run_material_continuation::context_pinned_processed_topo_origin_replays_before_pcr_instead_of_trusting_its_projection",
+            "result": "ok"
+          },
+          {
+            "test": "runs::run_material_continuation::saved_material_operation_and_report_require_candidate17_and_worker73",
+            "result": "ok"
+          },
+          {
+            "test": "runs::run_material_continuation::saved_nicked_circle_cannot_become_an_intact_pcr_template_or_lose_nicks",
+            "result": "ok"
+          },
+          {
+            "test": "runs::run_material_continuation::saved_pcr_can_seed_new_pcr_after_binary_roundtrip_and_outer_run_finalization",
+            "result": "ok"
+          },
+          {
+            "test": "workspace::workspace::current_archive_plan_records_preserve_declared_and_null_standard_and_require_the_field",
+            "result": "ok"
+          },
+          {
+            "test": "runs::run_material_continuation::saved_modified_circle_remains_noti_blocked_in_durable_checked_digest",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-physical-test-collagene-core-history.log"
+      },
+      {
+        "package": "collagene-recombination",
+        "target": "borrowed_preflight",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/borrowed_preflight-21ae892136db4f19",
+        "binary_sha256": "5e5fafd9255b84cc0ae335bbc3023709a6adbf48acfef67f7d5a13138120853b",
+        "selected": [
+          "borrowed_guard_bounds_model_count_and_source_bases",
+          "borrowed_guard_rejects_deep_native_trees_before_recursive_validation",
+          "source_and_target_share_the_borrowed_text_budget"
+        ],
+        "cases": [
+          {
+            "test": "borrowed_guard_bounds_model_count_and_source_bases",
+            "result": "ok"
+          },
+          {
+            "test": "borrowed_guard_rejects_deep_native_trees_before_recursive_validation",
+            "result": "ok"
+          },
+          {
+            "test": "source_and_target_share_the_borrowed_text_budget",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-physical-test-collagene-recombination-borrowed_preflight.log"
+      },
+      {
+        "package": "collagene-recombination",
+        "target": "collagene_recombination",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_recombination-945e0ef5e875f6f8",
+        "binary_sha256": "cbf2498760b68557795501eae07ba82a1593283cbc9291e4a166d444d554673a",
+        "selected": [
+          "multisite::physical_tests::unreacted_circular_continuity_is_not_mislabeled_as_recombinase_sealing",
+          "physical::tests::capture_refusal_is_separate_from_ordinary_reference_products_and_counters",
+          "physical::tests::circular_source_origin_and_output_origin_splits_preserve_actual_stored_strand_axes",
+          "physical::tests::forward_and_reverse_core_ownership_matches_literal_seven_base_strand_oracles"
+        ],
+        "cases": [
+          {
+            "test": "multisite::physical_tests::unreacted_circular_continuity_is_not_mislabeled_as_recombinase_sealing",
+            "result": "ok"
+          },
+          {
+            "test": "physical::tests::capture_refusal_is_separate_from_ordinary_reference_products_and_counters",
+            "result": "ok"
+          },
+          {
+            "test": "physical::tests::circular_source_origin_and_output_origin_splits_preserve_actual_stored_strand_axes",
+            "result": "ok"
+          },
+          {
+            "test": "physical::tests::forward_and_reverse_core_ownership_matches_literal_seven_base_strand_oracles",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-physical-test-collagene-recombination-collagene_recombination.log"
+      },
+      {
+        "package": "collagene-recombination",
+        "target": "exchange",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/exchange-229b0fda0f632646",
+        "binary_sha256": "a6d5d4226d761aa6dc515ef883cb777ace2174ee4c6f8641bdb79256e6a5a33b",
+        "selected": [
+          "borrowed_native_models_reject_wide_deep_and_aggregate_trees_before_validation",
+          "both_bp_hybrid_contexts_match_and_lr_origins_are_independent",
+          "both_linear_and_circular_linear_topology",
+          "bp_literal_both_products_and_global_length",
+          "circular_origin_crossing_every_site_offset",
+          "component_planning_precedes_dna_and_withheld_attempts_stay_charged",
+          "duplicate_alternatives_and_caps",
+          "exhaustive_orientation_topology_scope_and_reference_maps",
+          "full_profiles_are_literal_sourced_contexts",
+          "imported_report_replay_and_exact_source_bindings",
+          "imported_report_shape_is_bounded_before_any_json_recursion",
+          "incompatible_mutated_and_short_sites_conservative",
+          "independent_target_mutation_topology_origin_and_policy",
+          "literal_ambiguous_payload_target_match_is_not_fully_specified_dna",
+          "lr_literal_source_arms_never_restore_p232",
+          "mixed_family_parents_have_literal_reciprocal_components",
+          "overlapping_sites_duplicate_roles_bad_profiles_and_resource_inputs_rejected",
+          "reverse_complement_sources_and_role_order",
+          "reversed_att1_pair_changes_hybrid_families",
+          "target_completeness_preserves_possible_sites_unmodeled_geometry_and_limits",
+          "three_components_literal_linear_end_products_and_circle_targets",
+          "uncertain_calls_withhold_candidate_and_uniqueness"
+        ],
+        "cases": [
+          {
+            "test": "borrowed_native_models_reject_wide_deep_and_aggregate_trees_before_validation",
+            "result": "ok"
+          },
+          {
+            "test": "both_linear_and_circular_linear_topology",
+            "result": "ok"
+          },
+          {
+            "test": "bp_literal_both_products_and_global_length",
+            "result": "ok"
+          },
+          {
+            "test": "both_bp_hybrid_contexts_match_and_lr_origins_are_independent",
+            "result": "ok"
+          },
+          {
+            "test": "component_planning_precedes_dna_and_withheld_attempts_stay_charged",
+            "result": "ok"
+          },
+          {
+            "test": "circular_origin_crossing_every_site_offset",
+            "result": "ok"
+          },
+          {
+            "test": "duplicate_alternatives_and_caps",
+            "result": "ok"
+          },
+          {
+            "test": "full_profiles_are_literal_sourced_contexts",
+            "result": "ok"
+          },
+          {
+            "test": "imported_report_replay_and_exact_source_bindings",
+            "result": "ok"
+          },
+          {
+            "test": "imported_report_shape_is_bounded_before_any_json_recursion",
+            "result": "ok"
+          },
+          {
+            "test": "incompatible_mutated_and_short_sites_conservative",
+            "result": "ok"
+          },
+          {
+            "test": "independent_target_mutation_topology_origin_and_policy",
+            "result": "ok"
+          },
+          {
+            "test": "exhaustive_orientation_topology_scope_and_reference_maps",
+            "result": "ok"
+          },
+          {
+            "test": "lr_literal_source_arms_never_restore_p232",
+            "result": "ok"
+          },
+          {
+            "test": "mixed_family_parents_have_literal_reciprocal_components",
+            "result": "ok"
+          },
+          {
+            "test": "literal_ambiguous_payload_target_match_is_not_fully_specified_dna",
+            "result": "ok"
+          },
+          {
+            "test": "overlapping_sites_duplicate_roles_bad_profiles_and_resource_inputs_rejected",
+            "result": "ok"
+          },
+          {
+            "test": "reversed_att1_pair_changes_hybrid_families",
+            "result": "ok"
+          },
+          {
+            "test": "target_completeness_preserves_possible_sites_unmodeled_geometry_and_limits",
+            "result": "ok"
+          },
+          {
+            "test": "three_components_literal_linear_end_products_and_circle_targets",
+            "result": "ok"
+          },
+          {
+            "test": "uncertain_calls_withhold_candidate_and_uniqueness",
+            "result": "ok"
+          },
+          {
+            "test": "reverse_complement_sources_and_role_order",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-physical-test-collagene-recombination-exchange.log"
+      },
+      {
+        "package": "collagene-recombination",
+        "target": "multisite",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/multisite-075beb7354aabf84",
+        "binary_sha256": "4160807b88d940e4163b79900cc172f2dcb266c9f313a4b475a4440be68fc979",
+        "selected": [
+          "all_family_maximal_context_classification_never_turns_p_donor_into_l_entry",
+          "bp_specificity_sixteen_swaps_both_reference_tails_without_an_lr_assumption",
+          "candidate_cap_keeps_a_whole_alternative_and_never_claims_a_unique_complete_search",
+          "caps_stop_global_scanning_or_whole_candidate_before_partial_reference_outputs",
+          "equal_maximal_conflicting_families_and_ambiguous_sources_are_not_fresh_bindings",
+          "four_parent_exchange_has_literal_main_and_all_reciprocal_reference_bases",
+          "noncognate_profiles_duplicate_specificities_and_overlapping_requested_sites_are_rejected_or_withheld",
+          "public_map_audit_rejects_unbounded_map_shapes_before_reconstructing_dna",
+          "reverse_parents_origin_spanning_sites_and_unreacted_fifth_parent_are_preserved"
+        ],
+        "cases": [
+          {
+            "test": "bp_specificity_sixteen_swaps_both_reference_tails_without_an_lr_assumption",
+            "result": "ok"
+          },
+          {
+            "test": "all_family_maximal_context_classification_never_turns_p_donor_into_l_entry",
+            "result": "ok"
+          },
+          {
+            "test": "candidate_cap_keeps_a_whole_alternative_and_never_claims_a_unique_complete_search",
+            "result": "ok"
+          },
+          {
+            "test": "equal_maximal_conflicting_families_and_ambiguous_sources_are_not_fresh_bindings",
+            "result": "ok"
+          },
+          {
+            "test": "caps_stop_global_scanning_or_whole_candidate_before_partial_reference_outputs",
+            "result": "ok"
+          },
+          {
+            "test": "noncognate_profiles_duplicate_specificities_and_overlapping_requested_sites_are_rejected_or_withheld",
+            "result": "ok"
+          },
+          {
+            "test": "public_map_audit_rejects_unbounded_map_shapes_before_reconstructing_dna",
+            "result": "ok"
+          },
+          {
+            "test": "reverse_parents_origin_spanning_sites_and_unreacted_fifth_parent_are_preserved",
+            "result": "ok"
+          },
+          {
+            "test": "four_parent_exchange_has_literal_main_and_all_reciprocal_reference_bases",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-physical-test-collagene-recombination-multisite.log"
+      },
+      {
+        "package": "collagene-recombination",
+        "target": "physical_capture",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/physical_capture-0c9fc8456155b2ec",
+        "binary_sha256": "59ea3c4c7d2fbdde9b22e8405f2d95aa4d853c783ceb6742c8fe3f82ddc81344",
+        "selected": [
+          "fresh_capture_is_selected_source_bound_and_refusal_preserves_the_reference_report",
+          "multisite_capture_admits_exact_manufacturer_bp_and_lr_facts_without_custom_fallback"
+        ],
+        "cases": [
+          {
+            "test": "fresh_capture_is_selected_source_bound_and_refusal_preserves_the_reference_report",
+            "result": "ok"
+          },
+          {
+            "test": "multisite_capture_admits_exact_manufacturer_bp_and_lr_facts_without_custom_fallback",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-physical-test-collagene-recombination-physical_capture.log"
+      },
+      {
+        "package": "collagene-recombination",
+        "target": "three_entry_source_contexts",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/three_entry_source_contexts-09d581f83986ebe7",
+        "binary_sha256": "b3eb3dac5e0d7cddd0e6720046e43ce26ccf2848bce5014a413dfcf9eff25032",
+        "selected": [
+          "finite_profile_pins_exact_contexts_source_spans_orientations_and_nested_p3_competitor",
+          "four_synthetic_parents_using_real_context_facts_make_independently_frozen_four_scar_reference"
+        ],
+        "cases": [
+          {
+            "test": "finite_profile_pins_exact_contexts_source_spans_orientations_and_nested_p3_competitor",
+            "result": "ok"
+          },
+          {
+            "test": "four_synthetic_parents_using_real_context_facts_make_independently_frozen_four_scar_reference",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-physical-test-collagene-recombination-three_entry_source_contexts.log"
+      },
+      {
+        "package": "collagene-mcp",
+        "target": "methods",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/methods-11e25a669d1fcdd4",
+        "binary_sha256": "fce5313baa01893875aa558c0b7278022f2eed8318a297919f24ace999bb1d94",
+        "selected": [
+          "recombination::physical_recombination_tools::exact_workspace_inspection_is_documentary_and_generic_plan_verifies_an_independent_target",
+          "recombination::recombination_tools::capped_search_cannot_prove_absence_and_schema_requires_independent_target",
+          "recombination::recombination_tools::explicit_profile_discovery_all_reciprocal_components_and_fresh_checked_selection",
+          "recombination::recombination_tools::missing_explicit_profile_role_forgery_and_stale_batch_do_not_install_products",
+          "recombination::recombination_tools::typed_plan_role_bridge_records_only_exact_causal_source_events"
+        ],
+        "cases": [
+          {
+            "test": "recombination::recombination_tools::capped_search_cannot_prove_absence_and_schema_requires_independent_target",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::recombination_tools::explicit_profile_discovery_all_reciprocal_components_and_fresh_checked_selection",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::physical_recombination_tools::exact_workspace_inspection_is_documentary_and_generic_plan_verifies_an_independent_target",
+            "result": "FAILED"
+          },
+          {
+            "test": "recombination::recombination_tools::missing_explicit_profile_role_forgery_and_stale_batch_do_not_install_products",
+            "result": "ok"
+          },
+          {
+            "test": "recombination::recombination_tools::typed_plan_role_bridge_records_only_exact_causal_source_events",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 101,
+        "log": "/tmp/collagene2-physical-test-collagene-mcp-methods.log"
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-99131f5bf5197f3f",
+        "binary_sha256": "9a7c404e9c80cd53731733aae152620b7b9e22bfdaeea6e736ed860ffa7922ee",
+        "selected": [
+          "assembly::draft::continuation::tests::circular_bp_lr_continuation_retains_whole_parent_and_requires_explicit_execution_review",
+          "assembly::draft::continuation::tests::circular_saved_product_requires_explicit_preparation_without_inferred_linearization",
+          "assembly::draft::continuation::tests::continuation_refuses_stale_source_raw_settings_epoch_and_named_save_collision_without_partial_install",
+          "assembly::draft::continuation::tests::equal_dna_other_event_cannot_receive_the_saved_origin_and_old_exact_event_survives_head_movement",
+          "assembly::draft::continuation::tests::physical_parent_handoff_uses_same_native_saved_origin_prefix_and_refuses_wrong_source_choice",
+          "assembly::draft::continuation::tests::saved_product_handoff_preserves_arbitrary_raw_work_and_exact_native_origin_in_one_staged_frame",
+          "assembly::draft::continuation::tests::saved_review_entry_binds_actual_indexed_product_role_before_native_origin_selection",
+          "cloning::methods::multisite_form::execution_tests::profile_preset_does_not_silently_switch_physical_execution_to_reference_only",
+          "cloning::methods::multisite_form::tests::presets_require_explicit_review_and_pin_the_declared_contexts",
+          "cloning::methods::recombination_execution::model::tests::physical_execution_is_explicit_and_invalid_assumptions_never_become_reference_fallback"
+        ],
+        "cases": [
+          {
+            "test": "assembly::draft::continuation::tests::circular_bp_lr_continuation_retains_whole_parent_and_requires_explicit_execution_review",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::draft::continuation::tests::circular_saved_product_requires_explicit_preparation_without_inferred_linearization",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::draft::continuation::tests::continuation_refuses_stale_source_raw_settings_epoch_and_named_save_collision_without_partial_install",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::draft::continuation::tests::physical_parent_handoff_uses_same_native_saved_origin_prefix_and_refuses_wrong_source_choice",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::draft::continuation::tests::equal_dna_other_event_cannot_receive_the_saved_origin_and_old_exact_event_survives_head_movement",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::draft::continuation::tests::saved_review_entry_binds_actual_indexed_product_role_before_native_origin_selection",
+            "result": "ok"
+          },
+          {
+            "test": "cloning::methods::multisite_form::execution_tests::profile_preset_does_not_silently_switch_physical_execution_to_reference_only",
+            "result": "ok"
+          },
+          {
+            "test": "cloning::methods::multisite_form::tests::presets_require_explicit_review_and_pin_the_declared_contexts",
+            "result": "ok"
+          },
+          {
+            "test": "cloning::methods::recombination_execution::model::tests::physical_execution_is_explicit_and_invalid_assumptions_never_become_reference_fallback",
+            "result": "ok"
+          },
+          {
+            "test": "assembly::draft::continuation::tests::saved_product_handoff_preserves_arbitrary_raw_work_and_exact_native_origin_in_one_staged_frame",
+            "result": "ok"
+          }
+        ],
+        "exit_code": 0,
+        "log": "/tmp/collagene2-physical-test-collagene-web-collagene-web.log"
+      }
+    ],
+    "retry": {
+      "exit_code": 0,
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/methods-11e25a669d1fcdd4",
+      "case": "recombination::physical_recombination_tools::exact_workspace_inspection_is_documentary_and_generic_plan_verifies_an_independent_target",
+      "output": "\nrunning 1 test\ntest recombination::physical_recombination_tools::exact_workspace_inspection_is_documentary_and_generic_plan_verifies_an_independent_target ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 33 filtered out; finished in 1.50s\n\n"
+    },
+    "fix": "MCP import returns content-hash order, not GenBank input-record order. Bind the three independent fixture documents by their exact names and check their independent lengths. No production/scientific rule changed."
+  },
+  "focused_cases": 107,
+  "retained_passing_cases": 106,
+  "harness_results": [
+    {
+      "package": "collagene-core",
+      "target": "assembly",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/assembly-bbdb790fc36e1fef",
+      "binary_sha256": "915a8fc3b0f2829ea155304b3500f7b8c92d55e6118253cf0dd182aa39f6c68d",
+      "selected": [
+        "combinatorial::combinatorial_multisite::exact_event_or_target_changes_invalidate_pins_even_when_literal_dna_matches",
+        "combinatorial::combinatorial_multisite::existing_batch_release_and_export_preserve_incomplete_reference_status_and_all_graphs",
+        "combinatorial::combinatorial_multisite::original_contribution_intent_is_frozen_before_whole_parent_discovery_and_explicit_selection",
+        "combinatorial::combinatorial_multisite::preparation_treatment_and_topology_are_explicit_and_per_construct_reference_overrides_work",
+        "combinatorial::combinatorial_multisite_protocol::job155_returns_bound_inspection147_before_component_choice_and_is_never_worker68",
+        "combinatorial::combinatorial_multisite_protocol::multisite_design_and_explicit_override_use_current_batch_encoding",
+        "combinatorial::combinatorial_multisite_protocol::nested_method_in_immutable_batch_workspace_is_gated_on_save_load_and_capture_reply",
+        "combinatorial::combinatorial_physical::hypothesis_target_and_equal_dna_different_saved_origin_changes_refuse_the_old_selection",
+        "combinatorial::combinatorial_physical::installed_bp_method_compiles_real_saved_and_generation_sources_then_verifies_independent_target",
+        "combinatorial::physical_protocol::compile_job220_result210_retains_native_source_prefix_and_independent_target",
+        "combinatorial::physical_protocol::geometry_job219_result209_bind_actual_sources_and_refuse_stale_current_frames"
+      ],
+      "cases": [
+        {
+          "test": "combinatorial::combinatorial_multisite::exact_event_or_target_changes_invalidate_pins_even_when_literal_dna_matches",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::combinatorial_multisite::original_contribution_intent_is_frozen_before_whole_parent_discovery_and_explicit_selection",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::combinatorial_multisite::preparation_treatment_and_topology_are_explicit_and_per_construct_reference_overrides_work",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::combinatorial_multisite_protocol::job155_returns_bound_inspection147_before_component_choice_and_is_never_worker68",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::combinatorial_multisite_protocol::multisite_design_and_explicit_override_use_current_batch_encoding",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::combinatorial_multisite_protocol::nested_method_in_immutable_batch_workspace_is_gated_on_save_load_and_capture_reply",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::combinatorial_physical::hypothesis_target_and_equal_dna_different_saved_origin_changes_refuse_the_old_selection",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::combinatorial_multisite::existing_batch_release_and_export_preserve_incomplete_reference_status_and_all_graphs",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::combinatorial_physical::installed_bp_method_compiles_real_saved_and_generation_sources_then_verifies_independent_target",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::physical_protocol::compile_job220_result210_retains_native_source_prefix_and_independent_target",
+          "result": "ok"
+        },
+        {
+          "test": "combinatorial::physical_protocol::geometry_job219_result209_bind_actual_sources_and_refuse_stale_current_frames",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-physical-test-collagene-core-assembly.log",
+      "source_snapshot": 2
+    },
+    {
+      "package": "collagene-core",
+      "target": "cloning",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/cloning-41b1732649832921",
+      "binary_sha256": "0b9e482ef0f2c84419fbd494d222b448b837a77ca74a0b9f50bae896b1abf24f",
+      "selected": [
+        "recombination::multisite_recombination::aggregate_annotation_and_native_search_budgets_reject_before_copying_partial_documents",
+        "recombination::multisite_recombination::four_original_parents_produce_literal_main_and_reciprocal_circles_without_chemical_authority",
+        "recombination::multisite_recombination::payload_origin_and_cosourced_annotations_keep_source_sequence_and_review_boundaries",
+        "recombination::multisite_recombination::retained_multisite_run_requires_exact_immutable_reference_evidence",
+        "recombination::multisite_recombination::retained_reference_graphs_bind_exact_source_and_product_events_without_replaying_old_labels",
+        "recombination::multisite_recombination::reversed_and_origin_shifted_parents_retain_annotation_correspondence",
+        "recombination::multisite_recombination::source_selection_and_independent_target_contexts_cannot_be_reused_or_rewritten",
+        "recombination::multisite_recombination::typed_plan_preserves_whole_batch_and_withholds_physical_ancestry",
+        "recombination::physical_gateway::deposited_bp_reciprocals_preserve_literal_strand_atoms_including_identical_seven_base_cores",
+        "recombination::physical_gateway::discovery_before_execution_binds_actual_generation_and_retained_pcr_sources_without_plan_hash_cycle",
+        "recombination::physical_gateway::physical_plan_keeps_reciprocals_and_replays_genuine_saved_origin_after_binary_reopen",
+        "recombination::physical_gateway::physical_selection_profile_sources_and_capture_refusals_cannot_release_a_product",
+        "recombination::physical_gateway::pinned_three_entry_lr_network_keeps_four_exchange_pairs_and_all_reciprocal_atoms",
+        "recombination::physical_gateway::reverse_input_and_origin_crossing_sites_retain_the_same_original_atom_cycles",
+        "recombination::recombination_plan::forged_embedded_snapshot_is_rejected_before_plan_hashing",
+        "recombination::recombination_plan::imported_reference_guard_cannot_be_redeclared_as_materialized_annealing_input",
+        "recombination::recombination_plan::literal_both_components_match_only_as_reference_models_and_protocols_retain_pins",
+        "recombination::recombination_plan::native_capture_is_explicitly_incomplete_has_exact_two_parents_and_replays",
+        "recombination::recombination_plan::native_manifest_cannot_downcast_reference_graph_even_with_valid_step_blobs",
+        "recombination::recombination_plan::native_source_and_target_trees_are_bounded_before_plan_or_target_hashing",
+        "recombination::recombination_plan::pinned_custom_profile_replays_without_installed_catalog_lookup",
+        "recombination::recombination_plan::reference_ancestry_cannot_gain_physical_authority_directly_or_after_overlap",
+        "recombination::recombination_plan::stale_source_profile_policy_slot_and_component_never_rebind_by_target",
+        "recombination::recombination_plan::text_roundtrips_keep_annotations_and_unverified_recipe_but_never_chemical_authority"
+      ],
+      "cases": [
+        {
+          "test": "recombination::multisite_recombination::aggregate_annotation_and_native_search_budgets_reject_before_copying_partial_documents",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::multisite_recombination::four_original_parents_produce_literal_main_and_reciprocal_circles_without_chemical_authority",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::multisite_recombination::payload_origin_and_cosourced_annotations_keep_source_sequence_and_review_boundaries",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::multisite_recombination::retained_multisite_run_requires_exact_immutable_reference_evidence",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::multisite_recombination::reversed_and_origin_shifted_parents_retain_annotation_correspondence",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::multisite_recombination::source_selection_and_independent_target_contexts_cannot_be_reused_or_rewritten",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::multisite_recombination::retained_reference_graphs_bind_exact_source_and_product_events_without_replaying_old_labels",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::physical_gateway::deposited_bp_reciprocals_preserve_literal_strand_atoms_including_identical_seven_base_cores",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::multisite_recombination::typed_plan_preserves_whole_batch_and_withholds_physical_ancestry",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::physical_gateway::discovery_before_execution_binds_actual_generation_and_retained_pcr_sources_without_plan_hash_cycle",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::physical_gateway::physical_selection_profile_sources_and_capture_refusals_cannot_release_a_product",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::physical_gateway::pinned_three_entry_lr_network_keeps_four_exchange_pairs_and_all_reciprocal_atoms",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::physical_gateway::reverse_input_and_origin_crossing_sites_retain_the_same_original_atom_cycles",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::recombination_plan::forged_embedded_snapshot_is_rejected_before_plan_hashing",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::recombination_plan::imported_reference_guard_cannot_be_redeclared_as_materialized_annealing_input",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::recombination_plan::literal_both_components_match_only_as_reference_models_and_protocols_retain_pins",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::physical_gateway::physical_plan_keeps_reciprocals_and_replays_genuine_saved_origin_after_binary_reopen",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::recombination_plan::native_manifest_cannot_downcast_reference_graph_even_with_valid_step_blobs",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::recombination_plan::native_source_and_target_trees_are_bounded_before_plan_or_target_hashing",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::recombination_plan::pinned_custom_profile_replays_without_installed_catalog_lookup",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::recombination_plan::native_capture_is_explicitly_incomplete_has_exact_two_parents_and_replays",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::recombination_plan::reference_ancestry_cannot_gain_physical_authority_directly_or_after_overlap",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::recombination_plan::stale_source_profile_policy_slot_and_component_never_rebind_by_target",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::recombination_plan::text_roundtrips_keep_annotations_and_unverified_recipe_but_never_chemical_authority",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-physical-test-collagene-core-cloning.log",
+      "source_snapshot": 2
+    },
+    {
+      "package": "collagene-core",
+      "target": "collagene_core",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_core-49eb800000b80d8a",
+      "binary_sha256": "193170326f6e86000a6e356eb4ffda79b1690c1e6d55aae3423058913615d78b",
+      "selected": [
+        "cloning::recombination::native::tests::capture_keeps_whole_batch_identical_and_records_selected_literal_feature_ordinals",
+        "cloning::recombination::physical::independent_tests::carried_hemi_and_unknown_dpni_sites_remain_unresolved_after_completed_exchange",
+        "cloning::recombination::physical::independent_tests::crossover_backbone_nick_is_refused_but_exterior_nick_is_retained",
+        "cloning::recombination::physical::independent_tests::every_reciprocal_call_inherits_literal_parent_strand_modifications_without_synthesis",
+        "cloning::recombination::physical::independent_tests::selected_dna_receipts_trace_only_actual_top_parent_at_both_equal_letter_crossover_cores"
+      ],
+      "cases": [
+        {
+          "test": "cloning::recombination::native::tests::capture_keeps_whole_batch_identical_and_records_selected_literal_feature_ordinals",
+          "result": "ok"
+        },
+        {
+          "test": "cloning::recombination::physical::independent_tests::carried_hemi_and_unknown_dpni_sites_remain_unresolved_after_completed_exchange",
+          "result": "ok"
+        },
+        {
+          "test": "cloning::recombination::physical::independent_tests::crossover_backbone_nick_is_refused_but_exterior_nick_is_retained",
+          "result": "ok"
+        },
+        {
+          "test": "cloning::recombination::physical::independent_tests::every_reciprocal_call_inherits_literal_parent_strand_modifications_without_synthesis",
+          "result": "ok"
+        },
+        {
+          "test": "cloning::recombination::physical::independent_tests::selected_dna_receipts_trace_only_actual_top_parent_at_both_equal_letter_crossover_cores",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-physical-test-collagene-core-collagene_core.log",
+      "source_snapshot": 2
+    },
+    {
+      "package": "collagene-core",
+      "target": "history",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/history-d8048439e0bc04a9",
+      "binary_sha256": "cd55133902e4520557b96742eae3c4744708642dd5cf064a5cdae22bc2e81313",
+      "selected": [
+        "runs::run_material_continuation::bounded_wrong_saved_origin_fails_locally_and_preserves_independent_indexed_sibling",
+        "runs::run_material_continuation::capsule_nesting_and_advertised_oversize_fail_before_unbounded_decoding",
+        "runs::run_material_continuation::capsule_target_source_product_checksum_and_schema_tampering_are_rejected",
+        "runs::run_material_continuation::context_pinned_processed_topo_origin_replays_before_pcr_instead_of_trusting_its_projection",
+        "runs::run_material_continuation::equal_reference_alias_is_not_the_capsules_exact_saved_source_event",
+        "runs::run_material_continuation::saved_material_operation_and_report_require_candidate17_and_worker73",
+        "runs::run_material_continuation::saved_modified_circle_remains_noti_blocked_in_durable_checked_digest",
+        "runs::run_material_continuation::saved_nicked_circle_cannot_become_an_intact_pcr_template_or_lose_nicks",
+        "runs::run_material_continuation::saved_pcr_can_seed_new_pcr_after_binary_roundtrip_and_outer_run_finalization",
+        "workspace::workspace::current_archive_plan_records_preserve_declared_and_null_standard_and_require_the_field"
+      ],
+      "cases": [
+        {
+          "test": "runs::run_material_continuation::bounded_wrong_saved_origin_fails_locally_and_preserves_independent_indexed_sibling",
+          "result": "ok"
+        },
+        {
+          "test": "runs::run_material_continuation::capsule_target_source_product_checksum_and_schema_tampering_are_rejected",
+          "result": "ok"
+        },
+        {
+          "test": "runs::run_material_continuation::capsule_nesting_and_advertised_oversize_fail_before_unbounded_decoding",
+          "result": "ok"
+        },
+        {
+          "test": "runs::run_material_continuation::equal_reference_alias_is_not_the_capsules_exact_saved_source_event",
+          "result": "ok"
+        },
+        {
+          "test": "runs::run_material_continuation::context_pinned_processed_topo_origin_replays_before_pcr_instead_of_trusting_its_projection",
+          "result": "ok"
+        },
+        {
+          "test": "runs::run_material_continuation::saved_material_operation_and_report_require_candidate17_and_worker73",
+          "result": "ok"
+        },
+        {
+          "test": "runs::run_material_continuation::saved_nicked_circle_cannot_become_an_intact_pcr_template_or_lose_nicks",
+          "result": "ok"
+        },
+        {
+          "test": "runs::run_material_continuation::saved_pcr_can_seed_new_pcr_after_binary_roundtrip_and_outer_run_finalization",
+          "result": "ok"
+        },
+        {
+          "test": "workspace::workspace::current_archive_plan_records_preserve_declared_and_null_standard_and_require_the_field",
+          "result": "ok"
+        },
+        {
+          "test": "runs::run_material_continuation::saved_modified_circle_remains_noti_blocked_in_durable_checked_digest",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-physical-test-collagene-core-history.log",
+      "source_snapshot": 2
+    },
+    {
+      "package": "collagene-recombination",
+      "target": "borrowed_preflight",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/borrowed_preflight-21ae892136db4f19",
+      "binary_sha256": "5e5fafd9255b84cc0ae335bbc3023709a6adbf48acfef67f7d5a13138120853b",
+      "selected": [
+        "borrowed_guard_bounds_model_count_and_source_bases",
+        "borrowed_guard_rejects_deep_native_trees_before_recursive_validation",
+        "source_and_target_share_the_borrowed_text_budget"
+      ],
+      "cases": [
+        {
+          "test": "borrowed_guard_bounds_model_count_and_source_bases",
+          "result": "ok"
+        },
+        {
+          "test": "borrowed_guard_rejects_deep_native_trees_before_recursive_validation",
+          "result": "ok"
+        },
+        {
+          "test": "source_and_target_share_the_borrowed_text_budget",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-physical-test-collagene-recombination-borrowed_preflight.log",
+      "source_snapshot": 2
+    },
+    {
+      "package": "collagene-recombination",
+      "target": "collagene_recombination",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_recombination-945e0ef5e875f6f8",
+      "binary_sha256": "cbf2498760b68557795501eae07ba82a1593283cbc9291e4a166d444d554673a",
+      "selected": [
+        "multisite::physical_tests::unreacted_circular_continuity_is_not_mislabeled_as_recombinase_sealing",
+        "physical::tests::capture_refusal_is_separate_from_ordinary_reference_products_and_counters",
+        "physical::tests::circular_source_origin_and_output_origin_splits_preserve_actual_stored_strand_axes",
+        "physical::tests::forward_and_reverse_core_ownership_matches_literal_seven_base_strand_oracles"
+      ],
+      "cases": [
+        {
+          "test": "multisite::physical_tests::unreacted_circular_continuity_is_not_mislabeled_as_recombinase_sealing",
+          "result": "ok"
+        },
+        {
+          "test": "physical::tests::capture_refusal_is_separate_from_ordinary_reference_products_and_counters",
+          "result": "ok"
+        },
+        {
+          "test": "physical::tests::circular_source_origin_and_output_origin_splits_preserve_actual_stored_strand_axes",
+          "result": "ok"
+        },
+        {
+          "test": "physical::tests::forward_and_reverse_core_ownership_matches_literal_seven_base_strand_oracles",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-physical-test-collagene-recombination-collagene_recombination.log",
+      "source_snapshot": 2
+    },
+    {
+      "package": "collagene-recombination",
+      "target": "exchange",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/exchange-229b0fda0f632646",
+      "binary_sha256": "a6d5d4226d761aa6dc515ef883cb777ace2174ee4c6f8641bdb79256e6a5a33b",
+      "selected": [
+        "borrowed_native_models_reject_wide_deep_and_aggregate_trees_before_validation",
+        "both_bp_hybrid_contexts_match_and_lr_origins_are_independent",
+        "both_linear_and_circular_linear_topology",
+        "bp_literal_both_products_and_global_length",
+        "circular_origin_crossing_every_site_offset",
+        "component_planning_precedes_dna_and_withheld_attempts_stay_charged",
+        "duplicate_alternatives_and_caps",
+        "exhaustive_orientation_topology_scope_and_reference_maps",
+        "full_profiles_are_literal_sourced_contexts",
+        "imported_report_replay_and_exact_source_bindings",
+        "imported_report_shape_is_bounded_before_any_json_recursion",
+        "incompatible_mutated_and_short_sites_conservative",
+        "independent_target_mutation_topology_origin_and_policy",
+        "literal_ambiguous_payload_target_match_is_not_fully_specified_dna",
+        "lr_literal_source_arms_never_restore_p232",
+        "mixed_family_parents_have_literal_reciprocal_components",
+        "overlapping_sites_duplicate_roles_bad_profiles_and_resource_inputs_rejected",
+        "reverse_complement_sources_and_role_order",
+        "reversed_att1_pair_changes_hybrid_families",
+        "target_completeness_preserves_possible_sites_unmodeled_geometry_and_limits",
+        "three_components_literal_linear_end_products_and_circle_targets",
+        "uncertain_calls_withhold_candidate_and_uniqueness"
+      ],
+      "cases": [
+        {
+          "test": "borrowed_native_models_reject_wide_deep_and_aggregate_trees_before_validation",
+          "result": "ok"
+        },
+        {
+          "test": "both_linear_and_circular_linear_topology",
+          "result": "ok"
+        },
+        {
+          "test": "bp_literal_both_products_and_global_length",
+          "result": "ok"
+        },
+        {
+          "test": "both_bp_hybrid_contexts_match_and_lr_origins_are_independent",
+          "result": "ok"
+        },
+        {
+          "test": "component_planning_precedes_dna_and_withheld_attempts_stay_charged",
+          "result": "ok"
+        },
+        {
+          "test": "circular_origin_crossing_every_site_offset",
+          "result": "ok"
+        },
+        {
+          "test": "duplicate_alternatives_and_caps",
+          "result": "ok"
+        },
+        {
+          "test": "full_profiles_are_literal_sourced_contexts",
+          "result": "ok"
+        },
+        {
+          "test": "imported_report_replay_and_exact_source_bindings",
+          "result": "ok"
+        },
+        {
+          "test": "imported_report_shape_is_bounded_before_any_json_recursion",
+          "result": "ok"
+        },
+        {
+          "test": "incompatible_mutated_and_short_sites_conservative",
+          "result": "ok"
+        },
+        {
+          "test": "independent_target_mutation_topology_origin_and_policy",
+          "result": "ok"
+        },
+        {
+          "test": "exhaustive_orientation_topology_scope_and_reference_maps",
+          "result": "ok"
+        },
+        {
+          "test": "lr_literal_source_arms_never_restore_p232",
+          "result": "ok"
+        },
+        {
+          "test": "mixed_family_parents_have_literal_reciprocal_components",
+          "result": "ok"
+        },
+        {
+          "test": "literal_ambiguous_payload_target_match_is_not_fully_specified_dna",
+          "result": "ok"
+        },
+        {
+          "test": "overlapping_sites_duplicate_roles_bad_profiles_and_resource_inputs_rejected",
+          "result": "ok"
+        },
+        {
+          "test": "reversed_att1_pair_changes_hybrid_families",
+          "result": "ok"
+        },
+        {
+          "test": "target_completeness_preserves_possible_sites_unmodeled_geometry_and_limits",
+          "result": "ok"
+        },
+        {
+          "test": "three_components_literal_linear_end_products_and_circle_targets",
+          "result": "ok"
+        },
+        {
+          "test": "uncertain_calls_withhold_candidate_and_uniqueness",
+          "result": "ok"
+        },
+        {
+          "test": "reverse_complement_sources_and_role_order",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-physical-test-collagene-recombination-exchange.log",
+      "source_snapshot": 2
+    },
+    {
+      "package": "collagene-recombination",
+      "target": "multisite",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/multisite-075beb7354aabf84",
+      "binary_sha256": "4160807b88d940e4163b79900cc172f2dcb266c9f313a4b475a4440be68fc979",
+      "selected": [
+        "all_family_maximal_context_classification_never_turns_p_donor_into_l_entry",
+        "bp_specificity_sixteen_swaps_both_reference_tails_without_an_lr_assumption",
+        "candidate_cap_keeps_a_whole_alternative_and_never_claims_a_unique_complete_search",
+        "caps_stop_global_scanning_or_whole_candidate_before_partial_reference_outputs",
+        "equal_maximal_conflicting_families_and_ambiguous_sources_are_not_fresh_bindings",
+        "four_parent_exchange_has_literal_main_and_all_reciprocal_reference_bases",
+        "noncognate_profiles_duplicate_specificities_and_overlapping_requested_sites_are_rejected_or_withheld",
+        "public_map_audit_rejects_unbounded_map_shapes_before_reconstructing_dna",
+        "reverse_parents_origin_spanning_sites_and_unreacted_fifth_parent_are_preserved"
+      ],
+      "cases": [
+        {
+          "test": "bp_specificity_sixteen_swaps_both_reference_tails_without_an_lr_assumption",
+          "result": "ok"
+        },
+        {
+          "test": "all_family_maximal_context_classification_never_turns_p_donor_into_l_entry",
+          "result": "ok"
+        },
+        {
+          "test": "candidate_cap_keeps_a_whole_alternative_and_never_claims_a_unique_complete_search",
+          "result": "ok"
+        },
+        {
+          "test": "equal_maximal_conflicting_families_and_ambiguous_sources_are_not_fresh_bindings",
+          "result": "ok"
+        },
+        {
+          "test": "caps_stop_global_scanning_or_whole_candidate_before_partial_reference_outputs",
+          "result": "ok"
+        },
+        {
+          "test": "noncognate_profiles_duplicate_specificities_and_overlapping_requested_sites_are_rejected_or_withheld",
+          "result": "ok"
+        },
+        {
+          "test": "public_map_audit_rejects_unbounded_map_shapes_before_reconstructing_dna",
+          "result": "ok"
+        },
+        {
+          "test": "reverse_parents_origin_spanning_sites_and_unreacted_fifth_parent_are_preserved",
+          "result": "ok"
+        },
+        {
+          "test": "four_parent_exchange_has_literal_main_and_all_reciprocal_reference_bases",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-physical-test-collagene-recombination-multisite.log",
+      "source_snapshot": 2
+    },
+    {
+      "package": "collagene-recombination",
+      "target": "physical_capture",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/physical_capture-0c9fc8456155b2ec",
+      "binary_sha256": "59ea3c4c7d2fbdde9b22e8405f2d95aa4d853c783ceb6742c8fe3f82ddc81344",
+      "selected": [
+        "fresh_capture_is_selected_source_bound_and_refusal_preserves_the_reference_report",
+        "multisite_capture_admits_exact_manufacturer_bp_and_lr_facts_without_custom_fallback"
+      ],
+      "cases": [
+        {
+          "test": "fresh_capture_is_selected_source_bound_and_refusal_preserves_the_reference_report",
+          "result": "ok"
+        },
+        {
+          "test": "multisite_capture_admits_exact_manufacturer_bp_and_lr_facts_without_custom_fallback",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-physical-test-collagene-recombination-physical_capture.log",
+      "source_snapshot": 2
+    },
+    {
+      "package": "collagene-recombination",
+      "target": "three_entry_source_contexts",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/three_entry_source_contexts-09d581f83986ebe7",
+      "binary_sha256": "b3eb3dac5e0d7cddd0e6720046e43ce26ccf2848bce5014a413dfcf9eff25032",
+      "selected": [
+        "finite_profile_pins_exact_contexts_source_spans_orientations_and_nested_p3_competitor",
+        "four_synthetic_parents_using_real_context_facts_make_independently_frozen_four_scar_reference"
+      ],
+      "cases": [
+        {
+          "test": "finite_profile_pins_exact_contexts_source_spans_orientations_and_nested_p3_competitor",
+          "result": "ok"
+        },
+        {
+          "test": "four_synthetic_parents_using_real_context_facts_make_independently_frozen_four_scar_reference",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-physical-test-collagene-recombination-three_entry_source_contexts.log",
+      "source_snapshot": 2
+    },
+    {
+      "package": "collagene-mcp",
+      "target": "methods",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/methods-11e25a669d1fcdd4",
+      "binary_sha256": "fce5313baa01893875aa558c0b7278022f2eed8318a297919f24ace999bb1d94",
+      "selected": [
+        "recombination::recombination_tools::capped_search_cannot_prove_absence_and_schema_requires_independent_target",
+        "recombination::recombination_tools::explicit_profile_discovery_all_reciprocal_components_and_fresh_checked_selection",
+        "recombination::recombination_tools::missing_explicit_profile_role_forgery_and_stale_batch_do_not_install_products",
+        "recombination::recombination_tools::typed_plan_role_bridge_records_only_exact_causal_source_events"
+      ],
+      "cases": [
+        {
+          "test": "recombination::recombination_tools::capped_search_cannot_prove_absence_and_schema_requires_independent_target",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::recombination_tools::explicit_profile_discovery_all_reciprocal_components_and_fresh_checked_selection",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::recombination_tools::missing_explicit_profile_role_forgery_and_stale_batch_do_not_install_products",
+          "result": "ok"
+        },
+        {
+          "test": "recombination::recombination_tools::typed_plan_role_bridge_records_only_exact_causal_source_events",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 101,
+      "log": "/tmp/collagene2-physical-test-collagene-mcp-methods.log",
+      "source_snapshot": 2,
+      "retained_passing_subset": true
+    },
+    {
+      "package": "collagene-web",
+      "target": "collagene-web",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-99131f5bf5197f3f",
+      "binary_sha256": "9a7c404e9c80cd53731733aae152620b7b9e22bfdaeea6e736ed860ffa7922ee",
+      "selected": [
+        "assembly::draft::continuation::tests::circular_bp_lr_continuation_retains_whole_parent_and_requires_explicit_execution_review",
+        "assembly::draft::continuation::tests::circular_saved_product_requires_explicit_preparation_without_inferred_linearization",
+        "assembly::draft::continuation::tests::continuation_refuses_stale_source_raw_settings_epoch_and_named_save_collision_without_partial_install",
+        "assembly::draft::continuation::tests::equal_dna_other_event_cannot_receive_the_saved_origin_and_old_exact_event_survives_head_movement",
+        "assembly::draft::continuation::tests::physical_parent_handoff_uses_same_native_saved_origin_prefix_and_refuses_wrong_source_choice",
+        "assembly::draft::continuation::tests::saved_product_handoff_preserves_arbitrary_raw_work_and_exact_native_origin_in_one_staged_frame",
+        "assembly::draft::continuation::tests::saved_review_entry_binds_actual_indexed_product_role_before_native_origin_selection",
+        "cloning::methods::multisite_form::execution_tests::profile_preset_does_not_silently_switch_physical_execution_to_reference_only",
+        "cloning::methods::multisite_form::tests::presets_require_explicit_review_and_pin_the_declared_contexts",
+        "cloning::methods::recombination_execution::model::tests::physical_execution_is_explicit_and_invalid_assumptions_never_become_reference_fallback"
+      ],
+      "cases": [
+        {
+          "test": "assembly::draft::continuation::tests::circular_bp_lr_continuation_retains_whole_parent_and_requires_explicit_execution_review",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::draft::continuation::tests::circular_saved_product_requires_explicit_preparation_without_inferred_linearization",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::draft::continuation::tests::continuation_refuses_stale_source_raw_settings_epoch_and_named_save_collision_without_partial_install",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::draft::continuation::tests::physical_parent_handoff_uses_same_native_saved_origin_prefix_and_refuses_wrong_source_choice",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::draft::continuation::tests::equal_dna_other_event_cannot_receive_the_saved_origin_and_old_exact_event_survives_head_movement",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::draft::continuation::tests::saved_review_entry_binds_actual_indexed_product_role_before_native_origin_selection",
+          "result": "ok"
+        },
+        {
+          "test": "cloning::methods::multisite_form::execution_tests::profile_preset_does_not_silently_switch_physical_execution_to_reference_only",
+          "result": "ok"
+        },
+        {
+          "test": "cloning::methods::multisite_form::tests::presets_require_explicit_review_and_pin_the_declared_contexts",
+          "result": "ok"
+        },
+        {
+          "test": "cloning::methods::recombination_execution::model::tests::physical_execution_is_explicit_and_invalid_assumptions_never_become_reference_fallback",
+          "result": "ok"
+        },
+        {
+          "test": "assembly::draft::continuation::tests::saved_product_handoff_preserves_arbitrary_raw_work_and_exact_native_origin_in_one_staged_frame",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "log": "/tmp/collagene2-physical-test-collagene-web-collagene-web.log",
+      "source_snapshot": 2
+    },
+    {
+      "package": "collagene-mcp",
+      "target": "methods",
+      "executable": "/big/temp/collagene2-lean-target/debug/deps/methods-11e25a669d1fcdd4",
+      "selected": [
+        "recombination::physical_recombination_tools::exact_workspace_inspection_is_documentary_and_generic_plan_verifies_an_independent_target"
+      ],
+      "cases": [
+        {
+          "test": "recombination::physical_recombination_tools::exact_workspace_inspection_is_documentary_and_generic_plan_verifies_an_independent_target",
+          "result": "ok"
+        }
+      ],
+      "exit_code": 0,
+      "source_snapshot": 3,
+      "binary_sha256": "732e5c37a55d070689bb14be5b4e7cf55502c33ab358497063c20102038358cf",
+      "log": "/tmp/collagene2-physical-sdk-retry.log"
+    }
+  ],
+  "mcp_stdio": {
+    "exit_code": 0,
+    "seconds": 2.5926566123962402,
+    "command": [
+      "python3",
+      "scripts/mcp_smoke.py",
+      "/big/temp/collagene2-lean-target/debug/collagene-mcp"
+    ],
+    "binary_sha256": "ab3fe6f51562c46a5ed5d23135cc572e480d7d8e8509743964118851e89417e6",
+    "tool_count": 236,
+    "configuration": "Default memory-only stdio; no external storage/provider flags."
+  },
+  "versions": {
+    "plan_schema": 38,
+    "candidate_schema": 40,
+    "worker_schema": 147,
+    "science": 44,
+    "active_draft": 29,
+    "combinatorial_design": 6,
+    "mcp_tools": 236
+  },
+  "layout": {
+    "rust_files": 1530,
+    "directories": 274,
+    "violations": 0,
+    "size_warnings": 0
+  },
+  "not_performed": [
+    "Browser/CDP/screenshot/application HTTP checks",
+    "Installed-platform GUI acceptance",
+    "Fresh full-product completion audit"
+  ],
+  "remaining_scope": "Compact actual-ancestor route view, global hierarchy optimization and broader product queue remain unfinished. Goal remains active."
+}

@@ -560,7 +560,7 @@ impl CollageneServer {
             + report
                 .step_reports
                 .iter()
-                .filter(|step| step.topo().is_some())
+                .filter(|step| step.topo().is_some() || step.physical_recombination().is_some())
                 .count();
         let reference_step_count = report.reference_step_reports.len();
         report.validate_documentary().map_err(bad)?;

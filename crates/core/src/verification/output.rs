@@ -183,6 +183,11 @@ impl<'a> CheckedProtocol<'a> {
         };
         for (step_index, step) in plan.steps.iter().enumerate() {
             match step {
+            Operation::PhysicalRecombine { sources, request } => {
+                body.push_str(&format!("<li>Completed lambda-derived BP/LR exchange of {} under explicit active-substrate hypothesis, model {}. Select declared candidate {}, reciprocal component {}. All reciprocal components and actual inherited strands are reconstructed; activity, isolation, host repair and experimental success are not established.</li>",
+                    sources.iter().map(|parent|format!("{}: {}",e(&parent.role),source(&parent.source))).collect::<Vec<_>>().join(", "),
+                    e(&request.hypothesis.model_version),request.selection.candidate_id+1,request.selection.component_id+1));
+            },
             Operation::ResectThreePrime { source: operand, cuts } => {
                 body.push_str(&format!("<li>Explicit3′→5′ resection of {}: remove {} nt from bottom3′ left end and {} nt from top3′ right end. Positive cuts require accessible3′OH; original5′ groups and surviving modifications stay unchanged. No fill, ligase, unblocking or host repair.</li>",source(operand),cuts.left,cuts.right));
             },
@@ -319,6 +324,21 @@ impl<'a> CheckedProtocol<'a> {
         }
         body.push_str("</ul>");
         for entry in &report.step_reports {
+            if let Some(exchange) = entry.physical_recombination() {
+                body.push_str("<h2>Physical BP/LR exchange</h2><ul>");
+                match exchange.protocol_lines() {
+                    Ok(lines) => {
+                        for line in lines {
+                            body.push_str(&format!("<li>{}</li>", e(&line)));
+                        }
+                    }
+                    Err(error) => body.push_str(&format!(
+                        "<li>Evidence unavailable: {}</li>",
+                        e(&error.to_string())
+                    )),
+                }
+                body.push_str("</ul>");
+            }
             if let Some(review) = entry.parental_template_review() {
                 body.push_str("<h2>Parental-template treatment</h2><ul>");
                 match review.protocol_lines() {

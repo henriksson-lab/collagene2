@@ -492,6 +492,32 @@ impl ReferenceChecks {
                 return Err(Error::Format("invalid TOPO source selection".into()));
             }
         }
+        if let Operation::PhysicalRecombine { sources, request } = step {
+            rule.set(RuleId::PhysicalRecombination);
+            request.validate()?;
+            if !(2..=5).contains(&sources.len()) {
+                return Err(Error::TooLarge);
+            }
+            let mut roles = BTreeSet::new();
+            if sources.iter().any(|source| {
+                source.role.trim().is_empty()
+                    || source.role.len() > 256
+                    || !roles.insert(source.role.as_str())
+            }) {
+                return Err(Error::Format(
+                    "Physical recombination roles must be unique and bounded".into(),
+                ));
+            }
+            if matches!(
+                &request.exchange,
+                crate::cloning::recombination::physical::Exchange::TwoParent(_)
+            ) && sources.len() != 2
+            {
+                return Err(Error::Format(
+                    "Two-parent exchange requires exactly two actual sources".into(),
+                ));
+            }
+        }
         if let Operation::MultiSiteRecombineReference {
             sources,
             request,

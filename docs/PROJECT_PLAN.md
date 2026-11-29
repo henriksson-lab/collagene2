@@ -5993,3 +5993,34 @@ occurrences. Existing event-history nodes alone do not represent those occurrenc
 Reuse canonical origin traversal and its limits; distinguish documentary historical
 status from a fresh replay. This first delivery uses existing native plans and
 protocols, with no new persisted hierarchy representation or global optimizer.
+
+### Current batch: saved-product handoff and conditional physical BP/LR
+
+Saved finalized products and retained run-product details now feed one guarded
+handoff owner. A fresh explicit material selection is required, the previous raw
+draft is preserved through named-design storage, and the next ordinary draft is
+published in the same durable transaction. Method and preparation are explicit;
+no release site or linearization is inferred.
+
+The BP/LR workflow now has explicit reference-only and completed physical
+execution choices. Physical execution uses fresh native strands and same-graph
+strand inheritance, retains all reciprocal components and modifications, and
+records an explicit activity hypothesis. Original input generation remains
+unknown unless declared. [Scientific admission and limits](audits/physical-exchange-admission-current.md)
+describe the primary evidence, coordinate convention and unsupported states.
+
+One canonical geometry pin binds roles/DNA/topology independently from plan
+metadata, while full references/events/origins/state pins remain separate.
+MCP discovery supplies that pin before explicit selection and fresh inspection;
+generic typed plan verification consumes actual reconstructed state. Worker
+geometry and canonical compile jobs keep source replay off the UI thread.
+Current formats are plan38/candidate40/worker147/science44/active draft29; internal
+older formats are rejected directly. Native and WASM compilation, 107 distinct
+focused cases and the actual default 236-tool memory-only MCP stdio check pass.
+Two exhaustive enum matches needed the new physical variant. One MCP fixture
+incorrectly assumed imported document order; it now binds exact independent names
+and lengths. The 106 already passing cases were retained; only that fixture was
+reexecuted. [Source and execution evidence](audits/physical-exchange-current-integration.json).
+A compact actual-ancestor route view and global hierarchical optimization remain
+separate unfinished work. Browser/platform acceptance remains deferred; the full
+product goal stays active.

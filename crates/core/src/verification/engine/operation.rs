@@ -81,6 +81,7 @@ impl StepAttempt {
                         | Operation::Topo { .. }
                         | Operation::CheckedTopo { .. }
                         | Operation::TopoActions { .. }
+                        | Operation::PhysicalRecombine { .. }
                 )
             {
                 return Err(Error::Unsupported("Reference-only ancestry cannot establish a physical PCR/annealing/TOPO substrate. Its full originating graph must be consumed by an explicit supported physical operation; no materialization or graph repair is inferred.".into()));
@@ -129,6 +130,78 @@ impl StepAttempt {
             let mut next_physical = None;
             let mut diagnostic_reference_only = false;
             let mut product = match step {
+                Operation::PhysicalRecombine { sources, request } => {
+                    rule.set(RuleId::PhysicalRecombination);
+                    request.validate()?;
+                    if !(2..=5).contains(&sources.len()) {
+                        return Err(Error::TooLarge);
+                    }
+                    let molecules = sources
+                        .iter()
+                        .map(|source| resolve(&source.source))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    collagene_model::bounds::model_preflight(&molecules)?;
+                    evidence_bytes(&molecules, 32 << 20)?;
+                    let mut tracked = Vec::with_capacity(sources.len());
+                    for source in sources {
+                        let state = match &source.source {
+                            Source::Input(_) => std::borrow::Cow::Owned(resolve_tracked(&source.source)?),
+                            Source::Step(index) => std::borrow::Cow::Borrowed(physical.get(*index)
+                                .and_then(Option::as_ref).ok_or_else(|| Error::Unsupported("Physical exchange requires an actual reconstructed source state".into()))?),
+                        };
+                        tracked.push(state);
+                    }
+                    let inputs = sources
+                        .iter()
+                        .zip(&molecules)
+                        .map(
+                            |(source, molecule)| crate::cloning::recombination::reference::Input {
+                                role: source.role.clone(),
+                                molecule: (**molecule).clone(),
+                            },
+                        )
+                        .collect::<Vec<_>>();
+                    let states = tracked
+                        .iter()
+                        .map(|state| state.as_ref())
+                        .collect::<Vec<_>>();
+                    let fresh = crate::cloning::recombination::physical::simulate(
+                        &inputs,
+                        &states,
+                        request,
+                        &mut scientific.physical,
+                    )?;
+                    fresh.report.validate_for_operation(sources, request)?;
+                    let bindings = sources
+                        .iter()
+                        .zip(&molecules)
+                        .map(|(source, molecule)| (&source.source, *molecule))
+                        .collect::<Vec<_>>();
+                    ancestry.sources(
+                        &bindings,
+                        &mut product_token,
+                        &fresh.molecule,
+                        fresh.projections.as_deref(),
+                        ProjectionKind::ReferenceCorrespondence,
+                    );
+                    rule.set(RuleId::EvidenceBudget);
+                    step_evidence_bytes = step_evidence_bytes
+                        .checked_add(evidence_bytes(&fresh.report, 32 << 20)?)
+                        .filter(|bytes| *bytes <= 32 << 20)
+                        .ok_or(Error::TooLarge)?;
+                    findings.push(format!("Step {} reconstructs completed lambda-derived exchange under the explicit substrate-activity hypothesis. All {} reciprocal components retain their actual inherited strand states; component {} is the declared intended path, not an isolation or experimental-success claim.", index+1, fresh.report.components.len(), request.selection.component_id+1));
+                    findings.extend(fresh.report.warnings.iter().cloned());
+                    step_reports.push(StepReport {
+                        step_index: index,
+                        evidence:
+                            crate::verification::evidence::StepEvidence::PhysicalRecombination(
+                                fresh.report,
+                            ),
+                    });
+                    next_physical = Some(fresh.tracked);
+                    rule.set(RuleId::PhysicalRecombination);
+                    fresh.molecule
+                }
                 Operation::ResectThreePrime { source, cuts } => {
                     rule.set(RuleId::EndRepair);
                     rule.set(RuleId::EvidenceBudget);
@@ -2436,6 +2509,7 @@ pub(super) fn operation_rule(step: &Operation) -> RuleId {
         Operation::ReconstructMaterial { .. } => RuleId::MaterialOrigin,
         Operation::ReconstructRunProduct { .. } => RuleId::SavedMaterial,
         Operation::MultiSiteRecombineReference { .. } => RuleId::RecombinationReference,
+        Operation::PhysicalRecombine { .. } => RuleId::PhysicalRecombination,
         Operation::TopoActions { .. } => RuleId::TopoReconstruction,
         Operation::Topo { .. } => RuleId::TopoReconstruction,
         Operation::RecombineReference { .. } => RuleId::RecombinationReference,

@@ -258,6 +258,13 @@ pub enum Operation {
         template: Source,
         origin: crate::material::derivation::Capsule,
     },
+    /// Complete, explicitly assumed active lambda-derived exchange. Physical
+    /// strands are inherited from the same freshly selected reciprocal graph.
+    PhysicalRecombine {
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, TopoSource, 5>")]
+        sources: Vec<TopoSource>,
+        request: crate::cloning::recombination::physical::Request,
+    },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
@@ -282,6 +289,7 @@ impl Operation {
             Operation::Topo { sources, .. }
             | Operation::CheckedTopo { sources, .. }
             | Operation::TopoActions { sources, .. }
+            | Operation::PhysicalRecombine { sources, .. }
             | Operation::MultiSiteRecombineReference { sources, .. } => {
                 sources.iter().map(|s| &s.source).collect()
             }
@@ -326,6 +334,7 @@ impl Operation {
             Operation::Topo { sources, .. }
             | Operation::CheckedTopo { sources, .. }
             | Operation::TopoActions { sources, .. }
+            | Operation::PhysicalRecombine { sources, .. }
             | Operation::MultiSiteRecombineReference { sources, .. } => {
                 sources.iter_mut().map(|s| &mut s.source).collect()
             }

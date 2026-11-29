@@ -138,6 +138,7 @@ pub(crate) fn report(
     view! {
         {standard_review(report.standard_review.as_ref())}
         {crate::cloning::preparation::template_treatment::view::evidence(report)}
+        {crate::cloning::methods::recombination_execution::view::evidence(report)}
         {findings(&report.findings)}
     }
 }

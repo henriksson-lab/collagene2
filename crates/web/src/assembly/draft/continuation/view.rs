@@ -3,7 +3,7 @@ use crate::{
     assembly::draft::{assembly_strategy_view::AssemblyStrategyPicker, model::Draft},
     cloning::preparation::cloning_methods_model::Mode,
     history::{run_origin_model::PinnedOrigin, run_origin_view::SourceOriginPicker},
-    platform::{commit_lease::CommitLease, worker::CachedWorker},
+    platform::{analysis::NativeAnalysisSession, commit_lease::CommitLease},
 };
 use collagene_core::{documents::workspace::Workspace, material::lineage::EventBinding};
 use leptos::prelude::*;
@@ -44,7 +44,7 @@ pub(crate) fn SavedProductContinuation(
     let pending = RwSignal::new(false);
     let nonce = StoredValue::new_local(Rc::new(Cell::new(0u64)));
     let lease = StoredValue::new_local(Rc::new(CommitLease::default()));
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let transaction = StoredValue::new_local(Rc::new(RefCell::new(
         None::<crate::platform::storage::Transaction>,
     )));
@@ -167,7 +167,7 @@ pub(crate) fn SavedProductContinuation(
             let database = db.get_value().ok_or(
                 "Browser recovery storage is unavailable; the current draft was not replaced.",
             )?;
-            let encoder = Rc::new(CachedWorker::new()?);
+            let encoder = Rc::new(NativeAnalysisSession::new()?);
             Ok::<_, String>((saved, selected, declared, frame, staged, database, encoder))
         })();
         let (saved, selected, declared, previous, staged, database, encoder) = match prepared {

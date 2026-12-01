@@ -12,6 +12,8 @@ use std::{
     io::{self, Write},
 };
 
+use catalog::browsing::SelectionCatalog;
+
 pub const KIND: &str = "restriction-enzyme-sets-v2";
 pub const MAX_SETS: usize = 128;
 pub const MAX_CHOICES: usize = 1000;
@@ -115,8 +117,8 @@ pub fn build(name: &str, choices: &[EnzymeSpec], catalog_revision: &str) -> Resu
         catalog_pin: None,
     })
 }
-pub fn catalog_revision(c: &catalog::Catalog) -> String {
-    format!("{}:{}", c.edition().edition, c.content_hash())
+pub fn catalog_revision(c: &(impl SelectionCatalog + ?Sized)) -> String {
+    format!("{}:{}", c.edition_id(), c.content_hash())
 }
 fn spec(e: &catalog::Enzyme) -> EnzymeSpec {
     EnzymeSpec {
@@ -130,21 +132,20 @@ fn spec(e: &catalog::Enzyme) -> EnzymeSpec {
 pub fn build_for_catalog(
     name: &str,
     choices: &[EnzymeSpec],
-    c: &catalog::Catalog,
+    c: &(impl SelectionCatalog + ?Sized),
 ) -> Result<Set, Error> {
     let mut set = build(name, choices, &catalog_revision(c))?;
     let mut ids = Vec::new();
     for choice in choices {
         let record = c
-            .edition()
-            .enzymes
+            .enzymes()
             .iter()
             .find(|e| spec(e) == *choice)
             .ok_or_else(|| bad("choice is not exact catalog identity/geometry"))?;
         ids.push(record.id.clone());
     }
     set.catalog_pin = Some(CatalogPin {
-        edition: c.edition().edition.clone(),
+        edition: c.edition_id().into(),
         content_hash: c.content_hash().into(),
         enzyme_ids: ids,
     });
@@ -189,19 +190,16 @@ fn resolve_matches(
     }
     result
 }
-pub fn resolve_for_catalog(set: &Set, c: &catalog::Catalog) -> Result<Resolution, Error> {
+pub fn resolve_for_catalog(
+    set: &Set,
+    c: &(impl SelectionCatalog + ?Sized),
+) -> Result<Resolution, Error> {
     set.validate()?;
     Ok(resolve_matches(set, &catalog_revision(c), |i| {
         let record = if let Some(pin) = &set.catalog_pin {
-            c.edition()
-                .enzymes
-                .iter()
-                .find(|e| e.id == pin.enzyme_ids[i])
+            c.enzymes().iter().find(|e| e.id == pin.enzyme_ids[i])
         } else {
-            c.edition()
-                .enzymes
-                .iter()
-                .find(|e| e.name == set.choices[i].name)
+            c.enzymes().iter().find(|e| e.name == set.choices[i].name)
         };
         record.map(spec)
     }))
@@ -242,7 +240,7 @@ fn workspace_guard(frame: &Workspace) -> Result<(), Error> {
             collagene_model::bounds::model_preflight(&[&i.molecule])?;
         }
     }
-    frame.validate()
+    frame.validate_receipt()
 }
 struct Limited(Vec<u8>);
 impl Write for Limited {
@@ -356,7 +354,7 @@ pub fn store(frame: &Workspace, set: &Set) -> Result<(Workspace, String), Error>
             bytes: encoded.0,
         },
     );
-    staged.validate()?;
+    staged.validate_receipt()?;
     Ok((staged, hash))
 }
 /// Delete only a validated named-set attachment, by exact content identity.
@@ -366,6 +364,6 @@ pub fn delete(frame: &Workspace, hash: &str) -> Result<Workspace, Error> {
     load_guarded(frame, hash)?;
     let mut staged = frame.clone();
     staged.attachments.remove(hash);
-    staged.validate()?;
+    staged.validate_receipt()?;
     Ok(staged)
 }

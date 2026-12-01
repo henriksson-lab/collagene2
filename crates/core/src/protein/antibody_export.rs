@@ -81,7 +81,7 @@ fn bad(message: &str) -> Error {
 
 /// Local or freshly computed reports only. Imported scientific reports require
 /// native validate_for first; this checks source identity/letters, not DP scores.
-pub fn document(
+pub fn document_receipt(
     source: &Molecule,
     event: &EventBinding,
     report: &t::Report,
@@ -120,7 +120,7 @@ fn validate_document_source(
     )
     .map_err(|e| bad(&e.to_string()))?;
     report
-        .validate_binding(&context)
+        .validate_receipt(&context)
         .map_err(|e| bad(&e.to_string()))?;
     for track in &report.tracks {
         for row in &track.residues {
@@ -190,22 +190,22 @@ pub fn linked_request(
 }
 
 /// Preserve exact row identity and the actual gap map. Gaps receive no labels.
-pub fn alignment(
+pub fn alignment_receipt(
     source: &AlignmentDocument,
     report: &antibody_alignment::Report,
     request: Request,
 ) -> Result<Exported, Error> {
-    alignment_render(source, report, request, false)
+    alignment_render_receipt(source, report, request, false)
 }
 
-fn alignment_render(
+fn alignment_render_receipt(
     source: &AlignmentDocument,
     report: &antibody_alignment::Report,
     request: Request,
     fragment: bool,
 ) -> Result<Exported, Error> {
     bounded_json::preflight(report, MAX_BYTES)?;
-    report.validate_source(
+    report.validate_receipt_source(
         source,
         &report.source,
         &report.analysis.evidence.options,
@@ -243,7 +243,7 @@ fn alignment_render(
 /// Atomic read-only export of distinct, locally analyzed rows in caller order.
 /// Every row retains its own selected candidate and scientific options. No failed
 /// row is silently skipped and no alignment/numbering computation is repeated.
-pub fn alignment_rows(
+pub fn alignment_rows_receipt(
     source: &AlignmentDocument,
     rows: &[(&antibody_alignment::Report, usize)],
     scope: Scope,
@@ -264,7 +264,7 @@ pub fn alignment_rows(
         if !seen.insert(&report.source.row_id) {
             return Err(bad("A row may occur only once in an antibody track export"));
         }
-        let output = alignment_render(
+        let output = alignment_render_receipt(
             source,
             report,
             Request {
@@ -540,3 +540,50 @@ fn html(value: &str) -> String {
 
 #[cfg(test)]
 mod tests;
+
+/// Native export admission additionally checks the full installed biological corpus.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn document(
+    source: &Molecule,
+    event: &EventBinding,
+    report: &t::Report,
+    request: Request,
+) -> Result<Exported, Error> {
+    report
+        .validate_binding(&report.context_revision)
+        .map_err(|error| bad(&error.to_string()))?;
+    document_receipt(source, event, report, request)
+}
+#[cfg(not(target_arch = "wasm32"))]
+pub fn alignment(
+    source: &AlignmentDocument,
+    report: &antibody_alignment::Report,
+    request: Request,
+) -> Result<Exported, Error> {
+    report.validate_source(
+        source,
+        &report.source,
+        &report.analysis.evidence.options,
+        &report.analysis.evidence.limits,
+        &report.analysis.selection,
+    )?;
+    alignment_receipt(source, report, request)
+}
+#[cfg(not(target_arch = "wasm32"))]
+pub fn alignment_rows(
+    source: &AlignmentDocument,
+    rows: &[(&antibody_alignment::Report, usize)],
+    scope: Scope,
+    format: Format,
+) -> Result<Exported, Error> {
+    for (report, _) in rows {
+        report.validate_source(
+            source,
+            &report.source,
+            &report.analysis.evidence.options,
+            &report.analysis.evidence.limits,
+            &report.analysis.selection,
+        )?;
+    }
+    alignment_rows_receipt(source, rows, scope, format)
+}

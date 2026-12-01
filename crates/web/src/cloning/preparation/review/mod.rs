@@ -7,7 +7,7 @@ use crate::cloning::preparation::{
     diagnostics::{MethodDiagnostics, guidance, method_duplex, method_end, method_status, short},
     pool::PreparedPoolSection,
 };
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::cloning::pcr::primers::design::{Criteria, PrimerSearchSettings};
 use collagene_core::planning::combinatorial::MAX_BINS;
 use collagene_core::{
@@ -255,7 +255,7 @@ impl Evidence {
 }
 
 async fn ask(
-    worker: &CachedWorker,
+    worker: &NativeAnalysisSession,
     job: AnalysisJob,
     revision: String,
     id: u32,
@@ -332,7 +332,7 @@ pub(super) fn MethodsReview(
     let suggestions = RwSignal::new(None::<Arc<Suggestions>>);
     let gate_suggestions = RwSignal::new(None::<Arc<GoldenGateSuggestions>>);
 
-    let active = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let active = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -414,7 +414,7 @@ pub(super) fn MethodsReview(
                 return;
             }
         };
-        let worker = match CachedWorker::new() {
+        let worker = match NativeAnalysisSession::new() {
             Ok(worker) => Rc::new(worker),
             Err(error) => {
                 status.set(error);
@@ -572,7 +572,7 @@ pub(super) fn MethodsReview(
             status.set("Sources or settings changed before primer planning.".into());
             return;
         }
-        let worker = match CachedWorker::new() {
+        let worker = match NativeAnalysisSession::new() {
             Ok(v) => Rc::new(v),
             Err(e) => {
                 status.set(e);
@@ -732,7 +732,7 @@ pub(super) fn MethodsReview(
         } else {
             None
         };
-        let worker = match CachedWorker::new() {
+        let worker = match NativeAnalysisSession::new() {
             Ok(w) => Rc::new(w),
             Err(e) => {
                 status.set(e);
@@ -992,7 +992,7 @@ pub(super) fn MethodsReview(
                 preview
                     .validate_for(&bound, &current_target, &recipe, &context)
                     .map_err(|error| error.to_string())?;
-                Ok(Candidate::new(preview.compiled.plan.clone()))
+                Ok(Candidate::from_declaration(preview.compiled.plan.clone()))
             })();
             match reviewed {
                 Ok(candidate) => on_candidate.run(candidate),
@@ -1014,7 +1014,7 @@ pub(super) fn MethodsReview(
                 state.cleavage_policy(),
             ) {
                 Ok(compiled) => {
-                    on_candidate.run(Candidate::new(compiled.plan));
+                    on_candidate.run(Candidate::from_declaration(compiled.plan));
                     return;
                 }
                 Err(error) => {
@@ -1067,7 +1067,7 @@ pub(super) fn MethodsReview(
             };
             match compiled {
                 Ok(compiled) => {
-                    on_candidate.run(Candidate::new(compiled.plan));
+                    on_candidate.run(Candidate::from_declaration(compiled.plan));
                     return;
                 }
                 Err(error) => {

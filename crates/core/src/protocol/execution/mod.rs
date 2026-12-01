@@ -16,16 +16,11 @@ mod sequence;
 mod topology;
 mod tracks;
 
-use super::{
-    envelope::{WORKSPACE_REQUEST_SELECTORS, decode_with_limit, worker_limit},
-    request::Request,
-    response::Response,
-};
+use super::{request::Request, response::Response};
 use collagene_model::Error;
 
 pub fn process_request(bytes: &[u8]) -> Result<Vec<u8>, Error> {
-    let maximum = worker_limit(b"CGQ\0", bytes, bytes.len(), WORKSPACE_REQUEST_SELECTORS)?;
-    let Request { id, revision, job } = decode_with_limit(b"CGQ\0", bytes, maximum)?;
+    let Request { id, revision, job } = Request::decode(bytes)?;
     let context = context::RequestContext {
         revision: &revision,
     };

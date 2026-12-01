@@ -180,7 +180,7 @@ pub fn preflight(source: &Molecule, r: &Request) -> Result<(), Error> {
     ranges(&r.scope, source)?;
     ranges(&r.protected, source)?;
     r.selection
-        .validate_for(&catalog_digest::builtin_catalog()?)?;
+        .validate_for(&catalog_digest::browsing_catalog()?)?;
     for pin in &r.coding_features {
         if feature_pin(source, pin.index)? != *pin
             || !source.features[pin.index].kind.eq_ignore_ascii_case("CDS")

@@ -2,9 +2,11 @@
 
 Automatic **Desktop build** CI produces a portable Windows executable, a macOS
 DMG installer/application bundle, and a Linux Debian package. It builds the fresh
-bounded Leptos frontend and scientific worker once, then calls the reusable
+Leptos frontend once, then calls the reusable
 **Desktop packages (unsigned)** workflow with that exact same-run artifact. Each
-native platform builds once; there is no duplicate native-only build.
+native platform builds once; there is no duplicate native-only build. Scientific
+execution uses the bundled native engine through Tauri IPC, including when fully
+offline. No scientific WASM worker is built or packaged.
 
 The package workflow also supports manual dispatch: `development` is the default
 for iteration, while `release` selects the repository's optimized native profile. Both
@@ -27,7 +29,7 @@ redistributable/debug CRT imports and an external `WebView2Loader.dll` rejected.
 The target-specific output is checked and uploaded directly; no NSIS installer
 is substituted for the portable executable.
 
-The executable embeds the complete frontend and worker; it needs no adjacent
+The executable embeds the complete frontend and native Rust analysis engine; it needs no adjacent
 `dist` folder, development server or Node installation. It still requires the
 Microsoft Edge WebView2 Runtime installed in Windows. Tauri's [official runtime
 options](https://v2.tauri.app/distribute/windows-installer/#webview2-installation-options)

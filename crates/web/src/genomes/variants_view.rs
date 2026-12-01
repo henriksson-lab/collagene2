@@ -1,7 +1,7 @@
 //! Immutable VCF/BCF browsing and explicit literal-allele reference checking.
 //! A source genotype never chooses or installs an allele automatically.
 use super::variant_guides::VariantGuideBatch;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     protocol::{
         request::Request,
@@ -85,7 +85,7 @@ struct FreshPreview {
     value: Arc<session::Previewed>,
 }
 async fn ask(
-    worker: Rc<CachedWorker>,
+    worker: Rc<NativeAnalysisSession>,
     id: u32,
     revision: String,
     job: AnalysisJob,
@@ -146,7 +146,7 @@ pub fn VariantPanel(
     let generation = RwSignal::new(0u32);
     let mapping_serial = RwSignal::new(0u32);
     let request_id = StoredValue::new(0u32);
-    let client = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let client = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let context = Memo::new(move |_| {
         documents.with(|docs| {
@@ -294,7 +294,7 @@ pub fn VariantPanel(
         close.run(String::new());
         chromosome.set(String::new());
         alternate.set(String::new());
-        let worker = match CachedWorker::new() {
+        let worker = match NativeAnalysisSession::new() {
             Ok(value) => Rc::new(value),
             Err(error) => {
                 status.set(error);

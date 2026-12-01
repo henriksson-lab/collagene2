@@ -7,7 +7,7 @@ fn captured(name: &str, dna: &str) -> Arc<CapturedSource> {
 }
 fn captured_topology(name: &str, dna: &str, topology: Topology) -> Arc<CapturedSource> {
     let molecule = Molecule::dna(name, dna, topology).unwrap();
-    let workspace = Workspace::from_documents(name, vec![molecule.clone()], 0).unwrap();
+    let workspace = Workspace::from_document_receipts(name, vec![molecule.clone()], 0).unwrap();
     let document = &workspace.documents[0];
     Arc::new(CapturedSource {
         source: SourceInfo {

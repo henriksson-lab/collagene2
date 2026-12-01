@@ -1,6 +1,6 @@
 //! One guarded durable current/previous transaction; callers own cancellation and
 //! restore only after this function reaches the IndexedDB commit point.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::documents::workspace::Workspace;
 use collagene_core::protocol::{
     request::Request,
@@ -14,7 +14,7 @@ pub async fn persist(
     next: Workspace,
     previous: Workspace,
     validate: Callback<Workspace, Result<(), String>>,
-    encoder: Rc<CachedWorker>,
+    encoder: Rc<NativeAnalysisSession>,
     guard: impl Fn() -> Result<(), String>,
     transaction: Rc<RefCell<Option<crate::platform::storage::Transaction>>>,
 ) -> Result<Workspace, String> {
@@ -34,7 +34,11 @@ pub async fn persist(
     Ok(next)
 }
 
-async fn encode(encoder: &CachedWorker, frame: Workspace, id: u32) -> Result<Vec<u8>, String> {
+async fn encode(
+    encoder: &NativeAnalysisSession,
+    frame: Workspace,
+    id: u32,
+) -> Result<Vec<u8>, String> {
     let revision = frame
         .head(&frame.active_document)
         .map_err(|e| e.to_string())?

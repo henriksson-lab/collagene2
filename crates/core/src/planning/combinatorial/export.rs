@@ -231,6 +231,7 @@ fn selected(manifest: &Manifest, options: &Options) -> Result<Vec<usize>, Error>
         }
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn prepare(
     workspace: &Workspace,
     manifest_hash: &str,
@@ -259,6 +260,7 @@ fn prepare(
     }
     Ok((manifest, indices))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preflight(
     workspace: &Workspace,
     manifest_hash: &str,
@@ -270,7 +272,7 @@ fn context(workspace: &Workspace, manifest_hash: &str, options: &Options) -> Res
     crate::encoding::bounded_json::hash(&(
         CONTRACT,
         verification::ENGINE_VERSION,
-        run_lineage::workspace_fingerprint(workspace)?,
+        run_lineage::workspace_receipt_fingerprint(workspace)?,
         manifest_hash,
         options,
     ))
@@ -280,7 +282,11 @@ pub fn revision(
     manifest_hash: &str,
     options: &Options,
 ) -> Result<String, Error> {
-    preflight(workspace, manifest_hash, options)?;
+    options.validate()?;
+    workspace.validate_receipt()?;
+    if !digest(manifest_hash) {
+        return Err(bad("invalid manifest hash"));
+    }
     context(workspace, manifest_hash, options)
 }
 
@@ -400,6 +406,7 @@ impl Write for LimitedJson {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export(
     workspace: &Workspace,
     manifest_hash: &str,
@@ -422,7 +429,7 @@ pub fn export(
             .attachments
             .get(&row.output.run.attachment_hash)
             .ok_or_else(|| bad("released run attachment unavailable"))?;
-        let run = run_lineage::load_run_record(&asset.bytes)?;
+        let run = run_lineage::load_run_record_receipt(&asset.bytes)?;
         let checked = options
             .protocols()
             .then(|| verification::output::CheckedProtocol::new(&run.plan, target));

@@ -16,7 +16,9 @@ impl PrivateCapture {
 /// The complete private workspace stays local, including original exchange
 /// evidence, unrelated local branches and native candidate/navigation state.
 pub fn prepare_private(workspace: Workspace) -> Result<PrivateCapture, String> {
-    workspace.validate().map_err(|error| error.to_string())?;
+    workspace
+        .validate_receipt()
+        .map_err(|error| error.to_string())?;
     let document = workspace
         .documents
         .iter()

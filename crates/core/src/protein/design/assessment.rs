@@ -138,10 +138,12 @@ pub(super) fn target(
         .collect();
     Ok((product, mappings, annotations, sources))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn compile(workspace: &Workspace, request: &Request) -> Result<Report, Error> {
+    workspace.validate()?;
     let bound = contract::bind(workspace, request)?;
     let context = contract::context(workspace, request, &bound)?;
-    let fingerprint = lineage::workspace_fingerprint(workspace)?;
+    let fingerprint = lineage::workspace_receipt_fingerprint(workspace)?;
     let (target, segments, annotations, sources) = target(request, &bound)?;
     let coding = contract::coding_source(&target)?;
     let mut variants = Vec::with_capacity(request.variants.len());

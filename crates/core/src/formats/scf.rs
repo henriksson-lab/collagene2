@@ -86,6 +86,7 @@ pub fn document_revision(
     document_context(&molecule.revision(), options)
 }
 impl DocumentExport {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn prepare(molecule: &collagene_model::Molecule, options: &Options) -> Result<Self, Error> {
         let context_revision = document_revision(molecule, options)?;
         let trace = traces::trace_from_molecule(molecule)?;
@@ -336,6 +337,7 @@ fn documentary_losses(trace: &Trace, comments: &[u8]) -> Result<Vec<Loss>, Error
 }
 /// Export the displayed, explicitly oriented actual evidence. Scalar ABIF scores
 /// cannot be converted to SCF's four accuracy vectors without inventing evidence.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export(trace: &Trace, options: &Options) -> Result<Exported, Error> {
     let context_revision = revision(trace, options)?;
     let QualityEvidence::ScfAccuracy(accuracy)=trace.qualities.as_ref().ok_or_else(||bad("four retained SCF accuracy vectors are required; missing qualities are not replaced with zeroes"))? else{return Err(bad("ABIF scalar basecaller scores cannot be mapped to four SCF accuracy estimates without calibration assumptions"));};

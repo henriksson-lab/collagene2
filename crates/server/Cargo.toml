@@ -7,6 +7,8 @@ rust-version = "1.88"
 description = "Native same-origin server for an authenticated shared plasmid library"
 
 [dependencies]
+collagene-analysis-host = { path = "../analysis-host" }
+collagene-analysis-transport = { path = "../analysis-transport" }
 collagene-model = { path = "../model" }
 collagene-source-gateway = { path = "../source-gateway" }
 collagene-lab-library = { path = "../lab-library" }

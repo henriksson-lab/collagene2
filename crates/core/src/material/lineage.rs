@@ -107,8 +107,13 @@ fn hash<T: Serialize>(v: &T) -> Result<String, Error> {
     Ok(out.inner.finalize().to_hex().to_string())
 }
 /// Hash validated content-addressed descriptors without expanding attachment bytes into JSON integers.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn workspace_fingerprint(w: &Workspace) -> Result<String, Error> {
     w.validate()?;
+    workspace_receipt_fingerprint(w)
+}
+pub fn workspace_receipt_fingerprint(w: &Workspace) -> Result<String, Error> {
+    w.validate_receipt()?;
     hash(&(
         "cloning-workspace-fingerprint-v1",
         &w.name,
@@ -146,6 +151,7 @@ fn resolve<'a>(w: &'a Workspace, b: &EventBinding) -> Result<&'a Molecule, Error
         .get(&b.revision)
         .ok_or_else(|| bad("revision unavailable"))
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn validate_plan(plan: &DesignPlan) -> Result<(), Error> {
     crate::material::capsule::plan_preflight(plan)?;
     verification::sources::validate_retained_reference_steps(plan)?;
@@ -208,7 +214,7 @@ fn validate_texts(values: &[String], limit: usize) -> Result<(), Error> {
     }
     Ok(())
 }
-fn validate_record(r: &RunRecord) -> Result<(), Error> {
+fn validate_record_receipt(r: &RunRecord) -> Result<(), Error> {
     if r.schema_version != 2
         || r.plan_schema != crate::documents::workspace::PLAN_SCHEMA_VERSION
         || !digest(&r.run_id)
@@ -240,7 +246,11 @@ fn validate_record(r: &RunRecord) -> Result<(), Error> {
     {
         return Err(bad("invalid recorded engine"));
     }
-    validate_plan(&r.plan)?;
+    Candidate {
+        plan: r.plan.clone(),
+        plan_revision: r.plan_revision.clone(),
+    }
+    .validate_receipt()?;
     if r.plan_revision != crate::planning::plan::DesignPlan::revision(&r.plan)
         || r.target.revision != r.plan.target_revision
         || r.inputs.len() != r.plan.inputs.len()
@@ -263,11 +273,23 @@ fn validate_record(r: &RunRecord) -> Result<(), Error> {
     }
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
+fn validate_record(r: &RunRecord) -> Result<(), Error> {
+    validate_record_receipt(r)?;
+    validate_plan(&r.plan)
+}
+#[cfg(not(target_arch = "wasm32"))]
 pub fn save_run_record(r: &RunRecord) -> Result<Vec<u8>, Error> {
     validate_record(r)?;
     encoded(r)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn load_run_record(bytes: &[u8]) -> Result<RunRecord, Error> {
+    let record = load_run_record_receipt(bytes)?;
+    validate_plan(&record.plan)?;
+    Ok(record)
+}
+pub fn load_run_record_receipt(bytes: &[u8]) -> Result<RunRecord, Error> {
     if bytes.len() > MAX_RUN_BYTES {
         return Err(Error::TooLarge);
     }
@@ -276,7 +298,7 @@ pub fn load_run_record(bytes: &[u8]) -> Result<RunRecord, Error> {
     if raw != serde_json::to_value(&r).map_err(|e| bad(&e.to_string()))? {
         return Err(bad("unknown or ignored record fields"));
     }
-    validate_record(&r)?;
+    validate_record_receipt(&r)?;
     Ok(r)
 }
 fn parents(r: &RunRecord, i: usize) -> Result<Vec<String>, Error> {
@@ -323,9 +345,13 @@ fn parents(r: &RunRecord, i: usize) -> Result<Vec<String>, Error> {
     }
     Ok(out)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn crossrefs(w: &Workspace, r: &RunRecord) -> Result<(), Error> {
     crate::material::capsule::validate_plan_origins(w, &r.plan)?;
     crate::material::capsule::validate_input_origins(&r.plan, &r.inputs)?;
+    crossrefs_receipt(w, r)
+}
+fn crossrefs_receipt(w: &Workspace, r: &RunRecord) -> Result<(), Error> {
     resolve(w, &r.target)?;
     for (b, input) in r.inputs.iter().zip(&r.plan.inputs) {
         let m = resolve(w, &b.event)?;
@@ -363,6 +389,7 @@ fn crossrefs(w: &Workspace, r: &RunRecord) -> Result<(), Error> {
     Ok(())
 }
 /// Structural archive validation only; deliberately does not replay scientific calculations.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn validate_workspace_runs(w: &Workspace) -> Result<(), Error> {
     let mut ids = BTreeSet::new();
     for a in w
@@ -385,13 +412,19 @@ pub fn validate_workspace_runs(w: &Workspace) -> Result<(), Error> {
     crate::material::physical_evidence::validate_workspace(w)?;
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn list_runs(w: &Workspace) -> Result<Vec<RunSummary>, Error> {
     w.validate()?;
+    list_run_receipts(w)
+}
+pub fn list_run_receipts(w: &Workspace) -> Result<Vec<RunSummary>, Error> {
+    w.validate_receipt()?;
     w.attachments
         .iter()
         .filter(|(_, a)| a.kind == WORKSPACE_ATTACHMENT_KIND)
         .map(|(h, a)| {
-            let r = load_run_record(&a.bytes)?;
+            let r = load_run_record_receipt(&a.bytes)?;
+            crossrefs_receipt(w, &r)?;
             Ok(RunSummary {
                 run_id: r.run_id,
                 attachment_hash: h.clone(),
@@ -405,15 +438,21 @@ pub fn list_runs(w: &Workspace) -> Result<Vec<RunSummary>, Error> {
         })
         .collect()
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn load_run(w: &Workspace, id: &str) -> Result<RunRecord, Error> {
     w.validate()?;
+    load_run_receipt(w, id)
+}
+pub fn load_run_receipt(w: &Workspace, id: &str) -> Result<RunRecord, Error> {
+    w.validate_receipt()?;
     for a in w
         .attachments
         .values()
         .filter(|a| a.kind == WORKSPACE_ATTACHMENT_KIND)
     {
-        let r = load_run_record(&a.bytes)?;
+        let r = load_run_record_receipt(&a.bytes)?;
         if r.run_id == id {
+            crossrefs_receipt(w, &r)?;
             return Ok(r);
         }
     }
@@ -430,6 +469,7 @@ fn receipt(r: &RunRecord, h: String, fingerprint: String, already_recorded: bool
         source_workspace_fingerprint: fingerprint,
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn record_run(
     w: &Workspace,
     plan: &DesignPlan,
@@ -592,6 +632,7 @@ pub fn record_run(
         receipt: receipt(&r, h, fingerprint, false),
     })
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn replay_run(w: &Workspace, id: &str) -> Result<ReplayReport, Error> {
     let fingerprint = workspace_fingerprint(w)?;
     let r = load_run(w, id)?;
@@ -618,9 +659,14 @@ pub fn replay_run(w: &Workspace, id: &str) -> Result<ReplayReport, Error> {
     })
 }
 impl RunCommit {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate(&self) -> Result<(), Error> {
         self.workspace.validate()?;
-        let r = load_run(&self.workspace, &self.receipt.run_id)?;
+        self.validate_receipt()
+    }
+    pub fn validate_receipt(&self) -> Result<(), Error> {
+        self.workspace.validate_receipt()?;
+        let r = load_run_receipt(&self.workspace, &self.receipt.run_id)?;
         let expected = receipt(
             &r,
             self.receipt.attachment_hash.clone(),
@@ -634,7 +680,7 @@ impl RunCommit {
                 .get(&self.receipt.attachment_hash)
                 .is_none_or(|a| {
                     a.kind != WORKSPACE_ATTACHMENT_KIND
-                        || load_run_record(&a.bytes).map_or(true, |v| v.run_id != r.run_id)
+                        || load_run_record_receipt(&a.bytes).map_or(true, |v| v.run_id != r.run_id)
                 })
             || encoded(&expected)? != encoded(&self.receipt)?
         {
@@ -652,10 +698,10 @@ impl ReplayReport {
                 "fresh replay does not match the current scientific engine",
             ));
         }
-        if self.source_workspace_fingerprint != workspace_fingerprint(workspace)? {
+        if self.source_workspace_fingerprint != workspace_receipt_fingerprint(workspace)? {
             return Err(bad("replay workspace changed"));
         }
-        let record = load_run(workspace, &self.run_id)?;
+        let record = load_run_receipt(workspace, &self.run_id)?;
         self.current_report.validate_for_plan(&record.plan)?;
         let products_match = self.current_report.steps.len() == record.products.len()
             && self

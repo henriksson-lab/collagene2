@@ -135,6 +135,7 @@ fn target_matches(plan: &DesignPlan, duplex: &crate::chemistry::Duplex, target: 
     };
     verification::engine::plan_target_matches(plan, &reference, target)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(inputs: &[PlanInput], target: &Molecule, r: &Request) -> Result<Report, Error> {
     let context_revision = inspect_revision(inputs, target, r)?;
     let mut budget = crate::chemistry::tracked_duplex::CleavageBudget::new(100_000_000)?;

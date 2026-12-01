@@ -92,7 +92,7 @@ impl Capture {
         if snapshot.binding.revision != source.revision() {
             return Err("The IVT source event changed; inspect its current revision.".into());
         }
-        let catalog = catalog::builtin_catalog().map_err(|e| e.to_string())?;
+        let catalog = catalog::browsing_catalog().map_err(|e| e.to_string())?;
         let selection =
             catalog::select(&catalog, &snapshot.picker.enzymes).map_err(|e| e.to_string())?;
         let conditions = snapshot.conditions.options(&catalog, &selection)?;

@@ -1,6 +1,9 @@
 //! Request ownership and outbound validation.
 use super::{
-    envelope::{MAX_WORKSPACE_MESSAGE_BYTES, encode_with_limit},
+    envelope::{
+        MAX_WORKSPACE_MESSAGE_BYTES, WORKSPACE_REQUEST_SELECTORS, decode_with_limit,
+        encode_with_limit, worker_limit,
+    },
     schema::AnalysisJob,
 };
 use crate::formats::sequence::MAX_IMPORT_BYTES;
@@ -14,9 +17,122 @@ pub struct Request {
 }
 
 impl Request {
-    pub fn encode(&self) -> Result<Vec<u8>, Error> {
+    /// Admit and decode the current request envelope. Native execution owns
+    /// operation-specific validation after callers select the allowed job kind.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
+        let maximum = worker_limit(b"CGQ\0", bytes, bytes.len(), WORKSPACE_REQUEST_SELECTORS)?;
+        let request: Self = decode_with_limit(b"CGQ\0", bytes, maximum)?;
+        request.validate_native()?;
+        Ok(request)
+    }
+    /// Full native admission before any scientific/session operation executes.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn validate_native(&self) -> Result<(), Error> {
         if self.revision.len() > 128 {
             return Err(Error::TooLarge);
+        }
+        // Context fingerprints and client receipts deliberately avoid archive replay.
+        // Native admission always validates the complete supplied workspace first.
+        let workspace: Option<&crate::documents::workspace::Workspace> = match &self.job {
+            AnalysisJob::SaveWorkspace { workspace, .. }
+            | AnalysisJob::RecordCloningRun { workspace, .. }
+            | AnalysisJob::ReplayCloningRun { workspace, .. }
+            | AnalysisJob::InstallDigestFragment { workspace, .. }
+            | AnalysisJob::InstallCatalogDigestFragment { workspace, .. }
+            | AnalysisJob::FinalizeCloningOutputs { workspace, .. }
+            | AnalysisJob::CaptureReadCheck { workspace, .. }
+            | AnalysisJob::ReplayReadCheck { workspace, .. }
+            | AnalysisJob::PreviewReadReview { workspace, .. }
+            | AnalysisJob::CommitReadReview { workspace, .. }
+            | AnalysisJob::BeginCombinatorialBatch { workspace, .. }
+            | AnalysisJob::CaptureCombinatorialBatch { workspace, .. }
+            | AnalysisJob::BeginCombinatorialRelease { workspace, .. }
+            | AnalysisJob::FinishCombinatorialRelease { workspace, .. }
+            | AnalysisJob::ExportCombinatorialOutputs { workspace, .. }
+            | AnalysisJob::LoadRunEvidence { workspace, .. }
+            | AnalysisJob::InspectCombinatorialMultiSite { workspace, .. }
+            | AnalysisJob::InspectRunMaterial { workspace, .. }
+            | AnalysisJob::InspectMaterialPcrDigest { workspace, .. }
+            | AnalysisJob::InspectMaterialOrigin { workspace, .. }
+            | AnalysisJob::InstallMaterialDerivation { workspace, .. }
+            | AnalysisJob::PrepareSavedRunReview { workspace, .. }
+            | AnalysisJob::PreviewProtocolLayout { workspace, .. }
+            | AnalysisJob::CaptureProtocolLayout { workspace, .. }
+            | AnalysisJob::ExportProtocolLayout { workspace, .. }
+            | AnalysisJob::PreviewProtocolQuantities { workspace, .. }
+            | AnalysisJob::CaptureProtocolQuantities { workspace, .. }
+            | AnalysisJob::OpenProtocolQuantities { workspace, .. }
+            | AnalysisJob::ExportProtocolQuantities { workspace, .. }
+            | AnalysisJob::ListProtocolQuantities { workspace, .. }
+            | AnalysisJob::ListTopoGraphs { workspace, .. }
+            | AnalysisJob::CaptureTopoGraph { workspace, .. }
+            | AnalysisJob::InspectTopoGraph { workspace, .. }
+            | AnalysisJob::InspectMaterialOverlapExtension { workspace, .. }
+            | AnalysisJob::InspectMaterialTerminalProcessing { workspace, .. }
+            | AnalysisJob::InspectMaterialAnnealedOligos { workspace, .. }
+            | AnalysisJob::AssessConstructCausalQc { workspace, .. }
+            | AnalysisJob::AssessDesignConsensus { workspace, .. }
+            | AnalysisJob::BeginLibraryPrimerProposals { workspace, .. }
+            | AnalysisJob::ApplyLibraryPrimerProposals { workspace, .. }
+            | AnalysisJob::CompileCombinatorialRecombination { workspace, .. }
+            | AnalysisJob::ProjectAssemblyRoute { workspace, .. }
+            | AnalysisJob::InstallTopoGraphComponent { workspace, .. }
+            | AnalysisJob::InspectHierarchicalFusion { workspace, .. }
+            | AnalysisJob::MaterializeHierarchicalFusion { workspace, .. }
+            | AnalysisJob::ExportSbolLibraryDesign { workspace, .. }
+            | AnalysisJob::ExportSbolSelectedLibrary { workspace, .. }
+            | AnalysisJob::ExportSbolImplementation { workspace, .. }
+            | AnalysisJob::InspectLinkedTranslation { workspace, .. }
+            | AnalysisJob::ExportLinkedTranslation { workspace, .. }
+            | AnalysisJob::CompileProteinDesign { workspace, .. }
+            | AnalysisJob::ExportProteinDesign { workspace, .. }
+            | AnalysisJob::BeginSequenceMigration { workspace, .. }
+            | AnalysisJob::ApplySequenceMigration { workspace, .. }
+            | AnalysisJob::AnalyzePrimerPool { workspace, .. } => Some(workspace),
+            AnalysisJob::BuildAssemblyIntent {
+                workspace: Some(workspace),
+                ..
+            }
+            | AnalysisJob::BuildEditedAssemblyIntent {
+                workspace: Some(workspace),
+                ..
+            }
+            | AnalysisJob::PrepareDomestication {
+                workspace: Some(workspace),
+                ..
+            }
+            | AnalysisJob::BuildSubstitutedAssemblyIntent {
+                workspace: Some(workspace),
+                ..
+            }
+            | AnalysisJob::InspectMismatchPcrDigest {
+                workspace: Some(workspace),
+                ..
+            }
+            | AnalysisJob::BuildContributionEditIntent {
+                workspace: Some(workspace),
+                ..
+            }
+            | AnalysisJob::DesignOverlapExtensionPrimers {
+                workspace: Some(workspace),
+                ..
+            }
+            | AnalysisJob::InspectOverlapExtensionDigest {
+                workspace: Some(workspace),
+                ..
+            }
+            | AnalysisJob::DesignEditedOverlapPrimers {
+                workspace: Some(workspace),
+                ..
+            } => Some(workspace),
+            AnalysisJob::ResolveCombinatorialPool { workspace, .. }
+            | AnalysisJob::CaptureDigestSetup { workspace, .. }
+            | AnalysisJob::CaptureDocumentaryOrigins { workspace, .. } => Some(workspace.as_ref()),
+            _ => None,
+        };
+        if let Some(workspace) = workspace {
+            workspace.validate()?;
         }
         if let AnalysisJob::ExportPairwiseComparison {
             record,
@@ -58,6 +174,97 @@ impl Request {
                 .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
         {
             return Err(Error::Format("Invalid import context".into()));
+        }
+        match &self.job {
+            AnalysisJob::ResolveCombinatorialPool {
+                workspace,
+                design,
+                construct,
+            } => {
+                if crate::planning::combinatorial::pool_resolution::revision(
+                    design, construct, workspace,
+                )? != self.revision
+                {
+                    return Err(Error::Format("Combinatorial pool source changed".into()));
+                }
+            }
+            AnalysisJob::SaveCandidate { candidate } => {
+                candidate.validate()?;
+                if candidate.plan_revision != self.revision {
+                    return Err(Error::Format("Candidate source changed".into()));
+                }
+            }
+            AnalysisJob::CaptureDocumentaryOrigins {
+                workspace,
+                selections,
+                graphs,
+            } => {
+                workspace.validate()?;
+                if crate::material::capsule::DocumentaryOrigins::revision(
+                    workspace, selections, graphs,
+                )? != self.revision
+                {
+                    return Err(Error::Format("documentary source changed".into()));
+                }
+            }
+            AnalysisJob::SbolFile { request } => {
+                if request.revision()? != self.revision {
+                    return Err(Error::Format("SBOL file source changed".into()));
+                }
+            }
+
+            AnalysisJob::CaptureDigestSetup {
+                workspace,
+                recipe,
+                name,
+                report,
+            } => {
+                if crate::cloning::restriction::setups::capture_revision(
+                    workspace, recipe, name, report,
+                )? != self.revision
+                {
+                    return Err(Error::Format("Restriction setup context changed".into()));
+                }
+            }
+
+            AnalysisJob::ImportPlanningFile { bytes } => {
+                if bytes.len() > MAX_IMPORT_BYTES {
+                    return Err(Error::TooLarge);
+                }
+                if blake3::hash(bytes).to_hex().as_str() != self.revision {
+                    return Err(Error::Format("Planning file source changed".into()));
+                }
+            }
+            AnalysisJob::OligoFile { request } => {
+                if request.revision()? != self.revision {
+                    return Err(Error::Format("Oligo file source changed".into()));
+                }
+            }
+            AnalysisJob::ImportSequenceFile { request } => {
+                if request.revision()? != self.revision {
+                    return Err(Error::Format("Sequence import source changed".into()));
+                }
+            }
+            AnalysisJob::ExportSequenceFile { request } => {
+                if request.revision()? != self.revision {
+                    return Err(Error::Format("Sequence export source changed".into()));
+                }
+            }
+            AnalysisJob::ResolveWorkflow { workflow } | AnalysisJob::SaveWorkflow { workflow } => {
+                workflow.validate_structure().map_err(Error::Format)?;
+                if workflow.fingerprint().map_err(Error::Format)? != self.revision {
+                    return Err(Error::Format("Workflow request source changed".into()));
+                }
+            }
+            AnalysisJob::LoadWorkflow { bytes } => {
+                if bytes.len() > crate::planning::workflow::MAX_FILE_BYTES {
+                    return Err(Error::TooLarge);
+                }
+                if blake3::hash(bytes).to_hex().as_str() != self.revision {
+                    return Err(Error::Format("Workflow file source changed".into()));
+                }
+            }
+            _ => (),
         }
         match &self.job {
             AnalysisJob::BeginSequenceMigration {
@@ -1163,9 +1370,28 @@ impl Request {
             }
             _ => {}
         }
+        Ok(())
+    }
+    /// Frontend framing checks remain bounded and do not execute scientific code.
+    pub fn encode(&self) -> Result<Vec<u8>, Error> {
+        if self.revision.len() > 128 {
+            return Err(Error::TooLarge);
+        }
         let maximum = if matches!(
             self.job,
-            AnalysisJob::ExportSbolLibraryDesign { .. }
+            AnalysisJob::ResolveCombinatorialPool { .. }
+                | AnalysisJob::SaveCandidate { .. }
+                | AnalysisJob::CaptureDocumentaryOrigins { .. }
+                | AnalysisJob::SbolFile { .. }
+                | AnalysisJob::CaptureDigestSetup { .. }
+                | AnalysisJob::ImportPlanningFile { .. }
+                | AnalysisJob::OligoFile { .. }
+                | AnalysisJob::ImportSequenceFile { .. }
+                | AnalysisJob::ExportSequenceFile { .. }
+                | AnalysisJob::ResolveWorkflow { .. }
+                | AnalysisJob::LoadWorkflow { .. }
+                | AnalysisJob::SaveWorkflow { .. }
+                | AnalysisJob::ExportSbolLibraryDesign { .. }
                 | AnalysisJob::ExportSbolSelectedLibrary { .. }
                 | AnalysisJob::ExportSbolImplementation { .. }
                 | AnalysisJob::PreviewAnnotationMerge { .. }

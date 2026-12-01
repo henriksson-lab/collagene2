@@ -13,7 +13,9 @@ use collagene_model::{
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 mod origin;
-pub use export::{Exported, Format, export, export_revision};
+#[cfg(not(target_arch = "wasm32"))]
+pub use export::export;
+pub use export::{Exported, Format, export_revision};
 #[cfg(test)]
 mod tests;
 
@@ -220,7 +222,7 @@ pub fn retain_origin(outputs: &super::Outputs, source: &EventBinding) -> Result<
 }
 pub fn revision(workspace: &Workspace, request: &Request) -> Result<String, Error> {
     request.limits.validate()?;
-    let fingerprint = lineage::workspace_fingerprint(workspace)?;
+    let fingerprint = lineage::workspace_receipt_fingerprint(workspace)?;
     let resolved = origin::resolve_validated(workspace, &request.protein)?;
     request.shape(resolved.protein.sequence.len())?;
     let policy = origin::policy(&resolved)?;
@@ -231,9 +233,11 @@ pub fn revision(workspace: &Workspace, request: &Request) -> Result<String, Erro
     bounded_json::preflight(resolved.source, MAX_SOURCE_BYTES)?;
     context(&fingerprint, request)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(workspace: &Workspace, request: &Request) -> Result<Report, Error> {
+    workspace.validate()?;
     request.limits.validate()?;
-    let fingerprint = lineage::workspace_fingerprint(workspace)?;
+    let fingerprint = lineage::workspace_receipt_fingerprint(workspace)?;
     let resolved = origin::resolve_validated(workspace, &request.protein)?;
     request.shape(resolved.protein.sequence.len())?;
     let policy = origin::policy(&resolved)?;

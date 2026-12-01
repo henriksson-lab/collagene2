@@ -190,6 +190,7 @@ fn joins(right: &End, left: &End) -> bool {
 
 /// Actual positional recut assessment; source chemistry is never inferred from
 /// a serialized endpoint summary. Incomplete scans do not prove site absence.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn assess_product(
     source: &TrackedDuplex,
     enzyme: GoldenGateEnzyme,
@@ -334,6 +335,7 @@ struct Search<'a> {
     reconstructed_bases: usize,
     stopped: bool,
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl Search<'_> {
     fn truncate(&mut self, reason: &str, stop: bool) {
         self.report.enumeration_complete = false;
@@ -499,6 +501,7 @@ impl Search<'_> {
 
 /// Original references remain chemically unknown; explicitly generated/saved
 /// substrates enter the same kernel through simulate_tracked.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn simulate(
     inputs: &[Molecule],
     options: &GoldenGateOptions,
@@ -524,6 +527,7 @@ pub struct FreshGoldenGate {
     pub(crate) path_resolved: bool,
     _private: (),
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn simulate_tracked(
     inputs: &[Molecule],
     substrates: &[TrackedDuplex],
@@ -534,6 +538,7 @@ pub fn simulate_tracked(
     simulate_native(inputs, substrates, options, selected_index, budget, None)
 }
 /// Same native chemistry with an optional invocation-local assay observer.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn simulate_native(
     inputs: &[Molecule],
     substrates: &[TrackedDuplex],

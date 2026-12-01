@@ -328,8 +328,9 @@ pub fn SelectionToolbar(
                         <button class="text-tool" disabled=move||locked.get()||molecule.with(|m|m.sequence.alphabet()!=Alphabet::Dna) title="Inspect unwanted restriction sites and source-bound synonymous changes" on:click=move|_|if !locked.get_untracked()&&molecule.with_untracked(|m|m.sequence.alphabet()==Alphabet::Dna){on_domestication.run(());}>"Remove internal sites"</button>
                         <button class="text-tool" disabled=move||locked.get()||molecule.with(|m|m.sequence.alphabet()!=Alphabet::Dna)||!summary.with(|s|s.as_ref().is_some_and(|s|s.edit)) title="Declare a replacement, deletion or insertion as a new intended reference" on:click=move|_|if !locked.get_untracked()&&molecule.with_untracked(|m|m.sequence.alphabet()==Alphabet::Dna)&&summary.with_untracked(|s|s.as_ref().is_some_and(|s|s.edit)){on_mutation.run(());}>"Mutate selection"</button>
                         <button class="text-tool" disabled=move||locked.get()||!summary.with(|s|s.as_ref().is_some_and(|s|s.edit)) title="Edit one contiguous reference range or insertion caret" on:click=move|_|if !locked.get_untracked()&&summary.with_untracked(|s|s.as_ref().is_some_and(|s|s.edit)){on_edit.run(());}>"Edit bases"</button>
-    </div></details>
+                        <hr/>
                         <button class="text-tool" disabled=move||locked.get() on:click=move|_|if !locked.get_untracked(){on_clear.run(());}>"Clear selection"</button>
+    </div></details>
                     </div>
                 </div>
             </Show>

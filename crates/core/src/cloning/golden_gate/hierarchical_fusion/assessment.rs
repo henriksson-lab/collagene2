@@ -224,8 +224,7 @@ impl Request {
     }
     pub fn preflight(&self, workspace: &Workspace) -> Result<(), Error> {
         self.validate_shape()?;
-        workspace.validate()?;
-        capsule::validate_plan_origins(workspace, &self.plan)?;
+        workspace.validate_receipt()?;
         capsule::validate_input_origins(&self.plan, &self.inputs)?;
         let target = resolve_event(workspace, &self.target)?;
         collagene_model::bounds::model_preflight(&[target])?;
@@ -250,10 +249,11 @@ pub fn revision(workspace: &Workspace, request: &Request) -> Result<String, Erro
     request.preflight(workspace)?;
     bounded_json::hash(&(
         ENGINE_VERSION,
-        lineage::workspace_fingerprint(workspace)?,
+        lineage::workspace_receipt_fingerprint(workspace)?,
         request,
     ))
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn profiles_for(request: &Request) -> Result<Vec<Arc<profiles::Profile>>, Error> {
     request
         .reactions
@@ -273,6 +273,7 @@ fn profiles_for(request: &Request) -> Result<Vec<Arc<profiles::Profile>>, Error>
         })
         .collect()
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn evaluate(
     plan: &DesignPlan,
     target: &Molecule,
@@ -286,6 +287,7 @@ pub(super) fn evaluate(
         engine::verify_with_tracked_scoped(plan, target, scientific)
     })
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn baseline<'a>(
     request: &Request,
     target: &'a Molecule,
@@ -379,6 +381,7 @@ enum Outcome {
     Eligible(Materialized),
 }
 #[allow(clippy::too_many_arguments)]
+#[cfg(not(target_arch = "wasm32"))]
 fn assignment(
     request: &Request,
     context: &str,
@@ -782,7 +785,10 @@ fn assignment(
         candidate,
     }))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(workspace: &Workspace, request: &Request) -> Result<Report, Error> {
+    workspace.validate()?;
+    capsule::validate_plan_origins(workspace, &request.plan)?;
     let context = revision(workspace, request)?;
     let profiles = profiles_for(request)?;
     let metadata = profiles
@@ -797,7 +803,7 @@ pub fn inspect(workspace: &Workspace, request: &Request) -> Result<Report, Error
     let mut report = Report {
         engine_version: ENGINE_VERSION.into(),
         context_revision: context.clone(),
-        workspace_fingerprint: lineage::workspace_fingerprint(workspace)?,
+        workspace_fingerprint: lineage::workspace_receipt_fingerprint(workspace)?,
         plan_revision: request.plan.revision(),
         request: request.clone(),
         profiles: metadata,
@@ -936,11 +942,15 @@ pub fn inspect(workspace: &Workspace, request: &Request) -> Result<Report, Error
     Ok(report)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn materialize(
     workspace: &Workspace,
     request: &Request,
     selection: &Selection,
 ) -> Result<Materialized, Error> {
+    workspace.validate()?;
+    capsule::validate_plan_origins(workspace, &request.plan)?;
+
     let context = revision(workspace, request)?;
     if selection.context_revision != context
         || !hex(&selection.candidate_id)
@@ -1165,7 +1175,7 @@ impl Report {
         let context = revision(workspace, request)?;
         self.validate_binding(&context)?;
         if bounded_json::hash(&self.request)? != bounded_json::hash(request)?
-            || self.workspace_fingerprint != lineage::workspace_fingerprint(workspace)?
+            || self.workspace_fingerprint != lineage::workspace_receipt_fingerprint(workspace)?
         {
             return Err(bad("captured joint request/workspace changed"));
         }

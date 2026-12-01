@@ -1,8 +1,8 @@
 //! Explicit bulk output creation through a fresh private finalizer. Staged rows
 //! never enter the live/native workspace until one durable all-or-nothing commit.
 use crate::assembly::draft::model::Draft;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::platform::commit_lease::CommitLease;
-use crate::platform::worker::CachedWorker;
 use collagene_core::{
     documents::workspace::Workspace,
     material::{lineage as run_lineage, outputs as cloning_outputs},
@@ -82,7 +82,7 @@ pub fn AssemblyReleaseView(
     let publishing = RwSignal::new(false);
     let finished = RwSignal::new(false);
     let status = RwSignal::new(String::new());
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let generation = StoredValue::new_local(Rc::new(Cell::new(0u64)));
     let transaction = StoredValue::new_local(Rc::new(RefCell::new(
         None::<crate::platform::storage::Transaction>,
@@ -138,7 +138,8 @@ pub fn AssemblyReleaseView(
     });
     let current_frame = Callback::new(move |bound: Arc<Bound>| -> Result<(), String> {
         current.run(bound.clone())?;
-        if run_lineage::workspace_fingerprint(&snapshot.run(())?).map_err(|e| e.to_string())?
+        if run_lineage::workspace_receipt_fingerprint(&snapshot.run(())?)
+            .map_err(|e| e.to_string())?
             != bound.fingerprint
         {
             return Err(
@@ -231,8 +232,8 @@ pub fn AssemblyReleaseView(
                 };
                 request.validate().map_err(|e| e.to_string())?;
                 let frame = snapshot.run(())?;
-                let fingerprint =
-                    run_lineage::workspace_fingerprint(&frame).map_err(|e| e.to_string())?;
+                let fingerprint = run_lineage::workspace_receipt_fingerprint(&frame)
+                    .map_err(|e| e.to_string())?;
                 let context = release::revision(&frame, &request).map_err(|e| e.to_string())?;
                 let nonce = generation.get_value();
                 let token = nonce.get().wrapping_add(1);
@@ -248,7 +249,7 @@ pub fn AssemblyReleaseView(
                     forms: form,
                     request,
                 });
-                let w = match CachedWorker::new() {
+                let w = match NativeAnalysisSession::new() {
                     Ok(w) => Rc::new(w),
                     Err(error) => {
                         lock.release(token);

@@ -26,6 +26,7 @@ pub fn revision(workspace: &Workspace, request: &Request) -> Result<String, Erro
     let bound = contract::bind(workspace, request)?;
     contract::context(workspace, request, &bound)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn compile(workspace: &Workspace, request: &Request) -> Result<Report, Error> {
     assessment::compile(workspace, request)
 }

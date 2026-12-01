@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#144f47">
-  <meta name="collagene-worker" content="__COLLAGENE_WORKER_URL__">
+  <meta name="collagene-execution" content="native">
   <meta name="description" content="Collagene — a precise, local molecular cloning workspace.">
   <title>Collagene — sequence workspace</title>
   <link data-trunk rel="copy-dir" href="assets/branding" data-target-path="branding">
   <link rel="icon" type="image/png" sizes="32x32" href="/branding/collagene-mark-32.png">
   <link rel="icon" type="image/svg+xml" href="/branding/collagene-mark.svg">
   <link data-trunk rel="rust" data-wasm-opt="0" data-bin="collagene-web">
-  <link data-trunk rel="rust" href="../worker/Cargo.toml" data-wasm-opt="0" data-type="worker" data-loader-shim>
+
   <link data-trunk rel="css" href="style.css">
   <link data-trunk rel="css" href="workspace.css">
   <link data-trunk rel="css" href="explorer.css">
@@ -24,7 +24,7 @@
     (() => {
       const loading = document.getElementById("app-loading");
       const failed = () => { if (loading.isConnected) loading.textContent = "Could not start Collagene. Reload the page."; };
-      addEventListener("TrunkApplicationStarted", () => loading.remove(), { once: true });
+      addEventListener("CollageneApplicationReady", () => loading.remove(), { once: true });
       addEventListener("unhandledrejection", failed);
       addEventListener("error", event => { if (event.error) failed(); });
     })();

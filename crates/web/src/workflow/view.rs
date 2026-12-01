@@ -1,5 +1,5 @@
-use super::model::{Assessment, MAX_FILE_BYTES, Workflow};
 use crate::workspace::document_tabs_model::{DocumentItem, DocumentKind, Tabs};
+use collagene_core::planning::workflow::{Assessment, MAX_FILE_BYTES, Workflow};
 use collagene_core::protocol::{
     request::Request,
     schema::{AnalysisJob, AnalysisResult},
@@ -79,7 +79,7 @@ impl Controller {
         })
     }
     pub fn insert(self, data: Workflow) -> Result<u64, String> {
-        data.validate()?;
+        data.validate_structure()?;
         let mode = if data.builder_enabled() {
             "design"
         } else {
@@ -134,8 +134,7 @@ impl Controller {
                     false,
                 )
             })?;
-            self.tabs
-                .update(|tabs| tabs.open_background(&Self::document_id(id)));
+            self.tabs.update(|tabs| tabs.open(&Self::document_id(id)));
             self.message.set(String::new());
             Ok::<_, String>(())
         })();
@@ -168,7 +167,7 @@ impl Handle {
         self.controller.entries.update(|entries| {
             if let Some(e) = entries.iter_mut().find(|e| e.id == self.id) {
                 let mut next = e.data.clone();
-                result = change(&mut next).and_then(|()| next.validate());
+                result = change(&mut next).and_then(|()| next.validate_structure());
                 match &result {
                     Ok(()) => {
                         e.data = next;
@@ -191,7 +190,7 @@ impl Handle {
         let _ = self.edit(change);
     }
     pub fn error(self, text: String) {
-        self.controller.entries.update(|entries| {
+        self.controller.entries.try_update(|entries| {
             if let Some(e) = entries.iter_mut().find(|e| e.id == self.id) {
                 e.error = text;
             }
@@ -201,43 +200,37 @@ impl Handle {
         self,
         change: impl FnOnce(&mut Workflow) -> Result<(), String>,
     ) -> Result<(), String> {
-        let mut draft_error = None;
-        let result = self.edit(|w| {
+        self.edit(|w| {
             change(w)?;
-            draft_error = w.refresh_builder().err();
-            Ok(())
-        });
-        if result.is_ok() {
-            if let Some(error) = draft_error {
-                self.error(error);
+            if w.builder_enabled() {
+                w.plan.steps.clear();
             }
-        }
-        result
+            Ok(())
+        })
     }
     pub fn builder_apply(self, change: impl FnOnce(&mut Workflow) -> Result<(), String>) {
         let _ = self.builder_edit(change);
     }
     pub fn manual_apply(self, change: impl FnOnce(&mut Workflow) -> Result<(), String>) {
-        self.apply(|w| w.edit_steps(change));
+        self.apply(|w| {
+            change(w)?;
+            if let Some(builder) = &mut w.builder {
+                builder.enabled = false;
+            }
+            Ok(())
+        });
     }
     pub fn generate(self) {
         self.builder_apply(|w| {
             w.builder
                 .as_mut()
                 .ok_or("Workflow builder is disabled.")?
-                .method = Some(super::model::BuilderMethod::PcrHifi);
+                .method = Some(collagene_core::planning::workflow::BuilderMethod::PcrHifi);
             Ok(())
         });
     }
     pub fn check(self) {
         let data = self.data();
-        let (plan, target) = match data.request() {
-            Ok(request) => request,
-            Err(error) => {
-                self.error(error);
-                return;
-            }
-        };
         let fingerprint = match data.fingerprint() {
             Ok(value) => value,
             Err(error) => {
@@ -262,14 +255,13 @@ impl Handle {
         });
         let request = Request {
             id: 0,
-            revision: target.revision(),
-            job: AnalysisJob::Verify {
-                target: target.clone(),
-                plan: plan.clone(),
+            revision: fingerprint.clone(),
+            job: AnalysisJob::ResolveWorkflow {
+                workflow: data.clone(),
             },
         };
         spawn_local(async move {
-            let response = crate::platform::worker::analyze_cancellable(request, alive).await;
+            let response = crate::platform::analysis::analyze_cancellable(request, alive).await;
             let Some(entries) = self.controller.entries.try_get_untracked() else {
                 return;
             };
@@ -280,14 +272,13 @@ impl Handle {
             }) {
                 return;
             }
-            let assessment = match response {
+            let resolved = match response {
                 Ok(reply) => match reply.result {
-                    AnalysisResult::Verification(report) => report
-                        .validate_for_plan(&plan)
-                        .map_err(|e| e.to_string())
-                        .map(|()| data.assess(&plan, &target, &report)),
+                    AnalysisResult::WorkflowResolved(result) => {
+                        result.validate_for(&data).map(|()| result)
+                    }
                     AnalysisResult::Error(error) => Err(error),
-                    _ => Err("Unexpected calculation response.".into()),
+                    _ => Err("Unexpected workflow calculation response.".into()),
                 },
                 Err(error) => Err(error),
             };
@@ -295,8 +286,11 @@ impl Handle {
                 if let Some(e) = entries.iter_mut().find(|e| e.id == self.id) {
                     e.running = false;
                     e.active_run = None;
-                    match assessment {
-                        Ok(value) => e.assessment = Some(value),
+                    match resolved {
+                        Ok(value) => {
+                            e.data = value.workflow;
+                            e.assessment = Some(value.assessment);
+                        }
                         Err(error) => e.error = error,
                     }
                 }
@@ -333,9 +327,21 @@ pub fn WorkflowActions(
                 let buffer = JsFuture::from(file.array_buffer())
                     .await
                     .map_err(|_| "Could not read the workflow file.".to_string())?;
-                controller.insert(Workflow::decode(
-                    &js_sys::Uint8Array::new(&buffer).to_vec(),
-                )?)?;
+                let bytes = js_sys::Uint8Array::new(&buffer).to_vec();
+                let revision = blake3::hash(&bytes).to_hex().to_string();
+                let reply = crate::platform::analysis::analyze(Request {
+                    id: 0,
+                    revision,
+                    job: AnalysisJob::LoadWorkflow { bytes },
+                })
+                .await?;
+                match reply.result {
+                    AnalysisResult::WorkflowLoaded(workflow) => {
+                        controller.insert(workflow)?;
+                    }
+                    AnalysisResult::Error(error) => return Err(error),
+                    _ => return Err("Unexpected workflow import response.".into()),
+                }
                 Ok::<_, String>(())
             }
             .await;
@@ -429,9 +435,13 @@ fn WorkflowDocument(handle: Handle) -> impl IntoView {
             scheduled.set_value(None);
         }
         let has_steps = controller.entries.with_untracked(|es| {
-            es.iter()
-                .find(|e| e.id == handle.id)
-                .is_some_and(|e| !e.data.plan.steps.is_empty())
+            es.iter().find(|e| e.id == handle.id).is_some_and(|e| {
+                !e.data.plan.steps.is_empty()
+                    || e.data
+                        .builder
+                        .as_ref()
+                        .is_some_and(|b| b.enabled && b.method.is_some())
+            })
         });
         if !active || !has_steps {
             return;
@@ -485,18 +495,46 @@ fn WorkflowDocument(handle: Handle) -> impl IntoView {
             Ok(())
         });
     };
-    let save = move |_| match handle.data().encode() {
-        Ok(bytes) => crate::io::download::download_with_completion(
-            "cloning-workflow.cg2workflow",
-            "application/octet-stream",
-            &bytes,
-            move |result| {
-                if let Err(error) = result {
-                    handle.error(error);
-                }
-            },
-        ),
-        Err(error) => handle.error(error),
+    let save = move |_| {
+        let workflow = handle.data();
+        let fingerprint = match workflow.fingerprint() {
+            Ok(value) => value,
+            Err(error) => {
+                handle.error(error);
+                return;
+            }
+        };
+        spawn_local(async move {
+            let result = async {
+                let artifact = crate::platform::analysis::prepare_artifact(Request {
+                    id: 0,
+                    revision: fingerprint.clone(),
+                    job: AnalysisJob::SaveWorkflow { workflow },
+                })
+                .await?;
+                artifact
+                    .save(move || {
+                        let current = handle
+                            .controller
+                            .entries
+                            .try_get_untracked()
+                            .and_then(|es| es.into_iter().find(|e| e.id == handle.id));
+                        if current.is_some_and(|e| {
+                            e.data.fingerprint().ok().as_ref() == Some(&fingerprint)
+                        }) {
+                            Ok(())
+                        } else {
+                            Err("Workflow changed before export.".into())
+                        }
+                    })
+                    .await?;
+                Ok::<_, String>(())
+            }
+            .await;
+            if let Err(error) = result {
+                handle.error(error);
+            }
+        });
     };
     view! {
         <section class="wf-document" id=format!("workflow-document-{}",handle.id) hidden=move || controller.active_id() != Some(handle.id) aria-label="Cloning workflow">
@@ -538,7 +576,7 @@ pub fn WorkflowStatus(controller: Controller) -> impl IntoView {
     view! {
         <Show when=move ||controller.active_id().is_some()>
             <span class="wf-auto-status" role="status" title=move ||entry().map(|e|if !e.error.is_empty(){e.error}else{e.assessment.map(|a|a.detail).unwrap_or_default()}).unwrap_or_default()>
-                {move ||entry().map(|e|if e.running {"Checking…"}else if !e.error.is_empty(){"Cannot yet check"}else{e.assessment.as_ref().map(|a|a.label).unwrap_or("Not checked")}).unwrap_or("Not checked")}
+                {move ||entry().map(|e|if e.running {"Checking…".into()}else if !e.error.is_empty(){"Cannot yet check".into()}else{e.assessment.as_ref().map(|a|a.label.clone()).unwrap_or_else(||"Not checked".into())}).unwrap_or_else(||"Not checked".into())}
             </span>
         </Show>
     }

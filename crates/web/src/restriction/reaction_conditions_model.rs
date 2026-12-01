@@ -122,7 +122,7 @@ impl Draft {
     }
     pub fn options(
         &self,
-        c: &catalog::Catalog,
+        c: &catalog::browsing::BrowsingCatalog,
         s: &CatalogSelection,
     ) -> Result<Option<ReactionConditions>, String> {
         self.validate_raw()?;
@@ -178,9 +178,9 @@ impl Draft {
     }
     pub fn selected_forms<'a>(
         &self,
-        c: &'a catalog::Catalog,
+        c: &'a catalog::browsing::BrowsingCatalog,
         s: &CatalogSelection,
-    ) -> Vec<&'a catalog::Formulation> {
+    ) -> Vec<&'a catalog::browsing::FormulationChoice> {
         s.enzymes
             .iter()
             .filter_map(|e| {
@@ -192,15 +192,15 @@ impl Draft {
             })
             .collect()
     }
-    pub fn buffers(&self, c: &catalog::Catalog, s: &CatalogSelection) -> Vec<String> {
+    pub fn buffers(
+        &self,
+        c: &catalog::browsing::BrowsingCatalog,
+        s: &CatalogSelection,
+    ) -> Vec<String> {
         let mut values = self
             .selected_forms(c, s)
             .into_iter()
-            .flat_map(|f| f.evidence.iter())
-            .filter_map(|fact| match &fact.condition {
-                catalog::Condition::BufferActivity { buffer, .. } => Some(buffer.clone()),
-                _ => None,
-            })
+            .flat_map(|form| form.buffers.iter().cloned())
             .collect::<Vec<_>>();
         values.sort();
         values.dedup();
@@ -208,22 +208,21 @@ impl Draft {
     }
     pub fn contexts(
         &self,
-        c: &catalog::Catalog,
+        c: &catalog::browsing::BrowsingCatalog,
         s: &CatalogSelection,
         temperature: bool,
     ) -> Vec<String> {
         let mut values = self
             .selected_forms(c, s)
             .into_iter()
-            .flat_map(|f| f.evidence.iter())
-            .filter(|f| {
+            .flat_map(|form| {
                 if temperature {
-                    matches!(&f.condition, catalog::Condition::IncubationTemperature)
+                    form.temperature_contexts.iter()
                 } else {
-                    matches!(&f.condition, catalog::Condition::BufferActivity { .. })
+                    form.activity_contexts.iter()
                 }
             })
-            .map(|f| f.context.clone())
+            .cloned()
             .collect::<Vec<_>>();
         values.sort();
         values.dedup();
@@ -295,8 +294,11 @@ impl Capture {
 mod tests {
     use super::*;
     use collagene_core::cloning::restriction::catalog;
-    fn selected() -> (catalog::catalog::Catalog, CatalogSelection) {
-        let c = catalog::builtin_catalog().unwrap();
+    fn selected() -> (
+        catalog::catalog::browsing::BrowsingCatalog,
+        CatalogSelection,
+    ) {
+        let c = catalog::browsing_catalog().unwrap();
         let ids = c
             .edition()
             .enzymes

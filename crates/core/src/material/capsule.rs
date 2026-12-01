@@ -1004,6 +1004,7 @@ pub fn native_origins_preflight<'a>(
 }
 /// Exact native ownership only. Safe inside Workspace validation; no recursive
 /// Workspace::validate, material replay or deserialized-state adoption.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn validate_native_origins<'a>(
     workspace: &Workspace,
     roots: impl IntoIterator<Item = NativeOriginRef<'a>>,
@@ -1124,6 +1125,7 @@ pub(crate) fn graph_ancestry_walk(
 
 /// Build a durable declaration only after the actual saved event has been freshly
 /// reconstructed. Returned bytes carry instructions, never physical authority.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn capsule(workspace: &Workspace, selection: &Selection) -> Result<Capsule, Error> {
     let mut roots = documentary_origins(
         workspace,
@@ -1143,10 +1145,54 @@ pub fn capsule(workspace: &Workspace, selection: &Selection) -> Result<Capsule, 
 /// before copying candidate bytes, source models or closed child capsules. It
 /// never verifies a plan, calls reconstruct/replay, or creates live material.
 /// The eventual native consumer must freshly replay the returned origins.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DocumentaryOrigins {
+    pub context_revision: String,
+    #[serde(
+        deserialize_with = "collagene_model::decode::bounded_vec::<_, run_material::MaterialOrigin, 256>"
+    )]
     pub materials: Vec<run_material::MaterialOrigin>,
+    #[serde(
+        deserialize_with = "collagene_model::decode::bounded_vec::<_, crate::cloning::topo::graph_history::Capsule, 256>"
+    )]
     pub graphs: Vec<crate::cloning::topo::graph_history::Capsule>,
 }
+impl DocumentaryOrigins {
+    pub fn revision(
+        workspace: &Workspace,
+        selections: &[run_material::MaterialSelection],
+        graphs: &[crate::cloning::topo::graph_history::Selection],
+    ) -> Result<String, Error> {
+        if selections
+            .len()
+            .checked_add(graphs.len())
+            .is_none_or(|n| n > MAX_DOCUMENTARY_ORIGINS)
+        {
+            return Err(Error::TooLarge);
+        }
+        workspace.validate_receipt()?;
+        crate::encoding::bounded_json::hash(&(
+            "documentary-origins-1",
+            run_lineage::workspace_receipt_fingerprint(workspace)?,
+            selections,
+            graphs,
+        ))
+    }
+    pub fn validate_receipt(&self, expected: &str) -> Result<(), Error> {
+        if self.context_revision != expected
+            || !digest(expected)
+            || self
+                .materials
+                .len()
+                .checked_add(self.graphs.len())
+                .is_none_or(|n| n > MAX_DOCUMENTARY_ORIGINS)
+        {
+            return Err(bad("documentary source context changed"));
+        }
+        crate::encoding::bounded_json::preflight(self, 128 * 1024 * 1024)
+    }
+}
+#[cfg(not(target_arch = "wasm32"))]
 pub fn documentary_origins(
     workspace: &Workspace,
     selections: &[run_material::MaterialSelection],
@@ -1404,6 +1450,7 @@ pub fn documentary_origins(
     }
     validate_native_origins(workspace, graphs.iter().map(NativeOriginRef::TopoGraph))?;
     Ok(DocumentaryOrigins {
+        context_revision: DocumentaryOrigins::revision(workspace, selections, graph_selections)?,
         materials: result,
         graphs,
     })
@@ -1470,6 +1517,7 @@ fn attest_run(
     }
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn workspace_walk(
     workspace: &Workspace,
     nodes: Vec<(usize, Pending<'_>)>,
@@ -1540,6 +1588,7 @@ fn workspace_walk(
         None,
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn validate_plan_origins(workspace: &Workspace, plan: &DesignPlan) -> Result<(), Error> {
     if origins(plan)?.is_empty() {
         return Ok(());
@@ -1549,6 +1598,7 @@ pub fn validate_plan_origins(workspace: &Workspace, plan: &DesignPlan) -> Result
     let nodes = origins(plan)?;
     workspace_walk(workspace, nodes, budget)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn validate_run_capsule_origins(
     workspace: &Workspace,
     origin: &Capsule,
@@ -1560,6 +1610,7 @@ pub(crate) fn validate_run_capsule_origins(
     )
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn validate_derived_request_origins(
     workspace: &Workspace,
     request: &crate::material::derivation::Request,
@@ -1585,6 +1636,7 @@ pub(crate) fn validate_derived_request_origins(
     }
     workspace_walk(workspace, nodes, budget)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn validate_derived_capsule_origins(
     workspace: &Workspace,
     origin: &crate::material::derivation::Capsule,
@@ -1693,10 +1745,12 @@ pub(crate) struct Replayed {
     pub incomplete: bool,
 }
 /// Native operation implementation: every use performs a new scoped evaluation.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn replay(origin: &Capsule, source: &Molecule) -> Result<Replayed, Error> {
     replay_native(origin, source, None)
 }
 /// Retained run receipts are produced by the same pass that proves tracked state.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn replay_scoped(
     origin: &Capsule,
     source: &Molecule,
@@ -1705,6 +1759,7 @@ pub(crate) fn replay_scoped(
 ) -> Result<Replayed, Error> {
     replay_native(origin, source, Some((replay, trace)))
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn replay_native(
     origin: &Capsule,
     source: &Molecule,

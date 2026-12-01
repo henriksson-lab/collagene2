@@ -15,7 +15,7 @@ pub struct Capture {
     pub context_revision: String,
 }
 pub fn reference_label(references: &n::v_mapping::ReferenceSelection) -> String {
-    let corpus = match n::references::load(&references.corpus) {
+    let corpus = match n::references::descriptors::summary(&references.corpus) {
         Ok(corpus) => corpus,
         Err(error) => return format!("Reference unavailable: {error}"),
     };
@@ -27,10 +27,7 @@ pub fn reference_label(references: &n::v_mapping::ReferenceSelection) -> String 
         .join(", ");
     format!(
         "{} · {} · edition {}. {}. Explicit reference correspondence; no species, receptor identity or activity prediction.",
-        corpus.taxonomy().scientific_name,
-        loci,
-        corpus.edition(),
-        corpus.cohort()
+        corpus.taxonomy.scientific_name, loci, corpus.pin.edition, corpus.cohort
     )
 }
 /// Ask the native rule owner rather than inferring scheme support from taxonomy.
@@ -57,11 +54,9 @@ pub fn regions_available(
     .is_ok()
 }
 pub fn reference_choice(id: &str) -> Result<n::v_mapping::ReferenceSelection, String> {
-    let corpus = n::references::pin(id).map_err(|e| e.to_string())?;
-    let loci = n::references::load(&corpus)
-        .map_err(|e| e.to_string())?
-        .loci()
-        .map_err(|e| e.to_string())?;
+    let descriptor = n::references::descriptors::by_id(id).map_err(|e| e.to_string())?;
+    let corpus = descriptor.pin.clone();
+    let loci = descriptor.loci.clone();
     let selection = n::v_mapping::ReferenceSelection { corpus, loci };
     selection.validate().map_err(|e| e.to_string())?;
     Ok(selection)
@@ -170,7 +165,7 @@ impl Capture {
         Ok(())
     }
     pub fn validate_report(&self, r: &domain_tracks::Report) -> Result<(), String> {
-        r.validate_binding(&self.context_revision)
+        r.validate_receipt(&self.context_revision)
             .map_err(|e| e.to_string())?;
         if r.source_revision != self.source.revision
             || r.evidence.options != self.options

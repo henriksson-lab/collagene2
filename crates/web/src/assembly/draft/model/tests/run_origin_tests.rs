@@ -16,7 +16,8 @@ fn saved_pcr_workspace() -> (Draft, Workspace) {
     let source = Molecule::dna("Original", "ACGACCCCGGGGTAAC", Topology::Linear).unwrap();
     let target = Molecule::dna("Independent", "ACGACCCCGGGGTAAC", Topology::Linear).unwrap();
     let workspace =
-        Workspace::from_documents("origin", vec![source.clone(), target.clone()], 0).unwrap();
+        Workspace::from_document_receipts("origin", vec![source.clone(), target.clone()], 0)
+            .unwrap();
     let event = |index: usize| {
         let doc = &workspace.documents[index];
         EventBinding {

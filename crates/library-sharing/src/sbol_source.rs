@@ -4,7 +4,7 @@ use crate::{Error, Workspace};
 use collagene_design_exchange::{self as sbol, FeatureKind, Kind};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-pub const KIND: &str = "sbol-design-exchange-v1";
+use crate::SBOL_SOURCE_ATTACHMENT_KIND as KIND;
 const SOURCE_KEYS: [&str; 4] = [
     "sbol:component_iri",
     "sbol:sequence_iri",

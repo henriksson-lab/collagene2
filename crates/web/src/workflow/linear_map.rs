@@ -1,5 +1,5 @@
 //! Compact presentation of captured annotations in component and builder coordinates.
-use super::model::{Placement, Workflow};
+use collagene_core::planning::workflow::{Placement, Workflow};
 use collagene_model::Feature;
 
 struct Mark {
@@ -21,6 +21,33 @@ pub(super) struct LinearMap {
     segments: Vec<Segment>,
 }
 impl LinearMap {
+    /// One shared display axis includes collected pieces and the intended result.
+    pub fn reference_length(workflow: &Workflow) -> usize {
+        let components = workflow
+            .components
+            .iter()
+            .map(|component| component.end.saturating_sub(component.start))
+            .max()
+            .unwrap_or(1);
+        let construct = workflow
+            .builder
+            .as_ref()
+            .map(|builder| {
+                builder
+                    .arrangement
+                    .iter()
+                    .map(|placement| match placement {
+                        Placement::Component { component, .. } => workflow
+                            .component(component)
+                            .map(|piece| piece.end.saturating_sub(piece.start))
+                            .unwrap_or(0),
+                        Placement::Spacer { bases } => bases.len(),
+                    })
+                    .fold(0usize, usize::saturating_add)
+            })
+            .unwrap_or(0);
+        components.max(construct).max(1)
+    }
     fn new() -> Self {
         Self {
             length: 0,
@@ -115,10 +142,16 @@ impl LinearMap {
 use leptos::prelude::*;
 #[cfg(target_arch = "wasm32")]
 #[component]
-pub(super) fn MapView(map: LinearMap, label: String) -> impl IntoView {
-    let length = map.length.max(1) as f64;
+pub(super) fn MapView(
+    map: LinearMap,
+    label: String,
+    #[prop(default=Signal::derive(||None))] scale_length: Signal<Option<usize>>,
+) -> impl IntoView {
+    let map_length = map.length;
+    let length = map_length.max(1) as f64;
     view! {
-        <div class="wf-linear-map" role="img" aria-label=format!("{label}, {} bp",map.length)>
+        <div class="wf-linear-map" role="img" aria-label=format!("{label}, {} bp",map_length)>
+            <div class="wf-map-canvas" style:width=move ||scale_length.get().map(|reference|format!("calc((100cqi - 48px) * {})",map_length as f64/reference.max(map_length).max(1) as f64)).unwrap_or_else(||"100%".into())>
             <div class="wf-map-backbone"></div>
             {map.segments.into_iter().enumerate().map(|(index,segment)|view! {
                 <div class="wf-map-segment" class:alternate=index%2==1
@@ -137,7 +170,8 @@ pub(super) fn MapView(map: LinearMap, label: String) -> impl IntoView {
                     </div>
                 }
             }).collect_view()}
-            <span class="wf-map-length">{format!("{} bp",map.length)}</span>
+            <span class="wf-map-length">{format!("{} bp",map_length)}</span>
+            </div>
         </div>
     }
 }

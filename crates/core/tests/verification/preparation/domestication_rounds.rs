@@ -132,6 +132,7 @@ fn scattered_changes_form_one_original_source_graph_with_actual_intermediate_con
         unreachable!()
     };
     *template = Source::Input(physical::INPUT_ID.into());
+    assert!(tampered.validate_receipt(&report.context_revision).is_err());
     assert!(tampered.validate_binding(&report.context_revision).is_err());
     assert_eq!(
         verification::engine::verify(&tampered.plan, &report.target).status,
@@ -194,6 +195,7 @@ fn worker_roundtrip_retains_rounds_and_unchanged_independent_target() {
     let AnalysisResult::DomesticationPrepared(report) = response.result else {
         panic!("prepared domestication")
     };
+    report.validate_receipt(&revision).unwrap();
     report.validate_binding(&revision).unwrap();
     assert_eq!(report.target.sequence.as_str(), EXPECTED);
     assert_eq!(report.plan.inputs.len(), 1);
@@ -266,5 +268,6 @@ fn partial_reverse_tail_and_original_origin_crossing_keep_actual_round_frames() 
         unreachable!()
     };
     rounds[1].source_origin = 22;
+    assert!(tampered.validate_receipt(&report.context_revision).is_err());
     assert!(tampered.validate_binding(&report.context_revision).is_err());
 }

@@ -54,7 +54,7 @@ pub fn annealed_oligos_preview_revision(
     anneal_options_shape(options)?;
     run_material::event_shape(top)?;
     run_material::event_shape(bottom)?;
-    w.validate()?;
+    w.validate_receipt()?;
     for event in [top, bottom] {
         declared_oligo_source(run_material::resolve(w, event)?)?;
     }
@@ -72,12 +72,14 @@ pub fn annealed_oligos_preview_revision(
         options,
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview_annealed_oligos(
     w: &Workspace,
     top: &EventBinding,
     bottom: &EventBinding,
     options: &chemistry::AnnealOptions,
 ) -> Result<AnnealedOligosPreview, Error> {
+    w.validate()?;
     let context_revision = annealed_oligos_preview_revision(w, top, bottom, options)?;
     let a = run_material::resolve(w, top)?;
     let b = run_material::resolve(w, bottom)?;

@@ -20,7 +20,7 @@ pub(crate) fn SetupEditor(
     change: Callback<Option<SetupDraft>>,
     conditions: Signal<Draft>,
     selection: Memo<Result<CatalogSelection, String>>,
-    catalog: StoredValue<Result<Arc<catalog::Catalog>, String>>,
+    catalog: StoredValue<Result<Arc<catalog::browsing::BrowsingCatalog>, String>>,
 ) -> impl IntoView {
     let page = RwSignal::new(0usize);
     let enzyme = RwSignal::new(String::new());
@@ -159,7 +159,7 @@ fn ComponentEditor(
     change: Callback<Option<SetupDraft>>,
     conditions: Signal<Draft>,
     selection: Memo<Result<CatalogSelection, String>>,
-    catalog: StoredValue<Result<Arc<catalog::Catalog>, String>>,
+    catalog: StoredValue<Result<Arc<catalog::browsing::BrowsingCatalog>, String>>,
 ) -> impl IntoView {
     let id = StoredValue::new(id);
     let row = Memo::new(move |_| {

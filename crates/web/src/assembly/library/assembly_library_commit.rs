@@ -84,7 +84,8 @@ pub fn stage(
     ack: &str,
     expected_source_fingerprint: &str,
 ) -> Result<Staged, String> {
-    let fingerprint = run_lineage::workspace_fingerprint(frame).map_err(|e| e.to_string())?;
+    let fingerprint =
+        run_lineage::workspace_receipt_fingerprint(frame).map_err(|e| e.to_string())?;
     if fingerprint != expected_source_fingerprint {
         return Err("Workspace changed after the library edit was proposed.".into());
     }
@@ -107,7 +108,7 @@ pub(crate) fn stage_primer_proposals(
     expected_source_fingerprint: &str,
 ) -> Result<Staged, String> {
     let fingerprint =
-        run_lineage::workspace_fingerprint(frame).map_err(|error| error.to_string())?;
+        run_lineage::workspace_receipt_fingerprint(frame).map_err(|error| error.to_string())?;
     if fingerprint != expected_source_fingerprint {
         return Err("Workspace changed after primer review.".into());
     }
@@ -134,10 +135,11 @@ fn stage_replacement(
     let mut sources = captures(frame, recovery)?;
     sources.extend(captures(frame, &draft)?);
     let sources = normalize(sources)?;
-    let record = history::create(frame, before, &after, proposal_revision, sources, impacts)
+    let record =
+        history::create_receipt(frame, before, &after, proposal_revision, sources, impacts)
+            .map_err(|error| error.to_string())?;
+    let commit = history::install_receipt(frame.clone(), record, after)
         .map_err(|error| error.to_string())?;
-    let commit =
-        history::install(frame.clone(), record, after).map_err(|error| error.to_string())?;
     if commit.source_workspace_fingerprint != fingerprint {
         return Err("Recovery source workspace changed.".into());
     }

@@ -4,7 +4,7 @@ use crate::cloning::preparation::cloning_methods_model::MethodsState;
 use crate::cloning::preparation::pcr_digest_model;
 use crate::cloning::preparation::pcr_digest_model::InspectionPreview;
 use crate::cloning::preparation::pcr_digest_model::InspectionRequest;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
     cloning::restriction::catalog as catalog_digest,
@@ -48,7 +48,7 @@ pub fn PcrDigestPicker(
     epoch: RwSignal<u64>,
 ) -> impl IntoView {
     let row = move || config.with(|c| c.rows.get(index).cloned().unwrap_or_default());
-    let catalog = StoredValue::new(catalog_digest::builtin_catalog().ok());
+    let catalog = StoredValue::new(catalog_digest::browsing_catalog().ok());
     let search = RwSignal::new(String::new());
     let status = RwSignal::new(String::new());
     let proof = RwSignal::new(None::<Arc<Saved>>);
@@ -56,7 +56,7 @@ pub fn PcrDigestPicker(
     let page = RwSignal::new(0usize);
     let geometry_page = RwSignal::new(0usize);
     let generation = RwSignal::new(0u32);
-    let active = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let active = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -185,7 +185,7 @@ pub fn PcrDigestPicker(
                 return;
             }
         };
-        let worker = match CachedWorker::new() {
+        let worker = match NativeAnalysisSession::new() {
             Ok(worker) => Rc::new(worker),
             Err(error) => {
                 status.set(error);

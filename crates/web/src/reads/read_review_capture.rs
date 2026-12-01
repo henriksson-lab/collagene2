@@ -1,5 +1,5 @@
 //! Durable read-review decisions and optional revised reference; no restored verdict.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     documents::workspace::Workspace,
     material::lineage as run_lineage,
@@ -20,7 +20,7 @@ use std::{
 };
 use wasm_bindgen_futures::spawn_local;
 fn fingerprint(w: &Workspace) -> Result<String, String> {
-    run_lineage::workspace_fingerprint(w).map_err(|e| e.to_string())
+    run_lineage::workspace_receipt_fingerprint(w).map_err(|e| e.to_string())
 }
 #[component]
 pub fn ReadReviewCapturePanel(
@@ -40,7 +40,7 @@ pub fn ReadReviewCapturePanel(
     let status = RwSignal::new(String::new());
     let completed = RwSignal::new(false);
     let alive = Arc::new(AtomicBool::new(true));
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let transaction = StoredValue::new_local(Rc::new(RefCell::new(
         None::<crate::platform::storage::Transaction>,
     )));
@@ -97,7 +97,7 @@ pub fn ReadReviewCapturePanel(
                 let r = request.get_value();
                 let revision =
                     read_review::commit_revision(&frame, &r).map_err(|e| e.to_string())?;
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 Ok((database, frame, original, r, revision, w))
             })();
             let (database, frame, original, r, revision, w) = match prepared {

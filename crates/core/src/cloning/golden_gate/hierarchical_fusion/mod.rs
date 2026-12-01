@@ -13,7 +13,9 @@ use crate::{
     material::lineage::{EventBinding, InputEventBinding},
     planning::plan::DesignPlan,
 };
-pub use assessment::{Materialized, Report, inspect, materialize, revision, selection_revision};
+pub use assessment::{Materialized, Report, revision, selection_revision};
+#[cfg(not(target_arch = "wasm32"))]
+pub use assessment::{inspect, materialize};
 use collagene_model::Error;
 pub use objective::{Deficit, Objective, PositiveWeight};
 use serde::{Deserialize, Serialize};

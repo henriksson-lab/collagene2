@@ -1,5 +1,5 @@
 //! Virtual sequence canvas with revision-bound, cached-worker viewport tracks.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::primers::pcr::pcr_overlay::Overlay;
 use crate::primers::pcr::pcr_overlay_draw;
 use crate::viewer::map::glyph_renderer::Glyph;
@@ -802,7 +802,7 @@ pub fn SequenceView(
         }
         Arc::new(items)
     });
-    let client = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let client = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let source_generation = RwSignal::new(0u32);
     let retry = RwSignal::new(0u32);
     let prepared = RwSignal::new(false);
@@ -817,6 +817,7 @@ pub fn SequenceView(
     Effect::new(move |_| {
         let rev = source.get();
         let _ = retry.get();
+        let (_, connected) = crate::library::library_client::analysis_connection();
         let id = source_generation.get_untracked().wrapping_add(1);
         source_generation.set(id);
         prepared.set(false);
@@ -831,7 +832,12 @@ pub fn SequenceView(
         if let Some(previous) = client.get_value() {
             previous.close();
         }
-        let worker = match CachedWorker::new() {
+        client.set_value(None);
+        if !connected {
+            set_track_error("Connect to the lab to analyze sequence tracks.".into());
+            return;
+        }
+        let worker = match NativeAnalysisSession::new() {
             Ok(w) => Rc::new(w),
             Err(e) => {
                 client.set_value(None);
@@ -2107,8 +2113,8 @@ pub fn SequenceView(
         </Show>
         <div class="sequence-view-menu" on:keydown=move|event:web_sys::KeyboardEvent|if event.key()=="Escape"{show_controls.set(false);}>
             <button class="text-tool sequence-view-trigger" aria-label="Sequence view settings" aria-expanded=move||show_controls.get().to_string() title="Sequence display, annotations, restriction sites and track details" on:click=move|_|show_controls.update(|open|*open=!*open)>"View ▾"</button>
-            <Show when=move||show_controls.get()><div class="track-controls sequence-view-popover" role="group" aria-label="Sequence view settings" style="max-width:220px;max-height:220px;overflow:auto;">
-                <div class="sequence-view-popover-heading"><strong>"Sequence view"</strong><button class="text-tool" aria-label="Close sequence view settings" on:click=move|_|show_controls.set(false)>"×"</button></div>
+            <Show when=move||show_controls.get()><div class="track-controls sequence-view-popover" role="group" aria-label="Sequence view settings">
+                <div class="sequence-view-popover-heading"><strong>"Sequence view"</strong></div>
 
                 <Show when=move||!status.get().is_empty()><div class="track-status" role="status">{move||status.get()}</div></Show>
 

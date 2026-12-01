@@ -303,8 +303,17 @@ fn truncated_n_terminus_stays_unresolved_and_track_construction_is_cancellable()
 fn reports_bind_source_options_context_rows_and_resource_scope() {
     let m = source(&format!("{V}ARDYGMDV{J}"));
     let r = analyze(&m, &options(), &limits(), &selection(), &mut || false).unwrap();
+    r.validate_receipt(&r.context_revision).unwrap();
+    assert!(r.validate_receipt(&"0".repeat(64)).is_err());
+    let mut wrong_row = r.clone();
+    wrong_row.tracks[0].residues[0].source_index = usize::MAX;
+    assert!(wrong_row.validate_receipt(&r.context_revision).is_err());
+    let mut oversized = r.clone();
+    oversized.tracks[0].source_end = collagene_antibody_numbering::MAX_SOURCE_RESIDUES + 1;
+    assert!(oversized.validate_receipt(&r.context_revision).is_err());
     let mut forged = r.clone();
     forged.tracks[0].residues[0].assignment = None;
+    assert!(forged.validate_binding(&r.context_revision).is_err());
     assert!(
         forged
             .validate_for(&m, &options(), &limits(), &selection())

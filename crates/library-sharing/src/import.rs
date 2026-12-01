@@ -1,6 +1,8 @@
 //! Atomic native graph import. Never rewrites events, flattens saved products,
 //! treats a remote locator as authority, or replaces unrelated local documents.
-use crate::{Selection, inspect_document_closure};
+use crate::Selection;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::inspect_document_closure;
 use collagene_core::documents::{
     transfer::Candidate,
     workspace::{self, RevisionEvent, Workspace, WorkspaceAttachment, WorkspaceDocument},
@@ -93,6 +95,7 @@ pub enum ImportError {
     #[error("the combined native workspace is inconsistent; no state was changed")]
     InvalidMerged,
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn pin(d: &WorkspaceDocument) -> Selection {
     Selection {
         document_id: d.id.clone(),
@@ -100,6 +103,7 @@ fn pin(d: &WorkspaceDocument) -> Selection {
         head_event: d.head_event.clone(),
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn event_equal(a: &RevisionEvent, b: &RevisionEvent) -> bool {
     a.id == b.id
         && a.document_id == b.document_id
@@ -107,6 +111,7 @@ fn event_equal(a: &RevisionEvent, b: &RevisionEvent) -> bool {
         && a.parents == b.parents
         && a.operation == b.operation
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn attachment_equal(a: &WorkspaceAttachment, b: &WorkspaceAttachment) -> bool {
     a.kind == b.kind && a.name == b.name && a.media_type == b.media_type && a.bytes == b.bytes
 }
@@ -127,6 +132,7 @@ impl Write for Count {
         Ok(())
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn size(v: &impl Serialize, cap: usize) -> Result<usize, ImportError> {
     let mut out = Count { used: 0, cap };
     serde_json::to_writer(&mut out, v).map_err(|_| ImportError::TooLarge)?;
@@ -170,6 +176,7 @@ impl Write for Compare<'_> {
         Ok(())
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn candidate_equal(a: &Candidate, b: &Candidate) -> Result<bool, ImportError> {
     let mut first = Bytes(Vec::new());
     serde_json::to_writer(&mut first, a).map_err(|_| ImportError::TooLarge)?;
@@ -179,6 +186,7 @@ fn candidate_equal(a: &Candidate, b: &Candidate) -> Result<bool, ImportError> {
     };
     Ok(serde_json::to_writer(&mut other, b).is_ok() && other.offset == first.0.len())
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn exact_closure(
     fetched: &Workspace,
     selected: &Selection,
@@ -228,6 +236,7 @@ fn exact_closure(
     }
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn ancestor(events: &BTreeMap<&str, &RevisionEvent>, old: &Selection, new: &Selection) -> bool {
     let (Some(old), Some(new)) = (old.head_event.as_deref(), new.head_event.as_deref()) else {
         return false;
@@ -251,6 +260,7 @@ fn ancestor(events: &BTreeMap<&str, &RevisionEvent>, old: &Selection, new: &Sele
 /// Merge one fetched native publication closure into a validated local workspace.
 /// The two inputs remain untouched on success and every error. This is a native
 /// graph union, not remote sync ancestry negotiation or scientific verification.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn merge_document_closure(
     local: &Workspace,
     fetched: &Workspace,
@@ -262,6 +272,7 @@ pub fn merge_document_closure(
 /// Trusted native-local counterpart. Scope validation allows exact private SBOL
 /// originals, but every immutable collision, head CAS and bookmark check is the
 /// same as public import. Never call this with an HTTP-origin document.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn merge_private_document_closure(
     local: &Workspace,
     fetched: &Workspace,
@@ -270,6 +281,7 @@ pub fn merge_private_document_closure(
 ) -> Result<ImportReport, ImportError> {
     merge_inner(local, fetched, selected, options, true)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn merge_inner(
     local: &Workspace,
     fetched: &Workspace,

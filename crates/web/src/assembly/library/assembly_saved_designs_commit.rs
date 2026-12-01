@@ -63,14 +63,14 @@ pub(crate) fn validate(
     after: &Workspace,
     current: &Workspace,
 ) -> Result<(), String> {
-    let expected = run_lineage::workspace_fingerprint(before).map_err(|e| e.to_string())?;
-    let actual = run_lineage::workspace_fingerprint(current).map_err(|e| e.to_string())?;
+    let expected = run_lineage::workspace_receipt_fingerprint(before).map_err(|e| e.to_string())?;
+    let actual = run_lineage::workspace_receipt_fingerprint(current).map_err(|e| e.to_string())?;
     if expected != actual {
         return Err(
             "The workspace changed before the saved-design update. Try the action again.".into(),
         );
     }
-    after.validate().map_err(|e| e.to_string())?;
+    after.validate_receipt().map_err(|e| e.to_string())?;
     if source_state(before)? != source_state(after)? {
         return Err("A saved-design update cannot change documents, history, candidates or workspace selection.".into());
     }

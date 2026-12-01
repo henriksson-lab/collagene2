@@ -1,6 +1,6 @@
 use crate::restriction::reaction_conditions_model::Draft as ConditionsDraft;
 use collagene_core::cloning::restriction::{
-    catalog::{self, catalog::Catalog},
+    catalog::{self, catalog::browsing::BrowsingCatalog},
     stages::{self, Action},
 };
 
@@ -40,7 +40,7 @@ impl Form {
             limits: request.limits.clone(),
         }
     }
-    pub fn request(&self, catalogue: &Catalog) -> Result<stages::Request, String> {
+    pub fn request(&self, catalogue: &BrowsingCatalog) -> Result<stages::Request, String> {
         if self.stages.is_empty() || self.stages.len() > 8 || self.path.len() > 8 {
             return Err("Declare 1–8 digest stages".into());
         }
@@ -98,7 +98,7 @@ mod tests {
     use super::*;
 
     fn request() -> stages::Request {
-        let catalogue = catalog::builtin_catalog().unwrap();
+        let catalogue = catalog::browsing_catalog().unwrap();
         stages::Request {
             mode: stages::Mode::PositionalChecked,
             stages: vec![stages::Stage {
@@ -118,7 +118,7 @@ mod tests {
     #[test]
     fn staged_form_roundtrip_retains_exact_transition_and_selected_path() {
         let mut request = request();
-        let catalogue = catalog::builtin_catalog().unwrap();
+        let catalogue = catalog::browsing_catalog().unwrap();
         let enzyme_id = request.stages[0].selection.enzymes[0].id.clone();
         let product = catalogue
             .edition()
@@ -161,7 +161,7 @@ mod tests {
     #[test]
     fn adding_stage_clears_only_path_and_disabled_conditions_remain_bounded() {
         let request = request();
-        let catalogue = catalog::builtin_catalog().unwrap();
+        let catalogue = catalog::browsing_catalog().unwrap();
         let mut form = Form::capture(&request);
         let first = form.stages[0].clone();
         form.add_stage().unwrap();

@@ -1,5 +1,5 @@
 //! Virtualized Canvas2D chromatogram. Derived views always come from validated original evidence.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::reads::trace_display_model::Capture;
 use crate::viewer::map::renderer::ResizeListener;
 use collagene_core::protocol::{
@@ -289,7 +289,7 @@ pub fn TraceView(
     let status = RwSignal::new("Preparing chromatogram…".to_owned());
     let busy = RwSignal::new(true);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let clean = alive.clone();
     on_cleanup(move || {
@@ -317,7 +317,7 @@ pub fn TraceView(
                 revision: source_revision.get(),
                 generation: id,
             };
-            let active = match CachedWorker::new() {
+            let active = match NativeAnalysisSession::new() {
                 Ok(w) => Rc::new(w),
                 Err(e) => {
                     busy.set(false);
@@ -356,7 +356,7 @@ pub fn TraceView(
                         return Err("Trace response identity changed.".into());
                     }
                     match response.result {
-                        // CachedWorker already validates display shape and its
+                        // NativeAnalysisSession already validates display shape and its
                         // revision; only captured UI ownership is checked here.
                         AnalysisResult::TraceDisplayPrepared(data) => Ok(Arc::new(data)),
                         AnalysisResult::Error(e) => Err(e),

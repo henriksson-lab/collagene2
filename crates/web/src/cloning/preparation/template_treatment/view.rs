@@ -6,7 +6,7 @@ use crate::{
     sources::identity::SourceInfo,
 };
 use collagene_core::cloning::restriction::{
-    catalog::{CatalogSelection, ProfileRef, builtin_catalog},
+    catalog::{CatalogSelection, ProfileRef, browsing_catalog},
     conditions::ReactionConditions,
 };
 use leptos::prelude::*;
@@ -20,7 +20,7 @@ pub(crate) fn ParentalTemplateControls(
     epoch: RwSignal<u64>,
 ) -> impl IntoView {
     let catalog = StoredValue::new(
-        builtin_catalog()
+        browsing_catalog()
             .map(Arc::new)
             .map_err(|error| error.to_string()),
     );

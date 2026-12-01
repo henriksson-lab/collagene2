@@ -1,12 +1,18 @@
 use super::{
     linear_map::{LinearMap, MapView},
-    model::{BuilderMethod, Placement},
     view::Handle,
 };
+use collagene_core::planning::workflow::{BuilderMethod, Placement};
 use leptos::prelude::*;
 
 #[component]
 pub fn DesignView(handle: Handle) -> impl IntoView {
+    let relative_scale = RwSignal::new(false);
+    let scale_length = Signal::derive(move || {
+        relative_scale
+            .get()
+            .then(|| LinearMap::reference_length(&handle.data()))
+    });
     let change_topology = move |event| {
         let circular = event_target_checked(&event);
         handle.builder_apply(|w| {
@@ -15,13 +21,14 @@ pub fn DesignView(handle: Handle) -> impl IntoView {
         });
     };
     view! {
+        <div class="wf-design-view">
         <Show when=move || !handle.data().available_components().is_empty()>
             <section class="wf-components">
                 <h2>"Collected components"</h2>
                 <For
                     each={move || handle.data().available_components().into_iter().map(|c|c.id.clone()).collect::<Vec<_>>()}
                     key=|id|id.clone()
-                    children=move |id|view! {<ComponentCard handle id/>}
+                    children=move |id|view! {<ComponentCard handle id scale_length/>}
                 />
             </section>
         </Show>
@@ -36,6 +43,10 @@ pub fn DesignView(handle: Handle) -> impl IntoView {
                         />
                         "Circular product"
                     </label>
+                    <label><input type="checkbox" prop:checked=move ||relative_scale.get()
+                        on:change=move |event|relative_scale.set(event_target_checked(&event))/>
+                        "Relative scale"
+                    </label>
 
                     <SpacerInput handle/>
                 </div>
@@ -43,11 +54,11 @@ pub fn DesignView(handle: Handle) -> impl IntoView {
                     <For
                         each=move || 0..handle.data().builder.as_ref().map(|i| i.arrangement.len()).unwrap_or(0)
                         key=|i| *i
-                        children=move |index| view! { <PlacementRow handle index/> }
+                        children=move |index| view! { <PlacementRow handle index scale_length/> }
                     />
                 </ol>
                 {move || LinearMap::combined(&handle.data()).map(|map|view! {
-                    <div class="wf-map-summary"><strong>"Result"</strong><MapView map label="Combined construct".into()/></div>
+                    <div class="wf-map-summary"><strong>"Result"</strong><MapView map label="Combined construct".into() scale_length/></div>
                 })}
                 <div class="wf-controls">
                     <Show when=move ||handle.data().builder.as_ref().is_some_and(|b|b.method.is_none())>
@@ -57,11 +68,12 @@ pub fn DesignView(handle: Handle) -> impl IntoView {
                 </div>
             </Show>
         </section>
+        </div>
     }
 }
 
 #[component]
-fn ComponentCard(handle: Handle, id: String) -> impl IntoView {
+fn ComponentCard(handle: Handle, id: String, scale_length: Signal<Option<usize>>) -> impl IntoView {
     let id = StoredValue::new(id);
     let rename = move |event| {
         let value = event_target_value(&event);
@@ -106,8 +118,74 @@ fn ComponentCard(handle: Handle, id: String) -> impl IntoView {
                 "Add to construct"
             </button>
             <button class="icon-button wf-remove" title="Remove component" aria-label="Remove component" on:click=move |_| handle.builder_apply(|w| w.remove_component(&id.get_value()))><TrashIcon/></button>
-            {move || {let w=handle.data();w.component(&id.get_value()).ok().and_then(|c|LinearMap::component(&w,&c.id,c.reverse)).map(|map|view! {<MapView map label="Component".into()/>})}}
+            {move || {let w=handle.data();w.component(&id.get_value()).ok().and_then(|c|LinearMap::component(&w,&c.id,c.reverse)).map(|map|view! {<MapView map label="Component".into() scale_length/>})}}
         </article>
+    }
+}
+
+const MAX_SPACER_BASES: usize = 1000;
+fn remember_spacer_caret(
+    input: &web_sys::HtmlInputElement,
+    caret: StoredValue<Option<(u32, u32)>>,
+) {
+    caret.set_value(
+        input
+            .selection_start()
+            .ok()
+            .flatten()
+            .zip(input.selection_end().ok().flatten()),
+    );
+}
+/// Normalize complete edits; an invalid or oversized paste restores the previous draft.
+fn update_spacer_input(
+    input: &web_sys::HtmlInputElement,
+    bases: RwSignal<String>,
+    caret: StoredValue<Option<(u32, u32)>>,
+    handle: Handle,
+) {
+    let raw = input.value();
+    let previous = bases.get_untracked();
+    let selection = input
+        .selection_start()
+        .ok()
+        .flatten()
+        .zip(input.selection_end().ok().flatten());
+    let count = raw
+        .bytes()
+        .filter(|byte| !byte.is_ascii_whitespace())
+        .take(MAX_SPACER_BASES + 1)
+        .count();
+    let normalized = if count > MAX_SPACER_BASES {
+        Err("Spacer limit: 1,000 bases.".to_string())
+    } else if count == 0 {
+        Ok(String::new())
+    } else {
+        collagene_model::Sequence::dna(&raw)
+            .map(|value| value.as_str().to_string())
+            .map_err(|_| "Use IUPAC DNA bases (ACGTRYSWKMBDHVN).".to_string())
+    };
+    match normalized {
+        Ok(value) => {
+            input.set_value(&value);
+            bases.set(value);
+            if let Some((start, end)) = selection {
+                let offset = |position| {
+                    raw.bytes()
+                        .take(position as usize)
+                        .filter(|byte| !byte.is_ascii_whitespace())
+                        .count() as u32
+                };
+                let _ = input.set_selection_range(offset(start), offset(end));
+            }
+            handle.controller.message.set(String::new());
+        }
+        Err(error) => {
+            input.set_value(&previous);
+            if let Some((start, end)) = caret.get_value() {
+                let _ = input.set_selection_range(start, end);
+            }
+            handle.controller.message.set(error);
+        }
     }
 }
 
@@ -115,6 +193,7 @@ fn ComponentCard(handle: Handle, id: String) -> impl IntoView {
 fn SpacerInput(handle: Handle) -> impl IntoView {
     let show = RwSignal::new(false);
     let bases = RwSignal::new(String::new());
+    let caret = StoredValue::new(None::<(u32, u32)>);
     let add = move |_| {
         if handle
             .builder_edit(|w| w.add_spacer(&bases.get_untracked()))
@@ -128,15 +207,21 @@ fn SpacerInput(handle: Handle) -> impl IntoView {
         <button class="text-tool" on:click=move |_|show.update(|v|*v=!*v)>"+ Spacer sequence"</button>
         <Show when=move ||show.get()>
             <div class="wf-spacer-input">
-                <input aria-label="New spacer sequence" placeholder="Spacer DNA" maxlength="1000" prop:value=move ||bases.get() on:input=move |e|bases.set(event_target_value(&e))/>
-                <button class="button secondary" on:click=add>"Add spacer"</button>
+                <input aria-label="New spacer sequence" placeholder="Spacer DNA" spellcheck="false" prop:value=move ||bases.get()
+                    on:beforeinput=move |event|remember_spacer_caret(&event_target::<web_sys::HtmlInputElement>(&event),caret)
+                    on:input=move |event|update_spacer_input(&event_target::<web_sys::HtmlInputElement>(&event),bases,caret,handle)/>
+                <button class="button secondary" disabled=move ||bases.with(String::is_empty) on:click=add>"Add spacer"</button>
                 <button class="text-tool" on:click=move |_|show.set(false)>"Cancel"</button>
             </div>
         </Show>
     }
 }
 #[component]
-fn PlacementRow(handle: Handle, index: usize) -> impl IntoView {
+fn PlacementRow(
+    handle: Handle,
+    index: usize,
+    scale_length: Signal<Option<usize>>,
+) -> impl IntoView {
     let placement = move || {
         handle
             .data()
@@ -158,20 +243,50 @@ fn PlacementRow(handle: Handle, index: usize) -> impl IntoView {
             Ok(())
         });
     };
+    let spacer_bases = RwSignal::new(match placement() {
+        Some(Placement::Spacer { bases }) => bases,
+        _ => String::new(),
+    });
+    let spacer_focused = RwSignal::new(false);
+    let spacer_caret = StoredValue::new(None::<(u32, u32)>);
+    Effect::new(move |_| {
+        let saved = match placement() {
+            Some(Placement::Spacer { bases }) => bases,
+            _ => String::new(),
+        };
+        if !spacer_focused.get_untracked() && spacer_bases.get_untracked() != saved {
+            spacer_bases.set(saved);
+        }
+    });
     let spacer = move |event| {
-        let value = collagene_model::Sequence::dna(&event_target_value(&event));
+        let input = event_target::<web_sys::HtmlInputElement>(&event);
+        update_spacer_input(&input, spacer_bases, spacer_caret, handle);
+        let value = spacer_bases.get_untracked();
+        let previous = match placement() {
+            Some(Placement::Spacer { bases }) => bases,
+            _ => String::new(),
+        };
+        if value.is_empty() {
+            spacer_bases.set(previous.clone());
+            input.set_value(&previous);
+            handle
+                .controller
+                .message
+                .set("Spacer cannot be empty.".into());
+            return;
+        }
+        if value == previous {
+            return;
+        }
         handle.builder_apply(|w| {
-            let value = value.map_err(|e| e.to_string())?;
-            if value.is_empty() || value.len() > 1000 {
-                return Err("Enter 1–1,000 spacer bases.".into());
-            }
-            if let Some(Placement::Spacer { bases }) = w
+            let Some(Placement::Spacer { bases }) = w
                 .builder
                 .as_mut()
-                .and_then(|i| i.arrangement.get_mut(index))
-            {
-                *bases = value.as_str().into();
-            }
+                .and_then(|builder| builder.arrangement.get_mut(index))
+            else {
+                return Err("Spacer unavailable.".into());
+            };
+            *bases = value;
             Ok(())
         });
     };
@@ -204,12 +319,17 @@ fn PlacementRow(handle: Handle, index: usize) -> impl IntoView {
                 <label><input type="checkbox" prop:checked=move ||matches!(placement(),Some(Placement::Component {reverse:true,..})) on:change=reverse/>"Reverse"</label>
             </Show>
             <Show when=move ||matches!(placement(),Some(Placement::Spacer {..}))>
-                <label>"Spacer"<input class="wf-spacer-bases" aria-label="Spacer sequence" maxlength="1000" prop:value=move ||match placement(){Some(Placement::Spacer {bases})=>bases,_=>String::new()} on:change=spacer/></label>
+                <label>"Spacer"<input class="wf-spacer-bases" aria-label="Spacer sequence" spellcheck="false" prop:value=move ||spacer_bases.get()
+                    on:focus=move |_|spacer_focused.set(true)
+                    on:beforeinput=move |event|remember_spacer_caret(&event_target::<web_sys::HtmlInputElement>(&event),spacer_caret)
+                    on:input=move |event|update_spacer_input(&event_target::<web_sys::HtmlInputElement>(&event),spacer_bases,spacer_caret,handle)
+                    on:change=spacer
+                    on:blur=move |_|{spacer_focused.set(false);spacer_bases.set(match placement(){Some(Placement::Spacer {bases})=>bases,_=>String::new()});}/></label>
             </Show>
             <button class="text-tool" aria-label="Move component earlier" disabled=index==0 on:click=move |_|shift(-1)>"↑"</button>
             <button class="text-tool" aria-label="Move component later" disabled=move ||handle.data().builder.as_ref().is_none_or(|i|index+1>=i.arrangement.len()) on:click=move |_|shift(1)>"↓"</button>
             <button class="icon-button wf-remove" title="Remove component" aria-label="Remove component" on:click=remove><TrashIcon/></button>
-            {move || match placement() {Some(Placement::Component {component,reverse})=>LinearMap::component(&handle.data(),&component,reverse).map(|map|view! {<MapView map label="Placed component".into()/>}),_=>None}}
+            {move || match placement() {Some(Placement::Component {component,reverse})=>LinearMap::component(&handle.data(),&component,reverse).map(|map|view! {<MapView map label="Placed component".into() scale_length/>}),_=>None}}
         </li>
     }
 }

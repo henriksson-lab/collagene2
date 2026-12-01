@@ -852,6 +852,7 @@ fn spans_boundary(
         .iter()
         .all(|p| spans.iter().any(|&(a, b, _)| a <= *p && *p < b))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect_plan(
     plan: &DesignPlan,
     target: &Molecule,

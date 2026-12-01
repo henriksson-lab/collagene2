@@ -5,7 +5,7 @@ mod base_editing_view;
 mod prime_editing;
 mod search_view;
 use crate::io::download::ExportArtifact;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::reads::contigs::ReadBinding;
 use crate::reads::contigs::ReadNavigation;
 use collagene_core::{
@@ -80,7 +80,7 @@ pub struct DonorRequest {
 struct JobSlot {
     token: RwSignal<u32>,
     busy: RwSignal<bool>,
-    worker: StoredValue<Option<Rc<CachedWorker>>, LocalStorage>,
+    worker: StoredValue<Option<Rc<NativeAnalysisSession>>, LocalStorage>,
 }
 impl JobSlot {
     fn new() -> Self {
@@ -98,9 +98,9 @@ impl JobSlot {
         self.worker.set_value(None);
         self.busy.set(false);
     }
-    fn start(self) -> Result<(Rc<CachedWorker>, u32), String> {
+    fn start(self) -> Result<(Rc<NativeAnalysisSession>, u32), String> {
         self.stop();
-        let w = Rc::new(CachedWorker::new()?);
+        let w = Rc::new(NativeAnalysisSession::new()?);
         self.worker.set_value(Some(w.clone()));
         self.busy.set(true);
         Ok((w, self.token.get_untracked()))
@@ -1181,7 +1181,7 @@ async fn replay_donor(
     source: &Molecule,
     target: &Molecule,
     old: &DonorRequest,
-    worker: &CachedWorker,
+    worker: &NativeAnalysisSession,
 ) -> Result<DonorRequest, String> {
     let opts = &old.report.options;
     let guide = old.report.guide.as_ref();
@@ -1318,7 +1318,7 @@ pub fn DonorOpenPanel(
     let request = StoredValue::new(request);
     let status = RwSignal::new(String::new());
     let alive = Arc::new(AtomicBool::new(true));
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let cleanup = alive.clone();
     on_cleanup(move || {
         cleanup.store(false, Ordering::Relaxed);
@@ -1347,10 +1347,11 @@ pub fn DonorOpenPanel(
             save_generation.update(|v| *v = v.wrapping_add(1));
             let prepared = (|| -> Result<_, String> {
                 let frame = snapshot.run(())?;
-                let fingerprint = collagene_core::material::lineage::workspace_fingerprint(&frame)
-                    .map_err(|e| e.to_string())?;
+                let fingerprint =
+                    collagene_core::material::lineage::workspace_receipt_fingerprint(&frame)
+                        .map_err(|e| e.to_string())?;
                 let histories =
-                    collagene_core::documents::history::DocumentHistory::restore_all(&frame)
+                    collagene_core::documents::history::DocumentHistory::restore_receipts(&frame)
                         .map_err(|e| e.to_string())?;
                 let exact = |info: &DocumentInfo| -> Result<Molecule, String> {
                     let history = histories
@@ -1368,7 +1369,7 @@ pub fn DonorOpenPanel(
                 };
                 let source = exact(&input.source)?;
                 let target = exact(&input.target)?;
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 worker.set_value(Some(w.clone()));
                 Ok((frame, fingerprint, source, target, w))
             })();
@@ -1383,10 +1384,10 @@ pub fn DonorOpenPanel(
             let alive = alive.clone();
             status.set("Reconstructing and independently checking the exact source/target events before an atomic native update…".into());
             spawn_local(async move {
-                let result=async{let fresh=replay_donor(&source,&target,&input,&w).await?;let guard=||->Result<(),String>{if !alive.load(Ordering::Relaxed)||epoch.get_untracked()!=input.epoch{return Err("Dialog closed or workspace changed. Nothing was opened.".into());}let current=snapshot.run(())?;if collagene_core::material::lineage::workspace_fingerprint(&current).map_err(|e|e.to_string())?!=fingerprint{return Err("The workspace changed during donor reconstruction. Nothing was opened.".into());}Ok(())};guard()?;let product=producer_product(&fresh,input.edited)?;let mut next=frame.clone();let histories=collagene_core::documents::history::DocumentHistory::restore_all(&next).map_err(|e|e.to_string())?;let source_history=histories.iter().find(|h|h.id==input.source.binding.document_id).ok_or("Original source history is unavailable.")?;let prefix=format!("crispr-{}-{}",if input.edited{"edited"}else{"donor"},&product.revision()[..24]);let mut id=prefix.clone();let mut suffix=1usize;while next.documents.iter().any(|d|d.id==id){id=format!("{prefix}-{suffix}");suffix+=1;}let derived={
+                let result=async{let fresh=replay_donor(&source,&target,&input,&w).await?;let guard=||->Result<(),String>{if !alive.load(Ordering::Relaxed)||epoch.get_untracked()!=input.epoch{return Err("Dialog closed or workspace changed. Nothing was opened.".into());}let current=snapshot.run(())?;if collagene_core::material::lineage::workspace_receipt_fingerprint(&current).map_err(|e|e.to_string())?!=fingerprint{return Err("The workspace changed during donor reconstruction. Nothing was opened.".into());}Ok(())};guard()?;let product=producer_product(&fresh,input.edited)?;let mut next=frame.clone();let histories=collagene_core::documents::history::DocumentHistory::restore_receipts(&next).map_err(|e|e.to_string())?;let source_history=histories.iter().find(|h|h.id==input.source.binding.document_id).ok_or("Original source history is unavailable.")?;let prefix=format!("crispr-{}-{}",if input.edited{"edited"}else{"donor"},&product.revision()[..24]);let mut id=prefix.clone();let mut suffix=1usize;while next.documents.iter().any(|d|d.id==id){id=format!("{prefix}-{suffix}");suffix+=1;}let derived={
                     let analysis_origin = AnalysisOrigin::preview(AnalysisProducer::CrisprDesign, product.revision());
                     collagene_core::documents::history::DocumentHistory::derive_from_events(&[(source_history,input.source.binding.event_id.as_str())], id.clone(), product, format!("Literal CRISPR {} design; source event {}; independently compared target requirement {} / {}; no cellular editing or experimental ancestry is established",if input.edited{"edited reference"}else{"donor template"},input.source.binding.event_id,input.target.binding.document_id,input.target.binding.event_id), analysis_origin)
-                }.map_err(|e|e.to_string())?;derived.contribute(&mut next).map_err(|e|e.to_string())?;next.active_document=id;next.validate().map_err(|e|e.to_string())?;validate.run(next.clone())?;guard()?;let current=crate::workspace::session::encode_workspace(next.clone(),u32::MAX-52).await?;let previous=crate::workspace::session::encode_workspace(frame,u32::MAX-53).await?;guard()?;crate::platform::storage::replace_workspace(&database,&current,&previous).await?;Ok::<_,String>(next)}.await;
+                }.map_err(|e|e.to_string())?;derived.contribute(&mut next).map_err(|e|e.to_string())?;next.active_document=id;next.validate_receipt().map_err(|e|e.to_string())?;validate.run(next.clone())?;guard()?;let current=crate::workspace::session::encode_workspace(next.clone(),u32::MAX-52).await?;let previous=crate::workspace::session::encode_workspace(frame,u32::MAX-53).await?;guard()?;crate::platform::storage::replace_workspace(&database,&current,&previous).await?;Ok::<_,String>(next)}.await;
                 match result {
                     Ok(frame) => {
                         loaded.set(true);

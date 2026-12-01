@@ -110,6 +110,7 @@ pub(super) fn download(source: &Source) -> Result<Url, SourceError> {
     .map_err(|_| SourceError::InvalidSource)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn actual_embl(m: &Molecule) -> Result<String, SourceError> {
     let raw = m
         .metadata
@@ -162,6 +163,7 @@ pub(super) fn actual_embl(m: &Molecule) -> Result<String, SourceError> {
     Ok(actual)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn validate_genbank_identity(m: &Molecule, actual: &str) -> Result<(), SourceError> {
     let raw = m
         .original_genbank

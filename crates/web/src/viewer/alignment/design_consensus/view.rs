@@ -2,7 +2,7 @@
 use super::model::{Capture, Context, Draft};
 use crate::viewer::alignment::pairwise_result_view::PairwiseResultView;
 use crate::viewer::alignment::pairwise_result_view::Review;
-use crate::{platform::worker::CachedWorker, sources::identity::SourceInfo};
+use crate::{platform::analysis::NativeAnalysisSession, sources::identity::SourceInfo};
 use collagene_core::alignment::history::Record;
 use collagene_core::{
     alignment::ComparisonOptions,
@@ -55,7 +55,7 @@ pub(crate) fn DesignConsensusPanel(
     let busy = RwSignal::new(false);
     let status = RwSignal::new(String::new());
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     {
         let alive = alive.clone();
@@ -183,7 +183,7 @@ pub(crate) fn DesignConsensusPanel(
                 let current = context.get_untracked()?;
                 let workspace = get_workspace.run(())?;
                 let capture = Capture::prepare(&workspace, current)?;
-                let worker = Rc::new(CachedWorker::new()?);
+                let worker = Rc::new(NativeAnalysisSession::new()?);
                 Ok((workspace, capture, worker))
             })();
             let (workspace, capture, pending) = match prepared {

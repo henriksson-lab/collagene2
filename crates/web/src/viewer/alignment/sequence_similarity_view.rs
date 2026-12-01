@@ -1,4 +1,4 @@
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::sources::identity::SourceInfo;
 use crate::viewer::alignment::sequence_similarity_model::Capture;
 use crate::viewer::alignment::sequence_similarity_model::Prepared;
@@ -115,7 +115,7 @@ pub fn SimilaritySearchPanel(
     let busy = RwSignal::new(false);
     let status = RwSignal::new(String::new());
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -165,7 +165,7 @@ pub fn SimilaritySearchPanel(
                     return;
                 }
             };
-            let session = match CachedWorker::new() {
+            let session = match NativeAnalysisSession::new() {
                 Ok(w) => Rc::new(w),
                 Err(e) => {
                     status.set(e);

@@ -110,6 +110,7 @@ fn hex(s: &str) -> bool {
 impl PlotData {
     /// All bulk source parsing, orientation and extrema work occurs here, on
     /// the worker. No caller-supplied display summaries are accepted as inputs.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn prepare(molecule: &Molecule, cancel: &mut impl FnMut() -> bool) -> Result<Self, Error> {
         if cancel() {
             return Err(Error::Unsupported("trace display cancelled".into()));

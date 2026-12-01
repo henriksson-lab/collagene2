@@ -583,7 +583,7 @@ fn current_saved_run_retains_advice_and_refuses_old_record_contract() {
     let bytes = lineage::save_run_record(&record).unwrap();
     let mut old: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     old["schema_version"] = serde_json::json!(1);
-    assert!(lineage::load_run_record(&serde_json::to_vec(&old).unwrap()).is_err());
+    assert!(lineage::load_run_record_receipt(&serde_json::to_vec(&old).unwrap()).is_err());
     let mut missing = record.clone();
     missing.assessment.standard_review = None;
     assert!(lineage::save_run_record(&missing).is_err());

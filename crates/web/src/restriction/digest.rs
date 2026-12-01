@@ -1,6 +1,6 @@
 //! Exact-source virtual restriction inspection. Scientific work stays in the worker.
 use crate::history::run_origin_model::PinnedOrigin;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
     chemistry::{End, Polarity},
@@ -164,21 +164,14 @@ pub fn DigestPanel(
     restrictions: crate::restriction::restriction_view::Restrictions,
     on_methylation: Callback<()>,
     saved: Memo<Vec<SavedSummary>>,
-    on_save: Callback<
-        (
-            String,
-            SavedRecipe,
-            collagene_core::material::derivation::digest::DigestPreview,
-        ),
-        Result<(), String>,
-    >,
+    on_save: Callback<super::controller::SaveDigestInput, super::controller::SaveDigestFuture>,
     on_load: Callback<String, Result<SavedDigest, String>>,
     on_delete: Callback<String, Result<(), String>>,
     on_gel: Callback<(String, SavedRecipe), Result<(), String>>,
     on_fork: Callback<EventBinding, Result<SourceInfo, String>>,
 ) -> impl IntoView {
     let catalog = StoredValue::new(
-        catalog_digest::builtin_catalog()
+        catalog_digest::browsing_catalog()
             .map(Arc::new)
             .map_err(|e| e.to_string()),
     );
@@ -298,7 +291,7 @@ pub fn DigestPanel(
         RwSignal::new(None::<collagene_core::cloning::restriction::cut_selection::Boundary>);
     let complement = RwSignal::new(false);
 
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let site_page = RwSignal::new(0usize);
     let fragment_page = RwSignal::new(0usize);
     let origin_finding_page = RwSignal::new(0usize);
@@ -514,7 +507,7 @@ pub fn DigestPanel(
                     .inspection_revision(&molecule)
                     .map_err(|e| e.to_string())?;
                 stop.run(());
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 worker.set_value(Some(w.clone()));
                 busy.set(true);
                 bound.set(None);
@@ -936,7 +929,7 @@ pub fn DigestPanel(
                 }
             };
             stop.run(());
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(worker) => Rc::new(worker),
                 Err(error) => {
                     status.set(error);
@@ -993,7 +986,7 @@ pub fn DigestPanel(
                         return;
                     }
                 };
-                if let Err(error) = product.validate_bindings_for(&request, &data.molecule) {
+                if let Err(error) = product.validate_receipt_for(&request, &data.molecule) {
                     status.set(format!("Fresh fragment binding failed: {error}"));
                     return;
                 }
@@ -1001,65 +994,99 @@ pub fn DigestPanel(
                     status.set("Fresh fragment belongs to a different inspection.".into());
                     return;
                 }
-                match formats::export_with_report(&product.molecule, formats::TextFormat::GenBank) {
-                    Ok(export) => {
-                        let dispatch_data = data.clone();
-                        let dispatch_alive = alive.clone();
-                        crate::io::download::download_with_completion_guarded(
-                            &format!("digest-fragment-{}.gb", index + 1),
-                            "text/plain",
-                            export.text.as_bytes(),
-                            move || {
-                                if !dispatch_alive.load(Ordering::Relaxed)
-                                    || generation.try_get_untracked() != Some(expected_generation)
-                                    || !current.run(dispatch_data.clone())
-                                {
-                                    return Err("Digest source/origin/options changed before export acceptance.".into());
-                                }
-                                Ok(())
-                            },
-                            move |result| {
-                                if status.try_get_untracked().is_none()
-                                    || !current.run(data.clone())
-                                {
-                                    return;
-                                }
-                                match result {
-                                    Ok(()) => {
-                                        let mut findings = product.findings;
-                                        findings.extend(export.warnings);
-                                        status.set(format!("Exported freshly reconstructed fragment {}. GenBank is a reference/annotation export: exact duplex chemistry, modification state and source ancestry require the native workspace. {}",index+1,findings.join(" ")));
-                                    }
-                                    Err(error) => status.set(error),
-                                }
-                            },
+                let check_data = data.clone();
+                let check_alive = alive.clone();
+                let check = move || {
+                    if !check_alive.load(Ordering::Relaxed)
+                        || generation.try_get_untracked() != Some(expected_generation)
+                        || !current.run(check_data.clone())
+                    {
+                        return Err(
+                            "Digest source/origin/options changed before export acceptance.".into(),
                         );
                     }
-                    Err(error) => status.set(error.to_string()),
+                    Ok(())
+                };
+                let result = async {
+                    check()?;
+                    let artifact = crate::io::native_files::export(
+                        product.molecule.clone(),
+                        formats::file_service::ExportProfile::Text(formats::TextFormat::GenBank),
+                    )
+                    .await?;
+                    let mut findings = product.findings;
+                    findings.extend(
+                        artifact
+                            .metadata()
+                            .warnings
+                            .iter()
+                            .map(|warning| warning.as_str().to_string()),
+                    );
+                    artifact.save(check).await?;
+                    Ok::<_, String>(findings)
+                }
+                .await;
+                if status.try_get_untracked().is_none()
+                    || !alive.load(Ordering::Relaxed)
+                    || generation.try_get_untracked() != Some(expected_generation)
+                    || !current.run(data.clone())
+                {
+                    return;
+                }
+                match result {
+                    Ok(findings)=>status.set(format!("Exported freshly reconstructed fragment {}. GenBank is a reference/annotation export: exact duplex chemistry, modification state and source ancestry require the native workspace. {}",index+1,findings.join(" "))),
+                    Err(error)=>status.set(error),
                 }
             });
         })
     };
-    let save_setup = Callback::new(move |()| {
-        let Some(data) = bound.get_untracked() else {
-            status.set("Run a fresh digest before saving its setup and evidence.".into());
-            return;
-        };
-        if busy.get_untracked() || !current.run(data.clone()) {
-            status.set("Digest source/options changed. Recompute before saving.".into());
-            return;
-        }
-        status.set(
-            match on_save.run((
+    let save_setup = {
+        let alive = alive.clone();
+        Callback::new(move |()| {
+            let Some(data) = bound.get_untracked() else {
+                status.set("Run a fresh digest before saving.".into());
+                return;
+            };
+            if busy.get_untracked() || !current.run(data.clone()) {
+                status.set("Digest source/options changed. Recompute before saving.".into());
+                return;
+            }
+            let expected_generation = generation.get_untracked();
+            let guard_alive = alive.clone();
+            let guard = Callback::new(move |()| {
+                if !guard_alive.load(Ordering::Relaxed)
+                    || generation.try_get_untracked() != Some(expected_generation)
+                    || !current.run(data.clone())
+                {
+                    Err("Digest source/options changed before the setup was saved.".into())
+                } else {
+                    Ok(())
+                }
+            });
+            let data = bound.get_untracked().expect("retained checked digest");
+            let future = on_save.run((
                 setup_name.get_untracked(),
                 data.recipe(),
                 (*data.inspection).clone(),
-            )) {
-                Ok(()) => "Digest recipe saved.".into(),
-                Err(error) => error,
-            },
-        );
-    });
+                guard,
+            ));
+            busy.set(true);
+            let reply_alive = alive.clone();
+            spawn_local(async move {
+                let result = future.await;
+                if !reply_alive.load(Ordering::Relaxed)
+                    || generation.try_get_untracked() != Some(expected_generation)
+                {
+                    return;
+                }
+                busy.set(false);
+                match result {
+                    Ok(()) => status.set(String::new()),
+                    Err(error) => status.set(error),
+                }
+            });
+        })
+    };
     let add_current_to_gel = Callback::new(move |()| {
         let result = (|| -> Result<(), String> {
             let data = bound
@@ -1270,7 +1297,7 @@ fn SavedDigestView(
     let fragment_page = RwSignal::new(0usize);
     let status = RwSignal::new(String::new());
     let catalog_status = bound.with_value(|record| {
-        catalog_digest::builtin_catalog()
+        catalog_digest::browsing_catalog()
             .map_err(|e| e.to_string())
             .and_then(|catalog| {
                 record

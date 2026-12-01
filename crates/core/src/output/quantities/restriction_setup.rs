@@ -254,6 +254,64 @@ impl Review {
     }
 }
 
+/// Declared input pins only: no installed catalogue lookup or assessment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(super) struct RequestPin {
+    reaction_id: String,
+    step_index: usize,
+    catalog_edition: String,
+    catalog_content_hash: String,
+    request_revision: String,
+}
+impl RequestPin {
+    fn new(
+        reaction_id: &str,
+        step_index: usize,
+        selection: &catalog::CatalogSelection,
+        options: &conditions::ReactionConditions,
+    ) -> Result<Self, Error> {
+        selection.validate()?;
+        options.validate(selection)?;
+        Ok(Self {
+            reaction_id: reaction_id.into(),
+            step_index,
+            catalog_edition: selection.catalog_edition.clone(),
+            catalog_content_hash: selection.catalog_content_hash.clone(),
+            request_revision: conditions::documentary_revision(selection, options)?,
+        })
+    }
+}
+pub(super) fn declared_pins(
+    plan: &DesignPlan,
+    request: &Request,
+) -> Result<Vec<RequestPin>, Error> {
+    request
+        .reactions
+        .iter()
+        .filter_map(|reaction| {
+            plan.steps
+                .get(reaction.step_index)
+                .and_then(declared_setup)
+                .map(|(selection, options)| {
+                    RequestPin::new(&reaction.id, reaction.step_index, selection, options)
+                })
+        })
+        .collect()
+}
+pub(super) fn retained_pins(reviews: &[Review]) -> Result<Vec<RequestPin>, Error> {
+    reviews
+        .iter()
+        .map(|review| {
+            RequestPin::new(
+                &review.reaction_id,
+                review.step_index,
+                &review.conditions.selection,
+                &review.conditions.options,
+            )
+        })
+        .collect()
+}
+
 /// The single extraction rule for the current catalogue-bound digest operations.
 /// Modification-aware cleavage and ordinary catalogue cleavage retain the same
 /// documentary setup shape; neither branch is reconstructed by this bridge.
@@ -275,6 +333,7 @@ fn declared_setup(
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn assess(
     plan: &DesignPlan,
     request: &Request,

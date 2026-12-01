@@ -1256,9 +1256,11 @@ fn prepare_declared(
         graph_origins: vec![],
     })
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn prepare(inputs: &[Input], r: &Request) -> Result<PreparedContext, Error> {
     prepare_with_ancestry(inputs, r, None, None)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn prepare_with_ancestry(
     inputs: &[Input],
     r: &Request,
@@ -1267,6 +1269,7 @@ fn prepare_with_ancestry(
 ) -> Result<PreparedContext, Error> {
     prepare_bound(inputs, r, &[], budget, replay, None)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn prepare_bound(
     inputs: &[Input],
     r: &Request,
@@ -1514,6 +1517,7 @@ fn check_origin_incompleteness(
     }
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn execute(
     prepared: &PreparedContext,
     limits: &physical::Limits,
@@ -1554,6 +1558,7 @@ pub(crate) fn execute(
     }
     Ok(fresh)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn simulate_bound(
     inputs: &[Input],
     r: &Request,
@@ -1568,6 +1573,7 @@ pub(crate) fn simulate_bound(
     let prepared = prepare_bound(inputs, r, bindings, None, None, None)?;
     report_prepared(inputs, r, prepared)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn report_prepared(
     inputs: &[Input],
     r: &Request,
@@ -1588,10 +1594,12 @@ fn report_prepared(
     bounded(&result, MAX_REPORT_BYTES)?;
     Ok(result)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn simulate(inputs: &[Input], r: &Request) -> Result<TopoReport, Error> {
     source_preflight(inputs, r)?;
     simulate_preflighted(inputs, r)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn simulate_preflighted(inputs: &[Input], r: &Request) -> Result<TopoReport, Error> {
     report_prepared(inputs, r, prepare(inputs, r)?)
 }
@@ -1603,13 +1611,16 @@ pub fn product_revision(inputs: &[Input], r: &Request, s: &Selection) -> Result<
     hash(&(ENGINE_VERSION, "selected-physical-component", &batch, s))
 }
 /// Fresh source reconstruction; imported Product/Report values are never authority.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn product(inputs: &[Input], r: &Request, s: &Selection) -> Result<Product, Error> {
     product_revision(inputs, r, s)?;
     product_preflighted(inputs, r, s)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn product_preflighted(inputs: &[Input], r: &Request, s: &Selection) -> Result<Product, Error> {
     product_native(inputs, r, s, None, None).map(|(product, _)| product)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn product_native(
     inputs: &[Input],
     r: &Request,
@@ -1694,6 +1705,7 @@ fn product_native(
 }
 /// Bind source occurrences recorded at expansion time. No later role/content
 /// lookup reconstructs which retained graph supplied a source.
+#[cfg(not(target_arch = "wasm32"))]
 fn graph_projections(
     prepared: Vec<Input>,
     scopes: Vec<PreparedSourceScope>,
@@ -1745,6 +1757,7 @@ fn graph_projections(
 }
 /// Annotation correspondence is attached to the same fresh canonical Product.
 /// It never supplies native graph/terminal authority.
+#[cfg(not(target_arch = "wasm32"))]
 fn annotate_fresh_product(
     inputs: &[Input],
     mut product: Product,
@@ -1807,6 +1820,7 @@ fn target_preflight(target: &Molecule) -> Result<(), Error> {
     }
     target.validate()
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn check_target(
     inputs: &[Input],
     r: &Request,
@@ -1819,6 +1833,7 @@ pub fn check_target(
     let product = product(inputs, r, s)?;
     check_fresh_product(product, target, policy)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn check_fresh_product(
     product: Product,
     target: &Molecule,
@@ -1883,6 +1898,7 @@ fn check_fresh_product(
 }
 /// Heavy native audit: full generation/transfer/projection replay, not a cheap UI
 /// validator. Serialized claims cannot provide physical input state.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn replay_product(
     inputs: &[Input],
     r: &Request,
@@ -1951,6 +1967,7 @@ pub fn orientations_revision(
         directional,
     ))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect_orientations(
     inputs: &[Input],
     r: &Request,
@@ -1961,6 +1978,7 @@ pub fn inspect_orientations(
     source_preflight(inputs, r)?;
     orientations_preflighted(inputs, r, vector, insert, directional, None)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn orientations_preflighted(
     inputs: &[Input],
     r: &Request,
@@ -2055,6 +2073,7 @@ fn orientations_preflighted(
 // Only the native saved-run adapter calls this entry after obtaining real tracked
 // state. All shared implementations remain private; public standalone APIs retain
 // their original source guards.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn inspect_reconstructed_task(
     inputs: &[Input],
     templates: &[(String, &crate::chemistry::tracked_duplex::TrackedDuplex)],
@@ -2062,6 +2081,7 @@ pub(crate) fn inspect_reconstructed_task(
 ) -> Result<crate::cloning::topo::run_preparation::Reply, Error> {
     inspect_reconstructed_task_native(inputs, templates, task, None, None).map(|(reply, _)| reply)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn inspect_reconstructed_task_with_projections(
     inputs: &[Input],
     templates: &[(String, &crate::chemistry::tracked_duplex::TrackedDuplex)],
@@ -2077,6 +2097,7 @@ pub(crate) fn inspect_reconstructed_task_with_projections(
 > {
     inspect_reconstructed_task_native(inputs, templates, task, capture, Some(replay))
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn inspect_reconstructed_task_native(
     inputs: &[Input],
     templates: &[(String, &crate::chemistry::tracked_duplex::TrackedDuplex)],

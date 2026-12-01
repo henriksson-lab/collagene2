@@ -2,6 +2,7 @@
 //! Immutable, versioned restriction enzyme geometry and documentary evidence.
 //! This crate neither matches DNA nor validates reactions. Documentary facts are
 //! formulation- and assay-context-specific; missing facts never imply compatibility.
+pub mod browsing;
 pub mod hosts;
 pub mod setup;
 
@@ -348,6 +349,7 @@ fn source_facts(e: &Edition, source: &str) -> Result<String, Error> {
 }
 /// Seal independently curated proposals. This computes checksums, not authenticity.
 /// Untrusted imported editions must use `Catalog::from_json`, which verifies them.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn seal(mut edition: Edition) -> Result<Edition, Error> {
     capacity(&edition)?;
     serialized_preflight(&edition)?;
@@ -366,18 +368,21 @@ pub fn seal(mut edition: Edition) -> Result<Edition, Error> {
     Ok(edition)
 }
 impl Catalog {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn builtin() -> Result<Self, Error> {
         static BUILTIN: OnceLock<Result<Catalog, Error>> = OnceLock::new();
         BUILTIN
             .get_or_init(|| Self::from_json(include_bytes!("../data/catalog.json")))
             .clone()
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn from_json(bytes: &[u8]) -> Result<Self, Error> {
         if bytes.len() > MAX_JSON_BYTES {
             return fail("JSON exceeds 2 MiB limit");
         };
         Self::from_edition(serde_json::from_slice(bytes).map_err(|e| Error(e.to_string()))?)
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn from_edition(mut e: Edition) -> Result<Self, Error> {
         capacity(&e)?;
         serialized_preflight(&e)?;
@@ -404,6 +409,7 @@ impl Catalog {
     pub fn content_hash(&self) -> &str {
         &self.content_hash
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn to_json(&self) -> Result<Vec<u8>, Error> {
         serde_json::to_vec(self.edition.as_ref()).map_err(|e| Error(e.to_string()))
     }

@@ -1,7 +1,7 @@
 //! Exact saved-plan review and explicit retained-plan editing handoff.
 use crate::history::saved_run_review_model as model;
 use crate::history::saved_run_review_model::Scope;
-use crate::platform::worker;
+use crate::platform::analysis;
 use collagene_core::{
     documents::workspace::Workspace,
     material::{lineage as run_lineage, review::PreparedReview},
@@ -27,8 +27,9 @@ fn scope(
     epoch: u64,
 ) -> Result<(Scope, Workspace), String> {
     let frame = snapshot.run(())?;
-    let fingerprint = run_lineage::workspace_fingerprint(&frame).map_err(|e| e.to_string())?;
-    let summary = run_lineage::list_runs(&frame)
+    let fingerprint =
+        run_lineage::workspace_receipt_fingerprint(&frame).map_err(|e| e.to_string())?;
+    let summary = run_lineage::list_run_receipts(&frame)
         .map_err(|e| e.to_string())?
         .into_iter()
         .find(|r| r.run_id == run_id)
@@ -66,7 +67,7 @@ pub fn SavedRunReviewPanel(
     let prepared = RwSignal::new(None::<Arc<PreparedReview>>);
     let report = RwSignal::new(None::<Arc<VerificationReport>>);
     let bound = StoredValue::new(None::<Scope>);
-    let executor = StoredValue::new_local(None::<Rc<worker::CachedWorker>>);
+    let executor = StoredValue::new_local(None::<Rc<analysis::NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -108,7 +109,7 @@ pub fn SavedRunReviewPanel(
                     return;
                 }
             };
-        let w = match worker::CachedWorker::new() {
+        let w = match analysis::NativeAnalysisSession::new() {
             Ok(w) => Rc::new(w),
             Err(e) => {
                 status.set(e);

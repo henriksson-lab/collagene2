@@ -297,6 +297,7 @@ fn score_admitted(
     }
     Ok(Some((compute()?, charge)))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(inputs: &[PlanInput], request: &Request) -> Result<Report, Error> {
     if inputs.is_empty() || inputs.len() > fusion::MAX_ROWS {
         return Err(Error::TooLarge);

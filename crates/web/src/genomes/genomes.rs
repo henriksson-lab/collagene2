@@ -4,7 +4,7 @@ use crate::genomes::genome_store;
 use crate::genomes::genome_store::DatasetRecord;
 use crate::genomes::genome_view::GenomeWindowView;
 use crate::genomes::genome_view::WindowDisplay;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     protocol::{
         request::Request,
@@ -38,13 +38,13 @@ use wasm_bindgen_futures::spawn_local;
 use web_sys::{Blob, File, IdbDatabase};
 
 struct Connection {
-    worker: CachedWorker,
+    worker: NativeAnalysisSession,
     next: Cell<u32>,
 }
 impl Connection {
     fn new() -> Result<Rc<Self>, String> {
         Ok(Rc::new(Self {
-            worker: CachedWorker::new()?,
+            worker: NativeAnalysisSession::new()?,
             next: Cell::new(1),
         }))
     }
@@ -293,12 +293,12 @@ async fn stored_block(
         .contigs
         .iter()
         .find(|c| c.id == request.contig_id)
-        .ok_or("Worker requested an unknown contig role.")?;
+        .ok_or("Analysis requested an unknown contig role.")?;
     let descriptor = contig
         .blocks
         .get(usize::try_from(request.index).map_err(|_| "Invalid block index.")?)
         .filter(|b| b.index == request.index)
-        .ok_or("Worker requested an unknown block index.")?
+        .ok_or("Analysis requested an unknown block index.")?
         .clone();
     let encoded = genome_store::block_bytes(db, cache, &request.contig_id, request.index).await?;
     Ok(EncodedBlock {

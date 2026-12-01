@@ -6,7 +6,7 @@ use crate::{
     input::Input,
     rules::{ContextClass, Motif, PriorRequirement, ProducerRef, Rule},
 };
-use collagene_enzyme_catalog::Catalog;
+use collagene_enzyme_catalog::browsing::SelectionCatalog;
 use collagene_model::restriction::Mechanism;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -228,9 +228,9 @@ pub struct CatalogPin {
     pub content_hash: String,
 }
 impl CatalogPin {
-    pub fn current(catalog: &Catalog) -> Self {
+    pub fn current(catalog: &(impl SelectionCatalog + ?Sized)) -> Self {
         Self {
-            edition: catalog.edition().edition.clone(),
+            edition: catalog.edition_id().into(),
             content_hash: catalog.content_hash().into(),
         }
     }
@@ -301,7 +301,7 @@ impl Definition {
         Ok(hash.finalize().to_hex().to_string())
     }
 
-    pub fn validate(&self, catalog: &Catalog) -> Result<()> {
+    pub fn validate(&self, catalog: &(impl SelectionCatalog + ?Sized)) -> Result<()> {
         // Native DTO proposals receive the same bounded serialization before
         // normalization, hashing or any installation clone.
         bounded_json(self, MAX_PROFILE_BYTES)?;
@@ -324,7 +324,7 @@ impl Definition {
                 && self.phases.len() <= 16,
             "profile inventory/metadata",
         )?;
-        if self.expected_catalog_edition != catalog.edition().edition {
+        if self.expected_catalog_edition != catalog.edition_id() {
             return Err(Error::CatalogMismatch);
         }
         let mut sources = BTreeSet::new();
@@ -351,8 +351,7 @@ impl Definition {
                 "enzyme identity",
             )?;
             let installed = catalog
-                .edition()
-                .enzymes
+                .enzymes()
                 .iter()
                 .find(|e| e.id == binding.id)
                 .ok_or(Error::CatalogMismatch)?;
@@ -538,7 +537,11 @@ pub struct Profile {
     kind: ProfileKind,
 }
 impl Profile {
-    pub fn new(definition: Definition, pin: CatalogPin, catalog: &Catalog) -> Result<Self> {
+    pub fn new(
+        definition: Definition,
+        pin: CatalogPin,
+        catalog: &(impl SelectionCatalog + ?Sized),
+    ) -> Result<Self> {
         definition.validate(catalog)?;
         Self::validate_prior_closure(&definition, catalog)?;
         if pin != CatalogPin::current(catalog) {
@@ -564,7 +567,10 @@ impl Profile {
             kind,
         })
     }
-    fn validate_prior_closure(root: &Definition, catalog: &Catalog) -> Result<()> {
+    fn validate_prior_closure(
+        root: &Definition,
+        catalog: &(impl SelectionCatalog + ?Sized),
+    ) -> Result<()> {
         // Current installed dependencies only. No caller report/profile is used
         // as evidence, and no recursive constructor can overflow on cycles.
         let mut definitions = std::collections::BTreeMap::<String, Definition>::new();
@@ -664,7 +670,11 @@ impl Profile {
     }
     /// Import a current definition, with an explicit separately supplied exact
     /// catalog pin. There is no old-format reader or implicit stale rebinding.
-    pub fn from_json(bytes: &[u8], pin: CatalogPin, catalog: &Catalog) -> Result<Self> {
+    pub fn from_json(
+        bytes: &[u8],
+        pin: CatalogPin,
+        catalog: &(impl SelectionCatalog + ?Sized),
+    ) -> Result<Self> {
         if bytes.len() > MAX_PROFILE_BYTES {
             return Err(Error::Limit("profile JSON bytes"));
         }
@@ -681,7 +691,7 @@ impl Profile {
             serde_json::from_slice(bytes).map_err(|_| Error::Invalid("profile JSON"))?;
         Self::new(definition, pin, catalog)
     }
-    pub fn builtin(id: &str, catalog: &Catalog) -> Result<Self> {
+    pub fn builtin(id: &str, catalog: &(impl SelectionCatalog + ?Sized)) -> Result<Self> {
         Self::from_json(builtin_bytes(id)?, CatalogPin::current(catalog), catalog)
     }
     pub fn definition(&self) -> &Definition {
@@ -696,7 +706,7 @@ impl Profile {
     pub fn kind(&self) -> ProfileKind {
         self.kind
     }
-    pub fn validate(&self, catalog: &Catalog) -> Result<()> {
+    pub fn validate(&self, catalog: &(impl SelectionCatalog + ?Sized)) -> Result<()> {
         if self.catalog_pin != CatalogPin::current(catalog) {
             return Err(Error::CatalogMismatch);
         }

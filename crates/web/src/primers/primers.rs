@@ -1,5 +1,5 @@
 //! Worker-backed primer analysis and constrained pair design.
-use crate::platform::worker;
+use crate::platform::analysis;
 use collagene_core::{
     cloning::pcr::primers::{
         BindingOptions, PrimerAnalysis, ThermoConditions, design::DesignReport,
@@ -248,7 +248,7 @@ pub fn PrimerPanel(
                 _ => None,
             };
             spawn_local(async move {
-                let response = worker::analyze_cancellable(
+                let response = analysis::analyze_cancellable(
                     Request {
                         id: token,
                         revision: revision.clone(),
@@ -320,7 +320,7 @@ pub fn PrimerPanel(
                         }
                     }
                     Ok(_) => {
-                        status.set("Worker response did not match this source revision".into())
+                        status.set("Analysis result did not match this source revision".into())
                     }
                     Err(error) => status.set(error),
                 }

@@ -190,6 +190,7 @@ impl ImportReport {
 }
 
 /// Content-based file import. Trace imports retain exact original attachments in native metadata.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn import_bytes(bytes: &[u8]) -> Result<ImportReport, Error> {
     if bytes.len() > MAX_IMPORT_BYTES {
         return Err(Error::TooLarge);
@@ -470,7 +471,7 @@ pub fn provenance_comments(molecule: &Molecule) -> Vec<String> {
     }
     comments
 }
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub enum TextFormat {
     GenBank,
     Embl,
@@ -658,6 +659,7 @@ pub fn export_with_report(molecule: &Molecule, format: TextFormat) -> Result<Exp
     Ok(ExportReport { text, warnings })
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn import_text(text: &str) -> Result<ImportReport, Error> {
     if crate::formats::original::is_collagene_xml(text.as_bytes()) {
         return crate::formats::original::import_collagene_xml(text.as_bytes());
@@ -1331,7 +1333,10 @@ fn fasta_export_header(mol: &Molecule) -> (String, bool) {
 
 pub mod embl;
 pub mod export;
+pub mod file_service;
 pub mod gcg;
+pub mod oligo_service;
+pub mod sbol_service;
 
 mod feature_qualifiers;
 mod feature_writer;

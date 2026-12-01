@@ -70,7 +70,7 @@ impl Form {
             return Err("Choose 1–16 enzyme catalog IDs.".into());
         }
         let selection = catalog_digest::select(
-            &catalog_digest::builtin_catalog().map_err(|e| e.to_string())?,
+            &catalog_digest::browsing_catalog().map_err(|e| e.to_string())?,
             &ids,
         )
         .map_err(|e| e.to_string())?;

@@ -10,7 +10,7 @@ fn conditions_description(
     let Some(options) = options else {
         return "No supplier reaction setup declared.".into();
     };
-    let catalogue = collagene_core::cloning::restriction::catalog::builtin_catalog().ok();
+    let catalogue = collagene_core::cloning::restriction::catalog::browsing_catalog().ok();
     let choices = options
         .formulations
         .iter()

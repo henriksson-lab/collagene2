@@ -1,6 +1,6 @@
 //! Revision-bound window dot plots with retained WebGL anchors and exact hit inspection.
 mod projection;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::viewer::map::renderer::ResizeListener;
 use collagene_core::{
     alignment::dotplot::{self, DotHit, DotPlotOptions, DotPlotReport, Span},
@@ -665,7 +665,7 @@ pub fn DotPlotPanel(
     let busy = RwSignal::new(false);
     let status = RwSignal::new(String::new());
     let generation = RwSignal::new(0u32);
-    let active = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let active = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -731,7 +731,7 @@ pub fn DotPlotPanel(
         if let Some(w) = active.get_value() {
             w.close();
         }
-        let worker = match CachedWorker::new() {
+        let worker = match NativeAnalysisSession::new() {
             Ok(w) => Rc::new(w),
             Err(e) => {
                 status.set(e);

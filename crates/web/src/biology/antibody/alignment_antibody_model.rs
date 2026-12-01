@@ -54,9 +54,9 @@ impl Capture {
         Ok(())
     }
     pub fn validate_report(&self, doc: &AlignmentDocument, r: &a::Report) -> Result<(), String> {
-        r.validate_binding(&self.revision)
+        r.validate_receipt(&self.revision)
             .map_err(|e| e.to_string())?;
-        r.validate_source(
+        r.validate_receipt_source(
             doc,
             &self.source,
             &self.options,

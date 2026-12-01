@@ -1,0 +1,315 @@
+//! Explicit, source-bound extraction of supported generated artifacts.
+use collagene_analysis_transport::{ArtifactMetadata, ErrorCode, MAX_ARTIFACT_BYTES};
+use collagene_core::protocol::{
+    request::Request,
+    response::Response,
+    schema::{AnalysisJob, AnalysisResult},
+};
+use collagene_library_protocol::{Digest, Text};
+pub struct Artifact {
+    metadata: ArtifactMetadata,
+    bytes: Vec<u8>,
+}
+pub(crate) struct Admission {
+    id: u32,
+    context: String,
+    source: String,
+    filename: String,
+    kind: Kind,
+}
+enum Kind {
+    Sequence,
+    Oligo,
+    Sbol,
+    PlanOligos { plan: String },
+    Map,
+    Pdf { plan: String },
+    Html,
+}
+pub(crate) enum Rejection {
+    Code(ErrorCode),
+    Message(String),
+}
+impl From<ErrorCode> for Rejection {
+    fn from(value: ErrorCode) -> Self {
+        Self::Code(value)
+    }
+}
+impl Admission {
+    pub(crate) fn decode(frame: &[u8]) -> Result<Self, ErrorCode> {
+        let request = Request::decode(frame).map_err(|_| ErrorCode::Invalid)?;
+        let (source, filename, kind) = match request.job {
+            AnalysisJob::SaveCandidate { candidate } => {
+                (candidate.plan_revision, String::new(), Kind::Sequence)
+            }
+            AnalysisJob::ExportSequenceFile { request } => {
+                (request.molecule.revision(), String::new(), Kind::Sequence)
+            }
+            AnalysisJob::SaveWorkflow { workflow } => (
+                workflow.fingerprint().map_err(|_| ErrorCode::Invalid)?,
+                workflow.name,
+                Kind::Sequence,
+            ),
+            AnalysisJob::OligoFile { request } => match request {
+                collagene_core::formats::sequence::oligo_service::Request::Original { table }
+                | collagene_core::formats::sequence::oligo_service::Request::Export {
+                    table, ..
+                } => (table.source_blake3, String::new(), Kind::Oligo),
+                _ => return Err(ErrorCode::Invalid),
+            },
+            AnalysisJob::SbolFile { request } => match request {
+                collagene_core::formats::sequence::sbol_service::Request::Export {
+                    molecule,
+                    ..
+                } => (molecule.revision(), String::new(), Kind::Sbol),
+                collagene_core::formats::sequence::sbol_service::Request::Retained {
+                    bytes,
+                    ..
+                } => (
+                    Digest::of(&bytes).as_str().to_string(),
+                    String::new(),
+                    Kind::Sbol,
+                ),
+                _ => return Err(ErrorCode::Invalid),
+            },
+            AnalysisJob::ExportPlanOligos {
+                target,
+                plan,
+                delimiter,
+                ..
+            } => (
+                target.revision(),
+                match delimiter {
+                    collagene_core::formats::oligos::Delimiter::Comma => "cloning-primers.csv",
+                    collagene_core::formats::oligos::Delimiter::Tab => "cloning-primers.tsv",
+                }
+                .into(),
+                Kind::PlanOligos {
+                    plan: plan.revision(),
+                },
+            ),
+            AnalysisJob::RenderMap { request } => {
+                let filename = collagene_core::output::map_export::filename(
+                    &request.source.name,
+                    &request.source_revision,
+                    request.format,
+                );
+                (request.source_revision, filename, Kind::Map)
+            }
+            AnalysisJob::ExportProtocolPdf { target, plan } => (
+                target.revision(),
+                target.name,
+                Kind::Pdf {
+                    plan: plan.revision(),
+                },
+            ),
+            AnalysisJob::ExportProtocolHtml { target, .. } => {
+                (target.revision(), target.name, Kind::Html)
+            }
+            _ => return Err(ErrorCode::Invalid),
+        };
+        Ok(Self {
+            id: request.id,
+            context: request.revision,
+            source,
+            filename,
+            kind,
+        })
+    }
+    pub(crate) fn extract(self, frame: &[u8]) -> Result<Artifact, Rejection> {
+        let response = Response::decode(frame).map_err(|_| ErrorCode::Invalid)?;
+        if response.id != self.id || response.revision != self.context {
+            return Err(ErrorCode::Invalid.into());
+        }
+        if let AnalysisResult::Error(message) = &response.result {
+            return Err(Rejection::Message(message.clone()));
+        }
+        let (filename, mime, bytes, warnings) = match (self.kind, response.result) {
+            (Kind::Sequence, AnalysisResult::SequenceFileExported(value)) => {
+                value
+                    .validate_binding(&self.context)
+                    .map_err(|_| ErrorCode::Invalid)?;
+                if value.source_revision != self.source {
+                    return Err(ErrorCode::Invalid.into());
+                }
+                (value.filename, value.mime, value.bytes, value.warnings)
+            }
+            (Kind::Oligo, AnalysisResult::OligoFile(receipt)) => {
+                receipt
+                    .validate_receipt(&self.context)
+                    .map_err(|_| ErrorCode::Invalid)?;
+                let collagene_core::formats::sequence::oligo_service::Outcome::Artifact(value) =
+                    receipt.outcome
+                else {
+                    return Err(ErrorCode::Invalid.into());
+                };
+                if value.source_revision != self.source {
+                    return Err(ErrorCode::Invalid.into());
+                }
+                (value.filename, value.mime, value.bytes, value.warnings)
+            }
+            (Kind::Sbol, AnalysisResult::SbolFile(receipt)) => {
+                receipt
+                    .validate_receipt(&self.context)
+                    .map_err(|_| ErrorCode::Invalid)?;
+                let collagene_core::formats::sequence::sbol_service::Outcome::Artifact(value) =
+                    receipt.outcome
+                else {
+                    return Err(ErrorCode::Invalid.into());
+                };
+                if value.source_revision != self.source {
+                    return Err(ErrorCode::Invalid.into());
+                }
+                (value.filename, value.mime, value.bytes, value.warnings)
+            }
+            (Kind::PlanOligos { plan }, AnalysisResult::PlanOligosExported(value)) => {
+                value
+                    .validate_binding(&self.context)
+                    .map_err(|_| ErrorCode::Invalid)?;
+                if value.report.target_revision != self.source || value.report.plan_revision != plan
+                {
+                    return Err(ErrorCode::Invalid.into());
+                }
+                if !value.report.complete {
+                    let reason = value
+                        .report
+                        .unavailable
+                        .first()
+                        .cloned()
+                        .unwrap_or_else(|| "Cloning primers are incomplete".into());
+                    return Err(Rejection::Message(reason));
+                }
+                let mut warnings = value.report.warnings;
+                warnings.extend(value.export.warnings);
+                let mime = if self.filename.ends_with(".tsv") {
+                    "text/tab-separated-values"
+                } else {
+                    "text/csv"
+                };
+                (
+                    self.filename,
+                    mime.into(),
+                    value.export.text.into_bytes(),
+                    warnings,
+                )
+            }
+            (Kind::Map, AnalysisResult::MapExported(value)) => {
+                value
+                    .validate_binding(&self.source)
+                    .map_err(|_| ErrorCode::Invalid)?;
+                let (bytes, mime) = match value.image {
+                    collagene_core::output::raster::Image::Svg(svg) => {
+                        (svg.into_bytes(), "image/svg+xml")
+                    }
+                    collagene_core::output::raster::Image::Png(image) => (image.bytes, "image/png"),
+                };
+                (self.filename, mime.into(), bytes, value.warnings)
+            }
+            (Kind::Pdf { plan }, AnalysisResult::ProtocolPdf(value)) => {
+                if value.target_revision != self.source
+                    || value.plan_revision != plan
+                    || value.engine_version != collagene_core::verification::ENGINE_VERSION
+                    || value.pages == 0
+                    || !value.bytes.starts_with(b"%PDF-")
+                {
+                    return Err(ErrorCode::Invalid.into());
+                }
+                (
+                    format!("{}-protocol.pdf", self.filename),
+                    "application/pdf".into(),
+                    value.bytes,
+                    value.warnings,
+                )
+            }
+            (Kind::Html, AnalysisResult::ProtocolHtml(html)) => (
+                format!("{}-protocol.html", self.filename),
+                "text/html".into(),
+                html.into_bytes(),
+                vec![],
+            ),
+            _ => return Err(ErrorCode::Invalid.into()),
+        };
+        Artifact::new(self.context, self.source, filename, mime, bytes, warnings)
+            .map_err(Into::into)
+    }
+}
+impl Artifact {
+    fn new(
+        context: String,
+        source: String,
+        filename: String,
+        mime: String,
+        bytes: Vec<u8>,
+        warnings: Vec<String>,
+    ) -> Result<Self, ErrorCode> {
+        if bytes.len() > MAX_ARTIFACT_BYTES || warnings.len() > 4096 {
+            return Err(ErrorCode::Limit);
+        }
+        let filename = portable_name(&filename);
+        let content_hash = Digest::of(&bytes);
+        let identity = postcard::to_allocvec(&(
+            &context,
+            &source,
+            &filename,
+            &mime,
+            &content_hash,
+            &warnings,
+        ))
+        .map_err(|_| ErrorCode::Invalid)?;
+        let metadata = ArtifactMetadata {
+            id: Digest::of(&identity),
+            content_hash,
+            context_revision: Text::new(context).map_err(|_| ErrorCode::Limit)?,
+            source_revision: Text::new(source).map_err(|_| ErrorCode::Limit)?,
+            filename: Text::new(filename).map_err(|_| ErrorCode::Limit)?,
+            mime: Text::new(mime).map_err(|_| ErrorCode::Limit)?,
+            bytes: bytes.len() as u64,
+            warnings: warnings
+                .into_iter()
+                .map(|w| Text::new(w).map_err(|_| ErrorCode::Limit))
+                .collect::<Result<_, _>>()?,
+        };
+        metadata.validate().map_err(|_| ErrorCode::Invalid)?;
+        Ok(Self { metadata, bytes })
+    }
+    pub fn metadata(&self) -> &ArtifactMetadata {
+        &self.metadata
+    }
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+}
+fn portable_name(name: &str) -> String {
+    let (stem, extension) = name
+        .rsplit_once('.')
+        .filter(|(_, extension)| extension.len() <= 16)
+        .unwrap_or((name, ""));
+    let mut result = String::new();
+    for value in stem.chars().map(|c| {
+        if c.is_control() || "/\\:*?\"<>|".contains(c) {
+            '_'
+        } else {
+            c
+        }
+    }) {
+        if result.len() + value.len_utf8() > 220 {
+            break;
+        }
+        result.push(value);
+    }
+    let stem = result.trim_matches([' ', '.']);
+    let mut result = if stem.is_empty() {
+        "export".into()
+    } else {
+        stem.to_string()
+    };
+    if !extension.is_empty() {
+        result.push('.');
+        result.extend(
+            extension
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }),
+        );
+    }
+    result
+}

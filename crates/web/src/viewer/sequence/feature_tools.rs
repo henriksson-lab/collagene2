@@ -1,6 +1,6 @@
 //! User-owned feature libraries and reviewable automatic annotation proposals.
 use super::annotation_merge::{attribution::AttributionInspection, donor, view::MergeReview};
-use crate::platform::worker;
+use crate::platform::analysis;
 use crate::sources::identity::SourceInfo;
 use collagene_core::documents::reference_edit::Operation;
 use collagene_core::{
@@ -41,7 +41,7 @@ impl LibraryRevision {
 }
 
 async fn analyze(job: AnalysisJob, revision: String, id: u32) -> Result<AnalysisResult, String> {
-    let response = worker::analyze(Request {
+    let response = analysis::analyze(Request {
         id,
         revision: revision.clone(),
         job,

@@ -1,6 +1,6 @@
 //! Session-local annotated reference clipboard and explicit paste review.
 //! Prepared material and physical cloning success are never inferred here.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     material::lineage::EventBinding,
     protocol::{
@@ -123,7 +123,7 @@ pub fn ReferencePastePanel(
     let features_page = RwSignal::new(0usize);
     let warnings_page = RwSignal::new(0usize);
     let unmapped_page = RwSignal::new(0usize);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup_alive = alive.clone();
     on_cleanup(move || {
@@ -153,7 +153,7 @@ pub fn ReferencePastePanel(
                 let request = captured.request();
                 let revision =
                     reference_transfer::paste_revision(&request).map_err(|e| e.to_string())?;
-                let worker = Rc::new(CachedWorker::new()?);
+                let worker = Rc::new(NativeAnalysisSession::new()?);
                 Ok((request, revision, worker))
             })();
             let (request, revision, w) = match prepared {

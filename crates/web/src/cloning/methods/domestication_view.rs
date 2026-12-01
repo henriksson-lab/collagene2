@@ -3,7 +3,7 @@ use crate::cloning::methods::domestication_form::Form;
 use crate::cloning::methods::domestication_form::RouteForm;
 use crate::cloning::methods::domestication_review::Open;
 use crate::history::run_origin_model::PinnedOrigin;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
     cloning::golden_gate::domestication::{self as design, preparation as physical},
@@ -133,7 +133,7 @@ pub fn DomesticationView(
     let patch_page = RwSignal::new(0usize);
     let check_page = RwSignal::new(0usize);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -342,7 +342,7 @@ pub fn DomesticationView(
                 scope,
                 revision,
                 job,
-                Rc::new(CachedWorker::new()?),
+                Rc::new(NativeAnalysisSession::new()?),
                 material,
             ))
         })();
@@ -473,7 +473,7 @@ pub fn DomesticationView(
                         let _ = attest_material
                             .run((previous.scope.clone(), material.origin.clone()))?;
                         report
-                            .validate_binding(&revision)
+                            .validate_receipt(&revision)
                             .map_err(|e| e.to_string())?;
                         if report.target != previous.target
                             || report.check.context_revision != previous.report.context_revision
@@ -604,7 +604,7 @@ pub fn DomesticationView(
                 .map_err(|e| e.to_string())?;
         saved
             .report
-            .validate_binding(&context)
+            .validate_receipt(&context)
             .map_err(|e| e.to_string())?;
         Ok((saved.report.plan.clone(), saved.report.target.clone()))
     });

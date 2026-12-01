@@ -1,6 +1,6 @@
 //! Revision-bound mutation design and conditional mismatch-PCR reference previews.
-use crate::platform::worker;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     cloning::pcr::{
         mutagenesis::{InversePcrDesign, InversePcrOptions, PcrOptions},
@@ -175,7 +175,7 @@ pub fn MutagenesisPanel(
             if let Some(origin) = origin {
                 origin
                     .as_ref()
-                    .validate_for_workspace(&frame, &event)
+                    .validate_workspace_receipt(&frame, &event)
                     .map_err(|e| e.to_string())?;
             }
             Ok(())
@@ -191,7 +191,7 @@ pub fn MutagenesisPanel(
     let intent_busy = RwSignal::new(false);
     let intent_status = RwSignal::new(String::new());
     let intent_generation = RwSignal::new(0u32);
-    let intent_worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let intent_worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let intent_form = Callback::new(move |()| {
         (
             intended_name.get_untracked(),
@@ -330,7 +330,7 @@ pub fn MutagenesisPanel(
             if source.revision() != source_binding.revision {
                 return Err("Original source revision changed before preview.".into());
             }
-            let worker = Rc::new(CachedWorker::new()?);
+            let worker = Rc::new(NativeAnalysisSession::new()?);
             Ok((source, source_binding, request, revision, worker))
         })();
         let (source_molecule, binding, request, revision, w) = match prepared {
@@ -540,7 +540,7 @@ pub fn MutagenesisPanel(
             let captured_molecule = Arc::new(expected_source);
             let alive = alive.clone();
             spawn_local(async move {
-                let response = worker::analyze_cancellable(
+                let response = analysis::analyze_cancellable(
                     Request {
                         id: token,
                         revision: revision.clone(),
@@ -818,8 +818,8 @@ pub fn MutagenesisPanel(
             status.set(e.to_string());
             return;
         }
-        let candidate = Candidate::new(bound.report.plan.clone());
-        if let Err(error) = candidate.validate() {
+        let candidate = Candidate::from_declaration(bound.report.plan.clone());
+        if let Err(error) = candidate.validate_receipt() {
             status.set(error.to_string());
             return;
         }

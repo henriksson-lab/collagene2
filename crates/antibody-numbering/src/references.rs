@@ -5,7 +5,7 @@ use super::*;
 use collagene_model::PROTEIN_RESIDUES;
 use std::collections::BTreeSet;
 pub const REFERENCE_ENGINE: &str = "antibody-reference-corpus-5";
-#[cfg(any(test, feature = "reference-curation"))]
+#[cfg(all(not(target_arch = "wasm32"), any(test, feature = "reference-curation")))]
 pub mod mouse_c57bl6;
 pub const CORPUS_VERSION: u16 = 5;
 pub const MAX_CORPUS_BYTES: usize = 4 * 1024 * 1024;
@@ -17,8 +17,12 @@ pub const MOUSE_IGH_ID: &str = "ogrdb-mouse-c57bl6-igh-v5";
 pub const MOUSE_IGL_ID: &str = "ogrdb-mouse-c57bl6j-lambda-v1";
 pub const HUMAN_TCR_ID: &str = "imgt-human-tcr-202643-4";
 pub const MOUSE_TCR_ID: &str = "imgt-mouse-tcr-202643-4";
+pub mod descriptors;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod imgt_ig;
+#[cfg(not(target_arch = "wasm32"))]
 mod registry;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod rhesus_lambda;
 fn required_header<'de, D: serde::Deserializer<'de>>(
     d: D,
@@ -213,6 +217,7 @@ fn digest(value: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl Corpus {
     pub fn id(&self) -> &str {
         &self.id
@@ -241,6 +246,7 @@ impl Corpus {
     pub fn j_entries(&self) -> &[JReference] {
         &self.j_entries
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn pin(&self) -> Result<CorpusPin> {
         Ok(CorpusPin {
             id: self.id.clone(),
@@ -274,6 +280,7 @@ impl Corpus {
             j_records: self.j_entries.len(),
         })
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn diagnostics(&self) -> Result<Vec<String>> {
         self.validate()?;
         self.build_diagnostics()
@@ -594,17 +601,21 @@ impl Corpus {
     }
 }
 /// Finite installed data registry; imported JSON never registers a new reference model.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn installed() -> Result<Vec<CorpusSummary>> {
     registry::installed()
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn pin(id: &str) -> Result<CorpusPin> {
     registry::pin(id)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn load(pin: &CorpusPin) -> Result<&'static Corpus> {
     registry::load(pin)
 }
 
 /// Cached documentary facts for one exact immutable installed corpus; no model work.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn diagnostics(pin: &CorpusPin) -> Result<&'static [String]> {
     registry::diagnostics(pin)
 }

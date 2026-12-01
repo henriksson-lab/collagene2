@@ -1,6 +1,6 @@
 use crate::*;
 use std::collections::BTreeSet;
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProjectionPolicy {
     Strict,
     AllowOmissions,
@@ -13,7 +13,7 @@ pub struct Selection {
     pub sequence: String,
     pub topology: Option<Topology>,
 }
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Projection {
     pub molecule: Molecule,
     pub component: String,

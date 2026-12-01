@@ -4,6 +4,7 @@ use super::MAX_RECORD_BYTES;
 use super::SourceOrigin;
 use super::bad;
 use super::encoded;
+#[cfg(not(target_arch = "wasm32"))]
 use super::fresh_source;
 use super::hex;
 use super::limitations;
@@ -39,7 +40,7 @@ pub fn digest_inspection_revision(
     collagene_model::bounds::model_preflight(&[source])?;
     source.validate()?;
     options.validate()?;
-    let catalog = catalog_digest::builtin_catalog()?;
+    let catalog = catalog_digest::browsing_catalog()?;
     catalog_digest::source_preflight(&catalog, selection, role, source, options)?;
     match origin {
         // Recognition applies to a bounded DNA reference even when no intact
@@ -75,6 +76,7 @@ pub(crate) fn digest_inspection_context(
     ))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect_digest(
     role: &str,
     source: &Molecule,

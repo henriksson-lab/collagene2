@@ -34,7 +34,18 @@ impl Report {
     }
     /// A documentary reference transition, never a reconstructed stock or fresh
     /// verification claim. All exact source parents and the report are retained.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn open_reference(
+        &self,
+        workspace: &Workspace,
+        selection: &OutputSelection,
+    ) -> Result<Workspace, Error> {
+        workspace.validate()?;
+        let result = self.open_reference_receipt(workspace, selection)?;
+        result.validate()?;
+        Ok(result)
+    }
+    pub fn open_reference_receipt(
         &self,
         workspace: &Workspace,
         selection: &OutputSelection,
@@ -93,7 +104,7 @@ impl Report {
         frame.documents.push(document);
         frame.history.push(event);
         frame.active_document = id;
-        frame.validate()?;
+        frame.validate_receipt()?;
         Ok(frame)
     }
 }

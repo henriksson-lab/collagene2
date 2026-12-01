@@ -1,6 +1,6 @@
 //! Explicit target-free material review; installation uses the shared native archive transaction.
 use crate::history::run_origin_model::PinnedOrigin;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::restriction::material_derivation_model::MismatchChoice;
 use crate::restriction::material_derivation_model::OverlapExtensionChoice;
 use crate::restriction::material_derivation_model::RepairChoice;
@@ -119,7 +119,7 @@ pub fn ReusableMaterialView(
     let status = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -162,7 +162,7 @@ pub fn ReusableMaterialView(
                 .get_untracked()
                 .ok_or("Choose the exact source document.")?;
             next.as_ref()
-                .validate_for_workspace(&get_workspace.run(())?, &info.binding)
+                .validate_workspace_receipt(&get_workspace.run(())?, &info.binding)
                 .map_err(|e| e.to_string())?;
         }
         origin.set(next);
@@ -306,7 +306,7 @@ pub fn ReusableMaterialView(
         if let Some(old) = worker.get_value() {
             old.close();
         }
-        let active = match CachedWorker::new() {
+        let active = match NativeAnalysisSession::new() {
             Ok(w) => Rc::new(w),
             Err(e) => {
                 busy.set(false);

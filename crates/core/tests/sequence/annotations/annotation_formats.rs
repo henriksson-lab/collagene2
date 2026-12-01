@@ -861,3 +861,51 @@ fn gff_single_base_intervals_and_insertion_boundaries_are_distinct() {
         "C"
     );
 }
+
+#[test]
+fn annotation_receipts_bind_raw_bytes_and_proposals_while_native_merge_replays_source() {
+    let target = reference();
+    // Physical source rows may arrive in the opposite order to genomic coordinates.
+    let source = gff(
+        "external_chr\t.\tgene\t10\t12\t.\t+\t.\tID=g\nexternal_chr\t.\tgene\t1\t3\t.\t+\t.\tID=g\n",
+    );
+    let report = a::import_annotations(&target, &source, F::Gff3, "external_chr").unwrap();
+    assert_eq!(report.proposals[0].source_rows, vec![3, 2]);
+    report.validate_receipt(&target).unwrap();
+    report.validate(&target).unwrap();
+
+    let mut changed = report.clone();
+    changed.proposals[0].feature.kind = "forged_feature".into();
+    assert!(changed.validate_receipt(&target).is_err());
+    let proposal = &mut changed.proposals[0];
+    let tuple = (
+        &changed.source_blake3,
+        changed.format,
+        &changed.seqid,
+        &proposal.source_rows,
+        &proposal.feature,
+    );
+    proposal.id = format!(
+        "annotation-{}",
+        blake3::hash(&serde_json::to_vec(&tuple).unwrap()).to_hex()
+    );
+    // A structural receipt deliberately does not claim that a parser produced it.
+    changed.validate_receipt(&target).unwrap();
+    assert!(changed.validate(&target).is_err());
+    let request = merge_request(
+        &target,
+        merge::Source::from_dataset(&changed).unwrap(),
+        vec![merge::Selection {
+            proposal_id: changed.proposals[0].id.clone(),
+            decision: merge::Decision::Append,
+        }],
+    );
+    assert!(merge::apply(&target, &request).is_err());
+
+    let mut changed = report.clone();
+    changed.original_base64.replace_range(0..1, "A");
+    assert!(changed.validate_receipt(&target).is_err());
+    let mut changed = report;
+    changed.proposals[0].source_rows[0] = 100;
+    assert!(changed.validate_receipt(&target).is_err());
+}

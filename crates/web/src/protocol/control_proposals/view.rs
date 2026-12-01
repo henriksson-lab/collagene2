@@ -1,6 +1,6 @@
 //! Explicit comparison requests, kept inside the existing cloning-plan editor.
 use super::model::{Capture, Roster, Scope};
-use crate::{platform::worker::CachedWorker, protocol::plan_editing_view::parse_source};
+use crate::{platform::analysis::NativeAnalysisSession, protocol::plan_editing_view::parse_source};
 use collagene_core::{
     documents::transfer::Candidate,
     planning::{
@@ -126,7 +126,7 @@ pub(crate) fn ControlProposals(
     let format = RwSignal::new("html".to_string());
     let selected_control = RwSignal::new(String::new());
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     Effect::new(move |_| {
         let scope = Scope {
@@ -279,7 +279,7 @@ pub(crate) fn ControlProposals(
                     return;
                 }
             };
-            let current = match CachedWorker::new() {
+            let current = match NativeAnalysisSession::new() {
                 Ok(value) => Rc::new(value),
                 Err(error) => {
                     status.set(error);
@@ -366,7 +366,7 @@ pub(crate) fn ControlProposals(
                     return;
                 }
             };
-            let current = match CachedWorker::new() {
+            let current = match NativeAnalysisSession::new() {
                 Ok(value) => Rc::new(value),
                 Err(error) => {
                     status.set(error);

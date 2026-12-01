@@ -2,7 +2,7 @@
 use crate::cloning::preparation::cloning_methods_model::MethodsState;
 use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
 use crate::history::run_origin_model::PinnedOrigin;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
     documents::workspace::Workspace,
@@ -95,7 +95,7 @@ pub fn SourceOriginPicker(
     let choices = RwSignal::new(None::<Arc<MaterialInspection>>);
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
-    let active = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let active = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -164,7 +164,7 @@ pub fn SourceOriginPicker(
                     return;
                 }
             };
-            let worker = match CachedWorker::new() {
+            let worker = match NativeAnalysisSession::new() {
                 Ok(w) => Rc::new(w),
                 Err(e) => {
                     status.set(e);

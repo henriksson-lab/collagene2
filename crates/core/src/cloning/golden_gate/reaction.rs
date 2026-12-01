@@ -372,6 +372,7 @@ fn assessments(
         })
         .collect()
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(inputs: &[PlanInput], target: &Molecule, r: &Request) -> Result<Report, Error> {
     let context_revision = inspect_revision(inputs, target, r)?;
     let (probe_plan, materials) = compile(inputs, target, r)?;

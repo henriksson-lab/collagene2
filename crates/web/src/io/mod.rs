@@ -12,6 +12,8 @@ pub(crate) mod map_export;
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod map_export_model;
 #[cfg(target_arch = "wasm32")]
+pub(crate) mod native_files;
+#[cfg(target_arch = "wasm32")]
 pub(crate) mod oligo_import;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod sbol_exchange;

@@ -63,6 +63,7 @@ mod review;
 mod witness;
 #[cfg(test)]
 mod ytk_tests;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use assessment::assess_declared;
 pub(super) use assessment::measured;
 pub use assessment::minimum_review_bytes;

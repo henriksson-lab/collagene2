@@ -30,11 +30,13 @@ pub fn revision(workspace: &Workspace, request: &Request) -> Result<String, Erro
     request.validate(workspace)?;
     bounded_json::hash(&(
         ENGINE_VERSION,
-        lineage::workspace_fingerprint(workspace)?,
+        lineage::workspace_receipt_fingerprint(workspace)?,
         request,
     ))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn project(workspace: &Workspace, request: &Request) -> Result<Report, Error> {
+    workspace.validate()?;
     let context = revision(workspace, request)?;
     // The current native owner closes and attests the exact selected recipe. It
     // does not create tracked material or perform reconstruction.
@@ -50,7 +52,7 @@ pub fn project(workspace: &Workspace, request: &Request) -> Result<Report, Error
         index,
         request,
         context,
-        lineage::workspace_fingerprint(workspace)?,
+        lineage::workspace_receipt_fingerprint(workspace)?,
     )
 }
 #[cfg(test)]

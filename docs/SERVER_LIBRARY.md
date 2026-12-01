@@ -2,10 +2,21 @@
 
 `collagene-server` hosts an immutable GUI asset snapshot and a same-origin binary
 `POST /api/library` endpoint plus the retry-safe `POST /api/library/sync`
-namespace. It dispatches through `collagene-library-host` into
+namespace. `POST /api/analysis` runs imports, exports and scientific calculations
+using the same native Rust engine as the desktop application. Library operations
+dispatch through `collagene-library-host` into
 the embedded SQLite lab library. It does not start external scientific tools,
 database executables or git processes. Static assets remain public; library
 operations require an individual member credential.
+
+Browser analyses use that same member login and require the selected lab pin.
+Calculation sessions are isolated by lab, member and a random client session ID;
+they close when their owning view is disposed and expire after five idle minutes.
+The host runs at most two calculations concurrently, off the HTTP event loop.
+Closing a session discards its results and retained files; an already running
+calculation retains its capacity slot until it exits. Generated files stay native
+until a browser download is requested. Tauri generates and saves files locally.
+Neither host launches external scientific executables.
 
 One trusted startup lab is shared through an operator-owned member registry. Each
 credential resolves to a stable actor ID, display name and Reader, Contributor or
@@ -15,11 +26,9 @@ forbidden. Contributors can edit documents and author discussion/reviews;
 maintainers can additionally resolve/reopen other authors' discussion threads.
 There are no user-private folders or self-service account administration.
 
-Local/offline documents remain a separate deployment concern. This server is not
-a mandatory remote, nor a complete synchronization engine. Future Tauri local
-libraries and user-selected remotes need explicit bindings, retained local forks,
-last-common revisions and deliberate pull/push conflict handling. CAS revision
-history is groundwork for that behavior, not a claim that it exists already.
+Tauri keeps local plasmids and runs the scientific engine offline. This server is
+an optional shared remote; desktop storage and synchronization use explicit remote
+bindings and retain local revisions for conflict review.
 Credentials and access keys never belong inside scientific archives. Credential-free
 remote bindings may be retained in a local workspace backup, but are excluded
 from per-plasmid publication and biological document exports.

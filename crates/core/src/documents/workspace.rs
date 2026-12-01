@@ -137,7 +137,17 @@ pub struct Workspace {
     pub attachments: BTreeMap<String, WorkspaceAttachment>,
 }
 impl Workspace {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn from_documents(
+        name: impl Into<String>,
+        documents: Vec<Molecule>,
+        active: usize,
+    ) -> Result<Self, Error> {
+        let workspace = Self::from_document_receipts(name, documents, active)?;
+        workspace.validate()?;
+        Ok(workspace)
+    }
+    pub fn from_document_receipts(
         name: impl Into<String>,
         documents: Vec<Molecule>,
         active: usize,
@@ -179,7 +189,7 @@ impl Workspace {
             workspace.history.push(event);
             workspace.revisions.insert(revision, molecule);
         }
-        workspace.validate()?;
+        workspace.validate_receipt()?;
         Ok(workspace)
     }
     pub fn head(&self, document_id: &str) -> Result<&Molecule, Error> {
@@ -199,11 +209,16 @@ impl Workspace {
             .into_iter()
             .collect()
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate(&self) -> Result<(), Error> {
         self.expanded_bytes().map(|_| ())
     }
-    /// Validate the complete current workspace and report its admitted expanded payload size.
-    pub fn expanded_bytes(&self) -> Result<usize, Error> {
+    /// Bounded structural/identity checks for an already-native-produced receipt.
+    /// Opaque attachments are hashed and charged, never parsed or replayed here.
+    pub fn validate_receipt(&self) -> Result<(), Error> {
+        self.receipt_expanded_bytes().map(|_| ())
+    }
+    pub fn receipt_expanded_bytes(&self) -> Result<usize, Error> {
         if self.name.trim().is_empty()
             || self.name.len() > 1024
             || self.name.chars().any(char::is_control)
@@ -369,14 +384,12 @@ impl Workspace {
         }
         let mut plans = BTreeSet::new();
         for candidate in &self.candidates {
-            crate::material::capsule::plan_preflight(&candidate.plan)?;
             charge(
                 &mut expanded,
                 json_size(&candidate.plan, MAX_ENTRY_BYTES)?,
                 MAX_EXPANDED_BYTES,
             )?;
-            candidate.validate()?;
-            crate::material::capsule::validate_plan_origins(self, &candidate.plan)?;
+            candidate.validate_receipt()?;
             if !plans.insert(candidate.plan_revision.as_str()) {
                 return Err(bad("duplicate workspace candidate revision"));
             }
@@ -437,6 +450,19 @@ impl Workspace {
                     return Err(bad("unsupported internal attachment version"));
                 }
             }
+            charge(&mut expanded, attachment.bytes.len(), MAX_EXPANDED_BYTES)?;
+        }
+        Ok(expanded)
+    }
+    /// Full native archive/persistence validation, including opaque records.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn expanded_bytes(&self) -> Result<usize, Error> {
+        let expanded = self.receipt_expanded_bytes()?;
+        for candidate in &self.candidates {
+            candidate.validate()?;
+            crate::material::capsule::validate_plan_origins(self, &candidate.plan)?;
+        }
+        for attachment in self.attachments.values() {
             if attachment.kind == crate::formats::alignment::WORKSPACE_ATTACHMENT_KIND {
                 if attachment.media_type != "application/json" {
                     return Err(bad("alignment attachment must use application/json"));
@@ -466,7 +492,6 @@ impl Workspace {
                 // Archive membership restores exact source bytes, never parsed calls.
                 crate::review::variants::archive::inspect(attachment)?;
             }
-            charge(&mut expanded, attachment.bytes.len(), MAX_EXPANDED_BYTES)?;
         }
         crate::documents::image_evidence::validate_workspace_records(self)?;
         crate::documents::rna_history::validate_workspace_records(self)?;
@@ -743,6 +768,7 @@ impl Blobs {
 }
 /// Deterministic, uncompressed ZIP writing: deduplication avoids repeated source evidence,
 /// while Stored entries keep save cost independent of compression heuristics/CPU backends.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn save_workspace(workspace: &Workspace) -> Result<Vec<u8>, Error> {
     workspace.validate()?;
     let mut blobs = Blobs::default();
@@ -1130,6 +1156,7 @@ pub fn is_workspace_archive(bytes: &[u8]) -> bool {
         .is_ok_and(|header| header.format.as_deref() == Some(FORMAT))
 }
 /// Load all data and validate graph/integrity before exposing any mutable application state.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn load_workspace(bytes: &[u8]) -> Result<Workspace, Error> {
     let outcome = collagene_model::decode::with_native_frame_budget(MAX_EXPANDED_BYTES, || {
         load_workspace_inner(bytes)
@@ -1142,6 +1169,7 @@ pub fn load_workspace(bytes: &[u8]) -> Result<Workspace, Error> {
         }
     })
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn load_workspace_inner(bytes: &[u8]) -> Result<Workspace, Error> {
     let entries = zip_directory(bytes)?;
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(format_error)?;
@@ -1433,4 +1461,42 @@ fn load_workspace_inner(bytes: &[u8]) -> Result<Workspace, Error> {
         return Err(bad("unresolved candidate target manifest differs"));
     }
     Ok(workspace)
+}
+
+#[cfg(test)]
+mod receipt_tests {
+    use super::*;
+    #[test]
+    fn receipt_admission_keeps_opaque_records_while_native_validation_parses_them() {
+        let source = Molecule::dna("receipt", "ACGTACGT", Topology::Linear).unwrap();
+        let mut frame = Workspace::from_document_receipts("workspace", vec![source], 0).unwrap();
+        let bytes = b"not an alignment JSON object".to_vec();
+        let hash = blake3::hash(&bytes).to_hex().to_string();
+        frame.attachments.insert(
+            hash.clone(),
+            WorkspaceAttachment {
+                kind: crate::formats::alignment::WORKSPACE_ATTACHMENT_KIND.into(),
+                name: "alignment".into(),
+                media_type: "application/json".into(),
+                bytes,
+            },
+        );
+        frame.validate_receipt().unwrap();
+        assert!(frame.validate().is_err());
+        assert!(crate::documents::history::DocumentHistory::restore_receipts(&frame).is_ok());
+        assert!(crate::documents::history::DocumentHistory::restore_all(&frame).is_err());
+        frame.attachments.get_mut(&hash).unwrap().bytes.push(0);
+        assert!(frame.validate_receipt().is_err());
+    }
+    #[test]
+    fn receipt_and_native_fingerprints_match_and_dangling_navigation_is_rejected() {
+        let source = Molecule::dna("source", "ACGTACGT", Topology::Linear).unwrap();
+        let mut frame = Workspace::from_documents("workspace", vec![source], 0).unwrap();
+        assert_eq!(
+            crate::material::lineage::workspace_fingerprint(&frame).unwrap(),
+            crate::material::lineage::workspace_receipt_fingerprint(&frame).unwrap()
+        );
+        frame.documents[0].head = "f".repeat(64);
+        assert!(frame.validate_receipt().is_err());
+    }
 }

@@ -139,7 +139,7 @@ impl Request {
     }
     pub fn preflight(&self, workspace: &Workspace) -> Result<(), Error> {
         self.validate()?;
-        workspace.validate()?;
+        workspace.validate_receipt()?;
         let mut bases = 0usize;
         let mut model_bytes = 0usize;
         for r in &self.references {

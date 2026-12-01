@@ -8,7 +8,8 @@ pub(super) fn ReferenceControls(
     references: RwSignal<ReferenceSelection>,
     status: RwSignal<String>,
 ) -> impl IntoView {
-    let catalogue = StoredValue::new(references::installed().map_err(|error| error.to_string()));
+    let catalogue =
+        StoredValue::new(references::descriptors::installed().map_err(|error| error.to_string()));
     let available_loci = Memo::new(move |_| {
         let pin = references.with(|r| r.corpus.clone());
         catalogue.with_value(|result| {

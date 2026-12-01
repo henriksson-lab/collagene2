@@ -1,5 +1,5 @@
 use super::{fields::StageFields, model::Form};
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     cloning::restriction::{catalog, stages},
     documents::transfer::Candidate,
@@ -41,7 +41,7 @@ pub(crate) fn StagedDigestEditor(
     on_commit: Callback<Operation, Result<(), String>>,
 ) -> impl IntoView {
     let catalogue = StoredValue::new(
-        catalog::builtin_catalog()
+        catalog::browsing_catalog()
             .map(Arc::new)
             .map_err(|error| error.to_string()),
     );
@@ -54,7 +54,7 @@ pub(crate) fn StagedDigestEditor(
     let busy = RwSignal::new(false);
     let status = RwSignal::new(String::new());
     let ticket = RwSignal::new(0u64);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -148,7 +148,7 @@ pub(crate) fn StagedDigestEditor(
                 return;
             }
         };
-        let executor = match CachedWorker::new() {
+        let executor = match NativeAnalysisSession::new() {
             Ok(worker) => Rc::new(worker),
             Err(error) => {
                 status.set(error);

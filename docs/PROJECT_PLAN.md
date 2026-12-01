@@ -17,7 +17,12 @@ This is a target specification and implementation proposal. Priority controls de
 The [current prototype](design/CLONING_WORKFLOW_PROTOTYPE.md) is deployed on8082.
 Sequence/workflow documents share tabs and Documents navigation. Plasmid name,
 File and viewer controls share one row; Sequence and Map toggle independently,
-with at least one visible. Create is in the shared context menu.
+with at least one visible. Create is in the shared context menu. View fits its available pane height; it has
+no resize handle or close button. Clear selection lives in Selection actions.
+Enzyme reference links are in the enzyme table; named enzyme sets are absent from
+the GUI. Sending a selection activates its destination workflow tab. Spacer inputs
+accept normalized IUPAC DNA (including degenerate bases) up to1,000 bases, reject
+invalid edits/pastes without truncation, and preserve the input caret.
 
 New workflows start in Workflow builder. Collect components, set order/orientation,
 add spacers and choose a method. The supported PCR + HiFi method derives the native
@@ -25,13 +30,14 @@ workflow and keeps it consistent after builder edits. Incomplete drafts clear
 stale steps. Manual workflow edits disable the builder while preserving its
 configuration; enable/disable controls are hidden. Workflow-only documents open
 Workflow directly. Component/result maps show captured annotations and respond to
-Reverse. Current internal workflow files use encoding3; other internal versions
+Reverse. Relative scale beside Circular product gives component/result maps a
+shared base-pair scale. Current internal workflow files use encoding3; other internal versions
 are rejected without compatibility adapters. Broader method coverage, a graph
 editor and database/MCP integration of these tabs remain deferred.
 
 ## Next priority — rendering-focused WASM and native execution
 
-User decision, 1 December2026: WASM contains what is needed for speedy rendering,
+User decision, 1 December 2026: WASM contains what is needed for speedy rendering,
 browsing and responsive interaction, including small self-contained calculations
 such as Tm. Place work by measured dependency size, runtime cost and interaction
 latency. Keep lightweight calculations local when they bring no heavy dependencies
@@ -49,7 +55,7 @@ same implementation, with measured transfer/copy costs.
 
 ### Investigation findings
 
-The current main WASM is100.69 MB (74.70 MB code,25.63 MB data); its worker is
+Before this migration, the main WASM was100.69 MB (74.70 MB code,25.63 MB data); its worker is
 60.57 MB. The deployed gzip representations are25.51 MB and15.21 MB. These are
 measured development artifacts, not a measured optimized production build.
 The frontend profile uses optimisation1, inherits development settings, and disables
@@ -61,10 +67,10 @@ WASM, plus1.57 MB of enzyme catalog JSON and0.84 MB of ligation-source spreadshe
 The PDF font is present only in the worker. A dependency on core alone does not
 prove every core function/asset is linked; measure actual reachable code/data.
 
-Current transport in `crates/web/src/platform/worker.rs` always creates browser
-Web Workers, including in Tauri. The native desktop command set currently handles
+The previous transport in `crates/web/src/platform/worker.rs` created browser
+Web Workers, including in Tauri. The previous native desktop command set handled
 storage, library operations and saving already-generated export bytes, not analysis.
-`crates/worker/src/main.rs` already calls the portable Rust
+The removed `crates/worker/src/main.rs` called the portable Rust
 `AnalysisSession::process_request`; this engine can run in either native host.
 
 ### Native execution candidates
@@ -82,7 +88,7 @@ storage, library operations and saving already-generated export bytes, not analy
 | Lightweight rendering/browsing work | Layout, drawing-buffer preparation, local view indexes | Keep local; retain a small browser worker when measurements show a UI-thread benefit. |
 | Sequence/map rendering and interactions | WebGL/canvas, view layout crates, local editor state | Remain in WASM: pan/zoom/rotation, hit testing, selection, text editing, local coordinate transforms and lightweight data validation. No per-frame network round trips. |
 
-### Execution batch — authorized 1 December2026
+### Execution batch — authorized 1 December 2026
 
 Store this plan before implementation and commit the reviewed GUI, startup fix and
 investigation as a checkpoint. Coordinate parallel ownership of native HTTP/Tauri
@@ -93,6 +99,29 @@ protocol edits, then run focused native and WASM checks together; collect concre
 failures before rechecking. Use meaningful bounds, isolation, fidelity and result-
 binding cases; no broad test expansion. Compile/deploy one complete preview for
 user review. Preserve small local Tm/rendering work and useful browser workers.
+
+The migration now uses one bounded native session transport for HTTP and Tauri,
+with native-owned export artifacts. File import/export, workflow compilation,
+archive admission and scientific execution remain native. Domain crates own compact
+selector metadata; the frontend initializes them from a public, source-independent
+native snapshot before mounting. Tauri obtains that same snapshot locally, without
+network access. Full reference sources are neither embedded in WASM nor sent to it.
+Small fixed tables, rendering, local editing and lightweight receipt checks remain
+local. The obsolete scientific WASM worker and its build/package contract are
+removed. Native, WASM and Tauri compiler checks pass, as do 50 focused native tests.
+The completed batch is deployed at http://beagle:8082. The normal development
+frontend contains one 78,750,635-byte WASM, served as 22,265,698 bytes with gzip;
+there is no scientific worker download. Staging rejects embedded full reference
+packs and PDF fonts. No browser automation was run.
+A real-bundle audit exposed remaining references through export validation and
+quantity-request hashing. Those paths now use explicit receipts; full corpus and
+catalogue loaders are native-only. Staging and desktop CI reject native reference
+packs/fonts embedded in WASM. The 50 cases include six quantity-evidence checks.
+Parser replay is native-only, including trace reconstruction, annotation merge
+admission and comparison provenance. Local editing uses explicit bounded receipts;
+native persistence and scientific execution retain full source validation. Trace
+reverse-complement parity and stale-call rejection, and annotation source/proposal
+tampering, pass focused checks.
 
 ### Implementation order
 
@@ -120,9 +149,11 @@ user review. Preserve small local Tm/rendering work and useful browser workers.
    responsibilities. Remove the migrated algorithm/data dependencies from both
    frontend bundles. Keep scrolling, typing and rotation free of blocking heavy
    calculations and per-frame network round trips.
-6. Measure main raw/compressed bytes, native stripped bytes and reachable data after
-   each coherent migration; profile residual code and apply the production size
-   profile. Reuse scientific/native checks; user review remains GUI acceptance.
+6. Measure the development frontend's raw/compressed bytes and reachable data.
+   Remove heavy code/data at its owner rather than relying on aggressive compiler
+   optimization. Keep the frontend development profile at optimization1; reserve
+   size optimization and LTO for actual releases. Reuse scientific/native checks;
+   user review remains GUI acceptance.
 
 Immediate slow-load mitigation is deployed: static gzip, representation-specific
 ETags/HEAD/Vary and a loading indicator. Five focused server cases pass. An isolated

@@ -1,7 +1,7 @@
 //! Read-only imported-source records; explicit copies are ordinary DNA references.
 mod view;
 use super::download::ExportArtifact;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     formats::{
         oligos::Delimiter,
@@ -34,7 +34,7 @@ pub fn SnapGeneSourceInspector(
     let status = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let alive = Arc::new(AtomicBool::new(true));
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let cleanup = alive.clone();
     on_cleanup(move || {
         cleanup.store(false, Ordering::Relaxed);
@@ -53,7 +53,7 @@ pub fn SnapGeneSourceInspector(
                 guard.run(())?;
                 let source = snapshot.run(())?;
                 let revision = inspection::revision(&source).map_err(|e| e.to_string())?;
-                let current = Rc::new(CachedWorker::new()?);
+                let current = Rc::new(NativeAnalysisSession::new()?);
                 worker.set_value(Some(current.clone()));
                 Ok::<_, String>((source, revision, current))
             })();

@@ -3,7 +3,7 @@ use crate::assembly::draft::model::CapturedSource;
 use crate::assembly::draft::model::Draft;
 use crate::assembly::edit::assembly_fusion_design::SearchForm;
 use crate::assembly::edit::assembly_fusion_design::WindowForm;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     cloning::golden_gate::{fusion_design as fusion, junction_edit as golden_gate_junction_edit},
     planning::plan::PlanInput,
@@ -60,7 +60,7 @@ pub fn AssemblyFusionView(
     let page = RwSignal::new(0usize);
     let status = RwSignal::new(String::new());
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -119,7 +119,7 @@ pub fn AssemblyFusionView(
             let request = settings.request(bound.base.clone())?;
             let revision = fusion::inspect_revision(&bound.inputs, &request)
                 .map_err(|error| error.to_string())?;
-            let worker = Rc::new(CachedWorker::new()?);
+            let worker = Rc::new(NativeAnalysisSession::new()?);
             Ok((bound, settings, request, revision, worker))
         })();
         let (bound, settings, request, revision, w) = match result {
@@ -208,7 +208,12 @@ pub fn AssemblyFusionView(
             let revision =
                 fusion::materialize_revision(&saved.capture.inputs, &saved.request, &selection)
                     .map_err(|error| error.to_string())?;
-            Ok((saved, selection, revision, Rc::new(CachedWorker::new()?)))
+            Ok((
+                saved,
+                selection,
+                revision,
+                Rc::new(NativeAnalysisSession::new()?),
+            ))
         })();
         let (saved, selection, revision, w) = match prepared {
             Ok(value) => value,
@@ -387,7 +392,7 @@ fn FidelityView(
     let status = RwSignal::new(String::new());
     let generation = RwSignal::new(0u32);
     let page = RwSignal::new(0usize);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -484,7 +489,12 @@ fn FidelityView(
                 &physical_competitors.get_value(),
             )
             .map_err(|error| error.to_string())?;
-            Ok((dataset, requested, revision, Rc::new(CachedWorker::new()?)))
+            Ok((
+                dataset,
+                requested,
+                revision,
+                Rc::new(NativeAnalysisSession::new()?),
+            ))
         })();
         let (dataset, requested, revision, w) = match prepared {
             Ok(value) => value,

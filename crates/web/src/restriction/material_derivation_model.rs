@@ -121,7 +121,7 @@ impl SourcePin {
     pub(crate) fn attest(&self, workspace: &Workspace) -> Result<(), String> {
         if let Some(origin) = self.origin.as_deref() {
             origin
-                .validate_for_workspace(workspace, &self.event)
+                .validate_workspace_receipt(workspace, &self.event)
                 .map_err(|e| e.to_string())?;
         }
         let source = workspace
@@ -189,7 +189,7 @@ impl PcrChoice {
                 },
             },
         };
-        native::preflight(workspace, &request).map_err(|e| e.to_string())?;
+        native::preflight_receipt(workspace, &request).map_err(|e| e.to_string())?;
         Ok(request)
     }
 }
@@ -279,7 +279,7 @@ impl MismatchChoice {
             name: name.into(),
             save_primers,
         };
-        native::preflight(workspace, &request).map_err(|e| e.to_string())?;
+        native::preflight_receipt(workspace, &request).map_err(|e| e.to_string())?;
         Ok(request)
     }
 }
@@ -344,7 +344,7 @@ impl OverlapExtensionChoice {
             name: name.into(),
             save_primers,
         };
-        native::preflight(workspace, &request).map_err(|e| e.to_string())?;
+        native::preflight_receipt(workspace, &request).map_err(|e| e.to_string())?;
         Ok(request)
     }
 }
@@ -398,8 +398,9 @@ impl AnnealedReview {
         if preview.sources != sources || hash(&preview.options)? != hash(options)? {
             return Err("The annealing preview differs from its two exact source roles or declared termini/search settings.".into());
         }
-        let fingerprint = collagene_core::material::lineage::workspace_fingerprint(workspace)
-            .map_err(|e| e.to_string())?;
+        let fingerprint =
+            collagene_core::material::lineage::workspace_receipt_fingerprint(workspace)
+                .map_err(|e| e.to_string())?;
         Ok(Self {
             top,
             bottom,
@@ -433,7 +434,7 @@ impl AnnealedReview {
         self.validate_workspace(workspace)
     }
     fn validate_workspace(&self, workspace: &Workspace) -> Result<(), String> {
-        if collagene_core::material::lineage::workspace_fingerprint(workspace)
+        if collagene_core::material::lineage::workspace_receipt_fingerprint(workspace)
             .map_err(|e| e.to_string())?
             != self.fingerprint
         {
@@ -472,7 +473,7 @@ impl AnnealedReview {
             name: name.into(),
             save_primers: false,
         };
-        native::preflight(workspace, &request).map_err(|e| e.to_string())?;
+        native::preflight_receipt(workspace, &request).map_err(|e| e.to_string())?;
         Ok(request)
     }
 }
@@ -526,7 +527,7 @@ impl TerminalChoice {
             name: name.into(),
             save_primers: false,
         };
-        native::preflight(workspace, &request).map_err(|e| e.to_string())?;
+        native::preflight_receipt(workspace, &request).map_err(|e| e.to_string())?;
         Ok(request)
     }
 }
@@ -571,7 +572,7 @@ impl RepairChoice {
             name: name.into(),
             save_primers: false,
         };
-        native::preflight(workspace, &request).map_err(|e| e.to_string())?;
+        native::preflight_receipt(workspace, &request).map_err(|e| e.to_string())?;
         Ok(request)
     }
 }

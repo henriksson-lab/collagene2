@@ -469,6 +469,25 @@ fn serialized_hash(value: &impl Serialize) -> Result<blake3::Hash, Error> {
     Ok(hash.0.finalize())
 }
 impl OligoTable {
+    /// Bounded display/transport validation; native validation rebuilds source rows.
+    pub fn validate_receipt(&self) -> Result<(), Error> {
+        if self.schema_version != TABLE_VERSION {
+            return Err(unsupported("unknown oligo collection schema"));
+        }
+        if self.headers.len() > MAX_TABLE_COLUMNS
+            || self.records.len() > MAX_TABLE_ROWS
+            || self.original_base64.len() > MAX_TABLE_BYTES.div_ceil(3) * 4
+            || self.source_blake3.len() != 64
+            || self.records.iter().enumerate().any(|(index, row)| {
+                row.row_index != index
+                    || row.original_fields.len() > MAX_TABLE_COLUMNS
+                    || row.original_fields.iter().any(|s| s.len() > MAX_CELL)
+            })
+        {
+            return Err(Error::TooLarge);
+        }
+        bounded_json(self)
+    }
     pub fn original_bytes(&self) -> Result<Vec<u8>, Error> {
         self.validate()?;
         decode_attachment(&self.original_base64)

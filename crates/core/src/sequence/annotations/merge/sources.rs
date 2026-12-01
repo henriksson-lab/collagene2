@@ -51,7 +51,7 @@ pub(super) fn prepare(
             fresh.complete
         }
         Source::Dataset { report } => {
-            report.validate(target)?;
+            report.validate_receipt(target)?;
             for proposal in &report.proposals {
                 if !selected.contains(proposal.id.as_str()) {
                     continue;

@@ -42,7 +42,7 @@ pub(crate) fn prepared_rows(
                 .as_ref()
                 .ok_or("Pin the exact digest enzymes before enabling reaction conditions.")?;
             row.reaction_conditions.options(
-                &collagene_core::cloning::restriction::catalog::builtin_catalog()
+                &collagene_core::cloning::restriction::catalog::browsing_catalog()
                     .map_err(|e| e.to_string())?,
                 selection,
             )?

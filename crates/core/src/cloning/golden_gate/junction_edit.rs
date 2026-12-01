@@ -151,7 +151,7 @@ fn retained_raw(row: &ligation_recipe::Fragment) -> Result<(), Error> {
 }
 pub(crate) fn retained_pin(
     row: &ligation_recipe::Fragment,
-    catalog: &catalog_digest::catalog::Catalog,
+    catalog: &(impl catalog_digest::catalog::browsing::SelectionCatalog + ?Sized),
     enzyme: GoldenGateEnzyme,
 ) -> Result<(), Error> {
     let selection = match &row.source.preparation {
@@ -229,7 +229,7 @@ pub fn preflight(inputs: &[(&str, &Molecule)], r: &Request) -> Result<(), Error>
         .map(assembly_intent::Contribution::reference_fragment)
         .collect::<Result<Vec<_>, _>>()?;
     let inserted = junction::inserts(&r.base, &r.edits)?;
-    let catalog = catalog_digest::builtin_catalog()?;
+    let catalog = catalog_digest::browsing_catalog()?;
     let mut retained = Vec::new();
     for row in &r.rows {
         if let Row::Retain(row) = row {
@@ -351,6 +351,7 @@ fn segments(r: &Request, fusion: String, inserted: String) -> TailSegments {
         inserted,
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn design(inputs: &[PlanInput], r: &Request) -> Result<Report, Error> {
     let context_revision = design_revision(inputs, r)?;
     let intent = junction::build_intent(inputs, &r.base, &r.edits, None)?;
@@ -527,7 +528,7 @@ impl Report {
             return Err(bad("source/request context changed"));
         }
         let inserted = junction::inserts(&self.request.base, &self.request.edits)?;
-        let catalog = catalog_digest::builtin_catalog()?;
+        let catalog = catalog_digest::browsing_catalog()?;
         let expected_selection = catalog_digest::select(
             &catalog,
             &[self.request.enzyme.profile().name.to_ascii_lowercase()],

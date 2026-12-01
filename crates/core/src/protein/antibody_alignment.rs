@@ -53,7 +53,7 @@ fn extract(doc: &AlignmentDocument, row_id: &str) -> Result<(Source, Molecule, V
         ));
     }
     let molecule = doc
-        .extract_rows(&[row_id.to_owned()])?
+        .extract_rows_receipt(&[row_id.to_owned()])?
         .pop()
         .ok_or_else(|| bad("Missing alignment row"))?;
     n::source_revision(&molecule).map_err(bad)?;
@@ -106,6 +106,7 @@ pub fn request_revision(
         &t::request_revision(&m, options, limits, selection).map_err(bad)?,
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn analyze(
     doc: &AlignmentDocument,
     source: &Source,
@@ -117,6 +118,7 @@ pub fn analyze(
     if cancel() {
         return Err(bad(n::Error::Cancelled));
     }
+    doc.validate()?;
     let (m, residue_columns) = resolve(doc, source)?;
     let analysis = t::analyze(&m, options, limits, selection, cancel).map_err(bad)?;
     let column_count = doc.column_count();
@@ -130,9 +132,9 @@ pub fn analyze(
     })
 }
 impl Report {
-    pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
+    pub fn validate_receipt(&self, expected: &str) -> Result<(), Error> {
         self.analysis
-            .validate_binding(&self.analysis.context_revision)
+            .validate_receipt(&self.analysis.context_revision)
             .map_err(bad)?;
         if self.engine != ENGINE
             || self.context_revision != expected
@@ -168,9 +170,16 @@ impl Report {
         }
         Ok(())
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
+        self.validate_receipt(expected)?;
+        self.analysis
+            .validate_binding(&self.analysis.context_revision)
+            .map_err(bad)
+    }
     /// Recheck actual alignment provenance and the gap map, without rerunning DP.
     /// Scores/biological claims still require full source-based validate_for.
-    pub fn validate_source(
+    pub fn validate_receipt_source(
         &self,
         doc: &AlignmentDocument,
         pin: &Source,
@@ -179,7 +188,7 @@ impl Report {
         selection: &t::Selection,
     ) -> Result<(), Error> {
         let (m, columns) = resolve(doc, pin)?;
-        self.validate_binding(&context(
+        self.validate_receipt(&context(
             pin,
             doc.column_count(),
             &t::request_revision(&m, options, limits, selection).map_err(bad)?,
@@ -197,6 +206,22 @@ impl Report {
         }
         Ok(())
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn validate_source(
+        &self,
+        doc: &AlignmentDocument,
+        pin: &Source,
+        options: &d::Options,
+        limits: &d::Limits,
+        selection: &t::Selection,
+    ) -> Result<(), Error> {
+        doc.validate()?;
+        self.validate_receipt_source(doc, pin, options, limits, selection)?;
+        self.analysis
+            .validate_binding(&self.analysis.context_revision)
+            .map_err(bad)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_for(
         &self,
         doc: &AlignmentDocument,

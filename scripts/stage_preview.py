@@ -13,20 +13,21 @@ from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
 from serve_preview import snapshot
+from check_frontend_payload import verify as verify_native_payloads
 
-WORKER = re.compile(r"/workers/[0-9a-f]{64}/analysis-worker(?:_loader\.js|\.js|_bg\.wasm)\Z")
+
 
 
 class AssetIndex(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.workers = []
+        self.execution_modes = []
         self.references = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if tag == "meta" and attrs.get("name") == "collagene-worker":
-            self.workers.append(attrs.get("content", ""))
+        if tag == "meta" and attrs.get("name") == "collagene-execution":
+            self.execution_modes.append(attrs.get("content", ""))
         if tag == "script" and attrs.get("src"):
             self.references.append((attrs["src"], attrs.get("integrity")))
         if (tag == "link" and attrs.get("href")
@@ -48,20 +49,12 @@ def validate_assets(assets):
     """Check static references and declared hashes; never execute or request assets."""
     index = AssetIndex()
     index.feed(assets["/index.html"][0].decode("utf-8"))
-    if len(index.workers) != 1:
-        raise ValueError("Expected one active analysis-worker meta reference.")
-    active = re.fullmatch(r"/workers/([0-9a-f]{64})/analysis-worker_loader\.js", index.workers[0])
-    if active is None:
-        raise ValueError("Active worker must have a versioned snapshot path.")
-    if any(path.startswith("/workers/") and not WORKER.fullmatch(path) for path in assets):
-        raise ValueError("Unexpected asset in the analysis-worker namespace.")
-    worker_hashes = {path.split("/")[2] for path in assets if WORKER.fullmatch(path)}
-    if worker_hashes != {active.group(1)}:
-        raise ValueError("A preview must contain only its current analysis worker.")
-    for version in worker_hashes:
-        for name in ("analysis-worker_loader.js", "analysis-worker.js", "analysis-worker_bg.wasm"):
-            if f"/workers/{version}/{name}" not in assets:
-                raise ValueError("Versioned analysis-worker files are incomplete.")
+    if index.execution_modes != ["native"]:
+        raise ValueError("Expected one native execution declaration.")
+    if any(path.startswith("/workers/") or Path(path).name in {
+            "analysis-worker.js", "analysis-worker_loader.js", "analysis-worker_bg.wasm"
+    } for path in assets):
+        raise ValueError("Obsolete browser scientific engine in the current asset snapshot.")
     for reference, integrity in index.references:
         path = asset_path(reference)
         if path not in assets:
@@ -79,12 +72,13 @@ def validate_assets(assets):
     for path, (data, _, _) in assets.items():
         if path.endswith(".wasm") and data[:8] != b"\x00asm\x01\x00\x00\x00":
             raise ValueError(f"Invalid WebAssembly header: {path}")
+    verify_native_payloads(assets)
     return {
         "assets": len(assets),
         "bytes": sum(len(asset[0]) for asset in assets.values()),
         "index_sha256": hashlib.sha256(assets["/index.html"][0]).hexdigest(),
-        "active_worker": active.group(1),
-        "worker_hashes": sorted(worker_hashes),
+        "execution": "native",
+        "native_payloads_absent": True,
         "static_integrity_checks": True,
         "application_browser_checks": False,
         "http_smoke_checks": False,

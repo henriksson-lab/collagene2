@@ -122,8 +122,8 @@ fn explicit_all_skip_retains_indexed_failures_and_late_bad_decision_is_atomic() 
         before
     );
     assert_eq!(
-        workspace_fingerprint(&workspace).unwrap(),
-        workspace_fingerprint(&session.workspace).unwrap()
+        workspace_receipt_fingerprint(&workspace).unwrap(),
+        workspace_receipt_fingerprint(&session.workspace).unwrap()
     );
 }
 

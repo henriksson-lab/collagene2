@@ -1,6 +1,6 @@
 //! Worker-backed oligo collection binding; all source actions retain exact context.
 use super::collection_binding_model::{Capture, Draft, Field, MAX_TEXT_BYTES, spans, status_label};
-use crate::{platform::worker::CachedWorker, sources::identity::SourceInfo};
+use crate::{platform::analysis::NativeAnalysisSession, sources::identity::SourceInfo};
 use collagene_core::{
     cloning::pcr::collection_binding::{self, Report, TmValue},
     protocol::{
@@ -32,7 +32,7 @@ pub fn OligoCollectionPanel(
     let status = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let stop = Callback::new(move |()| {
         generation.update(|g| *g = g.wrapping_add(1));
@@ -114,7 +114,7 @@ pub fn OligoCollectionPanel(
                     context_revision: revision.clone(),
                     source_revision: request.source.revision(),
                 };
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 worker.set_value(Some(w.clone()));
                 busy.set(true);
                 Ok((request, capture, w, revision))
@@ -160,7 +160,7 @@ pub fn OligoCollectionPanel(
                     let response = response?;
                     if response.id != capture.generation || response.revision != revision {
                         return Err(
-                            "Worker response does not match this collection request.".into()
+                            "Analysis result does not match this collection request.".into()
                         );
                     }
                     match response.result {
@@ -169,7 +169,7 @@ pub fn OligoCollectionPanel(
                                 .validate_binding(&revision)
                                 .map_err(|e| e.to_string())?;
                             if report.source_revision != capture.source_revision {
-                                return Err("Worker source revision differs.".into());
+                                return Err("Analysis source revision differs.".into());
                             }
                             Ok(report)
                         }

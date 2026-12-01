@@ -5,8 +5,8 @@ mod catalog_gate;
 mod policy;
 mod settings;
 use collagene_desktop_host::{
-    DesktopExports, DesktopHost, HostControl, JobStart, MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES,
-    OperationState, WindowAccess,
+    DesktopAnalysis, DesktopExports, DesktopHost, HostControl, JobStart, MAX_REQUEST_BYTES,
+    MAX_RESPONSE_BYTES, OperationState, WindowAccess,
 };
 use collagene_desktop_sync_host::{ProductionAdapter, SyncHost};
 use collagene_desktop_sync_protocol as sync;
@@ -23,6 +23,8 @@ struct NativeState {
     catalog_gate: Arc<catalog_gate::CatalogGate>,
     sync: Option<Arc<Mutex<SyncHost<ProductionAdapter>>>>,
     exports: Arc<DesktopExports>,
+    analysis: Arc<DesktopAnalysis>,
+    analysis_active: Arc<AtomicUsize>,
     catalog_backups: Arc<collagene_desktop_host::catalog_backup::DesktopCatalogBackups>,
     backup_active: Arc<AtomicUsize>,
     export_active: Arc<AtomicUsize>,
@@ -172,11 +174,14 @@ impl NativeState {
 struct JobLease(Arc<AtomicUsize>);
 impl JobLease {
     fn acquire(active: &Arc<AtomicUsize>) -> Result<Self, String> {
+        Self::acquire_limit(active, 1)
+    }
+    fn acquire_limit(active: &Arc<AtomicUsize>, maximum: usize) -> Result<Self, String> {
         active
-            .compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire)
-            .map_err(|_| {
-                "Native operation is busy; retain its operation ID before retrying.".to_string()
-            })?;
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+                (n < maximum).then_some(n + 1)
+            })
+            .map_err(|_| "Native operation is busy.".to_string())?;
         Ok(Self(active.clone()))
     }
 }
@@ -236,6 +241,55 @@ async fn collagene_rpc(
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err("Native requests must use the binary repository protocol.".into());
     };
+    if bytes.get(..4) == Some(b"CMQ\0".as_slice()) {
+        use collagene_analysis_transport::metadata;
+        if bytes.len() > metadata::MAX_REQUEST_BYTES {
+            return Err("Metadata request exceeds its limit".into());
+        }
+        let lease = JobLease::acquire_limit(&state.analysis_active, 2)?;
+        let bytes = bytes.clone();
+        let state = state.inner().clone();
+        let response = tauri::async_runtime::spawn_blocking(move || {
+            let _lease = lease;
+            state
+                .analysis
+                .metadata_raw(&state.access, &bytes)
+                .map_err(|_| "Application catalogs could not be loaded".to_owned())
+        })
+        .await
+        .map_err(|_| "Application catalog loading was interrupted".to_owned())??;
+        return bounded_response(response, metadata::MAX_RESPONSE_BYTES);
+    }
+    if bytes.get(..4) == Some(b"ANQ\0".as_slice()) {
+        use collagene_analysis_transport as analysis;
+        if bytes.len() > analysis::MAX_REQUEST_BYTES {
+            return Err("Native analysis request exceeds its limit.".into());
+        }
+        if analysis::is_control_frame(bytes) {
+            let response = state
+                .analysis
+                .dispatch_raw(&state.access, bytes)
+                .map_err(|_| "Native analysis control request failed.".to_owned())?;
+            return bounded_response(response, analysis::MAX_RESPONSE_BYTES);
+        }
+        let lease = JobLease::acquire_limit(&state.analysis_active, 2)?;
+        let bytes = bytes.clone();
+        let state = state.inner().clone();
+        let queued = std::time::Instant::now();
+        let response = tauri::async_runtime::spawn_blocking(move || {
+            let _lease = lease;
+            if queued.elapsed() > std::time::Duration::from_secs(30) {
+                return Err("Native analysis expired before starting.".to_owned());
+            }
+            state
+                .analysis
+                .dispatch_raw(&state.access, &bytes)
+                .map_err(|_| "Native analysis could not complete.".to_owned())
+        })
+        .await
+        .map_err(|_| "Native analysis was interrupted.".to_owned())??;
+        return bounded_response(response, analysis::MAX_RESPONSE_BYTES);
+    }
     if bytes.get(..4) == Some(b"CGSQ".as_slice()) {
         if bytes.len() > source_wire::MAX_REQUEST {
             return Err("Native source request exceeds its limit".into());
@@ -330,6 +384,14 @@ fn run(options: settings::GuiOptions) -> Result<(), Box<dyn std::error::Error>> 
     let storage_override = options.storage_root;
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![collagene_rpc])
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                if let Some(state) = window.try_state::<NativeState>() {
+                    let _ = state.analysis.close_window(&state.access);
+                    let _ = state.control.revoke_window(&state.access);
+                }
+            }
+        })
         .setup(move |app| {
             let configuration = app.path().app_config_dir()?;
             let default_root = app.path().app_data_dir()?.join("repository");
@@ -339,6 +401,7 @@ fn run(options: settings::GuiOptions) -> Result<(), Box<dyn std::error::Error>> 
             let access = host.authorize_window()?;
             let control = host.control();
             let exports = host.open_exports()?;
+            let analysis = host.open_analysis()?;
             let catalog_backups = host.open_catalog_backup()?;
             let catalog_available = host.catalog_available();
             let sync = if catalog_available {
@@ -361,6 +424,8 @@ fn run(options: settings::GuiOptions) -> Result<(), Box<dyn std::error::Error>> 
                 catalog_gate: Arc::new(catalog_gate::CatalogGate::new(!catalog_available)),
                 sync,
                 exports: Arc::new(exports),
+                analysis: Arc::new(analysis),
+                analysis_active: Arc::new(AtomicUsize::new(0)),
                 catalog_backups: Arc::new(catalog_backups),
                 backup_active: Arc::new(AtomicUsize::new(0)),
                 export_active: Arc::new(AtomicUsize::new(0)),

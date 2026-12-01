@@ -216,7 +216,7 @@ impl ReferenceController {
                 let destination = staged_docs
                     .get_mut(index)
                     .ok_or("The destination is unavailable.")?;
-                destination.commit_with_source_events(vec![collagene_core::documents::reference_edit::Operation::PasteReference {
+                destination.commit_with_source_event_receipts(vec![collagene_core::documents::reference_edit::Operation::PasteReference {
                     source: request.source,
                     source_event: opened.copied.source.clone(),
                     selection: request.selection,
@@ -263,7 +263,7 @@ impl ReferenceController {
                     &assets,
                     &workspace_name.get_untracked(),
                 )?
-                .validate()
+                .validate_receipt()
                 .map_err(|e| e.to_string())?;
                 batch(|| {
                     documents.set(staged_docs);

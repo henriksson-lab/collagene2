@@ -2,7 +2,7 @@
 use crate::biology::protein_liability_model::Capture;
 use crate::biology::protein_liability_model::ProvidedContext;
 use crate::biology::protein_liability_model::interval;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
     material::lineage::EventBinding,
@@ -117,7 +117,7 @@ pub fn ProteinLiabilityPanel(
         indices.with(|_| ());
         page.set(0);
     });
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     Effect::new(move |_| {
         let _ = (
@@ -163,7 +163,7 @@ pub fn ProteinLiabilityPanel(
                     return;
                 }
             };
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(w) => Rc::new(w),
                 Err(e) => {
                     status.set(e);

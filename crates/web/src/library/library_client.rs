@@ -1,6 +1,7 @@
 //! Same-origin shared-library transport. Credentials live only in this session;
 //! signing out aborts pending requests and invalidates their eventual replies.
 use collagene_library_protocol as wire;
+use leptos::prelude::{ArcRwSignal, Get, Update};
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 use std::{future::Future, pin::Pin};
 use wasm_bindgen::{JsCast, closure::Closure};
@@ -45,8 +46,22 @@ pub fn browser() -> Client {
     }
 }
 
-#[derive(Clone, Default)]
-pub struct Session(Rc<RefCell<State>>);
+#[derive(Clone)]
+pub struct Session(Rc<RefCell<State>>, ArcRwSignal<u64>);
+impl Default for Session {
+    fn default() -> Self {
+        Self(Rc::new(RefCell::new(State::default())), ArcRwSignal::new(0))
+    }
+}
+/// Automatic viewer work observes confirmed login changes. Ordinary actions stay
+/// explicit; connecting never replays their earlier requests.
+pub(crate) fn analysis_connection() -> (u64, bool) {
+    if crate::platform::desktop_rpc::is_desktop() {
+        return (0, true);
+    }
+    let session = browser_session();
+    (session.1.get(), session.context().is_some())
+}
 
 #[derive(Default)]
 struct State {
@@ -92,6 +107,14 @@ enum Reply {
     Discussion(wire::discussion::ResponseEnvelope),
 }
 
+struct BinaryProfile {
+    path: &'static str,
+    media: &'static str,
+    request_limit: usize,
+    response_limit: usize,
+    timeout_ms: i32,
+}
+
 impl Session {
     /// A connection is confirmed only by a successfully validated server reply.
     pub fn connect(&self, key: String) -> Result<(), String> {
@@ -105,44 +128,90 @@ impl Session {
     }
 
     pub fn disconnect(&self) {
-        let mut state = self.0.borrow_mut();
-        state.epoch = state.epoch.wrapping_add(1);
-        state.key.clear();
-        state.context = None;
-        for (_, controller) in std::mem::take(&mut state.pending) {
+        let pending = {
+            let mut state = self.0.borrow_mut();
+            state.epoch = state.epoch.wrapping_add(1);
+            state.key.clear();
+            state.context = None;
+            std::mem::take(&mut state.pending)
+        };
+        for (_, controller) in pending {
             controller.abort();
         }
+        self.1
+            .update(|revision| *revision = revision.wrapping_add(1));
     }
 
     pub fn context(&self) -> Option<wire::LabContext> {
         self.0.borrow().context.clone()
     }
 
-    /// Authenticated same-origin source gateway. The caller owns a dialog abort
-    /// signal; signing out also aborts this fetch through the shared pending map.
     pub async fn source_request(
         &self,
         bytes: &[u8],
         external: &web_sys::AbortSignal,
     ) -> Result<Vec<u8>, String> {
         use collagene_source_gateway::wire as source;
-        const MEDIA: &str = "application/vnd.collagene.source+postcard";
-        if bytes.len() > source::MAX_REQUEST || bytes.get(..4) != Some(b"CGSQ".as_slice()) {
-            return Err("Invalid bounded source request.".into());
+        if bytes.get(..4) != Some(b"CGSQ".as_slice()) {
+            return Err("Invalid source request.".into());
+        }
+        self.binary_request(
+            bytes,
+            external,
+            BinaryProfile {
+                path: "/api/source-import/v1",
+                media: "application/vnd.collagene.source+postcard",
+                request_limit: source::MAX_REQUEST,
+                response_limit: source::MAX_RESPONSE,
+                timeout_ms: 90_000,
+            },
+        )
+        .await
+    }
+    pub async fn analysis_request(
+        &self,
+        request: &collagene_analysis_transport::Request,
+        external: &web_sys::AbortSignal,
+    ) -> Result<collagene_analysis_transport::Response, String> {
+        use collagene_analysis_transport as analysis;
+        let bytes = analysis::encode_request(request).map_err(|e| e.to_string())?;
+        let response = self
+            .binary_request(
+                &bytes,
+                external,
+                BinaryProfile {
+                    path: analysis::PATH,
+                    media: analysis::MEDIA_TYPE,
+                    request_limit: analysis::MAX_REQUEST_BYTES,
+                    response_limit: analysis::MAX_RESPONSE_BYTES,
+                    timeout_ms: 60_000,
+                },
+            )
+            .await?;
+        analysis::decode_response_for(&response, request).map_err(|e| e.to_string())
+    }
+    async fn binary_request(
+        &self,
+        bytes: &[u8],
+        external: &web_sys::AbortSignal,
+        profile: BinaryProfile,
+    ) -> Result<Vec<u8>, String> {
+        if bytes.len() > profile.request_limit {
+            return Err("Request exceeds its size limit.".into());
         }
         if external.aborted() {
-            return Err("Source request cancelled.".into());
+            return Err("Request cancelled.".into());
         }
         let controller =
-            web_sys::AbortController::new().map_err(|_| "Cannot start source request")?;
+            web_sys::AbortController::new().map_err(|_| "Cannot start server request")?;
         let (id, epoch, key, context) = {
             let mut state = self.0.borrow_mut();
             let context = state
                 .context
                 .clone()
-                .ok_or("Connect to the lab library first, then retry source import.")?;
+                .ok_or("Connect to the lab to run this action.")?;
             if state.key.is_empty() {
-                return Err("Connect to the lab library first, then retry source import.".into());
+                return Err("Connect to the lab to run this action.".into());
             }
             state.next_request = state
                 .next_request
@@ -162,7 +231,7 @@ impl Session {
         let listener = Closure::<dyn FnMut()>::new(move || abort.abort());
         external
             .add_event_listener_with_callback("abort", listener.as_ref().unchecked_ref())
-            .map_err(|_| "Cannot attach source cancellation")?;
+            .map_err(|_| "Cannot attach request cancellation")?;
         let _external = ExternalAbort {
             signal: external.clone(),
             listener,
@@ -176,9 +245,9 @@ impl Session {
         let timer = window
             .set_timeout_with_callback_and_timeout_and_arguments_0(
                 timeout.as_ref().unchecked_ref(),
-                90_000,
+                profile.timeout_ms,
             )
-            .map_err(|_| "Cannot bound source request duration")?;
+            .map_err(|_| "Cannot bound request duration")?;
         lifetime.timeout = Some((timer, timeout));
         let init = web_sys::RequestInit::new();
         init.set_method("POST");
@@ -187,28 +256,28 @@ impl Session {
         init.set_redirect(web_sys::RequestRedirect::Error);
         init.set_signal(Some(&controller.signal()));
         init.set_body(&js_sys::Uint8Array::from(bytes));
-        let http = web_sys::Request::new_with_str_and_init("/api/source-import/v1", &init)
-            .map_err(|_| "Cannot prepare source gateway request")?;
+        let http = web_sys::Request::new_with_str_and_init(profile.path, &init)
+            .map_err(|_| "Cannot prepare server request")?;
         http.headers()
-            .set("Content-Type", MEDIA)
-            .map_err(|_| "Cannot set source content type")?;
+            .set("Content-Type", profile.media)
+            .map_err(|_| "Cannot set server content type")?;
         http.headers()
-            .set("Accept", MEDIA)
-            .map_err(|_| "Cannot set source response type")?;
+            .set("Accept", profile.media)
+            .map_err(|_| "Cannot set server response type")?;
         http.headers()
             .set("Authorization", &format!("Bearer {key}"))
-            .map_err(|_| "Cannot authorize source request")?;
+            .map_err(|_| "Cannot authorize server request")?;
         http.headers()
             .set(wire::EXPECTED_LAB_HEADER, context.lab_id.as_str())
-            .map_err(|_| "Cannot pin source gateway lab")?;
+            .map_err(|_| "Cannot pin server lab")?;
         drop(key);
         let response = JsFuture::from(window.fetch_with_request(&http))
             .await
-            .map_err(|_| "Source request interrupted or timed out.")?
+            .map_err(|_| "Server request interrupted or timed out.")?
             .dyn_into::<web_sys::Response>()
-            .map_err(|_| "Invalid source gateway response")?;
+            .map_err(|_| "Invalid server response")?;
         if self.0.borrow().epoch != epoch {
-            return Err("The library login changed; source response discarded.".into());
+            return Err("The library login changed; server response discarded.".into());
         }
         match response.status() {
             401 | 412 => {
@@ -217,12 +286,12 @@ impl Session {
                     "The lab login or database changed. Reconnect to the lab library first.".into(),
                 );
             }
-            403 => return Err("Source import is not permitted by this lab server.".into()),
-            404 | 405 => return Err("Source import is not enabled on this server.".into()),
-            413 => return Err("Source gateway request exceeds its limit.".into()),
-            429 | 503 => return Err("Source gateway is busy; wait briefly before retrying.".into()),
+            403 => return Err("This action is not permitted by the lab server.".into()),
+            404 | 405 => return Err("This action is not enabled on this server.".into()),
+            413 => return Err("Server request exceeds its limit.".into()),
+            429 | 503 => return Err("Server is busy; wait briefly before retrying.".into()),
             _ if !response.ok() => {
-                return Err("Source gateway request failed; no document was imported.".into());
+                return Err("Server request failed.".into());
             }
             _ => {}
         }
@@ -231,15 +300,15 @@ impl Session {
             .get("content-type")
             .ok()
             .flatten()
-            .is_none_or(|s| s.split(';').next().unwrap_or("").trim() != MEDIA)
+            .is_none_or(|s| s.split(';').next().unwrap_or("").trim() != profile.media)
         {
-            return Err("Unexpected source gateway response type.".into());
+            return Err("Unexpected server response type.".into());
         }
-        let bytes = read_bounded_limit(&response, source::MAX_RESPONSE)
+        let bytes = crate::platform::http::read_bounded(&response, profile.response_limit)
             .await
-            .map_err(|_| "Source response was interrupted or exceeded its 64 MiB bound.")?;
+            .map_err(|_| "Server response was interrupted or exceeded its limit.")?;
         if self.0.borrow().epoch != epoch || external.aborted() {
-            return Err("Source response discarded after cancellation or login change.".into());
+            return Err("Server response discarded after cancellation or login change.".into());
         }
         Ok(bytes)
     }
@@ -407,7 +476,7 @@ impl Session {
         {
             return Err("The server returned an unexpected library response type.".into());
         }
-        let bytes = read_bounded_limit(&response, max_response).await?;
+        let bytes = crate::platform::http::read_bounded(&response, max_response).await?;
         let (reply, reply_context) = if let Some(request) = request {
             let reply = wire::decode_response_for(&bytes, &request)
                 .map_err(|e| format!("Library reply was rejected: {e}"))?;
@@ -434,6 +503,7 @@ impl Session {
         if state.epoch != epoch {
             return Err("The library session changed; this reply was discarded.".into());
         }
+        let established = state.context.is_none() && reply_context.is_some();
         if let Some(previous) = &state.context {
             if reply_context
                 .as_ref()
@@ -443,6 +513,11 @@ impl Session {
             }
         } else if let Some(context) = &reply_context {
             state.context = Some(context.clone());
+        }
+        drop(state);
+        if established {
+            self.1
+                .update(|revision| *revision = revision.wrapping_add(1));
         }
         Ok(reply)
     }
@@ -475,48 +550,6 @@ impl Drop for RequestLifetime {
             }
         }
     }
-}
-
-async fn read_bounded_limit(response: &web_sys::Response, limit: usize) -> Result<Vec<u8>, String> {
-    if response
-        .headers()
-        .get("content-length")
-        .ok()
-        .flatten()
-        .and_then(|value| value.parse::<usize>().ok())
-        .is_some_and(|size| size > limit)
-    {
-        return Err("The library response exceeds its size bound.".into());
-    }
-    let reader = response
-        .body()
-        .ok_or("Library response has no body")?
-        .get_reader()
-        .dyn_into::<web_sys::ReadableStreamDefaultReader>()
-        .map_err(|_| "Cannot read the library response")?;
-    let mut bytes = Vec::new();
-    loop {
-        let result = JsFuture::from(reader.read())
-            .await
-            .map_err(|_| "Library response was interrupted; local work is unchanged.")?;
-        if js_sys::Reflect::get(&result, &"done".into())
-            .ok()
-            .and_then(|value| value.as_bool())
-            .unwrap_or(false)
-        {
-            break;
-        }
-        let value = js_sys::Reflect::get(&result, &"value".into())
-            .map_err(|_| "Invalid library response chunk")?;
-        let chunk = js_sys::Uint8Array::new(&value);
-        if chunk.length() as usize > limit.saturating_sub(bytes.len()) {
-            let _ = reader.cancel();
-            return Err("The library response exceeds its size bound.".into());
-        }
-        bytes.extend(chunk.to_vec());
-    }
-    reader.release_lock();
-    Ok(bytes)
 }
 
 /// Offline local catalog. The native shell supplies repository authority; no

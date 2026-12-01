@@ -5,6 +5,7 @@ use super::SourceOrigin;
 use super::TerminalAction;
 use super::bad;
 use super::encoded;
+#[cfg(not(target_arch = "wasm32"))]
 use super::fresh_source;
 use super::hex;
 use super::limitations;
@@ -110,6 +111,7 @@ pub(super) fn terminal_from_fresh(
     reference.validate()?;
     Ok((reference, tracked, findings))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview_terminal_processing(
     w: &Workspace,
     source: &EventBinding,

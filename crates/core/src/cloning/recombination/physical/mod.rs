@@ -1187,7 +1187,7 @@ fn bound_preflight(
         return Err(Error::TooLarge);
     }
     collagene_model::bounds::native_frame_preflight(workspace.revisions.values(), 128 << 20)?;
-    workspace.validate()?;
+    workspace.validate_receipt()?;
     let mut ids = std::collections::BTreeSet::new();
     let mut borrowed = Vec::new();
     for source in sources {
@@ -1241,7 +1241,7 @@ pub fn inspect_revision(
     bounded_json::hash(&(
         ENGINE_VERSION,
         "inspection",
-        lineage::workspace_fingerprint(workspace)?,
+        lineage::workspace_receipt_fingerprint(workspace)?,
         sources,
         request,
     ))
@@ -1258,6 +1258,7 @@ impl BoundState {
         }
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn resolve_bound(
     workspace: &Workspace,
     sources: &[BoundSource],
@@ -1304,11 +1305,15 @@ fn resolve_bound(
     }
     Ok((inputs, owned))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(
     workspace: &Workspace,
     sources: &[BoundSource],
     request: &Request,
 ) -> Result<Inspection, Error> {
+    workspace.validate()?;
+
+    workspace.validate_receipt()?;
     let context_revision = inspect_revision(workspace, sources, request)?;
     let mut cleavage = tracked_duplex::CleavageBudget::new(100_000_000)?;
     let mut replay = crate::verification::replay_budget::ReplayBudget::shared_job(&mut cleavage);
@@ -1317,7 +1322,7 @@ pub fn inspect(
     let fresh = simulate(&inputs, &states, request, &mut replay.physical)?;
     let inspection = Inspection {
         context_revision,
-        workspace_fingerprint: lineage::workspace_fingerprint(workspace)?,
+        workspace_fingerprint: lineage::workspace_receipt_fingerprint(workspace)?,
         sources: sources.to_vec(),
         report: fresh.report,
     };
@@ -1394,16 +1399,20 @@ pub fn discovery_revision(
     bounded_json::hash(&(
         ENGINE_VERSION,
         "bound-geometry-discovery",
-        lineage::workspace_fingerprint(workspace)?,
+        lineage::workspace_receipt_fingerprint(workspace)?,
         sources,
         exchange,
     ))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn discover_bound(
     workspace: &Workspace,
     sources: &[BoundSource],
     exchange: &Exchange,
 ) -> Result<Discovery, Error> {
+    workspace.validate()?;
+
+    workspace.validate_receipt()?;
     let context_revision = discovery_revision(workspace, sources, exchange)?;
     let mut cleavage = tracked_duplex::CleavageBudget::new(100_000_000)?;
     let mut replay = crate::verification::replay_budget::ReplayBudget::shared_job(&mut cleavage);
@@ -1426,7 +1435,7 @@ pub fn discover_bound(
     let geometry = discover(&inputs, exchange)?;
     let discovery = Discovery {
         context_revision,
-        workspace_fingerprint: lineage::workspace_fingerprint(workspace)?,
+        workspace_fingerprint: lineage::workspace_receipt_fingerprint(workspace)?,
         sources: sources.to_vec(),
         exchange: exchange.clone(),
         geometry,

@@ -1,5 +1,5 @@
 //! Revision-bound physical end repair and explicit oligo-annealing candidates.
-use crate::platform::worker;
+use crate::platform::analysis;
 use crate::restriction::material_derivation_model::AnnealedReview;
 use crate::restriction::material_derivation_model::SourcePin;
 use collagene_core::{
@@ -292,7 +292,7 @@ pub fn EndRepairPanel(
         anneal.set(None);
         let alive = run_alive.clone();
         spawn_local(async move {
-            let result = worker::analyze(Request {
+            let result = analysis::analyze(Request {
                 id: token,
                 revision: revision.clone(),
                 job,
@@ -390,7 +390,7 @@ pub fn EndRepairPanel(
                 options: Default::default(),
             });
         }
-        on_candidate.run(Candidate::new(DesignPlan {
+        on_candidate.run(Candidate::from_declaration(DesignPlan {
             standard: None,
             name: format!("Digest / end repair to {}", target.name),
             target_revision: target.revision(),
@@ -448,7 +448,7 @@ pub fn EndRepairPanel(
                 options: Default::default(),
             });
         }
-        on_candidate.run(Candidate::new(DesignPlan {
+        on_candidate.run(Candidate::from_declaration(DesignPlan {
             standard: None,
             name: format!("Annealed oligos to {}", target.name),
             target_revision: target.revision(),

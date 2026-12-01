@@ -1,5 +1,5 @@
 //! Explicit-assumption restriction planning review, bound to one source event.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::reads::contigs::ReadBinding;
 use crate::reads::contigs::ReadNavigation;
 use collagene_core::{
@@ -128,7 +128,7 @@ pub fn MethylationPanel(
     let status = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -198,7 +198,7 @@ pub fn MethylationPanel(
             if let Some(w) = worker.get_value() {
                 w.close();
             }
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(v) => Rc::new(v),
                 Err(e) => {
                     status.set(e);

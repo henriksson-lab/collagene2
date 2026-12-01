@@ -465,21 +465,82 @@ fn summary(def: &SourceDef) -> Result<Summary, Error> {
         cells: 1usize << (4 * def.k),
     })
 }
-static SUMMARIES: OnceLock<Result<Vec<Summary>, String>> = OnceLock::new();
+static SUMMARIES: OnceLock<Vec<Summary>> = OnceLock::new();
+static SOURCE_SUMMARIES: OnceLock<Result<Vec<Summary>, String>> = OnceLock::new();
 static PROFILES: [OnceLock<Result<Arc<Profile>, String>>; 5] = [const { OnceLock::new() }; 5];
-/// Fixed metadata and hashes only: no XLSX parsing or scientific enumeration.
+fn parse_descriptors(bytes: &[u8]) -> Result<Vec<Summary>, Error> {
+    (|| -> Result<Vec<Summary>, String> {
+        if bytes.len() > 64 * 1024 {
+            return Err("profile descriptor byte bound".into());
+        }
+        let values: Vec<Summary> = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        let mut ids = BTreeSet::new();
+        if values.len() != 5
+            || values.iter().any(|value| {
+                !ids.insert(&value.profile.profile_id)
+                    || value.profile.profile_id.is_empty()
+                    || value.profile.profile_id.len() > 64
+                    || !hex(&value.profile.profile_revision)
+                    || !hex(&value.source_sha256)
+                    || !hex(&value.provenance.source_blake3)
+                    || value.model != MODEL
+                    || value.version != VERSION
+                    || !matches!(value.overhang_length, 3 | 4)
+                    || value.cells != 1usize << (4 * value.overhang_length)
+            })
+        {
+            return Err("invalid installed profile descriptors".into());
+        }
+        Ok(values)
+    })()
+    .map_err(|error| bad(&error))
+}
+/// Initialize lightweight reaction selectors from the native metadata snapshot.
+pub fn install_descriptors(bytes: &[u8]) -> Result<(), Error> {
+    let values = parse_descriptors(bytes)?;
+    if let Err(proposed) = SUMMARIES.set(values) {
+        if SUMMARIES.get() != Some(&proposed) {
+            return Err(bad(
+                "ligation metadata changed during client initialization",
+            ));
+        }
+    }
+    Ok(())
+}
+#[cfg(not(target_arch = "wasm32"))]
+pub fn descriptor_bytes() -> Result<Vec<u8>, Error> {
+    let bytes = serde_json::to_vec(source_summaries()?).map_err(|error| bad(&error.to_string()))?;
+    parse_descriptors(&bytes)?;
+    Ok(bytes)
+}
+/// Compact source-pinned metadata for selectors, request hashes and receipts.
+/// Reference spreadsheets and matrix parsing are retained by native `load` only.
 pub fn list() -> Result<Vec<Summary>, Error> {
+    #[cfg(not(target_arch = "wasm32"))]
+    if SUMMARIES.get().is_none() {
+        install_descriptors(&descriptor_bytes()?)?;
+    }
     SUMMARIES
+        .get()
+        .cloned()
+        .ok_or_else(|| bad("ligation metadata is not initialized"))
+}
+fn source_summaries() -> Result<&'static [Summary], Error> {
+    SOURCE_SUMMARIES
         .get_or_init(|| {
             SOURCES
                 .iter()
                 .map(summary)
                 .collect::<Result<Vec<_>, _>>()
-                .map_err(|e| e.to_string())
+                .map_err(|error| error.to_string())
         })
         .as_ref()
-        .cloned()
-        .map_err(|e| bad(e))
+        .map(Vec::as_slice)
+        .map_err(|error| bad(error))
+}
+/// Native curation source for reproducibly regenerating display descriptors.
+pub fn installed_source_summaries() -> Result<Vec<Summary>, Error> {
+    Ok(source_summaries()?.to_vec())
 }
 pub fn summaries() -> Result<Vec<Summary>, Error> {
     list()
@@ -535,8 +596,15 @@ fn build_profile(i: usize, summary: Summary) -> Result<Arc<Profile>, Error> {
     };
     Ok(Arc::new(Profile { metadata, matrix }))
 }
+fn resolve_source(reference: &ProfileRef) -> Result<(usize, Summary), Error> {
+    let (index, descriptor) = resolve(reference)?;
+    if source_summaries()?.get(index) != Some(&descriptor) {
+        return Err(bad("installed source and descriptor identity changed"));
+    }
+    Ok((index, descriptor))
+}
 pub fn load(reference: &ProfileRef) -> Result<Arc<Profile>, Error> {
-    let (i, summary) = resolve(reference)?;
+    let (i, summary) = resolve_source(reference)?;
     PROFILES[i]
         .get_or_init(|| build_profile(i, summary).map_err(|e| e.to_string()))
         .as_ref()
@@ -545,7 +613,7 @@ pub fn load(reference: &ProfileRef) -> Result<Arc<Profile>, Error> {
 }
 
 pub fn source_bytes(reference: &ProfileRef) -> Result<&'static [u8], Error> {
-    let (i, _) = resolve(reference)?;
+    let (i, _) = resolve_source(reference)?;
     Ok(SOURCES[i].raw)
 }
 fn end_guard(k: usize, ends: &[String]) -> Result<(), Error> {

@@ -16,7 +16,7 @@ pub struct Choice {
     pub length: usize,
 }
 pub fn choices(workspace: &Workspace) -> Result<Vec<Choice>, String> {
-    workspace.validate().map_err(|e| e.to_string())?;
+    workspace.validate_receipt().map_err(|e| e.to_string())?;
     Ok(workspace
         .documents
         .iter()

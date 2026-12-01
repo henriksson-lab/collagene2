@@ -1,7 +1,7 @@
 //! Analysis of the focused row, distinct from an extracted sequence document.
 use crate::biology::antibody::alignment_antibody_model::Capture;
 use crate::biology::antibody::antibody_model;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::viewer::alignment::alignment_view::AlignmentRevision;
 use collagene_core::antibody_numbering::domain_tracks as t;
 use collagene_core::{
@@ -92,13 +92,17 @@ pub fn AlignmentAntibodyPanel(
             )?;
             alignment.with_untracked(|current| {
                 let current = current.as_ref().ok_or("The alignment changed.")?;
-                collagene_core::protein::antibody_export::alignment(current.doc(), report, request)
-                    .map_err(|error| error.to_string())
+                collagene_core::protein::antibody_export::alignment_receipt(
+                    current.doc(),
+                    report,
+                    request,
+                )
+                .map_err(|error| error.to_string())
             })
         })
     });
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     Effect::new(move |_| {
         let _ = (pin.get(), epoch.get(), settings.get(), choice.get());
@@ -153,7 +157,7 @@ pub fn AlignmentAntibodyPanel(
                     return;
                 }
             };
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(w) => Rc::new(w),
                 Err(e) => {
                     status.set(e);

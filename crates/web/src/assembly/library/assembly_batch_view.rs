@@ -2,7 +2,7 @@
 //! fresh evidence; historical records replay explicitly and never restore a badge.
 use crate::assembly::draft::model::Draft;
 use crate::assembly::library::assembly_batch_projection;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     documents::workspace::Workspace,
     material::lineage as run_lineage,
@@ -83,7 +83,7 @@ pub fn AssemblyBatchView(
     let status = RwSignal::new(String::new());
     let history = RwSignal::new(Vec::<batch::Summary>::new());
     let layout_batch = RwSignal::new(None::<String>);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let generation = StoredValue::new_local(Rc::new(Cell::new(0u64)));
     let transaction = StoredValue::new_local(Rc::new(RefCell::new(
         None::<crate::platform::storage::Transaction>,
@@ -168,7 +168,7 @@ pub fn AssemblyBatchView(
                     origin,
                 });
                 current.run(binding.clone())?;
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 Ok((frame, revision, binding, w))
             })();
             let (frame, revision, binding, w) = match prepared {
@@ -322,8 +322,8 @@ pub fn AssemblyBatchView(
                     .get_value()
                     .ok_or("Browser recovery storage is unavailable; no record was saved.")?;
                 let frame = snapshot.run(())?;
-                let fingerprint =
-                    run_lineage::workspace_fingerprint(&frame).map_err(|e| e.to_string())?;
+                let fingerprint = run_lineage::workspace_receipt_fingerprint(&frame)
+                    .map_err(|e| e.to_string())?;
                 let revision =
                     batch::capture_revision(&frame, &binding.context).map_err(|e| e.to_string())?;
                 Ok((binding, w, database, frame, fingerprint, revision))
@@ -357,7 +357,7 @@ pub fn AssemblyBatchView(
                         return Err("Batch capture cancelled.".into());
                     }
                     current.run(binding.clone())?;
-                    if run_lineage::workspace_fingerprint(&snapshot.run(())?)
+                    if run_lineage::workspace_receipt_fingerprint(&snapshot.run(())?)
                         .map_err(|e| e.to_string())?
                         != fingerprint
                     {

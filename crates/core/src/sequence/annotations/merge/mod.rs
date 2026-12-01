@@ -33,13 +33,37 @@ pub fn revision(target: &Molecule, request: &Request) -> Result<String, Error> {
     request.validate(target)?;
     bounded_json::hash(&(ENGINE_VERSION, request))
 }
+#[cfg(not(target_arch = "wasm32"))]
+fn validate_native_source(target: &Molecule, request: &Request) -> Result<(), Error> {
+    request.validate(target)?;
+    if let Source::Dataset { report } = &request.source {
+        report.validate(target)?;
+    }
+    Ok(())
+}
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview(target: &Molecule, request: &Request) -> Result<Preview, Error> {
+    validate_native_source(target, request)?;
     assessment::preview(target, request)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn apply(target: &Molecule, request: &Request) -> Result<Applied, Error> {
+    validate_native_source(target, request)?;
+    apply_receipt(target, request)
+}
+/// Apply explicit decisions using bounded, event-pinned native proposal receipts.
+pub fn apply_receipt(target: &Molecule, request: &Request) -> Result<Applied, Error> {
     assessment::apply(target, request).map(|(applied, _)| applied)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn apply_with_projection(
+    target: &Molecule,
+    request: &Request,
+) -> Result<(Applied, crate::sequence::editing::AnnotationIdentity), Error> {
+    validate_native_source(target, request)?;
+    apply_receipt_with_projection(target, request)
+}
+pub(crate) fn apply_receipt_with_projection(
     target: &Molecule,
     request: &Request,
 ) -> Result<(Applied, crate::sequence::editing::AnnotationIdentity), Error> {

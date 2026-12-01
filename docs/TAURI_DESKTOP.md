@@ -17,9 +17,10 @@ Prepare a fresh frontend build in the repository's `dist` directory before
 building the shell. `tauri.conf.json` defaults `frontendDist` to `../../dist`, and
 the default `custom-protocol` Cargo feature embeds those bytes for offline use.
 There is no development-server URL or automatic external build command. The build
-script rejects symlinks, special files, excessive asset size/depth, a missing
-index or multiple historical worker versions. Do not point it at the public
-server's archive of old workers. Keep the current hashed worker paths intact.
+script rejects symlinks, special files, excessive asset size/depth and a missing
+index. Local builds and CI require the native-execution marker and reject
+scientific worker bundles. Build into a clean `dist`; current packages contain no scientific WASM
+worker bundle.
 
 Packaging also follows the main `collagene-web-…_bg.wasm` URL actually referenced
 by Trunk's module bootstrap and matching WASM preload. That exact main WASM must
@@ -82,8 +83,8 @@ windows are denied. The command checks the main label and exact platform local
 app origin/document before accepting a request. Windows uses the local HTTPS
 custom-scheme origin; macOS/Linux use `tauri://localhost`. There is no localhost
 development-server exception. CSP forbids frames, embedded objects, arbitrary
-connections, base-URL changes and form navigation; local WASM, styles, images and
-workers remain available. The filesystem asset protocol is disabled.
+connections, base-URL changes and form navigation; local rendering WASM, styles
+and images remain available. The filesystem asset protocol is disabled.
 
 `build.rs` declares `collagene_rpc` through
 `tauri_build::AppManifest::commands`. The only capability targets the local main
@@ -99,7 +100,17 @@ bounded/versioned protocol decoding, exact operation IDs and repository CAS
 remain authoritative; the shell does not reconstruct scientific state from
 presentation JSON. JSON IPC bodies are rejected.
 
-Blocking native work runs off the UI thread. One admitted native job bounds
+Scientific requests use the same binary `collagene_rpc` command through the
+`ANQ` analysis namespace. The native host retains bounded calculation sessions,
+source tracks and prepared export artifacts. Desktop analysis dispatches directly
+to the bundled Rust engine; it neither starts a server nor uses HTTP. File parsing,
+scientific calculations and PDF/image rendering run natively. Prepared exports
+are committed to the restricted native export directory after checking the
+current source context, without sending their payload back through WASM.
+
+Blocking native work runs off the UI thread. Scientific frames are bounded to
+128 MiB plus envelope overhead, with a separate analysis admission lane. One
+admitted repository job bounds
 pending repository work and request copies (maximum 129 MiB for a paired working
 archive replacement, maximum 65 MiB per response), while small native
 control/cancellation messages can be handled separately without waiting for the repository mutex. Dropping a frontend
@@ -110,24 +121,23 @@ a WebView.
 
 ## Build and validation status
 
-The new shell is registered by the root agent only after its host/protocol graph
-is ready. Build checks may compile cached Tauri/GTK/WebKit dependencies; they do
-not launch the GUI or install SDKs. Packaging/signing for all three operating
+Build checks may compile cached Tauri/GTK/WebKit dependencies; they do not launch
+the GUI or install SDKs. Packaging/signing for all three operating
 systems is distinct from a successful native type check and remains explicit.
 No browser, GUI, listener or application HTTP check is required by this shell's
-source integration. The startup ACL/CSP and configuration are reviewable in the
-new crate; actual native host tests live with that host.
+source integration. The startup ACL/CSP and configuration live in the desktop crate; native host
+and analysis transport tests exercise the execution boundary.
 
 Tauri's official [raw request documentation](https://v2.tauri.app/develop/calling-rust/#accessing-raw-request)
 describes the binary invoke boundary; its [capabilities documentation](https://v2.tauri.app/security/capabilities/)
 describes local-window grants and why remote/iframe access must be constrained.
 
-The asset compatibility parser also has three std-only regression fixtures. They
+The asset compatibility parser also has std-only regression fixtures. They
 can be compiled directly without the Tauri/native graph:
 
 ```text
-rustc --edition 2024 --test crates/desktop/tests/assets_guard.rs -o /tmp/collagene-desktop-assets-guard
-/tmp/collagene-desktop-assets-guard
+rustc --edition 2024 --test crates/desktop/tests/assets_guard.rs -o /big/temp/collagene-desktop-assets-guard
+/big/temp/collagene-desktop-assets-guard
 ```
 
 They exercise the actually referenced native main (including a streaming-buffer
@@ -137,8 +147,8 @@ Trunk bootstrap/preload agreement. They do not instantiate WASM or launch a GUI.
 
 ## Native remote controls and independent saves
 
-The shell routes both DTQ working/catalog operations and DSQ remote controls
-through `collagene_rpc`, preserving the one approved main-window capability.
+The shell routes DTQ working/catalog operations, DSQ remote controls and ANQ
+scientific sessions through `collagene_rpc`, preserving the one approved main-window capability.
 Each namespace has its own bounded admission counter and frontend request lane.
 DSQ uses a separate native repository connection; HTTPS never holds the
 working-state host mutex or a working SQLite transaction. Intervening local

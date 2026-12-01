@@ -1,5 +1,5 @@
 //! Clipboard actions apply only to the document and selection captured by the user gesture.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::sources::identity::SourceInfo;
 use crate::workspace::reference_transfer_view::Copied;
 use crate::workspace::reference_transfer_view::PasteOpen;
@@ -63,7 +63,7 @@ pub fn ClipboardActions(
 ) -> impl IntoView {
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u64);
-    let rich_worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let rich_worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     {
         let alive = alive.clone();
@@ -125,7 +125,7 @@ pub fn ClipboardActions(
                     return;
                 }
             };
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(worker) => Rc::new(worker),
                 Err(error) => {
                     message.set(error);

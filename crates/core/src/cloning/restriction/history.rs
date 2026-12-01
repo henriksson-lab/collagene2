@@ -83,7 +83,7 @@ pub(crate) fn current_source<'a>(
     w: &'a Workspace,
     b: &SourceBinding,
 ) -> Result<&'a collagene_model::Molecule, Error> {
-    w.validate()?;
+    w.validate_receipt()?;
     if w.active_document != b.document_id {
         return Err(bad("active source changed; rerun virtual digest"));
     }
@@ -102,7 +102,7 @@ pub fn installation_revision(
     Ok(blake3::hash(
         &postcard::to_allocvec(&(
             "restriction-installation-1",
-            run_lineage::workspace_fingerprint(w)?,
+            run_lineage::workspace_receipt_fingerprint(w)?,
             b,
             product,
         ))
@@ -113,6 +113,7 @@ pub fn installation_revision(
 }
 /// Pure atomic preparation: failure never changes the supplied workspace. The native
 /// archive records exact computational ancestry, not measured chemistry or goal verification.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn prepare_install(
     w: &Workspace,
     b: &SourceBinding,
@@ -120,6 +121,7 @@ pub fn prepare_install(
     options: &InspectionOptions,
     index: usize,
 ) -> Result<PreparedInstallation, Error> {
+    w.validate()?;
     let batch_revision = installation_revision(w, b, enzymes, options, index)?;
     let original = source(w, b)?;
     let role = source_role(b)?;
@@ -145,6 +147,7 @@ pub fn prepare_install(
 }
 /// Install a product reconstructed by a trusted in-crate scientific caller. All producer
 /// metadata must be present before deriving the event; no revision is mutated afterward.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn prepare_fresh_install(
     w: &Workspace,
     b: &SourceBinding,
@@ -152,6 +155,7 @@ pub(crate) fn prepare_fresh_install(
     batch_revision: String,
     description: String,
 ) -> Result<PreparedInstallation, Error> {
+    w.validate()?;
     current_source(w, b)?;
     product.validate()?;
     let histories = DocumentHistory::restore_all(w)?;
@@ -187,6 +191,7 @@ pub(crate) fn prepare_fresh_install(
         batch_revision,
     })
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn install(
     w: &Workspace,
     b: &SourceBinding,
@@ -227,7 +232,7 @@ impl InstalledDigest {
     }
     pub fn validate_archive(&self, w: &Workspace) -> Result<(), Error> {
         self.validate()?;
-        w.validate()?;
+        w.validate_receipt()?;
         if w.active_document != self.document_id {
             return Err(bad("prepared active document differs"));
         }

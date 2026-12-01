@@ -241,7 +241,7 @@ impl DesktopExports {
             control,
         })
     }
-    fn write(
+    pub(crate) fn write(
         &self,
         op: &wire::OperationId,
         suggested: &str,

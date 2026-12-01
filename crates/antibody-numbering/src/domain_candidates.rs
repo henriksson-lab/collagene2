@@ -202,6 +202,7 @@ fn bounded_loop(value: &LoopAssignment) -> bool {
 /// Exhaustive complete-FR4 substitution windows inside the declared loop range
 /// for retained, invariant-anchor best-per-end V results. Suboptimal V paths and
 /// omitted V endpoints are not silently treated as searched or absent domains.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn find_candidates(
     source: &Molecule,
     options: &Options,
@@ -457,6 +458,7 @@ pub fn find_candidates(
     })
 }
 impl Report {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_for(
         &self,
         source: &Molecule,

@@ -1,5 +1,5 @@
 //! One immutable displayed gel report is prepared in a worker and saved under a live-pane guard.
-use crate::{io::download::ExportArtifact, platform::worker};
+use crate::{io::download::ExportArtifact, platform::analysis};
 use collagene_core::{
     output::{
         gel::GelReport,
@@ -62,7 +62,7 @@ pub fn GelPngExport(
             on_notice.run("Preparing the displayed predicted gel as PNG in the background…".into());
             let alive = alive.clone();
             spawn_local(async move {
-                let response = worker::analyze(Request {
+                let response = analysis::analyze(Request {
                     id: token,
                     revision: revision.clone(),
                     job: AnalysisJob::RenderGelImage { request },

@@ -247,6 +247,7 @@ fn groups(fragments: &[Fragment], resolution: f64) -> Vec<Band> {
     }
     bands
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn lane(
     label: &str,
     molecule: &Molecule,
@@ -449,6 +450,7 @@ fn bound_to<T: Serialize + ?Sized>(value: &T, limit: usize) -> Result<(), Error>
 fn bound<T: Serialize + ?Sized>(value: &T) -> Result<(), Error> {
     bound_to(value, MAX_REPORT_BYTES)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn predict_gel(inputs: &[LaneInput], calibration: &Calibration) -> Result<GelReport, Error> {
     calibration.validate()?;
     if inputs.is_empty() || inputs.len() > MAX_LANES {
@@ -557,6 +559,7 @@ fn distinguish(a: &LaneReport, b: &LaneReport, resolution: f64) -> Option<(bool,
         .fold(0., f64::max);
     Some((separation > resolution + 1e-12, separation))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn diagnostic_digests(
     molecules: &[Molecule],
     options: &DiagnosticOptions,

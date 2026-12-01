@@ -10,7 +10,7 @@ pub const MAX_ALIGNMENT_ROWS: usize = 1000;
 pub const MAX_ALIGNMENT_CELLS: usize = 8_000_000;
 pub const MAX_ALIGNMENT_LINE: usize = 65_536;
 pub const MAX_ALIGNMENT_ANNOTATIONS: usize = 20_000;
-const MAX_ATTACHMENT_BYTES: usize = 32 * 1024 * 1024;
+pub(crate) const MAX_ATTACHMENT_BYTES: usize = 32 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
@@ -683,8 +683,23 @@ impl AlignmentDocument {
     }
     /// Validate structure, immutable source hash and stable row derivation. Edited content
     /// remains usable but cannot claim that the original source describes current content.
-    pub fn validate(&self) -> Result<(), Error> {
+    pub fn validate_receipt(&self) -> Result<(), Error> {
         self.validate_content()?;
+        if self.alphabet != self.source.alphabet
+            || self.source.import_name.len() > 4096
+            || self.source.import_name.chars().any(char::is_control)
+            || self
+                .rows
+                .iter()
+                .any(|r| r.source_row_index >= MAX_ALIGNMENT_ROWS)
+        {
+            return Err(bad("alignment source receipt fields changed"));
+        }
+        self.original_bytes()?;
+        Ok(())
+    }
+    pub fn validate(&self) -> Result<(), Error> {
+        self.validate_receipt()?;
         let original = self.source_document()?;
         if self.alphabet != self.source.alphabet {
             return Err(bad(
@@ -807,8 +822,15 @@ impl AlignmentDocument {
     }
     /// Linear ordinary molecules. No external coordinates, confidence or annotations
     /// are copied from an alignment; all-gap rows cannot become empty molecules.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn extract_rows(&self, row_ids: &[String]) -> Result<Vec<Molecule>, Error> {
         self.validate()?;
+        self.extract_rows_receipt(row_ids)
+    }
+    /// Extract only the admitted current typed rows; native use separately checks
+    /// their exact original-file derivation before scientific analysis.
+    pub fn extract_rows_receipt(&self, row_ids: &[String]) -> Result<Vec<Molecule>, Error> {
+        self.validate_receipt()?;
         if row_ids.len() > self.rows.len() {
             return Err(bad("too many selected rows"));
         }
@@ -855,7 +877,13 @@ pub fn save_alignment(doc: &AlignmentDocument) -> Result<Vec<u8>, Error> {
     }
     Ok(bytes)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn load_alignment(bytes: &[u8]) -> Result<AlignmentDocument, Error> {
+    let document = load_alignment_receipt(bytes)?;
+    document.validate()?;
+    Ok(document)
+}
+pub fn load_alignment_receipt(bytes: &[u8]) -> Result<AlignmentDocument, Error> {
     if bytes.len() > MAX_ATTACHMENT_BYTES {
         return Err(Error::TooLarge);
     }
@@ -864,7 +892,7 @@ pub fn load_alignment(bytes: &[u8]) -> Result<AlignmentDocument, Error> {
     if serde_json::to_value(&doc).map_err(|e| bad(e.to_string()))? != raw {
         return Err(bad("alignment JSON is not canonical typed content"));
     }
-    doc.validate()?;
+    doc.validate_receipt()?;
     Ok(doc)
 }
 

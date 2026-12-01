@@ -1,5 +1,5 @@
 //! Explicit revision-bound read/reference evidence; no imported or AI-asserted verdict.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     material::lineage::EventBinding,
     protocol::{
@@ -139,7 +139,7 @@ pub fn TraceValidationPanel(
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
     let alive = Arc::new(AtomicBool::new(true));
-    let active = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let active = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let read_context = Memo::new(move |_| {
         let _ = epoch.get();
         selected
@@ -226,7 +226,7 @@ pub fn TraceValidationPanel(
                     return Err("Selected document/event identities do not match the original read/reference models.".into());
                 }
                 let opts = options.get_untracked()?;
-                let worker = Rc::new(CachedWorker::new()?);
+                let worker = Rc::new(NativeAnalysisSession::new()?);
                 Ok((
                     input, reference, bindings, source, reads, revision, revisions, opts, worker,
                 ))

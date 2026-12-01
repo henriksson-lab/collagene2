@@ -49,6 +49,7 @@ impl Write for Text {
         Ok(())
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export(workspace: &Workspace, request: &Request, format: Format) -> Result<Exported, Error> {
     let report = inspect(workspace, request)?;
     let context_revision =

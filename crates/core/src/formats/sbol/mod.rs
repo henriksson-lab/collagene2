@@ -92,7 +92,7 @@ impl NativeExport {
             &self.derivations,
         ))
     }
-    pub fn validate_binding(&self, context: &str) -> Result<(), Error> {
+    pub fn validate_receipt(&self, context: &str) -> Result<(), Error> {
         if self.context_revision != context
             || context.len() != 64
             || !context
@@ -125,6 +125,11 @@ impl NativeExport {
                 "invalid documentary source roster or issue bounds",
             ));
         }
+        Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn validate_binding(&self, context: &str) -> Result<(), Error> {
+        self.validate_receipt(context)?;
         let doc = exchange::import(&self.bytes).map_err(failure)?;
         let declared = self
             .derivations
@@ -149,7 +154,7 @@ impl NativeExport {
 }
 fn admission(workspace: &Workspace, design: &Design, ids: &Ids) -> Result<(), Error> {
     ids.validate()?;
-    workspace.validate()?;
+    workspace.validate_receipt()?;
     design.validate()?;
     if !design.material_bindings.is_empty() {
         return Err(unsupported(
@@ -162,7 +167,7 @@ pub fn design_revision(workspace: &Workspace, design: &Design, ids: &Ids) -> Res
     admission(workspace, design, ids)?;
     hash(&(
         DOMAIN,
-        lineage::workspace_fingerprint(workspace)?,
+        lineage::workspace_receipt_fingerprint(workspace)?,
         design,
         ids,
     ))
@@ -182,11 +187,12 @@ pub fn selected_revision(
     hash(&(
         DOMAIN,
         "selected",
-        lineage::workspace_fingerprint(workspace)?,
+        lineage::workspace_receipt_fingerprint(workspace)?,
         matrix,
         ids,
     ))
 }
+#[cfg(not(target_arch = "wasm32"))]
 struct Builder<'a> {
     namespace: &'a str,
     scope: String,
@@ -199,6 +205,7 @@ struct Builder<'a> {
     derivations: Vec<String>,
     activity: String,
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl<'a> Builder<'a> {
     fn new(workspace: &'a Workspace, ids: &'a Ids, context: &str) -> Result<Self, Error> {
         let mut this = Self {
@@ -561,6 +568,7 @@ impl<'a> Builder<'a> {
         Ok(result)
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn template(
     builder: &mut Builder<'_>,
     design: &Design,
@@ -619,6 +627,7 @@ fn template(
     )?;
     Ok(features)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn derivation(
     builder: &mut Builder<'_>,
     id: String,
@@ -661,11 +670,13 @@ fn derivation(
     Ok(())
 }
 /// Export the actual Cartesian source-choice domain; not selected construct recipes.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export_design(
     workspace: &Workspace,
     design: &Design,
     ids: &Ids,
 ) -> Result<NativeExport, Error> {
+    workspace.validate()?;
     let context = design_revision(workspace, design, ids)?;
     let mut builder = Builder::new(workspace, ids, &context)?;
     let choices = design
@@ -701,11 +712,13 @@ pub fn export_design(
 }
 /// Explicit authored tuples stay separate singleton derivations. There is no
 /// implicit Cartesian closure over this selected, potentially correlated set.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export_selected(
     workspace: &Workspace,
     matrix: &SelectedMatrix,
     ids: &Ids,
 ) -> Result<NativeExport, Error> {
+    workspace.validate()?;
     let context = selected_revision(workspace, matrix, ids)?;
     let mut builder = Builder::new(workspace, ids, &context)?;
     let mut selected = BTreeMap::<(usize, String), String>::new();
@@ -795,7 +808,7 @@ pub fn implementation_revision(
     ids: &Ids,
 ) -> Result<String, Error> {
     ids.validate()?;
-    workspace.validate()?;
+    workspace.validate_receipt()?;
     if claim.statement.trim().is_empty()
         || claim.statement.len() > 4096
         || claim.statement.chars().any(char::is_control)
@@ -808,18 +821,20 @@ pub fn implementation_revision(
     hash(&(
         DOMAIN,
         "implementation",
-        lineage::workspace_fingerprint(workspace)?,
+        lineage::workspace_receipt_fingerprint(workspace)?,
         claim,
         ids,
     ))
 }
 /// Explicit physical claim only. The caller's statement remains documentary;
 /// native retention or computational verification does not prove fabrication.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export_implementation(
     workspace: &Workspace,
     claim: &PhysicalImplementationClaim,
     ids: &Ids,
 ) -> Result<NativeExport, Error> {
+    workspace.validate()?;
     let context = implementation_revision(workspace, claim, ids)?;
     let mut builder = Builder::new(workspace, ids, &context)?;
     let (component, _) = builder.event(&claim.event)?;

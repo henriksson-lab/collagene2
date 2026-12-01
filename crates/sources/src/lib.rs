@@ -1,6 +1,10 @@
 //! URL/source adapters, separate from the network-free scientific core.
-//! Public resolution and provenance attachment also compile for browser WASM.
-use collagene_core::formats::sequence::{self as formats, ImportReport, MAX_IMPORT_BYTES};
+//! Source identifiers and catalog DTOs stay available to browser controls; acquisition
+//! parsing and provider provenance validation run on the native host.
+use collagene_core::formats::sequence::MAX_IMPORT_BYTES;
+#[cfg(not(target_arch = "wasm32"))]
+use collagene_core::formats::sequence::{self as formats, ImportReport};
+#[cfg(not(target_arch = "wasm32"))]
 use collagene_model::Molecule;
 use std::{
     fmt,
@@ -536,6 +540,7 @@ pub fn detect_format(bytes: &[u8]) -> Result<DownloadFormat, SourceError> {
         Err(SourceError::UnexpectedContent)
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn returned_accession(m: &Molecule) -> Option<String> {
     m.original_genbank
         .as_ref()
@@ -544,6 +549,7 @@ fn returned_accession(m: &Molecule) -> Option<String> {
         .and_then(|id| accession(id, false))
         .filter(|id| id.contains('.'))
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn validate_genbank_lengths(molecules: &[Molecule]) -> Result<(), SourceError> {
     for m in molecules {
         let raw = m
@@ -568,6 +574,7 @@ fn validate_genbank_lengths(molecules: &[Molecule]) -> Result<(), SourceError> {
 /// Apply the shared parser and attach non-secret provenance after a completed download.
 /// Hosted/native acquisition supplies the completed response and actual UTC retrieval time.
 /// Browser source controls use the source gateway rather than provider fetches.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn annotate_import(
     report: &mut ImportReport,
     source: &Source,
@@ -595,6 +602,7 @@ pub fn annotate_import(
 
 // Only fresh shared-parser output reaches this provider stage. Original FASTA
 // record retention belongs exclusively to the core format owner.
+#[cfg(not(target_arch = "wasm32"))]
 fn annotate_canonical(
     report: &mut ImportReport,
     source: &Source,
@@ -758,6 +766,7 @@ fn annotate_canonical(
         .map_err(|_| SourceError::TooLarge)?;
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn import_download(
     source: &Source,
     bytes: &[u8],

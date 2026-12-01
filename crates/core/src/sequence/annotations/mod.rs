@@ -202,21 +202,46 @@ pub(crate) fn retained_reference_projection(source: &Molecule) -> ReferenceProje
         previous_feature_indices: vec![],
     }
 }
-pub fn reverse_complement(source: &Molecule) -> Result<Molecule, Error> {
-    reverse_complement_native(source, false).map(|(molecule, _)| molecule)
+#[derive(Clone, Copy)]
+pub(crate) enum TransformAdmission {
+    Receipt,
+    #[cfg(not(target_arch = "wasm32"))]
+    Native,
 }
+#[cfg(not(target_arch = "wasm32"))]
+pub fn reverse_complement(source: &Molecule) -> Result<Molecule, Error> {
+    reverse_complement_inner(source, false, TransformAdmission::Native)
+        .map(|(molecule, _)| molecule)
+}
+pub fn reverse_complement_receipt(source: &Molecule) -> Result<Molecule, Error> {
+    reverse_complement_inner(source, false, TransformAdmission::Receipt)
+        .map(|(molecule, _)| molecule)
+}
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn reverse_complement_with_projection(
     source: &Molecule,
 ) -> Result<(Molecule, ReferenceProjectionReceipt), Error> {
-    let (molecule, projection) = reverse_complement_native(source, true)?;
+    let (molecule, projection) =
+        reverse_complement_inner(source, true, TransformAdmission::Native)?;
     Ok((
         molecule,
         projection.ok_or_else(|| unsupported("native reference projection unavailable"))?,
     ))
 }
-fn reverse_complement_native(
+pub(crate) fn reverse_complement_receipt_with_projection(
+    source: &Molecule,
+) -> Result<(Molecule, ReferenceProjectionReceipt), Error> {
+    let (molecule, projection) =
+        reverse_complement_inner(source, true, TransformAdmission::Receipt)?;
+    Ok((
+        molecule,
+        projection.ok_or_else(|| unsupported("reference projection unavailable"))?,
+    ))
+}
+fn reverse_complement_inner(
     source: &Molecule,
     capture: bool,
+    admission: TransformAdmission,
 ) -> Result<(Molecule, Option<ReferenceProjectionReceipt>), Error> {
     ensure_document_transform(source)?;
     let n = source.sequence.len();
@@ -235,18 +260,32 @@ fn reverse_complement_native(
         projection,
         "reverse complement",
     )?;
-    if source.metadata.contains_key("trace_original_base64") {
-        // Validate the old view, then update orientation without changing original attachment bytes.
-        let trace =
-            crate::review::reads::traces::trace_from_molecule(source)?.reverse_complement()?;
-        let view = trace.attached_molecule()?;
-        for key in [
-            "trace_orientation",
-            "trace_source_hash",
-            "trace_attachment_note",
-        ] {
-            if let Some(value) = view.metadata.get(key) {
-                result.metadata.insert(key.into(), value.clone());
+    match admission {
+        TransformAdmission::Receipt => {
+            if source.metadata.contains_key("trace_original_base64") {
+                crate::review::reads::traces::reverse_complement_attachment_receipt(
+                    source,
+                    &mut result,
+                )?;
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        TransformAdmission::Native => {
+            if source.metadata.contains_key("trace_original_base64") {
+                // Validate the old view, then update orientation without changing original attachment bytes.
+                let trace = crate::review::reads::traces::trace_from_molecule(source)?
+                    .reverse_complement()?;
+                let view = trace.attached_molecule()?;
+                for key in [
+                    "trace_orientation",
+                    "trace_source_hash",
+                    "trace_attachment_note",
+                    crate::review::reads::traces::VIEW_SEQUENCE_HASH,
+                ] {
+                    if let Some(value) = view.metadata.get(key) {
+                        result.metadata.insert(key.into(), value.clone());
+                    }
+                }
             }
         }
     }

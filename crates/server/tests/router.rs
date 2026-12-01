@@ -2168,3 +2168,119 @@ async fn static_gzip_negotiation_respects_explicit_refusal_and_wildcards() {
         );
     }
 }
+
+#[tokio::test]
+async fn analysis_authenticates_and_pins_lab_before_reading_session_frames() {
+    use collagene_analysis_transport as analysis;
+    let (app, auth) = fixture(Limits::default());
+    let polled = Arc::new(AtomicUsize::new(0));
+    for (token, origin, lab, status) in [
+        (
+            "Bearer wrong",
+            "https://lab.example",
+            auth.lab.as_str(),
+            StatusCode::UNAUTHORIZED,
+        ),
+        (
+            auth.authorization.as_str(),
+            "https://elsewhere.example",
+            auth.lab.as_str(),
+            StatusCode::FORBIDDEN,
+        ),
+        (
+            auth.authorization.as_str(),
+            "https://lab.example",
+            "lab-ffffffffffffffffffffffffffffffff",
+            StatusCode::PRECONDITION_FAILED,
+        ),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(analysis::PATH)
+                    .header(header::AUTHORIZATION, token)
+                    .header(header::HOST, "lab.example")
+                    .header(header::ORIGIN, origin)
+                    .header(collagene_server::EXPECTED_LAB_HEADER, lab)
+                    .header(header::CONTENT_TYPE, analysis::MEDIA_TYPE)
+                    .body(Body::new(PendingBody(polled.clone())))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), status);
+    }
+    assert_eq!(polled.load(Ordering::SeqCst), 0);
+    let command = analysis::Request {
+        request_id: 4,
+        session: analysis::SessionId::new([9; 16]).unwrap(),
+        command: analysis::Command::Close,
+    };
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(analysis::PATH)
+                .header(header::AUTHORIZATION, auth.authorization)
+                .header(header::HOST, "lab.example")
+                .header(header::ORIGIN, "https://lab.example")
+                .header(collagene_server::EXPECTED_LAB_HEADER, auth.lab.as_str())
+                .header(header::CONTENT_TYPE, analysis::MEDIA_TYPE)
+                .body(Body::from(analysis::encode_request(&command).unwrap()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let response = analysis::decode_response_for(
+        &to_bytes(response.into_body(), analysis::MAX_RESPONSE_BYTES)
+            .await
+            .unwrap(),
+        &command,
+    )
+    .unwrap();
+    assert_eq!(response.outcome, analysis::Outcome::Closed);
+}
+
+#[tokio::test]
+async fn public_metadata_has_only_bounded_immutable_catalogs_and_checks_origin() {
+    use collagene_analysis_transport::metadata;
+    let (app, _) = fixture(Limits::default());
+    let denied = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(metadata::PATH)
+                .header(header::HOST, "lab.example")
+                .header(header::ORIGIN, "https://elsewhere.example")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri(metadata::PATH)
+                .header(header::HOST, "lab.example")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()[header::CONTENT_TYPE],
+        metadata::MEDIA_TYPE
+    );
+    let bytes = to_bytes(response.into_body(), metadata::MAX_RESPONSE_BYTES)
+        .await
+        .unwrap();
+    let snapshot = metadata::decode_response(&bytes).unwrap();
+    assert!(!snapshot.antibody.is_empty());
+    assert!(!snapshot.enzymes.is_empty());
+    assert!(!snapshot.ligation.is_empty());
+}

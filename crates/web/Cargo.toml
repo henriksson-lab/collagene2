@@ -6,6 +6,9 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+collagene-enzyme-catalog = { path = "../enzyme-catalog" }
+collagene-antibody-numbering = { path = "../antibody-numbering" }
+collagene-analysis-transport = { path = "../analysis-transport" }
 collagene-assembly-standards = { path = "../assembly-standards" }
 collagene-oligo-binding = { path = "../oligo-binding" }
 collagene-model = { path = "../model" }
@@ -31,4 +34,4 @@ wasm-bindgen-futures = "0.4"
 js-sys = "=0.3.105"
 futures-channel = "0.3"
 futures-util = { version = "0.3", features = ["std"] }
-web-sys = { version = "=0.3.105", features = ["Selection", "Clipboard", "ClipboardEvent", "DataTransfer", "Navigator", "Window", "Location", "Request", "RequestInit", "RequestCredentials", "RequestRedirect", "RequestMode", "Response", "Headers", "AbortController", "AbortSignal", "ReadableStream", "ReadableStreamDefaultReader", "Document", "NodeList", "HtmlElement", "CssStyleDeclaration", "Element", "HtmlInputElement", "HtmlTextAreaElement", "HtmlCanvasElement", "CanvasRenderingContext2d", "TextMetrics", "WebGl2RenderingContext", "WebGlProgram", "WebGlShader", "WebGlBuffer", "WebGlUniformLocation", "WebGlTexture", "Event", "MouseEvent", "PointerEvent", "WheelEvent", "DomRect", "ResizeObserver", "File", "FileList", "Blob", "BlobPropertyBag", "Url", "Storage", "console", "KeyboardEvent", "Worker", "MessageEvent", "DedicatedWorkerGlobalScope", "IdbFactory", "IdbOpenDbRequest", "IdbDatabase", "IdbRequest", "IdbTransaction", "IdbTransactionMode", "IdbObjectStore", "IdbKeyRange", "DomException"] }
+web-sys = { version = "=0.3.105", features = ["Selection", "Clipboard", "ClipboardEvent", "DataTransfer", "Navigator", "Window", "Location", "Request", "RequestInit", "RequestCredentials", "RequestRedirect", "RequestMode", "Response", "Headers", "AbortController", "AbortSignal", "ReadableStream", "ReadableStreamDefaultReader", "Document", "NodeList", "HtmlElement", "CssStyleDeclaration", "Element", "HtmlInputElement", "HtmlTextAreaElement", "HtmlCanvasElement", "CanvasRenderingContext2d", "TextMetrics", "WebGl2RenderingContext", "WebGlProgram", "WebGlShader", "WebGlBuffer", "WebGlUniformLocation", "WebGlTexture", "Event", "MouseEvent", "PointerEvent", "WheelEvent", "DomRect", "ResizeObserver", "File", "FileList", "Blob", "BlobPropertyBag", "Url", "Storage", "console", "KeyboardEvent", "IdbFactory", "IdbOpenDbRequest", "IdbDatabase", "IdbRequest", "IdbTransaction", "IdbTransactionMode", "IdbObjectStore", "IdbKeyRange", "DomException"] }

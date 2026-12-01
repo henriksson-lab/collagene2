@@ -1,7 +1,7 @@
 //! Opt-in documentary formulation/assay review inside Virtual digest.
 use super::reaction_conditions_model::{Capture, Draft, celsius};
 use crate::{
-    history::run_origin_model::PinnedOrigin, platform::worker::CachedWorker,
+    history::run_origin_model::PinnedOrigin, platform::analysis::NativeAnalysisSession,
     sources::identity::SourceInfo,
 };
 use collagene_core::{
@@ -33,7 +33,7 @@ fn update_draft(draft: Signal<Draft>, on_change: Callback<Draft>, update: impl F
 
 #[component]
 pub(crate) fn ReactionConditionsPanel(
-    catalog: StoredValue<Result<Arc<catalog::Catalog>, String>>,
+    catalog: StoredValue<Result<Arc<catalog::browsing::BrowsingCatalog>, String>>,
     selection: Memo<Result<CatalogSelection, String>>,
     source: Memo<Option<SourceInfo>>,
     epoch: RwSignal<u64>,
@@ -51,7 +51,7 @@ pub(crate) fn ReactionConditionsPanel(
     let status = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u64);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let stop = Callback::new(move |()| {
         generation.update(|g| *g = g.wrapping_add(1));
@@ -134,7 +134,7 @@ pub(crate) fn ReactionConditionsPanel(
                 let origin_snapshot = origin.get_untracked();
                 stop.run(());
                 report.set(None);
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 worker.set_value(Some(w.clone()));
                 busy.set(true);
                 Ok((
@@ -403,7 +403,7 @@ pub(crate) fn ReactionConditionsPanel(
     }
 }
 fn context_options(
-    c: StoredValue<Result<Arc<catalog::Catalog>, String>>,
+    c: StoredValue<Result<Arc<catalog::browsing::BrowsingCatalog>, String>>,
     s: Memo<Result<CatalogSelection, String>>,
     d: Signal<Draft>,
     temperature: bool,

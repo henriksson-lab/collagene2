@@ -1,7 +1,7 @@
 //! Typed RNA declarations with cancellable worker analysis and exact-event saves.
 use crate::biology::rna_model;
 use crate::biology::rna_model::Capture;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
     documents::rna_history,
@@ -147,7 +147,7 @@ pub fn RnaPanel(
     let report = RwSignal::new(None::<(Capture, rna::Report)>);
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     Effect::new(move |_| {
         draft.with(|_| ());
@@ -223,7 +223,7 @@ pub fn RnaPanel(
                     return;
                 }
             };
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(w) => Rc::new(w),
                 Err(e) => {
                     status.set(e);

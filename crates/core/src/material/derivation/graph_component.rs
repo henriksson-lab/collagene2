@@ -87,6 +87,7 @@ pub(super) fn input_events(origin: &graph_history::Capsule) -> Result<Vec<EventB
     Ok(events)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn fresh(
     request: &Request,
     origin: &graph_history::Capsule,

@@ -16,9 +16,7 @@ pub(super) fn profile_binding(
             "profile binding needs explicit bounded source/orientation lists".into(),
         ));
     }
-    let bytes = serde_json::to_vec(&(revisions, reverse, overlaps, circular, options))
-        .map_err(|e| Error::Format(e.to_string()))?;
-    Ok(blake3::hash(&bytes).to_hex().to_string())
+    crate::encoding::bounded_json::hash(&(revisions, reverse, overlaps, circular, options))
 }
 pub fn overlap_profile_revision(
     molecules: &[Molecule],
@@ -43,9 +41,8 @@ pub fn overlap_profile_revision(
 pub fn alignment_revision(
     document: &crate::formats::alignment::AlignmentDocument,
 ) -> Result<String, Error> {
-    Ok(
-        blake3::hash(&crate::formats::alignment::save_alignment(document)?)
-            .to_hex()
-            .to_string(),
-    )
+    document.validate_receipt()?;
+    // Stream the exact current JSON archive encoding. Native save/load separately
+    // validate the original file format and source-row correspondence.
+    crate::encoding::bounded_json::hash(document)
 }

@@ -10,7 +10,7 @@ use crate::cloning::preparation::cloning_methods_model::Mode;
 use crate::cloning::preparation::cloning_methods_model::OverlapInput;
 use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
 use crate::cloning::preparation::review::TargetContext;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::primers::primer_picker::ResolveRequest;
 use crate::sources::identity::SourceInfo;
 use collagene_core::cloning::pcr::primers::design::{Criteria, PrimerSearchSettings};
@@ -190,7 +190,7 @@ pub fn AssemblyWorkspace(
     let busy = RwSignal::new(false);
     let status = RwSignal::new(String::new());
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -448,7 +448,7 @@ pub fn AssemblyWorkspace(
                 workspace: frame,
             }
         };
-        let current = match CachedWorker::new() {
+        let current = match NativeAnalysisSession::new() {
             Ok(v) => Rc::new(v),
             Err(e) => {
                 status.set(e);
@@ -1465,7 +1465,7 @@ fn JunctionEditor(
     let status = RwSignal::new(String::new());
     let pending = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -1712,7 +1712,7 @@ fn JunctionEditor(
                     AnalysisJob::DesignSelectiveAssemblyPrimers { inputs, request },
                 )
             };
-            let w = Rc::new(CachedWorker::new()?);
+            let w = Rc::new(NativeAnalysisSession::new()?);
             Ok((job, sources, revision, w))
         })();
         let (job, sources, revision, w) = match prepared {

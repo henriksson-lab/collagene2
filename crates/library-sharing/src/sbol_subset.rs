@@ -1,5 +1,7 @@
 //! Explicitly reviewed documentary SBOL projection. Native identities never change.
-use crate::{Error, Export, Inventory, Projection, Selection, Workspace, sbol_source};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::sbol_source;
+use crate::{Error, Export, Inventory, Projection, Selection, Workspace};
 use collagene_core::documents::workspace::{self, WorkspaceAttachment};
 use collagene_design_exchange::{self as sbol, subset};
 use serde::{Deserialize, Serialize};
@@ -21,7 +23,7 @@ pub struct Receipt {
     pub original_bytes_included: bool,
     pub derivation: String,
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewEntry {
     pub original_hash: String,
     pub subset_hash: String,
@@ -30,15 +32,16 @@ pub struct ReviewEntry {
     pub retained_objects: usize,
 }
 /// Local review only. No omitted names, identities, or values are exposed here.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PublicationReview {
     entries: Vec<ReviewEntry>,
     inventory: Inventory,
     binding: String,
     choices: PublicationChoices,
 }
-/// An opaque native/UI acknowledgement, never deserializable wire authority.
-#[derive(Debug, Clone)]
+/// A source-bound acknowledgement. Native publication always recomputes the
+/// complete review before comparing this declaration; it grants no authority.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReviewedPublication {
     binding: String,
     choices: PublicationChoices,
@@ -57,17 +60,21 @@ impl PublicationReview {
         }
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn denied(reason: &'static str) -> Error {
     Error::SbolSource(reason)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn digest(bytes: &[u8]) -> String {
     blake3::hash(bytes).to_hex().to_string()
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn hash(s: &str) -> bool {
     s.len() == 64
         && s.bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn encode(receipt: &Receipt) -> Result<Vec<u8>, Error> {
     let bytes = serde_json::to_vec(receipt).map_err(|_| denied("receipt encoding failed"))?;
     if bytes.len() > MAX_RECEIPT_BYTES {
@@ -75,6 +82,7 @@ fn encode(receipt: &Receipt) -> Result<Vec<u8>, Error> {
     }
     Ok(bytes)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn read_receipt(a: &WorkspaceAttachment) -> Result<Receipt, Error> {
     if a.kind != RECEIPT_KIND
         || a.media_type != "application/json"
@@ -100,6 +108,7 @@ fn read_receipt(a: &WorkspaceAttachment) -> Result<Receipt, Error> {
     }
     Ok(r)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn pairs(roots: &subset::SequenceChoices) -> BTreeSet<(String, String)> {
     roots
         .iter()
@@ -108,6 +117,7 @@ fn pairs(roots: &subset::SequenceChoices) -> BTreeSet<(String, String)> {
 }
 /// An original-absent receipt checks scope and exact canonical bytes only. Its
 /// claimed derivation and omission counts cannot be proved without the original.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn received_assets(
     source: &Workspace,
     original: &str,
@@ -168,6 +178,7 @@ pub(crate) fn received_assets(
     }
     Ok((assets, used))
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn make(
     source: &Workspace,
     selection: &Selection,
@@ -184,7 +195,7 @@ fn make(
     let mut entries = Vec::new();
     for (original, roots) in claims {
         let a=source.attachments.get(&original).ok_or_else(||denied("review requires exact original bytes; received documentary subsets can be republished through ordinary closure"))?;
-        if a.kind != sbol_source::KIND
+        if a.kind != crate::SBOL_SOURCE_ATTACHMENT_KIND
             || a.media_type != "application/ld+json"
             || digest(&a.bytes) != original
         {
@@ -290,6 +301,7 @@ fn make(
     };
     Ok((review, projection))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn prepare_documentary_subset(
     source: &Workspace,
     selection: &Selection,
@@ -297,6 +309,7 @@ pub fn prepare_documentary_subset(
 ) -> Result<PublicationReview, Error> {
     Ok(make(source, selection, choices)?.0)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn project_document_closure_reviewed(
     source: &Workspace,
     selection: &Selection,
@@ -310,6 +323,7 @@ pub fn project_document_closure_reviewed(
     }
     Ok(projection)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn document_closure_reviewed(
     source: &Workspace,
     selection: &Selection,
@@ -326,13 +340,14 @@ pub fn document_closure_reviewed(
 
 /// Local-only choice UI data. Never copied into a documentary receipt unless a
 /// sequence is explicitly chosen. Reachability follows structure, not all graphs.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChoiceRequirement {
     pub original_hash: String,
     pub component_iri: String,
     pub available_sequences: BTreeSet<String>,
     pub required_sequences: BTreeSet<String>,
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn choice_requirements(
     source: &Workspace,
     selection: &Selection,
@@ -345,7 +360,7 @@ pub fn choice_requirements(
             .attachments
             .get(&hash)
             .ok_or_else(|| denied("choice review requires exact original source"))?;
-        if a.kind != sbol_source::KIND
+        if a.kind != crate::SBOL_SOURCE_ATTACHMENT_KIND
             || a.media_type != "application/ld+json"
             || digest(&a.bytes) != hash
         {

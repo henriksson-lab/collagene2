@@ -235,10 +235,11 @@ pub fn revision(workspace: &Workspace, request: &Request) -> Result<String, Erro
         CONTRACT,
         crate::verification::ENGINE_VERSION,
         cloning_outputs::ENGINE_VERSION,
-        run_lineage::workspace_fingerprint(workspace)?,
+        run_lineage::workspace_receipt_fingerprint(workspace)?,
         request,
     ))
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn target_event(
     workspace: &mut Workspace,
     resolved: &design::Resolved,
@@ -335,10 +336,12 @@ fn target_event(
     Ok(target)
 }
 impl ReleaseSession {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn begin(workspace: Workspace, request: Request) -> Result<Self, Error> {
+        workspace.validate()?;
         let context_revision = revision(&workspace, &request)?;
         let record = batch::load(&workspace, &request.batch_hash)?;
-        let source_workspace_fingerprint = run_lineage::workspace_fingerprint(&workspace)?;
+        let source_workspace_fingerprint = run_lineage::workspace_receipt_fingerprint(&workspace)?;
         Ok(Self {
             working: Some(workspace),
             record,
@@ -360,6 +363,7 @@ impl ReleaseSession {
             row: self.rows.last().cloned(),
         }
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn advance(&mut self, context: &str, index: usize) -> Result<Progress, Error> {
         if context != self.context_revision {
             return Err(bad("release context changed"));
@@ -487,14 +491,18 @@ impl ReleaseSession {
     }
     /// Browser integration verifies the actual live frame before one IndexedDB
     /// transaction; a changed original frame never receives a partial rebase.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn finish_to(self, current: &Workspace, context: &str) -> Result<Commit, Error> {
-        if run_lineage::workspace_fingerprint(current)? != self.source_workspace_fingerprint {
+        current.validate()?;
+        if run_lineage::workspace_receipt_fingerprint(current)? != self.source_workspace_fingerprint
+        {
             return Err(bad("source workspace changed; release was not installed"));
         }
         self.into_commit(context)
     }
     /// Immutable WorkspaceRef/MCP path. Host still verifies the returned source
     /// fingerprint against the explicitly imported original workspace reference.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn into_commit(mut self, context: &str) -> Result<Commit, Error> {
         if context != self.context_revision
             || self.failure.is_some()
@@ -697,6 +705,7 @@ impl Manifest {
     /// Fresh export/release reuse must use this
     /// before verification: verifying a forged plan against a forged target alone
     /// would otherwise turn an imported self-target into apparent agreement.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_current_declarations(
         &self,
         workspace: &Workspace,
@@ -732,7 +741,7 @@ impl Manifest {
                 .attachments
                 .get(&row.output.run.attachment_hash)
                 .ok_or_else(|| bad("released run unavailable"))?;
-            let run = run_lineage::load_run_record(&asset.bytes)?;
+            let run = run_lineage::load_run_record_receipt(&asset.bytes)?;
             if run.plan_revision != crate::planning::plan::DesignPlan::revision(&plan) {
                 return Err(bad(
                     "released plan differs from the explicitly declared per-construct preparation/method",
@@ -835,7 +844,7 @@ impl Manifest {
             {
                 return Err(bad("released run attachment differs"));
             }
-            let run = run_lineage::load_run_record(&asset.bytes)?;
+            let run = run_lineage::load_run_record_receipt(&asset.bytes)?;
             if run.run_id != row.output.run.run_id
                 || run.target != row.target
                 || run.assessment.engine_version != self.engine_version
@@ -921,16 +930,21 @@ impl Commit {
         {
             return Err(bad("release install context changed"));
         }
-        self.validate()
+        self.validate_receipt()
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate(&self) -> Result<(), Error> {
+        self.workspace.validate()?;
+        self.validate_receipt()
+    }
+    pub fn validate_receipt(&self) -> Result<(), Error> {
         if !digest(&self.context_revision)
             || !digest(&self.source_workspace_fingerprint)
             || !digest(&self.manifest_hash)
         {
             return Err(bad("invalid release commit identity"));
         }
-        self.workspace.validate()?;
+        self.workspace.validate_receipt()?;
         let asset = self
             .workspace
             .attachments

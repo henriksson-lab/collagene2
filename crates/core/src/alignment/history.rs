@@ -135,7 +135,7 @@ fn workspace_guard(frame: &Workspace) -> Result<(), Error> {
             collagene_model::bounds::model_preflight(&[&input.molecule])?;
         }
     }
-    frame.validate()
+    frame.validate_receipt()
 }
 fn resolve<'a>(frame: &'a Workspace, binding: &EventBinding) -> Result<&'a Molecule, Error> {
     binding_guard(binding)?;
@@ -162,11 +162,19 @@ fn resolve<'a>(frame: &'a Workspace, binding: &EventBinding) -> Result<&'a Molec
 fn validate_record(frame: &Workspace, record: &Record) -> Result<(), Error> {
     record.validate_documentary()?;
     if let Some(evidence) = &record.design_consensus {
-        evidence.validate_sources(frame, &record.report)?;
+        evidence.validate_source_receipt(frame, &record.report)?;
     } else {
         let reference = resolve(frame, &record.reference)?;
         let query = resolve(frame, &record.query)?;
         record.report.validate_sources(reference, query)?;
+    }
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn validate_native_sources(frame: &Workspace, record: &Record) -> Result<(), Error> {
+    if let Some(evidence) = &record.design_consensus {
+        evidence.validate_sources(frame, &record.report)?;
     }
     Ok(())
 }
@@ -188,7 +196,15 @@ impl Write for Limited {
 /// Retain an already privately computed, event-bound comparison without running
 /// alignment again. The host must check its live draft/epoch before installation.
 /// This function changes only the attachment map in its returned workspace.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn capture(frame: &Workspace, record: &Record) -> Result<(Workspace, String), Error> {
+    frame.validate()?;
+    validate_native_sources(frame, record)?;
+    let result = capture_receipt(frame, record)?;
+    result.0.validate()?;
+    Ok(result)
+}
+pub fn capture_receipt(frame: &Workspace, record: &Record) -> Result<(Workspace, String), Error> {
     workspace_guard(frame)?;
     validate_record(frame, record)?;
     // Preserve the complete current record, including optional semantic evidence.
@@ -217,7 +233,7 @@ pub fn capture(frame: &Workspace, record: &Record) -> Result<(Workspace, String)
             bytes: encoded.0,
         },
     );
-    staged.validate()?;
+    staged.validate_receipt()?;
     Ok((staged, hash))
 }
 
@@ -254,7 +270,10 @@ fn load_guarded(frame: &Workspace, hash: &str) -> Result<Record, Error> {
 /// persisted or restored; explicit worker recomputation is a separate action.
 pub fn load(frame: &Workspace, hash: &str) -> Result<Record, Error> {
     workspace_guard(frame)?;
-    load_guarded(frame, hash)
+    let record = load_guarded(frame, hash)?;
+    #[cfg(not(target_arch = "wasm32"))]
+    validate_native_sources(frame, &record)?;
+    Ok(record)
 }
 
 /// List every retained pairwise review within the existing workspace budget.
@@ -272,6 +291,8 @@ pub fn list(frame: &Workspace) -> Result<Vec<Summary>, Error> {
             continue;
         }
         let record = load_guarded(frame, hash)?;
+        #[cfg(not(target_arch = "wasm32"))]
+        validate_native_sources(frame, &record)?;
         summaries.push(Summary {
             attachment_hash: hash.clone(),
             reference_name: resolve(frame, &record.reference)?.name.clone(),

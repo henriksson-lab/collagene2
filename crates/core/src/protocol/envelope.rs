@@ -10,7 +10,8 @@ pub(super) const WORKSPACE_REQUEST_SELECTORS: &[u32] = &[
     128, 129, 132, 133, 140, 145, 146, 150, 153, 154, 156, 157, 158, 159, 160, 161, 163, 164, 165,
     166, 167, 168, 169, 171, 172, 173, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186,
     187, 188, 189, 190, 191, 197, 212, 214, 215, 218, 220, 221, 224, 225, 226, 227, 228, 229, 238,
-    239, 240, 241, 242, 243, 244, 247, 249, 250,
+    239, 240, 241, 242, 243, 244, 247, 249, 250, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261,
+    262, 263,
 ];
 
 fn current_version(magic: &[u8; 4]) -> u16 {
@@ -47,6 +48,27 @@ impl postcard::ser_flavors::Flavor for BoundedPayload {
         Ok(self.bytes)
     }
 }
+struct PayloadCount {
+    bytes: usize,
+    limit: usize,
+}
+impl postcard::ser_flavors::Flavor for PayloadCount {
+    type Output = usize;
+    fn try_push(&mut self, _: u8) -> Result<(), postcard::Error> {
+        self.try_extend(&[0])
+    }
+    fn try_extend(&mut self, bytes: &[u8]) -> Result<(), postcard::Error> {
+        self.bytes = self
+            .bytes
+            .checked_add(bytes.len())
+            .filter(|n| *n <= self.limit)
+            .ok_or(postcard::Error::SerializeBufferFull)?;
+        Ok(())
+    }
+    fn finalize(self) -> Result<usize, postcard::Error> {
+        Ok(self.bytes)
+    }
+}
 pub(crate) fn encode<T: Serialize>(magic: &[u8; 4], value: &T) -> Result<Vec<u8>, Error> {
     encode_with_limit(magic, value, MAX_IMPORT_BYTES)
 }
@@ -55,10 +77,25 @@ pub(super) fn encode_with_limit<T: Serialize>(
     value: &T,
     maximum: usize,
 ) -> Result<Vec<u8>, Error> {
+    let length = postcard::serialize_with_flavor(
+        value,
+        PayloadCount {
+            bytes: 0,
+            limit: maximum,
+        },
+    )
+    .map_err(|error| match error {
+        postcard::Error::SerializeBufferFull => Error::TooLarge,
+        _ => Error::Format(error.to_string()),
+    })?;
+    let mut buffer = Vec::new();
+    buffer
+        .try_reserve_exact(length)
+        .map_err(|_| Error::TooLarge)?;
     let payload = postcard::serialize_with_flavor(
         value,
         BoundedPayload {
-            bytes: Vec::new(),
+            bytes: buffer,
             limit: maximum,
         },
     )

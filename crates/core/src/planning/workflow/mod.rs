@@ -1,11 +1,12 @@
-use collagene_core::{
+#[cfg(not(target_arch = "wasm32"))]
+use crate::verification::{
+    engine::plan_target_matches,
+    evidence::{Status, VerificationReport},
+};
+use crate::{
     chemistry::Strand,
     planning::plan::{DesignPlan, Operation, OrientedSource, PlanInput, Source},
     sequence::analysis::Primer,
-    verification::{
-        engine::plan_target_matches,
-        evidence::{Status, VerificationReport},
-    },
 };
 use collagene_model::{Alphabet, Molecule, Sequence, Topology};
 use serde::{Deserialize, Serialize};
@@ -53,9 +54,10 @@ pub struct Workflow {
     pub builder: Option<Builder>,
     pub plan: DesignPlan,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Assessment {
-    pub label: &'static str,
+    pub label: String,
     pub detail: String,
     pub product: Option<Molecule>,
 }
@@ -80,6 +82,7 @@ impl Workflow {
         }
     }
     /// Rebuild derived steps; incomplete builder drafts retain no stale workflow.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn refresh_builder(&mut self) -> Result<(), String> {
         let Some(builder) = &self.builder else {
             return Ok(());
@@ -103,6 +106,7 @@ impl Workflow {
         }
     }
     /// A successful manual edit takes ownership from the builder atomically.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn edit_steps(
         &mut self,
         change: impl FnOnce(&mut Self) -> Result<(), String>,
@@ -196,6 +200,7 @@ impl Workflow {
             Ok(bases.into())
         }
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn target(&self) -> Result<Molecule, String> {
         let builder = self.builder.as_ref().ok_or("No builder attached.")?;
         if builder.arrangement.is_empty() {
@@ -319,6 +324,7 @@ impl Workflow {
         });
         Ok(())
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn generate(&self) -> Result<Vec<Operation>, String> {
         self.target()?;
         let builder = self.builder.as_ref().ok_or("Add builder first.")?;
@@ -397,6 +403,7 @@ impl Workflow {
         }
         Ok(())
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn request(&self) -> Result<(DesignPlan, Molecule), String> {
         self.validate()?;
         if self.plan.steps.is_empty() {
@@ -414,6 +421,7 @@ impl Workflow {
         plan.target_revision = target.revision();
         Ok((plan, target))
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn assess(
         &self,
         plan: &DesignPlan,
@@ -447,12 +455,12 @@ impl Workflow {
             )
         };
         Assessment {
-            label,
+            label: label.into(),
             detail: detail.into(),
             product,
         }
     }
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate_structure(&self) -> Result<(), String> {
         if self.name.trim().is_empty()
             || self.name.len() > 256
             || self.components.len() > 32
@@ -550,6 +558,11 @@ impl Workflow {
                 }
             }
         }
+        Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn validate(&self) -> Result<(), String> {
+        self.validate_structure()?;
         if let Some(builder) = self.builder.as_ref().filter(|b| b.enabled) {
             match builder.method {
                 None if !self.plan.steps.is_empty() => {
@@ -573,6 +586,7 @@ impl Workflow {
         }
         Ok(())
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         self.validate()?;
         let body = postcard::to_allocvec(self).map_err(|e| e.to_string())?;
@@ -583,6 +597,7 @@ impl Workflow {
         bytes.extend(body);
         Ok(bytes)
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn decode(bytes: &[u8]) -> Result<Self, String> {
         if bytes.len() > MAX_FILE_BYTES || !bytes.starts_with(MAGIC) {
             return Err("Unsupported cloning workflow file.".into());
@@ -596,7 +611,15 @@ impl Workflow {
         Ok(value)
     }
     pub fn fingerprint(&self) -> Result<String, String> {
-        Ok(blake3::hash(&self.encode()?).to_hex().to_string())
+        self.validate_structure()?;
+        let body = postcard::to_allocvec(self).map_err(|e| e.to_string())?;
+        if body.len() > MAX_FILE_BYTES - MAGIC.len() {
+            return Err("Workflow file exceeds 8 MiB.".into());
+        }
+        let mut hash = blake3::Hasher::new();
+        hash.update(MAGIC);
+        hash.update(&body);
+        Ok(hash.finalize().to_hex().to_string())
     }
 }
 pub fn reverse_complement(s: &str) -> Result<String, String> {
@@ -608,3 +631,105 @@ pub fn reverse_complement(s: &str) -> Result<String, String> {
         .map(|s| s.as_str().to_owned())
         .map_err(|e| e.to_string())
 }
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResolvedWorkflow {
+    pub request_fingerprint: String,
+    pub workflow: Workflow,
+    pub assessment: Assessment,
+}
+impl ResolvedWorkflow {
+    pub fn validate_receipt(&self) -> Result<(), String> {
+        self.workflow.validate_structure()?;
+        if self.request_fingerprint.len() != 64
+            || !self
+                .request_fingerprint
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            || self.assessment.detail.len() > 4096
+        {
+            return Err("Invalid workflow result binding.".into());
+        }
+        match self.assessment.label.as_str() {
+            "Cannot yet check" if self.assessment.product.is_none() => (),
+            "Product calculated"
+                if !self.workflow.builder_enabled() && self.assessment.product.is_some() =>
+            {
+                ()
+            }
+            "Matches builder" | "Does not match builder"
+                if self.workflow.builder_enabled() && self.assessment.product.is_some() =>
+            {
+                ()
+            }
+            // Some unresolved native checks retain a reconstructed partial product.
+            "Cannot yet check" => (),
+            _ => return Err("Invalid workflow result status.".into()),
+        }
+        if let Some(product) = &self.assessment.product {
+            product.validate().map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn validate_native(&self) -> Result<(), String> {
+        self.validate_receipt()?;
+        self.workflow.validate()
+    }
+    pub fn validate_for(&self, original: &Workflow) -> Result<(), String> {
+        self.validate_receipt()?;
+        if self.request_fingerprint != original.fingerprint()? {
+            return Err("Workflow result belongs to another request.".into());
+        }
+        let mut expected = original.clone();
+        let mut result = self.workflow.clone();
+        if original.builder_enabled() {
+            expected.plan.steps.clear();
+            result.plan.steps.clear();
+        }
+        if expected.fingerprint()? != result.fingerprint()? {
+            return Err("Workflow declaration changed during calculation.".into());
+        }
+        Ok(())
+    }
+}
+/// The same native reconstruction/verification is used by every execution host.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn resolve(mut workflow: Workflow) -> Result<ResolvedWorkflow, collagene_model::Error> {
+    use collagene_model::Error;
+    workflow.validate_structure().map_err(Error::Format)?;
+    let request_fingerprint = workflow.fingerprint().map_err(Error::Format)?;
+    let draft_error = workflow.refresh_builder().err();
+    let assessment = if let Some(error) = draft_error {
+        Assessment {
+            label: "Cannot yet check".into(),
+            detail: error,
+            product: None,
+        }
+    } else {
+        workflow.validate().map_err(Error::Format)?;
+        match workflow.request() {
+            Ok((plan, target)) => {
+                let report = crate::verification::engine::verify(&plan, &target);
+                report.validate_for_plan(&plan)?;
+                workflow.assess(&plan, &target, &report)
+            }
+            Err(error) => Assessment {
+                label: "Cannot yet check".into(),
+                detail: error,
+                product: None,
+            },
+        }
+    };
+    let result = ResolvedWorkflow {
+        request_fingerprint,
+        workflow,
+        assessment,
+    };
+    result.validate_native().map_err(Error::Format)?;
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests;

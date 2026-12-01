@@ -21,7 +21,7 @@ use std::{collections::BTreeSet, sync::Arc};
 const LEFT: &str = "GCTACGATGCATCGTAGCATGCTAGCTGACGTAGTCGACTGACCTAGCATGCTACG";
 const RIGHT: &str = "CAGTCGATGCTACGTAGGACTTCAGACCTGTAGATCGTCAGTGCATGACCTAGCTG";
 fn fixture() -> (Workspace, Draft, BTreeSet<String>) {
-    let mut frame = Workspace::from_documents(
+    let mut frame = Workspace::from_document_receipts(
         "Literal shared source primer library",
         vec![
             Molecule::dna("left", LEFT, Topology::Linear).unwrap(),

@@ -1,13 +1,13 @@
 use super::model::Form;
 use crate::restriction::reaction_conditions_model::Draft;
 use collagene_core::cloning::restriction::{
-    catalog::{self, catalog::Catalog},
+    catalog::{self, catalog::browsing::BrowsingCatalog},
     stages::Action,
 };
 use leptos::prelude::*;
 use std::sync::Arc;
 
-type Catalogue = StoredValue<Result<Arc<Catalog>, String>>;
+type Catalogue = StoredValue<Result<Arc<BrowsingCatalog>, String>>;
 fn edit(form: RwSignal<Form>, index: usize, update: impl FnOnce(&mut super::model::Stage)) {
     form.update(|form| {
         if let Some(stage) = form.stages.get_mut(index) {
@@ -96,7 +96,7 @@ pub(super) fn StageFields(
                         let selected = conditions.formulations.get(&id).cloned().flatten();
                         catalogue.edition().formulations.iter().filter(move |form|Some(&form.id)==selected.as_ref()).flat_map(move |stock| {
                             let id = id.clone();
-                            stock.setup.iter().flat_map(|setup|setup.heat_inactivation.iter()).enumerate().map(move |(instruction_index, instruction)| {
+                            stock.heat_inactivation.iter().enumerate().map(move |(instruction_index, instruction)| {
                                 let action = Action::HeatInactivate { enzyme_id:id.clone(), instruction_index, temperature_milli_c:instruction.temperature_milli_c, minutes:instruction.minutes };
                                 view! {<button class = "text-tool" on:click = move |_| edit(form, index, |stage| {
                                     if stage.after.len()<16 {

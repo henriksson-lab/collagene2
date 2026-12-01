@@ -1,25 +1,14 @@
 //! Explicit SBOL design-graph review. Native export must not erase restrictive
 //! physical/reference-only source evidence; imported SBOL remains a reference.
-use crate::io::download::ExportArtifact;
 use collagene_core::documents::workspace::WorkspaceAttachment;
-use collagene_design_exchange::{
-    self as exchange, Document, Export, ExportIds, Issue, Kind, Projection, ProjectionPolicy,
-    Selection,
-};
+use collagene_core::formats::sequence::sbol_service::{self as service, GraphKind, GraphSummary};
+use collagene_design_exchange::{ExportIds, Issue, Projection, ProjectionPolicy, Selection};
 use collagene_model::{Molecule, Topology};
 use leptos::prelude::*;
 use std::sync::Arc;
+use wasm_bindgen_futures::spawn_local;
 pub(crate) const ATTACHMENT_KIND: &str = "sbol-design-exchange-v1";
 pub(crate) const MEDIA_TYPE: &str = "application/ld+json";
-/// Generic JSON must be a successfully decoded supported SBOL graph, not merely
-/// mention an SBOL URL in arbitrary text. Explicit .sbol inputs can show errors.
-pub(crate) fn looks_like_sbol(bytes: &[u8]) -> bool {
-    exchange::import(bytes).is_ok_and(|d| {
-        d.objects()
-            .values()
-            .any(|o| o.classes.iter().any(|c| c.starts_with(exchange::SBOL)))
-    })
-}
 fn policy(allow: bool) -> ProjectionPolicy {
     if allow {
         ProjectionPolicy::AllowOmissions
@@ -42,37 +31,11 @@ fn selection(component: String, sequence: String, topology: String) -> Result<Se
         },
     })
 }
-fn complete(
-    result: Result<ExportArtifact, String>,
-    check: impl Fn() -> Result<(), String> + Clone + 'static,
-    status: RwSignal<String>,
-    message: &'static str,
-) {
-    match result {
-        Ok(artifact) => {
-            let finished = check.clone();
-            artifact.complete_guarded(check, move |result| {
-                if status.try_get_untracked().is_none() || finished().is_err() {
-                    return;
-                }
-                status.set(match result {
-                    Ok(()) => message.into(),
-                    Err(error) => error,
-                });
-            });
-        }
-        Err(error) => status.set(error),
-    }
-}
-fn object_label(doc: &Document, id: &str) -> String {
-    let name = doc
-        .objects()
+fn object_label(doc: &GraphSummary, id: &str) -> String {
+    doc.objects()
         .get(id)
-        .and_then(|o| o.identity.name.as_ref().or(o.identity.display_id.as_ref()));
-    match name {
-        Some(name) => format!("{} · {}", name.chars().take(96).collect::<String>(), id),
-        None => id.into(),
-    }
+        .map(|object| object.label.clone())
+        .unwrap_or_else(|| id.into())
 }
 #[component]
 fn IriPicker(
@@ -109,15 +72,15 @@ fn Issues(issues: Arc<Vec<Issue>>) -> impl IntoView {
     view! {<div class="sbol-loss-review"><p>{format!("{total} retained-data limitations / representation losses")}</p>{move||issues.with_value(|all|all.iter().skip(page.get()*40).take(40).map(|i|view!{<article><strong>{i.code.clone()}</strong><p style="overflow-wrap:anywhere">{i.subject.clone()}</p><p>{i.message.clone()}</p></article>}).collect_view())}<div class="method-row-actions"><button class="text-tool" disabled={move||page.get()==0} on:click=move|_|page.update(|v|*v=v.saturating_sub(1))>"Previous notices"</button><button class="text-tool" disabled={move||(page.get()+1)*40>=total} on:click=move|_|page.update(|v|*v+=1)>"Next notices"</button></div></div>}
 }
 #[component]
-fn GraphReview(doc: Arc<Document>) -> impl IntoView {
+fn GraphReview(doc: Arc<GraphSummary>) -> impl IntoView {
     let page = RwSignal::new(0usize);
     let counts = doc.objects().values().fold([0usize; 6], |mut c, o| {
         c[match o.kind {
-            Kind::Component(_) => 0,
-            Kind::Sequence(_) => 1,
-            Kind::Feature(_) => 2,
-            Kind::Location(_) => 3,
-            Kind::Constraint(_) => 4,
+            GraphKind::Component => 0,
+            GraphKind::Sequence => 1,
+            GraphKind::Feature => 2,
+            GraphKind::Location => 3,
+            GraphKind::Constraint => 4,
             _ => 5,
         }] += 1;
         c
@@ -138,7 +101,7 @@ fn GraphReview(doc: Arc<Document>) -> impl IntoView {
                     .skip(page.get() * 40)
                     .take(40)
                     .map(|(id, object)| {
-                        let summary = object.summary();
+                        let summary = object.summary.clone();
                         view! {
                             <article>
                                 <p style="overflow-wrap:anywhere">{id.clone()}</p>
@@ -172,7 +135,7 @@ struct ProjectionReview {
 struct ExportReview {
     ids: ExportIds,
     policy: ProjectionPolicy,
-    value: Arc<Export>,
+    value: Arc<service::ExportReview>,
 }
 #[component]
 pub fn SbolExchangeDialog(
@@ -201,16 +164,24 @@ pub fn SbolExchangeDialog(
         }
         guard.run(())
     });
-    let parsed = bytes.as_ref().map(|b| exchange::import(b));
-    let graph = StoredValue::new(match parsed {
-        Some(Ok(d)) => Some(Arc::new(d)),
-        Some(Err(e)) => {
-            status.set(e.to_string());
-            None
-        }
-        None => None,
-    });
+    let graph = RwSignal::new(None::<Arc<GraphSummary>>);
     let original = StoredValue::new(bytes);
+    if let Some(bytes) = original.get_value() {
+        spawn_local(async move {
+            let result = crate::io::native_files::sbol(service::Request::Inspect {
+                bytes: bytes.as_ref().clone(),
+            })
+            .await;
+            if checked.run(()).is_err() {
+                return;
+            }
+            match result {
+                Ok(service::Outcome::Graph(value)) => graph.set(Some(Arc::new(value))),
+                Ok(_) => status.set("Unexpected SBOL graph response.".into()),
+                Err(error) => status.set(error),
+            }
+        });
+    }
     let source_present = original.with_value(Option::is_some);
     let current = StoredValue::new(current);
     let component = RwSignal::new(String::new());
@@ -219,12 +190,12 @@ pub fn SbolExchangeDialog(
     let allow_projection_loss = RwSignal::new(false);
     let preview = RwSignal::new(None::<Arc<ProjectionReview>>);
     let components = Memo::new(move |_| {
-        graph.with_value(|doc| {
+        graph.with(|doc| {
             doc.as_ref()
                 .map(|d| {
                     d.objects()
                         .iter()
-                        .filter(|(_, o)| matches!(o.kind, Kind::Component(_)))
+                        .filter(|(_, o)| matches!(o.kind, GraphKind::Component))
                         .map(|(id, _)| (id.clone(), object_label(d, id)))
                         .collect::<Vec<_>>()
                 })
@@ -233,13 +204,13 @@ pub fn SbolExchangeDialog(
     });
     let sequences = Memo::new(move |_| {
         let id = component.get();
-        graph.with_value(|doc| {
+        graph.with(|doc| {
             doc.as_ref()
                 .and_then(|d| d.objects().get(&id).map(|o| (d, o)))
                 .and_then(|(d, o)| {
-                    if let Kind::Component(c) = &o.kind {
+                    if o.kind == GraphKind::Component {
                         Some(
-                            c.sequences
+                            o.sequences
                                 .iter()
                                 .map(|id| (id.clone(), object_label(d, id)))
                                 .collect::<Vec<_>>(),
@@ -271,28 +242,43 @@ pub fn SbolExchangeDialog(
         )
     };
     let review = move |_| {
-        let result = (|| {
-            checked.run(())?;
-            let chosen = get_selection()?;
-            let p = policy(allow_projection_loss.get_untracked());
-            let doc = graph
-                .get_value()
-                .ok_or("Load a supported SBOL graph first.")?;
-            let value = doc.project(&chosen, p).map_err(|e| e.to_string())?;
-            checked.run(())?;
-            Ok::<_, String>(Arc::new(ProjectionReview {
-                selection: chosen,
-                policy: p,
-                value: Arc::new(value),
-            }))
-        })();
-        match result {
-            Ok(value) => {
-                preview.set(Some(value));
-                status.set("Review this explicit sequence projection and every listed loss before opening it.".into());
+        spawn_local(async move {
+            let result = async {
+                checked.run(())?;
+                let chosen = get_selection()?;
+                let p = policy(allow_projection_loss.get_untracked());
+                let bytes = original
+                    .get_value()
+                    .ok_or("Load a supported SBOL graph first.")?;
+                let outcome = crate::io::native_files::sbol(service::Request::Project {
+                    bytes: bytes.as_ref().clone(),
+                    selection: chosen.clone(),
+                    policy: p,
+                })
+                .await?;
+                checked.run(())?;
+                if get_selection()? != chosen || policy(allow_projection_loss.get_untracked()) != p
+                {
+                    return Err("The SBOL selection changed.".into());
+                }
+                let service::Outcome::Projection(value) = outcome else {
+                    return Err("Unexpected SBOL projection response.".into());
+                };
+                Ok::<_, String>(Arc::new(ProjectionReview {
+                    selection: chosen,
+                    policy: p,
+                    value: Arc::new(value),
+                }))
             }
-            Err(e) => status.set(e),
-        }
+            .await;
+            if status.try_get_untracked().is_none() {
+                return;
+            }
+            match result {
+                Ok(value) => preview.set(Some(value)),
+                Err(error) => status.set(error),
+            }
+        });
     };
     let use_projection = move |_| {
         let result = (|| {
@@ -307,14 +293,14 @@ pub fn SbolExchangeDialog(
                     "Selection or loss policy changed. Review the projection again.".into(),
                 );
             }
-            let doc = graph
+            let bytes = original
                 .get_value()
                 .ok_or("The retained source graph is unavailable.")?;
             let attachment = WorkspaceAttachment {
                 kind: ATTACHMENT_KIND.into(),
                 name: "original-design.sbol.jsonld".into(),
                 media_type: MEDIA_TYPE.into(),
-                bytes: doc.original_bytes().to_vec(),
+                bytes: bytes.as_ref().clone(),
             };
             let molecule = saved.value.molecule.clone();
             checked.run(())?;
@@ -330,22 +316,15 @@ pub fn SbolExchangeDialog(
             sequence.get_untracked(),
             topology.get_untracked(),
         );
-        let result = (|| {
-            checked.run(())?;
-            if expanded {
-                let doc = graph
-                    .get_value()
-                    .ok_or("No validated retained graph is available.")?;
-                let bytes = doc.expanded_bytes().map_err(|e| e.to_string())?;
-                ExportArtifact::prepare("retained-design.expanded.jsonld", MEDIA_TYPE, &bytes)
-            } else {
-                let bytes = original.get_value().ok_or("No source file is loaded.")?;
-                ExportArtifact::prepare("original-design.sbol.jsonld", MEDIA_TYPE, &bytes)
-            }
-        })();
-        complete(
-            result,
-            move || {
+        let Some(bytes) = original.get_value() else {
+            return;
+        };
+        crate::io::native_files::download_sbol(
+            service::Request::Retained {
+                bytes: bytes.as_ref().clone(),
+                expanded,
+            },
+            Callback::new(move |()| {
                 checked.run(())?;
                 if fingerprint
                     != (
@@ -357,13 +336,8 @@ pub fn SbolExchangeDialog(
                     return Err("The selected SBOL context changed.".into());
                 }
                 Ok(())
-            },
+            }),
             status,
-            if expanded {
-                "Saved the complete retained expanded design graph; no unsupported relationships were flattened."
-            } else {
-                "Saved the exact original SBOL file."
-            },
         );
     });
     let default = current.with_value(|m| {
@@ -394,64 +368,80 @@ pub fn SbolExchangeDialog(
         exported.set(None);
     });
     let review_export = move |_| {
-        let result = (|| {
-            checked.run(())?;
-            let ids = get_ids();
-            let p = policy(allow_export_loss.get_untracked());
-            let value = current.with_value(|m| {
-                collagene_core::formats::fidelity::reference_export_guard(m)
-                    .map_err(|e| e.to_string())?;
-                exchange::export_molecule(m, &ids, p).map_err(|e| e.to_string())
-            })?;
-            checked.run(())?;
-            Ok::<_, String>(Arc::new(ExportReview {
-                ids,
-                policy: p,
-                value: Arc::new(value),
-            }))
-        })();
-        match result {
-            Ok(value) => {
-                exported.set(Some(value));
-                status.set("Export prepared. Review the declared identities and any omitted native fields before saving.".into());
+        spawn_local(async move {
+            let result = async {
+                checked.run(())?;
+                let ids = get_ids();
+                let p = policy(allow_export_loss.get_untracked());
+                let outcome = crate::io::native_files::sbol(service::Request::ExportReview {
+                    molecule: current.get_value().as_ref().clone(),
+                    ids: ids.clone(),
+                    policy: p,
+                })
+                .await?;
+                checked.run(())?;
+                if get_ids() != ids || policy(allow_export_loss.get_untracked()) != p {
+                    return Err("SBOL export settings changed.".into());
+                }
+                let service::Outcome::ExportReview(value) = outcome else {
+                    return Err("Unexpected SBOL export response.".into());
+                };
+                Ok::<_, String>(Arc::new(ExportReview {
+                    ids,
+                    policy: p,
+                    value: Arc::new(value),
+                }))
             }
-            Err(e) => status.set(e),
-        }
+            .await;
+            if status.try_get_untracked().is_none() {
+                return;
+            }
+            match result {
+                Ok(value) => exported.set(Some(value)),
+                Err(error) => status.set(error),
+            }
+        });
     };
     let save_export = move |_| {
         let Some(saved) = exported.get_untracked() else {
             return;
         };
-        let saved_check = saved.clone();
-        let check = move || {
-            checked.run(())?;
-            current.with_value(|m| {
-                collagene_core::formats::fidelity::reference_export_guard(m)
-                    .map_err(|e| e.to_string())
-            })?;
-            if get_ids() != saved_check.ids
-                || policy(allow_export_loss.get_untracked()) != saved_check.policy
-            {
-                return Err(
-                    "SBOL export identities or loss policy changed. Prepare it again.".into(),
-                );
+        spawn_local(async move {
+            let saved_check = saved.clone();
+            let check = move || {
+                checked.run(())?;
+                if get_ids() != saved_check.ids
+                    || policy(allow_export_loss.get_untracked()) != saved_check.policy
+                {
+                    return Err("SBOL export settings changed.".into());
+                }
+                Ok(())
+            };
+            let result = async {
+                check()?;
+                let artifact = crate::io::native_files::prepare_sbol(service::Request::Export {
+                    molecule: current.get_value().as_ref().clone(),
+                    ids: saved.ids.clone(),
+                    policy: saved.policy,
+                })
+                .await?;
+                if artifact.metadata().bytes != saved.value.bytes as u64
+                    || artifact.metadata().content_hash.as_str() != saved.value.content_hash
+                {
+                    return Err("SBOL export changed since review.".into());
+                }
+                artifact.save(check).await
             }
-            Ok(())
-        };
-        let result = check().and_then(|()| {
-            ExportArtifact::prepare("current-design.sbol.jsonld", MEDIA_TYPE, &saved.value.bytes)
+            .await;
+            if status.try_get_untracked().is_some() {
+                status.set(result.unwrap_or_else(|error| error));
+            }
         });
-        complete(
-            result,
-            check,
-            status,
-            "Saved the reviewed SBOL component/sequence/feature graph. This is design exchange, not transferred physical or verification authority.",
-        );
     };
     view! {<section class="sbol-exchange"><h2>"SBOL design exchange"</h2><p class="helper">"SBOL 3.1 typed design/provenance JSON-LD profile. Design relationships and original evidence remain separate from native sequence references, cloning chemistry and current verification."</p>
      <p role="status" aria-live="polite" style="overflow-wrap:anywhere">{move||status.get()}</p>
-     <Show when=move||source_present><section><h3>"Loaded design graph"</h3><button class="text-tool" on:click=move|_|graph_download.run(false)>"Save exact original file"</button>{graph.get_value().map(|doc|view!{<><button class="text-tool" on:click=move|_|graph_download.run(true)>"Save retained expanded graph"</button><GraphReview doc/><IriPicker label="Component" choices=components selected=component/><IriPicker label="Sequence" choices=sequences selected=sequence/><label>"Native topology choice"<select prop:value=move||topology.get() on:change=move|e|topology.set(event_target_value(&e))><option value="">"Use declared topology / applicable default"</option><option value="linear">"Explicit linear reference"</option><option value="circular">"Explicit circular reference"</option></select></label><p class="helper">"Unspecified DNA topology needs an explicit choice; a choice cannot override conflicting source topology. Child sequences are never assembled automatically."</p><label class="checkbox-label"><input type="checkbox" prop:checked=move||allow_projection_loss.get() on:change=move|e|allow_projection_loss.set(event_target_checked(&e))/>"Allow explicit representation losses for review"</label><button class="button secondary" on:click=review>"Review selected sequence projection"</button>{move||preview.get().map(|saved|{let value=&saved.value;let issues=Arc::new(value.issues.clone());view!{<section><h4>"Selected native reference"</h4><p style="overflow-wrap:anywhere">{format!("Component {} · Sequence {}",value.component,value.sequence)}</p><p>{format!("{} · {:?} · {} symbols · {:?} · {} mapped features",value.molecule.name,value.molecule.sequence.alphabet(),value.molecule.sequence.len(),value.molecule.topology,value.molecule.features.len())}</p>{value.warnings.iter().map(|w|view!{<p class="helper">{w.clone()}</p>}).collect_view()}<Issues issues/><p class="helper">"The full original graph will be retained locally with this sequence reference. Publishing a selected database item requires a separate scoped graph-closure check; unrelated source objects must not be silently shared."</p><button class="button primary" on:click=use_projection>"Open reviewed sequence reference"</button></section>}})}</>})}</section></Show>
-     <details open=!source_present><summary>"Export current native sequence as SBOL"</summary><p>{current.with_value(|m|format!("Current reference: {} · {:?} · {} symbols",m.name,m.sequence.alphabet(),m.sequence.len()))}</p><p class="helper">"Choose stable identities under a namespace you control. Defaults are deterministic placeholders based on the native document identity and exact revision; they do not register a public identifier. Physical/reference-only products that this profile cannot preserve require a native archive instead."</p><label>"Namespace URL"<input type="text" prop:value=move||namespace.get() on:input=move|e|namespace.set(event_target_value(&e))/></label><label>"Component IRI"<input type="text" prop:value=move||export_component.get() on:input=move|e|export_component.set(event_target_value(&e))/></label><label>"Sequence IRI"<input type="text" prop:value=move||export_sequence.get() on:input=move|e|export_sequence.set(event_target_value(&e))/></label><label class="checkbox-label"><input type="checkbox" prop:checked=move||allow_export_loss.get() on:change=move|e|allow_export_loss.set(event_target_checked(&e))/>"Allow explicit native-field omissions for review"</label><button class="button secondary" on:click=review_export>"Prepare SBOL export"</button>{move||exported.get().map(|saved|{let issues=Arc::new(saved.value.issues.clone());view!{<section><p>{format!("{} reviewed JSON-LD bytes",saved.value.bytes.len())}</p><Issues issues/><button class="button primary" on:click=save_export>"Save reviewed SBOL graph"</button></section>}})}</details>
+     <Show when=move||source_present><section><h3>"Loaded design graph"</h3><button class="text-tool" on:click=move|_|graph_download.run(false)>"Save exact original file"</button>{move||graph.get().map(|doc|view!{<><button class="text-tool" on:click=move|_|graph_download.run(true)>"Save retained expanded graph"</button><GraphReview doc/><IriPicker label="Component" choices=components selected=component/><IriPicker label="Sequence" choices=sequences selected=sequence/><label>"Native topology choice"<select prop:value=move||topology.get() on:change=move|e|topology.set(event_target_value(&e))><option value="">"Use declared topology / applicable default"</option><option value="linear">"Explicit linear reference"</option><option value="circular">"Explicit circular reference"</option></select></label><p class="helper">"Unspecified DNA topology needs an explicit choice; a choice cannot override conflicting source topology. Child sequences are never assembled automatically."</p><label class="checkbox-label"><input type="checkbox" prop:checked=move||allow_projection_loss.get() on:change=move|e|allow_projection_loss.set(event_target_checked(&e))/>"Allow explicit representation losses for review"</label><button class="button secondary" on:click=review>"Review selected sequence projection"</button>{move||preview.get().map(|saved|{let value=&saved.value;let issues=Arc::new(value.issues.clone());view!{<section><h4>"Selected native reference"</h4><p style="overflow-wrap:anywhere">{format!("Component {} · Sequence {}",value.component,value.sequence)}</p><p>{format!("{} · {:?} · {} symbols · {:?} · {} mapped features",value.molecule.name,value.molecule.sequence.alphabet(),value.molecule.sequence.len(),value.molecule.topology,value.molecule.features.len())}</p>{value.warnings.iter().map(|w|view!{<p class="helper">{w.clone()}</p>}).collect_view()}<Issues issues/><p class="helper">"The full original graph will be retained locally with this sequence reference. Publishing a selected database item requires a separate scoped graph-closure check; unrelated source objects must not be silently shared."</p><button class="button primary" on:click=use_projection>"Open reviewed sequence reference"</button></section>}})}</>})}</section></Show>
+     <details open=!source_present><summary>"Export current native sequence as SBOL"</summary><p>{current.with_value(|m|format!("Current reference: {} · {:?} · {} symbols",m.name,m.sequence.alphabet(),m.sequence.len()))}</p><p class="helper">"Choose stable identities under a namespace you control. Defaults are deterministic placeholders based on the native document identity and exact revision; they do not register a public identifier. Physical/reference-only products that this profile cannot preserve require a native archive instead."</p><label>"Namespace URL"<input type="text" prop:value=move||namespace.get() on:input=move|e|namespace.set(event_target_value(&e))/></label><label>"Component IRI"<input type="text" prop:value=move||export_component.get() on:input=move|e|export_component.set(event_target_value(&e))/></label><label>"Sequence IRI"<input type="text" prop:value=move||export_sequence.get() on:input=move|e|export_sequence.set(event_target_value(&e))/></label><label class="checkbox-label"><input type="checkbox" prop:checked=move||allow_export_loss.get() on:change=move|e|allow_export_loss.set(event_target_checked(&e))/>"Allow explicit native-field omissions for review"</label><button class="button secondary" on:click=review_export>"Prepare SBOL export"</button>{move||exported.get().map(|saved|{let issues=Arc::new(saved.value.issues.clone());view!{<section><p>{format!("{} reviewed JSON-LD bytes",saved.value.bytes)}</p><Issues issues/><button class="button primary" on:click=save_export>"Save reviewed SBOL graph"</button></section>}})}</details>
         <crate::io::sbol_native_export::view::NativeSbolExport
             draft epoch snapshot guard=checked document_id=native_document_id workspace_busy/>
         <button class="button secondary" on:click=move|_|on_close.run(())>"Close"</button>

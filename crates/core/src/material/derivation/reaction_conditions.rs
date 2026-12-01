@@ -52,6 +52,7 @@ pub(crate) fn collect<'a>(
 /// Collect documentary evidence only along the selected operation's typed source
 /// graph. The capsule binds the current report to its exact candidate and target;
 /// neither this inspection nor producer reports create material/verification authority.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn from_origin_report(
     origin: &crate::material::capsule::Capsule,
     report: &VerificationReport,

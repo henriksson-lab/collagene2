@@ -2,7 +2,7 @@
 use crate::assembly::library::assembly_comparison_model as model;
 use crate::assembly::review::assembly_product_model::Snapshot;
 use crate::assembly::review::assembly_product_view::ReferenceCanvas;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::viewer::alignment::pairwise_pages::PageIndex;
 use crate::viewer::alignment::pairwise_pages::render_page;
 use collagene_core::{
@@ -66,7 +66,7 @@ pub(crate) fn AssemblyComparison(
     let differences_page = RwSignal::new(0usize);
     let selected = RwSignal::new(None::<usize>);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -120,7 +120,7 @@ pub(crate) fn AssemblyComparison(
                 return;
             }
         };
-        let active = match CachedWorker::new() {
+        let active = match NativeAnalysisSession::new() {
             Ok(w) => Rc::new(w),
             Err(error) => {
                 status.set(error);

@@ -78,7 +78,7 @@ pub fn source_preflight(
     if let Some(origin) = origin {
         let workspace = workspace
             .ok_or_else(|| bad("saved template requires its exact owning native workspace"))?;
-        origin.validate_for_workspace(workspace, origin.event())?;
+        origin.validate_workspace_receipt(workspace, origin.event())?;
         if source.revision() != origin.event().revision
             || crate::material::run::resolve(workspace, origin.event())? != source
         {
@@ -125,7 +125,7 @@ pub fn source_preflight(
         &request.source_role,
         &[row],
     )?;
-    let catalog = catalog_digest::builtin_catalog()?;
+    let catalog = catalog_digest::browsing_catalog()?;
     catalog_digest::source_preflight(
         &catalog,
         &request.selection,
@@ -163,12 +163,19 @@ pub fn inspection_revision(
         request,
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(
     source: &Molecule,
     origin: Option<&MaterialOrigin>,
     request: &Request,
     workspace: Option<&crate::documents::workspace::Workspace>,
 ) -> Result<Preview, Error> {
+    if let Some(origin) = origin {
+        let workspace =
+            workspace.ok_or_else(|| bad("saved material requires its owning native workspace"))?;
+        origin.validate_for_workspace(workspace, origin.event())?;
+    }
+
     let context_revision = inspection_revision(source, origin, request, workspace)?;
     let mut findings=vec!["Fresh ideal exact-PCR branches, selected reciprocal extension and outer PCR, followed by the pinned assumed-complete digest. There is no intended target input. Geometry uniqueness is conditional on this model and is not experimental isolation or reaction success.".into()];
     findings.push("Documentary reaction-condition choices are unsupported by this target-free inspection request; supply explicit conditions on the catalog-digest plan preparation for retention and protocol assessment. Geometry does not establish supplier/buffer/temperature/duration/star compatibility.".into());
@@ -304,7 +311,7 @@ impl Preview {
                     "digest evidence requires actual singleton PCRs and the explicit selected extension",
                 ));
             }
-            let catalog = catalog_digest::builtin_catalog()?;
+            let catalog = catalog_digest::browsing_catalog()?;
             let enzymes = self.request.selection.assumed_cleavage_enzymes(&catalog)?;
             report.validate_bindings_for(
                 &self.request.source_role,

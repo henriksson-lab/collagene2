@@ -9,7 +9,7 @@ pub struct PreparedAlignment {
 }
 impl PreparedAlignment {
     pub fn new(document: AlignmentDocument) -> Result<Self, Error> {
-        document.validate()?;
+        document.validate_receipt()?;
         let prefixes = document
             .rows
             .iter()

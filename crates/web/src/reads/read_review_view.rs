@@ -1,6 +1,6 @@
 //! Human review of freshly replayed saved read evidence. A decision is a design
 //! choice; it never changes the reference/read originals or proves sample identity.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::reads::contigs::ReadBinding;
 use crate::reads::contigs::ReadNavigation;
 use crate::reads::trace_validation::ReferenceNavigation;
@@ -242,7 +242,7 @@ pub fn ReadReviewPanel(
     );
     let pending = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -312,13 +312,14 @@ pub fn ReadReviewPanel(
             let frame = snapshot.run(())?;
             let selected_context = reference.get_untracked();
             let attachment = hash.get_value();
-            let saved = read_checks::load(&frame, &attachment).map_err(|e| e.to_string())?;
+            let saved =
+                read_checks::load_receipt(&frame, &attachment).map_err(|e| e.to_string())?;
             if saved.reference.document_id != selected_context.document_id {
                 return Err("This saved check belongs to a different construct document.".into());
             }
             let revision =
                 read_checks::replay_revision(&frame, &attachment).map_err(|e| e.to_string())?;
-            let w = Rc::new(CachedWorker::new()?);
+            let w = Rc::new(NativeAnalysisSession::new()?);
             Ok((frame, attachment, selected_context, revision, w))
         })();
         let (frame, attachment, context, revision, w) = match prepared {
@@ -507,7 +508,7 @@ pub fn ReadReviewPanel(
             read_review::source_preflight(&frame, &request).map_err(|e| e.to_string())?;
             let revision =
                 read_review::preview_revision(&frame, &request).map_err(|e| e.to_string())?;
-            let w = Rc::new(CachedWorker::new()?);
+            let w = Rc::new(NativeAnalysisSession::new()?);
             Ok((bound, request, frame, revision, w))
         })();
         let (bound, request, frame, revision, w) = match prepared {

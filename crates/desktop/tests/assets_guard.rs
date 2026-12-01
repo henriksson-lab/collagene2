@@ -27,7 +27,7 @@ impl Assets {
     }
     fn index(&self, bootstrap: &str, preload: &str) -> String {
         let index = format!(
-            r#"<!doctype html><html><head><script type="module">import init from '/app.js'; const wasm = await init({{ module_or_path: '/{bootstrap}' }});</script><link rel="preload" href="/{preload}" crossorigin="anonymous" integrity="sha384-untouched" as="fetch" type="application/wasm"></head><body></body></html>"#
+            r#"<!doctype html><html><head><meta name="collagene-execution" content="native"><script type="module">import init from '/app.js'; const wasm = await init({{ module_or_path: '/{bootstrap}' }});</script><link rel="preload" href="/{preload}" crossorigin="anonymous" integrity="sha384-untouched" as="fetch" type="application/wasm"></head><body></body></html>"#
         );
         fs::write(self.0.join("index.html"), &index).unwrap();
         index
@@ -71,6 +71,8 @@ fn native_literal_only_in_worker_or_unreferenced_stale_main_cannot_enable_deskto
     .unwrap();
     assert!(assets.check().is_err());
     fs::write(assets.0.join(MAIN), b"current native main collagene_rpc").unwrap();
+    assert!(assets.check().is_err());
+    fs::remove_dir_all(assets.0.join("workers")).unwrap();
     assets.check().unwrap();
 }
 #[test]
@@ -95,4 +97,20 @@ fn actual_trunk_bootstrap_and_preload_must_reference_one_same_main_wasm() {
     )
     .unwrap();
     assert!(assets.check().is_err());
+}
+
+#[test]
+fn rpc_bridge_requires_current_execution_marker() {
+    let assets = Assets::new();
+    let index = assets.index(MAIN, MAIN);
+    fs::write(assets.0.join(MAIN), b"collagene_rpc").unwrap();
+    for value in [
+        index.replace("content=\"native\"", "content=\"worker\""),
+        index.replace("<meta name=\"collagene-execution\" content=\"native\">", ""),
+    ] {
+        fs::write(assets.0.join("index.html"), value).unwrap();
+        assert!(assets.check().is_err());
+    }
+    fs::write(assets.0.join("index.html"), index).unwrap();
+    assets.check().unwrap();
 }

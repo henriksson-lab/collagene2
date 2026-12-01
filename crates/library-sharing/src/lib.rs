@@ -1,12 +1,16 @@
 //! Nonmutating selected-document publication, never a whole-workspace fallback.
 //! Native immutable events, run declarations and origin capsules remain exact.
 //! This module computes documentary dependency scope, not scientific authority.
+#[cfg(not(target_arch = "wasm32"))]
 mod digest_setup_closure;
 pub mod import;
+#[cfg(not(target_arch = "wasm32"))]
 mod material_derivation_closure;
+#[cfg(not(target_arch = "wasm32"))]
 mod sbol_source;
 pub mod sbol_subset;
-pub use sbol_source::KIND as SBOL_SOURCE_ATTACHMENT_KIND;
+pub const SBOL_SOURCE_ATTACHMENT_KIND: &str = "sbol-design-exchange-v1";
+pub mod service;
 
 use collagene_core::{
     documents::workspace::{self, Workspace, WorkspaceDocument},
@@ -81,6 +85,7 @@ pub struct Projection {
 
 /// The supported run schema has self-contained plans. Standalone candidate
 /// proposals and workspace UI state are not required foreign keys of a plasmid.
+#[cfg(not(target_arch = "wasm32"))]
 fn workspace_only(kind: &str) -> bool {
     // Coordinates currently have no sequence/event association. Retain them in
     // whole-workspace backups, but never infer plasmid ownership from their bytes.
@@ -106,6 +111,7 @@ fn workspace_only(kind: &str) -> bool {
             | "lab-library-branches-v1"
         )
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn run_evidence(kind: &str) -> bool {
     matches!(
         kind,
@@ -143,6 +149,7 @@ struct Graph<'a> {
     pending_graphs: VecDeque<collagene_core::cloning::topo::graph_history::Selection>,
     edges: usize,
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl<'a> Graph<'a> {
     fn new(source: &'a Workspace) -> Result<Self, Error> {
         source.validate()?;
@@ -211,7 +218,9 @@ impl<'a> Graph<'a> {
                     .push(hash.clone());
             } else if matches!(
                 a.kind.as_str(),
-                sbol_source::KIND | sbol_subset::SUBSET_KIND | sbol_subset::RECEIPT_KIND
+                crate::SBOL_SOURCE_ATTACHMENT_KIND
+                    | sbol_subset::SUBSET_KIND
+                    | sbol_subset::RECEIPT_KIND
             ) {
                 // Ownership is derived later from retained native revisions.
                 // An unrelated documentary original must not block publication.
@@ -580,6 +589,7 @@ impl<'a> Graph<'a> {
 }
 /// Derive permitted native scope independently from the source graph. No clone
 /// of unneeded molecules/attachments, scientific replay or filesystem I/O occurs.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect_document_closure(
     source: &Workspace,
     selection: &Selection,
@@ -589,6 +599,7 @@ pub fn inspect_document_closure(
 
 /// Export a fresh view; the caller's local library, history and unpublished
 /// branches remain untouched. Whole-workspace sharing is a separate host action.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn project_document_closure(
     source: &Workspace,
     selection: &Selection,
@@ -599,6 +610,7 @@ pub fn project_document_closure(
 /// Native-local open scope. The immutable native dependency closure is narrowed,
 /// while its exact original documentary source bytes remain private. This API
 /// must never be used as a server/public upload authorization inventory.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect_private_document_closure(
     source: &Workspace,
     selection: &Selection,
@@ -612,6 +624,7 @@ pub fn inspect_private_document_closure(
 }
 /// Project one plasmid for trusted native-local reopen, not public sharing.
 /// Unrelated documents, navigation/UI sidecars and candidates are not restored.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn project_private_document_closure(
     source: &Workspace,
     selection: &Selection,
@@ -623,12 +636,14 @@ pub fn project_private_document_closure(
     )
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn inspect_native_closure(
     source: &Workspace,
     selection: &Selection,
 ) -> Result<Inventory, Error> {
     Graph::new(source)?.inventory(selection, false)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn project_inventory(
     source: &Workspace,
     selection: &Selection,
@@ -680,6 +695,7 @@ pub(crate) fn project_inventory(
 }
 /// Synchronous convenience for native hosts; browser hosts can encode Projection
 /// through their existing bounded workspace worker.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn document_closure(source: &Workspace, selection: &Selection) -> Result<Export, Error> {
     let projected = project_document_closure(source, selection)?;
     let archive = workspace::save_workspace(&projected.workspace)?;
@@ -703,6 +719,7 @@ pub struct ProtocolLayoutProjection {
     pub workspace: Workspace,
     pub review: ProtocolLayoutInventory,
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect_protocol_layout_closure(
     source: &Workspace,
     layout_hash: &str,
@@ -744,6 +761,7 @@ pub fn inspect_protocol_layout_closure(
         "Assignments and retained scientific assessments are documentary; no experimental execution or inventory authority is granted.".into(),
     ]})
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn project_protocol_layout_closure(
     source: &Workspace,
     layout_hash: &str,

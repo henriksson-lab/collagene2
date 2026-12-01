@@ -185,11 +185,17 @@ fn context(source: &str, format: &Format) -> Result<String, Error> {
         format,
     ))
 }
+/// Lightweight request identity; native review/prepare own export semantics.
 pub fn revision(m: &Molecule, format: &Format) -> Result<String, Error> {
-    source_preflight(m, format)?;
+    collagene_model::bounds::model_preflight(&[m])?;
     context(&source_revision(m)?, format)
 }
-fn safe_filename(name: &str, extension: &str, source: &str, warnings: &mut Vec<String>) -> String {
+pub(super) fn safe_filename(
+    name: &str,
+    extension: &str,
+    source: &str,
+    warnings: &mut Vec<String>,
+) -> String {
     let mut base = name
         .chars()
         .map(|c| {

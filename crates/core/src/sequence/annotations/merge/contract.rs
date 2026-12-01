@@ -120,7 +120,7 @@ impl Source {
         transform: Transform,
         indices: &[usize],
     ) -> Result<Self, Error> {
-        workspace.validate()?;
+        workspace.validate_receipt()?;
         run::event_shape(event)?;
         let molecule = run::resolve(workspace, event)?;
         collagene_model::bounds::native_frame_preflight(
@@ -155,7 +155,7 @@ impl Source {
             molecule, event, ..
         } = self
         {
-            workspace.validate()?;
+            workspace.validate_receipt()?;
             if run::resolve(workspace, event)? != molecule {
                 return Err(bad("Donor differs from its exact retained workspace event"));
             }
@@ -318,6 +318,7 @@ impl Preview {
         }
         bounded_json::preflight(self, request.limits.max_output_bytes)
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_for(&self, target: &Molecule, request: &Request) -> Result<(), Error> {
         self.validate_request(target, request)?;
         if self != &preview(target, request)? {

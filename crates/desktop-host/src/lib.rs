@@ -2,6 +2,8 @@
 //! Shell/window trust and the private storage root are supplied natively, never
 //! accepted from request data. Local operations need no network or login.
 #![cfg(not(target_arch = "wasm32"))]
+mod analysis;
+pub use analysis::DesktopAnalysis;
 pub mod catalog_backup;
 mod control;
 mod exports;
@@ -239,6 +241,12 @@ impl DesktopHost {
         Ok(repository)
     }
 
+    pub fn open_analysis(&self) -> HostResult<DesktopAnalysis> {
+        Ok(DesktopAnalysis::new(
+            self.control.clone(),
+            std::sync::Arc::new(self.open_exports()?),
+        ))
+    }
     pub fn open_exports(&self) -> HostResult<DesktopExports> {
         DesktopExports::open(&self._root, self.control.clone())
     }

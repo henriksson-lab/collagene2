@@ -232,7 +232,10 @@ fn begin_token(fingerprint: &str, request: &Request) -> Result<String, Error> {
 }
 pub fn begin_revision(workspace: &Workspace, request: &Request) -> Result<String, Error> {
     preflight(workspace, request)?;
-    begin_token(&run_lineage::workspace_fingerprint(workspace)?, request)
+    begin_token(
+        &run_lineage::workspace_receipt_fingerprint(workspace)?,
+        request,
+    )
 }
 fn capture_token(fingerprint: &str, context: &str) -> Result<String, Error> {
     if !digest(fingerprint) || !digest(context) {
@@ -248,7 +251,10 @@ fn capture_token(fingerprint: &str, context: &str) -> Result<String, Error> {
 }
 pub fn capture_revision(workspace: &Workspace, context: &str) -> Result<String, Error> {
     design::workspace_guard(workspace)?;
-    capture_token(&run_lineage::workspace_fingerprint(workspace)?, context)
+    capture_token(
+        &run_lineage::workspace_receipt_fingerprint(workspace)?,
+        context,
+    )
 }
 fn abbreviated(value: &str) -> String {
     let mut text = value
@@ -292,6 +298,7 @@ fn error_row(
         exhaustive_alternative_search: None,
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn evaluate_row(
     index: usize,
     row: &RowRequest,
@@ -520,7 +527,9 @@ impl Progress {
     }
 }
 impl Session {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn begin(workspace: Workspace, matrix: Request) -> Result<Self, Error> {
+        workspace.validate()?;
         let context_revision = begin_revision(&workspace, &matrix)?;
         Ok(Self {
             workspace,
@@ -540,6 +549,7 @@ impl Session {
             row: self.rows.last().cloned(),
         }
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn advance(&mut self, context: &str, index: usize) -> Result<Progress, Error> {
         if context != self.context_revision {
             return Err(bad("batch context changed"));
@@ -642,23 +652,27 @@ impl Session {
         record.validate()?;
         Ok(record)
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn capture_to(&self, current: &Workspace, context: &str) -> Result<Commit, Error> {
+        current.validate()?;
         if context != self.context_revision {
             return Err(bad("batch context changed"));
         }
         let record = self.finish_record()?;
         design::workspace_guard(current)?;
         source_guard(current, &record)?;
-        let fingerprint = run_lineage::workspace_fingerprint(current)?;
+        let fingerprint = run_lineage::workspace_receipt_fingerprint(current)?;
         install(current.clone(), record, context.to_string(), fingerprint)
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn into_capture(self, context: &str) -> Result<Commit, Error> {
+        self.workspace.validate()?;
         if context != self.context_revision {
             return Err(bad("batch context changed"));
         }
         let record = self.finish_record()?;
         source_guard(&self.workspace, &record)?;
-        let fingerprint = run_lineage::workspace_fingerprint(&self.workspace)?;
+        let fingerprint = run_lineage::workspace_receipt_fingerprint(&self.workspace)?;
         install(self.workspace, record, context.to_string(), fingerprint)
     }
 }
@@ -671,6 +685,7 @@ impl Record {
     /// Explicit indivisible documentary publication must attest every embedded
     /// closed source, including unselected choices and diagnostic/error rows.
     /// No historical verdict or literal edit is recomputed or upgraded here.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_source_closure(&self, workspace: &Workspace) -> Result<(), Error> {
         self.validate()?;
         let Some(design) = &self.request.design else {
@@ -802,9 +817,14 @@ impl Record {
         Ok(())
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn source_guard(workspace: &Workspace, record: &Record) -> Result<(), Error> {
-    attachment_versions(workspace)?;
     record.validate_source_closure(workspace)?;
+    source_guard_receipt(workspace, record)
+}
+fn source_guard_receipt(workspace: &Workspace, record: &Record) -> Result<(), Error> {
+    attachment_versions(workspace)?;
+    record.validate()?;
     for row in &record.rows {
         for input in &row.input_bindings {
             design::resolve_event(workspace, &input.event)?;
@@ -828,6 +848,7 @@ impl io::Write for Bytes {
         Ok(())
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn install(
     mut workspace: Workspace,
     record: Record,
@@ -905,7 +926,7 @@ fn load_validated(workspace: &Workspace, hash: &str) -> Result<Record, Error> {
         return Err(bad("invalid batch attachment type, hash or size"));
     }
     let record: Record = serde_json::from_slice(&asset.bytes).map_err(|e| bad(&e.to_string()))?;
-    source_guard(workspace, &record)?;
+    source_guard_receipt(workspace, &record)?;
     Ok(record)
 }
 pub fn list(workspace: &Workspace) -> Result<Vec<Summary>, Error> {
@@ -948,6 +969,7 @@ pub fn list(workspace: &Workspace) -> Result<Vec<Summary>, Error> {
         })
         .collect()
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn replay(workspace: &Workspace, hash: &str, index: usize) -> Result<Replayed, Error> {
     let record = load(workspace, hash)?;
     let row = record
@@ -987,7 +1009,13 @@ impl Replayed {
     }
 }
 impl Commit {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate(&self) -> Result<(), Error> {
+        self.workspace.validate()?;
+        self.validate_receipt()
+    }
+    pub fn validate_receipt(&self) -> Result<(), Error> {
+        self.workspace.validate_receipt()?;
         if !digest(&self.context_revision)
             || !digest(&self.capture_revision)
             || !digest(&self.source_workspace_fingerprint)
@@ -1004,6 +1032,6 @@ impl Commit {
         if self.capture_revision != revision {
             return Err(bad("batch installation context changed"));
         }
-        self.validate()
+        self.validate_receipt()
     }
 }

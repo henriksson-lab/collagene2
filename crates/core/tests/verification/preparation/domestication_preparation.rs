@@ -80,6 +80,7 @@ fn a_checked_literal_site_change_is_supplied_by_real_primers_from_original_dna()
     let expected = String::from_utf8(expected).unwrap();
     let bound = physical::revision(&input, &request, None).unwrap();
     let report = physical::materialize(&input, &request, None).unwrap();
+    report.validate_receipt(&bound).unwrap();
     report.validate_binding(&bound).unwrap();
     assert_eq!(report.target.sequence.as_str(), expected);
     assert!(

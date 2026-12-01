@@ -11,7 +11,7 @@ impl Workspace {
         attachment_hash: &str,
         attachment: &WorkspaceAttachment,
     ) -> Result<usize, Error> {
-        let mut expanded = self.expanded_bytes()?;
+        let mut expanded = self.receipt_expanded_bytes()?;
         collagene_model::bounds::annotation_edit_preflight(&[molecule])?;
         molecule.validate()?;
         let revision = molecule.revision();

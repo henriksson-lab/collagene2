@@ -4,7 +4,7 @@ use crate::biology::antibody::antibody_model::Capture;
 use crate::biology::antibody::antibody_overlay::Overlay;
 use crate::biology::antibody::antibody_overlay::origin;
 use crate::biology::antibody::antibody_overlay::region;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
     antibody_numbering::domain_tracks as n,
@@ -89,7 +89,7 @@ pub fn AntibodyPanel(
                 &choice.get_untracked(),
             )?;
             let molecule = prepare.run(capture.source.clone())?;
-            collagene_core::protein::antibody_export::document(
+            collagene_core::protein::antibody_export::document_receipt(
                 &molecule,
                 &capture.source,
                 report,
@@ -164,7 +164,7 @@ pub fn AntibodyPanel(
         }
     });
 
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     Effect::new(move |_| {
         let _ = (
@@ -220,7 +220,7 @@ pub fn AntibodyPanel(
                     return;
                 }
             };
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(w) => Rc::new(w),
                 Err(e) => {
                     status.set(e);

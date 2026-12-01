@@ -303,6 +303,7 @@ impl Prepared {
         (0..self.len()).map(|i| self.base(i, reverse)).collect()
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn prepare(input: &ReadInput, o: &ContigOptions) -> Result<(Prepared, ReadReport), Error> {
     let m = &input.molecule;
     let n = m.sequence.len();
@@ -1292,6 +1293,7 @@ fn choose(values: &[usize], edges: &[Overlap]) -> Option<usize> {
         Some(best)
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn assemble(inputs: &[ReadInput], o: &ContigOptions) -> Result<ContigReport, Error> {
     let batch = batch_revision(inputs, o)?;
     let mut r=ContigReport{engine_version:CONTIG_ENGINE_VERSION.into(),batch_revision:batch,options_revision:options_revision(o)?,options:o.clone(),reads:vec![],overlaps:vec![],contigs:vec![],unassembled:vec![],complete:true,cells_used:0,limits:vec![],warnings:vec!["Reference-free reciprocal-best affine boundary-overlap model; no external target or reference bases are used.".into(),"Graph/model completion and unique selected layouts do not prove a unique physical molecule or biological origin. Suboptimal alignment paths and all possible assemblies are not exhaustively enumerated.".into(),"Read-record support is not a calibrated error probability or a count of independent physical molecules. Duplicate retained evidence contributes at most one support group per column.".into()]};
@@ -2230,6 +2232,7 @@ impl ContigReport {
     }
 }
 /// Re-run the native model; a serialized report cannot grant consensus authority.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn consensus_documents(
     inputs: &[ReadInput],
     options: &ContigOptions,

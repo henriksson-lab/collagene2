@@ -1,6 +1,6 @@
 use collagene_core::{
     documents::workspace::Workspace,
-    material::{lineage::workspace_fingerprint, route, run::MaterialSelection},
+    material::{lineage::workspace_receipt_fingerprint, route, run::MaterialSelection},
 };
 
 /// Capture only on an explicit projection request; never clone a workspace in a
@@ -25,7 +25,8 @@ impl Capture {
             limits: route::Limits::default(),
         };
         let context = route::revision(frame, &request).map_err(|error| error.to_string())?;
-        let fingerprint = workspace_fingerprint(frame).map_err(|error| error.to_string())?;
+        let fingerprint =
+            workspace_receipt_fingerprint(frame).map_err(|error| error.to_string())?;
         Ok(Self {
             request,
             context,
@@ -46,7 +47,9 @@ impl Capture {
         epoch: u64,
     ) -> Result<(), String> {
         self.selected(root, epoch)?;
-        if workspace_fingerprint(frame).map_err(|error| error.to_string())? != self.fingerprint {
+        if workspace_receipt_fingerprint(frame).map_err(|error| error.to_string())?
+            != self.fingerprint
+        {
             return Err("The workspace changed after this route was requested.".into());
         }
         Ok(())

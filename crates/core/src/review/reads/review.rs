@@ -139,7 +139,7 @@ pub fn source_preflight(w: &Workspace, r: &Request) -> Result<(), Error> {
     {
         return Err(Error::TooLarge);
     }
-    let saved = read_checks::load(w, &r.attachment_hash)?;
+    let saved = read_checks::load_receipt(w, &r.attachment_hash)?;
     let source = read_checks::resolve(w, &saved.reference)?;
     if source.sequence.len() > 8 << 20 {
         return Err(Error::TooLarge);
@@ -202,7 +202,7 @@ fn revision(w: &Workspace, r: &Request, domain: &str) -> Result<String, Error> {
     source_preflight(w, r)?;
     crate::encoding::bounded_json::hash(&(
         domain,
-        run_lineage::workspace_fingerprint(w)?,
+        run_lineage::workspace_receipt_fingerprint(w)?,
         r,
         crate::verification::ENGINE_VERSION,
         crate::review::reads::trace_validation::MODEL,
@@ -485,6 +485,7 @@ fn apply(
     target.validate()?;
     Ok(Some(target))
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn fresh(
     w: &Workspace,
     r: &Request,
@@ -510,7 +511,9 @@ fn fresh(
     p.validate_binding(&context_revision)?;
     Ok((p, checked.report, stable))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview(w: &Workspace, r: &Request) -> Result<Preview, Error> {
+    w.validate()?;
     Ok(fresh(w, r, "preview-read-review-1")?.0)
 }
 impl Preview {
@@ -576,7 +579,7 @@ fn load_inner(w: &Workspace, hash: &str) -> Result<SavedReview, Error> {
         return Err(bad("invalid review schema"));
     }
     read_checks::report_guard(&s.report, &s.reference, &s.reads)?;
-    let check = read_checks::load(w, &s.request.attachment_hash)?;
+    let check = read_checks::load_receipt(w, &s.request.attachment_hash)?;
     if check.reference != s.reference
         || check.reads != s.reads
         || check.report.options != s.report.options
@@ -682,7 +685,9 @@ pub fn list(w: &Workspace) -> Result<Vec<Summary>, Error> {
         })
         .collect()
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn commit(w: &Workspace, r: &Request) -> Result<Commit, Error> {
+    w.validate()?;
     let (p, report, stable) = fresh(w, r, "commit-read-review-1")?;
     let mut target = None;
     let mut existing_count = 0usize;

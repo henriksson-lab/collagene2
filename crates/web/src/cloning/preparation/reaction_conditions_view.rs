@@ -16,7 +16,7 @@ pub(crate) fn PreparationReactionConditions(
     epoch: RwSignal<u64>,
 ) -> impl IntoView {
     let catalog = StoredValue::new(
-        catalog::builtin_catalog()
+        catalog::browsing_catalog()
             .map(Arc::new)
             .map_err(|e| e.to_string()),
     );

@@ -11,6 +11,128 @@ pub(super) fn dispatch(
     context: &RequestContext,
 ) -> Result<AnalysisResult, Error> {
     match job {
+        AnalysisJob::ResolveCombinatorialPool {
+            workspace,
+            design,
+            construct,
+        } => {
+            if crate::planning::combinatorial::pool_resolution::revision(
+                &design, &construct, &workspace,
+            )? != *context.revision
+            {
+                return Err(Error::Format("Combinatorial pool source changed".into()));
+            }
+            crate::planning::combinatorial::pool_resolution::resolve(
+                &design, &construct, &workspace,
+            )
+            .map(AnalysisResult::CombinatorialPoolResolved)
+        }
+        AnalysisJob::SaveCandidate { candidate } => {
+            if candidate.plan_revision != *context.revision {
+                return Err(Error::Format("Candidate source changed".into()));
+            }
+            crate::formats::sequence::file_service::Artifact::from_candidate(&candidate)
+                .map(AnalysisResult::SequenceFileExported)
+        }
+        AnalysisJob::CaptureDocumentaryOrigins {
+            workspace,
+            selections,
+            graphs,
+        } => crate::material::capsule::documentary_origins(&workspace, &selections, &graphs)
+            .map(AnalysisResult::DocumentaryOrigins),
+        AnalysisJob::SbolFile { request } => {
+            if request.revision()? != *context.revision {
+                return Err(Error::Format("SBOL file source changed".into()));
+            }
+            request.execute().map(AnalysisResult::SbolFile)
+        }
+
+        AnalysisJob::CaptureDigestSetup {
+            workspace,
+            recipe,
+            name,
+            report,
+        } => {
+            if crate::cloning::restriction::setups::capture_revision(
+                &workspace, &recipe, &name, &report,
+            )? != *context.revision
+            {
+                return Err(Error::Format("Restriction setup context changed".into()));
+            }
+            crate::cloning::restriction::setups::capture_native(&workspace, &recipe, &name, &report)
+                .map(AnalysisResult::DigestSetupCaptured)
+        }
+
+        AnalysisJob::ImportPlanningFile { bytes } => {
+            if bytes.len() > crate::formats::sequence::MAX_IMPORT_BYTES {
+                return Err(Error::TooLarge);
+            }
+            if blake3::hash(&bytes).to_hex().as_str() != *context.revision {
+                return Err(Error::Format("Planning file source changed".into()));
+            }
+            crate::formats::sequence::file_service::PlanningImported::load(&bytes)
+                .map(AnalysisResult::PlanningFileImported)
+        }
+
+        AnalysisJob::OligoFile { request } => {
+            if request.revision()? != *context.revision {
+                return Err(Error::Format("Oligo file source changed".into()));
+            }
+            request.execute().map(AnalysisResult::OligoFile)
+        }
+
+        AnalysisJob::LoadWorkflow { bytes } => {
+            if bytes.len() > crate::planning::workflow::MAX_FILE_BYTES {
+                return Err(Error::TooLarge);
+            }
+            if blake3::hash(&bytes).to_hex().as_str() != *context.revision {
+                return Err(Error::Format("Workflow file source changed".into()));
+            }
+            crate::planning::workflow::Workflow::decode(&bytes)
+                .map(AnalysisResult::WorkflowLoaded)
+                .map_err(Error::Format)
+        }
+        AnalysisJob::SaveWorkflow { mut workflow } => {
+            workflow.validate_structure().map_err(Error::Format)?;
+            let fingerprint = workflow.fingerprint().map_err(Error::Format)?;
+            if fingerprint != *context.revision {
+                return Err(Error::Format("Workflow request source changed".into()));
+            }
+            if workflow.builder_enabled() {
+                let _ = workflow.refresh_builder();
+            }
+            let bytes = workflow.encode().map_err(Error::Format)?;
+            crate::formats::sequence::file_service::Artifact::new(
+                context.revision.clone(),
+                fingerprint,
+                &workflow.name,
+                ".cg2workflow",
+                "application/octet-stream",
+                bytes,
+                vec![],
+            )
+            .map(AnalysisResult::SequenceFileExported)
+        }
+        AnalysisJob::ImportSequenceFile { request } => {
+            if request.revision()? != *context.revision {
+                return Err(Error::Format("Sequence import source changed".into()));
+            }
+            request.execute().map(AnalysisResult::SequenceFileImported)
+        }
+        AnalysisJob::ExportSequenceFile { request } => {
+            if request.revision()? != *context.revision {
+                return Err(Error::Format("Sequence export source changed".into()));
+            }
+            request.execute().map(AnalysisResult::SequenceFileExported)
+        }
+        AnalysisJob::ResolveWorkflow { workflow } => {
+            workflow.validate_structure().map_err(Error::Format)?;
+            if workflow.fingerprint().map_err(Error::Format)? != *context.revision {
+                return Err(Error::Format("Workflow request source changed".into()));
+            }
+            crate::planning::workflow::resolve(workflow).map(AnalysisResult::WorkflowResolved)
+        }
+
         AnalysisJob::AnalyzeOligoStructures { request } => {
             use crate::cloning::pcr::primers::thermodynamics::structure;
             if request.revision()? != *context.revision {

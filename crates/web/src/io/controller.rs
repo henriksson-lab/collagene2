@@ -3,7 +3,6 @@ use collagene_core::documents::transfer;
 use collagene_core::formats::oligos as oligo_formats;
 use collagene_core::formats::sequence as formats;
 use collagene_core::planning::plan::DesignPlan;
-use collagene_core::protocol;
 use collagene_core::verification::evidence::VerificationReport;
 use collagene_model::Alphabet;
 use collagene_model::Molecule;
@@ -57,7 +56,7 @@ impl ImportController {
             Option<(
                 std::sync::Arc<Vec<u8>>,
                 String,
-                crate::io::sequence_compat_import::Profile,
+                collagene_core::formats::sequence::file_service::ImportReview,
             )>,
         >,
         pending_fastq: RwSignal<Option<std::sync::Arc<Vec<u8>>>>,
@@ -137,10 +136,7 @@ impl ImportController {
                         .unwrap_or("")
                         .to_ascii_lowercase();
                     let lower_name = file.name().to_ascii_lowercase();
-                    if extension == "sbol"
-                        || ((extension == "jsonld" || extension == "json")
-                            && crate::io::sbol_exchange::looks_like_sbol(&bytes))
-                    {
+                    if extension == "sbol" {
                         if file_count != 1 {
                             message.set("Open an SBOL graph separately to review its component and sequence choices; no files were imported.".into());
                             return;
@@ -366,92 +362,71 @@ impl ImportController {
                         }
                         return;
                     }
-                    if bytes.starts_with(b"CGP\0") {
-                        if file_count != 1 {
+                    if bytes.starts_with(b"CGP\0") || bytes.starts_with(b"CGD\0") {
+                        if bytes.starts_with(b"CGP\0") && file_count != 1 {
                             message.set("Open a candidate separately from sequence files.".into());
                             return;
                         }
-                        match transfer::load_candidate(&bytes) {
-                            Ok(imported_candidate) => {
-                                candidate_events.set(None);
-                                candidate.set(Some(imported_candidate));
-                                plan_generation.update(|g| *g = g.wrapping_add(1));
-                                plan_report.set(None);
-                                last_plan.set(None);
-                                last_plan_target.set(None);
-                                panel.set("plan");
-                                message.set("Candidate opened for review. Select its intended target and verify against your open documents.".into());
-                            }
-                            Err(e) => message.set(e.to_string()),
-                        }
-                        return;
-                    } else if bytes.starts_with(b"CGD\0") {
-                        match transfer::load_workspace(&bytes) {
-                            Ok(snapshot) => {
-                                requested_target = Some(snapshot.target_revision);
-                                imported.extend(snapshot.documents);
-                            }
-                            Err(e) => {
-                                message.set(e.to_string());
-                                return;
-                            }
-                        }
-                    } else if bytes.starts_with(b"CG2\0") {
-                        match protocol::load_document(&bytes) {
-                            Ok(m) => imported.push(m),
-                            Err(e) => {
-                                message.set(e.to_string());
-                                return;
-                            }
-                        }
-                    } else {
-                        let compat_profile = if collagene_core::formats::sequence::gcg::is_gcg(&bytes) {
-                        Some(crate::io::sequence_compat_import::Profile::Gcg)
-                    } else if std::str::from_utf8(&bytes).ok().is_some_and(|text| {
-                        text.trim_start_matches('\u{feff}')
-                            .trim_start()
-                            .starts_with('>')
-                    }) {
-                        let hint = match extension.as_str() {
-                            "faa" => Some(Alphabet::Protein),
-                            "frn" => Some(Alphabet::Rna),
-                            _ => None,
-                        };
-                        Some(crate::io::sequence_compat_import::Profile::Fasta(hint))
-                    } else if collagene_core::formats::original::is_collagene_xml(&bytes)
-                        && collagene_core::formats::original::collagene_lower_strand::needs_lower_only_review(&bytes)
-                            .unwrap_or(false)
-                    {
-                        Some(crate::io::sequence_compat_import::Profile::CollageneXml)
-                    } else {
-                        None
-                    };
-                        if let Some(profile) = compat_profile {
-                            if file_count != 1 {
-                                message.set("Open this sequence file separately to review its import profile; no files were imported.".into());
-                                return;
-                            }
-                            pending_compat_import.set(Some((
-                                std::sync::Arc::new(bytes),
-                                file.name(),
-                                profile,
-                            )));
-                            modal_error.set(String::new());
-                            modal.set("compat_import");
+                        let imported_file = crate::io::native_files::import_planning(bytes).await;
+                        if workspace_restoring.get_untracked()
+                            || workspace_epoch.get_untracked() != opened_epoch
+                        {
+                            message.set("The workspace changed during import.".into());
                             return;
                         }
-                        let report = if collagene_core::formats::original::is_xdna(&bytes) {
-                            collagene_core::formats::original::import_xdna(&bytes, &file.name())
-                        } else {
-                            formats::import_bytes(&bytes)
+                        match imported_file {
+                            Ok(collagene_core::formats::sequence::file_service::PlanningInput::Candidate(imported_candidate))=>{
+                                candidate_events.set(None);candidate.set(Some(imported_candidate));plan_generation.update(|g|*g=g.wrapping_add(1));plan_report.set(None);last_plan.set(None);last_plan_target.set(None);panel.set("plan");message.set(String::new());return;
+                            }
+                            Ok(collagene_core::formats::sequence::file_service::PlanningInput::Workspace(snapshot))=>{requested_target=Some(snapshot.target_revision);imported.extend(snapshot.documents);}
+                            Err(error)=>{message.set(error);return;}
+                        }
+                    } else {
+                        use collagene_core::formats::sequence::file_service::{
+                            ImportOutcome, ImportProfile,
                         };
-                        match report {
-                            Ok(report) => {
+                        let source = std::sync::Arc::new(bytes);
+                        let outcome = crate::io::native_files::import(
+                            (*source).clone(),
+                            file.name(),
+                            ImportProfile::Auto,
+                        )
+                        .await;
+                        if workspace_restoring.get_untracked()
+                            || workspace_epoch.get_untracked() != opened_epoch
+                        {
+                            message.set("The workspace changed during import.".into());
+                            return;
+                        }
+                        match outcome {
+                            Ok(ImportOutcome::Review(
+                                collagene_core::formats::sequence::file_service::ImportReview::Sbol,
+                            )) => {
+                                if file_count != 1 {
+                                    message.set("Open an SBOL graph separately to review its choices; no files were imported.".into());
+                                    return;
+                                }
+                                pending_sbol.set(Some(source));
+                                modal_error.set(String::new());
+                                modal.set("sbol");
+                                return;
+                            }
+                            Ok(ImportOutcome::Review(profile)) => {
+                                if file_count != 1 {
+                                    message.set("Open this sequence file separately to review its import profile; no files were imported.".into());
+                                    return;
+                                }
+                                pending_compat_import.set(Some((source, file.name(), profile)));
+                                modal_error.set(String::new());
+                                modal.set("compat_import");
+                                return;
+                            }
+                            Ok(ImportOutcome::Imported(report)) => {
                                 imported.extend(report.molecules);
                                 warnings.extend(report.warnings);
                             }
-                            Err(e) => {
-                                message.set(format!("{}: {e}", file.name()));
+                            Err(error) => {
+                                message.set(format!("{}: {error}", file.name()));
                                 return;
                             }
                         }
@@ -563,7 +538,7 @@ impl ImportController {
                     &assets,
                     &workspace_name.get_untracked(),
                 )?;
-                frame.validate().map_err(|e| e.to_string())?;
+                frame.validate_receipt().map_err(|e| e.to_string())?;
                 batch(|| {
                     documents.set(std::mem::take(&mut staged));
                     attachments.set(assets);
@@ -630,7 +605,7 @@ impl ImportController {
                     &workspace_name.get_untracked(),
                 )
             })?;
-            frame.validate().map_err(|e| e.to_string())?;
+            frame.validate_receipt().map_err(|e| e.to_string())?;
             attachments.set(assets);
             message.set("Original read-alignment source retained in workspace. Reopening reparses the source; reference checks are not saved as authority.".into());
             Ok(())
@@ -689,7 +664,7 @@ impl ImportController {
                         &workspace_name.get_untracked(),
                     )
                 })?;
-                frame.validate().map_err(|e| e.to_string())?;
+                frame.validate_receipt().map_err(|e| e.to_string())?;
                 batch(|| {
                     attachments.set(assets);
                     alignments.update(|items| items.push(item));
@@ -703,7 +678,7 @@ impl ImportController {
         candidate: RwSignal<Option<transfer::Candidate>>,
         oligo_tables: RwSignal<Vec<std::sync::Arc<collagene_core::formats::oligos::OligoTable>>>,
         stored_candidates: RwSignal<Vec<transfer::Candidate>>,
-    ) -> Callback<(oligo_formats::OligoTable, Vec<usize>), Result<(), String>> {
+    ) -> Callback<(oligo_formats::OligoTable, formats::ImportReport), Result<(), String>> {
         let session = self.session;
         let WorkspaceSession {
             documents,
@@ -716,14 +691,15 @@ impl ImportController {
         let ViewerSelection { molecule, .. } = self.viewer;
         let ShellState { message, modal, .. } = self.shell;
         Callback::new(
-            move |(table, rows): (oligo_formats::OligoTable, Vec<usize>)| {
+            move |(table, report): (oligo_formats::OligoTable, formats::ImportReport)| {
                 if workspace_restoring.get_untracked() {
                     return Err("Wait for workspace restoration to finish.".into());
                 }
-                table.validate().map_err(|e| e.to_string())?;
-                let report = table.selected_molecules(&rows).map_err(|e| e.to_string())?;
+                table.validate_receipt().map_err(|e| e.to_string())?;
+                report.validate_bounds().map_err(|e| e.to_string())?;
                 let mut staged_docs = documents.get_untracked();
                 let first = staged_docs.len();
+                let selected_count = report.molecules.len();
                 let additions = open_histories(report.molecules, &staged_docs)?;
                 staged_docs.extend(additions);
                 if staged_docs.len() > 1000
@@ -753,7 +729,7 @@ impl ImportController {
                         bytes,
                     },
                 );
-                let staged_active = if rows.is_empty() {
+                let staged_active = if selected_count == 0 {
                     active.get_untracked()
                 } else {
                     first
@@ -766,7 +742,7 @@ impl ImportController {
                     &staged_attachments,
                     &workspace_name.get_untracked(),
                 )?;
-                frame.validate().map_err(|e| e.to_string())?;
+                frame.validate_receipt().map_err(|e| e.to_string())?;
                 let table = std::sync::Arc::new(table);
                 batch(|| {
                     documents.set(staged_docs);
@@ -784,7 +760,7 @@ impl ImportController {
                     modal.set("");
                     message.set(format!(
                         "Oligo collection retained; {} selected primers opened. {}",
-                        rows.len(),
+                        selected_count,
                         report.warnings.join(" ")
                     ));
                 });

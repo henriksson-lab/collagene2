@@ -3,10 +3,14 @@
 use crate::documents::workspace::Workspace;
 use collagene_model::Error;
 mod coding;
+#[cfg(not(target_arch = "wasm32"))]
 mod comparison;
 mod contract;
+#[cfg(not(target_arch = "wasm32"))]
 mod history;
+#[cfg(not(target_arch = "wasm32"))]
 mod register;
+#[cfg(not(target_arch = "wasm32"))]
 mod stops;
 #[cfg(test)]
 mod tests;
@@ -20,6 +24,7 @@ pub const STATEMENT: &str = "Native-history construct QC compares explicitly dec
 pub fn revision(workspace: &Workspace, request: &Request) -> Result<String, Error> {
     contract::revision(workspace, request)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn assess(workspace: &Workspace, request: &Request) -> Result<Report, Error> {
     comparison::assess(workspace, request)
 }

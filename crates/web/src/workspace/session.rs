@@ -1,4 +1,4 @@
-use crate::platform::worker;
+use crate::platform::analysis;
 use collagene_core::documents::transfer;
 use collagene_core::protocol;
 use collagene_model::Molecule;
@@ -90,14 +90,7 @@ impl RestoredWorkspace {
         frame: &collagene_core::documents::workspace::Workspace,
     ) -> Result<RestoredWorkspace, String> {
         crate::viewer::sequence::annotation_visibility::validate_workspace(frame)?;
-        let documents = OpenDocument::restore_all(frame).map_err(|e| e.to_string())?;
-        if frame
-            .attachments
-            .values()
-            .any(|asset| asset.kind == collagene_core::cloning::restriction::setups::KIND)
-        {
-            collagene_core::cloning::restriction::setups::list(frame).map_err(|e| e.to_string())?;
-        }
+        let documents = OpenDocument::restore_receipts(frame).map_err(|e| e.to_string())?;
         if documents
             .iter()
             .map(|d| document_bytes(&d.molecule))
@@ -119,7 +112,7 @@ impl RestoredWorkspace {
             let table: collagene_core::formats::oligos::OligoTable =
                 serde_json::from_slice(&attachment.bytes)
                     .map_err(|_| "Invalid oligo collection in workspace")?;
-            table.validate().map_err(|e| e.to_string())?;
+            table.validate_receipt().map_err(|e| e.to_string())?;
             oligos.push(std::sync::Arc::new(table));
         }
         let libraries = frame
@@ -209,8 +202,9 @@ impl RestoredWorkspace {
                 .map_err(|e| e.to_string())?,
             assembly_draft,
             pair_draft,
-            runs: collagene_core::material::lineage::list_runs(frame).map_err(|e| e.to_string())?,
-            assemblies: collagene_core::review::contigs::history::list(frame)
+            runs: collagene_core::material::lineage::list_run_receipts(frame)
+                .map_err(|e| e.to_string())?,
+            assemblies: collagene_core::review::contigs::history::list_receipts(frame)
                 .map_err(|e| e.to_string())?,
             name: frame.name.clone(),
             documents,
@@ -255,7 +249,7 @@ pub(crate) async fn encode_workspace(
         .head(&frame.active_document)
         .map_err(|e| e.to_string())?
         .revision();
-    match worker::analyze(protocol::request::Request {
+    match analysis::analyze(protocol::request::Request {
         id,
         revision: revision.clone(),
         job: protocol::schema::AnalysisJob::SaveWorkspace { workspace: frame },
@@ -279,7 +273,7 @@ pub(crate) async fn decode_workspace(
     id: u32,
 ) -> Result<collagene_core::documents::workspace::Workspace, String> {
     let revision = blake3::hash(&bytes).to_hex().to_string();
-    match worker::analyze(protocol::request::Request {
+    match analysis::analyze(protocol::request::Request {
         id,
         revision: revision.clone(),
         job: protocol::schema::AnalysisJob::LoadWorkspace { bytes },
@@ -501,7 +495,7 @@ impl WorkspaceSession {
         // Native history executes exactly these actions on this staged source.
         // No partially edited document or event is published on any failure.
         staged
-            .commit(actions, "Edited document")
+            .commit_receipt(actions, "Edited document")
             .map_err(|e| e.to_string())?;
         if other_bytes
             .checked_add(document_bytes(&staged.molecule))

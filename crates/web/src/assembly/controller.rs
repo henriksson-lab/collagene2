@@ -227,7 +227,7 @@ impl AssemblyController {
                     return;
                 }
             };
-            match candidate.bind(&target, &docs) {
+            match candidate.bind_receipt(&target, &docs) {
                 Ok(plan) => {
                     let target_event = preferences.as_ref().map(|p| p.2.clone());
                     run_plan(
@@ -398,7 +398,7 @@ impl AssemblyController {
                     let digest_index = steps.len();
                     steps.push(if checked {
                     let selection = match (|| -> Result<_, String> {
-                            let catalog=collagene_core::cloning::restriction::catalog::builtin_catalog().map_err(|e|e.to_string())?;
+                            let catalog=collagene_core::cloning::restriction::catalog::browsing_catalog().map_err(|e|e.to_string())?;
                             let ids=names(enzymes).into_iter().map(|name|{
                                 let mut found=catalog.edition().enzymes.iter().filter(|e|e.name==name);
                                 let record=found.next().ok_or_else(||format!("Choose an exact catalog enzyme name; {name} is unavailable."))?;
@@ -567,7 +567,7 @@ impl AssemblyController {
                     &workspace_name.get_untracked(),
                 )
             })?;
-            let fingerprint = collagene_core::material::lineage::workspace_fingerprint(&frame)
+            let fingerprint = collagene_core::material::lineage::workspace_receipt_fingerprint(&frame)
                 .map_err(|e| e.to_string())?;
             let staged = crate::assembly::review::assembly_review::stage_any(
                 &frame,
@@ -637,8 +637,9 @@ impl AssemblyController {
                     &workspace_name.get_untracked(),
                 )
             })?;
-            let fingerprint = collagene_core::material::lineage::workspace_fingerprint(&frame)
-                .map_err(|e| e.to_string())?;
+            let fingerprint =
+                collagene_core::material::lineage::workspace_receipt_fingerprint(&frame)
+                    .map_err(|e| e.to_string())?;
             let staged = crate::assembly::review::assembly_review::stage_existing(
                 &frame, &value, &target, &sources,
             )?;
@@ -807,7 +808,7 @@ impl AssemblyController {
                             &attachments.get_untracked(),
                             &workspace_name.get_untracked(),
                         )?
-                        .validate()
+                        .validate_receipt()
                         .map_err(|e| e.to_string())?;
                         Ok((staged, index))
                     },
@@ -922,7 +923,8 @@ impl AssemblyController {
                     &intent.report,
                 )?;
                 RestoredWorkspace::from_frame(&staged)?;
-                let restored = OpenDocument::restore_all(&staged).map_err(|e| e.to_string())?;
+                let restored =
+                    OpenDocument::restore_receipts(&staged).map_err(|e| e.to_string())?;
                 let index = restored
                     .iter()
                     .position(|doc| doc.id == staged.active_document)
@@ -1005,7 +1007,7 @@ impl AssemblyController {
             let staged = crate::cloning::methods::domestication_review::stage(&contig_snapshot.run(())?, &opened)?;
             RestoredWorkspace::from_frame(&staged.workspace)?;
             let restored =
-                OpenDocument::restore_all(&staged.workspace).map_err(|e| e.to_string())?;
+                OpenDocument::restore_receipts(&staged.workspace).map_err(|e| e.to_string())?;
             let index = restored
                 .iter()
                 .position(|doc| doc.id == staged.target.document_id)

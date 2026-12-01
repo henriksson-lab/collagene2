@@ -4,8 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "Content-addressed immutable Trunk worker bundle packaging"
+description = "Bounded immutable Trunk browser asset cleanup"
 [dependencies]
-blake3.workspace = true
 sha2 = "0.10"
 base64 = "0.22"

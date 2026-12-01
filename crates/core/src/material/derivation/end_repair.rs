@@ -3,6 +3,7 @@ use super::ENGINE_VERSION;
 use super::SourceOrigin;
 use super::bad;
 use super::encoded;
+#[cfg(not(target_arch = "wasm32"))]
 use super::fresh_source;
 use super::limitations;
 use super::preview_receipt_shape;
@@ -35,6 +36,7 @@ pub fn repair_preview_revision(
         method,
     ))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview_repair(
     source: &Molecule,
     origin: &SourceOrigin,

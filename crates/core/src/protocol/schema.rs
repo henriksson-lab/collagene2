@@ -2,7 +2,7 @@
 use crate::sequence::analysis::{CutSite, Enzyme, Match};
 use collagene_model::{Alphabet, Molecule};
 use serde::{Deserialize, Serialize};
-pub const WORKER_SCHEMA_VERSION: u16 = 159;
+pub const WORKER_SCHEMA_VERSION: u16 = 160;
 pub const CANDIDATE_SCHEMA_VERSION: u16 = 46;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1211,6 +1211,67 @@ pub enum AnalysisJob {
     AnalyzeOligoStructures {
         request: crate::cloning::pcr::primers::thermodynamics::structure::BatchRequest,
     },
+    ImportSequenceFile {
+        request: crate::formats::sequence::file_service::ImportRequest,
+    },
+    ExportSequenceFile {
+        request: crate::formats::sequence::file_service::ExportRequest,
+    },
+    ResolveWorkflow {
+        workflow: crate::planning::workflow::Workflow,
+    },
+
+    LoadWorkflow {
+        #[serde(
+            serialize_with = "collagene_model::decode::serialize_bytes",
+            deserialize_with = "collagene_model::decode::bounded_bytes::<_, { crate::planning::workflow::MAX_FILE_BYTES }>"
+        )]
+        bytes: Vec<u8>,
+    },
+    SaveWorkflow {
+        workflow: crate::planning::workflow::Workflow,
+    },
+
+    OligoFile {
+        request: crate::formats::sequence::oligo_service::Request,
+    },
+
+    ImportPlanningFile {
+        #[serde(
+            serialize_with = "collagene_model::decode::serialize_bytes",
+            deserialize_with = "collagene_model::decode::bounded_bytes::<_, { crate::formats::sequence::MAX_IMPORT_BYTES }>"
+        )]
+        bytes: Vec<u8>,
+    },
+    CaptureDigestSetup {
+        workspace: Box<crate::documents::workspace::Workspace>,
+        recipe: crate::cloning::restriction::setups::Recipe,
+        name: String,
+        report: crate::material::derivation::digest::DigestPreview,
+    },
+
+    SbolFile {
+        request: crate::formats::sequence::sbol_service::Request,
+    },
+    CaptureDocumentaryOrigins {
+        workspace: Box<crate::documents::workspace::Workspace>,
+        #[serde(
+            deserialize_with = "collagene_model::decode::bounded_vec::<_, crate::material::run::MaterialSelection, 256>"
+        )]
+        selections: Vec<crate::material::run::MaterialSelection>,
+        #[serde(
+            deserialize_with = "collagene_model::decode::bounded_vec::<_, crate::cloning::topo::graph_history::Selection, 256>"
+        )]
+        graphs: Vec<crate::cloning::topo::graph_history::Selection>,
+    },
+    SaveCandidate {
+        candidate: crate::documents::transfer::Candidate,
+    },
+    ResolveCombinatorialPool {
+        workspace: Box<crate::documents::workspace::Workspace>,
+        design: crate::planning::combinatorial::Design,
+        construct: crate::planning::combinatorial::SelectedConstruct,
+    },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AnalysisResult {
@@ -1472,9 +1533,21 @@ pub enum AnalysisResult {
     },
     PrimerPoolAnalysis(crate::cloning::pcr::pool::Report),
     SnapGeneSourceEvidence(crate::formats::snapgene::inspection::Inspection),
-    OligoStructureAnalysis(
-        crate::cloning::pcr::primers::thermodynamics::structure::BatchReport,
-    ),
+    OligoStructureAnalysis(crate::cloning::pcr::primers::thermodynamics::structure::BatchReport),
+    SequenceFileImported(crate::formats::sequence::file_service::Imported),
+    SequenceFileExported(crate::formats::sequence::file_service::Artifact),
+    WorkflowResolved(crate::planning::workflow::ResolvedWorkflow),
+
+    WorkflowLoaded(crate::planning::workflow::Workflow),
+
+    OligoFile(crate::formats::sequence::oligo_service::Receipt),
+
+    PlanningFileImported(crate::formats::sequence::file_service::PlanningImported),
+    DigestSetupCaptured(crate::cloning::restriction::setups::CapturedSetup),
+
+    SbolFile(crate::formats::sequence::sbol_service::Receipt),
+    DocumentaryOrigins(crate::material::capsule::DocumentaryOrigins),
+    CombinatorialPoolResolved(crate::planning::combinatorial::pool_resolution::PoolResolution),
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnnotationExportReport {

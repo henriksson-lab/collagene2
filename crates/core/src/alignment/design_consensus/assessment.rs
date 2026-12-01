@@ -4,7 +4,9 @@ use crate::{
     alignment::review, documents::workspace::Workspace, encoding::bounded_json, material::lineage,
 };
 use collagene_model::Error;
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn assess(workspace: &Workspace, request: &Request) -> Result<Report, Error> {
+    workspace.validate()?;
     let context_revision = super::revision(workspace, request)?;
     let (design, consensus) = request.sources(workspace)?;
     let pairwise = review::compare(
@@ -39,7 +41,7 @@ pub(super) fn assess(workspace: &Workspace, request: &Request) -> Result<Report,
     let mut evidence = Evidence {
         engine_version: ENGINE_VERSION.into(),
         context_revision,
-        workspace_fingerprint: lineage::workspace_fingerprint(workspace)?,
+        workspace_fingerprint: lineage::workspace_receipt_fingerprint(workspace)?,
         request_revision: bounded_json::hash(request)?,
         pairwise_context_revision: String::new(),
         pairwise_report_revision: String::new(),

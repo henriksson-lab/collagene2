@@ -515,7 +515,7 @@ fn binding_preflight(
             .ok_or_else(|| bad("saved template requires its retained native workspace"))?;
         binding
             .origin
-            .validate_for_workspace(workspace, &binding.event)?;
+            .validate_workspace_receipt(workspace, &binding.event)?;
         if crate::material::run::resolve(workspace, &binding.event)? != source {
             return Err(bad("saved template differs from retained event snapshot"));
         }
@@ -891,11 +891,22 @@ pub(crate) fn source_work_preflight(
         .ok_or(Error::TooLarge)?;
     Ok((reserve, material))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn design(
     source: &Molecule,
     request: &Request,
     workspace: Option<&crate::documents::workspace::Workspace>,
 ) -> Result<Report, Error> {
+    if let Some(origin) = request
+        .material_binding
+        .as_ref()
+        .map(|binding| &binding.origin)
+    {
+        let workspace =
+            workspace.ok_or_else(|| bad("saved material requires its owning native workspace"))?;
+        origin.validate_for_workspace(workspace, origin.event())?;
+    }
+
     preflight(source, request, workspace)?;
     let fresh = request
         .material_binding
@@ -950,11 +961,22 @@ pub fn design(
     Ok(report)
 }
 /// Compile against actual native material without a final independent-target verification.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn compile(
     source: &Molecule,
     request: &Request,
     workspace: Option<&crate::documents::workspace::Workspace>,
 ) -> Result<Compilation, Error> {
+    if let Some(origin) = request
+        .material_binding
+        .as_ref()
+        .map(|binding| &binding.origin)
+    {
+        let workspace =
+            workspace.ok_or_else(|| bad("saved material requires its owning native workspace"))?;
+        origin.validate_for_workspace(workspace, origin.event())?;
+    }
+
     preflight(source, request, workspace)?;
     let fresh = request
         .material_binding

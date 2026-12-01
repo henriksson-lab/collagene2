@@ -66,7 +66,7 @@ pub fn ManualPlanEditor(
                 .ok_or("Select the candidate's independent target.")?,
         };
         let original = if creating {
-            Candidate::new(DesignPlan {
+            Candidate::from_declaration(DesignPlan {
                 standard: None,
                 name: "Manual cloning plan".into(),
                 target_revision: target.revision.clone(),
@@ -75,7 +75,7 @@ pub fn ManualPlanEditor(
             })
         } else {
             let value = initial.ok_or("Open a candidate before editing its steps.")?;
-            value.validate().map_err(|e| e.to_string())?;
+            value.validate_receipt().map_err(|e| e.to_string())?;
             value
         };
         documents.with_untracked(|docs| {
@@ -156,8 +156,10 @@ pub fn ManualPlanEditor(
             let target =
                 plan_editing_sources::resolve_target(docs, &target_binding, &plan.target_revision)?;
             model_preflight(&[target]).map_err(|error| error.to_string())?;
-            let candidate = Candidate::new(plan);
-            candidate.validate().map_err(|error| error.to_string())?;
+            let candidate = Candidate::from_declaration(plan);
+            candidate
+                .validate_receipt()
+                .map_err(|error| error.to_string())?;
             Ok((candidate, target.clone()))
         })
     });
@@ -324,8 +326,8 @@ pub fn ManualPlanEditor(
                 "A selected source event is no longer available; reopen the editor.".into(),
             );
         }
-        let value = Candidate::new(plan);
-        value.validate().map_err(|e| e.to_string())?;
+        let value = Candidate::from_declaration(plan);
+        value.validate_receipt().map_err(|e| e.to_string())?;
         guard.run(())?;
         on_apply.run((value, frame.with_value(|f| f.target.clone()), exact))
     });

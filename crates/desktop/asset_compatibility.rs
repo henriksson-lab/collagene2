@@ -9,6 +9,31 @@ pub fn check_native_bridge(frontend: &Path) -> std::io::Result<()> {
         return Err(bad());
     }
     let index = fs::read_to_string(index_path)?;
+    match fs::symlink_metadata(frontend.join("workers")) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
+        _ => {
+            return Err(std::io::Error::other(
+                "scientific worker bundles are not current desktop assets",
+            ));
+        }
+    }
+    let execution = index
+        .split("<meta")
+        .skip(1)
+        .filter_map(|tag| tag.split('>').next())
+        .filter(|tag| {
+            tag.contains("name=\"collagene-execution\"")
+                || tag.contains("name='collagene-execution'")
+        })
+        .collect::<Vec<_>>();
+    if execution.len() != 1
+        || !(execution[0].contains("content=\"native\"")
+            || execution[0].contains("content='native'"))
+    {
+        return Err(std::io::Error::other(
+            "desktop assets must declare native scientific execution",
+        ));
+    }
     let mut targets = std::collections::BTreeSet::new();
     for chunk in index.split("module_or_path:").skip(1) {
         let chunk = chunk.trim_start();

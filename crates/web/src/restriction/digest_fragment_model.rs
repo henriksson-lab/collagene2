@@ -123,7 +123,7 @@ mod tests {
         assert_eq!(
             draft.methods.rows[0]
                 .reaction_conditions
-                .options(&catalog, &payload.selection)
+                .options(&catalog::browsing_catalog().unwrap(), &payload.selection)
                 .unwrap(),
             Some(declared_conditions),
         );

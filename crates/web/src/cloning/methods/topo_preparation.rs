@@ -350,13 +350,14 @@ pub(crate) fn validate_action_append(
 pub fn capture(
     workspace: &collagene_core::documents::workspace::Workspace,
     chosen: &CaptureRequest,
+    closed: collagene_core::material::capsule::DocumentaryOrigins,
 ) -> Result<Captured, String> {
     use collagene_core::{
         cloning::topo::run_preparation::{self as topo_run_preparation, BoundTemplate},
         planning::plan::{Source, TopoSource},
     };
     use collagene_model::Alphabet;
-    workspace.validate().map_err(|e| e.to_string())?;
+    workspace.validate_receipt().map_err(|e| e.to_string())?;
     let resolve=|binding:&collagene_core::material::lineage::EventBinding|->Result<&collagene_model::Molecule,String>{
         let doc=workspace.documents.iter().find(|doc|doc.id==binding.document_id).ok_or("A selected source document is unavailable")?;
         if doc.head!=binding.revision||doc.head_event.as_ref()!=Some(&binding.event_id){return Err("A selected source event changed; inspect again".into());}
@@ -410,12 +411,20 @@ pub fn capture(
         .clone()
         .into_iter()
         .collect::<Vec<_>>();
-    let closed = collagene_core::material::capsule::documentary_origins(
+    let revision = collagene_core::material::capsule::DocumentaryOrigins::revision(
         workspace,
         &material_selections,
         &graph_selections,
     )
     .map_err(|e| e.to_string())?;
+    closed
+        .validate_receipt(&revision)
+        .map_err(|e| e.to_string())?;
+    for origin in &closed.materials {
+        origin
+            .validate_workspace_receipt(workspace, origin.event())
+            .map_err(|e| e.to_string())?;
+    }
     if closed.materials.len() != material_selections.len()
         || closed.graphs.len() != graph_selections.len()
     {
@@ -450,7 +459,7 @@ pub fn capture(
         }
         preparation.request = request.clone();
     }
-    let inputs = topo_run_preparation::source_inputs(
+    let inputs = topo_run_preparation::source_inputs_receipt(
         &roles,
         &molecules,
         &preparation.request,
@@ -698,7 +707,7 @@ pub(crate) struct OriginReview {
 }
 #[cfg(target_arch = "wasm32")]
 pub(crate) async fn execute(
-    worker: std::rc::Rc<crate::platform::worker::CachedWorker>,
+    worker: std::rc::Rc<crate::platform::analysis::NativeAnalysisSession>,
     id: u32,
     inputs: Vec<topo::Input>,
     template: Option<collagene_core::cloning::topo::run_preparation::BoundTemplate>,
@@ -746,7 +755,7 @@ pub(crate) async fn execute(
         _ => return Err("Unexpected native TOPO task response".into()),
     };
     report
-        .validate_for(&inputs, template.as_ref(), &task, &revision)
+        .validate_binding(&revision)
         .map_err(|e| e.to_string())?;
     let review = has_origin.then(|| OriginReview {
         incomplete: report.origin_incomplete,

@@ -1,5 +1,5 @@
 //! Fresh material derivation and atomic native installation, separate from panel rendering.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     cloning::restriction::{catalog::CatalogSelection, inspection::InspectionOptions},
     documents::workspace::Workspace,
@@ -153,7 +153,7 @@ pub fn MaterialOpenPanel(
     let failed = RwSignal::new(false);
     let started = RwSignal::new(false);
     let alive = Arc::new(AtomicBool::new(true));
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let transaction = Rc::new(RefCell::new(None::<crate::platform::storage::Transaction>));
     let owns_lock = Rc::new(Cell::new(false));
     let cleanup = alive.clone();
@@ -220,11 +220,11 @@ pub fn MaterialOpenPanel(
             failed.set(false);
             let prepared = (|| -> Result<_, String> {
                 let frame = snapshot.run(())?;
-                let fingerprint =
-                    run_lineage::workspace_fingerprint(&frame).map_err(|e| e.to_string())?;
+                let fingerprint = run_lineage::workspace_receipt_fingerprint(&frame)
+                    .map_err(|e| e.to_string())?;
                 input.guard.run(())?;
                 let revision = input.source.revision(&frame)?;
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 worker.set_value(Some(w.clone()));
                 Ok((frame, fingerprint, revision, w))
             })();
@@ -262,7 +262,7 @@ pub fn MaterialOpenPanel(
                         _ => return Err("Unexpected material derivation result.".into()),
                     };
                     installed
-                        .validate_binding(&revision)
+                        .validate_receipt(&revision)
                         .map_err(|e| e.to_string())?;
                     if installed.receipt.sources != input.source.source_bindings() {
                         return Err(
@@ -279,7 +279,7 @@ pub fn MaterialOpenPanel(
                         }
                         input.guard.run(())?;
                         let current = snapshot.run(())?;
-                        if run_lineage::workspace_fingerprint(&current)
+                        if run_lineage::workspace_receipt_fingerprint(&current)
                             .map_err(|e| e.to_string())?
                             != fingerprint
                         {
@@ -296,7 +296,7 @@ pub fn MaterialOpenPanel(
                             .await?;
                     installed
                         .receipt
-                        .validate_archive(&next)
+                        .validate_archive_receipt(&next)
                         .map_err(|e| e.to_string())?;
                     validate.run(next.clone())?;
                     let previous =

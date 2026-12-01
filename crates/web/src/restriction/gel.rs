@@ -1,5 +1,5 @@
 //! Revision-bound reference gel predictions and diagnostic digest ranking.
-use crate::platform::worker;
+use crate::platform::analysis;
 use collagene_core::{
     cloning::restriction::setups::Recipe,
     material::lineage::EventBinding,
@@ -400,7 +400,7 @@ pub fn GelPanel(
             status.set("Computing reference predictions in background…".into());
             let alive = alive.clone();
             spawn_local(async move {
-                let result = worker::analyze(Request {
+                let result = analysis::analyze(Request {
                     id: token,
                     revision: revision.clone(),
                     job,
@@ -459,7 +459,9 @@ pub fn GelPanel(
                             status.set("Diagnostic digest ranking complete; inspect unknown pairs and search completeness.".into());
                         }
                         AnalysisResult::Error(error) => status.set(error),
-                        _ => status.set("Worker source bindings did not match the request".into()),
+                        _ => {
+                            status.set("Analysis source bindings did not match the request".into())
+                        }
                     },
                     Err(error) => status.set(error),
                     _ => status.set("Unexpected gel worker response".into()),

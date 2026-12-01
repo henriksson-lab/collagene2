@@ -100,8 +100,13 @@ pub(crate) fn validate_workspace_records(w: &Workspace) -> Result<(), Error> {
     }
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn capture(w: &Workspace, r: &Record) -> Result<(Workspace, String), Error> {
     w.validate()?;
+    capture_receipt(w, r)
+}
+pub fn capture_receipt(w: &Workspace, r: &Record) -> Result<(Workspace, String), Error> {
+    w.validate_receipt()?;
     validate(w, r)?;
     let mut bytes = Limited(Vec::new());
     serde_json::to_writer(&mut bytes, r).map_err(|_| Error::TooLarge)?;
@@ -125,17 +130,27 @@ pub fn capture(w: &Workspace, r: &Record) -> Result<(Workspace, String), Error> 
             bytes: bytes.0,
         },
     );
-    next.validate()?;
+    next.validate_receipt()?;
     Ok((next, hash))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn load(w: &Workspace, hash: &str) -> Result<Record, Error> {
     w.validate()?;
+    load_receipt(w, hash)
+}
+pub fn load_receipt(w: &Workspace, hash: &str) -> Result<Record, Error> {
+    w.validate_receipt()?;
     let r = decode(w, hash)?;
     validate(w, &r)?;
     Ok(r)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn list(w: &Workspace) -> Result<Vec<Summary>, Error> {
     w.validate()?;
+    list_receipt(w)
+}
+pub fn list_receipt(w: &Workspace) -> Result<Vec<Summary>, Error> {
+    w.validate_receipt()?;
     let mut out = vec![];
     for (hash, a) in &w.attachments {
         if a.kind == KIND {
@@ -150,10 +165,15 @@ pub fn list(w: &Workspace) -> Result<Vec<Summary>, Error> {
     }
     Ok(out)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn delete(w: &Workspace, hash: &str) -> Result<Workspace, Error> {
-    load(w, hash)?;
+    w.validate()?;
+    delete_receipt(w, hash)
+}
+pub fn delete_receipt(w: &Workspace, hash: &str) -> Result<Workspace, Error> {
+    load_receipt(w, hash)?;
     let mut next = w.clone();
     next.attachments.remove(hash);
-    next.validate()?;
+    next.validate_receipt()?;
     Ok(next)
 }

@@ -1,5 +1,5 @@
 use super::model::{Form, source_label};
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     cloning::golden_gate::{GoldenGateOptions, plan_reaction as native, prepared::Selection},
     planning::plan::{DesignPlan, Operation, Source},
@@ -138,7 +138,7 @@ pub(crate) fn GoldenGateStepEditor(
     let pending = RwSignal::new(false);
     let status = RwSignal::new(String::new());
     let generation = RwSignal::new(0u64);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cancel = Callback::new(move |()| {
         generation.update(|value| *value = value.wrapping_add(1));
@@ -188,7 +188,7 @@ pub(crate) fn GoldenGateStepEditor(
             let revision = request
                 .revision(&target)
                 .map_err(|error| error.to_string())?;
-            let worker = Rc::new(CachedWorker::new()?);
+            let worker = Rc::new(NativeAnalysisSession::new()?);
             Ok((parent, request, target, revision, form, source_list, worker))
         })();
         let (parent, request, target, revision, settings, source_list, w) = match captured {

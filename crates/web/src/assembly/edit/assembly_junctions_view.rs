@@ -1,7 +1,7 @@
 //! Explicit fresh assembly-junction review. Scientific reconstruction/translation
 //! stays in a private worker; the host capture callback guards before cloning.
 use crate::assembly::edit::assembly_junction_navigation_model::Kind;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     cloning::assembly::junctions::{self as assembly_junctions, Frame, Method, Options, Report},
     planning::plan::DesignPlan,
@@ -85,7 +85,7 @@ pub(crate) fn AssemblyJunctionsPanel(
     let generation = RwSignal::new(0u32);
     let evidence = RwSignal::new(None::<Arc<Evidence>>);
     let page = RwSignal::new(0usize);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -144,7 +144,7 @@ pub(crate) fn AssemblyJunctionsPanel(
             status.set("Plan or target changed before inspection.".into());
             return;
         }
-        let fresh = match CachedWorker::new() {
+        let fresh = match NativeAnalysisSession::new() {
             Ok(v) => Rc::new(v),
             Err(e) => {
                 status.set(e);

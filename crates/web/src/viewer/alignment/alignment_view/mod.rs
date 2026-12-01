@@ -1,7 +1,7 @@
 //! Existing alignments as retained evidence; no alignment engine is run.
 mod index;
 use crate::biology::antibody::alignment_tracks::AlignmentTracks;
-use crate::platform::worker;
+use crate::platform::analysis;
 use crate::viewer::map::renderer::ResizeListener;
 use collagene_core::{
     formats::alignment::{
@@ -39,7 +39,7 @@ impl AlignmentRevision {
         Self::prepare(document, bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
-        let doc = alignment_formats::load_alignment(bytes).map_err(|e| e.to_string())?;
+        let doc = alignment_formats::load_alignment_receipt(bytes).map_err(|e| e.to_string())?;
         Self::prepare(doc, bytes.to_vec())
     }
     fn prepare(document: AlignmentDocument, bytes: Vec<u8>) -> Result<Self, String> {
@@ -117,7 +117,7 @@ async fn analyze(
     job: AnalysisJob,
     revision: String,
     id: u32,
-    worker: Rc<worker::CachedWorker>,
+    worker: Rc<analysis::NativeAnalysisSession>,
 ) -> Result<AnalysisResult, String> {
     let reply = worker
         .ask(Request {
@@ -183,12 +183,12 @@ pub fn AlignmentPanel(
     let antibody_tracks = RwSignal::new(AlignmentTracks::default());
     let export_format = RwSignal::new(AlignmentFormat::AlignedFasta);
     let exported = RwSignal::new(None::<(String, AlignmentFormat, AlignmentExport)>);
-    let active_worker = StoredValue::new_local(None::<Rc<worker::CachedWorker>>);
+    let active_worker = StoredValue::new_local(None::<Rc<analysis::NativeAnalysisSession>>);
     let start_worker = move || {
         if let Some(old) = active_worker.get_value() {
             old.close();
         }
-        let worker = Rc::new(worker::CachedWorker::new()?);
+        let worker = Rc::new(analysis::NativeAnalysisSession::new()?);
         active_worker.set_value(Some(worker.clone()));
         Ok::<_, String>(worker)
     };

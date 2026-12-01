@@ -8,7 +8,7 @@ use crate::{
     },
     documents::workspace::Workspace,
     encoding::bounded_json,
-    material::lineage::{InputEventBinding, workspace_fingerprint},
+    material::lineage::{InputEventBinding, workspace_receipt_fingerprint},
     verification::evidence::Status,
 };
 use collagene_model::Error;
@@ -199,7 +199,11 @@ pub fn preflight(workspace: &Workspace, request: &Request) -> Result<(), Error> 
 }
 pub fn revision(workspace: &Workspace, request: &Request) -> Result<String, Error> {
     preflight(workspace, request)?;
-    bounded_json::hash(&(ENGINE_VERSION, workspace_fingerprint(workspace)?, request))
+    bounded_json::hash(&(
+        ENGINE_VERSION,
+        workspace_receipt_fingerprint(workspace)?,
+        request,
+    ))
 }
 fn identity(row: &batch::RowRequest) -> (&str, &str) {
     match row {
@@ -324,6 +328,7 @@ impl Applied {
         Ok(())
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl Session {
     pub fn begin(workspace: Workspace, request: Request) -> Result<Self, Error> {
         let context_revision = revision(&workspace, &request)?;
@@ -628,6 +633,7 @@ impl Session {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn propose(
     design: &super::Design,
     construct: &SelectedConstruct,
@@ -890,6 +896,7 @@ impl Applied {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn admit_saved_sources(
     design: &super::Design,
     construct: &SelectedConstruct,

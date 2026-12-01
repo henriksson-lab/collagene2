@@ -1,10 +1,12 @@
 //! Versioned bounded binary messages and validated document serialization.
 pub mod bindings;
 pub mod envelope;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod execution;
 pub mod request;
 pub mod response;
 pub mod schema;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod session;
 mod validation;
 

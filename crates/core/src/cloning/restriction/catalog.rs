@@ -17,6 +17,7 @@ use collagene_model::{Error, Molecule};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, io::Write};
 pub const ENGINE_VERSION: &str = "catalog-digest-3";
+use catalog::browsing::SelectionCatalog;
 pub const SCHEMA_VERSION: u16 = 3;
 pub const MAX_SELECTION_BYTES: usize = 32 * 1024;
 pub const RECIPE_KEY: &str = "restriction_catalog:selection";
@@ -121,19 +122,16 @@ impl CatalogSelection {
         selection_size(self)
     }
     /// Exact full catalog pin and ordered ID/geometry/name membership; never alias expansion.
-    pub fn validate_for(&self, c: &catalog::Catalog) -> Result<(), Error> {
+    pub fn validate_for(&self, c: &(impl SelectionCatalog + ?Sized)) -> Result<(), Error> {
         self.validate()?;
-        if self.catalog_edition != c.edition().edition
-            || self.catalog_content_hash != c.content_hash()
-        {
+        if self.catalog_edition != c.edition_id() || self.catalog_content_hash != c.content_hash() {
             return Err(Error::Format(
                 "catalog digest: catalog edition/content changed; select again explicitly".into(),
             ));
         }
         for selected in &self.enzymes {
             let record = c
-                .edition()
-                .enzymes
+                .enzymes()
                 .iter()
                 .find(|e| e.id == selected.id)
                 .ok_or_else(|| {
@@ -148,7 +146,10 @@ impl CatalogSelection {
         Ok(())
     }
     /// Exact installed recognition geometry only. This does not admit cleavage.
-    pub fn recognition_enzymes(&self, c: &catalog::Catalog) -> Result<Vec<Enzyme>, Error> {
+    pub fn recognition_enzymes(
+        &self,
+        c: &(impl SelectionCatalog + ?Sized),
+    ) -> Result<Vec<Enzyme>, Error> {
         self.validate_for(c)?;
         Ok(self
             .enzymes
@@ -162,7 +163,10 @@ impl CatalogSelection {
     }
     /// Ordinary assumed-complete geometry workflows cannot erase a positive
     /// modification requirement. Use fresh positional checked science instead.
-    pub fn assumed_cleavage_enzymes(&self, c: &catalog::Catalog) -> Result<Vec<Enzyme>, Error> {
+    pub fn assumed_cleavage_enzymes(
+        &self,
+        c: &(impl SelectionCatalog + ?Sized),
+    ) -> Result<Vec<Enzyme>, Error> {
         self.validate_for(c)?;
         if self
             .enzymes
@@ -185,7 +189,7 @@ dto! {
 }
 impl ProfileRef {
     pub fn dpni_current() -> Result<Self, Error> {
-        let catalog = builtin_catalog()?;
+        let catalog = browsing_catalog()?;
         let profile = Self {
             selection: select(&catalog, &["dpni".into()])?,
             formulation_id: "neb-r0176".into(),
@@ -208,15 +212,10 @@ impl ProfileRef {
         }
         Ok(())
     }
-    pub fn validate_for(&self, catalog: &catalog::Catalog) -> Result<(), Error> {
+    pub fn validate_for(&self, catalog: &(impl SelectionCatalog + ?Sized)) -> Result<(), Error> {
         self.validate()?;
         self.selection.validate_for(catalog)?;
-        if !catalog
-            .edition()
-            .formulations
-            .iter()
-            .any(|f| f.id == self.formulation_id && f.enzyme == "dpni")
-        {
+        if !catalog.has_formulation(&self.formulation_id, "dpni") {
             return Err(Error::Format(
                 "catalog cleavage profile: installed formulation absent".into(),
             ));
@@ -236,25 +235,29 @@ impl ProfileRef {
             .ok_or_else(|| Error::Format("catalog cleavage profile formulation absent".into()))
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_catalog() -> Result<catalog::Catalog, Error> {
     catalog::Catalog::builtin().map_err(|e| bad(&e.to_string()))
 }
+/// Read-only, full-source-pinned geometry and selector metadata. Native condition
+/// assessment still uses the complete scientific catalogue above.
+pub fn browsing_catalog() -> Result<catalog::browsing::BrowsingCatalog, Error> {
+    catalog::browsing::BrowsingCatalog::builtin().map_err(|error| bad(&error.to_string()))
+}
 /// Exact canonical enzyme IDs only. Names, aliases, vendor codes and formulations
 /// must be resolved by an explicit user choice; no formulation conditions imply cleavage.
-pub fn select(c: &catalog::Catalog, ids: &[String]) -> Result<CatalogSelection, Error> {
+pub fn select(
+    c: &(impl SelectionCatalog + ?Sized),
+    ids: &[String],
+) -> Result<CatalogSelection, Error> {
     if ids.is_empty() || ids.len() > 64 || ids.iter().any(|id| !text(id, 96)) {
         return Err(bad("select 1–64 exact enzyme IDs"));
     }
     let mut enzymes = Vec::with_capacity(ids.len());
     for id in ids {
-        let record = c
-            .edition()
-            .enzymes
-            .iter()
-            .find(|e| &e.id == id)
-            .ok_or_else(|| {
-                bad("exact enzyme ID required; aliases/formulations are not implicit selections")
-            })?;
+        let record = c.enzymes().iter().find(|e| &e.id == id).ok_or_else(|| {
+            bad("exact enzyme ID required; aliases/formulations are not implicit selections")
+        })?;
         enzymes.push(SelectedEnzyme {
             id: id.clone(),
             enzyme: spec(record),
@@ -263,7 +266,7 @@ pub fn select(c: &catalog::Catalog, ids: &[String]) -> Result<CatalogSelection, 
     }
     let selected = CatalogSelection {
         schema_version: SCHEMA_VERSION,
-        catalog_edition: c.edition().edition.clone(),
+        catalog_edition: c.edition_id().into(),
         catalog_content_hash: c.content_hash().into(),
         enzymes,
     };
@@ -271,7 +274,7 @@ pub fn select(c: &catalog::Catalog, ids: &[String]) -> Result<CatalogSelection, 
     Ok(selected)
 }
 pub fn source_preflight(
-    c: &catalog::Catalog,
+    c: &(impl SelectionCatalog + ?Sized),
     s: &CatalogSelection,
     role: &str,
     m: &Molecule,
@@ -287,7 +290,7 @@ fn product_hash(engine: &str, s: &CatalogSelection, base: &str) -> Result<String
     hash(&("catalog-restriction-product-1", engine, s, base))
 }
 pub fn batch_revision(
-    c: &catalog::Catalog,
+    c: &(impl SelectionCatalog + ?Sized),
     s: &CatalogSelection,
     role: &str,
     m: &Molecule,
@@ -301,7 +304,7 @@ pub fn batch_revision(
     )
 }
 pub fn product_revision(
-    c: &catalog::Catalog,
+    c: &(impl SelectionCatalog + ?Sized),
     s: &CatalogSelection,
     role: &str,
     m: &Molecule,
@@ -322,7 +325,7 @@ pub fn product_revision(
     )
 }
 pub fn inspect(
-    c: &catalog::Catalog,
+    c: &(impl SelectionCatalog + ?Sized),
     s: &CatalogSelection,
     role: &str,
     m: &Molecule,
@@ -340,7 +343,7 @@ pub fn inspect(
     Ok(r)
 }
 pub fn product(
-    c: &catalog::Catalog,
+    c: &(impl SelectionCatalog + ?Sized),
     s: &CatalogSelection,
     role: &str,
     m: &Molecule,
@@ -426,7 +429,7 @@ impl CatalogRestrictionInspection {
     }
     pub fn validate_bindings_for(
         &self,
-        c: &catalog::Catalog,
+        c: &(impl SelectionCatalog + ?Sized),
         s: &CatalogSelection,
         role: &str,
         m: &Molecule,
@@ -474,7 +477,7 @@ impl CatalogDigestProduct {
     }
     pub fn validate_bindings_for(
         &self,
-        c: &catalog::Catalog,
+        c: &(impl SelectionCatalog + ?Sized),
         s: &CatalogSelection,
         role: &str,
         m: &Molecule,
@@ -494,7 +497,7 @@ impl CatalogDigestProduct {
     }
 }
 pub fn installation_revision(
-    c: &catalog::Catalog,
+    c: &(impl SelectionCatalog + ?Sized),
     s: &CatalogSelection,
     w: &Workspace,
     b: &SourceBinding,
@@ -507,19 +510,21 @@ pub fn installation_revision(
     hash(&(
         "catalog-restriction-installation-1",
         ENGINE_VERSION,
-        run_lineage::workspace_fingerprint(w)?,
+        run_lineage::workspace_receipt_fingerprint(w)?,
         b,
         revision,
     ))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn prepare_install(
-    c: &catalog::Catalog,
+    c: &(impl SelectionCatalog + ?Sized),
     s: &CatalogSelection,
     w: &Workspace,
     b: &SourceBinding,
     o: &InspectionOptions,
     index: usize,
 ) -> Result<PreparedInstallation, Error> {
+    w.validate()?;
     let revision = installation_revision(c, s, w, b, o, index)?;
     let m = restriction_history::current_source(w, b)?;
     let p = product(c, s, &restriction_history::source_role(b)?, m, o, index)?;
@@ -538,8 +543,9 @@ pub fn prepare_install(
         ),
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn install(
-    c: &catalog::Catalog,
+    c: &(impl SelectionCatalog + ?Sized),
     s: &CatalogSelection,
     w: &Workspace,
     b: &SourceBinding,
@@ -615,7 +621,7 @@ impl CatalogDigestInstalled {
     }
     pub fn validate_bindings_for(
         &self,
-        c: &catalog::Catalog,
+        c: &(impl SelectionCatalog + ?Sized),
         s: &CatalogSelection,
         w: &Workspace,
         b: &SourceBinding,
@@ -638,7 +644,7 @@ impl CatalogDigestInstalled {
     /// current workspace/epoch guard; arbitrary imported claims remain unverified.
     pub fn validate_archive_bindings_for(
         &self,
-        c: &catalog::Catalog,
+        c: &(impl SelectionCatalog + ?Sized),
         s: &CatalogSelection,
         original: &Workspace,
         b: &SourceBinding,
@@ -679,9 +685,10 @@ impl CatalogDigestInstalled {
     /// FULL SCIENTIFIC REPLAY for native audit. Do not run on the browser main
     /// thread: reconstruct the pinned product/metadata/event before comparing the
     /// complete resulting workspace. Ordinary UI commits require a fresh worker.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_archive_for(
         &self,
-        c: &catalog::Catalog,
+        c: &(impl SelectionCatalog + ?Sized),
         s: &CatalogSelection,
         original: &Workspace,
         b: &SourceBinding,
@@ -694,8 +701,8 @@ impl CatalogDigestInstalled {
         if expected.document_id != self.installed.document_id
             || expected.event_id != self.installed.event_id
             || expected.product_revision != self.installed.product_revision
-            || run_lineage::workspace_fingerprint(&expected.workspace)?
-                != run_lineage::workspace_fingerprint(decoded)?
+            || run_lineage::workspace_receipt_fingerprint(&expected.workspace)?
+                != run_lineage::workspace_receipt_fingerprint(decoded)?
         {
             return Err(bad(
                 "decoded catalog product/workspace differs from fresh scientific replay",

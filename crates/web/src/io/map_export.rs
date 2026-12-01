@@ -1,4 +1,4 @@
-//! Source-pinned portable map export through the native Rust worker.
+//! Source-pinned portable map export; native sessions retain generated payloads.
 use crate::io::map_export_model::Capture;
 use crate::io::map_export_model::Prepared;
 use crate::io::map_export_model::RenderRequest;
@@ -17,50 +17,62 @@ use std::{
 use wasm_bindgen_futures::spawn_local;
 pub type LocalResult<T> = Pin<Box<dyn Future<Output = Result<T, String>>>>;
 /// One isolated, timeout-bounded native Rust worker per explicit preparation.
-pub fn worker_renderer() -> Callback<RenderRequest, LocalResult<Rendered>> {
+pub struct RenderedExport {
+    pub rendered: Rendered,
+    pub artifact: crate::platform::analysis::PreparedArtifact,
+}
+struct PreparedExport {
+    prepared: Prepared,
+    artifact: crate::platform::analysis::PreparedArtifact,
+}
+pub fn native_renderer() -> Callback<RenderRequest, LocalResult<RenderedExport>> {
     let counter = Arc::new(std::sync::atomic::AtomicU32::new(1));
-    Callback::new(move |request: RenderRequest| -> LocalResult<Rendered> {
-        let id = counter.fetch_add(1, Ordering::Relaxed);
-        Box::pin(async move {
-            use collagene_core::protocol::{
-                request::Request,
-                schema::{AnalysisJob, AnalysisResult},
-            };
-            let context = request.context_revision.clone();
-            let source_revision = request.source_revision.clone();
-            let response = crate::platform::worker::analyze(Request {
-                id,
-                revision: context.clone(),
-                job: AnalysisJob::RenderMap {
-                    request: collagene_core::output::map_export::Request {
-                        source: request.source,
-                        source_revision: source_revision.clone(),
-                        restriction_sites: request.restriction_sites,
-                        format: request.format,
+    Callback::new(
+        move |request: RenderRequest| -> LocalResult<RenderedExport> {
+            let id = counter.fetch_add(1, Ordering::Relaxed);
+            Box::pin(async move {
+                use collagene_core::protocol::{
+                    request::Request,
+                    schema::{AnalysisJob, AnalysisResult},
+                };
+                let context = request.context_revision.clone();
+                let source_revision = request.source_revision.clone();
+                let format = request.format;
+                let artifact = crate::platform::analysis::prepare_artifact(Request {
+                    id,
+                    revision: context.clone(),
+                    job: AnalysisJob::RenderMap {
+                        request: collagene_core::output::map_export::Request {
+                            source: request.source,
+                            source_revision: source_revision.clone(),
+                            restriction_sites: request.restriction_sites,
+                            format,
+                        },
                     },
-                },
-            })
-            .await?;
-            if response.id != id || response.revision != context {
-                return Err("Map worker response belongs to a different captured view.".into());
-            }
-            match response.result {
-                AnalysisResult::MapExported(value) if value.source_revision == source_revision => {
-                    value
-                        .validate_binding(&source_revision)
-                        .map_err(|error| error.to_string())?;
-                    Ok(Rendered {
-                        source_revision: value.source_revision,
-                        context_revision: context,
-                        image: value.image,
-                        warnings: value.warnings,
-                    })
+                })
+                .await?;
+                let meta = artifact.metadata();
+                if meta.context_revision.as_str() != context
+                    || meta.source_revision.as_str() != source_revision
+                    || meta.mime.as_str() != format.mime_type()
+                {
+                    return Err("Map export belongs to another captured view.".into());
                 }
-                AnalysisResult::Error(error) => Err(error),
-                _ => Err("Unexpected map export response; no file was prepared.".into()),
-            }
-        })
-    })
+                let rendered = Rendered {
+                    source_revision,
+                    context_revision: context,
+                    format,
+                    bytes: meta.bytes,
+                    warnings: meta
+                        .warnings
+                        .iter()
+                        .map(|w| w.as_str().to_string())
+                        .collect(),
+                };
+                Ok(RenderedExport { rendered, artifact })
+            })
+        },
+    )
 }
 
 /// The renderer callback must use a worker/native adapter, not synchronous SVG
@@ -68,13 +80,13 @@ pub fn worker_renderer() -> Callback<RenderRequest, LocalResult<Rendered>> {
 #[component]
 pub fn MapExportDialog(
     snapshot: Callback<(), Result<Snapshot, String>>,
-    render: Callback<RenderRequest, LocalResult<Rendered>>,
+    render: Callback<RenderRequest, LocalResult<RenderedExport>>,
     on_saved: Callback<String>,
 ) -> impl IntoView {
     let opening = StoredValue::new(snapshot.run(()));
     let format = RwSignal::new(Format::Svg);
     let png_width = RwSignal::new(1600u32);
-    let prepared = RwSignal::new(None::<Arc<Prepared>>);
+    let prepared = RwSignal::new_local(None::<Arc<PreparedExport>>);
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u64);
     let status = RwSignal::new(String::new());
@@ -121,7 +133,12 @@ pub fn MapExportDialog(
                 busy.set(false);
                 let result = (|| {
                     capture.matches_capture(&current.run(())?)?;
-                    capture.accept(reply?)
+                    let reply = reply?;
+                    let prepared = capture.accept(reply.rendered)?;
+                    Ok::<_, String>(PreparedExport {
+                        prepared,
+                        artifact: reply.artifact,
+                    })
                 })();
                 match result {
                     Ok(value) => prepared.set(Some(Arc::new(value))),
@@ -141,63 +158,51 @@ pub fn MapExportDialog(
             };
             if let Err(error) = current
                 .run(())
-                .and_then(|now| value.capture.matches_capture(&now))
+                .and_then(|now| value.prepared.capture.matches_capture(&now))
             {
                 prepared.set(None);
                 status.set(error);
                 return;
             }
-            let artifact = match crate::io::download::ExportArtifact::prepare(
-                &value.filename(),
-                value.capture.format.mime_type(),
-                value.rendered.image.bytes(),
-            ) {
-                Ok(artifact) => artifact,
-                Err(error) => {
-                    status.set(error);
-                    return;
-                }
-            };
+            let artifact = value.artifact.clone();
             busy.set(true);
             let token = generation.get_untracked();
-            let guard_capture = value.capture.clone();
+            let guard_capture = value.prepared.capture.clone();
             let saving = alive.clone();
             let completion = alive.clone();
             let description = format!(
                 "Saved {} map of {} · document {} · event {}.",
-                value.capture.format.extension().to_uppercase(),
-                value.capture.snapshot.source.name,
-                value.capture.snapshot.event.document_id,
-                value.capture.snapshot.event.event_id
+                value.prepared.capture.format.extension().to_uppercase(),
+                value.prepared.capture.snapshot.source.name,
+                value.prepared.capture.snapshot.event.document_id,
+                value.prepared.capture.snapshot.event.event_id
             );
-            artifact.complete_guarded(
-                move || {
-                    if !saving.load(Ordering::Relaxed)
-                        || generation.try_get_untracked() != Some(token)
-                    {
-                        return Err("Map export dialog changed before save admission.".into());
-                    }
-                    guard_capture.matches_capture(&current.run(())?)
-                },
-                move |result| {
-                    // Acknowledged bytes belong to the captured source. A later
-                    // source change cannot turn real native success into failure.
-                    if result.is_ok() {
-                        on_saved.run(description.clone());
-                    }
-                    if !completion.load(Ordering::Relaxed) || busy.try_get_untracked().is_none() {
-                        return;
-                    }
-                    busy.set(false);
-                    match result {
-                        Ok(()) => {
-                            status.set(description);
-                            prepared.set(None);
+            spawn_local(async move {
+                let result = artifact
+                    .save(move || {
+                        if !saving.load(Ordering::Relaxed)
+                            || generation.try_get_untracked() != Some(token)
+                        {
+                            return Err("Map export dialog changed before save.".into());
                         }
-                        Err(error) => status.set(error),
+                        guard_capture.matches_capture(&current.run(())?)
+                    })
+                    .await;
+                if result.is_ok() {
+                    on_saved.run(description.clone());
+                }
+                if !completion.load(Ordering::Relaxed) || busy.try_get_untracked().is_none() {
+                    return;
+                }
+                busy.set(false);
+                match result {
+                    Ok(_) => {
+                        status.set(description);
+                        prepared.set(None);
                     }
-                },
-            );
+                    Err(error) => status.set(error),
+                }
+            });
         }
     };
     view! {<section class="map-export-dialog">
@@ -211,8 +216,8 @@ pub fn MapExportDialog(
         <Show when=move||matches!(format.get(),Format::Png(_))><label>"Width in pixels "<input type="number" min="16" max="4096" prop:value=move||png_width.get() disabled=move||busy.get() on:input=move|event|{prepared.set(None);png_width.set(event_target_value(&event).parse().unwrap_or(0));}/></label><p class="helper">"Height preserves the diagram's aspect ratio. Maximum 4096 pixels per side and 4 million pixels total. PNG uses the bundled font; unrepresentable label characters are visibly escaped and reported."</p></Show>
         <button class="button secondary" disabled=move||busy.get() on:click=prepare>"Prepare image"</button>
         {move||prepared.get().map(|value|view!{<div>
-            <p>{format!("{} · {} bytes · source {}",value.filename(),value.rendered.image.bytes().len(),value.capture.snapshot.event.revision)}</p>
-            <ul>{value.rendered.warnings.iter().cloned().map(|warning|view!{<li>{warning}</li>}).collect_view()}</ul>
+            <p>{format!("{} · {} bytes · source {}",value.prepared.filename(),value.prepared.rendered.bytes,value.prepared.capture.snapshot.event.revision)}</p>
+            <ul>{value.prepared.rendered.warnings.iter().cloned().map(|warning|view!{<li>{warning}</li>}).collect_view()}</ul>
             <button class="button primary" disabled=move||busy.get() on:click=save.clone()>"Save image"</button>
         </div>})}
         <p role="status" aria-live="polite">{move||status.get()}</p>

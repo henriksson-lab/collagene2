@@ -1,7 +1,7 @@
 //! Exact retained source-host provenance, independent of molecular chemistry.
 //! Current membership is required; an old hash, strain label or caller-provided
 //! source URL cannot confer current documentary authority or modification calls.
-use collagene_enzyme_catalog::{Catalog, Source, hosts::HostPreset};
+use collagene_enzyme_catalog::{Catalog, Source, browsing::BrowsingCatalog, hosts::HostPreset};
 use collagene_model::Error;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, sync::OnceLock};
@@ -23,6 +23,7 @@ pub struct SourceHost {
 fn bad(message: &str) -> Error {
     Error::Format(format!("source host: {message}"))
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn current() -> Result<&'static Catalog, Error> {
     static CATALOG: OnceLock<Result<Catalog, String>> = OnceLock::new();
     CATALOG
@@ -37,7 +38,7 @@ impl SourceHost {
         if id.is_empty() || id.len() > 96 || id.chars().any(char::is_control) {
             return Err(bad("invalid exact preset identity"));
         }
-        let catalog = current()?;
+        let catalog = BrowsingCatalog::builtin().map_err(|error| bad(&error.to_string()))?;
         let preset = catalog.host(id).map_err(|error| bad(&error.to_string()))?;
         let ids = Self::cited_ids(preset)?;
         let sources = ids
@@ -45,7 +46,7 @@ impl SourceHost {
             .map(|id| {
                 catalog
                     .edition()
-                    .sources
+                    .host_sources
                     .iter()
                     .find(|source| source.id == id)
                     .ok_or_else(|| bad("cited source is absent from current catalogue"))
@@ -81,6 +82,26 @@ impl SourceHost {
         }
         Ok(ids)
     }
+    /// Validate original scientific source data as part of native execution.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn validate_native(&self) -> Result<(), Error> {
+        self.validate()?;
+        let catalog = current()?;
+        if self.catalog_edition != catalog.edition().edition
+            || self.catalog_content_hash != catalog.content_hash()
+        {
+            return Err(bad("native catalogue pin differs"));
+        }
+        catalog
+            .validate_host(&self.preset)
+            .map_err(|error| bad(&error.to_string()))?;
+        for source in &self.sources {
+            if !catalog.edition().sources.contains(source) {
+                return Err(bad("native host source differs"));
+            }
+        }
+        Ok(())
+    }
     /// Validate the entire current pin and exact ordered cited source membership.
     /// This rejects historical editions rather than rebinding retained provenance.
     pub fn validate(&self) -> Result<(), Error> {
@@ -88,7 +109,7 @@ impl SourceHost {
             return Err(Error::TooLarge);
         }
         crate::encoding::bounded_json::preflight(self, MAX_BYTES)?;
-        let catalog = current()?;
+        let catalog = BrowsingCatalog::builtin().map_err(|error| bad(&error.to_string()))?;
         if self.catalog_edition != catalog.edition().edition
             || self.catalog_content_hash != catalog.content_hash()
         {
@@ -96,9 +117,13 @@ impl SourceHost {
                 "catalogue edition/content pin differs from current catalogue",
             ));
         }
-        catalog
-            .validate_host(&self.preset)
-            .map_err(|error| bad(&error.to_string()))?;
+        if catalog
+            .host(&self.preset.id)
+            .map_err(|error| bad(&error.to_string()))?
+            != &self.preset
+        {
+            return Err(bad("host preset differs from current catalogue"));
+        }
         let ids = Self::cited_ids(&self.preset)?;
         if ids.len() != self.sources.len() {
             return Err(bad("missing, duplicate or additional cited source records"));
@@ -107,7 +132,7 @@ impl SourceHost {
             if source.id != id
                 || catalog
                     .edition()
-                    .sources
+                    .host_sources
                     .iter()
                     .find(|candidate| candidate.id == id)
                     != Some(source)
@@ -132,6 +157,7 @@ mod tests {
     fn capture_retains_exact_supplier_preset_pin_and_complete_canonical_sources() {
         let host = fixture();
         host.validate().unwrap();
+        host.validate_native().unwrap();
         assert_eq!(host.catalog_edition, "2026-11-29.5");
         assert_eq!(host.catalog_content_hash, current().unwrap().content_hash());
         assert_eq!(

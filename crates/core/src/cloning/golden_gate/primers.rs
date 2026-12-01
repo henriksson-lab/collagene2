@@ -437,6 +437,7 @@ pub(crate) fn construct_pair_from_span(
         annealed_end: geometry.end,
     })
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn design(inputs: &[PlanInput], target: &Molecule, r: &Request) -> Result<Report, Error> {
     let context_revision = preview_revision(inputs, target, r)?;
     let catalog = catalog_digest::builtin_catalog()?;

@@ -30,11 +30,16 @@ use crate::{
 use collagene_model::annotations::MappingSegment;
 use collagene_model::{Alphabet, Error, MAX_SEQUENCE_LEN, Molecule, Topology};
 use std::collections::{BTreeMap, BTreeSet};
+#[cfg(not(target_arch = "wasm32"))]
 mod execution;
+#[cfg(not(target_arch = "wasm32"))]
 mod operation;
+#[cfg(not(target_arch = "wasm32"))]
 mod parental_template;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod standard_prior;
 use super::replay_budget::ReplayBudget;
+#[cfg(not(target_arch = "wasm32"))]
 use execution::Execution;
 pub(crate) struct Evaluation {
     pub report: VerificationReport,
@@ -43,17 +48,20 @@ pub(crate) struct Evaluation {
     pub golden_gate: Option<crate::cloning::golden_gate::GoldenGateReport>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn verify(plan: &DesignPlan, target: &Molecule) -> VerificationReport {
     verify_with_tracked(plan, target).report
 }
 /// Same-pass native material and optional receipts. No serialized report can
 /// populate these tracked slots or private phase capabilities.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn verify_with_tracked(plan: &DesignPlan, target: &Molecule) -> Evaluation {
     let mut cleavage =
         modified_duplex::CleavageBudget::new(100_000_000).expect("fixed native cleavage bound");
     let mut scientific = ReplayBudget::plan_local(&mut cleavage);
     evaluate_native(plan, target, &mut scientific, None)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn verify_with_tracked_scoped(
     plan: &DesignPlan,
     target: &Molecule,
@@ -62,6 +70,7 @@ pub(crate) fn verify_with_tracked_scoped(
     evaluate_native(plan, target, scientific, None)
 }
 /// Default bounded capture for a fresh native caller.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn verify_with_ancestry(plan: &DesignPlan, target: &Molecule) -> Evaluation {
     let mut cleavage =
         modified_duplex::CleavageBudget::new(100_000_000).expect("fixed native cleavage bound");
@@ -70,6 +79,7 @@ pub(crate) fn verify_with_ancestry(plan: &DesignPlan, target: &Molecule) -> Eval
     evaluate_native(plan, target, &mut scientific, Some(budget))
 }
 /// Nested retained-origin replay shares the actual enclosing trace ledger.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn verify_with_tracked_ancestry_budget(
     plan: &DesignPlan,
     target: &Molecule,
@@ -79,6 +89,7 @@ pub(crate) fn verify_with_tracked_ancestry_budget(
     evaluate_native(plan, target, scientific, Some(trace_budget))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn evaluate_native(
     plan: &DesignPlan,
     target: &Molecule,
@@ -90,6 +101,7 @@ fn evaluate_native(
     })
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn evaluate_native_inner(
     plan: &DesignPlan,
     target: &Molecule,
@@ -212,6 +224,7 @@ pub fn plan_target_matches(plan: &DesignPlan, product: &Molecule, target: &Molec
                 .is_ok_and(|rc| same(rc.as_str()))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn assemble_overlap(
     fragments: &[&Molecule],
     overlaps: &[usize],

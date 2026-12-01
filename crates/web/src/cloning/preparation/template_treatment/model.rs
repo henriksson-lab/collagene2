@@ -3,7 +3,7 @@ use collagene_core::{
     chemistry::tracked_duplex::GenerationAssumptions,
     cloning::{
         pcr::{mutagenesis::ParentalTemplateTreatment, template_carryover::Treatment},
-        restriction::catalog::{ProfileRef, builtin_catalog},
+        restriction::catalog::{ProfileRef, browsing_catalog},
     },
 };
 use serde::{Deserialize, Serialize};
@@ -30,7 +30,7 @@ impl Draft {
             .profile
             .as_ref()
             .ok_or("Choose the exact parental-template treatment profile.")?;
-        let catalog = builtin_catalog().map_err(|error| error.to_string())?;
+        let catalog = browsing_catalog().map_err(|error| error.to_string())?;
         let treatment = Treatment {
             profile: profile.clone(),
             conditions: self.conditions.options(&catalog, &profile.selection)?,

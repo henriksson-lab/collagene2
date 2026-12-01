@@ -3,6 +3,7 @@
 use crate::formats::sequence::{ExportReport, ImportReport};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use collagene_model::{Alphabet, Error, Feature, Location, Molecule, Sequence, Topology};
+use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fmt::Write};
 
 pub const MAX_BYTES: usize = 4 * 1024 * 1024;
@@ -13,7 +14,7 @@ const MAX_QUALIFIERS: usize = 16384;
 const MAX_LINE: usize = 65536;
 const CHUNK: usize = 65536;
 const ORIGINAL: &str = "protein:original:";
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Profile {
     GenPept,
     UniProt,
@@ -26,10 +27,14 @@ impl Profile {
         }
     }
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String")]
 pub struct InsdcDate(String);
 impl InsdcDate {
     pub fn new(value: &str) -> Result<Self, Error> {
+        if value.len() != 11 {
+            return Err(bad("INSDC date must be DD-MMM-YYYY"));
+        }
         let parts: Vec<_> = value.split('-').collect();
         if parts.len() != 3 || parts[0].len() != 2 || parts[2].len() != 4 {
             return Err(bad("INSDC date must be DD-MMM-YYYY"));
@@ -70,7 +75,14 @@ impl InsdcDate {
         &self.0
     }
 }
-#[derive(Debug, Clone, Default)]
+impl TryFrom<String> for InsdcDate {
+    type Error = Error;
+    fn try_from(value: String) -> Result<Self, Error> {
+        Self::new(&value)
+    }
+}
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ExportOptions {
     /// Caller-selected actual export date, not a biological event timestamp.
     pub locus_date: Option<InsdcDate>,

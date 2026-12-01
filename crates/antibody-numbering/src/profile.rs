@@ -304,6 +304,7 @@ fn solve(
     }
     Ok(traceback(matrix, width, selected.0, selected.1, best))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn align(
     source: &Molecule,
     profile: &Profile,
@@ -359,6 +360,7 @@ pub fn align(
 impl Report {
     /// Reconstruct score bounds, representative paths and ties. This verifies
     /// only the declared score model, never its biological calibration.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_for(
         &self,
         source: &Molecule,
@@ -493,6 +495,7 @@ data! {pub struct EndpointReport {
 /// Every full-profile endpoint with an attainable score meeting the declared
 /// threshold. Retention is bounded and ordered by source endpoint, not score.
 /// Multiple starts/state paths at one end remain tied; they are not enumerated.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn align_endpoints(
     source: &Molecule,
     profile: &Profile,
@@ -617,6 +620,7 @@ pub fn align_endpoints(
     })
 }
 impl EndpointReport {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_for(
         &self,
         source: &Molecule,

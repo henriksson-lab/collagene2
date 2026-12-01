@@ -103,3 +103,34 @@ impl Request {
         Ok(result)
     }
 }
+
+/// Portable descriptive map filename shared by native export and local captions.
+pub fn filename(
+    name: &str,
+    source_revision: &str,
+    format: crate::output::raster::Format,
+) -> String {
+    let mut stem: String = name
+        .chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, '/' | '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*') {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    while stem.len() > 180 {
+        stem.pop();
+    }
+    let stem = stem.trim().trim_matches('.').trim();
+    if stem.is_empty() {
+        format!(
+            "map-{}.{}",
+            source_revision.chars().take(12).collect::<String>(),
+            format.extension()
+        )
+    } else {
+        format!("map-{stem}.{}", format.extension())
+    }
+}

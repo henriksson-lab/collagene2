@@ -1,4 +1,4 @@
-use crate::platform::worker;
+use crate::platform::analysis;
 use collagene_core::documents::history::transition::{AnalysisOrigin, AnalysisProducer};
 use collagene_core::documents::transfer;
 use collagene_core::documents::workspace;
@@ -34,8 +34,10 @@ pub(crate) struct PcrState {
     pub(crate) published_pcr_overlay:
         RwSignal<Option<crate::primers::pcr::pcr_overlay::Publication>>,
     pub(crate) pcr_output_busy: RwSignal<bool>,
-    pub(crate) pcr_output_worker:
-        StoredValue<Option<std::rc::Rc<worker::CachedWorker>>, leptos::prelude::LocalStorage>,
+    pub(crate) pcr_output_worker: StoredValue<
+        Option<std::rc::Rc<analysis::NativeAnalysisSession>>,
+        leptos::prelude::LocalStorage,
+    >,
     pub(crate) pcr_alive: StoredValue<std::sync::Arc<std::sync::atomic::AtomicBool>>,
 }
 impl PcrState {
@@ -78,7 +80,8 @@ impl PcrState {
         let published_pcr_overlay =
             RwSignal::new(None::<crate::primers::pcr::pcr_overlay::Publication>);
         let pcr_output_busy = RwSignal::new(false);
-        let pcr_output_worker = StoredValue::new_local(None::<std::rc::Rc<worker::CachedWorker>>);
+        let pcr_output_worker =
+            StoredValue::new_local(None::<std::rc::Rc<analysis::NativeAnalysisSession>>);
         let pcr_alive = StoredValue::new(std::sync::Arc::new(std::sync::atomic::AtomicBool::new(
             true,
         )));
@@ -247,7 +250,7 @@ impl PcrController {
                 let checked = library_snapshot.run(()).and_then(|workspace| {
                     origin
                         .as_ref()
-                        .validate_for_workspace(&workspace, &pcr_source)
+                        .validate_workspace_receipt(&workspace, &pcr_source)
                         .map_err(|e| e.to_string())
                 });
                 if let Err(error) = checked {
@@ -297,7 +300,7 @@ impl PcrController {
             message.set("Computing PCR products in background…".into());
             let alive = pcr_alive.get_value();
             spawn_local(async move {
-                let result = worker::analyze_cancellable(request, alive.clone()).await;
+                let result = analysis::analyze_cancellable(request, alive.clone()).await;
                 if !alive.load(std::sync::atomic::Ordering::Relaxed) {
                     return;
                 }
@@ -522,7 +525,7 @@ impl PcrController {
                     return;
                 }
             };
-            let w = match worker::CachedWorker::new() {
+            let w = match analysis::NativeAnalysisSession::new() {
                 Ok(w) => std::rc::Rc::new(w),
                 Err(error) => {
                     message.set(error);
@@ -677,7 +680,7 @@ impl PcrController {
                         &staged_assets,
                         &workspace_name.get_untracked(),
                     )?
-                    .validate()
+                    .validate_receipt()
                     .map_err(|e| e.to_string())?;
                     batch(|| {
                         documents.set(staged_docs);
@@ -851,7 +854,7 @@ impl PcrController {
                     &assets,
                     &workspace_name.get_untracked(),
                 )?
-                .validate()
+                .validate_receipt()
                 .map_err(|e| e.to_string())?;
                 batch(|| {
                     documents.set(staged_docs);

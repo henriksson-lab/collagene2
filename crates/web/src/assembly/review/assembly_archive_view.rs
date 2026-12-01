@@ -1,6 +1,6 @@
 //! Read-only exports of exact released events. Protocols use fresh native checks;
 //! portable sequence-only artifacts remain explicitly historical evidence.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     documents::workspace::Workspace,
     planning::combinatorial::{
@@ -53,7 +53,7 @@ pub fn AssemblyArchiveView(
     let prepared = RwSignal::new(None::<Arc<Archive>>);
     let exporting = RwSignal::new(false);
     let status = RwSignal::new(String::new());
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let generation = RwSignal::new(0u32);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup_alive = alive.clone();
@@ -176,7 +176,7 @@ pub fn AssemblyArchiveView(
                 let frame = snapshot.run(())?;
                 let revision = combinatorial_export::revision(&frame, &saved.hash, &config)
                     .map_err(|e| e.to_string())?;
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 Ok((saved, config, fields, frame, revision, w))
             })();
             let (saved, config, fields, frame, revision, w) = match input {

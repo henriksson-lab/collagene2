@@ -1,5 +1,5 @@
 //! Documentary quantities: exact arithmetic, immutable event pins and native ACK.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::protocol::protocol_quantities_model as model;
 use collagene_core::{
     documents::workspace::Workspace,
@@ -46,7 +46,7 @@ pub fn ReactionQuantitiesView(
     let revision_source = RwSignal::new(None::<String>);
     let copy_source = RwSignal::new(String::new());
     let copy_targets = RwSignal::new(Vec::<String>::new());
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let counter = StoredValue::new_local(Rc::new(Cell::new(0u64)));
     let tx = StoredValue::new_local(Rc::new(RefCell::new(
         None::<crate::platform::storage::Transaction>,
@@ -139,7 +139,7 @@ pub fn ReactionQuantitiesView(
             } else {
                 None
             };
-            let w = Rc::new(CachedWorker::new()?);
+            let w = Rc::new(NativeAnalysisSession::new()?);
             Ok((frame, draft, request, context, database, w))
         })();
         let (frame, draft, request, context, database, w) = match preparation {
@@ -266,7 +266,7 @@ pub fn ReactionQuantitiesView(
         let ready = (|| -> Result<_, String> {
             let (b, frame) = check.run(())?;
             let context = native::list_revision(&frame).map_err(|e| e.to_string())?;
-            Ok((b, frame, context, Rc::new(CachedWorker::new()?)))
+            Ok((b, frame, context, Rc::new(NativeAnalysisSession::new()?)))
         })();
         let (b, frame, context, w) = match ready {
             Ok(v) => v,
@@ -310,7 +310,7 @@ pub fn ReactionQuantitiesView(
         let start = (|| -> Result<_, String> {
             let (_, frame) = check.run(())?;
             let context = native::open_revision(&frame, &hash).map_err(|e| e.to_string())?;
-            Ok((frame, context, Rc::new(CachedWorker::new()?)))
+            Ok((frame, context, Rc::new(NativeAnalysisSession::new()?)))
         })();
         let (frame, context, w) = match start {
             Ok(v) => v,
@@ -442,7 +442,7 @@ pub fn ReactionQuantitiesView(
                 native::ExportFormat::ProtocolHtml | native::ExportFormat::ProtocolPdf
             );
             let fingerprint = combined
-                .then(|| collagene_core::material::lineage::workspace_fingerprint(&frame))
+                .then(|| collagene_core::material::lineage::workspace_receipt_fingerprint(&frame))
                 .transpose()
                 .map_err(|e| e.to_string())?;
             Ok((
@@ -451,7 +451,7 @@ pub fn ReactionQuantitiesView(
                 frame,
                 context,
                 fingerprint,
-                Rc::new(CachedWorker::new()?),
+                Rc::new(NativeAnalysisSession::new()?),
             ))
         })();
         let (hash, preview, frame, context, fingerprint, w) = match start {
@@ -526,7 +526,7 @@ pub fn ReactionQuantitiesView(
                         }
                         let (_, current) = check.run(())?;
                         if let Some(expected) = &fingerprint {
-                            if collagene_core::material::lineage::workspace_fingerprint(&current).map_err(|e| e.to_string())? != *expected {
+                            if collagene_core::material::lineage::workspace_receipt_fingerprint(&current).map_err(|e| e.to_string())? != *expected {
                                 return Err("Combined protocol workspace changed before export admission.".into());
                             }
                         }

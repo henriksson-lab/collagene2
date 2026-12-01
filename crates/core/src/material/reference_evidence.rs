@@ -471,7 +471,7 @@ pub(crate) fn validate_workspace(w: &Workspace) -> Result<(), Error> {
         .values()
         .filter(|a| a.kind == run_lineage::WORKSPACE_ATTACHMENT_KIND)
     {
-        let r = run_lineage::load_run_record(&a.bytes)?;
+        let r = run_lineage::load_run_record_receipt(&a.bytes)?;
         records.insert(r.run_id.clone(), r);
     }
     let mut found = BTreeSet::new();
@@ -504,7 +504,7 @@ pub(crate) fn validate_workspace(w: &Workspace) -> Result<(), Error> {
 }
 /// Historical document only; callers must replay the literal plan for fresh state.
 pub fn load(w: &Workspace, run_id: &str) -> Result<Option<Evidence>, Error> {
-    w.validate()?;
+    w.validate_receipt()?;
     find(w, run_id)
 }
 pub(crate) fn find(w: &Workspace, run_id: &str) -> Result<Option<Evidence>, Error> {

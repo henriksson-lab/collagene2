@@ -1,5 +1,5 @@
 //! Single explicitly formatted source-part inspection against a pinned grammar.
-use crate::{platform::worker::CachedWorker, sources::identity::SourceInfo};
+use crate::{platform::analysis::NativeAnalysisSession, sources::identity::SourceInfo};
 mod controls;
 mod model;
 use collagene_core::{
@@ -47,7 +47,7 @@ pub fn AssemblyStandardsPanel(
     let generation = RwSignal::new(0u32);
     let report = RwSignal::new(None::<(Capture, Arc<native::Report>)>);
     let page = RwSignal::new(0usize);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     Effect::new(move |_| {
         let s = source.get();
@@ -102,7 +102,7 @@ pub fn AssemblyStandardsPanel(
                     return;
                 }
             };
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(w) => Rc::new(w),
                 Err(e) => {
                     status.set(e);

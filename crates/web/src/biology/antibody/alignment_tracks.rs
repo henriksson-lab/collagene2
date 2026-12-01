@@ -71,7 +71,7 @@ impl AlignmentTracks {
         }
         let evidence = &report.analysis.evidence;
         report
-            .validate_source(
+            .validate_receipt_source(
                 doc,
                 &report.source,
                 &evidence.options,
@@ -142,7 +142,7 @@ impl AlignmentTracks {
             .filter_map(|row| self.displayed(epoch, revision, &row.id))
             .map(|row| (row.report.as_ref(), row.candidate))
             .collect::<Vec<_>>();
-        collagene_core::protein::antibody_export::alignment_rows(
+        collagene_core::protein::antibody_export::alignment_rows_receipt(
             doc,
             &rows,
             request.scope,

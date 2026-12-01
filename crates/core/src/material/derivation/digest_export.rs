@@ -56,6 +56,7 @@ impl Request {
         ))
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn materialize(&self, source: &Molecule) -> Result<Product, Error> {
         let context_revision = self.revision(source)?;
         let request = super::Request {
@@ -150,7 +151,7 @@ impl Product {
         Ok(())
     }
 
-    pub fn validate_bindings_for(&self, request: &Request, source: &Molecule) -> Result<(), Error> {
+    pub fn validate_receipt_for(&self, request: &Request, source: &Molecule) -> Result<(), Error> {
         self.validate()?;
         let declared_conditions = request
             .recipe
@@ -171,10 +172,11 @@ impl Product {
                 .ok_or_else(|| {
                     super::bad("digest export drops declared documentary reaction setup")
                 })?;
-            evidence.report.validate_for(
-                &crate::cloning::restriction::catalog::builtin_catalog()?,
-                &request.recipe.selection,
-                options,
+            evidence.report.validate_binding(
+                &crate::cloning::restriction::conditions::documentary_revision(
+                    &request.recipe.selection,
+                    options,
+                )?,
             )?;
         }
         if self.context_revision != request.revision(source)?
@@ -189,6 +191,29 @@ impl Product {
             return Err(super::bad(
                 "detached digest export source/origin/options changed",
             ));
+        }
+        Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn validate_bindings_for(&self, request: &Request, source: &Molecule) -> Result<(), Error> {
+        self.validate_receipt_for(request, source)?;
+        if let Some(options) = &request.recipe.conditions {
+            let evidence = self
+                .reaction_conditions
+                .iter()
+                .find(|evidence| {
+                    evidence.source_revision == source.revision()
+                        && evidence.report.selection == request.recipe.selection
+                        && evidence.report.options == *options
+                })
+                .ok_or_else(|| {
+                    super::bad("digest export drops declared documentary reaction setup")
+                })?;
+            evidence.report.validate_for(
+                &crate::cloning::restriction::catalog::builtin_catalog()?,
+                &request.recipe.selection,
+                options,
+            )?;
         }
         Ok(())
     }

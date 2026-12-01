@@ -1,5 +1,5 @@
 //! Bounded best-found profile search stays advisory and uses the explicit materializer.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     cloning::{
         golden_gate::{fusion_design as fusion, fusion_rank as rank},
@@ -63,7 +63,7 @@ pub fn FusionProfileView(
     let page = RwSignal::new(0usize);
     let pair_page = RwSignal::new(0usize);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -161,7 +161,7 @@ pub fn FusionProfileView(
                 search_context,
                 parent,
                 selected_id,
-                Rc::new(CachedWorker::new()?),
+                Rc::new(NativeAnalysisSession::new()?),
             ))
         })();
         let (selected, revision, job, search_context, parent, selected_id, w) = match result {

@@ -1,5 +1,5 @@
 //! Optional, cached source annotation/CDS context for computed pairwise results.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::viewer::alignment::pairwise_result_view::Review;
 use collagene_core::{
     alignment::context::{self as pairwise_context, Context, Page},
@@ -35,7 +35,7 @@ pub fn PairwiseContextView(
     let busy = RwSignal::new(false);
     let status = RwSignal::new(String::new());
     let generation = RwSignal::new(0u32);
-    let active = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let active = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup_alive = alive.clone();
     on_cleanup(move || {
@@ -78,7 +78,7 @@ pub fn PairwiseContextView(
                     translate,
                 )
                 .map_err(|e| e.to_string())?;
-                let worker = Rc::new(CachedWorker::new()?);
+                let worker = Rc::new(NativeAnalysisSession::new()?);
                 Ok((captured, translate, revision, worker))
             })();
             let (captured, translate, revision, worker) = match input {

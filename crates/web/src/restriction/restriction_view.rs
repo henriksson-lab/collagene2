@@ -1,8 +1,8 @@
 //! One source-bound recognition scan shared by sequence, map and enzyme picker.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     cloning::restriction::{
-        catalog as catalog_digest, enzyme_sets,
+        catalog as catalog_digest,
         inspection::{self as restriction_inspection, InspectionOptions, InspectionSite},
         selection::{self as restriction_selection, Basis, Region, Relation},
     },
@@ -141,7 +141,7 @@ pub fn use_restrictions(
     locked: Memo<bool>,
     selection: Memo<Option<Vec<(usize, usize)>>>,
 ) -> Restrictions {
-    let catalog_result = catalog_digest::builtin_catalog()
+    let catalog_result = catalog_digest::browsing_catalog()
         .map(|c| {
             let mut enzymes = c
                 .edition()
@@ -175,7 +175,7 @@ pub fn use_restrictions(
     let busy = RwSignal::new(false);
     let refresh = RwSignal::new(0u64);
     let generation = RwSignal::new(0u64);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let timer = StoredValue::new_local(None::<Timer>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
@@ -206,7 +206,7 @@ pub fn use_restrictions(
     });
     let region_status = Memo::new(move |_| {
         if region_filter.get() == "all" {
-            return "Site counts cover the whole source.".into();
+            return String::new();
         }
         match region.get() {
             Some(r) => format!("Pinned bases {}. Counts cover the chosen relation; site navigation keeps this region.", r.spans().iter().map(|(a,b)|format!("{}–{}",a+1,b)).collect::<Vec<_>>().join(", ")),
@@ -325,6 +325,7 @@ pub fn use_restrictions(
         let expected_context = context.get();
         let expected_revision = revision.get();
         let _ = refresh.get();
+        let (_, connected) = crate::library::library_client::analysis_connection();
         let is_locked = locked.get();
         let next = generation.get_untracked().wrapping_add(1);
         generation.set(next);
@@ -337,6 +338,10 @@ pub fn use_restrictions(
         selected.set(None);
         busy.set(false);
         if is_locked {
+            return;
+        }
+        if !connected {
+            status.set("Connect to the lab to find restriction sites.".into());
             return;
         }
         if let Err(error) = &catalog_result {
@@ -358,7 +363,7 @@ pub fn use_restrictions(
             let enzymes = catalog.get_value();
             let requested_context = expected_context.clone();
             let requested_revision = expected_revision.clone();
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(w) => Rc::new(w),
                 Err(e) => {
                     status.set(e);
@@ -531,12 +536,7 @@ pub fn RestrictionPanel(
     state: Restrictions,
     on_digest: Callback<()>,
     on_navigate: Callback<InspectionSite>,
-    saved: Memo<Vec<(String, enzyme_sets::Set)>>,
-    on_save: Callback<enzyme_sets::Set, Result<(), String>>,
-    on_delete: Callback<String, Result<(), String>>,
 ) -> impl IntoView {
-    let set_name = RwSignal::new(String::new());
-    let set_status = RwSignal::new(String::new());
     let site_page = RwSignal::new(0usize);
     Effect::new(move |_| {
         let _ = state.displayed.get();
@@ -556,46 +556,7 @@ pub fn RestrictionPanel(
         }><option value="all">"Whole source"</option><option value="inside">"Inside pinned region"</option><option value="outside">"Outside pinned region"</option><option value="crossing">"Crossing region boundary"</option><option value="undetermined">"Undetermined geometry"</option></select></label>
         <label>"Classify using"<select aria-label="Restriction region geometry" prop:value=move||{match state.basis.get(){Basis::RecognitionBases=>"recognition",Basis::StrandCuts=>"cuts"}} on:change=move|e|{state.basis.set(if event_target_value(&e)=="cuts"{Basis::StrandCuts}else{Basis::RecognitionBases});}><option value="recognition">"Recognition bases"</option><option value="cuts">"Both strand-cut boundaries"</option></select></label>
         <button class="text-tool" on:click=move|_|{state.capture_selection();}>"Use current selection"</button>
-        <p class="helper" role="status">{move||state.region_status.get()}</p>
         <p class="helper">"Choose recognition bases or both cut boundaries. Type IIS cuts can fall outside the recognition sequence. Ambiguous or unavailable cuts leave exact counts unknown."</p>
-        </details>
-        <details><summary>"Named enzyme sets"</summary>
-            <label>"Set name"<input aria-label="Enzyme set name" prop:value=move||set_name.get() on:input=move|e|{set_name.set(event_target_value(&e));}/></label>
-            <button class="button secondary full" on:click=move|_|{
-                let result=(||->Result<(),String>{
-                    let catalog=catalog_digest::builtin_catalog().map_err(|e|e.to_string())?;
-                    let selected=state.names.get_untracked();
-                    let available=state.catalog.get_value();
-                    let choices=selected.iter().filter_map(|name|available.iter().find(|e|&e.name==name)).map(|e|restriction_inspection::EnzymeSpec{name:e.name.clone(),recognition:e.recognition.clone(),mechanism:e.mechanism.clone()}).collect::<Vec<_>>();
-                    if choices.len()!=selected.len(){return Err("Some selected enzyme names are unavailable; resolve them before saving.".into());}
-                    let set=enzyme_sets::build_for_catalog(&set_name.get_untracked(),&choices,&catalog).map_err(|e|e.to_string())?;
-                    on_save.run(set)
-                })();
-                set_status.set(match result{Ok(())=>"Saved selected enzymes. Replaced any set with this name.".into(),Err(e)=>e});
-            }>"Save / replace checked enzymes"</button>
-            {move||saved.get().into_iter().map(|(key,set)|{
-                let delete_key=key.clone();
-                let label=format!("{} · {} enzymes",set.name,set.choices.len());
-                let name=set.name.clone();
-                view!{<div class="restriction-picker-actions"><span>{label}</span>
-                    <button class="text-tool" on:click=move|_|{
-                        let result=catalog_digest::builtin_catalog().map_err(|e|e.to_string()).and_then(|catalog|enzyme_sets::resolve_for_catalog(&set,&catalog).map_err(|e|e.to_string()));
-                        match result{
-                            Ok(resolved)=>{
-                                if !resolved.missing.is_empty() || !resolved.changed.is_empty(){
-                                    set_status.set(format!("Set not loaded. Missing: {}. Changed geometry: {}. Your checked enzymes are unchanged.",if resolved.missing.is_empty(){"none".into()}else{resolved.missing.join(", ")},if resolved.changed.is_empty(){"none".into()}else{resolved.changed.join(", ")}));
-                                }else{
-                                    state.names.set(resolved.available_names);
-                                    set_name.set(name.clone());
-                                    set_status.set(if resolved.catalog_changed{"Loaded exact matching enzymes; the catalog edition has changed.".into()}else{"Loaded saved enzyme set.".into()});
-                                }
-                            },Err(e)=>set_status.set(e)
-                        }
-                    }>"Load"</button>
-                    <button class="text-tool" on:click=move|_|{set_status.set(match on_delete.run(delete_key.clone()){Ok(())=>"Deleted enzyme set.".into(),Err(e)=>e});}>"Delete"</button>
-                </div>}
-            }).collect_view()}
-            <p class="helper" role="status">{move||set_status.get()}</p>
         </details>
         <p class="helper restriction-status" role="status">{move||state.status.get()}</p>
         {move||state.selected.get().and_then(|index|state.scan.with(|s|s.as_ref().and_then(|s|s.sites.iter().find(|site|site.index==index).cloned()))).map(|site|view!{<article class="restriction-site-details"><h3>{site.enzyme.clone()}</h3><p>{format!("Recognition: {}{}",site.spans.iter().map(|p|format!("{}–{}",p.start+1,p.end)).collect::<Vec<_>>().join(", "),if site.certain{""}else{" · possible match"})}</p><p>{crate::restriction::cut_display::placements(&site.cuts)}</p><button class="text-tool" on:click=move|_|on_navigate.run(site.clone())>"Select recognition sequence"</button></article>})}

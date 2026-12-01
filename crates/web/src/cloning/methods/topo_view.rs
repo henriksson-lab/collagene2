@@ -4,7 +4,7 @@ use crate::cloning::methods::topo_preparation;
 use crate::cloning::methods::topo_preparation::CaptureRequest;
 use crate::cloning::methods::topo_preparation::Captured;
 use crate::cloning::methods::topo_preparation::Draft;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
     cloning::topo::{
@@ -192,7 +192,6 @@ fn SourcePicker(
 pub fn TopoPanel(
     target: Memo<SourceInfo>,
     sources: Memo<Vec<SourceInfo>>,
-    capture: Callback<CaptureRequest, Result<Captured, String>>,
     epoch: RwSignal<u64>,
     locked: Memo<bool>,
     on_candidate: Callback<(Candidate, Vec<InputEventBinding>)>,
@@ -216,7 +215,7 @@ pub fn TopoPanel(
         move |pin: Option<crate::history::run_origin_model::PinnedOrigin>| {
             if let Some(pin) = &pin {
                 pin.as_ref()
-                    .validate_for_workspace(&get_workspace.run(())?, pin.event())
+                    .validate_workspace_receipt(&get_workspace.run(())?, pin.event())
                     .map_err(|e| e.to_string())?;
                 if template_source
                     .get_untracked()
@@ -242,7 +241,7 @@ pub fn TopoPanel(
     let bound = RwSignal::new(None::<Arc<Bound>>);
     let projected = RwSignal::new(None::<Arc<Projected>>);
     let checked = RwSignal::new(None::<Arc<Checked>>);
-    let active = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let active = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let context = Memo::new(move |_| {
         let mut d = draft.get();
@@ -308,6 +307,92 @@ pub fn TopoPanel(
             draft: d,
         })
     });
+    let origins = RwSignal::new(None::<Arc<collagene_core::material::capsule::DocumentaryOrigins>>);
+    let origins_error = RwSignal::new(String::new());
+    let origins_refresh = RwSignal::new(0u64);
+    let origin_context = Memo::new(move |_| {
+        context.get().map(|ctx| {
+            (
+                ctx.epoch,
+                ctx.template_origin,
+                topo_preparation::active_graph(&ctx.draft),
+                ctx.sources,
+                ctx.target.binding,
+            )
+        })
+    });
+    Effect::new(move |_| {
+        let expected = origin_context.get();
+        let refresh = origins_refresh.get();
+        origins.set(None);
+        origins_error.set(String::new());
+        let Ok(expected) = expected else {
+            return;
+        };
+        let frame = match get_workspace.run(()) {
+            Ok(frame) => frame,
+            Err(error) => {
+                origins_error.set(error);
+                return;
+            }
+        };
+        let selections = expected.1.clone().into_iter().collect::<Vec<_>>();
+        let graphs = expected.2.clone().into_iter().collect::<Vec<_>>();
+        spawn_local(async move {
+            let result=async {
+                let revision=collagene_core::material::capsule::DocumentaryOrigins::revision(&frame,&selections,&graphs).map_err(|e|e.to_string())?;
+                let reply=crate::platform::analysis::analyze(collagene_core::protocol::request::Request {id:0,revision:revision.clone(),job:collagene_core::protocol::schema::AnalysisJob::CaptureDocumentaryOrigins {workspace:Box::new(frame),selections,graphs}}).await?;
+                let AnalysisResult::DocumentaryOrigins(value)=reply.result else {return Err("Could not capture selected native origins.".into());};
+                value.validate_receipt(&revision).map_err(|e|e.to_string())?;
+                Ok::<_,String>(value)
+            }.await;
+            if origins.try_get_untracked().is_none()
+                || origins_refresh.get_untracked() != refresh
+                || origin_context.get_untracked().as_ref().ok() != Some(&expected)
+            {
+                return;
+            }
+            match result {
+                Ok(value) => origins.set(Some(Arc::new(value))),
+                Err(error) => origins_error.set(error),
+            }
+        });
+    });
+    let capture = Callback::new(move |chosen: CaptureRequest| {
+        if locked.get_untracked() {
+            return Err("Wait for the workspace operation to finish.".into());
+        }
+        let frame = get_workspace.run(())?;
+        let closed = origins.get_untracked().ok_or_else(|| {
+            let error = origins_error.get_untracked();
+            if error.is_empty() {
+                "Loading selected source records. Try again shortly.".into()
+            } else {
+                error
+            }
+        })?;
+        let selections = chosen
+            .template_origin
+            .clone()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let graphs = topo_preparation::active_graph(&chosen.draft)
+            .into_iter()
+            .collect::<Vec<_>>();
+        let revision = collagene_core::material::capsule::DocumentaryOrigins::revision(
+            &frame,
+            &selections,
+            &graphs,
+        )
+        .map_err(|e| e.to_string())?;
+        if closed.context_revision != revision {
+            origins.set(None);
+            origins_error.set(String::new());
+            origins_refresh.update(|nonce| *nonce = nonce.wrapping_add(1));
+            return Err("Refreshing selected source records. Try again shortly.".into());
+        }
+        topo_preparation::capture(&frame, &chosen, closed.as_ref().clone())
+    });
     let choice = Memo::new(move |_| Choice {
         orientation: orientation.get(),
         component: component.get(),
@@ -360,9 +445,9 @@ pub fn TopoPanel(
         }
         active.set_value(None);
     });
-    let start = move || -> Result<(Rc<CachedWorker>, u32), String> {
+    let start = move || -> Result<(Rc<NativeAnalysisSession>, u32), String> {
         cancel.run(());
-        let worker = Rc::new(CachedWorker::new()?);
+        let worker = Rc::new(NativeAnalysisSession::new()?);
         active.set_value(Some(worker.clone()));
         busy.set(true);
         Ok((worker, generation.get_untracked()))
@@ -465,17 +550,18 @@ pub fn TopoPanel(
                     event: event.clone(),
                 })
                 .collect();
-            let proposed_plan = collagene_core::cloning::topo::run_preparation::compile(
-                &fresh.inputs,
-                &fresh.target,
-                fresh.template.as_ref(),
-                &collagene_core::cloning::topo::run_preparation::Task::ProcessActions {
-                    request: open.request,
-                },
-            )
-            .map_err(|e| e.to_string())?;
-            let proposed = Candidate::new(proposed_plan);
-            proposed.validate().map_err(|e| e.to_string())?;
+            let proposed_plan =
+                collagene_core::cloning::topo::run_preparation::compile_declaration(
+                    &fresh.inputs,
+                    &fresh.target,
+                    fresh.template.as_ref(),
+                    &collagene_core::cloning::topo::run_preparation::Task::ProcessActions {
+                        request: open.request,
+                    },
+                )
+                .map_err(|e| e.to_string())?;
+            let proposed = Candidate::from_declaration(proposed_plan);
+            proposed.validate_receipt().map_err(|e| e.to_string())?;
             on_candidate.run((proposed, preferred));
             // The root callback can dispose this panel.
             Ok(())
@@ -859,7 +945,7 @@ pub fn TopoPanel(
                 target: fresh.target.clone(),
                 policy: c.report.policy.clone(),
             };
-            let plan = collagene_core::cloning::topo::run_preparation::compile(
+            let plan = collagene_core::cloning::topo::run_preparation::compile_declaration(
                 &fresh.inputs,
                 &fresh.target,
                 fresh.template.as_ref(),
@@ -874,8 +960,8 @@ pub fn TopoPanel(
                         .into(),
                 );
             }
-            let candidate = Candidate::new(plan);
-            candidate.validate().map_err(|e| e.to_string())?;
+            let candidate = Candidate::from_declaration(plan);
+            candidate.validate_receipt().map_err(|e| e.to_string())?;
             let preferred = b
                 .context
                 .sources

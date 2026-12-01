@@ -157,9 +157,11 @@ fn unresolved(row: &mut PairReport, reason: &str) {
             .push(finding(rule, Verdict::Indeterminate, reason, vec![], false));
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn assess(workspace: &Workspace, request: &Request) -> Result<Report, Error> {
+    workspace.validate()?;
     request.validate_shape()?;
-    let fingerprint = lineage::workspace_fingerprint(workspace)?;
+    let fingerprint = lineage::workspace_receipt_fingerprint(workspace)?;
     let trace_budget = ancestry::TraceBudget::new(ancestry::Limits {
         max_lookup_work: request.limits.max_work,
         ..Default::default()

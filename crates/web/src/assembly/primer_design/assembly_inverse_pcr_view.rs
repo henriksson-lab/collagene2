@@ -2,7 +2,7 @@
 use crate::assembly::draft::model::Draft;
 use crate::assembly::primer_design::assembly_inverse_pcr_model as model;
 use crate::assembly::review::assembly_review::IntendedReference;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     documents::{history::DocumentHistory, transfer::Candidate, workspace::Workspace},
     material::lineage::EventBinding,
@@ -52,7 +52,7 @@ fn attest(draft: &Draft, frame: &Workspace) -> Result<EventBinding, String> {
         .first()
         .and_then(|s| s.captured.as_ref())
         .ok_or("Pin the original circular source first.")?;
-    let docs = DocumentHistory::restore_all(frame).map_err(|e| e.to_string())?;
+    let docs = DocumentHistory::restore_receipts(frame).map_err(|e| e.to_string())?;
     let doc = docs
         .iter()
         .find(|d| d.id == source.source.binding.document_id)
@@ -71,7 +71,7 @@ fn attest(draft: &Draft, frame: &Workspace) -> Result<EventBinding, String> {
     {
         origin
             .as_ref()
-            .validate_for_workspace(frame, &source.source.binding)
+            .validate_workspace_receipt(frame, &source.source.binding)
             .map_err(|e| e.to_string())?;
     }
     Ok(source.source.binding.clone())
@@ -138,7 +138,7 @@ pub fn InversePcrPreparationView(
     let pending = RwSignal::new(false);
     let proposal = RwSignal::new(None::<Arc<model::Proposal>>);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -207,7 +207,7 @@ pub fn InversePcrPreparationView(
                 return;
             }
         };
-        let live = match CachedWorker::new() {
+        let live = match NativeAnalysisSession::new() {
             Ok(value) => Rc::new(value),
             Err(error) => {
                 status.set(error);

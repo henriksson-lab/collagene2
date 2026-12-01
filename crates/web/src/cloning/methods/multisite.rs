@@ -4,7 +4,7 @@ use super::recombination_execution::{
     parents::{Choice as ParentChoice, PhysicalParents},
     view::ExecutionControls,
 };
-use crate::platform::worker;
+use crate::platform::analysis;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
     cloning::recombination::{
@@ -236,7 +236,7 @@ pub fn MultiSitePanel(
                 .into(),
         );
         spawn_local(async move {
-            let response = worker::analyze_cancellable(
+            let response = analysis::analyze_cancellable(
                 WireRequest {
                     id: token,
                     revision: revision.clone(),
@@ -340,7 +340,7 @@ pub fn MultiSitePanel(
         cancellation.set(Some(job.clone()));
         let alive = check_alive.clone();
         spawn_local(async move {
-            let response = worker::analyze_cancellable(
+            let response = analysis::analyze_cancellable(
                 WireRequest {
                     id: token,
                     revision: revision.clone(),
@@ -466,7 +466,7 @@ pub fn MultiSitePanel(
         };
         steps.push(operation);
         on_candidate.run((
-            Candidate::new(DesignPlan {
+            Candidate::from_declaration(DesignPlan {
                 standard: None,
                 name: format!(
                     "Multi-parent {:?} {} exchange to {}",

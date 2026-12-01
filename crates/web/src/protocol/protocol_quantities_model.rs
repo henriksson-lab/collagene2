@@ -69,10 +69,10 @@ pub struct Scope {
 }
 impl Scope {
     pub fn capture(w: &Workspace, binding: &Binding, epoch: u64) -> Result<Self, String> {
-        w.validate().map_err(|e| e.to_string())?;
+        w.validate_receipt().map_err(|e| e.to_string())?;
         Ok(Self {
             epoch,
-            fingerprint: collagene_core::material::lineage::workspace_fingerprint(w)
+            fingerprint: collagene_core::material::lineage::workspace_receipt_fingerprint(w)
                 .map_err(|e| e.to_string())?,
             binding: key(binding)?,
         })
@@ -80,7 +80,7 @@ impl Scope {
     pub fn permit(&self, w: &Workspace, binding: &Binding, epoch: u64) -> Result<(), String> {
         if epoch != self.epoch
             || key(binding)? != self.binding
-            || collagene_core::material::lineage::workspace_fingerprint(w)
+            || collagene_core::material::lineage::workspace_receipt_fingerprint(w)
                 .map_err(|e| e.to_string())?
                 != self.fingerprint
         {

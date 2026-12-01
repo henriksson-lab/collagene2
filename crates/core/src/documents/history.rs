@@ -268,6 +268,7 @@ impl DocumentHistory {
     }
     /// Atomic commit: stale current state, invalid data or capacity errors leave every
     /// navigation stack and event unchanged. Redo branches stay in immutable history.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn commit(
         &mut self,
         actions: Vec<ReferenceEdit>,
@@ -280,11 +281,41 @@ impl DocumentHistory {
     /// Parent edges record computational ancestry, never physical verification.
     /// Unlike an ordinary no-op edit, explicit source ancestry records an event
     /// even when the resulting molecular content is unchanged.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn commit_with_source_events(
         &mut self,
         actions: Vec<ReferenceEdit>,
         operation: impl Into<String>,
         source_events: &[String],
+    ) -> Result<(), Error> {
+        self.commit_reference_inner(actions, operation, source_events, ReferenceEdit::apply_all)
+    }
+    pub fn commit_receipt(
+        &mut self,
+        actions: Vec<ReferenceEdit>,
+        operation: impl Into<String>,
+    ) -> Result<(), Error> {
+        self.commit_with_source_event_receipts(actions, operation, &[])
+    }
+    pub fn commit_with_source_event_receipts(
+        &mut self,
+        actions: Vec<ReferenceEdit>,
+        operation: impl Into<String>,
+        source_events: &[String],
+    ) -> Result<(), Error> {
+        self.commit_reference_inner(
+            actions,
+            operation,
+            source_events,
+            ReferenceEdit::apply_all_receipt,
+        )
+    }
+    fn commit_reference_inner(
+        &mut self,
+        actions: Vec<ReferenceEdit>,
+        operation: impl Into<String>,
+        source_events: &[String],
+        apply: fn(&Molecule, &[ReferenceEdit]) -> Result<Molecule, Error>,
     ) -> Result<(), Error> {
         if source_events.len() > 128 {
             return Err(Error::TooLarge);
@@ -311,7 +342,7 @@ impl DocumentHistory {
         }
         self.ensure_current()?;
         let source = self.binding();
-        let next = ReferenceEdit::apply_all(&self.molecule, &actions)?;
+        let next = apply(&self.molecule, &actions)?;
         let supplemental_sources =
             source_events
                 .iter()
@@ -540,8 +571,16 @@ impl DocumentHistory {
     /// Preserve all events, including non-head branches and cross-document parents.
     /// Every navigation position must name an existing exact event. Restoration
     /// never synthesizes events or infers ancestry from molecular content.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn restore_all(workspace: &Workspace) -> Result<Vec<Self>, Error> {
         workspace.validate()?;
+        Self::restore_validated(workspace)
+    }
+    pub fn restore_receipts(workspace: &Workspace) -> Result<Vec<Self>, Error> {
+        workspace.validate_receipt()?;
+        Self::restore_validated(workspace)
+    }
+    fn restore_validated(workspace: &Workspace) -> Result<Vec<Self>, Error> {
         let shared = workspace
             .revisions
             .iter()

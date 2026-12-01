@@ -1,5 +1,5 @@
 //! Reviewed file/folder batches use one private persistent native worker session.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     documents::workspace::Workspace,
     formats::migration as native,
@@ -59,7 +59,7 @@ pub fn MigrationImport(
     epoch: RwSignal<u64>,
     locked: Signal<bool>,
 ) -> impl IntoView {
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = StoredValue::new_local(Rc::new(Cell::new(true)));
     let generation = RwSignal::new(0u32);
     let context = RwSignal::new(String::new());
@@ -94,7 +94,9 @@ pub fn MigrationImport(
         }
         if let Some(expected) = base.get_value() {
             let current = snapshot.run(())?;
-            if lineage::workspace_fingerprint(&current).map_err(|e| e.to_string())? != expected {
+            if lineage::workspace_receipt_fingerprint(&current).map_err(|e| e.to_string())?
+                != expected
+            {
                 return Err("The workspace changed. Choose the files again.".into());
             }
         }
@@ -139,7 +141,7 @@ pub fn MigrationImport(
                 return;
             }
         };
-        let pin = match lineage::workspace_fingerprint(&frame) {
+        let pin = match lineage::workspace_receipt_fingerprint(&frame) {
             Ok(p) => p,
             Err(e) => {
                 status.set(e.to_string());
@@ -184,7 +186,7 @@ pub fn MigrationImport(
                 guard.run(())?;
                 let revision =
                     native::preflight(&frame, &entries, &limits).map_err(|e| e.to_string())?;
-                let current = Rc::new(CachedWorker::new()?);
+                let current = Rc::new(NativeAnalysisSession::new()?);
                 worker.set_value(Some(current.clone()));
                 let response = current
                     .ask(Request {
@@ -390,7 +392,7 @@ pub fn MigrationImport(
                     return Err("Unexpected import application response.".into());
                 };
                 applied
-                    .validate_binding(&revision)
+                    .validate_receipt(&revision)
                     .map_err(|e| e.to_string())?;
                 validate.run(applied.workspace.clone())?;
                 guard.run(())?;

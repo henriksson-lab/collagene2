@@ -130,7 +130,7 @@ impl DocumentController {
                 &attachments.get_untracked(),
                 &workspace_name.get_untracked(),
             )?;
-            frame.validate().map_err(|e| e.to_string())?;
+            frame.validate_receipt().map_err(|e| e.to_string())?;
             batch(|| {
                 documents.set(docs);
                 active.set(first);

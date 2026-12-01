@@ -283,6 +283,7 @@ impl AddgeneCatalog {
     }
     /// Parse and check a selected record against the same immutable catalog response.
     /// API full/partial labels are provider evidence, not independent biological confirmation.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn import_download(
         &self,
         sequence_id: u64,

@@ -21,6 +21,74 @@ pub enum TraceOrientation {
     AsStored,
     ReverseComplement,
 }
+impl TraceOrientation {
+    fn metadata(self) -> &'static str {
+        match self {
+            Self::AsStored => "as_stored",
+            Self::ReverseComplement => "reverse_complement",
+        }
+    }
+    fn reversed(self) -> Self {
+        match self {
+            Self::AsStored => Self::ReverseComplement,
+            Self::ReverseComplement => Self::AsStored,
+        }
+    }
+    fn from_document(molecule: &Molecule) -> Result<Self, Error> {
+        match molecule
+            .metadata
+            .get("trace_orientation")
+            .map(String::as_str)
+        {
+            Some("as_stored") => Ok(Self::AsStored),
+            Some("reverse_complement") => Ok(Self::ReverseComplement),
+            _ => Err(unsupported(
+                "trace attachment orientation is missing or unsupported",
+            )),
+        }
+    }
+}
+pub(crate) const VIEW_SEQUENCE_HASH: &str = "trace_view_sequence_blake3";
+const ATTACHMENT_NOTE: &str = "Original chromatogram retained unchanged. Signal/peak/score views must be reconstructed from the attachment and checked against current calls.";
+/// Transform a native-validated trace view receipt without decoding signals or calls.
+/// The original byte hash and current called-sequence pin must both still match.
+pub(crate) fn reverse_complement_attachment_receipt(
+    source: &Molecule,
+    result: &mut Molecule,
+) -> Result<(), Error> {
+    if source.topology != Topology::Linear || source.sequence.alphabet() != Alphabet::Dna {
+        return Err(unsupported(
+            "trace views require a linear DNA called-sequence document",
+        ));
+    }
+    original_trace_bytes(source)?;
+    if source.metadata.get(VIEW_SEQUENCE_HASH).map(String::as_str)
+        != Some(
+            blake3::hash(source.sequence.as_str().as_bytes())
+                .to_hex()
+                .as_str(),
+        )
+    {
+        return Err(format_error(
+            "current calls differ from their native trace-view receipt",
+        ));
+    }
+    let orientation = TraceOrientation::from_document(source)?.reversed();
+    result
+        .metadata
+        .insert("trace_orientation".into(), orientation.metadata().into());
+    result.metadata.insert(
+        VIEW_SEQUENCE_HASH.into(),
+        blake3::hash(result.sequence.as_str().as_bytes())
+            .to_hex()
+            .to_string(),
+    );
+    result
+        .metadata
+        .insert("trace_attachment_note".into(), ATTACHMENT_NOTE.into());
+    Ok(())
+}
+
 /// Canonical channel labels. Intensities are not rescaled: signed ABIF shorts stay signed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TraceChannels {
@@ -223,6 +291,7 @@ impl Trace {
     }
     /// Lossless original-attachment path for the current single-document native format.
     /// A full native serialization, including base64 overhead, must fit the 32 MiB budget.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn attached_molecule(&self) -> Result<Molecule, Error> {
         self.validate()?;
         let source = import_trace(&self.original_bytes)?;
@@ -258,13 +327,17 @@ impl Trace {
         );
         molecule.metadata.insert(
             "trace_orientation".into(),
-            match self.orientation {
-                TraceOrientation::AsStored => "as_stored",
-                TraceOrientation::ReverseComplement => "reverse_complement",
-            }
-            .into(),
+            self.orientation.metadata().into(),
         );
-        molecule.metadata.insert("trace_attachment_note".into(),"Original chromatogram retained unchanged. Signal/peak/score views must be reconstructed from the attachment and checked against current calls.".into());
+        molecule
+            .metadata
+            .insert("trace_attachment_note".into(), ATTACHMENT_NOTE.into());
+        molecule.metadata.insert(
+            VIEW_SEQUENCE_HASH.into(),
+            blake3::hash(molecule.sequence.as_str().as_bytes())
+                .to_hex()
+                .to_string(),
+        );
         if crate::protocol::save_document(&molecule)?.len() > MAX_IMPORT_BYTES {
             return Err(Error::TooLarge);
         }
@@ -320,15 +393,13 @@ impl Trace {
             }
             None => None,
         };
-        view.orientation = match self.orientation {
-            TraceOrientation::AsStored => TraceOrientation::ReverseComplement,
-            TraceOrientation::ReverseComplement => TraceOrientation::AsStored,
-        };
+        view.orientation = self.orientation.reversed();
         view.validate()?;
         Ok(view)
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn import_trace(bytes: &[u8]) -> Result<Trace, Error> {
     source_limit(bytes)?;
     let trace = if bytes.starts_with(b"ABIF") {
@@ -373,6 +444,7 @@ pub fn original_trace_bytes(molecule: &Molecule) -> Result<Vec<u8>, Error> {
 
 /// Reconstruct attached observed evidence, checking exact source hash, view orientation and calls.
 /// Sequence edits do not rewrite an immutable trace; stale projections are rejected explicitly.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn trace_from_molecule(molecule: &Molecule) -> Result<Trace, Error> {
     molecule.validate()?;
     if molecule.topology != Topology::Linear || molecule.sequence.alphabet() != Alphabet::Dna {
@@ -382,18 +454,9 @@ pub fn trace_from_molecule(molecule: &Molecule) -> Result<Trace, Error> {
     }
     let bytes = original_trace_bytes(molecule)?;
     let source = import_trace(&bytes)?;
-    let mut trace = match molecule
-        .metadata
-        .get("trace_orientation")
-        .map(String::as_str)
-    {
-        Some("as_stored") => source,
-        Some("reverse_complement") => source.reverse_complement()?,
-        _ => {
-            return Err(unsupported(
-                "trace attachment orientation is missing or unsupported",
-            ));
-        }
+    let mut trace = match TraceOrientation::from_document(molecule)? {
+        TraceOrientation::AsStored => source,
+        TraceOrientation::ReverseComplement => source.reverse_complement()?,
     };
     if trace.sequence != molecule.sequence {
         return Err(format_error(

@@ -1,5 +1,5 @@
 use super::{details::RouteDetails, model::Capture};
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     documents::workspace::Workspace,
     material::{route, run::MaterialSelection},
@@ -33,7 +33,7 @@ pub(crate) fn AssemblyRoutePanel(
     let generation = RwSignal::new(0u32);
     let evidence = RwSignal::new(None::<Arc<Evidence>>);
     let status = RwSignal::new(String::new());
-    let active = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let active = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cancel = Callback::new(move |()| {
         generation.update(|value| *value = value.wrapping_add(1));
@@ -72,7 +72,7 @@ pub(crate) fn AssemblyRoutePanel(
                 .ok_or("Choose a specific saved material product first.")?;
             let frame = snapshot.run(())?;
             let capture = Arc::new(Capture::new(&frame, root, epoch.get_untracked())?);
-            let worker = Rc::new(CachedWorker::new()?);
+            let worker = Rc::new(NativeAnalysisSession::new()?);
             Ok::<_, String>((frame, capture, worker))
         })();
         let (frame, capture, worker) = match prepared {

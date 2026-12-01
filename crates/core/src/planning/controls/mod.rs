@@ -148,7 +148,7 @@ impl Request {
     }
     pub fn revision(&self, candidate: &Candidate, target: &Molecule) -> Result<String, Error> {
         self.validate()?;
-        candidate.validate()?;
+        candidate.validate_receipt()?;
         collagene_model::bounds::native_frame_preflight(
             [target],
             crate::formats::sequence::MAX_IMPORT_BYTES,
@@ -159,7 +159,7 @@ impl Request {
         {
             return Err(bad("plan or target changed; request comparisons again"));
         }
-        let catalog = crate::cloning::restriction::catalog::builtin_catalog()?;
+        let catalog = crate::cloning::restriction::catalog::browsing_catalog()?;
         bounded_json::hash(&(
             ENGINE,
             verification::ENGINE_VERSION,
@@ -273,12 +273,14 @@ fn reference_equivalent(a: &Molecule, b: &Molecule) -> bool {
 
 /// Performs one ordinary native verification. Controls are not new cloning plans
 /// and do not gain chemical authority from an imported report or requested label.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(
     candidate: &Candidate,
     target: &Molecule,
     request: &Request,
     cancel: &mut impl FnMut() -> bool,
 ) -> Result<Report, Error> {
+    candidate.validate()?;
     let context_revision = request.revision(candidate, target)?;
     if cancel() {
         return Err(Error::Unsupported("control proposal cancelled".into()));

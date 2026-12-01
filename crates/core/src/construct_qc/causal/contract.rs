@@ -104,7 +104,7 @@ fn codon_location(location: &collagene_model::Location) -> Result<(), Error> {
 impl Request {
     pub fn validate(&self, workspace: &Workspace) -> Result<(), Error> {
         self.validate_shape()?;
-        workspace.validate()
+        workspace.validate_receipt()
     }
     pub(super) fn validate_shape(&self) -> Result<(), Error> {
         if self.schema_version != 1 {
@@ -138,7 +138,7 @@ impl Request {
 }
 pub(super) fn revision(workspace: &Workspace, request: &Request) -> Result<String, Error> {
     request.validate_shape()?;
-    let fingerprint = lineage::workspace_fingerprint(workspace)?;
+    let fingerprint = lineage::workspace_receipt_fingerprint(workspace)?;
     context(&fingerprint, request)
 }
 pub(super) fn request_revision(request: &Request) -> Result<String, Error> {
@@ -225,6 +225,7 @@ impl Report {
         }
         Ok(())
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_for(&self, workspace: &Workspace, request: &Request) -> Result<(), Error> {
         self.validate_request(workspace, request)?;
         let actual = assess(workspace, request)?;

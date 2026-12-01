@@ -1,6 +1,6 @@
 //! Source-bound, cancellable reference-energy analysis for an oligo or selected pair.
 use super::{energy, report_view};
-use crate::platform::worker;
+use crate::platform::analysis;
 use collagene_core::{
     material::lineage::EventBinding,
     protocol::{
@@ -230,7 +230,7 @@ pub(crate) fn StructureEditor(
             }
             let alive = alive.clone();
             spawn_local(async move {
-                let response = worker::analyze_cancellable(
+                let response = analysis::analyze_cancellable(
                     Request {
                         id: token,
                         revision: context.clone(),

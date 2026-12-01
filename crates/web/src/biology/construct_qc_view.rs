@@ -2,7 +2,7 @@
 mod causal;
 mod vector_class;
 use super::construct_qc_model::Draft;
-use crate::{platform::worker::CachedWorker, sources::identity::SourceInfo};
+use crate::{platform::analysis::NativeAnalysisSession, sources::identity::SourceInfo};
 use collagene_core::{
     construct_qc as native,
     protocol::{
@@ -97,7 +97,7 @@ pub fn ConstructQcPanel(
     let generation = RwSignal::new(0u32);
     let report = RwSignal::new(None::<(Capture, Arc<native::Report>)>);
     let page = RwSignal::new(0usize);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     Effect::new(move |_| {
         source.get();
@@ -149,7 +149,7 @@ pub fn ConstructQcPanel(
                     return;
                 }
             };
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(w) => Rc::new(w),
                 Err(e) => {
                     status.set(e);

@@ -3,7 +3,7 @@ use super::{
     model::{self, Candidate, Capture, Draft, PcrDraft},
     rendering,
 };
-use crate::{platform::worker::CachedWorker, sources::identity::SourceInfo};
+use crate::{platform::analysis::NativeAnalysisSession, sources::identity::SourceInfo};
 use collagene_core::{
     cloning::screening as native,
     documents::workspace::Workspace,
@@ -38,7 +38,7 @@ pub(crate) fn ScreeningPanel(
     let generation = RwSignal::new(0u32);
     let report = RwSignal::new(None::<(Arc<Capture>, Arc<native::Report>)>);
     let selected_test = RwSignal::new(0usize);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let stop = Callback::new(move |()| {
         generation.update(|value| *value = value.wrapping_add(1));
@@ -138,7 +138,7 @@ pub(crate) fn ScreeningPanel(
                 return;
             }
         };
-        let active = match CachedWorker::new() {
+        let active = match NativeAnalysisSession::new() {
             Ok(value) => Rc::new(value),
             Err(error) => {
                 status.set(error);

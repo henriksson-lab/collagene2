@@ -112,9 +112,9 @@ fn resolve_molecule<'a>(
     request: &Request,
 ) -> Result<(&'a Molecule, bool), String> {
     preflight(frame, request)?;
-    // load_run validates archive consistency and exact run cross-references. It
-    // deliberately does not replay the scientific calculation.
-    let record = run_lineage::load_run(frame, &request.run_id).map_err(|e| e.to_string())?;
+    // Bind documentary membership to the exact retained events without replay.
+    let record =
+        run_lineage::load_run_receipt(frame, &request.run_id).map_err(|e| e.to_string())?;
     let member = match &request.role {
         Role::Target => record.target == request.binding,
         Role::Input { input_id } => record
@@ -196,7 +196,7 @@ pub fn fork(frame: &Workspace, request: &Request, new_id: &str) -> Result<Worksp
     {
         return Err("Choose an unused document identity within the workspace limits.".into());
     }
-    let histories = DocumentHistory::restore_all(frame).map_err(|e| e.to_string())?;
+    let histories = DocumentHistory::restore_receipts(frame).map_err(|e| e.to_string())?;
     let source = histories
         .iter()
         .find(|document| document.id == request.binding.document_id)
@@ -207,7 +207,7 @@ pub fn fork(frame: &Workspace, request: &Request, new_id: &str) -> Result<Worksp
     let mut next = frame.clone();
     fork.contribute(&mut next).map_err(|e| e.to_string())?;
     next.active_document = new_id.into();
-    next.validate().map_err(|e| e.to_string())?;
+    next.validate_receipt().map_err(|e| e.to_string())?;
     Ok(next)
 }
 

@@ -523,7 +523,9 @@ fn sources(w: &Workspace, r: &CaptureRequest) -> Result<Vec<topo::Input>, Error>
         })
         .collect()
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preflight(w: &Workspace, r: &CaptureRequest) -> Result<(), Error> {
+    w.validate()?;
     shape(r)?;
     let roots = r
         .bindings
@@ -541,7 +543,7 @@ pub fn preflight(w: &Workspace, r: &CaptureRequest) -> Result<(), Error> {
             }
         }));
     crate::material::capsule::native_origins_preflight(roots)?;
-    w.validate()?;
+    w.validate_receipt()?;
     for b in &r.bindings {
         let m = run_material::resolve(w, &b.event)?;
         if let Some(o) = &b.origin {
@@ -562,21 +564,49 @@ pub fn preflight(w: &Workspace, r: &CaptureRequest) -> Result<(), Error> {
     bound(r, MAX_RECORD_BYTES - 44)?;
     Ok(())
 }
+pub fn preflight_receipt(w: &Workspace, r: &CaptureRequest) -> Result<(), Error> {
+    shape(r)?;
+    w.validate_receipt()?;
+    for b in &r.bindings {
+        let m = run_material::resolve(w, &b.event)?;
+        if let Some(o) = &b.origin {
+            if o.event() != &b.event {
+                return Err(bad("source origin differs"));
+            }
+            o.validate_workspace_receipt(w, &b.event)?;
+        }
+        if m.sequence.alphabet() != collagene_model::Alphabet::Dna {
+            return Err(bad("DNA source required"));
+        }
+    }
+    for m in &r.request.recipe.materials {
+        if let topo::MaterialRecipe::SavedGraph { origin, .. } = m {
+            if !w.attachments.contains_key(&origin.selection.record_hash) {
+                return Err(bad("saved graph unavailable"));
+            }
+        }
+    }
+    bound(r, MAX_RECORD_BYTES - 44)?;
+    Ok(())
+}
 pub fn revision(w: &Workspace, r: &CaptureRequest) -> Result<String, Error> {
-    preflight(w, r)?;
+    preflight_receipt(w, r)?;
     crate::encoding::bounded_json::hash(&(
         ENGINE_VERSION,
         verification::ENGINE_VERSION,
-        run_lineage::workspace_fingerprint(w)?,
+        run_lineage::workspace_receipt_fingerprint(w)?,
         r,
     ))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn prepare_capture(w: &Workspace, r: &CaptureRequest) -> Result<PreparedCapture, Error> {
+    w.validate()?;
+    preflight(w, r)?;
     let context_revision = revision(w, r)?;
     let input = sources(w, r)?;
     let report = topo::simulate_bound(&input, &r.request, &r.bindings)?;
     let (state_revision, state) = state(&report)?;
-    let fingerprint = run_lineage::workspace_fingerprint(w)?;
+    let fingerprint = run_lineage::workspace_receipt_fingerprint(w)?;
     let record = Record {
         schema_version: 2,
         engine_version: ENGINE_VERSION.into(),
@@ -635,6 +665,7 @@ pub fn prepare_capture(w: &Workspace, r: &CaptureRequest) -> Result<PreparedCapt
         receipt,
     })
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn documentary_capsule(w: &Workspace, s: &Selection) -> Result<Capsule, Error> {
     let mut origins =
         crate::material::capsule::documentary_origins(w, &[], std::slice::from_ref(s))?;
@@ -645,6 +676,7 @@ pub fn documentary_capsule(w: &Workspace, s: &Selection) -> Result<Capsule, Erro
 }
 /// Borrow the EXACT eventual capsule fields before copying source models or
 /// opaque bytes into a more tightly bounded enclosing native derivation.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn component_capsule(
     workspace: &Workspace,
     selection: &Selection,
@@ -680,12 +712,14 @@ pub(crate) fn component_capsule(
     documentary_capsule(workspace, selection)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn validate_capsule_for_workspace(w: &Workspace, c: &Capsule) -> Result<(), Error> {
     crate::material::capsule::validate_native_origins(
         w,
         [crate::material::capsule::NativeOriginRef::TopoGraph(c)],
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn replay(c: &Capsule) -> Result<FreshGraph, Error> {
     crate::material::capsule::native_origins_preflight([
         crate::material::capsule::NativeOriginRef::TopoGraph(c),
@@ -723,6 +757,7 @@ pub(crate) struct ComponentReplay {
     pub reaction_conditions: Vec<crate::cloning::restriction::conditions::source::SourceReport>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn replay_component(
     capsule: &Capsule,
     selection: &topo::physical::projection::Selection,
@@ -818,7 +853,7 @@ pub(crate) fn replay_component(
 }
 
 pub fn list_revision(w: &Workspace) -> Result<String, Error> {
-    w.validate()?;
+    w.validate_receipt()?;
     let hashes = w
         .attachments
         .iter()
@@ -831,11 +866,13 @@ pub fn list_revision(w: &Workspace) -> Result<String, Error> {
     crate::encoding::bounded_json::hash(&(
         ENGINE_VERSION,
         "list",
-        run_lineage::workspace_fingerprint(w)?,
+        run_lineage::workspace_receipt_fingerprint(w)?,
         hashes,
     ))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn list(w: &Workspace) -> Result<Listed, Error> {
+    w.validate()?;
     let context_revision = list_revision(w)?;
     let mut entries = vec![];
     for (h, a) in &w.attachments {
@@ -847,7 +884,7 @@ pub fn list(w: &Workspace) -> Result<Listed, Error> {
     }
     let out = Listed {
         context_revision,
-        source_workspace_fingerprint: run_lineage::workspace_fingerprint(w)?,
+        source_workspace_fingerprint: run_lineage::workspace_receipt_fingerprint(w)?,
         entries,
     };
     out.validate_binding(&out.context_revision)?;
@@ -859,18 +896,20 @@ pub fn inspect_revision(w: &Workspace, s: &Selection) -> Result<String, Error> {
         ENGINE_VERSION,
         "inspect",
         verification::ENGINE_VERSION,
-        run_lineage::workspace_fingerprint(w)?,
+        run_lineage::workspace_receipt_fingerprint(w)?,
         s,
     ))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(w: &Workspace, s: &Selection) -> Result<Inspection, Error> {
+    w.validate()?;
     let context_revision = inspect_revision(w, s)?;
     let c = documentary_capsule(w, s)?;
     let record = c.validate_shallow()?;
     let fresh = replay(&c)?;
     let out = Inspection {
         context_revision,
-        source_workspace_fingerprint: run_lineage::workspace_fingerprint(w)?,
+        source_workspace_fingerprint: run_lineage::workspace_receipt_fingerprint(w)?,
         selection: s.clone(),
         summary: summary(&s.record_hash, &record)?,
         record,
@@ -900,6 +939,7 @@ fn state_shape(s: &StateSummary) -> Result<(), Error> {
     }
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn validate_workspace_records(w: &Workspace) -> Result<(), Error> {
     let mut count = 0;
     for (hash, a) in &w.attachments {
@@ -1023,7 +1063,7 @@ impl PreparedCapture {
         }
         let mut original = self.workspace.clone();
         original.attachments.remove(&self.receipt.record_hash);
-        if run_lineage::workspace_fingerprint(&original)?
+        if run_lineage::workspace_receipt_fingerprint(&original)?
             != self.receipt.source_workspace_fingerprint
         {
             return Err(bad("graph capture changed native biological/history scope"));

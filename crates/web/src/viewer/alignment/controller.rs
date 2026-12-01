@@ -70,9 +70,10 @@ impl ComparisonController {
                     return Err("Wait for the workspace update to finish.".into());
                 }
                 let frame = contig_snapshot.run(())?;
-                let (staged, _) = collagene_core::alignment::history::capture(&frame, &record)
-                    .map_err(|e| e.to_string())?;
-                staged.validate().map_err(|e| e.to_string())?;
+                let (staged, _) =
+                    collagene_core::alignment::history::capture_receipt(&frame, &record)
+                        .map_err(|e| e.to_string())?;
+                staged.validate_receipt().map_err(|e| e.to_string())?;
                 attachments.set(staged.attachments);
                 message.set("Comparison saved.".into());
                 Ok(())

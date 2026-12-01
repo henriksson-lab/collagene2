@@ -1,9 +1,12 @@
 //! The active document's File menu and its current export actions.
 use crate::workspace::{session::WorkspaceSession, shell_state::ShellState};
-use collagene_core::{
-    formats::{benchling, geneious, sequence as formats, snapgene},
-    protocol,
-    review::reads::traces,
+use collagene_core::formats::{
+    benchling, geneious,
+    sequence::{
+        TextFormat,
+        file_service::{ExportProfile, OriginalKind},
+    },
+    snapgene,
 };
 use collagene_model::{Alphabet, Molecule};
 use leptos::prelude::*;
@@ -22,50 +25,27 @@ pub(super) fn DocumentFileMenu(
     let message = shell.message;
     let modal = shell.modal;
     let modal_error = shell.modal_error;
-    let save_file = move |_: web_sys::MouseEvent| {
-        let mol = molecule.get_untracked();
-        match protocol::save_document(&mol) {
-            Ok(bytes) => crate::io::download::download_with_completion(
-                &format!("{}.cg2", mol.name),
-                "application/octet-stream",
-                &bytes,
-                move |result| {
-                    if message.try_get_untracked().is_none() {
-                        return;
-                    }
-                    if let Err(e) = result {
-                        message.set(e)
-                    }
-                },
-            ),
-            Err(e) => message.set(e.to_string()),
-        }
+    let save_file = move |_| {
+        crate::io::native_files::download(
+            molecule.get_untracked(),
+            ExportProfile::NativeDocument,
+            session.export_context_guard(),
+            message,
+        )
     };
     let export_genbank = move |_| {
-        let mol = molecule.get_untracked();
-        if mol.sequence.alphabet() == Alphabet::Protein {
+        let source = molecule.get_untracked();
+        if source.sequence.alphabet() == Alphabet::Protein {
             modal_error.set(String::new());
             modal.set("protein_genpept");
             return;
         }
-        match formats::export_with_report(&mol, formats::TextFormat::GenBank) {
-            Ok(report) => crate::io::download::download_with_completion(
-                &format!("{}.gb", mol.name),
-                "text/plain",
-                report.text.as_bytes(),
-                move |result| {
-                    if message.try_get_untracked().is_none() {
-                        return;
-                    }
-                    if let Err(e) = result {
-                        message.set(e)
-                    } else {
-                        message.set(report.warnings.join(" "));
-                    }
-                },
-            ),
-            Err(e) => message.set(e.to_string()),
-        }
+        crate::io::native_files::download(
+            source,
+            ExportProfile::Text(TextFormat::GenBank),
+            session.export_context_guard(),
+            message,
+        );
     };
     let export_uniprot = move |_| {
         modal_error.set(String::new());
@@ -115,191 +95,76 @@ pub(super) fn DocumentFileMenu(
         modal.set("document");
     };
     let export_fasta = move |_| {
-        let mol = molecule.get_untracked();
-        match formats::export_with_report(&mol, formats::TextFormat::Fasta) {
-            Ok(report) => crate::io::download::download_with_completion(
-                &format!("{}.fasta", mol.name),
-                "text/plain",
-                report.text.as_bytes(),
-                move |result| {
-                    if message.try_get_untracked().is_none() {
-                        return;
-                    }
-                    if let Err(error) = result {
-                        message.set(error);
-                    } else {
-                        message.set(report.warnings.join(" "));
-                    }
-                },
-            ),
-            Err(e) => message.set(e.to_string()),
-        }
+        crate::io::native_files::download(
+            molecule.get_untracked(),
+            ExportProfile::Text(TextFormat::Fasta),
+            session.export_context_guard(),
+            message,
+        )
     };
-    let export_embl = move |_| match formats::export_with_report(
-        &molecule.get_untracked(),
-        formats::TextFormat::Embl,
-    ) {
-        Ok(report) => crate::io::download::download_with_completion(
-            "sequence.embl",
-            "text/plain",
-            report.text.as_bytes(),
-            move |result| {
-                if message.try_get_untracked().is_none() {
-                    return;
-                }
-                if let Err(e) = result {
-                    message.set(e);
-                } else {
-                    message.set(report.warnings.join(" "));
-                }
-            },
-        ),
-        Err(e) => message.set(e.to_string()),
+    let export_embl = move |_| {
+        crate::io::native_files::download(
+            molecule.get_untracked(),
+            ExportProfile::Text(TextFormat::Embl),
+            session.export_context_guard(),
+            message,
+        )
     };
     let original_protein = move |_| {
-        let source = molecule.get_untracked();
-        let guard = session.export_context_guard();
-        match collagene_core::formats::protein::original_bytes(&source) {
-            Ok(bytes) => crate::io::download::download_with_completion_guarded(
-                "original-protein-input.txt",
-                "text/plain",
-                &bytes,
-                move || guard.run(()),
-                move |result| {
-                    if message.try_get_untracked().is_some() {
-                        match result{Ok(())=>message.set("Original protein source saved; it does not represent subsequent edits.".into()),Err(e)=>message.set(e)}
-                    }
-                },
-            ),
-            Err(e) => message.set(e.to_string()),
-        }
+        crate::io::native_files::download(
+            molecule.get_untracked(),
+            ExportProfile::Original(OriginalKind::Protein),
+            session.export_context_guard(),
+            message,
+        )
     };
     let original_genbank = move |_| {
-        molecule.with_untracked(|m| {
-            if let Some(raw) = &m.original_genbank {
-                crate::io::download::download_with_completion(
-                    "original-input.gb",
-                    "text/plain",
-                    raw.as_bytes(),
-                    move |result| {
-                        if message.try_get_untracked().is_none() {
-                            return;
-                        }
-                        if let Err(e) = result {
-                            message.set(e);
-                        }
-                    },
-                )
-            }
-        })
+        crate::io::native_files::download(
+            molecule.get_untracked(),
+            ExportProfile::Original(OriginalKind::GenBank),
+            session.export_context_guard(),
+            message,
+        )
     };
-    let original_snapgene =
-        move |_| match snapgene::original_snapgene_bytes(&molecule.get_untracked()) {
-            Ok(bytes) => crate::io::download::download_with_completion(
-                "original.dna",
-                "application/octet-stream",
-                &bytes,
-                move |result| {
-                    if message.try_get_untracked().is_none() {
-                        return;
-                    }
-                    if let Err(e) = result {
-                        message.set(e);
-                    }
-                },
-            ),
-            Err(e) => message.set(e.to_string()),
-        };
+    let original_snapgene = move |_| {
+        crate::io::native_files::download(
+            molecule.get_untracked(),
+            ExportProfile::Original(OriginalKind::SnapGene),
+            session.export_context_guard(),
+            message,
+        )
+    };
     let original_geneious = move |_| {
-        let guard = session.export_context_guard();
-        let original = molecule.with_untracked(geneious::original_geneious_bytes);
-        match original {
-            Ok(bytes) => crate::io::download::download_with_completion_guarded(
-                "original.geneious",
-                "application/octet-stream",
-                &bytes,
-                move || guard.run(()),
-                move |result| {
-                    if message.try_get_untracked().is_some() {
-                        match result {
-                            Ok(()) => message.set(
-                                "Original Geneious input saved, before subsequent edits.".into(),
-                            ),
-                            Err(error) => message.set(error),
-                        }
-                    }
-                },
-            ),
-            Err(error) => message.set(error.to_string()),
-        }
+        crate::io::native_files::download(
+            molecule.get_untracked(),
+            ExportProfile::Original(OriginalKind::Geneious),
+            session.export_context_guard(),
+            message,
+        )
     };
     let original_benchling = move |_| {
-        let guard = session.export_context_guard();
-        match molecule.with_untracked(benchling::original_bytes) {
-            Ok(bytes) => crate::io::download::download_with_completion_guarded(
-                "original-benchling.json",
-                "application/json",
-                &bytes,
-                move || guard.run(()),
-                move |result| {
-                    if message.try_get_untracked().is_some() {
-                        match result {
-                            Ok(()) => message.set("Original Benchling response saved.".into()),
-                            Err(error) => message.set(error),
-                        }
-                    }
-                },
-            ),
-            Err(error) => message.set(error.to_string()),
-        }
+        crate::io::native_files::download(
+            molecule.get_untracked(),
+            ExportProfile::Original(OriginalKind::Benchling),
+            session.export_context_guard(),
+            message,
+        )
     };
-    let original_trace = move |_| match traces::original_trace_bytes(&molecule.get_untracked()) {
-        Ok(bytes) => {
-            let extension = if bytes.starts_with(b"ABIF") {
-                "ab1"
-            } else {
-                "scf"
-            };
-            crate::io::download::download_with_completion(
-                &format!("original.{extension}"),
-                "application/octet-stream",
-                &bytes,
-                move |result| {
-                    if message.try_get_untracked().is_none() {
-                        return;
-                    }
-                    if let Err(e) = result {
-                        message.set(e);
-                    }
-                },
-            )
-        }
-        Err(e) => message.set(e.to_string()),
+    let original_trace = move |_| {
+        crate::io::native_files::download(
+            molecule.get_untracked(),
+            ExportProfile::Original(OriginalKind::Trace),
+            session.export_context_guard(),
+            message,
+        )
     };
-    let original_legacy = move |_| match collagene_core::formats::original::original_legacy_bytes(
-        &molecule.get_untracked(),
-    ) {
-        Ok(bytes) => {
-            let extension = if collagene_core::formats::original::is_collagene_xml(&bytes) {
-                "xml"
-            } else {
-                "xdna"
-            };
-            crate::io::download::download_with_completion(
-                &format!("original-legacy.{extension}"),
-                "application/octet-stream",
-                &bytes,
-                move |result| {
-                    if message.try_get_untracked().is_none() {
-                        return;
-                    }
-                    if let Err(error) = result {
-                        message.set(error);
-                    }
-                },
-            )
-        }
-        Err(error) => message.set(error.to_string()),
+    let original_legacy = move |_| {
+        crate::io::native_files::download(
+            molecule.get_untracked(),
+            ExportProfile::Original(OriginalKind::Collagene),
+            session.export_context_guard(),
+            message,
+        )
     };
     let genbank_label = move || {
         if molecule.with(|m| m.sequence.alphabet() == Alphabet::Protein) {

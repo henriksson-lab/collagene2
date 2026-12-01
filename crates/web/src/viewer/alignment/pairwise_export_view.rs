@@ -1,5 +1,5 @@
 //! Cancellable binary-worker exports from the exact retained comparison.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::viewer::alignment::pairwise_result_view::Review;
 use collagene_core::{
     alignment::export::{self as pairwise_export, Export, Format},
@@ -29,7 +29,7 @@ pub fn PairwiseExportView(
     let status = RwSignal::new(String::new());
     let prepared = RwSignal::new(None::<Arc<Export>>);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup_alive = alive.clone();
     on_cleanup(move || {
@@ -67,7 +67,7 @@ pub fn PairwiseExportView(
                     chosen,
                 )
                 .map_err(|e| e.to_string())?;
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 Ok((review, chosen, revision, w))
             })();
             let (review, chosen, revision, w) = match input {

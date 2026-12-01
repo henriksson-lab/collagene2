@@ -1,7 +1,7 @@
 //! Explicit output presentation choices followed by fresh reconstruction and one
 //! atomic recovery commit. Imported receipts never authorize installation.
 use crate::assembly::review::assembly_output_model::PrimerCapability;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     documents::workspace::Workspace,
     material::{
@@ -37,7 +37,8 @@ fn capture_binding(
     inputs: Vec<InputEventBinding>,
     target: EventBinding,
 ) -> Result<Binding, String> {
-    let fingerprint = run_lineage::workspace_fingerprint(workspace).map_err(|e| e.to_string())?;
+    let fingerprint =
+        run_lineage::workspace_receipt_fingerprint(workspace).map_err(|e| e.to_string())?;
     crate::protocol::plan_editing_sources::workspace_target(
         workspace,
         &target,
@@ -112,11 +113,11 @@ pub fn AssemblyFinalizePanel(
     let show_prepared = RwSignal::new(false);
     let save_primers = RwSignal::new(false);
     let primer_capability = RwSignal::new(None::<Result<PrimerCapability, String>>);
-    let primer_worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let primer_worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let allow_incomplete = RwSignal::new(false);
     let completed = RwSignal::new(false);
     let alive = Arc::new(AtomicBool::new(true));
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let transaction = StoredValue::new_local(Rc::new(RefCell::new(
         None::<crate::platform::storage::Transaction>,
     )));
@@ -183,7 +184,7 @@ pub fn AssemblyFinalizePanel(
             let expected_frame = binding
                 .with_value(|b| b.as_ref().map(|b| b.fingerprint.clone()))
                 .ok_or("Exact source bindings are unavailable.")?;
-            let w = Rc::new(CachedWorker::new()?);
+            let w = Rc::new(NativeAnalysisSession::new()?);
             Ok((
                 w,
                 revision,
@@ -226,7 +227,7 @@ pub fn AssemblyFinalizePanel(
                     primer_worker.set_value(None);
                     let result = (|| -> Result<PrimerCapability, String> {
                         let current = snapshot.run(())?;
-                        if run_lineage::workspace_fingerprint(&current)
+                        if run_lineage::workspace_receipt_fingerprint(&current)
                             .map_err(|e| e.to_string())?
                             != expected_frame
                         {
@@ -308,7 +309,7 @@ pub fn AssemblyFinalizePanel(
                 };
                 options.validate().map_err(|e| e.to_string())?;
                 let frame = snapshot.run(())?;
-                if run_lineage::workspace_fingerprint(&frame).map_err(|e| e.to_string())?
+                if run_lineage::workspace_receipt_fingerprint(&frame).map_err(|e| e.to_string())?
                     != binding.fingerprint
                 {
                     return Err(
@@ -326,7 +327,7 @@ pub fn AssemblyFinalizePanel(
                     &options,
                 )
                 .map_err(|e| e.to_string())?;
-                let worker = Rc::new(CachedWorker::new()?);
+                let worker = Rc::new(NativeAnalysisSession::new()?);
                 Ok((
                     database, binding, options, frame, previous, plan, revision, worker,
                 ))
@@ -374,7 +375,7 @@ pub fn AssemblyFinalizePanel(
                             || generation.get() != request_generation {
                             return Err("The operation was cancelled or its workspace changed.".into());
                         }
-                        if run_lineage::workspace_fingerprint(&snapshot.run(())?).map_err(|e|e.to_string())? != binding.fingerprint {
+                        if run_lineage::workspace_receipt_fingerprint(&snapshot.run(())?).map_err(|e|e.to_string())? != binding.fingerprint {
                             return Err("The workspace changed during reconstruction; no outputs were installed.".into());
                         }
                         Ok(())

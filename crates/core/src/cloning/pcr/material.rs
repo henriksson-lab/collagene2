@@ -105,6 +105,7 @@ fn evidence(
 }
 /// Every call freshly replays the closed original native graph and then asks the
 /// exact PCR engine for all supported geometries on its actual private strands.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn simulate(
     source: &Molecule,
     origin: &MaterialOrigin,
@@ -221,6 +222,7 @@ pub fn outputs_revision(
 }
 /// Replays again before selection; preview hashes/indices alone never restore
 /// private state. The unchanged output DTO is documentary and host-event-bound.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn prepare_outputs(
     origin: &MaterialOrigin,
     request: &pcr_outputs::Request,

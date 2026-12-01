@@ -1,5 +1,5 @@
 //! Exact-version pairwise review. Source navigation does not retarget a pinned reference.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::sources::identity::SourceInfo;
 use crate::viewer::alignment::pairwise_result_view::PairwiseResultView;
 use crate::viewer::alignment::pairwise_result_view::Review;
@@ -108,7 +108,7 @@ pub fn ComparePanel(
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
     let saved_page = RwSignal::new(0usize);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup_alive = alive.clone();
     on_cleanup(move || {
@@ -320,7 +320,7 @@ pub fn ComparePanel(
                 }
                 let revision =
                     pairwise_review::revision(&r, &q, &key.options).map_err(|e| e.to_string())?;
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 Ok((key, Arc::new(r), Arc::new(q), revision, w))
             })();
             let (key, r, q, revision, w) = match prepared {

@@ -101,7 +101,7 @@ impl Capture {
             .map_err(|error| error.to_string())?;
         let revision = native::revision(workspace, &request).map_err(|error| error.to_string())?;
         let fingerprint =
-            lineage::workspace_fingerprint(workspace).map_err(|error| error.to_string())?;
+            lineage::workspace_receipt_fingerprint(workspace).map_err(|error| error.to_string())?;
         Ok(Self {
             context,
             request,
@@ -113,7 +113,8 @@ impl Capture {
     }
     pub fn guard(&self, workspace: &Workspace, current: &Context) -> Result<(), String> {
         if self.context != *current
-            || lineage::workspace_fingerprint(workspace).map_err(|error| error.to_string())?
+            || lineage::workspace_receipt_fingerprint(workspace)
+                .map_err(|error| error.to_string())?
                 != self.fingerprint
         {
             return Err(

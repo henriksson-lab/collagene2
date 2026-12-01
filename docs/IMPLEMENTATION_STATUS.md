@@ -1,22 +1,23 @@
 # Collagene 2 implementation status
 
-The user-feedback iteration adds a compact shared tab strip and Documents entries
-for workflows, a single + menu, spacer DNA in intent, component movement into the
-construct and automatic native checks. Redundant headers/statistics and message
-banners are removed. Native/WASM compilation,11 focused cases and static asset validation pass.
-The compact layout is now deployed at http://beagle:8082. [Scoped evidence](audits/compact-workflow-ui-integration.json).
+The compact workspace and Workflow builder prototype are implemented. Sequence
+and workflow tabs share one strip and the Documents list. The builder collects
+components, arranges orientation and spacers, and derives PCR + HiFi workflows.
+Component/result maps show annotations; Relative scale gives them a shared
+base-pair scale. Broader method coverage, a graph editor, and database/MCP
+integration of workflow tabs remain deferred pending user review.
 
-The additive [cloning workflow tab proof of principle](design/CLONING_WORKFLOW_PROTOTYPE.md)
-is implemented and available for review at http://beagle:8082. It preserves the
-existing interface. Native/WASM compilation, five focused native cases and
-static asset validation pass. Startup and listening-socket metadata are verified;
-no browser automation or HTTP checks were run.
-[Scoped evidence](audits/workflow-prototype-integration.json).
+Scientific execution, file parsing and generated exports now run in the native
+HTTP/Tauri host. The browser keeps rendering, editing, compact catalog metadata
+and lightweight receipt checks. Native admission retains full source validation.
+Tauri uses the same engine offline. The scientific WASM worker is removed.
+Native, WASM and Tauri compilation and 50 focused native cases pass. The completed batch
+is deployed at http://beagle:8082. The normal development WASM is 78.75 MB
+uncompressed and 22.27 MB as served with gzip; there is no scientific worker
+download. Staging rejects embedded native reference packs and PDF fonts. No
+browser automation was run.
 
-The approved prototype goal is complete. Broader redesign, method coverage,
-database and MCP integration remain deferred pending user review. The experiment
-is uncommitted; v0.0.1 remains the preceding published checkpoint. The
-[project plan](PROJECT_PLAN.md) retains remaining feature work.
+The [project plan](PROJECT_PLAN.md) records current scope and remaining work.
 
 Application/scientific code is independently implemented and MIT licensed. Runtime
 scientific operations use Rust libraries, without external scientific programs.

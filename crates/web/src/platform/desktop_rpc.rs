@@ -106,6 +106,14 @@ pub fn request(command: wire::Command) -> Result<wire::RequestEnvelope, String> 
         next.set(id);
         Ok::<_, &str>(id)
     })?;
+    Ok(wire::RequestEnvelope {
+        request_id,
+        operation_id: new_operation_id()?,
+        command,
+    })
+}
+
+pub fn new_operation_id() -> Result<wire::OperationId, String> {
     // Random operation identities survive overlapping views and distinguish a
     // reopened WebView from a previous session's request counter.
     let random = js_sys::Uint8Array::new_with_length(16);
@@ -123,11 +131,7 @@ pub fn request(command: wire::Command) -> Result<wire::RequestEnvelope, String> 
     for byte in random.to_vec() {
         let _ = write!(id, "{byte:02x}");
     }
-    Ok(wire::RequestEnvelope {
-        request_id,
-        operation_id: wire::OperationId::new(id).map_err(|e| e.to_string())?,
-        command,
-    })
+    wire::OperationId::new(id).map_err(|e| e.to_string())
 }
 
 pub async fn dispatch(request: &wire::RequestEnvelope) -> Result<wire::Outcome, String> {
@@ -178,6 +182,24 @@ async fn invoke_frame(bytes: &[u8], response_limit: usize) -> Result<Vec<u8>, St
     }
     Ok(bytes.to_vec())
 }
+/// Analysis uses its own native session lane; closing must bypass an active job.
+pub async fn analysis_request(
+    request: &collagene_analysis_transport::Request,
+) -> Result<collagene_analysis_transport::Response, String> {
+    use collagene_analysis_transport as analysis;
+    let bytes = analysis::encode_request(request).map_err(|e| e.to_string())?;
+    let response = invoke_frame(&bytes, analysis::MAX_RESPONSE_BYTES).await?;
+    analysis::decode_response_for(&response, request).map_err(|e| e.to_string())
+}
+/// Public catalog data uses the local native engine without a lab login.
+pub async fn metadata_request() -> Result<collagene_analysis_transport::metadata::Snapshot, String>
+{
+    use collagene_analysis_transport::metadata;
+    let request = metadata::encode_request().map_err(|error| error.to_string())?;
+    let bytes = invoke_frame(&request, metadata::MAX_RESPONSE_BYTES).await?;
+    metadata::decode_response(&bytes).map_err(|error| error.to_string())
+}
+
 /// Metadata-only remote operations have their own bounded native lane. They can
 /// wait for HTTPS while local working-file and catalog operations keep running.
 pub fn sync_client() -> crate::platform::desktop_sync_client::Client {

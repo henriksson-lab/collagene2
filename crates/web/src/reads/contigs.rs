@@ -1,5 +1,5 @@
 //! Reference-free read assembly with exact source-event binding and fresh replay before use.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::viewer::map::renderer::ResizeListener;
 use collagene_core::documents::history::transition::{AnalysisOrigin, AnalysisProducer};
 use collagene_core::{
@@ -333,7 +333,7 @@ pub fn ContigPanel(
     let status = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -425,7 +425,7 @@ pub fn ContigPanel(
             if let Some(w) = worker.get_value() {
                 w.close();
             }
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(v) => Rc::new(v),
                 Err(e) => {
                     status.set(e);
@@ -539,7 +539,7 @@ pub fn ContigPanel(
                     return;
                 }
             };
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(v) => Rc::new(v),
                 Err(e) => {
                     status.set(e);
@@ -800,8 +800,9 @@ pub fn ContigArchivePanel(
             save_generation.update(|n| *n = n.wrapping_add(1));
             let prepared = (|| -> Result<_, String> {
                 let frame = snapshot.run(())?;
-                let fingerprint = collagene_core::material::lineage::workspace_fingerprint(&frame)
-                    .map_err(|e| e.to_string())?;
+                let fingerprint =
+                    collagene_core::material::lineage::workspace_receipt_fingerprint(&frame)
+                        .map_err(|e| e.to_string())?;
                 if input.bindings.len() != input.report.reads.len() {
                     return Err(
                         "Read-event binding count does not match the assembly report.".into(),
@@ -827,9 +828,10 @@ pub fn ContigArchivePanel(
                     bindings.clone(),
                 )
                 .map_err(|e| e.to_string())?;
-                let reads =
-                    collagene_core::review::contigs::history::resolve_inputs(&frame, &saved)
-                        .map_err(|e| e.to_string())?;
+                let reads = collagene_core::review::contigs::history::resolve_input_receipts(
+                    &frame, &saved,
+                )
+                .map_err(|e| e.to_string())?;
                 let revision = contig::batch_revision(&reads, &input.report.options)
                     .map_err(|e| e.to_string())?;
                 Ok((frame, fingerprint, bindings, reads, revision))
@@ -848,11 +850,11 @@ pub fn ContigArchivePanel(
             );
             spawn_local(async move {
                 let result=async{
-                let response=crate::platform::worker::analyze_cancellable(Request{id:u32::MAX-30,revision,job:AnalysisJob::AssembleContigs{reads:reads.clone(),options:input.report.options.clone()}},alive.clone()).await?;
+                let response=crate::platform::analysis::analyze_cancellable(Request{id:u32::MAX-30,revision,job:AnalysisJob::AssembleContigs{reads:reads.clone(),options:input.report.options.clone()}},alive.clone()).await?;
                 if response.id!=u32::MAX-30{return Err("Assembly response identity mismatch.".into());}
                 let fresh=match response.result{AnalysisResult::Contigs(v)=>v,AnalysisResult::Error(e)=>return Err(e),_=>return Err("Unexpected assembly replay response.".into())};
                 fresh.validate_bindings_for(&reads,&input.report.options).map_err(|e|e.to_string())?;
-                let guard=||->Result<(),String>{if !alive.load(Ordering::Relaxed)||epoch.get_untracked()!=input.epoch{return Err("The dialog closed or the workspace changed. Nothing was recorded.".into());}let current=snapshot.run(())?;if collagene_core::material::lineage::workspace_fingerprint(&current).map_err(|e|e.to_string())?!=fingerprint{return Err("The workspace changed during reconstruction. Nothing was recorded.".into());}Ok(())};
+                let guard=||->Result<(),String>{if !alive.load(Ordering::Relaxed)||epoch.get_untracked()!=input.epoch{return Err("The dialog closed or the workspace changed. Nothing was recorded.".into());}let current=snapshot.run(())?;if collagene_core::material::lineage::workspace_receipt_fingerprint(&current).map_err(|e|e.to_string())?!=fingerprint{return Err("The workspace changed during reconstruction. Nothing was recorded.".into());}Ok(())};
                 guard()?;
                 let saved=collagene_core::review::contigs::history::SavedAssembly::new(fresh.clone(),bindings.clone()).map_err(|e|e.to_string())?;
                 let(hash,attachment)=collagene_core::review::contigs::history::make_attachment(&saved).map_err(|e|e.to_string())?;
@@ -866,7 +868,7 @@ pub fn ContigArchivePanel(
                     let scientific_product_revision=product.revision();
                     product.metadata.insert("contig:scientific_product_revision".into(),scientific_product_revision);
                     product.metadata.insert("contig:evidence_hash".into(),hash.clone());
-                    let histories=collagene_core::documents::history::DocumentHistory::restore_all(&next).map_err(|e|e.to_string())?;
+                    let histories=collagene_core::documents::history::DocumentHistory::restore_receipts(&next).map_err(|e|e.to_string())?;
                     let source_bindings=current.placements.iter().map(|p|bindings.get(p.read_index).ok_or("A contributing source binding is missing.")).collect::<Result<Vec<_>,_>>()?;
                     let sources=source_bindings.iter().map(|b|histories.iter().find(|h|h.id==b.event.document_id).map(|h|(h,b.event.event_id.as_str())).ok_or("A contributing read history is unavailable.")).collect::<Result<Vec<_>,_>>()?;
                     let base=format!("assembly-{}-{}",&hash[..24],id);let mut document_id=base.clone();let mut suffix=1usize;while next.documents.iter().any(|d|d.id==document_id){document_id=format!("{base}-{suffix}");suffix+=1;}
@@ -876,7 +878,7 @@ pub fn ContigArchivePanel(
                     }.map_err(|e|e.to_string())?;
                     derived.contribute(&mut next).map_err(|e|e.to_string())?;next.active_document=document_id;
                 }
-                next.validate().map_err(|e|e.to_string())?;validate.run(next.clone())?;guard()?;
+                next.validate_receipt().map_err(|e|e.to_string())?;validate.run(next.clone())?;guard()?;
                 let current=crate::workspace::session::encode_workspace(next.clone(),u32::MAX-31).await?;let previous=crate::workspace::session::encode_workspace(frame,u32::MAX-32).await?;guard()?;
                 crate::platform::storage::replace_workspace(&database,&current,&previous).await?;
                 Ok::<_,String>(next)
@@ -910,7 +912,7 @@ pub fn SavedAssemblyPanel(
 ) -> impl IntoView {
     let initial = (|| -> Result<_, String> {
         let frame = snapshot.run(())?;
-        frame.validate().map_err(|e| e.to_string())?;
+        frame.validate_receipt().map_err(|e| e.to_string())?;
         let a = frame
             .attachments
             .get(&attachment_hash)
@@ -920,7 +922,7 @@ pub fn SavedAssemblyPanel(
         }
         let saved = collagene_core::review::contigs::history::load_record(&a.bytes)
             .map_err(|e| e.to_string())?;
-        let _ = collagene_core::review::contigs::history::resolve_inputs(&frame, &saved)
+        let _ = collagene_core::review::contigs::history::resolve_input_receipts(&frame, &saved)
             .map_err(|e| e.to_string())?;
         let bindings = saved
             .inputs
@@ -947,7 +949,7 @@ pub fn SavedAssemblyPanel(
     let status = RwSignal::new(error);
     let state = evidence_state();
     let expanded = RwSignal::new(false);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let generation = RwSignal::new(0u32);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
@@ -975,9 +977,10 @@ pub fn SavedAssemblyPanel(
             };
             let prepared = (|| -> Result<_, String> {
                 let frame = snapshot.run(())?;
-                let reads =
-                    collagene_core::review::contigs::history::resolve_inputs(&frame, &saved)
-                        .map_err(|e| e.to_string())?;
+                let reads = collagene_core::review::contigs::history::resolve_input_receipts(
+                    &frame, &saved,
+                )
+                .map_err(|e| e.to_string())?;
                 let revision = contig::batch_revision(&reads, &saved.report.options)
                     .map_err(|e| e.to_string())?;
                 Ok((reads, revision))
@@ -989,7 +992,7 @@ pub fn SavedAssemblyPanel(
                     return;
                 }
             };
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(w) => Rc::new(w),
                 Err(e) => {
                     status.set(e);
@@ -1036,9 +1039,10 @@ pub fn SavedAssemblyPanel(
                         .validate_bindings_for(&reads, &saved.report.options)
                         .map_err(|e| e.to_string())?;
                     let frame = snapshot.run(())?;
-                    let current =
-                        collagene_core::review::contigs::history::resolve_inputs(&frame, &saved)
-                            .map_err(|e| e.to_string())?;
+                    let current = collagene_core::review::contigs::history::resolve_input_receipts(
+                        &frame, &saved,
+                    )
+                    .map_err(|e| e.to_string())?;
                     if contig::batch_revision(&current, &saved.report.options)
                         .map_err(|e| e.to_string())?
                         != report.batch_revision
@@ -1157,7 +1161,8 @@ pub fn SavedAssemblyPanel(
                     return;
                 }
             };
-            if let Err(e) = collagene_core::review::contigs::history::resolve_inputs(&frame, &saved)
+            if let Err(e) =
+                collagene_core::review::contigs::history::resolve_input_receipts(&frame, &saved)
             {
                 status.set(e.to_string());
                 return;

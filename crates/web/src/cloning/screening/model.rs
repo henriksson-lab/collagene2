@@ -12,7 +12,7 @@ use collagene_core::{
 use collagene_model::{Alphabet, Molecule};
 
 pub(super) fn enzyme_choices() -> Result<Vec<(String, String)>, String> {
-    let catalogue = catalog::builtin_catalog().map_err(|error| error.to_string())?;
+    let catalogue = catalog::browsing_catalog().map_err(|error| error.to_string())?;
     Ok(catalogue
         .edition()
         .enzymes
@@ -288,7 +288,7 @@ impl Capture {
                 preclone(origin.as_ref(), &mut remaining)?;
                 origin
                     .as_ref()
-                    .validate_for_workspace(workspace, &component.binding)
+                    .validate_workspace_receipt(workspace, &component.binding)
                     .map_err(|e| e.to_string())?;
                 if component.declare_generation {
                     return Err(
@@ -298,7 +298,7 @@ impl Capture {
                 }
             }
         }
-        let catalog = catalog::builtin_catalog().map_err(|e| e.to_string())?;
+        let catalog = catalog::browsing_catalog().map_err(|e| e.to_string())?;
         let tests = draft
             .candidates
             .iter()
@@ -380,7 +380,8 @@ impl Capture {
         };
         let revision = native::revision(&request).map_err(|e| e.to_string())?;
         Ok(Self {
-            fingerprint: lineage::workspace_fingerprint(workspace).map_err(|e| e.to_string())?,
+            fingerprint: lineage::workspace_receipt_fingerprint(workspace)
+                .map_err(|e| e.to_string())?,
             source: source.binding.clone(),
             epoch,
             draft,
@@ -399,7 +400,7 @@ impl Capture {
             || self.epoch != epoch
             || self.draft != *draft
             || self.fingerprint
-                != lineage::workspace_fingerprint(workspace).map_err(|e| e.to_string())?
+                != lineage::workspace_receipt_fingerprint(workspace).map_err(|e| e.to_string())?
         {
             return Err(
                 "Sources, saved origins or screening settings changed; run the analysis again."

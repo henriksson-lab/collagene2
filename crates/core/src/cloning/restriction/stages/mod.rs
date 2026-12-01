@@ -1,6 +1,7 @@
 //! A staged full-DNA-pool restriction operation in the existing native executor.
 //! Assay observations and declared enzyme-removal actions never establish yield,
 //! isolation, experimental completion or authority from a decoded report.
+#[cfg(not(target_arch = "wasm32"))]
 mod execution;
 #[cfg(test)]
 mod tests;
@@ -20,6 +21,7 @@ pub const MAX_STAGES: usize = 8;
 pub const MAX_FRAGMENTS: usize = 128;
 pub const MAX_REPORT_BYTES: usize = 8 << 20;
 pub const MAX_REQUEST_BYTES: usize = 1 << 20;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use execution::simulate;
 pub(crate) use transitions::prepare;
 macro_rules! dto {

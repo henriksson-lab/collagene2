@@ -335,6 +335,7 @@ pub fn unavailable(
 }
 /// Caller binds actual parent/template and PCR product from the same execution.
 /// This function inspects those states once and never reconstructs PCR or stocks.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn assess(
     binding: &Binding,
     parent: &TrackedDuplex,

@@ -1,5 +1,5 @@
 //! Explicit sequence-based protein estimates, isolated from biological verification authority.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     protein::properties::*,
     protocol::{
@@ -72,7 +72,7 @@ pub fn ProteinPanel(molecule: Memo<Molecule>) -> impl IntoView {
     let status = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
-    let active = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let active = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     Effect::new(move |_| {
         let _ = (source.get(), options.get());
@@ -112,7 +112,7 @@ pub fn ProteinPanel(molecule: Memo<Molecule>) -> impl IntoView {
             if let Some(worker) = active.get_value() {
                 worker.close();
             }
-            let worker = match CachedWorker::new() {
+            let worker = match NativeAnalysisSession::new() {
                 Ok(worker) => Rc::new(worker),
                 Err(error) => {
                     status.set(error);

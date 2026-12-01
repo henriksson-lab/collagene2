@@ -271,6 +271,7 @@ fn render_review(report: &Report, format: ReviewFormat) -> Result<(Vec<u8>, Vec<
 }
 /// Export accepts a plan/request and freshly reconstructs the proposals. It never
 /// accepts an imported report as a substitute for source or native computation.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn prepare(
     candidate: &Candidate,
     target: &Molecule,

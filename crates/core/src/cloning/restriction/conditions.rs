@@ -5,6 +5,7 @@ pub mod recommendation;
 pub mod setup;
 pub mod source;
 
+use super::catalog::catalog::browsing::SelectionCatalog;
 use super::catalog::{CatalogSelection, catalog};
 use collagene_model::Error;
 use serde::{Deserialize, Serialize};
@@ -216,7 +217,11 @@ impl ReactionConditions {
         }
         Ok(())
     }
-    pub fn validate_for(&self, c: &catalog::Catalog, s: &CatalogSelection) -> Result<(), Error> {
+    pub fn validate_for(
+        &self,
+        c: &(impl SelectionCatalog + ?Sized),
+        s: &CatalogSelection,
+    ) -> Result<(), Error> {
         self.validate(s)?;
         // Measure before selection validation's normalization allocations.
         bounded(s, super::catalog::MAX_SELECTION_BYTES)?;
@@ -226,12 +231,9 @@ impl ReactionConditions {
         }
         for (f, e) in self.formulations.iter().zip(&s.enzymes) {
             if f.enzyme_id != e.id
-                || f.formulation_id.as_ref().is_some_and(|id| {
-                    !c.edition()
-                        .formulations
-                        .iter()
-                        .any(|x| &x.id == id && x.enzyme == e.id)
-                })
+                || f.formulation_id
+                    .as_ref()
+                    .is_some_and(|id| !c.has_formulation(id, &e.id))
             {
                 return Err(bad("ordered exact enzyme/formulation membership mismatch"));
             }
@@ -527,7 +529,7 @@ pub fn documentary_revision(s: &CatalogSelection, o: &ReactionConditions) -> Res
     ))
 }
 pub fn revision(
-    c: &catalog::Catalog,
+    c: &(impl SelectionCatalog + ?Sized),
     s: &CatalogSelection,
     o: &ReactionConditions,
 ) -> Result<String, Error> {

@@ -86,7 +86,7 @@ pub(super) struct Bound<'a> {
 pub(super) fn bind<'a>(workspace: &'a Workspace, request: &'a Request) -> Result<Bound<'a>, Error> {
     request.validate()?;
     // Canonical workspace admission checks recursive models before JSON identity.
-    workspace.validate()?;
+    workspace.validate_receipt()?;
     let mut budget = ModelBudget::default();
     let mut sources = BTreeMap::new();
     for source in &request.sources {
@@ -190,7 +190,7 @@ pub(super) fn context(
 ) -> Result<String, Error> {
     bounded_json::hash(&(
         ENGINE_VERSION,
-        lineage::workspace_fingerprint(workspace)?,
+        lineage::workspace_receipt_fingerprint(workspace)?,
         request,
     ))
 }
@@ -410,7 +410,7 @@ impl Report {
         self.validate_binding(&expected)?;
         let (target, segments, annotations, sources) = super::assessment::target(request, &bound)?;
         if self.request != *request
-            || self.workspace_fingerprint != lineage::workspace_fingerprint(workspace)?
+            || self.workspace_fingerprint != lineage::workspace_receipt_fingerprint(workspace)?
             || self.target != target
             || self.segments != segments
             || self.annotations != annotations

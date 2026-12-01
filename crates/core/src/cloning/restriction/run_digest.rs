@@ -65,6 +65,7 @@ pub fn inspection_revision(
         &catalog_digest::batch_revision(c, s, role, m, o)?,
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(
     c: &catalog::Catalog,
     s: &CatalogSelection,

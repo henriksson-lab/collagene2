@@ -253,12 +253,15 @@ fn setup_comparison_and_current_quantity_record_cannot_be_relabelled_or_mutated(
     let (workspace, _, _, request) = fixture();
     let mut preview = q::preview(&workspace, &request).unwrap();
     let original = preview.context_revision.clone();
+    let evidence = preview.report_revision.clone();
     preview.restriction_setups[0].components[0].quantity = Some(volume(9));
+    assert_eq!(preview.request_revision().unwrap(), original);
+    assert_ne!(preview.content_revision().unwrap(), evidence);
     assert!(preview.validate_binding(&original).is_err());
     let mut value = serde_json::to_value(q::preview(&workspace, &request).unwrap()).unwrap();
     value["schema_version"] = serde_json::json!(1);
     assert!(q::load_record(&serde_json::to_vec(&value).unwrap()).is_err());
-    value["schema_version"] = serde_json::json!(2);
+    value["schema_version"] = serde_json::json!(3);
     value.as_object_mut().unwrap().remove("restriction_setups");
     assert!(q::load_record(&serde_json::to_vec(&value).unwrap()).is_err());
 }
@@ -294,6 +297,11 @@ fn current_format_retained_catalogue_evidence_reopens_without_becoming_a_fresh_a
     retained.source_workspace_fingerprint = workspace_fingerprint(&workspace).unwrap();
     // Fixture identity for the public current format; this is integrity, not authority.
     retained.context_revision = fixture_context(&retained);
+    retained.report_revision = retained.content_revision().unwrap();
+    assert_eq!(
+        q::preview_revision(&workspace, &request).unwrap(),
+        retained.context_revision
+    );
     retained.validate_for_workspace(&workspace).unwrap();
     let fresh_molecular = verification::engine::verify(&plan, &target);
     assert!(
@@ -332,6 +340,7 @@ fn current_format_retained_catalogue_evidence_reopens_without_becoming_a_fresh_a
     let mut missing = opened.preview;
     missing.restriction_setups.clear();
     missing.context_revision = fixture_context(&missing);
+    missing.report_revision = missing.content_revision().unwrap();
     missing.validate_binding(&missing.context_revision).unwrap();
     assert!(missing.validate_for_workspace(&workspace).is_err());
 }
@@ -378,19 +387,7 @@ fn disjoint_maximum_component_lists_and_explicit_fill_roundtrip_all_comparisons(
 }
 
 fn fixture_context(preview: &q::Preview) -> String {
-    blake3::hash(
-        &serde_json::to_vec(&(
-            q::ENGINE_VERSION,
-            q::units::ENGINE_VERSION,
-            &preview.source_workspace_fingerprint,
-            &preview.request,
-            &preview.plan_name,
-            &preview.restriction_setups,
-        ))
-        .unwrap(),
-    )
-    .to_hex()
-    .to_string()
+    preview.request_revision().unwrap()
 }
 
 #[test]
@@ -481,6 +478,7 @@ fn modification_aware_checked_digest_setup_copies_and_compares_exact_retained_qu
     let mut missing = opened.preview.clone();
     missing.restriction_setups.clear();
     missing.context_revision = fixture_context(&missing);
+    missing.report_revision = missing.content_revision().unwrap();
     missing.validate_binding(&missing.context_revision).unwrap();
     assert!(
         missing.validate_for_workspace(&captured.workspace).is_err(),

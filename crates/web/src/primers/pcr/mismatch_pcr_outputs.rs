@@ -1,7 +1,7 @@
 //! Selected, source-bound mismatch-PCR reference outputs. Scientific preparation
 //! stays in the worker; naming and ordering never imply target verification.
 use crate::cloning::methods::mutagenesis::OutputOpen;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::primers::pcr::pcr_overlay;
 use crate::primers::pcr::pcr_overlay::Overlay;
 use crate::primers::pcr::pcr_overlay::Publication;
@@ -77,7 +77,7 @@ pub fn MismatchPcrOutputsPanel(
     let status = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let bound = StoredValue::new(review);
     let owner = StoredValue::new(format!(
         "mismatch-{}",
@@ -248,7 +248,7 @@ pub fn MismatchPcrOutputsPanel(
                 })?;
                 let revision =
                     mismatch_pcr_outputs::revision(&request).map_err(|e| e.to_string())?;
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 Ok((index, options, request, revision, w))
             })();
             let (index, options, request, revision, w) = match prepared {

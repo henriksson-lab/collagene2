@@ -6,7 +6,7 @@ use crate::cloning::methods::multisite_form::Form;
 use crate::cloning::preparation::cloning_methods_model::Mode;
 use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
 use crate::cloning::preparation::cloning_methods_model::Treatment;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     cloning::recombination::reference,
     documents::{transfer::Candidate, workspace::Workspace},
@@ -156,7 +156,7 @@ pub fn MultisiteReview(
     let status = RwSignal::new(String::new());
     let page = RwSignal::new(0usize);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -189,7 +189,8 @@ pub fn MultisiteReview(
                 "Source, profile, preparation or intended reference changed; inspect again.".into(),
             );
         }
-        if run_lineage::workspace_fingerprint(&snapshot.run(())?).map_err(|e| e.to_string())?
+        if run_lineage::workspace_receipt_fingerprint(&snapshot.run(())?)
+            .map_err(|e| e.to_string())?
             != saved.fingerprint
         {
             return Err("Workspace changed; inspect the reference exchange again.".into());
@@ -210,10 +211,10 @@ pub fn MultisiteReview(
             let (catalog, construct) = assembly_batch_projection::active(&before)?;
             let frame = snapshot.run(())?;
             let fingerprint =
-                run_lineage::workspace_fingerprint(&frame).map_err(|e| e.to_string())?;
+                run_lineage::workspace_receipt_fingerprint(&frame).map_err(|e| e.to_string())?;
             let revision = design::inspect_multisite_revision(&catalog, &construct, &frame)
                 .map_err(|e| e.to_string())?;
-            let w = Rc::new(CachedWorker::new()?);
+            let w = Rc::new(NativeAnalysisSession::new()?);
             Ok((
                 before,
                 fingerprint,
@@ -334,7 +335,7 @@ pub fn MultisiteReview(
                 let frame = snapshot.run(())?;
                 let revision = design::inspect_multisite_revision(&design, &construct, &frame)
                     .map_err(|error| error.to_string())?;
-                let worker = Rc::new(CachedWorker::new()?);
+                let worker = Rc::new(NativeAnalysisSession::new()?);
                 Ok((next, design, construct, frame, revision, worker))
             })();
             let (next, design, construct, frame, revision, w) = match prepared {
@@ -381,7 +382,7 @@ pub fn MultisiteReview(
                     if plan.target_revision != target_revision.get_value() {
                         return Err("The compiled independent target changed.".into());
                     }
-                    let candidate = Candidate::new(plan);
+                    let candidate = Candidate::from_declaration(plan);
                     // Publish only the validated native compiled intent. Physical
                     // source admission and target agreement still require Verify.
                     draft.set(next);

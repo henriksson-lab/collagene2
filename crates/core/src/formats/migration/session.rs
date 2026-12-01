@@ -9,6 +9,7 @@ use crate::{
 };
 use std::collections::BTreeSet;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub struct Session {
     pub(crate) context: String,
     pub(crate) workspace_pin: String,
@@ -31,7 +32,7 @@ pub fn preflight(
     if entries.is_empty() || entries.len() > limits.max_entries {
         return Err(Error::TooLarge);
     }
-    let pin = lineage::workspace_fingerprint(workspace)?;
+    let pin = lineage::workspace_receipt_fingerprint(workspace)?;
     let mut ids = BTreeSet::new();
     let mut names = BTreeSet::new();
     let mut bytes = 0usize;
@@ -61,12 +62,14 @@ pub fn preflight(
     bounded_json::preflight(&roster, limits.max_report_bytes)?;
     hash(&(&pin, limits, roster))
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl Session {
     pub fn begin(
         workspace: &Workspace,
         entries: Vec<Entry>,
         limits: Limits,
     ) -> Result<Self, Error> {
+        workspace.validate()?;
         let context = preflight(workspace, &entries, &limits)?;
         let workspace_pin = lineage::workspace_fingerprint(workspace)?;
         let source_bytes = entries.iter().map(|e| e.bytes.len()).sum();
@@ -269,6 +272,7 @@ impl Session {
         Ok(self.progress())
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn clip(value: &str, max: usize) -> String {
     let mut end = value.len().min(max);
     while !value.is_char_boundary(end) {
@@ -276,6 +280,7 @@ fn clip(value: &str, max: usize) -> String {
     }
     value[..end].to_owned()
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn parse(entry: &Entry, profile: &Profile) -> Result<Option<ImportReport>, Error> {
     let bytes = &entry.bytes;
     if bytes.starts_with(b"\x1aSES") {

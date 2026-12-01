@@ -1,5 +1,6 @@
 //! Authenticated same-origin HTTP adapter. No client identity/lab fields grant
 //! permission; operator-configured individual credentials share one startup lab.
+mod analysis;
 mod assets;
 mod auth;
 mod hosted_mcp;
@@ -13,7 +14,7 @@ use axum::{
     http::{HeaderMap, HeaderValue, Method, Request, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::{any, post},
+    routing::{any, get, post},
 };
 use collagene_lab_library::{LabAccess, Library};
 use collagene_library_host as host;
@@ -138,6 +139,9 @@ type SourceExecute = dyn Fn(source_wire::Request, sources::Access, sources::Canc
 struct Inner {
     source: Box<SourceExecute>,
     source_ingress: Arc<Semaphore>,
+    analysis: collagene_analysis_host::Host,
+    analysis_ingress: Arc<Semaphore>,
+    analysis_permits: Arc<Semaphore>,
     database: Mutex<Library>,
     access: LabAccess,
     members: MemberRegistry,
@@ -187,6 +191,9 @@ impl ServerState {
         let gateway = sources::Gateway::with_backend(sources::Config::default(), backend);
         Ok(Self(Arc::new(Inner {
             source_ingress: Arc::new(Semaphore::new(4)),
+            analysis: collagene_analysis_host::Host::default(),
+            analysis_ingress: Arc::new(Semaphore::new(4)),
+            analysis_permits: Arc::new(Semaphore::new(2)),
             source: Box::new(move |request, access, cancellation| {
                 let gateway = gateway.clone();
                 Box::pin(async move { gateway.execute(request, Some(access), cancellation).await })
@@ -236,6 +243,11 @@ impl ServerState {
 }
 pub fn router(state: ServerState) -> Router {
     Router::new()
+        .route(collagene_analysis_transport::PATH, post(analysis::request))
+        .route(
+            collagene_analysis_transport::metadata::PATH,
+            get(analysis::metadata),
+        )
         .route("/api/library", post(library))
         .route("/api/library/sync", post(reliable_library))
         .route(sources::PATH, post(source_import))

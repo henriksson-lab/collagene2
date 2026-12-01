@@ -308,7 +308,36 @@ pub(crate) fn shape(r: &Request) -> Result<(), Error> {
     Ok(())
 }
 /// Borrowed context/ownership preflight; does not replay chemistry or copy source material.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preflight(
+    inputs: &[(&str, &Molecule)],
+    r: &Request,
+    w: Option<&Workspace>,
+) -> Result<(), Error> {
+    preflight_receipt(inputs, r, w)?;
+    crate::material::capsule::material_origins_preflight(
+        r.material_bindings.iter().map(|b| &b.origin),
+    )?;
+    if !r.material_bindings.is_empty() {
+        let w = w.ok_or_else(|| bad("missing material workspace"))?;
+        w.validate()?;
+        crate::material::capsule::validate_native_origins(
+            w,
+            r.material_bindings
+                .iter()
+                .map(|binding| match &binding.origin {
+                    MaterialOrigin::Run(origin) => {
+                        crate::material::capsule::NativeOriginRef::Run(origin)
+                    }
+                    MaterialOrigin::Derived(origin) => {
+                        crate::material::capsule::NativeOriginRef::Derived(origin)
+                    }
+                }),
+        )?;
+    }
+    Ok(())
+}
+pub fn preflight_receipt(
     inputs: &[(&str, &Molecule)],
     r: &Request,
     w: Option<&Workspace>,
@@ -318,9 +347,6 @@ pub fn preflight(
         return Err(Error::TooLarge);
     }
     collagene_model::bounds::model_preflight(&inputs.iter().map(|(_, m)| *m).collect::<Vec<_>>())?;
-    crate::material::capsule::material_origins_preflight(
-        r.material_bindings.iter().map(|b| &b.origin),
-    )?;
     crate::encoding::bounded_json::hash(&(inputs, r))?;
     let mut seen = BTreeSet::new();
     let mut bases = 0usize;
@@ -348,19 +374,7 @@ pub fn preflight(
     if !r.material_bindings.is_empty() {
         let w =
             w.ok_or_else(|| bad("actual material strands require native workspace attestation"))?;
-        crate::material::capsule::validate_native_origins(
-            w,
-            r.material_bindings
-                .iter()
-                .map(|binding| match &binding.origin {
-                    MaterialOrigin::Run(origin) => {
-                        crate::material::capsule::NativeOriginRef::Run(origin)
-                    }
-                    MaterialOrigin::Derived(origin) => {
-                        crate::material::capsule::NativeOriginRef::Derived(origin)
-                    }
-                }),
-        )?;
+        w.validate_receipt()?;
         for b in &r.material_bindings {
             let m = inputs
                 .iter()
@@ -393,7 +407,7 @@ pub fn intent_revision(
     r: &Request,
     w: Option<&Workspace>,
 ) -> Result<String, Error> {
-    preflight(
+    preflight_receipt(
         &inputs
             .iter()
             .map(|i| (i.id.as_str(), &i.molecule))
@@ -512,11 +526,20 @@ impl Resolved<'_> {
             .and_then(|key| self.materials.get(key))
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn resolve<'a>(
     inputs: &'a [PlanInput],
     r: &Request,
     w: Option<&Workspace>,
 ) -> Result<Resolved<'a>, Error> {
+    preflight(
+        &inputs
+            .iter()
+            .map(|i| (i.id.as_str(), &i.molecule))
+            .collect::<Vec<_>>(),
+        r,
+        w,
+    )?;
     let context = intent_revision(inputs, r, w)?;
     let mut cache = BTreeMap::new();
     let mut material_keys = BTreeMap::new();
@@ -922,6 +945,7 @@ pub(crate) fn build_layout(
     collagene_model::bounds::model_preflight(&[&target])?;
     Ok((target, rows, warnings))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn build(inputs: &[PlanInput], r: &Request, w: Option<&Workspace>) -> Result<Report, Error> {
     let resolved = resolve(inputs, r, w)?;
     let layout = resolved
@@ -1131,6 +1155,19 @@ pub(crate) fn validate_rows(
     Ok(())
 }
 impl Report {
+    pub fn validate_sources(
+        &self,
+        inputs: &[PlanInput],
+        expected: &str,
+        workspace: Option<&Workspace>,
+    ) -> Result<(), Error> {
+        if intent_revision(inputs, &self.request, workspace)? != expected {
+            return Err(bad("original source declaration changed"));
+        }
+        self.validate_binding(expected)?;
+        validate_reference_rows(inputs, &self.fragments)
+    }
+
     pub fn validate(&self) -> Result<(), Error> {
         shape(&self.request)?;
         collagene_model::bounds::model_preflight(&[&self.target])?;

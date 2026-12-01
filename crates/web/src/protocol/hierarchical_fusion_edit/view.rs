@@ -1,5 +1,5 @@
 use super::model::{Form, Settings, Stamp, validate_staged};
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     cloning::{golden_gate::hierarchical_fusion as native, ligation::profiles},
     documents::workspace::Workspace,
@@ -76,7 +76,7 @@ pub(crate) fn JointFusionEditor(
     let page = RwSignal::new(0usize);
     let pending = RwSignal::new(false);
     let generation = RwSignal::new(0u64);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup_alive = alive.clone();
     on_cleanup(move || {
@@ -126,7 +126,7 @@ pub(crate) fn JointFusionEditor(
             let (workspace, request) = bind.run((current_plan.run(())?, settings))?;
             let revision =
                 native::revision(&workspace, &request).map_err(|error| error.to_string())?;
-            let worker = Rc::new(CachedWorker::new()?);
+            let worker = Rc::new(NativeAnalysisSession::new()?);
             Ok((held_stamp, workspace, request, revision, worker))
         })();
         let (held_stamp, workspace, request, revision, w) = match captured {
@@ -206,7 +206,7 @@ pub(crate) fn JointFusionEditor(
             }
             let revision = native::selection_revision(&context, &selection)
                 .map_err(|error| error.to_string())?;
-            let w = Rc::new(CachedWorker::new()?);
+            let w = Rc::new(NativeAnalysisSession::new()?);
             Ok((held, workspace, request, selection, revision, w))
         })();
         let (held, workspace, request, selection, revision, w) = match captured {

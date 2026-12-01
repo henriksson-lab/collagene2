@@ -35,7 +35,7 @@ fn captured(frame: &Workspace, index: usize) -> Arc<CapturedSource> {
     })
 }
 fn fixture() -> (Workspace, Draft) {
-    let frame = Workspace::from_documents(
+    let frame = Workspace::from_document_receipts(
         "Ordered oligo library",
         vec![
             Molecule::dna("First top", "ACGTTA", Topology::Linear).unwrap(),

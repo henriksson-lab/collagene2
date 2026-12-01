@@ -17,6 +17,7 @@ pub struct Response {
 const LARGE_REPLY_SELECTORS: &[u32] = &[
     20, 21, 24, 40, 41, 62, 65, 92, 95, 98, 120, 124, 125, 157, 158, 159, 160, 161, 162, 163, 165,
     166, 168, 169, 171, 174, 176, 178, 179, 180, 182, 187, 188, 204, 205, 207, 208, 209, 210, 233,
+    238, 239, 240, 241, 242, 243, 244, 245, 246, 247,
 ];
 /// Bounded serialization of only the id/revision/selector prefix. Bulk fields
 /// are never serialized into a temporary full-size buffer to choose a budget.
@@ -50,7 +51,60 @@ impl Response {
     pub fn admitted_frame_limit(prefix: &[u8], frame_length: usize) -> Result<usize, Error> {
         worker_limit(b"CGR\0", prefix, frame_length, LARGE_REPLY_SELECTORS)
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn encode(&self) -> Result<Vec<u8>, Error> {
+        match &self.result {
+            AnalysisResult::CombinatorialPoolResolved(value) => {
+                value.validate_native(&self.revision)?
+            }
+            AnalysisResult::DomesticationPrepared(report) => {
+                report.validate_binding(&self.revision)?
+            }
+            AnalysisResult::MaterialDerivationInstalled(report) => {
+                report.validate_binding(&self.revision)?
+            }
+            AnalysisResult::AlignmentSaved(archive) => {
+                crate::formats::alignment::load_alignment(archive)?;
+            }
+            AnalysisResult::CloningOutputsFinalized(value) => value.workspace.validate()?,
+            AnalysisResult::ReadCheckCaptured(value) => value.workspace.validate()?,
+            AnalysisResult::ReadReviewCommitted(value) => value.workspace.validate()?,
+            AnalysisResult::CombinatorialBatchCaptured(value) => value.workspace.validate()?,
+            AnalysisResult::CombinatorialReleaseFinished(value) => value.workspace.validate()?,
+            AnalysisResult::ProtocolLayoutCaptured(value) => value.workspace.validate()?,
+            AnalysisResult::ProtocolQuantitiesCaptured(value) => value.workspace.validate()?,
+            AnalysisResult::TopoGraphCaptured(value) => value.workspace.validate()?,
+
+            AnalysisResult::DocumentaryOrigins(value) => value.validate_receipt(&self.revision)?,
+            AnalysisResult::WorkspaceLoaded(workspace) => workspace.validate()?,
+            AnalysisResult::RunCommit(commit) => commit.validate()?,
+            AnalysisResult::AlignmentDocument(document) => document.validate()?,
+            AnalysisResult::SbolNativeExport(value) => value.validate_binding(&self.revision)?,
+
+            AnalysisResult::SbolFile(value) => value.validate_receipt(&self.revision)?,
+            AnalysisResult::DigestSetupCaptured(value) => value.validate_receipt(&self.revision)?,
+            AnalysisResult::PlanningFileImported(value) => value.validate_native(&self.revision)?,
+            AnalysisResult::OligoFile(value) => value.validate_native()?,
+            AnalysisResult::Antibody(report) => report
+                .validate_binding(&self.revision)
+                .map_err(|e| Error::Format(e.to_string()))?,
+            AnalysisResult::AlignmentAntibody(report) => report.validate_binding(&self.revision)?,
+
+            AnalysisResult::SequenceFileImported(value) => {
+                value.validate_binding(&self.revision)?
+            }
+            AnalysisResult::SequenceFileExported(value) => {
+                value.validate_binding(&self.revision)?
+            }
+            AnalysisResult::WorkflowLoaded(value) => value.validate().map_err(Error::Format)?,
+            AnalysisResult::WorkflowResolved(value) => {
+                value.validate_native().map_err(Error::Format)?;
+                if value.request_fingerprint != self.revision {
+                    return Err(Error::Format("Workflow response source changed".into()));
+                }
+            }
+            _ => (),
+        }
         match &self.result {
             AnalysisResult::PrimerDesign(report) => {
                 report.validate_source_binding(&self.revision)?
@@ -119,6 +173,38 @@ impl Response {
         let maximum = Self::admitted_frame_limit(bytes, bytes.len())?;
         let response: Response = decode_with_limit(b"CGR\0", bytes, maximum)?;
         match &response.result {
+            AnalysisResult::CombinatorialPoolResolved(value) => {
+                value.validate_receipt(&response.revision)?
+            }
+            AnalysisResult::DocumentaryOrigins(value) => {
+                value.validate_receipt(&response.revision)?
+            }
+            AnalysisResult::SbolFile(value) => value.validate_receipt(&response.revision)?,
+            AnalysisResult::DigestSetupCaptured(value) => {
+                value.validate_receipt(&response.revision)?
+            }
+            AnalysisResult::PlanningFileImported(value) => {
+                value.validate_receipt(&response.revision)?
+            }
+            AnalysisResult::OligoFile(value) => value.validate_receipt(&response.revision)?,
+            AnalysisResult::SequenceFileImported(value) => {
+                value.validate_binding(&response.revision)?
+            }
+            AnalysisResult::SequenceFileExported(value) => {
+                value.validate_binding(&response.revision)?
+            }
+            AnalysisResult::WorkflowLoaded(value) => {
+                value.validate_structure().map_err(Error::Format)?
+            }
+            AnalysisResult::WorkflowResolved(value) => {
+                value.validate_receipt().map_err(Error::Format)?;
+                if value.request_fingerprint != response.revision {
+                    return Err(Error::Format("Workflow response source changed".into()));
+                }
+            }
+            _ => (),
+        }
+        match &response.result {
             AnalysisResult::PrimerDesign(report) => {
                 report.validate_source_binding(&response.revision)?
             }
@@ -138,7 +224,7 @@ impl Response {
                 value.validate_binding(&response.revision)?
             }
             AnalysisResult::SequenceMigrationApplied(value) => {
-                value.validate_binding(&response.revision)?
+                value.validate_receipt(&response.revision)?
             }
             AnalysisResult::SequenceMigrationClosed { context_revision } => {
                 if context_revision != &response.revision
@@ -194,7 +280,7 @@ impl Response {
                 report.validate_binding(&response.revision)?
             }
             AnalysisResult::SbolNativeExport(export) => {
-                export.validate_binding(&response.revision)?
+                export.validate_receipt(&response.revision)?
             }
             AnalysisResult::HierarchicalFusion(report) => {
                 report.validate_binding(&response.revision)?
@@ -334,10 +420,10 @@ impl Response {
                 report.validate_binding(&response.revision)?;
             }
             AnalysisResult::AlignmentAntibody(report) => {
-                report.validate_binding(&response.revision)?
+                report.validate_receipt(&response.revision)?
             }
             AnalysisResult::Antibody(report) => report
-                .validate_binding(&response.revision)
+                .validate_receipt(&response.revision)
                 .map_err(|e| Error::Format(e.to_string()))?,
             AnalysisResult::ProteinLiabilities(report) => report
                 .validate_binding(&response.revision)
@@ -352,7 +438,7 @@ impl Response {
                 report.validate_binding(&response.revision)?;
             }
             AnalysisResult::MaterialDerivationInstalled(report) => {
-                report.validate_binding(&response.revision)?;
+                report.validate_receipt(&response.revision)?;
             }
             AnalysisResult::MaterialDigestInspection(report) => {
                 report.validate_binding(&response.revision)?;
@@ -439,7 +525,7 @@ impl Response {
             AnalysisResult::DomesticationPrepared(report) => {
                 validate_verification_report(&report.verification)?;
 
-                report.validate_binding(&response.revision)?
+                report.validate_receipt(&response.revision)?
             }
             AnalysisResult::GoldenGateFusions(report) => {
                 report.validate_binding(&response.revision)?
@@ -940,7 +1026,7 @@ impl Response {
                 }
             }
             AnalysisResult::RunCommit(commit) => {
-                commit.validate()?;
+                commit.validate_receipt()?;
                 if commit.receipt.source_workspace_fingerprint != response.revision {
                     return Err(Error::Format("run commit source workspace mismatch".into()));
                 }
@@ -988,7 +1074,7 @@ impl Response {
                 }
             }
             AnalysisResult::AlignmentDocument(document) => {
-                document.validate()?;
+                document.validate_receipt()?;
             }
             AnalysisResult::AlignmentRows(rows) => {
                 if rows.len() > crate::formats::alignment::MAX_ALIGNMENT_ROWS {
@@ -999,8 +1085,9 @@ impl Response {
                 }
             }
             AnalysisResult::AlignmentSaved(archive) => {
-                crate::formats::alignment::load_alignment(archive)?;
-
+                if archive.len() > crate::formats::alignment::MAX_ATTACHMENT_BYTES {
+                    return Err(Error::TooLarge);
+                }
                 if blake3::hash(archive).to_hex().as_str() != response.revision {
                     return Err(Error::Format(
                         "saved alignment response revision mismatch".into(),
@@ -1053,7 +1140,7 @@ impl Response {
                 }
             }
             AnalysisResult::PhysicalPreviewDocument(molecule) => molecule.validate()?,
-            AnalysisResult::WorkspaceLoaded(workspace) => workspace.validate()?,
+            AnalysisResult::WorkspaceLoaded(workspace) => workspace.validate_receipt()?,
             AnalysisResult::WorkspaceSaved(data) => {
                 if data.len() > crate::documents::workspace::MAX_ARCHIVE_BYTES {
                     return Err(Error::TooLarge);

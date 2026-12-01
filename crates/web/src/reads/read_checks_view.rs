@@ -1,5 +1,5 @@
 //! Source-event-bound read checks: durable capture and explicitly fresh replay.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::reads::contigs::ReadBinding;
 use crate::reads::contigs::ReadNavigation;
 use collagene_core::{
@@ -25,7 +25,7 @@ use std::{
 };
 use wasm_bindgen_futures::spawn_local;
 fn fingerprint(w: &Workspace) -> Result<String, String> {
-    run_lineage::workspace_fingerprint(w).map_err(|e| e.to_string())
+    run_lineage::workspace_receipt_fingerprint(w).map_err(|e| e.to_string())
 }
 #[component]
 pub fn ReadCheckCapturePanel(
@@ -45,7 +45,7 @@ pub fn ReadCheckCapturePanel(
     let status = RwSignal::new(String::new());
     let completed = RwSignal::new(false);
     let alive = Arc::new(AtomicBool::new(true));
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let transaction = StoredValue::new_local(Rc::new(RefCell::new(
         None::<crate::platform::storage::Transaction>,
     )));
@@ -101,7 +101,7 @@ pub fn ReadCheckCapturePanel(
                 let revision =
                     read_checks::capture_revision(&frame, &r.reference, &r.reads, &r.options)
                         .map_err(|e| e.to_string())?;
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 Ok((database, frame, original, r, revision, w))
             })();
             let (database, frame, original, r, revision, w) = match prepared {
@@ -227,7 +227,7 @@ fn historical(
     epoch: u64,
     selected_context: EventBinding,
 ) -> Result<Review, String> {
-    let saved = read_checks::load(frame, &hash).map_err(|e| e.to_string())?;
+    let saved = read_checks::load_receipt(frame, &hash).map_err(|e| e.to_string())?;
     Ok(Review {
         hash,
         reference: saved.reference,
@@ -281,7 +281,7 @@ pub fn SavedReadChecksPanel(
     let site_page = RwSignal::new(0usize);
     let column_page = RwSignal::new(0usize);
     let read_index = RwSignal::new(0usize);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let generation = StoredValue::new_local(Rc::new(Cell::new(0u64)));
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
@@ -307,7 +307,7 @@ pub fn SavedReadChecksPanel(
         read_index.set(0);
         match snapshot
             .run(())
-            .and_then(|frame| read_checks::list(&frame).map_err(|e| e.to_string()))
+            .and_then(|frame| read_checks::list_receipt(&frame).map_err(|e| e.to_string()))
         {
             Ok(items) => {
                 listed.set(
@@ -369,7 +369,7 @@ pub fn SavedReadChecksPanel(
                 action_guard.run(old.clone())?;
                 let revision =
                     read_checks::replay_revision(&frame, &old.hash).map_err(|e| e.to_string())?;
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 Ok((old, frame, fp, revision, w))
             })();
             let (old, frame, fp, revision, w) = match prepared {

@@ -58,6 +58,12 @@ fn exact_import_and_native_load_have_distinct_input_evidence_bindings() {
     assert_eq!(d.original_bytes().unwrap(), FASTA);
     let bytes = formats::save_alignment(&d).unwrap();
     let hash = blake3::hash(&bytes).to_hex().to_string();
+    assert_eq!(alignment_revision(&d).unwrap(), hash);
+    let mut invalid_source_format = d.clone();
+    invalid_source_format.source.format = AlignmentFormat::Clustal;
+    assert!(invalid_source_format.validate_receipt().is_ok());
+    assert!(alignment_revision(&invalid_source_format).is_ok());
+    assert!(formats::save_alignment(&invalid_source_format).is_err());
     let response = roundtrip(hash.clone(), AnalysisJob::LoadAlignment { bytes });
     assert_eq!(response.revision, hash);
     let AnalysisResult::AlignmentDocument(loaded) = response.result else {

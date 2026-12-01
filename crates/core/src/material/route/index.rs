@@ -52,7 +52,7 @@ impl<'a> Index<'a> {
                 .checked_add(attachment.bytes.len())
                 .filter(|n| *n <= 32 << 20)
                 .ok_or(Error::TooLarge)?;
-            let record = lineage::load_run_record(&attachment.bytes)?;
+            let record = lineage::load_run_record_receipt(&attachment.bytes)?;
             let size = serialized_size(
                 &(
                     &record.run_id,

@@ -182,8 +182,13 @@ pub fn validate_workspace_assemblies(w: &Workspace) -> Result<(), Error> {
     }
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn list(w: &Workspace) -> Result<Vec<AssemblySummary>, Error> {
     w.validate()?;
+    list_receipts(w)
+}
+pub fn list_receipts(w: &Workspace) -> Result<Vec<AssemblySummary>, Error> {
+    w.validate_receipt()?;
     w.attachments
         .iter()
         .filter(|(_, a)| a.kind == WORKSPACE_ATTACHMENT_KIND)
@@ -202,8 +207,16 @@ pub fn list(w: &Workspace) -> Result<Vec<AssemblySummary>, Error> {
 }
 /// Resolve the original retained events, independently of current document heads.
 /// Call the current assembler explicitly on the returned snapshots before use.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn resolve_inputs(w: &Workspace, record: &SavedAssembly) -> Result<Vec<ReadInput>, Error> {
     w.validate()?;
+    resolve_input_receipts(w, record)
+}
+pub fn resolve_input_receipts(
+    w: &Workspace,
+    record: &SavedAssembly,
+) -> Result<Vec<ReadInput>, Error> {
+    w.validate_receipt()?;
     record.validate()?;
     crossrefs(w, record, &event_index(w))?;
     record

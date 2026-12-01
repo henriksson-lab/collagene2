@@ -1,5 +1,5 @@
 use super::model::{self, Draft, Row, Variant};
-use crate::{io::download::ExportArtifact, platform::worker::CachedWorker};
+use crate::{io::download::ExportArtifact, platform::analysis::NativeAnalysisSession};
 use collagene_core::{
     documents::workspace::Workspace,
     material::lineage::{self, EventBinding},
@@ -37,7 +37,8 @@ pub(crate) fn ProteinDesignPanel(
         let workspace = get_workspace.run(())?;
         let choices = model::choices(&workspace)?;
         let draft = Draft::new(&choices, &active.get_untracked(), selection.get_untracked())?;
-        let fingerprint = lineage::workspace_fingerprint(&workspace).map_err(|e| e.to_string())?;
+        let fingerprint =
+            lineage::workspace_receipt_fingerprint(&workspace).map_err(|e| e.to_string())?;
         Ok((Arc::new(workspace), choices, draft, fingerprint))
     })();
     let (workspace, choices, initial, fingerprint) = match captured {
@@ -57,7 +58,7 @@ pub(crate) fn ProteinDesignPanel(
     let busy = RwSignal::new(false);
     let message = RwSignal::new(String::new());
     let generation = RwSignal::new(0u64);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -87,7 +88,7 @@ pub(crate) fn ProteinDesignPanel(
             return Err("The workspace changed. Close and reopen this section to recapture exact source events.".into());
         }
         let current = get_workspace.run(())?;
-        if lineage::workspace_fingerprint(&current).map_err(|e| e.to_string())?
+        if lineage::workspace_receipt_fingerprint(&current).map_err(|e| e.to_string())?
             != fingerprint.get_value()
         {
             return Err("The workspace changed; this result is no longer current.".into());
@@ -107,7 +108,7 @@ pub(crate) fn ProteinDesignPanel(
             let context = workspace
                 .with_value(|w| native::revision(w, &request))
                 .map_err(|e| e.to_string())?;
-            let w = Rc::new(CachedWorker::new()?);
+            let w = Rc::new(NativeAnalysisSession::new()?);
             let frame = workspace.with_value(|w| w.as_ref().clone());
             Ok((request, context, w, frame))
         })();
@@ -180,7 +181,7 @@ pub(crate) fn ProteinDesignPanel(
                 .get_untracked()
                 .ok_or("Compile the current design first.")?;
             let frame = workspace
-                .with_value(|w| report.open_reference(w, &selection))
+                .with_value(|w| report.open_reference_receipt(w, &selection))
                 .map_err(|e| e.to_string())?;
             guard.run(())?;
             on_restore.run(frame);
@@ -203,7 +204,7 @@ pub(crate) fn ProteinDesignPanel(
             let context = workspace
                 .with_value(|w| native::export_revision(w, &report, &format))
                 .map_err(|e| e.to_string())?;
-            Ok((report, context, Rc::new(CachedWorker::new()?)))
+            Ok((report, context, Rc::new(NativeAnalysisSession::new()?)))
         })();
         let (held, context, w) = match captured {
             Ok(v) => v,

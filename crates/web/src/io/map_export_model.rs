@@ -2,10 +2,7 @@
 use collagene_core::{
     cloning::restriction::inspection::InspectionSite,
     material::lineage::EventBinding,
-    output::{
-        raster::{Format, Image},
-        svg,
-    },
+    output::{raster::Format, svg},
 };
 use collagene_model::{Molecule, Topology};
 use serde::Serialize;
@@ -64,7 +61,8 @@ pub struct RenderRequest {
 pub struct Rendered {
     pub source_revision: String,
     pub context_revision: String,
-    pub image: Image,
+    pub format: Format,
+    pub bytes: u64,
     pub warnings: Vec<String>,
 }
 #[derive(Clone)]
@@ -200,7 +198,8 @@ impl Capture {
     pub fn accept(self, rendered: Rendered) -> Result<Prepared, String> {
         if rendered.context_revision != self.context_revision
             || rendered.source_revision != self.snapshot.event.revision
-            || rendered.image.format() != self.format
+            || rendered.format != self.format
+            || rendered.bytes > 64 * 1024 * 1024
             || rendered.warnings.len() > 128
             || rendered.warnings.iter().any(|w| w.len() > 4096)
         {
@@ -208,10 +207,6 @@ impl Capture {
                 "Image response does not match the captured source/view or its bounds.".into(),
             );
         }
-        rendered
-            .image
-            .validate_binding(&self.snapshot.event.revision)
-            .map_err(|e| e.to_string())?;
         Ok(Prepared {
             capture: self,
             rendered,
@@ -220,35 +215,11 @@ impl Capture {
 }
 impl Prepared {
     pub fn filename(&self) -> String {
-        let mut stem: String = self
-            .capture
-            .snapshot
-            .source
-            .name
-            .chars()
-            .map(|c| {
-                if c.is_control()
-                    || matches!(c, '/' | '\\' | ':' | '<' | '>' | '"' | '|' | '?' | '*')
-                {
-                    '_'
-                } else {
-                    c
-                }
-            })
-            .collect();
-        while stem.len() > 180 {
-            stem.pop();
-        }
-        let stem = stem.trim().trim_matches('.').trim();
-        if stem.is_empty() {
-            format!(
-                "map-{}.{}",
-                &self.capture.snapshot.event.revision[..12],
-                self.capture.format.extension()
-            )
-        } else {
-            format!("map-{stem}.{}", self.capture.format.extension())
-        }
+        collagene_core::output::map_export::filename(
+            &self.capture.snapshot.source.name,
+            &self.capture.snapshot.event.revision,
+            self.capture.format,
+        )
     }
 }
 #[cfg(test)]
@@ -327,7 +298,8 @@ mod tests {
         let output = Rendered {
             source_revision: rendered.source_revision,
             context_revision: request.context_revision,
-            image: rendered.image,
+            format: rendered.image.format(),
+            bytes: rendered.image.bytes().len() as u64,
             warnings: rendered.warnings,
         };
         let mut other = initial.clone();
@@ -380,7 +352,8 @@ mod tests {
         let returned = Rendered {
             source_revision: rendered.source_revision,
             context_revision: request.context_revision,
-            image: rendered.image,
+            format: rendered.image.format(),
+            bytes: rendered.image.bytes().len() as u64,
             warnings: rendered.warnings,
         };
         assert!(svg.accept(returned.clone()).is_err());

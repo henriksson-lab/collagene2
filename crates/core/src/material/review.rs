@@ -61,7 +61,10 @@ fn hash<T: Serialize>(value: &T) -> Result<String, Error> {
 }
 /// Request identity can be computed without preparing/cloning a candidate.
 pub fn request_revision(workspace: &Workspace, run_id: &str) -> Result<String, Error> {
-    request_key(&run_lineage::workspace_fingerprint(workspace)?, run_id)
+    request_key(
+        &run_lineage::workspace_receipt_fingerprint(workspace)?,
+        run_id,
+    )
 }
 fn request_key(workspace_fingerprint: &str, run_id: &str) -> Result<String, Error> {
     let digest = |s: &str| {
@@ -100,13 +103,19 @@ fn resolve<'a>(workspace: &'a Workspace, binding: &EventBinding) -> Result<&'a M
 
 /// Resolve the saved target and inputs by exact native events, not current heads or DNA aliases.
 /// No verification, material reconstruction, workspace mutation or status adoption occurs.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn prepare(workspace: &Workspace, run_id: &str) -> Result<PreparedReview, Error> {
-    let source_workspace_fingerprint = run_lineage::workspace_fingerprint(workspace)?;
-    let record = run_lineage::load_run(workspace, run_id)?;
+    workspace.validate()?;
+    prepare_receipt(workspace, run_id)
+}
+pub fn prepare_receipt(workspace: &Workspace, run_id: &str) -> Result<PreparedReview, Error> {
+    workspace.validate_receipt()?;
+    let source_workspace_fingerprint = run_lineage::workspace_receipt_fingerprint(workspace)?;
+    let record = run_lineage::load_run_receipt(workspace, run_id)?;
     let mut attachment_hash = None;
     for (key, attachment) in &workspace.attachments {
         if attachment.kind == run_lineage::WORKSPACE_ATTACHMENT_KIND
-            && run_lineage::load_run_record(&attachment.bytes)?.run_id == run_id
+            && run_lineage::load_run_record_receipt(&attachment.bytes)?.run_id == run_id
         {
             if attachment_hash.replace(key.clone()).is_some() {
                 return Err(bad("duplicate retained run"));
@@ -128,8 +137,8 @@ pub fn prepare(workspace: &Workspace, run_id: &str) -> Result<PreparedReview, Er
         }
     }
     // Structural package validation only; saved material is deliberately not replayed.
-    let candidate = Candidate::new(record.plan.clone());
-    candidate.validate()?;
+    let candidate = Candidate::from_declaration(record.plan.clone());
+    candidate.validate_receipt()?;
     if candidate.plan_revision != record.plan_revision {
         return Err(bad("saved plan changed during preparation"));
     }
@@ -219,13 +228,13 @@ impl PreparedReview {
         {
             return Err(bad("review request or receipt changed"));
         }
-        self.candidate.validate()?;
+        self.candidate.validate_receipt()?;
         self.target.validate()?;
         Ok(())
     }
     /// Rebinds the complete receipt to the exact current workspace context. No scientific replay.
     pub fn validate_for_workspace(&self, workspace: &Workspace) -> Result<(), Error> {
-        let expected = prepare(workspace, &self.run_id)?;
+        let expected = prepare_receipt(workspace, &self.run_id)?;
         if hash(self)? != hash(&expected)? {
             return Err(bad("review is stale or has been modified"));
         }

@@ -1,6 +1,8 @@
 //! Exact original-source axes and current phase/context format assessments.
 //! Native prepared views use the same input/assessment owner with private pins.
-use crate::{cloning::restriction::catalog::builtin_catalog, encoding::bounded_json};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::cloning::restriction::catalog::builtin_catalog;
+use crate::{cloning::restriction::catalog::browsing_catalog, encoding::bounded_json};
 use collagene_assembly_standards::{
     assessment::{Assessment, FindingKind, Limits, Side},
     grammar::{BodyRule, Successors},
@@ -133,7 +135,7 @@ pub fn catalogue() -> Result<Vec<ProfileSummary>, Error> {
     if BUILTIN_IDS.len() > MAX_CATALOGUE_PROFILES {
         return Err(Error::TooLarge);
     }
-    let catalog = builtin_catalog()?;
+    let catalog = browsing_catalog()?;
     BUILTIN_IDS
         .iter()
         .map(|id| {
@@ -245,7 +247,8 @@ impl Request {
         for molecule in models {
             molecule.validate()?;
         }
-        let profile = Profile::builtin(&self.profile_id, &builtin_catalog()?).map_err(lib_error)?;
+        let profile =
+            Profile::builtin(&self.profile_id, &browsing_catalog()?).map_err(lib_error)?;
         if profile.identity() != self.profile_identity {
             return Err(bad("current profile identity changed"));
         }
@@ -286,8 +289,10 @@ pub fn revision(request: &Request) -> Result<String, Error> {
     request.validate()?;
     bounded_json::hash(&(ENGINE_VERSION, request))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn assess(request: &Request) -> Result<Report, Error> {
     let (profile, input, sources) = request.resolve()?;
+    profile.validate(&builtin_catalog()?).map_err(lib_error)?;
     let context = bounded_json::hash(&(ENGINE_VERSION, request))?;
     let evaluation = assess_resolved(&profile, input, sources, &request.limits, context)?;
     let report = Report {
@@ -362,7 +367,7 @@ impl ProfileSummary {
         let profile = Profile::new(
             self.definition.clone(),
             self.catalog_pin.clone(),
-            &builtin_catalog()?,
+            &browsing_catalog()?,
         )
         .map_err(lib_error)?;
         if profile.identity() != self.profile_identity
@@ -380,6 +385,7 @@ impl Report {
         bounded_json::preflight(self, MAX_REPORT_BYTES)?;
         self.evaluation.validate_binding(expected, &self.profile)
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_for(&self, request: &Request) -> Result<(), Error> {
         let fresh = assess(request)?;
         self.validate_binding(&fresh.evaluation.context_revision)?;

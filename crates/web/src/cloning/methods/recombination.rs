@@ -4,7 +4,7 @@ use super::recombination_execution::{
     parents::{Choice as ParentChoice, PhysicalParents},
     view::ExecutionControls,
 };
-use crate::platform::worker;
+use crate::platform::analysis;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
     cloning::recombination::{self, ProfileSnapshot, RecombinationReport, Selection, reference},
@@ -210,7 +210,7 @@ pub fn RecombinationPanel(
         status.set("Searching full site contexts and reconstructing reciprocal components…".into());
         let alive = run_alive.clone();
         spawn_local(async move {
-            let result = worker::analyze_cancellable(
+            let result = analysis::analyze_cancellable(
                 WireRequest {
                     id: token,
                     revision: revision.clone(),
@@ -335,7 +335,7 @@ pub fn RecombinationPanel(
         status.set("Reconstructing sources afresh and comparing the independent target…".into());
         let alive = check_alive.clone();
         spawn_local(async move {
-            let result = worker::analyze_cancellable(
+            let result = analysis::analyze_cancellable(
                 WireRequest {
                     id: token,
                     revision: revision.clone(),
@@ -453,7 +453,7 @@ pub fn RecombinationPanel(
         };
         steps.push(operation);
         on_candidate.run((
-            Candidate::new(DesignPlan {
+            Candidate::from_declaration(DesignPlan {
                 standard: None,
                 name: format!(
                     "{:?} {} exchange to {}",

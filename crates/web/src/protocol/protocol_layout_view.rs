@@ -1,5 +1,5 @@
 //! Documentary plate assignment; no reaction approval or physical transfer.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::protocol::protocol_layout_model as model;
 use collagene_core::{
     documents::workspace::Workspace,
@@ -65,7 +65,7 @@ pub fn ProtocolLayoutView(
     let pending = RwSignal::new(false);
     let report = RwSignal::new(None::<Arc<native::Layout>>);
     let saved = RwSignal::new(None::<String>);
-    let executor = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let executor = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let nonce = StoredValue::new_local(Rc::new(Cell::new(0u32)));
     let transaction = StoredValue::new_local(Rc::new(RefCell::new(
         None::<crate::platform::storage::Transaction>,
@@ -127,7 +127,7 @@ pub fn ProtocolLayoutView(
                 None
             };
             let key = form_key()?;
-            let worker = Rc::new(CachedWorker::new()?);
+            let worker = Rc::new(NativeAnalysisSession::new()?);
             Ok((frame, scope, request, context, database, key, worker))
         })();
         let (frame, pinned, request, context, database, key, w) = match ready {
@@ -269,7 +269,7 @@ pub fn ProtocolLayoutView(
             pin.permit(&frame, epoch.get_untracked())?;
             let context = native::export_revision(&frame, &hash, format.clone())
                 .map_err(|e| e.to_string())?;
-            let w = Rc::new(CachedWorker::new()?);
+            let w = Rc::new(NativeAnalysisSession::new()?);
             Ok((hash, frame, pin, context, w, form_key()?))
         })();
         let (hash, frame, pin, context, w, key) = match result {

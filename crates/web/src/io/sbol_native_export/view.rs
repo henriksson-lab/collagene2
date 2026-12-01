@@ -1,5 +1,5 @@
 use super::model::{Capture, Form};
-use crate::{assembly::draft::model::Draft, platform::worker::CachedWorker};
+use crate::{assembly::draft::model::Draft, platform::analysis::NativeAnalysisSession};
 use collagene_core::{
     documents::workspace::Workspace,
     formats::sbol::NativeExport,
@@ -44,7 +44,7 @@ pub fn NativeSbolExport(
     let status = RwSignal::new(String::new());
     let review = RwSignal::new(None::<Arc<Review>>);
     let generation = RwSignal::new(0u64);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let form = move || Form {
         namespace: namespace.get_untracked(),
@@ -108,7 +108,7 @@ pub fn NativeSbolExport(
                 let (capture, job) = draft.with_untracked(|d| {
                     Capture::new(d, frame, &document_id, form(), epoch.get_untracked())
                 })?;
-                let service = Rc::new(CachedWorker::new()?);
+                let service = Rc::new(NativeAnalysisSession::new()?);
                 Ok((Arc::new(capture), job, service))
             })();
             let (capture, job, service) = match result {
@@ -150,7 +150,7 @@ pub fn NativeSbolExport(
                         return Err("Unexpected SBOL export reply.".into());
                     };
                     export
-                        .validate_binding(&capture.context)
+                        .validate_receipt(&capture.context)
                         .map_err(|e| e.to_string())?;
                     Ok(Arc::new(Review {
                         capture: (*capture).clone(),

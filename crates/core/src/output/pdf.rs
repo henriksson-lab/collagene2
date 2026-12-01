@@ -2174,12 +2174,14 @@ fn color(hex: &str) -> [f32; 3] {
 /// Reconstructs the plan against this exact target at export time. An externally
 /// asserted report/status cannot be supplied. Invalid/incomplete plans export as
 /// conspicuously marked drafts, including successfully reconstructed intermediates.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export_protocol_pdf(plan: &DesignPlan, target: &Molecule) -> Result<PdfReport, Error> {
     preflight(plan, target)?;
     let checked = verification::output::CheckedProtocol::new(plan, target);
     export_protocol_pdf_checked(&checked)
 }
 /// Only a fresh in-process native reconstruction can supply this shared renderer.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn export_protocol_pdf_checked(
     checked: &verification::output::CheckedProtocol<'_>,
 ) -> Result<PdfReport, Error> {
@@ -2196,6 +2198,7 @@ pub(crate) fn export_protocol_pdf_checked(
         }
     })
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn export_protocol_pdf_checked_inner(
     checked: &verification::output::CheckedProtocol<'_>,
 ) -> Result<PdfReport, Error> {

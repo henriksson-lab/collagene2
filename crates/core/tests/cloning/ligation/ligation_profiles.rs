@@ -61,6 +61,15 @@ fn five_profiles_pin_original_bytes_formulation_conditions_license_and_complete_
         ("pryor2020-sapi", "SapI", 24232, 3, 172332, 3622, 3357),
     ];
     let all = profiles::list().unwrap();
+    assert_eq!(all, profiles::installed_source_summaries().unwrap());
+    let bytes = profiles::descriptor_bytes().unwrap();
+    profiles::install_descriptors(&bytes).unwrap();
+    let retained: Vec<profiles::Summary> = serde_json::from_slice(include_bytes!(
+        "../../../../../data/pryor2020/profile-descriptors.json"
+    ))
+    .unwrap();
+    assert_eq!(all, retained);
+    assert!(profiles::install_descriptors(b"[]").is_err());
     assert_eq!(all.len(), 5);
     assert_eq!(profiles::summaries().unwrap(), all);
     let catalog = profiles::catalog_revision().unwrap();

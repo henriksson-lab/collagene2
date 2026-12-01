@@ -315,6 +315,7 @@ fn graph(rows: &[GffRow]) -> Result<(), Error> {
     }
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn parse_gff(
     reference: &Molecule,
     text: &str,
@@ -911,6 +912,7 @@ impl std::io::Write for Limit {
 fn bounded(value: &impl Serialize) -> Result<(), Error> {
     serde_json::to_writer(&mut Limit(0), value).map_err(|_| Error::TooLarge)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn import_annotations(
     reference: &Molecule,
     text: &str,
@@ -971,7 +973,8 @@ impl AnnotationImportReport {
         }
         Ok(bytes)
     }
-    pub fn validate(&self, reference: &Molecule) -> Result<(), Error> {
+    /// Admit a native-produced proposal receipt without reparsing its source.
+    pub fn validate_receipt(&self, reference: &Molecule) -> Result<(), Error> {
         bounded(self)?;
         if self.schema_version != 1 {
             return Err(unsupported("unknown annotation import schema"));
@@ -981,6 +984,62 @@ impl AnnotationImportReport {
                 "annotation import belongs to a different reference revision",
             ));
         }
+        let raw = self.original_bytes()?;
+        let source =
+            std::str::from_utf8(&raw).map_err(|_| bad("annotation source is not UTF-8"))?;
+        check_input(reference, source, &self.seqid)?;
+        if self.proposals.is_empty()
+            || self.proposals.len() > MAX_ANNOTATION_ROWS
+            || self.skipped_seqids.len() > MAX_ANNOTATION_ROWS
+            || self.directives.len() > MAX_DIRECTIVES
+        {
+            return Err(Error::TooLarge);
+        }
+        let lines = source.lines().count();
+        let mut ids = BTreeSet::new();
+        let mut budget = collagene_model::bounds::ModelBudget::annotation_edit();
+        for proposal in &self.proposals {
+            budget.features(std::slice::from_ref(&proposal.feature))?;
+            proposal
+                .feature
+                .location
+                .validate(reference.sequence.len())?;
+            if proposal.source_rows.is_empty()
+                || proposal.source_rows.len() > MAX_ANNOTATION_ROWS
+                || proposal
+                    .source_rows
+                    .iter()
+                    .any(|row| *row == 0 || *row > lines)
+                || proposal.source_rows.iter().collect::<BTreeSet<_>>().len()
+                    != proposal.source_rows.len()
+                || !ids.insert(&proposal.id)
+            {
+                return Err(bad(
+                    "invalid annotation proposal source rows or duplicate identity",
+                ));
+            }
+            let tuple = (
+                &self.source_blake3,
+                self.format,
+                &self.seqid,
+                &proposal.source_rows,
+                &proposal.feature,
+            );
+            let expected = format!(
+                "annotation-{}",
+                blake3::hash(&serde_json::to_vec(&tuple).map_err(|e| bad(e.to_string()))?).to_hex()
+            );
+            if proposal.id != expected {
+                return Err(bad(
+                    "annotation proposal identity differs from retained receipt",
+                ));
+            }
+        }
+        Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn validate(&self, reference: &Molecule) -> Result<(), Error> {
+        self.validate_receipt(reference)?;
         let raw = self.original_bytes()?;
         let text = std::str::from_utf8(&raw).map_err(|_| bad("annotation source is not UTF-8"))?;
         let rebuilt = import_annotations(reference, text, self.format, &self.seqid)?;
@@ -1114,6 +1173,7 @@ fn gff_line(
     )
 }
 /// Export current supported features. Original-source downloads are a separate operation.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export_annotations(
     reference: &Molecule,
     format: AnnotationFormat,

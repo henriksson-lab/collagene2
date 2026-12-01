@@ -3,7 +3,7 @@
 use crate::assembly::draft::model::Draft;
 use crate::assembly::primer_design::assembly_extension_primer_model as model;
 use crate::assembly::review::assembly_review::IntendedReference;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     cloning::overlap::extension::primers as native,
     documents::workspace::Workspace,
@@ -65,7 +65,7 @@ pub fn ExtensionPrimerProposalView(
     let pending = RwSignal::new(false);
     let proposal = RwSignal::new(None::<Arc<model::Proposal>>);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -186,7 +186,7 @@ pub fn ExtensionPrimerProposalView(
                 return;
             }
         };
-        let live = match CachedWorker::new() {
+        let live = match NativeAnalysisSession::new() {
             Ok(w) => Rc::new(w),
             Err(error) => {
                 status.set(error);

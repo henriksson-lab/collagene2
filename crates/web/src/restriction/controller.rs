@@ -10,6 +10,15 @@ use crate::workspace::session::current_event_binding;
 use crate::viewer::sequence::selection::ViewerSelection;
 use crate::workspace::shell_state::ShellState;
 
+pub(crate) type SaveDigestFuture =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>>>>;
+pub(crate) type SaveDigestInput = (
+    String,
+    collagene_core::cloning::restriction::setups::Recipe,
+    collagene_core::material::derivation::digest::DigestPreview,
+    Callback<(), Result<(), String>>,
+);
+
 #[derive(Clone, Copy)]
 pub(crate) struct RestrictionController {
     pub(crate) session: WorkspaceSession,
@@ -17,103 +26,6 @@ pub(crate) struct RestrictionController {
     pub(crate) shell: ShellState,
 }
 impl RestrictionController {
-    pub(crate) fn saved_enzyme_sets(
-        &self,
-        candidate: RwSignal<Option<transfer::Candidate>>,
-        stored_candidates: RwSignal<Vec<transfer::Candidate>>,
-    ) -> Memo<
-        Vec<(
-            String,
-            collagene_core::cloning::restriction::enzyme_sets::Set,
-        )>,
-    > {
-        let WorkspaceSession {
-            documents,
-            active,
-            attachments,
-            workspace_name,
-            ..
-        } = self.session;
-        let ShellState { message, .. } = self.shell;
-        Memo::new(move |_| {
-            let frame = WorkspaceSession::snapshot(
-                &documents.get(),
-                active.get_untracked(),
-                candidate.get_untracked().as_ref(),
-                &stored_candidates.get_untracked(),
-                &attachments.get(),
-                &workspace_name.get_untracked(),
-            );
-            match frame.and_then(|frame| {
-                collagene_core::cloning::restriction::enzyme_sets::list(&frame)
-                    .map_err(|e| e.to_string())
-            }) {
-                Ok(sets) => sets,
-                Err(error) => {
-                    message.set(format!("Saved enzyme sets need attention: {error}"));
-                    Vec::new()
-                }
-            }
-        })
-    }
-    pub(crate) fn save_enzyme_set(
-        &self,
-        contig_snapshot: Callback<
-            (),
-            Result<collagene_core::documents::workspace::Workspace, String>,
-        >,
-    ) -> Callback<collagene_core::cloning::restriction::enzyme_sets::Set, Result<(), String>> {
-        let WorkspaceSession {
-            workspace_restoring,
-            attachments,
-            ..
-        } = self.session;
-        let ShellState { message, .. } = self.shell;
-        Callback::new(
-        move |set: collagene_core::cloning::restriction::enzyme_sets::Set| -> Result<(), String> {
-            if workspace_restoring.get_untracked() {
-                return Err("Wait for the workspace update to finish.".into());
-            }
-            let (staged, _) = collagene_core::cloning::restriction::enzyme_sets::store(
-                &contig_snapshot.run(())?,
-                &set,
-            )
-            .map_err(|e| e.to_string())?;
-            staged.validate().map_err(|e| e.to_string())?;
-            attachments.set(staged.attachments);
-            message.set(format!("Saved enzyme set: {}", set.name));
-            Ok(())
-        },
-    )
-    }
-    pub(crate) fn delete_enzyme_set(
-        &self,
-        contig_snapshot: Callback<
-            (),
-            Result<collagene_core::documents::workspace::Workspace, String>,
-        >,
-    ) -> Callback<String, Result<(), String>> {
-        let WorkspaceSession {
-            workspace_restoring,
-            attachments,
-            ..
-        } = self.session;
-        let ShellState { message, .. } = self.shell;
-        Callback::new(move |hash: String| -> Result<(), String> {
-            if workspace_restoring.get_untracked() {
-                return Err("Wait for the workspace update to finish.".into());
-            }
-            let staged = collagene_core::cloning::restriction::enzyme_sets::delete(
-                &contig_snapshot.run(())?,
-                &hash,
-            )
-            .map_err(|e| e.to_string())?;
-            staged.validate().map_err(|e| e.to_string())?;
-            attachments.set(staged.attachments);
-            message.set("Deleted saved enzyme set.".into());
-            Ok(())
-        })
-    }
     pub(crate) fn saved_digests(
         &self,
         candidate: RwSignal<Option<transfer::Candidate>>,
@@ -294,7 +206,7 @@ impl RestrictionController {
         }
         let frame=WorkspaceSession::snapshot(&docs,index,candidate.get_untracked().as_ref(),&stored_candidates.get_untracked(),
             &attachments.get_untracked(),&workspace_name.get_untracked())?;
-        frame.validate().map_err(|e|e.to_string())?;
+        frame.validate_receipt().map_err(|e|e.to_string())?;
         batch(||{documents.set(docs);active.set(index);selection.set(None);selected_feature.set(None);search_regions.set(None);});
         message.set("Opened an editable copy of the exact digest source; original source heads and saved evidence are unchanged.".into());
         Ok(info)
@@ -374,56 +286,77 @@ impl RestrictionController {
             (),
             Result<collagene_core::documents::workspace::Workspace, String>,
         >,
-    ) -> Callback<
-        (
-            String,
-            collagene_core::cloning::restriction::setups::Recipe,
-            collagene_core::material::derivation::digest::DigestPreview,
-        ),
-        Result<(), String>,
-    > {
+    ) -> Callback<SaveDigestInput, SaveDigestFuture> {
         let session = self.session;
-        let WorkspaceSession {
-            documents,
-            active,
-            workspace_restoring,
-            attachments,
-            ..
-        } = self.session;
-        let ShellState { message, .. } = self.shell;
+        let message = self.shell.message;
         Callback::new(
-            move |(name, recipe, report): (
-                String,
-                collagene_core::cloning::restriction::setups::Recipe,
-                collagene_core::material::derivation::digest::DigestPreview,
-            )|
-                  -> Result<(), String> {
-                if workspace_restoring.get_untracked() {
-                    return Err("Wait for the workspace update to finish.".into());
-                }
-                if documents
-                    .with_untracked(|docs| current_event_binding(&docs[active.get_untracked()]))
-                    != recipe.source
-                {
-                    return Err(
-                        "The active digest source event changed; inspect again before saving."
-                            .into(),
-                    );
-                }
-                let catalog = collagene_core::cloning::restriction::catalog::builtin_catalog()
-                    .map_err(|e| e.to_string())?;
-                let (staged, _) = collagene_core::cloning::restriction::setups::capture(
-                    &catalog,
-                    &contig_snapshot.run(())?,
-                    &recipe,
-                    &name,
-                    &report,
-                )
-                .map_err(|e| e.to_string())?;
-                staged.validate().map_err(|e| e.to_string())?;
-                attachments.set(staged.attachments);
-                message.set("Digest setup saved.".into());
-                Ok(())
+            move |(name, recipe, report, guard): SaveDigestInput| -> SaveDigestFuture {
+                Box::pin(async move {
+                    use collagene_core::{
+                        cloning::restriction::setups,
+                        protocol::{
+                            request::Request,
+                            schema::{AnalysisJob, AnalysisResult},
+                        },
+                    };
+                    guard.run(())?;
+                    if session.workspace_restoring.get_untracked() {
+                        return Err("Wait for the workspace update to finish.".into());
+                    }
+                    let epoch = session.workspace_epoch.get_untracked();
+                    let source = recipe.source.clone();
+                    if session.documents.with_untracked(|docs| {
+                        docs.get(session.active.get_untracked())
+                            .map(current_event_binding)
+                    }) != Some(source.clone())
+                    {
+                        return Err("The active digest source event changed.".into());
+                    }
+                    let frame = contig_snapshot.run(())?;
+                    let revision = setups::capture_revision(&frame, &recipe, &name, &report)
+                        .map_err(|error| error.to_string())?;
+                    let reply = crate::platform::analysis::analyze(Request {
+                        id: 0,
+                        revision: revision.clone(),
+                        job: AnalysisJob::CaptureDigestSetup {
+                            workspace: Box::new(frame),
+                            recipe: recipe.clone(),
+                            name: name.clone(),
+                            report: report.clone(),
+                        },
+                    })
+                    .await?;
+                    guard.run(())?;
+                    if session.workspace_epoch.try_get_untracked() != Some(epoch)
+                        || session.workspace_restoring.try_get_untracked() != Some(false)
+                        || session.documents.try_with_untracked(|docs| {
+                            docs.get(session.active.get_untracked())
+                                .map(current_event_binding)
+                        }) != Some(Some(source))
+                    {
+                        return Err("The digest workspace or source changed while saving.".into());
+                    }
+                    let now = contig_snapshot.run(())?;
+                    if setups::capture_revision(&now, &recipe, &name, &report)
+                        .map_err(|error| error.to_string())?
+                        != revision
+                    {
+                        return Err("The workspace changed while saving the digest setup.".into());
+                    }
+                    let captured = match reply.result {
+                        AnalysisResult::DigestSetupCaptured(value) => value,
+                        AnalysisResult::Error(error) => return Err(error),
+                        _ => return Err("Unexpected native digest setup reply.".into()),
+                    };
+                    captured
+                        .validate_receipt(&revision)
+                        .map_err(|error| error.to_string())?;
+                    session.attachments.update(|assets| {
+                        assets.insert(captured.attachment_hash, captured.attachment);
+                    });
+                    message.set(String::new());
+                    Ok(())
+                })
             },
         )
     }

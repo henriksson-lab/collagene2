@@ -1,6 +1,6 @@
 //! Immutable SAM/BAM source browsing and explicit source-bound reference checks.
 //! Imported CIGAR/MAPQ/flags are assertions, never coverage or variant evidence.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     protocol::{
         request::Request,
@@ -234,7 +234,7 @@ impl PartialEq for FreshCheck {
     }
 }
 async fn ask(
-    worker: Rc<CachedWorker>,
+    worker: Rc<NativeAnalysisSession>,
     id: u32,
     revision: String,
     job: AnalysisJob,
@@ -295,7 +295,7 @@ pub fn ReadAlignmentPanel(
     let message = RwSignal::new(String::new());
     let generation = RwSignal::new(0u32);
     let request_id = StoredValue::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let selected_context = Memo::new(move |_| {
         documents.with(|docs| {
@@ -425,7 +425,7 @@ pub fn ReadAlignmentPanel(
         };
         close_session.run(String::new());
         header_reference.set(String::new());
-        let client = match CachedWorker::new() {
+        let client = match NativeAnalysisSession::new() {
             Ok(value) => Rc::new(value),
             Err(error) => {
                 message.set(error);

@@ -1,8 +1,8 @@
 //! Explicit event bindings for retained, replayable cloning products.
 use crate::history::run_event_model::Request as EventRequest;
 use crate::history::run_event_model::Role;
+use crate::platform::analysis;
 use crate::platform::storage;
-use crate::platform::worker;
 use crate::workspace::session::encode_workspace;
 use collagene_core::{
     documents::workspace::Workspace,
@@ -155,7 +155,7 @@ pub fn RunCapturePanel(
                 Ok(InputEventBinding { input_id:input.id.clone(), event:binding(&frame,event,&input.revision)? })
             }).collect::<Result<Vec<_>,String>>()?;
             let fingerprint =
-                run_lineage::workspace_fingerprint(&frame).map_err(|e| e.to_string())?;
+                run_lineage::workspace_receipt_fingerprint(&frame).map_err(|e| e.to_string())?;
             Ok((frame, plan, target_binding, input_bindings, fingerprint))
         })();
         let (frame, plan, target_binding, input_bindings, fingerprint) = match result {
@@ -172,7 +172,7 @@ pub fn RunCapturePanel(
         status.set("Reconstructing every product and checking source events…".into());
         spawn_local(async move {
             let result = async {
-                let response = worker::analyze_cancellable(
+                let response = analysis::analyze_cancellable(
                     Request {
                         id: u32::MAX - 20,
                         revision: fingerprint.clone(),
@@ -208,7 +208,7 @@ pub fn RunCapturePanel(
                         );
                     }
                     let fresh = snapshot.run(())?;
-                    if run_lineage::workspace_fingerprint(&fresh).map_err(|e| e.to_string())?
+                    if run_lineage::workspace_receipt_fingerprint(&fresh).map_err(|e| e.to_string())?
                         != fingerprint
                     {
                         return Err(
@@ -407,15 +407,16 @@ pub fn RunDetailsPanel(
 ) -> impl IntoView {
     let opened_epoch = epoch.get_untracked();
     let frame = snapshot.run(());
-    let record =
-        frame.and_then(|frame| run_lineage::load_run(&frame, &run_id).map_err(|e| e.to_string()));
+    let record = frame.and_then(|frame| {
+        run_lineage::load_run_receipt(&frame, &run_id).map_err(|e| e.to_string())
+    });
     let record = StoredValue::new(record);
     let run_id = StoredValue::new(run_id);
     let status = RwSignal::new(String::new());
     let pending = RwSignal::new(false);
     let replay = RwSignal::new(None::<run_lineage::ReplayReport>);
     let generation = RwSignal::new(0u64);
-    let evidence_worker = StoredValue::new_local(None::<Rc<worker::CachedWorker>>);
+    let evidence_worker = StoredValue::new_local(None::<Rc<analysis::NativeAnalysisSession>>);
     let evidence_pending = RwSignal::new(false);
     let product_page = RwSignal::new(0usize);
     let input_page = RwSignal::new(0usize);
@@ -498,7 +499,7 @@ pub fn RunDetailsPanel(
                 return;
             }
         };
-        let fingerprint = match run_lineage::workspace_fingerprint(&frame) {
+        let fingerprint = match run_lineage::workspace_receipt_fingerprint(&frame) {
             Ok(v) => v,
             Err(e) => {
                 status.set(e.to_string());
@@ -514,7 +515,7 @@ pub fn RunDetailsPanel(
         status.set("Replaying the retained plan against its exact source events…".into());
         let alive = replay_alive.clone();
         spawn_local(async move {
-            let result = worker::analyze_cancellable(
+            let result = analysis::analyze_cancellable(
                 Request {
                     id: u32::MAX - 23,
                     revision: fingerprint.clone(),
@@ -536,7 +537,7 @@ pub fn RunDetailsPanel(
             let unchanged = current_workspace
                 .as_ref()
                 .ok()
-                .and_then(|frame| run_lineage::workspace_fingerprint(frame).ok())
+                .and_then(|frame| run_lineage::workspace_receipt_fingerprint(frame).ok())
                 .is_some_and(|v| v == fingerprint);
             if !unchanged {
                 replay.set(None);

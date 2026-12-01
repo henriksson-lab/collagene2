@@ -14,7 +14,7 @@ use collagene_model::{Molecule, Topology};
 fn fixture() -> (Workspace, MaterialSelection, EventBinding) {
     let stock = Molecule::dna("Original template", "ACGACCCCGGGGTAAC", Topology::Linear).unwrap();
     let target = Molecule::dna("Independent target", "ACGACCCCGGGGTAAC", Topology::Linear).unwrap();
-    let frame = Workspace::from_documents(
+    let frame = Workspace::from_document_receipts(
         "Documentary route fixture",
         vec![stock.clone(), target.clone()],
         0,

@@ -1,5 +1,5 @@
-use super::model::*;
-use collagene_core::{
+use super::*;
+use crate::{
     planning::plan::{Operation, Source},
     verification::engine::verify,
 };
@@ -108,7 +108,7 @@ fn generated_pcr_overlap_reconstructs_both_topologies_and_reversed_components() 
                 let s = target.sequence.as_str();
                 rotated.sequence =
                     collagene_model::Sequence::dna(&format!("{}{}", &s[17..], &s[..17])).unwrap();
-                assert!(collagene_core::verification::engine::plan_target_matches(
+                assert!(crate::verification::engine::plan_target_matches(
                     &plan,
                     report.final_product().unwrap(),
                     &rotated

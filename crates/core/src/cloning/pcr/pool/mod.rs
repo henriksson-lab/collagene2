@@ -6,7 +6,9 @@ pub use energy::{
     StructureUnavailable, StructureUnsupported, structure_edge_kind,
 };
 mod model;
-pub use assessment::{assess, revision};
+#[cfg(not(target_arch = "wasm32"))]
+pub use assessment::assess;
+pub use assessment::revision;
 pub use model::*;
 #[cfg(test)]
 mod tests;

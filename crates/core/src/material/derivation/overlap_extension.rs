@@ -4,6 +4,7 @@ use super::OverlapExtensionSelection;
 use super::SourceOrigin;
 use super::bad;
 use super::encoded;
+#[cfg(not(target_arch = "wasm32"))]
 use super::fresh_source;
 use super::hex;
 use super::limitations;
@@ -78,6 +79,7 @@ pub fn overlap_extension_preview_revision(
     crate::cloning::overlap::extension::execution::preflight(molecule, preparation)?;
     overlap_extension_context(source, origin, preparation)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview_overlap_extension(
     w: &Workspace,
     source: &EventBinding,

@@ -114,7 +114,7 @@ impl History {
             .values()
             .filter(|asset| asset.kind == lineage::WORKSPACE_ATTACHMENT_KIND)
             .map(|asset| {
-                let record = lineage::load_run_record(&asset.bytes)?;
+                let record = lineage::load_run_record_receipt(&asset.bytes)?;
                 Ok((record.run_id.clone(), record))
             })
             .collect::<Result<BTreeMap<_, _>, Error>>()?;

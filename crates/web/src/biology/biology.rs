@@ -1,5 +1,5 @@
 //! Explicit background translation/ORF tools with source-event-bound outputs.
-use crate::platform::worker;
+use crate::platform::analysis;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
     material::lineage::EventBinding,
@@ -265,7 +265,7 @@ pub fn BiologyPanel(
             status.set("Translating the exact source location in background…".into());
             let alive = alive.clone();
             spawn_local(async move {
-                let response = worker::analyze(Request {
+                let response = analysis::analyze(Request {
                     id: token,
                     revision: revision.clone(),
                     job: AnalysisJob::TranslateReference {
@@ -350,7 +350,7 @@ pub fn BiologyPanel(
             status.set("Freshly reconstructing the named translation output…".into());
             let alive = alive.clone();
             spawn_local(async move {
-                let response = worker::analyze(Request {
+                let response = analysis::analyze(Request {
                     id: token,
                     revision: revision.clone(),
                     job: AnalysisJob::PrepareTranslatedReference {
@@ -458,7 +458,7 @@ pub fn BiologyPanel(
                 both_strands: both_strands.get_untracked(),
             };
             spawn_local(async move {
-                let response = worker::analyze(Request {
+                let response = analysis::analyze(Request {
                     id: token,
                     revision: revision.clone(),
                     job: AnalysisJob::FindOrfs {

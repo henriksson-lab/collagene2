@@ -308,6 +308,7 @@ impl ReadData {
             retained_end: trace.sequence.len(),
         }
     }
+    #[cfg(not(target_arch = "wasm32"))]
     fn from_molecule(molecule: &Molecule) -> Result<Self, Error> {
         let is_trace = molecule.metadata.contains_key("trace_original_base64");
         let is_fastq = molecule
@@ -365,6 +366,7 @@ pub fn trim_trace(trace: &Trace, options: &TrimOptions) -> Result<TrimReport, Er
     trace.validate()?;
     trim_data(&ReadData::trace(trace), options)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn trim_read(molecule: &Molecule, options: &TrimOptions) -> Result<TrimReport, Error> {
     trim_data(&ReadData::from_molecule(molecule)?, options)
 }
@@ -866,6 +868,7 @@ impl io::Write for BoundedBytes {
 }
 /// Revalidates immutable trace attachments, then reconstructs read evidence against a
 /// separately bound reference. Missing and low-quality regions are never filled from it.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn validate_reads(
     reference: &Molecule,
     reads: &[Molecule],

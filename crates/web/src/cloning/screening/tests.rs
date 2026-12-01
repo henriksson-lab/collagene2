@@ -7,7 +7,7 @@ use collagene_core::{
 use collagene_model::{Molecule, Topology};
 
 fn fixture() -> (Workspace, crate::sources::identity::SourceInfo, Draft) {
-    let workspace = Workspace::from_documents(
+    let workspace = Workspace::from_document_receipts(
         "screening",
         vec![
             Molecule::dna("intended source", "AAAAGAATTCTTTT", Topology::Linear).unwrap(),
@@ -148,7 +148,8 @@ fn event_menu_is_bounded_and_search_uses_exact_identity_even_with_repeated_names
     let molecules = (0..110)
         .map(|_| Molecule::dna("same name", "ACGT", Topology::Linear).unwrap())
         .collect();
-    let workspace = Workspace::from_documents("many explicit events", molecules, 0).unwrap();
+    let workspace =
+        Workspace::from_document_receipts("many explicit events", molecules, 0).unwrap();
     assert_eq!(model::event_choices(&workspace, "", "").len(), 100);
     let event = &workspace.history[0];
     let filtered = model::event_choices(&workspace, &event.id, "");

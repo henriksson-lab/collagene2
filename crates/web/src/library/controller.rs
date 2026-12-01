@@ -158,7 +158,7 @@ impl LibraryController {
                     let database=db.get_value().ok_or("Local browser storage is unavailable; the library revision was not imported.")?;
                     let backup = library_snapshot.run(())?;
                     let fingerprint =
-                        collagene_core::material::lineage::workspace_fingerprint(&backup)
+                        collagene_core::material::lineage::workspace_receipt_fingerprint(&backup)
                             .map_err(|error| error.to_string())?;
                     let epoch = workspace_epoch.get_untracked();
                     workspace_restoring.set(true);
@@ -171,12 +171,13 @@ impl LibraryController {
                 let decoded=crate::library::library_documents::decode(&opened).await?;
                 let guard=||->Result<(),String>{
                     if !opened.guard.is_current() || workspace_epoch.get_untracked()!=epoch
-                        || collagene_core::material::lineage::workspace_fingerprint(&library_snapshot.run(())?).map_err(|error|error.to_string())?!=fingerprint
+                        || collagene_core::material::lineage::workspace_receipt_fingerprint(&library_snapshot.run(())?).map_err(|error|error.to_string())?!=fingerprint
                     {return Err("Local workspace or library session changed; the import was not committed.".into());}
                     Ok(())
                 };
                 guard()?;
-                let mut next=crate::library::library_documents::merge(&backup,&decoded,&opened)?;
+                let mut next=crate::library::library_documents::merge(&backup,&decoded,&opened).await?;
+                guard()?;
                 let mut state=RestoredWorkspace::from_frame(&next)?;
                 let document=state.documents.get(state.active).ok_or("Imported document is unavailable")?;
                 let mut info=crate::library::library_view::LocalDocument{
@@ -260,7 +261,9 @@ impl LibraryController {
                         &workspace_name.get_untracked(),
                     )
                 })?;
-                frame.validate().map_err(|error| error.to_string())?;
+                frame
+                    .validate_receipt()
+                    .map_err(|error| error.to_string())?;
                 batch(|| {
                     attachments.set(assets);
                     libraries.update(|items| {

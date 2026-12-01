@@ -275,9 +275,14 @@ impl Inspection {
     }
 }
 impl Applied {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_binding(&self, context: &str) -> Result<(), Error> {
-        self.receipt.validate()?;
         self.workspace.validate()?;
+        self.validate_receipt(context)
+    }
+    pub fn validate_receipt(&self, context: &str) -> Result<(), Error> {
+        self.receipt.validate()?;
+        self.workspace.validate_receipt()?;
         if self.receipt.context_revision != context || !digest(&self.receipt_hash) {
             return Err(bad("another migration application"));
         }

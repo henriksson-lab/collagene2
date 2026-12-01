@@ -45,6 +45,7 @@ impl Capture {
             graph: None,
         }
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn source(
         &mut self,
         role: SourceRole,

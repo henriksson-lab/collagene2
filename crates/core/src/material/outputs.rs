@@ -75,7 +75,7 @@ fn workspace_guard(w: &Workspace) -> Result<(), Error> {
             i.molecule.validate()?;
         }
     }
-    w.validate()
+    w.validate_receipt()
 }
 fn resolve<'a>(w: &'a Workspace, b: &EventBinding) -> Result<&'a Molecule, Error> {
     if b.document_id.len() > 128
@@ -191,7 +191,7 @@ pub fn finalize_revision(
     }
     let actual = resolve(w, &target)?;
     crate::cloning::assembly::junctions::source_preflight(plan, actual)?;
-    crate::documents::transfer::Candidate::new(plan.clone()).validate()?;
+    crate::documents::transfer::Candidate::from_declaration(plan.clone()).validate_receipt()?;
     if actual.revision() != plan.target_revision || inputs.len() != plan.inputs.len() {
         return Err(bad("target revision or input binding count mismatch"));
     }
@@ -215,7 +215,7 @@ pub fn finalize_revision(
     }
     crate::encoding::bounded_json::hash(&(
         ENGINE_VERSION,
-        run_lineage::workspace_fingerprint(w)?,
+        run_lineage::workspace_receipt_fingerprint(w)?,
         crate::planning::plan::DesignPlan::revision(plan),
         target,
         inputs,
@@ -223,6 +223,7 @@ pub fn finalize_revision(
     ))
 }
 /// Freshly reconstruct and capture all steps, then publish presentation changes atomically.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn finalize(
     w: &Workspace,
     plan: &DesignPlan,
@@ -230,9 +231,10 @@ pub fn finalize(
     inputs: Vec<InputEventBinding>,
     options: &Options,
 ) -> Result<Commit, Error> {
+    w.validate()?;
     let context_revision = finalize_revision(w, plan, target.clone(), inputs.clone(), options)?;
     let mut hidden = load_hidden(w)?;
-    let source_workspace_fingerprint = run_lineage::workspace_fingerprint(w)?;
+    let source_workspace_fingerprint = run_lineage::workspace_receipt_fingerprint(w)?;
     let actual_target = resolve(w, &target)?;
     let captured = run_lineage::record_run(w, plan, target, inputs, options.allow_incomplete)?;
     let mut next = captured.workspace;
@@ -400,13 +402,13 @@ impl Commit {
         }
         workspace_guard(w)?;
         let hidden = load_hidden(w)?;
-        let run = run_lineage::load_run(w, &r.run.run_id)?;
+        let run = run_lineage::load_run_receipt(w, &r.run.run_id)?;
         let asset = w
             .attachments
             .get(&r.run.attachment_hash)
             .ok_or_else(|| bad("missing run attachment"))?;
         if asset.kind != run_lineage::WORKSPACE_ATTACHMENT_KIND
-            || run_lineage::load_run_record(&asset.bytes)?.run_id != run.run_id
+            || run_lineage::load_run_record_receipt(&asset.bytes)?.run_id != run.run_id
             || crate::encoding::bounded_json::hash(&run.products)?
                 != crate::encoding::bounded_json::hash(&r.run.products)?
             || run.assessment.status != r.run.recorded_status
@@ -474,7 +476,7 @@ impl Commit {
             }
             let table: crate::formats::oligos::OligoTable =
                 serde_json::from_slice(&a.bytes).map_err(|_| bad("invalid primer table"))?;
-            table.validate()?;
+            table.validate_receipt()?;
             if table.records.is_empty() {
                 return Err(bad("empty primer table"));
             }

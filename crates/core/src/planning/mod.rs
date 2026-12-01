@@ -6,3 +6,5 @@ pub mod editing;
 pub mod oligos;
 pub mod orders;
 pub mod plan;
+
+pub mod workflow;

@@ -102,6 +102,7 @@ pub(crate) fn preflight(
     }
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn compile(
     input: &PlanInput,
     patches: &[Patch],
@@ -189,4 +190,95 @@ pub(crate) fn compile(
         origin = (round.edit_start + round.reverse_tail_bases) % n;
     }
     Ok((steps, evidence))
+}
+
+/// Bound native round receipts to declarations and their literal operation graph.
+/// Primer design and intended intermediate sequence reconstruction stay native.
+pub(crate) fn validate_receipt(
+    input: &PlanInput,
+    patches: &[Patch],
+    rounds: &[InverseRound],
+    evidence: &[RoundEvidence],
+    plan: &crate::planning::plan::DesignPlan,
+    material: Option<&crate::material::run::MaterialOrigin>,
+) -> Result<(), Error> {
+    preflight(input, patches, rounds)?;
+    if evidence.len() != rounds.len()
+        || plan.steps.len() != 3 * rounds.len() + usize::from(material.is_some())
+        || plan.name
+            != format!(
+                "Sequential inverse-PCR domestication of {}",
+                input.molecule.name
+            )
+    {
+        return Err(bad("round receipt inventory changed"));
+    }
+    let n = input.molecule.sequence.len();
+    let mut origin = 0usize;
+    let mut steps = Vec::new();
+    let mut template = super::preparation::append_origin(&input.id, material, &mut steps);
+    for (index, (round, actual)) in rounds.iter().zip(evidence).enumerate() {
+        let span = round.edit_end - round.edit_start;
+        let edit_start = (round.edit_start + n - origin) % n;
+        if crate::encoding::bounded_json::hash(&actual.round)?
+            != crate::encoding::bounded_json::hash(round)?
+            || actual.source_origin != origin
+            || actual.template != template
+            || actual.options.edit_start != edit_start
+            || actual.options.edit_end != edit_start + span
+            || actual.options.inserted.len() != span
+            || actual.options.parental_template_treatment.is_some()
+            || actual.options.forward_length != round.forward_length
+            || actual.options.reverse_length != round.reverse_length
+            || actual.options.reverse_tail_bases != round.reverse_tail_bases
+            || actual.retained_template_length != n - span
+            || actual.forward.annealing.len() != round.forward_length
+            || actual.reverse.annealing.len() != round.reverse_length
+            || actual.forward.tail.len() != span - round.reverse_tail_bases
+            || actual.reverse.tail.len() != round.reverse_tail_bases
+            || actual.forward.name != format!("Domestication round{} forward", index + 1)
+            || actual.reverse.name != format!("Domestication round{} reverse", index + 1)
+            || !actual
+                .options
+                .inserted
+                .bytes()
+                .all(|base| b"ACGT".contains(&base))
+        {
+            return Err(bad("round coordinate or oligo receipt changed"));
+        }
+        for primer in [&actual.forward, &actual.reverse] {
+            crate::cloning::pcr::outputs::primer(primer)?;
+        }
+        actual.forward_location.validate(n)?;
+        actual.reverse_location.validate(n)?;
+        let pcr = steps.len();
+        steps.push(Operation::Pcr {
+            parental_template_treatment: None,
+            template: template.clone(),
+            forward: actual.forward.clone(),
+            reverse: actual.reverse.clone(),
+            template_strand: crate::chemistry::Strand::Top,
+        });
+        steps.push(Operation::TreatEnds {
+            template: Source::Step(pcr),
+            treatment: EndTreatment::Phosphorylate,
+        });
+        steps.push(Operation::Ligate {
+            fragments: vec![OrientedSource {
+                source: Source::Step(pcr + 1),
+                reverse: false,
+            }],
+            circular: true,
+            allow_nicked: false,
+            options: Default::default(),
+        });
+        template = Source::Step(pcr + 2);
+        origin = (round.edit_start + round.reverse_tail_bases) % n;
+    }
+    if crate::encoding::bounded_json::hash(&steps)?
+        != crate::encoding::bounded_json::hash(&plan.steps)?
+    {
+        return Err(bad("round operation graph changed"));
+    }
+    Ok(())
 }

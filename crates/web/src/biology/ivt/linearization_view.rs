@@ -6,7 +6,7 @@ use super::{
 use crate::{
     cloning::methods::checked_cloning::{AssumptionSignals, SourceAssumptions},
     history::run_origin_model::PinnedOrigin,
-    platform::worker::CachedWorker,
+    platform::analysis::NativeAnalysisSession,
     restriction::{reaction_conditions::ReactionConditionsPanel, reaction_conditions_model},
     sources::identity::SourceInfo,
 };
@@ -73,7 +73,7 @@ pub(crate) fn IvtLinearizationPanel(
     let conditions = RwSignal::new(None::<ReactionConditions>);
     let conditions_error = RwSignal::new(None::<String>);
     let catalog = StoredValue::new(
-        catalog::builtin_catalog()
+        catalog::browsing_catalog()
             .map(Arc::new)
             .map_err(|e| e.to_string()),
     );
@@ -99,7 +99,7 @@ pub(crate) fn IvtLinearizationPanel(
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
     let report = RwSignal::new(None::<(Capture, Arc<native::Report>)>);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     Effect::new(move |_| {
         let _ = (source.get(), epoch.get());
@@ -162,7 +162,7 @@ pub(crate) fn IvtLinearizationPanel(
                     return;
                 }
             };
-            let active = match CachedWorker::new() {
+            let active = match NativeAnalysisSession::new() {
                 Ok(value) => Rc::new(value),
                 Err(error) => {
                     status.set(error);

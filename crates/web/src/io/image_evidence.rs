@@ -3,7 +3,7 @@ use super::{
     download::ExportArtifact,
     image_evidence_model::{FileCapture, Install, Snapshot},
 };
-use crate::platform::worker;
+use crate::platform::analysis;
 use collagene_core::{
     documents::image_evidence::{self, Format, ImageEvidence, Prepared, Preview, Summary, Warning},
     protocol::{
@@ -256,7 +256,7 @@ pub fn ImageEvidenceDialog(
             status.set("Preparing a bounded preview in the private worker…".into());
             let alive = alive.clone();
             spawn_local(async move {
-                let result = worker::analyze_cancellable(
+                let result = analysis::analyze_cancellable(
                     Request {
                         id: token,
                         revision: capture.revision.clone(),
@@ -405,7 +405,7 @@ pub fn ImageEvidenceDialog(
             status.set("Reopening the exact retained original in the private worker…".into());
             let alive = alive.clone();
             spawn_local(async move {
-                let result = worker::analyze_cancellable(
+                let result = analysis::analyze_cancellable(
                     Request {
                         id: token,
                         revision: revision.clone(),

@@ -165,6 +165,7 @@ pub(crate) fn bridge(
 
 /// Fresh original preparation, one transfer/sealing reconstruction, then contour
 /// proof. No imported physical graph, reference summary or target selects DNA.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(inputs: &[topo::Input], r: &Request) -> Result<Report, Error> {
     preflight(inputs, r)?;
     let preparation_revision = topo::batch_revision(inputs, &r.preparation)?;
@@ -172,6 +173,7 @@ pub fn inspect(inputs: &[topo::Input], r: &Request) -> Result<Report, Error> {
 }
 /// Fresh plan-only PCR synthesis route. Actual tracked Step templates establish
 /// eligibility, not inherited atoms/modifications or imported receipt authority.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn inspect_reconstructed(
     inputs: &[topo::Input],
     r: &Request,
@@ -179,6 +181,7 @@ pub(crate) fn inspect_reconstructed(
 ) -> Result<Report, Error> {
     inspect_reconstructed_native(inputs, r, templates, None, None).map(|(report, _)| report)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn inspect_reconstructed_with_projections(
     inputs: &[topo::Input],
     r: &Request,
@@ -194,6 +197,7 @@ pub(crate) fn inspect_reconstructed_with_projections(
 > {
     inspect_reconstructed_native(inputs, r, templates, capture, Some(replay))
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn inspect_reconstructed_native(
     inputs: &[topo::Input],
     r: &Request,
@@ -212,6 +216,7 @@ fn inspect_reconstructed_native(
         topo::batch_revision_reconstructed(inputs, &r.preparation, templates)?;
     inspect_preflighted(inputs, r, preparation_revision, capture, replay)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn inspect_preflighted(
     inputs: &[topo::Input],
     r: &Request,
@@ -241,6 +246,7 @@ fn inspect_preflighted(
 
 /// Consume the SAME native execution after its source owner has validated any
 /// retained graph checkpoints. No report can recreate this execution capability.
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn project_prepared(
     inputs: &[topo::Input],
     r: &Request,
@@ -485,6 +491,7 @@ impl std::io::Write for Counter {
 fn bounded(value: &impl Serialize, limit: usize) -> Result<(), Error> {
     serde_json::to_writer(Counter { bytes: 0, limit }, value).map_err(|_| Error::TooLarge)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn replay(inputs: &[topo::Input], r: &Request, report: &Report) -> Result<(), Error> {
     report.validate_binding(&revision(inputs, r)?)?;
     if crate::encoding::bounded_json::hash(&inspect(inputs, r)?)?

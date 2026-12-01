@@ -1,5 +1,5 @@
 //! Read-only codon inspector over a freshly reconstructed retained translation.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     documents::workspace::Workspace,
     protein::antibody_export::Scope,
@@ -40,7 +40,7 @@ pub(crate) fn LinkedTranslation(
     let generation = RwSignal::new(0u32);
     let report = RwSignal::new(None::<Arc<native::Report>>);
     let page = RwSignal::new(0usize);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     Effect::new(move |_| {
         let _ = (epoch.get(), candidate.get(), scope.get(), disabled.get());
@@ -83,7 +83,7 @@ pub(crate) fn LinkedTranslation(
                 return;
             }
         };
-        let fresh_worker = match CachedWorker::new() {
+        let fresh_worker = match NativeAnalysisSession::new() {
             Ok(value) => Rc::new(value),
             Err(error) => {
                 status.set(error);

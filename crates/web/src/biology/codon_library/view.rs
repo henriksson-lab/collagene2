@@ -1,5 +1,5 @@
 use super::model::{Draft, PositionDraft, Stamp};
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     protocol::{
         request::Request,
@@ -51,7 +51,7 @@ pub(crate) fn CodonLibraryPanel(
     let busy = RwSignal::new(false);
     let evidence = RwSignal::new(None::<Arc<Evidence>>);
     let generation = RwSignal::new(0u64);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let position_page = RwSignal::new(0usize);
     let oligo_page = RwSignal::new(0usize);
     let format = RwSignal::new("csv".to_string());
@@ -110,7 +110,7 @@ pub(crate) fn CodonLibraryPanel(
             let context = source
                 .with_value(|source| native::revision(source, &request))
                 .map_err(|error| error.to_string())?;
-            let w = Rc::new(CachedWorker::new()?);
+            let w = Rc::new(NativeAnalysisSession::new()?);
             Ok((held_stamp, request, context, w))
         })();
         let (held_stamp, request, context, w) = match capture {
@@ -224,7 +224,7 @@ pub(crate) fn CodonLibraryPanel(
                     format: chosen,
                 },
             };
-            let w = Rc::new(CachedWorker::new()?);
+            let w = Rc::new(NativeAnalysisSession::new()?);
             Ok((held, revision, chosen, job, w))
         })();
         let (held, revision, chosen, job, w) = match capture {

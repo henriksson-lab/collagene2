@@ -9,7 +9,7 @@ use crate::{
         library::assembly_library_commit as bridge,
         primer_design::overlap_options::{model::Form, view::PrimerOptionsForm},
     },
-    platform::{commit_lease::CommitLease, worker::CachedWorker},
+    platform::{analysis::NativeAnalysisSession, commit_lease::CommitLease},
 };
 use collagene_core::{
     documents::workspace::Workspace,
@@ -33,7 +33,7 @@ use std::{
 use wasm_bindgen_futures::spawn_local;
 
 async fn ask(
-    worker: &CachedWorker,
+    worker: &NativeAnalysisSession,
     id: u32,
     context: &str,
     job: AnalysisJob,
@@ -78,7 +78,7 @@ pub(crate) fn LibraryPrimerProposals(
     let inspection = RwSignal::new(None::<Arc<native::Inspection>>);
     let pending = RwSignal::new(false);
     let status = RwSignal::new(String::new());
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let nonce = StoredValue::new_local(Rc::new(Cell::new(0u32)));
     let lease = StoredValue::new_local(Rc::new(CommitLease::default()));
     let transaction = StoredValue::new_local(Rc::new(RefCell::new(
@@ -153,7 +153,7 @@ pub(crate) fn LibraryPrimerProposals(
                 form.get_untracked(),
                 &selected.get_untracked(),
             )?);
-            let live = Rc::new(CachedWorker::new()?);
+            let live = Rc::new(NativeAnalysisSession::new()?);
             Ok::<_, String>((frame, saved, live))
         })();
         let (frame, saved, live) = match prepared {
@@ -388,7 +388,7 @@ pub(crate) fn LibraryPrimerProposals(
                     &proposal,
                     &saved.fingerprint,
                 )?;
-                let encoder = Rc::new(CachedWorker::new()?);
+                let encoder = Rc::new(NativeAnalysisSession::new()?);
                 lock.acquire(u64::from(token))?;
                 workspace_busy.set(true);
                 save_generation.update(|value| *value = value.wrapping_add(1));

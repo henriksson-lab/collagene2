@@ -1,5 +1,5 @@
 //! Search retained alignment rows in the worker and navigate original coordinates.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::viewer::alignment::compare::Navigation;
 use crate::viewer::alignment::pairwise_result_view::Review;
 use collagene_core::{
@@ -37,7 +37,7 @@ pub fn PairwiseSearchView(
     let results = RwSignal::new(None::<Arc<Matches>>);
     let results_page = RwSignal::new(0usize);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup_alive = alive.clone();
     on_cleanup(move || {
@@ -96,7 +96,7 @@ pub fn PairwiseSearchView(
                 let text = pattern.get_untracked();
                 let revision = pairwise_search::revision(&review.record.report, &text, &options)
                     .map_err(|e| e.to_string())?;
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 Ok((review, text, options, revision, w))
             })();
             let (review, text, options, revision, w) = match prepared {

@@ -708,6 +708,7 @@ impl DeclaredReview {
         }
         Ok(())
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn validate_native(
         &self,
         plan: &DesignPlan,

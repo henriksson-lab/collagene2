@@ -334,6 +334,7 @@ fn assign(
     });
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn build_track(
     bytes: &[u8],
     report: &d::Report,
@@ -486,6 +487,7 @@ pub fn request_revision(
 /// Compute the candidate evidence once, then derive all tracks from that exact
 /// immutable result. These are conditional reference/rule assignments, not a
 /// calibrated domain classifier or independently certified biological numbering.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn analyze(
     source: &Molecule,
     options: &d::Options,
@@ -530,15 +532,12 @@ pub fn analyze(
     })
 }
 impl Report {
-    /// Source-free current-format/structural checks for trusted local worker replies.
-    /// This does not establish scores or source letters; imported evidence must
-    /// still use validate_for against the independently resolved actual source.
-    pub fn validate_binding(&self, expected: &str) -> Result<()> {
+    /// Bounded display/request correlation for a response produced by the native
+    /// engine. This checks source/options/rule pins and shape without loading
+    /// reference sequences, aligning residues or reconstructing biological tracks.
+    pub fn validate_receipt(&self, expected: &str) -> Result<()> {
         let e = &self.evidence;
         d::validate_inputs(&e.options, &e.limits)?;
-        for mapping in &e.v_evidence.mappings {
-            mapping.validate_admission(&e.options.references.corpus)?;
-        }
         self.selection
             .validate_for_references(&e.options.references)?;
         if e.reference_diagnostics.len() > 256
@@ -546,8 +545,6 @@ impl Report {
         {
             return Err(Error::Limit("reference diagnostic bounds"));
         }
-        references::load(&e.options.references.corpus)?;
-        let diagnostics = references::diagnostics(&e.options.references.corpus)?;
         let corpus = e.options.references.corpus.content_hash.clone();
         if self.engine != TRACK_ENGINE
             || self.source_revision != e.source_revision
@@ -562,7 +559,6 @@ impl Report {
                 &e.limits,
                 &self.selection,
             )? != expected
-            || e.reference_diagnostics.as_slice() != diagnostics
             || e.engine != d::CANDIDATE_ENGINE
             || e.v_evidence.engine != v_mapping::MAPPING_ENGINE
             || e.v_evidence.source_revision != e.source_revision
@@ -584,7 +580,15 @@ impl Report {
                 .zip(&e.options.references.loci)
                 .any(|(mapping, locus)| &mapping.locus != locus)
             || e.v_evidence.mappings.iter().any(|m| {
-                m.projections.len() > profile::MAX_ENDPOINTS
+                m.training_alleles
+                    .len()
+                    .checked_add(m.omitted_alleles.len())
+                    .is_none_or(|n| n > v_mapping::MAX_MODEL_ALLELES)
+                    || m.training_alleles
+                        .iter()
+                        .chain(&m.omitted_alleles)
+                        .any(|name| name.len() > 1024)
+                    || m.projections.len() > profile::MAX_ENDPOINTS
                     || m.projections.len() != m.alignment.endpoints.len()
                     || m.alignment.endpoints.len() > e.limits.v_mapping.max_endpoints_per_locus
                     || m.alignment.qualified_endpoints < m.alignment.endpoints.len()
@@ -602,8 +606,20 @@ impl Report {
         let mut observed = std::collections::BTreeMap::new();
         for (candidate, track) in e.candidates.iter().zip(&self.tracks) {
             if !e.options.references.loci.contains(&candidate.locus)
+                || track.candidate_id != candidate.id
+                || track.locus != candidate.locus
+                || track.numbering_scheme != self.selection.numbering_scheme
+                || track.region_definition != self.selection.region_definition
+                || track.source_end != candidate.source_end
                 || track.cdrs.len() != 3
                 || track.issues.len() > MAX_TRACK_ISSUES
+                || track.cdrs.iter().any(|cdr| {
+                    matches!(
+                        &cdr.status,
+                        CdrStatus::Mapped { start, end }
+                            if start >= end || *end > track.source_end
+                    )
+                })
                 || track.first_supported_source_index >= track.source_end
                 || track.source_end > MAX_SOURCE_RESIDUES
                 || track.residues.len() != track.source_end - track.first_supported_source_index
@@ -615,7 +631,6 @@ impl Report {
             {
                 return Err(Error::Binding);
             }
-            let mut bytes = vec![b'X'; track.source_end];
             for (i, row) in track.residues.iter().enumerate() {
                 if row.source_index != track.first_supported_source_index + i
                     || !row.residue.is_ascii()
@@ -623,8 +638,12 @@ impl Report {
                     || row.assignment.as_ref().is_some_and(|a| {
                         matches!(&a.evidence,
                         AssignmentEvidence::PrimaryAHoAnchor{fact_id}
-                            if fact_id.len()>64 || !crate::aho::known_fact_id(fact_id))
+                            if fact_id.len()>64)
                     })
+                    || row
+                        .assignment
+                        .as_ref()
+                        .is_some_and(|a| a.position.validate_syntax().is_err())
                     || collagene_model::protein_choices(row.residue as u8).is_none()
                 {
                     return Err(Error::Binding);
@@ -635,6 +654,37 @@ impl Report {
                 {
                     return Err(Error::Binding);
                 }
+            }
+        }
+        Ok(())
+    }
+    /// Native current-corpus admission and track reconstruction. Client receipts
+    /// use `validate_receipt`; imported evidence additionally requires `validate_for`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn validate_binding(&self, expected: &str) -> Result<()> {
+        self.validate_receipt(expected)?;
+        let e = &self.evidence;
+        for mapping in &e.v_evidence.mappings {
+            mapping.validate_admission(&e.options.references.corpus)?;
+        }
+        references::load(&e.options.references.corpus)?;
+        if e.reference_diagnostics.as_slice()
+            != references::diagnostics(&e.options.references.corpus)?
+        {
+            return Err(Error::Binding);
+        }
+        for (candidate, track) in e.candidates.iter().zip(&self.tracks) {
+            let mut bytes = vec![b'X'; track.source_end];
+            for row in &track.residues {
+                if row.assignment.as_ref().is_some_and(|assignment| {
+                    matches!(
+                        &assignment.evidence,
+                        AssignmentEvidence::PrimaryAHoAnchor { fact_id }
+                            if !crate::aho::known_fact_id(fact_id)
+                    )
+                }) {
+                    return Err(Error::Binding);
+                }
                 bytes[row.source_index] = row.residue as u8;
             }
             if *track != build_track(&bytes, e, candidate, &self.selection, &mut || false)? {
@@ -643,6 +693,7 @@ impl Report {
         }
         Ok(())
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_for(
         &self,
         source: &Molecule,

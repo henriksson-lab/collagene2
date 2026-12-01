@@ -1095,7 +1095,7 @@ impl Draft {
             return Err("Invalid original-source event binding".into());
         }
         let index = self.active_slot;
-        let catalog = catalog_digest::builtin_catalog().map_err(|e| e.to_string())?;
+        let catalog = catalog_digest::browsing_catalog().map_err(|e| e.to_string())?;
         if let Some(conditions) = &fragment.conditions {
             conditions
                 .validate_for(&catalog, &fragment.selection)
@@ -1314,7 +1314,8 @@ impl Draft {
             .zip(&captures)
             .map(|(id, c)| (id.as_str(), &c.molecule))
             .collect::<Vec<_>>();
-        assembly_intent::preflight(&borrowed, &request, workspace).map_err(|e| e.to_string())?;
+        assembly_intent::preflight_receipt(&borrowed, &request, workspace)
+            .map_err(|e| e.to_string())?;
         if !self.junction_edits.is_empty() {
             assembly_junction_edit::intent_preflight(
                 &borrowed,

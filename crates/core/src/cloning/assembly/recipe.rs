@@ -142,7 +142,7 @@ fn digest_operation(
 fn starter_selection(
     enzymes: &[String],
 ) -> Result<crate::cloning::restriction::catalog::CatalogSelection, Error> {
-    let catalog = crate::cloning::restriction::catalog::builtin_catalog()?;
+    let catalog = crate::cloning::restriction::catalog::browsing_catalog()?;
     let ids = enzymes
         .iter()
         .map(|name| {
@@ -971,7 +971,7 @@ fn preparation_preflight_inner(
         .iter()
         .any(|f| f.preparation.catalog_selection().is_some())
     {
-        Some(crate::cloning::restriction::catalog::builtin_catalog()?)
+        Some(crate::cloning::restriction::catalog::browsing_catalog()?)
     } else {
         None
     };
@@ -1073,7 +1073,7 @@ pub(crate) fn preparation_work(
     };
     let catalog = crate::sequence::analysis::starter_enzymes();
     let pinned = if effective.catalog_selection().is_some() {
-        Some(crate::cloning::restriction::catalog::builtin_catalog()?)
+        Some(crate::cloning::restriction::catalog::browsing_catalog()?)
     } else {
         None
     };
@@ -1143,7 +1143,7 @@ pub(crate) fn preparation_work_from_frame(
     let frame = source.with_strand(strand)?;
     let catalog = crate::sequence::analysis::starter_enzymes();
     let pinned = if effective.catalog_selection().is_some() {
-        Some(crate::cloning::restriction::catalog::builtin_catalog()?)
+        Some(crate::cloning::restriction::catalog::browsing_catalog()?)
     } else {
         None
     };
@@ -1164,7 +1164,9 @@ fn preparation_cost(
     input_id: &str,
     lookup: &BTreeMap<&str, &Molecule>,
     catalog: &[crate::sequence::analysis::Enzyme],
-    pinned_catalog: Option<&crate::cloning::restriction::catalog::catalog::Catalog>,
+    pinned_catalog: Option<
+        &crate::cloning::restriction::catalog::catalog::browsing::BrowsingCatalog,
+    >,
     frame: Option<crate::cloning::pcr::source::Template<'_>>,
 ) -> Result<(usize, usize), Error> {
     if let Some(conditions) = preparation.reaction_conditions() {
@@ -1768,12 +1770,14 @@ pub fn compile(
     hash(&compiled)?;
     Ok(compiled)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview(inputs: &[PlanInput], target: &Molecule, recipe: &Recipe) -> Result<Preview, Error> {
     let context_revision = preview_revision(inputs, target, recipe)?;
     let compiled = compile(inputs, target, recipe)?;
     finish_preview(context_revision, compiled, target, recipe)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn finish_preview(
     context_revision: String,
     compiled: Compiled,
@@ -1956,6 +1960,7 @@ pub fn compile_homology(
     hash(&compiled)?;
     Ok(compiled)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview_homology(
     inputs: &[PlanInput],
     target: &Molecule,
@@ -2057,6 +2062,7 @@ pub fn compile_annealing(
     hash(&compiled)?;
     Ok(compiled)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview_annealing(
     inputs: &[PlanInput],
     target: &Molecule,
@@ -2378,6 +2384,7 @@ impl OverlapFinishing {
             }
         }
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn preview(
         &self,
         inputs: &[PlanInput],

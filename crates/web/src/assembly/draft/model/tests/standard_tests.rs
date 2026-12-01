@@ -17,7 +17,7 @@ use collagene_core::{
 };
 
 fn fixture() -> (Workspace, Draft, Molecule) {
-    let frame = Workspace::from_documents(
+    let frame = Workspace::from_document_receipts(
         "source format fixture",
         vec![
             Molecule::dna("Promoter reference", "ACACAC", Topology::Linear).unwrap(),
@@ -638,7 +638,7 @@ fn paired_oligo_and_final_product_views_keep_both_actual_operands_and_equal_dna_
         .clone();
     draft.methods.standard = None;
     let bottom = Molecule::dna("Independent bottom oligo", "TGTGTG", Topology::Linear).unwrap();
-    let frame = Workspace::from_documents(
+    let frame = Workspace::from_document_receipts(
         "Actual paired operands",
         vec![
             draft.slots[0].captured.as_ref().unwrap().molecule.clone(),

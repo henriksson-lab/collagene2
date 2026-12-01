@@ -103,14 +103,7 @@ impl Recipe {
         self.validate()?;
         resolve(frame, &self.source)?;
         if let SourceOrigin::Saved(origin) = &self.origin {
-            match origin {
-                crate::material::run::MaterialOrigin::Run(capsule) => {
-                    crate::material::capsule::validate_run_capsule_origins(frame, capsule)?;
-                }
-                crate::material::run::MaterialOrigin::Derived(capsule) => {
-                    derivation::validate_capsule_for_workspace(frame, capsule, &self.source)?;
-                }
-            }
+            origin.validate_workspace_receipt(frame, &self.source)?;
         }
         Ok(())
     }
@@ -135,6 +128,7 @@ impl Recipe {
         )
     }
     /// Freshly reconstruct the declared source and digest its actual strand material.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn inspect(&self, molecule: &Molecule) -> Result<DigestPreview, Error> {
         let role = self.source_binding(molecule)?;
         derivation::digest::inspect_digest(
@@ -198,7 +192,7 @@ fn workspace_guard(frame: &Workspace) -> Result<(), Error> {
             input.molecule.validate()?;
         }
     }
-    frame.validate()
+    frame.validate_receipt()
 }
 fn resolve<'a>(frame: &'a Workspace, source: &EventBinding) -> Result<&'a Molecule, Error> {
     restriction_history::source_role(source)?;
@@ -275,6 +269,100 @@ impl Write for Limited {
 /// Retain a privately computed catalog inspection under a name. The host checks
 /// the live source/draft/epoch before installation; capture validates the current
 /// scientific envelope without rerunning the scan. Only attachments are changed.
+/// A native-created immutable attachment bound to the exact capture request.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CapturedSetup {
+    pub request_revision: String,
+    pub attachment_hash: String,
+    pub attachment: WorkspaceAttachment,
+}
+impl CapturedSetup {
+    /// Check bounded artifact integrity/correlation without replaying scientific
+    /// evidence or loading the native enzyme catalogue in the browser.
+    pub fn validate_receipt(&self, expected: &str) -> Result<(), Error> {
+        if self.request_revision != expected
+            || !digest(expected)
+            || !digest(&self.attachment_hash)
+            || self.attachment.kind != KIND
+            || self.attachment.media_type != "application/json"
+            || !name_valid(&self.attachment.name)
+            || self.attachment.bytes.len() > MAX_SAVED_BYTES
+            || blake3::hash(&self.attachment.bytes).to_hex().as_str() != self.attachment_hash
+        {
+            return Err(bad("native setup capture receipt changed"));
+        }
+        Ok(())
+    }
+}
+struct CaptureIdentity {
+    hash: blake3::Hasher,
+    remaining: usize,
+}
+impl postcard::ser_flavors::Flavor for CaptureIdentity {
+    type Output = String;
+    fn try_push(&mut self, byte: u8) -> postcard::Result<()> {
+        self.try_extend(&[byte])
+    }
+    fn try_extend(&mut self, bytes: &[u8]) -> postcard::Result<()> {
+        self.remaining = self
+            .remaining
+            .checked_sub(bytes.len())
+            .ok_or(postcard::Error::SerializeBufferFull)?;
+        self.hash.update(bytes);
+        Ok(())
+    }
+    fn finalize(self) -> postcard::Result<String> {
+        Ok(self.hash.finalize().to_hex().to_string())
+    }
+}
+/// Exact binary request identity, streamed without a workspace/attachment copy.
+/// Scientific admission remains in native `capture`; this is also safe for the
+/// client to use when rejecting replies after any intervening workspace change.
+pub fn capture_revision(
+    frame: &Workspace,
+    recipe: &Recipe,
+    name: &str,
+    report: &DigestPreview,
+) -> Result<String, Error> {
+    if !name_valid(name) {
+        return Err(bad("invalid digest setup name"));
+    }
+    let mut hash = blake3::Hasher::new();
+    hash.update(b"collagene-digest-setup-capture-1\0");
+    postcard::serialize_with_flavor(
+        &(frame, recipe, name, report),
+        CaptureIdentity {
+            hash,
+            remaining: crate::protocol::envelope::MAX_WORKSPACE_MESSAGE_BYTES,
+        },
+    )
+    .map_err(|_| Error::TooLarge)
+}
+#[cfg(not(target_arch = "wasm32"))]
+pub fn capture_native(
+    frame: &Workspace,
+    recipe: &Recipe,
+    name: &str,
+    report: &DigestPreview,
+) -> Result<CapturedSetup, Error> {
+    let request_revision = capture_revision(frame, recipe, name, report)?;
+    let catalogue = super::catalog::builtin_catalog()?;
+    let (staged, attachment_hash) = capture(&catalogue, frame, recipe, name, report)?;
+    let attachment = staged
+        .attachments
+        .get(&attachment_hash)
+        .cloned()
+        .ok_or_else(|| bad("native capture omitted its attachment"))?;
+    let receipt = CapturedSetup {
+        request_revision,
+        attachment_hash,
+        attachment,
+    };
+    receipt.validate_receipt(&receipt.request_revision)?;
+    Ok(receipt)
+}
+#[cfg(not(target_arch = "wasm32"))]
 pub fn capture(
     catalog: &catalog::Catalog,
     frame: &Workspace,
@@ -286,6 +374,10 @@ pub fn capture(
         return Err(bad(
             "give the digest a trimmed 1–256 byte name without control characters",
         ));
+    }
+    frame.validate()?;
+    if let SourceOrigin::Saved(origin) = &recipe.origin {
+        origin.validate_for_workspace(frame, &recipe.source)?;
     }
     workspace_guard(frame)?;
     recipe.validate_for_workspace(frame)?;
@@ -351,7 +443,7 @@ pub fn capture(
             bytes: encoded.0,
         },
     );
-    staged.validate()?;
+    staged.validate_receipt()?;
     Ok((staged, hash))
 }
 fn load_guarded(frame: &Workspace, hash: &str) -> Result<Record, Error> {
@@ -426,7 +518,7 @@ pub fn delete(frame: &Workspace, hash: &str) -> Result<Workspace, Error> {
     load_guarded(frame, hash)?;
     let mut staged = frame.clone();
     staged.attachments.remove(hash);
-    staged.validate()?;
+    staged.validate_receipt()?;
     Ok(staged)
 }
 /// Full recipe for a future fresh predicted-gel bridge. This is deliberately not

@@ -84,12 +84,12 @@ pub fn stage_existing(
     target: &EventBinding,
     sources: &[InputEventBinding],
 ) -> Result<Staged, String> {
-    frame.validate().map_err(|e| e.to_string())?;
-    candidate.validate().map_err(|e| e.to_string())?;
+    frame.validate_receipt().map_err(|e| e.to_string())?;
+    candidate.validate_receipt().map_err(|e| e.to_string())?;
     if sources.len() != candidate.plan.inputs.len() || sources.len() > 128 {
         return Err("Pinned input count differs from the candidate output profile.".into());
     }
-    let docs = DocumentHistory::restore_all(frame).map_err(|e| e.to_string())?;
+    let docs = DocumentHistory::restore_receipts(frame).map_err(|e| e.to_string())?;
     crate::protocol::plan_editing_sources::resolve_target(
         &docs,
         target,
@@ -122,7 +122,7 @@ pub fn stage_existing(
         staged.candidates.push(candidate.clone());
     }
     staged.active_candidate = Some(candidate.plan_revision.clone());
-    staged.validate().map_err(|e| e.to_string())?;
+    staged.validate_receipt().map_err(|e| e.to_string())?;
     Ok(Staged {
         workspace: staged,
         target: target.clone(),
@@ -168,12 +168,12 @@ pub fn stage(
     sources: &[EventBinding],
     candidate: &Candidate,
 ) -> Result<Staged, String> {
-    frame.validate().map_err(|e| e.to_string())?;
-    candidate.validate().map_err(|e| e.to_string())?;
+    frame.validate_receipt().map_err(|e| e.to_string())?;
+    candidate.validate_receipt().map_err(|e| e.to_string())?;
     if sources.len() != candidate.plan.inputs.len() || sources.is_empty() || sources.len() > 32 {
         return Err("Assembly source bindings do not match the candidate.".into());
     }
-    let docs = DocumentHistory::restore_all(frame).map_err(|e| e.to_string())?;
+    let docs = DocumentHistory::restore_receipts(frame).map_err(|e| e.to_string())?;
     let mut parents = Vec::with_capacity(sources.len());
     for (binding, input) in sources.iter().zip(&candidate.plan.inputs) {
         let doc = docs
@@ -191,19 +191,17 @@ pub fn stage(
         }
         parents.push((doc, binding.event_id.as_str()));
     }
-    let fresh = assembly_intent::build(&candidate.plan.inputs, &intent.request, Some(frame))
-        .map_err(|e| e.to_string())?;
+    let expected =
+        assembly_intent::intent_revision(&candidate.plan.inputs, &intent.request, Some(frame))
+            .map_err(|error| error.to_string())?;
     intent
-        .validate_binding(&fresh.context_revision)
-        .map_err(|e| e.to_string())?;
-    if intent.target.revision() != fresh.target.revision()
-        || candidate.plan.target_revision != fresh.target.revision()
-    {
-        return Err(
-            "The candidate does not target the independently declared source regions.".into(),
-        );
+        .validate_sources(&candidate.plan.inputs, &expected, Some(frame))
+        .map_err(|error| error.to_string())?;
+    let fresh = intent;
+    if candidate.plan.target_revision != intent.target.revision() {
+        return Err("The candidate does not target the declared source regions.".into());
     }
-    let expected_target_revision = fresh.target.revision();
+    let expected_target_revision = intent.target.revision();
     let expected_parents = sources
         .iter()
         .map(|s| s.event_id.as_str())
@@ -241,7 +239,7 @@ pub fn stage(
             .ok_or("No assembly document identity is available.")?;
         let derived={
             let analysis_origin = AnalysisOrigin::preview(AnalysisProducer::AssemblyIntent, fresh.target.revision());
-            DocumentHistory::derive_from_events(&parents, id, fresh.target, "Declared assembly design intent from pinned source regions; expected reference only, preparation and experimental outcome unverified", analysis_origin)
+            DocumentHistory::derive_from_events(&parents, id, fresh.target.clone(), "Declared assembly design intent from pinned source regions; expected reference only, preparation and experimental outcome unverified", analysis_origin)
         }.map_err(|e|e.to_string())?;
         let target = EventBinding {
             document_id: derived.id.clone(),
@@ -260,7 +258,7 @@ pub fn stage(
         staged.candidates.push(candidate.clone());
     }
     staged.active_candidate = Some(candidate.plan_revision.clone());
-    staged.validate().map_err(|e| e.to_string())?;
+    staged.validate_receipt().map_err(|e| e.to_string())?;
     Ok(Staged {
         workspace: staged,
         target,
@@ -296,12 +294,12 @@ fn stage_edited(
         Some(frame),
     )
     .map_err(|e| e.to_string())?;
-    frame.validate().map_err(|e| e.to_string())?;
-    candidate.validate().map_err(|e| e.to_string())?;
+    frame.validate_receipt().map_err(|e| e.to_string())?;
+    candidate.validate_receipt().map_err(|e| e.to_string())?;
     if sources.len() != candidate.plan.inputs.len() || sources.is_empty() || sources.len() > 32 {
         return Err("Assembly source bindings do not match the candidate.".into());
     }
-    let docs = DocumentHistory::restore_all(frame).map_err(|e| e.to_string())?;
+    let docs = DocumentHistory::restore_receipts(frame).map_err(|e| e.to_string())?;
     let mut parents = Vec::with_capacity(sources.len());
     for (binding, input) in sources.iter().zip(&candidate.plan.inputs) {
         let doc = docs
@@ -319,24 +317,23 @@ fn stage_edited(
         }
         parents.push((doc, binding.event_id.as_str()));
     }
-    let fresh = collagene_core::cloning::assembly::junction_edit::build_intent(
+    let expected = collagene_core::cloning::assembly::junction_edit::intent_revision(
         &candidate.plan.inputs,
         &intent.base_request,
         &intent.edits,
         Some(frame),
     )
-    .map_err(|e| e.to_string())?;
+    .map_err(|error| error.to_string())?;
     intent
-        .validate_binding(&fresh.context_revision)
-        .map_err(|e| e.to_string())?;
-    if intent.target.revision() != fresh.target.revision()
-        || candidate.plan.target_revision != fresh.target.revision()
-    {
+        .validate_sources(&candidate.plan.inputs, &expected, Some(frame))
+        .map_err(|error| error.to_string())?;
+    let fresh = intent;
+    if candidate.plan.target_revision != intent.target.revision() {
         return Err(
-            "The candidate does not target the independently declared source regions and junction edits.".into(),
+            "The candidate does not target the declared source regions and junction edits.".into(),
         );
     }
-    let expected_target_revision = fresh.target.revision();
+    let expected_target_revision = intent.target.revision();
     let expected_parents = sources
         .iter()
         .map(|s| s.event_id.as_str())
@@ -374,7 +371,7 @@ fn stage_edited(
             .ok_or("No assembly document identity is available.")?;
         let derived={
             let analysis_origin = AnalysisOrigin::preview(AnalysisProducer::AssemblyIntent, fresh.target.revision());
-            DocumentHistory::derive_from_events(&parents, id, fresh.target, "Declared assembly design intent from pinned source regions and explicit junction edits; synthetic junction bases are design intent, not observed DNA or verified physical preparation", analysis_origin)
+            DocumentHistory::derive_from_events(&parents, id, fresh.target.clone(), "Declared assembly design intent from pinned source regions and explicit junction edits; synthetic junction bases are design intent, not observed DNA or verified physical preparation", analysis_origin)
         }.map_err(|e|e.to_string())?;
         let target = EventBinding {
             document_id: derived.id.clone(),
@@ -393,7 +390,7 @@ fn stage_edited(
         staged.candidates.push(candidate.clone());
     }
     staged.active_candidate = Some(candidate.plan_revision.clone());
-    staged.validate().map_err(|e| e.to_string())?;
+    staged.validate_receipt().map_err(|e| e.to_string())?;
     Ok(Staged {
         workspace: staged,
         target,
@@ -415,21 +412,16 @@ pub fn stage_substituted(
     candidate: &Candidate,
 ) -> Result<Staged, String> {
     stage_internal_edits(frame, sources, candidate, || {
-        let fresh = collagene_core::cloning::assembly::substitution_intent::build(
+        let expected = collagene_core::cloning::assembly::substitution_intent::intent_revision(
             &candidate.plan.inputs,
             &intent.request,
             Some(frame),
         )
-        .map_err(|e| e.to_string())?;
+        .map_err(|error| error.to_string())?;
         intent
-            .validate_binding(&fresh.context_revision)
-            .map_err(|e| e.to_string())?;
-        if intent.target.revision() != fresh.target.revision() {
-            return Err(
-                "Declared substitution target differs from fresh source-bound intent.".into(),
-            );
-        }
-        Ok((fresh.context_revision, fresh.target))
+            .validate_sources(&candidate.plan.inputs, &expected, Some(frame))
+            .map_err(|error| error.to_string())?;
+        Ok((expected, intent.target.clone()))
     })
 }
 
@@ -464,12 +456,12 @@ fn stage_internal_edits(
     if candidate.plan.inputs.is_empty() || candidate.plan.inputs.len() > 32 {
         return Err("Edited assembly inputs exceed the bounded staging profile.".into());
     }
-    frame.validate().map_err(|e| e.to_string())?;
-    candidate.validate().map_err(|e| e.to_string())?;
+    frame.validate_receipt().map_err(|e| e.to_string())?;
+    candidate.validate_receipt().map_err(|e| e.to_string())?;
     if sources.len() != candidate.plan.inputs.len() || sources.is_empty() || sources.len() > 32 {
         return Err("Assembly source bindings do not match the candidate.".into());
     }
-    let docs = DocumentHistory::restore_all(frame).map_err(|e| e.to_string())?;
+    let docs = DocumentHistory::restore_receipts(frame).map_err(|e| e.to_string())?;
     let mut parents = Vec::with_capacity(sources.len());
     for (binding, input) in sources.iter().zip(&candidate.plan.inputs) {
         let doc = docs
@@ -548,7 +540,7 @@ fn stage_internal_edits(
         staged.candidates.push(candidate.clone());
     }
     staged.active_candidate = Some(candidate.plan_revision.clone());
-    staged.validate().map_err(|e| e.to_string())?;
+    staged.validate_receipt().map_err(|e| e.to_string())?;
     Ok(Staged {
         workspace: staged,
         target,

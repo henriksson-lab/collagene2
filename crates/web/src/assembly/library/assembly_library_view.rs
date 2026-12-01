@@ -4,8 +4,8 @@ use crate::assembly::library::assembly_library_commit as bridge;
 use crate::assembly::library::assembly_library_topology as topology;
 use crate::assembly::library::assembly_library_topology::Change;
 use crate::assembly::library::assembly_library_topology::Proposal;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::platform::commit_lease::CommitLease;
-use crate::platform::worker::CachedWorker;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
     documents::workspace::Workspace,
@@ -55,7 +55,7 @@ pub fn AssemblyLibraryView(
     let transaction = StoredValue::new_local(Rc::new(RefCell::new(
         None::<crate::platform::storage::Transaction>,
     )));
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cancel = Callback::new(move |()| {
         generation.with_value(|value| value.set(value.get().wrapping_add(1)));
@@ -114,7 +114,7 @@ pub fn AssemblyLibraryView(
             return Err("The library edit proposal is stale; nothing was installed.".into());
         }
         let frame = snapshot.run(())?;
-        if run_lineage::workspace_fingerprint(&frame).map_err(|e| e.to_string())?
+        if run_lineage::workspace_receipt_fingerprint(&frame).map_err(|e| e.to_string())?
             != saved.fingerprint
         {
             return Err("The workspace changed after this proposal. Review it again.".into());
@@ -135,8 +135,8 @@ pub fn AssemblyLibraryView(
                     );
                 }
                 let frame = snapshot.run(())?;
-                let fingerprint =
-                    run_lineage::workspace_fingerprint(&frame).map_err(|e| e.to_string())?;
+                let fingerprint = run_lineage::workspace_receipt_fingerprint(&frame)
+                    .map_err(|e| e.to_string())?;
                 let title = match &change {
                     Change::Add { label, .. } => format!("Add source bin {label}"),
                     Change::Remove { .. } => "Remove source bin".into(),
@@ -168,7 +168,7 @@ pub fn AssemblyLibraryView(
             let before = draft.get_untracked();
             let frame = snapshot.run(())?;
             let fingerprint =
-                run_lineage::workspace_fingerprint(&frame).map_err(|e| e.to_string())?;
+                run_lineage::workspace_receipt_fingerprint(&frame).map_err(|e| e.to_string())?;
             let proposal = Arc::new(bridge::proposal_restore(&frame, &before, &hash)?);
             let title = format!("Restore library draft: {}", proposal.after().name);
             Ok(Arc::new(Review {
@@ -220,7 +220,7 @@ pub fn AssemblyLibraryView(
             let database = db
                 .get_value()
                 .ok_or("Browser recovery storage is unavailable; no edit was installed.")?;
-            let encoder = Rc::new(CachedWorker::new()?);
+            let encoder = Rc::new(NativeAnalysisSession::new()?);
             let nonce = generation.get_value();
             let token = nonce.get().wrapping_add(1);
             let lock = lease.get_value();

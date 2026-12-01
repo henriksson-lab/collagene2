@@ -60,7 +60,10 @@ impl ReferenceSelection {
     pub fn human_all() -> Self {
         // The finite built-in corpus is an immutable application resource.
         Self {
-            corpus: references::pin(references::HUMAN_IG_ID).expect("installed human IG corpus"),
+            corpus: references::descriptors::by_id(references::HUMAN_IG_ID)
+                .expect("installed human IG descriptor")
+                .pin
+                .clone(),
             loci: vec![Locus::Heavy, Locus::Kappa, Locus::Lambda],
         }
     }
@@ -76,8 +79,7 @@ impl ReferenceSelection {
         {
             return Err(Error::Invalid("explicit unique reference loci"));
         }
-        let corpus = references::load(&self.corpus)?;
-        let supported = corpus.loci()?;
+        let supported = &references::descriptors::summary(&self.corpus)?.loci;
         if self.loci.iter().any(|l| !supported.contains(l)) {
             return Err(Error::Invalid(
                 "locus is not present in the exact selected corpus",
@@ -147,6 +149,7 @@ fn model_revision(model: &Model) -> Result<String> {
 }
 /// Reconstruct only explicitly selected models from the pinned corpus. No caller can
 /// silently substitute a scoring matrix under an unchanged reference revision.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn models(
     selection: &ReferenceSelection,
     scoring: &Scoring,
@@ -281,6 +284,7 @@ pub fn models(
     Ok(models)
 }
 impl Model {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate(&self) -> Result<()> {
         if self.engine != MAPPING_ENGINE
             || models(
@@ -375,6 +379,7 @@ data! {
 }
 /// Return every locus independently; uncalibrated scores of differently sized
 /// profiles must not choose a winning chain type or imply that a domain exists.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn map_query(
     source: &Molecule,
     selection: &ReferenceSelection,
@@ -555,6 +560,7 @@ pub fn map_query(
 }
 impl Mapping {
     /// Cheap current-corpus admission facts only; no model scoring/alignment work.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn validate_admission(&self, corpus_pin: &references::CorpusPin) -> Result<()> {
         if self
             .training_alleles
@@ -588,6 +594,7 @@ impl Mapping {
     }
 }
 impl Report {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_for(
         &self,
         source: &Molecule,

@@ -120,6 +120,7 @@ impl Request {
             target,
         ))
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn inspect(&self, target: &Molecule) -> Result<Report, Error> {
         let context_revision = self.revision(target)?;
         let (templates, options) = self.reaction()?;
@@ -246,6 +247,7 @@ impl Request {
         ))
     }
     /// Recompute the pool; no supplied Report/duplex can authorize this edit.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn select(&self, target: &Molecule, selection: &Selection) -> Result<Selected, Error> {
         let context_revision = self.selection_revision(target, selection)?;
         let report = self.inspect(target)?;

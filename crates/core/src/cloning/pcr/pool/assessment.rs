@@ -12,7 +12,11 @@ use serde::Serialize;
 
 pub fn revision(workspace: &Workspace, request: &Request) -> Result<String, Error> {
     request.preflight(workspace)?;
-    bounded_json::hash(&(ENGINE, lineage::workspace_fingerprint(workspace)?, request))
+    bounded_json::hash(&(
+        ENGINE,
+        lineage::workspace_receipt_fingerprint(workspace)?,
+        request,
+    ))
 }
 fn reserve(usage: &mut Usage, amount: usize, limit: usize) -> bool {
     if usage
@@ -54,7 +58,9 @@ fn primer(request: &Request, index: usize) -> Result<Primer, Error> {
         &o.ordered.as_str()[..o.declared_tail_length],
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn assess(workspace: &Workspace, request: &Request) -> Result<Report, Error> {
+    workspace.validate()?;
     let context_revision = revision(workspace, request)?;
     let n = request.collection.oligos.len();
     let count = n * (n + 1) / 2;
@@ -71,7 +77,7 @@ pub fn assess(workspace: &Workspace, request: &Request) -> Result<Report, Error>
     let mut report = Report {
         engine: ENGINE.into(),
         context_revision,
-        workspace_fingerprint: lineage::workspace_fingerprint(workspace)?,
+        workspace_fingerprint: lineage::workspace_receipt_fingerprint(workspace)?,
         request: request.clone(),
         singles: (0..n)
             .map(|i| Single {

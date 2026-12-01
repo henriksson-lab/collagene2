@@ -1,5 +1,6 @@
 //! Explicit source alternatives over existing preparation compilers.
 //! This is a design-choice layer, independent of reaction-product enumeration.
+pub mod pool_resolution;
 use crate::{
     chemistry::EndTreatment,
     cloning::{
@@ -95,7 +96,8 @@ pub standard:Option<crate::cloning::assembly::standards::declaration::Declaratio
     #[serde(default)] pub overrides:Option<ConstructOverrides>,
 }}
 dto! {pub struct SelectedMatrix {pub design:Design,pub constructs:Vec<SelectedConstruct>}}
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub enum IndependentIntent {
     Regions(assembly_intent::Report),
     Junctions(assembly_junction_edit::Intent),
@@ -577,9 +579,11 @@ pub struct Resolved {
     pub recipe: Recipe,
     preparation_work: usize,
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl Resolved {
     /// Compile an already source-resolved declaration without running scientific
     /// enumeration. Callers must not treat the resulting plan as verification evidence.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn compile(&self) -> Result<crate::planning::plan::DesignPlan, Error> {
         match &self.recipe {
             Recipe::PhysicalRecombination(recipe) => recipe.compile(self),
@@ -660,6 +664,7 @@ impl Resolved {
             }
         }
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn evaluate(self) -> Result<Evaluation, Error> {
         let preview = match &self.recipe {
             Recipe::Tailing { recipe } => {
@@ -962,7 +967,9 @@ pub(crate) fn preparation_binding(
 }
 /// Borrowed exact documentary ownership; no material replay or target construction.
 /// Material bounds/state are freshly checked by the shared intent resolver on use.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn source_preflight(design: &Design, workspace: &Workspace) -> Result<(), Error> {
+    workspace.validate()?;
     design.validate()?;
     workspace_guard(workspace)?;
     crate::material::capsule::validate_native_origins(
@@ -1406,9 +1413,10 @@ pub(crate) fn workspace_guard(workspace: &Workspace) -> Result<(), Error> {
     for molecule in workspace.revisions.values() {
         molecule.validate()?;
     }
-    workspace.validate()?;
+    workspace.validate_receipt()?;
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn resolve(
     design: &Design,
     construct: &SelectedConstruct,
@@ -1420,6 +1428,7 @@ pub fn resolve(
     resolved.preflight()?;
     Ok(resolved)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn resolve_validated(
     design: &Design,
     construct: &SelectedConstruct,
@@ -2006,6 +2015,7 @@ fn multisite_inputs(
 }
 /// Resolve whole original parents and freeze independent target intent. A missing
 /// component selection remains an inspection draft, not a default candidate.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn resolve_multisite(
     design: &Design,
     construct: &SelectedConstruct,
@@ -2064,13 +2074,14 @@ pub fn inspect_multisite_revision(
     }
     crate::encoding::bounded_json::hash(&(
         "combinatorial-multisite-inspection-1",
-        crate::material::lineage::workspace_fingerprint(workspace)?,
+        crate::material::lineage::workspace_receipt_fingerprint(workspace)?,
         design,
         construct,
     ))
 }
 /// Native reference discovery runs only after the independent intent was frozen.
 /// Neither that target nor a stored pin selects the enumeration's pairings.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect_multisite(
     design: &Design,
     construct: &SelectedConstruct,
@@ -2164,6 +2175,7 @@ impl MultiSiteInspection {
 }
 
 /// Pure plan compilation. The returned plan has not been scientifically verified.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn compile(
     design: &Design,
     construct: &SelectedConstruct,
@@ -2175,6 +2187,7 @@ pub fn compile(
 }
 /// Resolve exact original sources and the independent target for pool discovery.
 /// A missing candidate selection is intentional and does not select candidate zero.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn resolve_pool(
     design: &Design,
     construct: &SelectedConstruct,
@@ -2189,6 +2202,7 @@ pub fn resolve_pool(
     Ok(resolved)
 }
 /// Fresh bounded discovery only. A report or target match grants no output authority.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect_pool(
     design: &Design,
     construct: &SelectedConstruct,
@@ -2202,6 +2216,7 @@ pub fn inspect_pool(
 }
 /// One explicitly selected construct, reconstructed by the existing native
 /// preparation compiler/verifier. This is not batch completion or mixture search.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn evaluate(
     design: &Design,
     construct: &SelectedConstruct,

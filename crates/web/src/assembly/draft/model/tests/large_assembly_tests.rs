@@ -6,7 +6,7 @@ use crate::assembly::{
 };
 use collagene_core::{documents::workspace::Workspace, material::lineage::EventBinding};
 fn fixture() -> (Workspace, Draft) {
-    let frame = Workspace::from_documents(
+    let frame = Workspace::from_document_receipts(
         "Exact27sourceevents",
         (0..27)
             .map(|index| {

@@ -13,6 +13,7 @@ collagene-core = { path = "../core" }
 collagene-design-exchange = { path = "../design-exchange" }
 serde.workspace = true
 serde_json.workspace = true
+postcard.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

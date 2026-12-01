@@ -3,7 +3,7 @@ use super::overlap_options::view::oligos;
 use crate::assembly::draft::model::Draft;
 use crate::assembly::primer_design::assembly_edited_primer_model as model;
 use crate::assembly::review::assembly_review::IntendedReference;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     documents::workspace::Workspace,
     protocol::{
@@ -59,7 +59,7 @@ pub fn EditedAssemblyPrimerView(
     let status = RwSignal::new(String::new());
     let proposal = RwSignal::new(None::<Arc<model::Proposal>>);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -116,7 +116,7 @@ pub fn EditedAssemblyPrimerView(
                 return;
             }
         };
-        let live = match CachedWorker::new() {
+        let live = match NativeAnalysisSession::new() {
             Ok(w) => Rc::new(w),
             Err(error) => {
                 status.set(error);

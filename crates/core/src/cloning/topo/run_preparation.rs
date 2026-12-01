@@ -35,24 +35,14 @@ impl Task {
         }
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn source_inputs(
     sources: &[TopoSource],
     molecules: &[&Molecule],
     request: &topo::Request,
     template: Option<&BoundTemplate>,
 ) -> Result<Vec<topo::Input>, Error> {
-    if sources.len() > 32 || sources.len() != molecules.len() {
-        return Err(Error::TooLarge);
-    }
-    collagene_model::bounds::model_preflight(molecules)?;
-    for s in sources {
-        if s.role.is_empty()
-            || s.role.len() > 256
-            || !matches!(&s.source,Source::Input(id)if !id.is_empty()&&id.len()<=128)
-        {
-            return Err(bad("bounded original input role required"));
-        }
-    }
+    let inputs = source_inputs_receipt(sources, molecules, request, template)?;
     let roots = template
         .into_iter()
         .map(|t| match &t.origin {
@@ -67,14 +57,6 @@ pub fn source_inputs(
             }
         }));
     crate::material::capsule::native_origins_preflight(roots)?;
-    let inputs = sources
-        .iter()
-        .zip(molecules)
-        .map(|(s, m)| topo::Input {
-            role: s.role.clone(),
-            molecule: (*m).clone(),
-        })
-        .collect::<Vec<_>>();
     if let Some(t) = template {
         topo::declared_template_preflight(&inputs, request, &t.role)?;
         if inputs
@@ -87,6 +69,44 @@ pub fn source_inputs(
         }
     } else {
         topo::source_preflight(&inputs, request)?
+    }
+    Ok(inputs)
+}
+pub fn source_inputs_receipt(
+    sources: &[TopoSource],
+    molecules: &[&Molecule],
+    _request: &topo::Request,
+    template: Option<&BoundTemplate>,
+) -> Result<Vec<topo::Input>, Error> {
+    if sources.len() > 32 || sources.len() != molecules.len() {
+        return Err(Error::TooLarge);
+    }
+    collagene_model::bounds::model_preflight(molecules)?;
+    for s in sources {
+        if s.role.is_empty()
+            || s.role.len() > 256
+            || !matches!(&s.source,Source::Input(id)if !id.is_empty()&&id.len()<=128)
+        {
+            return Err(bad("bounded original input role required"));
+        }
+    }
+    let inputs = sources
+        .iter()
+        .zip(molecules)
+        .map(|(s, m)| topo::Input {
+            role: s.role.clone(),
+            molecule: (*m).clone(),
+        })
+        .collect::<Vec<_>>();
+    if let Some(t) = template {
+        if inputs
+            .iter()
+            .find(|i| i.role == t.role)
+            .map(|i| i.molecule.revision())
+            != Some(t.origin.event().revision.clone())
+        {
+            return Err(bad("saved template exact revision differs"));
+        }
     }
     Ok(inputs)
 }
@@ -133,7 +153,12 @@ pub fn revision(
     template: Option<&BoundTemplate>,
     task: &Task,
 ) -> Result<String, Error> {
-    preflight(inputs, template, task)?;
+    if inputs.len() > 32 {
+        return Err(Error::TooLarge);
+    }
+    collagene_model::bounds::model_preflight(
+        &inputs.iter().map(|i| &i.molecule).collect::<Vec<_>>(),
+    )?;
     hash(&(ENGINE_VERSION, topo::identities(inputs), template, task))
 }
 pub fn preparation_revision(
@@ -206,6 +231,7 @@ pub fn documentary_revision(
         )),
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(
     inputs: &[topo::Input],
     template: Option<&BoundTemplate>,
@@ -314,6 +340,7 @@ impl Reply {
         }
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn compile(
     inputs: &[topo::Input],
     target: &Molecule,
@@ -321,7 +348,41 @@ pub fn compile(
     task: &Task,
 ) -> Result<DesignPlan, Error> {
     preflight(inputs, template, task)?;
+    let plan = compile_declaration(inputs, target, template, task)?;
+    crate::material::capsule::plan_preflight(&plan)?;
+    Ok(plan)
+}
+
+/// Encode a source-bound candidate declaration. Scientific admission and native
+/// closure validation remain owned by compile and the native verifier.
+pub fn compile_declaration(
+    inputs: &[topo::Input],
+    target: &Molecule,
+    template: Option<&BoundTemplate>,
+    task: &Task,
+) -> Result<DesignPlan, Error> {
+    if inputs.is_empty() || inputs.len() > 32 {
+        return Err(Error::TooLarge);
+    }
+    let mut roles = std::collections::BTreeSet::new();
+    for input in inputs {
+        if input.role.is_empty() || input.role.len() > 256 || !roles.insert(&input.role) {
+            return Err(bad("distinct bounded source roles required"));
+        }
+        input.molecule.validate()?;
+    }
+    revision(inputs, template, task)?;
     topo_worker::target_preflight(target)?;
+    if let Some(template) = template {
+        if inputs
+            .iter()
+            .find(|i| i.role == template.role)
+            .map(|i| i.molecule.revision())
+            != Some(template.origin.event().revision.clone())
+        {
+            return Err(bad("saved template exact revision differs"));
+        }
+    }
     let mut steps = vec![];
     if let Some(t) = template {
         steps.push(match &t.origin {
@@ -389,7 +450,6 @@ pub fn compile(
             .collect(),
         steps,
     };
-    crate::material::capsule::plan_preflight(&plan)?;
     Ok(plan)
 }
 dto! {pub struct Inspection{pub context_revision:String,pub origin_incomplete:bool,pub origin_findings:Vec<String>,pub origin_findings_total:usize,pub origin_findings_truncated:bool,pub reply:Reply}}
@@ -426,6 +486,7 @@ impl Inspection {
             Reply::ActionsProcessed(r) => r.validate_binding(&r.context_revision),
         }
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_for(
         &self,
         inputs: &[topo::Input],

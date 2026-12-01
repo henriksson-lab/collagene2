@@ -124,7 +124,7 @@ impl CleavageBudget {
 pub fn checked_selection(
     name: &str,
 ) -> Result<crate::cloning::restriction::catalog::CatalogSelection, Error> {
-    let c = crate::cloning::restriction::catalog::builtin_catalog()?;
+    let c = crate::cloning::restriction::catalog::browsing_catalog()?;
     let e = c
         .edition()
         .enzymes
@@ -563,8 +563,12 @@ impl TrackedDuplex {
         out.validate()?;
         Ok(out)
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn from_input(m: &Molecule, a: &GenerationAssumptions) -> Result<Self, Error> {
         a.validate()?;
+        if let Some(host) = &a.host {
+            host.validate_native()?;
+        }
         let o = methylation::MethylationOptions::default();
         methylation::source_preflight(m, &o)?;
         let duplex = Duplex::from_molecule(m)?;
@@ -1480,6 +1484,7 @@ fn dam_n6a_outcome(
     })
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn checked_digest(
     source: &TrackedDuplex,
     o: &CheckedDigestOptions,
@@ -1489,6 +1494,7 @@ pub fn checked_digest(
 }
 /// Only fresh tracked operands enter this kernel. Catalog membership is checked
 /// before scanning, and no identity inherits a rule merely by sharing geometry.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn checked_digest_with_budget(
     source: &TrackedDuplex,
     o: &CheckedDigestOptions,
@@ -1498,6 +1504,7 @@ pub fn checked_digest_with_budget(
 }
 /// Same recognition/positional kernel, retaining eligibility evidence only.
 /// No fragment molecules are constructed for documentary treatment review.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn checked_cleavage_with_budget(
     source: &TrackedDuplex,
     o: &CheckedDigestOptions,
@@ -1520,6 +1527,7 @@ pub fn checked_cleavage_with_budget(
     evidence.validate()?;
     Ok(evidence)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn checked_digest_pool_with_budget(
     source: &TrackedDuplex,
     options: &CheckedDigestOptions,
@@ -1535,6 +1543,7 @@ pub(crate) fn checked_digest_pool_with_budget(
         Some((admission, max_fragments)),
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn checked_kernel(
     source: &TrackedDuplex,
     o: &CheckedDigestOptions,
@@ -1543,6 +1552,11 @@ fn checked_kernel(
     mut admission: Option<(&mut DigestAdmission, usize)>,
 ) -> Result<CheckedDigestReport, Error> {
     source.checked_digest_preflight(o)?;
+    for record in &source.generation {
+        if let Some(host) = &record.assumptions.host {
+            host.validate_native()?;
+        }
+    }
     let catalog = crate::cloning::restriction::catalog::builtin_catalog()?;
     let enzymes = o.selection.recognition_enzymes(&catalog)?;
     let sequence = Molecule::dna(
@@ -1953,6 +1967,7 @@ impl CheckedDigestReport {
         Ok(())
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn replay_checked(
     source: &TrackedDuplex,
     o: &CheckedDigestOptions,

@@ -59,7 +59,7 @@ impl Request {
     pub fn validate(&self, workspace: &Workspace) -> Result<(), Error> {
         self.root.validate()?;
         self.limits.validate()?;
-        workspace.validate()?;
+        workspace.validate_receipt()?;
         crate::planning::combinatorial::resolve_event(workspace, self.root.event())?;
         Ok(())
     }

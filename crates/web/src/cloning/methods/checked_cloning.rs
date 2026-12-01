@@ -91,8 +91,9 @@ pub(crate) fn HostChoice(
     on_change: Callback<Option<collagene_core::chemistry::source_host::SourceHost>>,
     #[prop(default = Signal::derive(|| false))] disabled: Signal<bool>,
 ) -> impl IntoView {
-    use collagene_core::cloning::restriction::catalog::catalog::Catalog;
-    let choices = StoredValue::new(Catalog::builtin().map(|catalog| catalog.hosts().to_vec()));
+    use collagene_core::cloning::restriction::catalog::catalog::browsing::BrowsingCatalog;
+    let choices =
+        StoredValue::new(BrowsingCatalog::builtin().map(|catalog| catalog.hosts().to_vec()));
     let error = RwSignal::new(String::new());
     view! {
         <details class="source-host-choice">

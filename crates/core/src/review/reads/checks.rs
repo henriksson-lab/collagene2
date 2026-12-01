@@ -87,7 +87,7 @@ pub(crate) fn workspace_guard(w: &Workspace) -> Result<(), Error> {
     {
         return Err(Error::TooLarge);
     }
-    w.validate()
+    w.validate_receipt()
 }
 fn bindings_guard(reference: &EventBinding, reads: &[EventBinding]) -> Result<(), Error> {
     binding_guard(reference)?;
@@ -142,7 +142,7 @@ pub fn capture_revision(
     inputs_guard(w, reference, reads, options)?;
     crate::encoding::bounded_json::hash(&(
         "capture-read-check-1",
-        run_lineage::workspace_fingerprint(w)?,
+        run_lineage::workspace_receipt_fingerprint(w)?,
         reference,
         reads,
         options,
@@ -454,7 +454,13 @@ impl SavedCheck {
     }
 }
 /// Load bounded historical evidence. No current scientific status is restored.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn load(w: &Workspace, hash: &str) -> Result<SavedCheck, Error> {
+    w.validate()?;
+    load_receipt(w, hash)
+}
+pub fn load_receipt(w: &Workspace, hash: &str) -> Result<SavedCheck, Error> {
+    w.validate_receipt()?;
     if !hex(hash) {
         return Err(bad("invalid check attachment hash"));
     }
@@ -490,7 +496,13 @@ fn load_bounded(w: &Workspace, hash: &str) -> Result<SavedCheck, Error> {
     }
     Ok(saved)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn list(w: &Workspace) -> Result<Vec<Summary>, Error> {
+    w.validate()?;
+    list_receipt(w)
+}
+pub fn list_receipt(w: &Workspace) -> Result<Vec<Summary>, Error> {
+    w.validate_receipt()?;
     workspace_guard(w)?;
     w.attachments
         .iter()
@@ -507,12 +519,14 @@ pub fn list(w: &Workspace) -> Result<Vec<Summary>, Error> {
         })
         .collect()
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn capture(
     w: &Workspace,
     reference: EventBinding,
     reads: Vec<EventBinding>,
     options: &TraceValidationOptions,
 ) -> Result<Commit, Error> {
+    w.validate()?;
     let context_revision = capture_revision(w, &reference, &reads, options)?;
     let actual = resolve(w, &reference)?;
     let molecules = reads
@@ -568,24 +582,26 @@ impl Commit {
         if !hex(expected) || self.context_revision != expected {
             return Err(bad("capture request changed"));
         }
-        load(&self.workspace, &self.attachment_hash)?;
+        load_receipt(&self.workspace, &self.attachment_hash)?;
         Ok(())
     }
 }
 pub fn replay_revision(w: &Workspace, hash: &str) -> Result<String, Error> {
-    let saved = load(w, hash)?;
+    let saved = load_receipt(w, hash)?;
     inputs_guard(w, &saved.reference, &saved.reads, &saved.report.options)?;
     crate::encoding::bounded_json::hash(&(
         "replay-read-check-1",
-        run_lineage::workspace_fingerprint(w)?,
+        run_lineage::workspace_receipt_fingerprint(w)?,
         hash,
         crate::verification::ENGINE_VERSION,
         trace_validation::MODEL,
     ))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn replay(w: &Workspace, hash: &str) -> Result<Checked, Error> {
+    w.validate()?;
     let context_revision = replay_revision(w, hash)?;
-    let saved = load(w, hash)?;
+    let saved = load_receipt(w, hash)?;
     let reads = saved
         .reads
         .iter()

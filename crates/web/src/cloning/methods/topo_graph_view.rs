@@ -1,7 +1,7 @@
 //! Native whole-graph discovery; serialized reports are displayed, never stock.
 use crate::cloning::methods::topo_preparation::Draft;
 use crate::cloning::methods::topo_preparation::SourceMode;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     cloning::topo::graph_history as graph,
     documents::workspace::Workspace,
@@ -31,7 +31,7 @@ pub fn GraphSourcePicker(
     let pending = RwSignal::new(false);
     let status = RwSignal::new(String::new());
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -64,7 +64,7 @@ pub fn GraphSourcePicker(
         let start = (|| -> Result<_, String> {
             let frame = snapshot.run(())?;
             let revision = graph::list_revision(&frame).map_err(|e| e.to_string())?;
-            Ok((frame, revision, Rc::new(CachedWorker::new()?)))
+            Ok((frame, revision, Rc::new(NativeAnalysisSession::new()?)))
         })();
         let (frame, revision, w) = match start {
             Ok(v) => v,
@@ -132,7 +132,12 @@ pub fn GraphSourcePicker(
             let frame = snapshot.run(())?;
             let revision =
                 graph::inspect_revision(&frame, &selection).map_err(|e| e.to_string())?;
-            Ok((frame, selection, revision, Rc::new(CachedWorker::new()?)))
+            Ok((
+                frame,
+                selection,
+                revision,
+                Rc::new(NativeAnalysisSession::new()?),
+            ))
         })();
         let (frame, selection, revision, w) = match start {
             Ok(v) => v,
@@ -245,7 +250,7 @@ pub fn GraphCaptureControls(
     let status = RwSignal::new(String::new());
     let pending = RwSignal::new(false);
     let nonce = StoredValue::new_local(Rc::new(Cell::new(0u64)));
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let tx = StoredValue::new_local(Rc::new(RefCell::new(
         None::<crate::platform::storage::Transaction>,
     )));
@@ -302,7 +307,7 @@ pub fn GraphCaptureControls(
                 frame,
                 scope,
                 database,
-                Rc::new(CachedWorker::new()?),
+                Rc::new(NativeAnalysisSession::new()?),
             ))
         })();
         let (candidate, frame, scope, database, w) = match prepared {

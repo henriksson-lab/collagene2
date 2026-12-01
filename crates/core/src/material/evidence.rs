@@ -32,6 +32,7 @@ impl Write for Bounded {
         Ok(())
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn download(workspace: &Workspace, run_id: &str) -> Result<Download, Error> {
     let record = run_lineage::load_run(workspace, run_id)?;
     let physical = crate::material::physical_evidence::find(workspace, run_id)?;

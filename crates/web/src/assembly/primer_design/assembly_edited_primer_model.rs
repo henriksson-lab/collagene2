@@ -296,7 +296,6 @@ pub fn request(
     }
     if !options.preparation.outer_forward_tail.is_empty()
         || !options.preparation.outer_reverse_tail.is_empty()
-
     {
         return Err("Whole-assembly tails are derived from declared junction inserts and edited source cores; global tail overrides must be empty.".into());
     }
@@ -322,12 +321,8 @@ pub fn request(
         finishing,
     };
     native::preflight(&inputs, &native, workspace).map_err(|e| e.to_string())?;
-    if native.intent.base.base.material_bindings.is_empty() {
-        tail_guard(
-            draft,
-            &native::expected_tails(&inputs, &native, workspace).map_err(|e| e.to_string())?,
-        )?;
-    }
+    // Actual derived tails are checked against authored oligos in from_design,
+    // after the native result arrives and before a proposal can be accepted.
     let mut capture = Capture {
         context_revision: String::new(),
         sources: current_sources.to_vec(),

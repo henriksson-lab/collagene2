@@ -3,7 +3,7 @@ use super::{
     attribution::contribution_text,
     model::{self, Context},
 };
-use crate::{platform::worker, sources::identity::SourceInfo};
+use crate::{platform::analysis, sources::identity::SourceInfo};
 use collagene_core::{
     documents::reference_edit::Operation,
     material::lineage::EventBinding,
@@ -136,7 +136,7 @@ pub(crate) fn MergeReview(
             status.set("Inspecting annotation relationships in the Rust worker…".into());
             let alive = alive.clone();
             spawn_local(async move {
-                let response = worker::analyze(Request {
+                let response = analysis::analyze(Request {
                     id,
                     revision: revision.clone(),
                     job: AnalysisJob::PreviewAnnotationMerge {
@@ -238,7 +238,7 @@ pub(crate) fn MergeReview(
             busy.set(true);
             let alive = alive.clone();
             spawn_local(async move {
-                let response = worker::analyze(Request {
+                let response = analysis::analyze(Request {
                     id,
                     revision: revision.clone(),
                     job: AnalysisJob::ApplyAnnotationMerge {

@@ -1,8 +1,7 @@
 //! Checked protocol output owns fresh verification and immutable source bindings.
-use super::{
-    engine::verify,
-    evidence::{PhysicalProcessingEvidence, ReferenceStepEvidence, VerificationReport},
-};
+#[cfg(not(target_arch = "wasm32"))]
+use super::engine::verify;
+use super::evidence::{PhysicalProcessingEvidence, ReferenceStepEvidence, VerificationReport};
 use crate::{
     chemistry,
     planning::plan::{DesignPlan, Operation, Source},
@@ -10,6 +9,7 @@ use crate::{
 use collagene_model::{Alphabet, Error, Molecule};
 
 /// Reconstructs the current plan before producing its human-readable protocol.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export_protocol_html(plan: &DesignPlan, target: &Molecule) -> String {
     CheckedProtocol::new(plan, target).html()
 }
@@ -144,6 +144,7 @@ pub(crate) struct CheckedProtocol<'a> {
     report: VerificationReport,
     appendix: Option<&'a ProtocolAppendix>,
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl<'a> CheckedProtocol<'a> {
     pub(crate) fn with_appendix(mut self, appendix: &'a ProtocolAppendix) -> Result<Self, Error> {
         appendix.validate()?;

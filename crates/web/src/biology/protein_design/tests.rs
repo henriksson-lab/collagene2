@@ -13,7 +13,7 @@ fn protein_handoff_editor_preserves_exact_source_selection_and_one_based_interva
         metadata: Default::default(),
         original_genbank: None,
     };
-    let workspace = Workspace::from_documents("editor sources", vec![molecule], 0).unwrap();
+    let workspace = Workspace::from_document_receipts("editor sources", vec![molecule], 0).unwrap();
     let doc = &workspace.documents[0];
     let event = EventBinding {
         document_id: doc.id.clone(),

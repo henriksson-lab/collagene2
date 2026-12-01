@@ -37,7 +37,8 @@ impl Capture {
         epoch: u64,
     ) -> Result<(Self, AnalysisJob), String> {
         let draft_revision = draft_key(draft, &form.scope)?;
-        let fingerprint = lineage::workspace_fingerprint(&workspace).map_err(|e| e.to_string())?;
+        let fingerprint =
+            lineage::workspace_receipt_fingerprint(&workspace).map_err(|e| e.to_string())?;
         let ids = native::Ids {
             namespace: form.namespace.clone(),
         };
@@ -120,7 +121,7 @@ impl Capture {
         if &self.form != form
             || self.epoch != epoch
             || draft_key(draft, &self.form.scope)? != self.draft_revision
-            || lineage::workspace_fingerprint(workspace).map_err(|e| e.to_string())?
+            || lineage::workspace_receipt_fingerprint(workspace).map_err(|e| e.to_string())?
                 != self.workspace_fingerprint
         {
             return Err("The exact library, selected event, workspace or export settings changed. Prepare a fresh export.".into());

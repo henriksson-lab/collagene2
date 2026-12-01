@@ -10,13 +10,14 @@ use collagene_model::{Feature, Location, Molecule, Topology};
 
 fn archive(history: &DocumentHistory) -> Workspace {
     let mut workspace =
-        Workspace::from_documents("causal capture", vec![history.molecule.clone()], 0).unwrap();
+        Workspace::from_document_receipts("causal capture", vec![history.molecule.clone()], 0)
+            .unwrap();
     workspace.documents.clear();
     workspace.history.clear();
     workspace.revisions.clear();
     workspace.active_document = history.id.clone();
     history.contribute(&mut workspace).unwrap();
-    workspace.validate().unwrap();
+    workspace.validate_receipt().unwrap();
     workspace
 }
 fn fixture() -> (DocumentHistory, Workspace, EventBinding, Form) {

@@ -596,6 +596,7 @@ pub fn inverse_pcr_revision(
 /// Tail-encoded replacement, explicit phosphorylation and intended circular ligation.
 /// The supplied target never chooses a PCR geometry. A selected saved origin is
 /// reconstructed natively before PCR; no physical-source marker is removed.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn compile_inverse_pcr(
     source: &Molecule,
     target: &Molecule,
@@ -710,6 +711,7 @@ pub fn compile_inverse_pcr(
     Ok(prepared)
 }
 /// Compile the one current source-aware graph and perform fresh native verification.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn design_inverse_pcr(
     source: &Molecule,
     target: &Molecule,

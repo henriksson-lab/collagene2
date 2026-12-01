@@ -18,7 +18,9 @@ use collagene_model::{Error, Molecule};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::material::capsule::{Capsule, capsule};
+use crate::material::capsule::Capsule;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::material::capsule::capsule;
 
 pub const ENGINE_VERSION: &str = "run-material-1";
 pub const INSPECTION_ENGINE_VERSION: &str = "run-material-inspection-1";
@@ -49,16 +51,18 @@ pub fn inspection_revision(
             return Err(bad("origin selection names a different saved event"));
         }
     }
-    let fingerprint = run_lineage::workspace_fingerprint(workspace)?;
+    let fingerprint = run_lineage::workspace_receipt_fingerprint(workspace)?;
     resolve(workspace, event)?;
     crate::encoding::bounded_json::hash(&(INSPECTION_ENGINE_VERSION, fingerprint, event, selection))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(
     workspace: &Workspace,
     event: &EventBinding,
     selection: &Option<Selection>,
 ) -> Result<Inspection, Error> {
+    workspace.validate()?;
     let context_revision = inspection_revision(workspace, event, selection)?;
     let origins = originating_products(workspace, event)?;
     let mut findings = Vec::new();
@@ -191,8 +195,23 @@ impl MaterialOrigin {
             Self::Derived(o) => o.validate_documentary(),
         }
     }
+    pub fn validate_workspace_receipt(
+        &self,
+        workspace: &Workspace,
+        event: &EventBinding,
+    ) -> Result<(), Error> {
+        workspace.validate_receipt()?;
+        event_shape(event)?;
+        if self.event() != event {
+            return Err(bad("material origin names another exact input event"));
+        }
+        resolve(workspace, event)?;
+        // Opaque origin recipes are revalidated only by the native consumer.
+        Ok(())
+    }
     /// Exact retained archive attestation. No marker, alias or documentary graph
     /// replaces the fresh replay which every downstream verifier performs.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_for_workspace(
         &self,
         workspace: &Workspace,
@@ -269,6 +288,7 @@ pub(crate) struct RetainedReplay {
     pub selected_step: usize,
     pub actual_reference: Option<Molecule>,
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl MaterialOrigin {
     /// Execute the unchanged closed native recipe; imported state is never
     /// deserialized into material. This does not attest an unrelated workspace.
@@ -431,7 +451,7 @@ pub fn material_inspection_revision(
         }
     }
     // workspace_fingerprint validates native source/model/attachment bounds first.
-    let fingerprint = run_lineage::workspace_fingerprint(workspace)?;
+    let fingerprint = run_lineage::workspace_receipt_fingerprint(workspace)?;
     resolve(workspace, event)?;
     crate::encoding::bounded_json::hash(&(
         MATERIAL_INSPECTION_ENGINE_VERSION,
@@ -440,11 +460,13 @@ pub fn material_inspection_revision(
         selection,
     ))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect_material(
     workspace: &Workspace,
     event: &EventBinding,
     selection: &Option<MaterialSelection>,
 ) -> Result<MaterialInspection, Error> {
+    workspace.validate()?;
     let context_revision = material_inspection_revision(workspace, event, selection)?;
     let mut origins = originating_products(workspace, event)?
         .into_iter()
@@ -650,6 +672,7 @@ pub(crate) fn name_only_ancestors<'a>(
 /// science. Zero or multiple choices must remain explicit to callers. Even one
 /// match is not reusable material until `reconstruct` succeeds; reference-only
 /// graph products intentionally appear here but will not gain physical state.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn originating_products(
     workspace: &Workspace,
     event: &EventBinding,
@@ -709,9 +732,11 @@ pub(crate) fn selected_reference<'a>(
 /// target. All original exact input events are checked by `load_run`; every
 /// recorded output must match this pass. Neither recorded status nor imported
 /// duplex/modification summaries grant material authority.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn reconstruct(workspace: &Workspace, selection: &Selection) -> Result<FreshProduct, Error> {
+    workspace.validate()?;
     shape(selection)?;
-    let fingerprint = run_lineage::workspace_fingerprint(workspace)?;
+    let fingerprint = run_lineage::workspace_receipt_fingerprint(workspace)?;
     let run = run_lineage::load_run(workspace, &selection.run_id)?;
     let reference = selected_reference(workspace, selection, &run)?;
     let target = resolve(workspace, &run.target)?;

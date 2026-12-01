@@ -13,6 +13,7 @@ default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
 
 [dependencies]
+collagene-analysis-transport = { path = "../analysis-transport" }
 collagene-desktop-host = { path = "../desktop-host" }
 collagene-desktop-protocol = { path = "../desktop-protocol" }
 collagene-desktop-mcp = { path = "../desktop-mcp" }

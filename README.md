@@ -75,10 +75,14 @@ With Rust installed:
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install trunk --locked
-trunk serve
+trunk build
+cargo build -p collagene-server
 ```
 
-Open **http://127.0.0.1:8080**.
+Start the server with the generated `dist` assets and a configured lab, following
+[server setup](docs/SERVER_LIBRARY.md#operator-configuration). Connect to that lab
+in the application. Browser imports and analyses run on the server; the Tauri
+application uses its local engine offline.
 
 [Application guide](docs/APPLICATION_GUIDE.md)
 

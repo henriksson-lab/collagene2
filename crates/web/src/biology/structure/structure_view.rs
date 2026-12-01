@@ -130,7 +130,7 @@ pub fn StructurePanel(
             job.set_value(Some(flag.clone()));
             let owner = alive.get_value();
             spawn_local(async move {
-                let response = crate::platform::worker::analyze_cancellable(
+                let response = crate::platform::analysis::analyze_cancellable(
                     Request {
                         id: token,
                         revision: revision.clone(),

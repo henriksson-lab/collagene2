@@ -1,7 +1,7 @@
 //! Collapsed vector-graph controls beneath the shared construct-QC declarations.
 use super::model::{BindingDraft, Capture, Form, SpacingDraft};
 use crate::{
-    biology::construct_qc_model::Draft as QcDraft, platform::worker::CachedWorker,
+    biology::construct_qc_model::Draft as QcDraft, platform::analysis::NativeAnalysisSession,
     sources::identity::SourceInfo,
 };
 use collagene_core::{
@@ -163,7 +163,7 @@ pub(crate) fn VectorClassPanel(
     let generation = RwSignal::new(0u32);
     let report = RwSignal::new(None::<(Capture, Arc<vector::Report>)>);
     let page = RwSignal::new(0usize);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     Effect::new(move |_| {
         source.get();
@@ -242,7 +242,7 @@ pub(crate) fn VectorClassPanel(
                 status.set(error);
                 return;
             }
-            let current_worker = match CachedWorker::new() {
+            let current_worker = match NativeAnalysisSession::new() {
                 Ok(worker) => Rc::new(worker),
                 Err(error) => {
                     status.set(error);

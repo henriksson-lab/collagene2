@@ -331,6 +331,7 @@ pub(crate) fn build_resolved(
         warnings,
     })
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn build(inputs: &[PlanInput], r: &Request, w: Option<&Workspace>) -> Result<Report, Error> {
     source_preflight(
         &inputs

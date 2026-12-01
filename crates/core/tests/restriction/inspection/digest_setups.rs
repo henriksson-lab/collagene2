@@ -140,6 +140,39 @@ fn capture_roundtrips_native_archive_and_changes_only_one_attachment() {
     )
     .unwrap();
     assert_eq!(serde_json::to_value(&frame).unwrap(), original);
+    let revision = digest_setups::capture_revision(
+        &frame,
+        &recipe(&source, &report),
+        "Diagnostic double digest",
+        &report,
+    )
+    .unwrap();
+    let receipt = digest_setups::capture_native(
+        &frame,
+        &recipe(&source, &report),
+        "Diagnostic double digest",
+        &report,
+    )
+    .unwrap();
+    receipt.validate_receipt(&revision).unwrap();
+    assert_eq!(receipt.attachment_hash, hash);
+    assert_eq!(receipt.attachment.bytes, saved.attachments[&hash].bytes);
+    assert!(receipt.validate_receipt(&"0".repeat(64)).is_err());
+    let mut changed = receipt.clone();
+    changed.attachment.bytes[0] ^= 1;
+    assert!(changed.validate_receipt(&revision).is_err());
+    let mut renamed = frame.clone();
+    renamed.name.push('x');
+    assert_ne!(
+        digest_setups::capture_revision(
+            &renamed,
+            &recipe(&source, &report),
+            "Diagnostic double digest",
+            &report
+        )
+        .unwrap(),
+        revision
+    );
     let mut without = saved.clone();
     without.attachments.remove(&hash);
     assert_eq!(serde_json::to_value(without).unwrap(), original);

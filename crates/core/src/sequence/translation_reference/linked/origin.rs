@@ -142,7 +142,7 @@ pub(super) fn historical<'a>(
     protein_binding: &EventBinding,
     requested: &EventBinding,
 ) -> Result<&'a Molecule, Error> {
-    workspace.validate()?;
+    workspace.validate_receipt()?;
     let protein = model(workspace, protein_binding)?;
     if protein.sequence.alphabet() != Alphabet::Protein || declared_source(protein)? != *requested {
         return Err(bad("No matching declared translation source"));

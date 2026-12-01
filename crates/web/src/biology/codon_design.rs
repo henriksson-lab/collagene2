@@ -1,5 +1,5 @@
 //! Source-bound codon design with a separate independent candidate-check job.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     protocol::{
         request::Request,
@@ -52,7 +52,7 @@ fn preview(text: &str) -> String {
     shown
 }
 async fn compute(
-    worker: &CachedWorker,
+    worker: &NativeAnalysisSession,
     source: &Molecule,
     options: &DesignOptions,
     supplied: Option<Molecule>,
@@ -233,7 +233,7 @@ pub fn CodonDesignPanel(
     let status = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
-    let active = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let active = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     Effect::new(move |_| {
         let _ = (
@@ -296,7 +296,7 @@ pub fn CodonDesignPanel(
             if let Some(worker) = active.get_value() {
                 worker.close();
             }
-            let worker = match CachedWorker::new() {
+            let worker = match NativeAnalysisSession::new() {
                 Ok(v) => Rc::new(v),
                 Err(e) => {
                     status.set(e);

@@ -16,14 +16,14 @@ impl Scope {
             .map_err(|e| e.to_string())?;
         Ok(Self {
             epoch,
-            fingerprint: run_lineage::workspace_fingerprint(workspace)
+            fingerprint: run_lineage::workspace_receipt_fingerprint(workspace)
                 .map_err(|e| e.to_string())?,
             batch_hash,
         })
     }
     pub fn permit(&self, workspace: &Workspace, epoch: u64) -> Result<(), String> {
         if epoch != self.epoch
-            || run_lineage::workspace_fingerprint(workspace).map_err(|e| e.to_string())?
+            || run_lineage::workspace_receipt_fingerprint(workspace).map_err(|e| e.to_string())?
                 != self.fingerprint
         {
             return Err("Workspace or saved batch changed; reopen the layout editor.".into());

@@ -1,6 +1,7 @@
 //! One bounded evaluation over actual axes, local predicates and native receipts.
 use super::*;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn assess_declared(
     plan: &DesignPlan,
     budget: &mut DeclarationBudget,

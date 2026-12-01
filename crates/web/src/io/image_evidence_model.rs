@@ -4,7 +4,7 @@ use collagene_core::{
         image_evidence::{Binding, MAX_SOURCE_BYTES, Prepared, Summary},
         workspace::Workspace,
     },
-    material::lineage::workspace_fingerprint,
+    material::lineage::workspace_receipt_fingerprint,
 };
 use std::sync::{
     Arc,
@@ -20,7 +20,7 @@ pub struct Context {
 }
 impl Context {
     pub fn new(workspace: &Workspace, epoch: u64) -> Result<Self, String> {
-        let fingerprint = workspace_fingerprint(workspace).map_err(|e| e.to_string())?;
+        let fingerprint = workspace_receipt_fingerprint(workspace).map_err(|e| e.to_string())?;
         let document = workspace
             .documents
             .iter()

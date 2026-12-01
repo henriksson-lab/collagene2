@@ -111,7 +111,7 @@ impl Request {
         self.ivt.validate_for(source).map_err(rna_error)?;
         self.policy.validate()?;
         self.limits.validate()?;
-        let current = catalog::builtin_catalog()?;
+        let current = catalog::browsing_catalog()?;
         self.selection.validate_for(&current)?;
         if self.selection.enzymes.len() > MAX_ENZYMES || self.ivt.linearization.is_some() {
             return Err(Error::Format(
@@ -268,6 +268,7 @@ pub fn revision(source: &Molecule, request: &Request) -> Result<String, Error> {
 }
 
 /// Fresh source acquisition; no serialized TrackedDuplex enters the request.
+#[cfg(not(target_arch = "wasm32"))]
 fn material(source: &Molecule, input: &SourceInput) -> Result<(TrackedDuplex, bool), Error> {
     let (tracked, incomplete) = match input {
         SourceInput::Saved { origin } => {
@@ -457,6 +458,7 @@ fn one_conditions(
     Ok(one)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn assess(source: &Molecule, request: &Request) -> Result<Report, Error> {
     let context = revision(source, request)?;
     let catalog = catalog::builtin_catalog()?;
@@ -721,7 +723,7 @@ impl Report {
         self.request.limits.validate()?;
         size(self, self.request.limits.max_report_bytes)?;
         self.request.policy.validate()?;
-        let catalog = catalog::builtin_catalog()?;
+        let catalog = catalog::browsing_catalog()?;
         self.request.selection.validate_for(&catalog)?;
         let profile = ivt::profiles().map_err(rna_error)?.remove(0);
         if self.request.ivt.profile != profile.reference
@@ -897,6 +899,7 @@ impl Report {
         }
         Ok(())
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_for(&self, source: &Molecule, request: &Request) -> Result<(), Error> {
         self.validate_binding(&revision(source, request)?)?;
         let fresh = assess(source, request)?;

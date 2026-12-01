@@ -19,17 +19,17 @@ impl Scope {
         request: &graph::CaptureRequest,
         epoch: u64,
     ) -> Result<Self, String> {
-        graph::preflight(frame, request).map_err(|e| e.to_string())?;
+        graph::preflight_receipt(frame, request).map_err(|e| e.to_string())?;
         Ok(Self {
             context_revision: graph::revision(frame, request).map_err(|e| e.to_string())?,
-            fingerprint: collagene_core::material::lineage::workspace_fingerprint(frame)
+            fingerprint: collagene_core::material::lineage::workspace_receipt_fingerprint(frame)
                 .map_err(|e| e.to_string())?,
             epoch,
         })
     }
     pub fn permit(&self, current: &Workspace, epoch: u64) -> Result<(), String> {
         if epoch != self.epoch
-            || collagene_core::material::lineage::workspace_fingerprint(current)
+            || collagene_core::material::lineage::workspace_receipt_fingerprint(current)
                 .map_err(|e| e.to_string())?
                 != self.fingerprint
         {
@@ -91,7 +91,7 @@ pub fn initial_request(
         bindings,
         request: topo_preparation::initial_vector_request(&declared)?,
     };
-    graph::preflight(frame, &request).map_err(|e| e.to_string())?;
+    graph::preflight_receipt(frame, &request).map_err(|e| e.to_string())?;
     Ok(request)
 }
 
@@ -103,6 +103,23 @@ mod tests {
     use crate::cloning::methods::topo_preparation::SourceMode;
     use collagene_core::{cloning::topo, material::lineage::EventBinding};
     use collagene_model::{Molecule, Topology};
+    fn capture(
+        workspace: &Workspace,
+        chosen: &form::CaptureRequest,
+    ) -> Result<form::Captured, String> {
+        let materials = chosen
+            .template_origin
+            .clone()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let graphs = form::active_graph(&chosen.draft)
+            .into_iter()
+            .collect::<Vec<_>>();
+        let closed =
+            collagene_core::material::capsule::documentary_origins(workspace, &materials, &graphs)
+                .map_err(|e| e.to_string())?;
+        form::capture(workspace, chosen, closed)
+    }
     fn event(w: &Workspace, index: usize) -> EventBinding {
         let d = &w.documents[index];
         EventBinding {
@@ -170,7 +187,7 @@ mod tests {
             request: None,
             template_origin: None,
         };
-        let material = form::capture(&captured.workspace, &seed).unwrap();
+        let material = capture(&captured.workspace, &seed).unwrap();
         assert_eq!(material.inputs.len(), 1);
         let orientations = topo::inspect_orientations(
             &material.inputs,
@@ -226,7 +243,7 @@ mod tests {
         draft.forward_sequence = "unfinished 1e".into();
         draft.reverse_annealing = 0;
         assert!(form::external_sources(&draft).is_empty());
-        let resumed = form::capture(
+        let resumed = capture(
             &reopened,
             &form::CaptureRequest {
                 draft: draft.clone(),
@@ -305,10 +322,10 @@ mod tests {
             request: None,
             template_origin: None,
         };
-        form::capture(&captured.workspace, &chosen).unwrap();
+        capture(&captured.workspace, &chosen).unwrap();
         let mut same_document = draft.clone();
         same_document.insert_template = captured.workspace.documents[3].id.clone();
-        let explicit = form::capture(
+        let explicit = capture(
             &captured.workspace,
             &form::CaptureRequest {
                 draft: same_document,
@@ -333,10 +350,10 @@ mod tests {
             captured.workspace.documents[2].head,
             captured.workspace.documents[4].head
         );
-        assert!(form::capture(&captured.workspace, &alias).is_err());
+        assert!(capture(&captured.workspace, &alias).is_err());
         draft.graph.as_mut().unwrap().state_revision = "0".repeat(64);
         assert!(
-            form::capture(
+            capture(
                 &captured.workspace,
                 &form::CaptureRequest {
                     draft,

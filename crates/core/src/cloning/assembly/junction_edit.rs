@@ -193,7 +193,7 @@ pub fn intent_preflight(
     edits: &[Edit],
     workspace: Option<&crate::documents::workspace::Workspace>,
 ) -> Result<(), Error> {
-    assembly_intent::preflight(inputs, base, workspace)?;
+    assembly_intent::preflight_receipt(inputs, base, workspace)?;
     let trim = trims(base, edits, true)?;
     for (f, (a, b)) in base.fragments.iter().zip(trim) {
         if a.checked_add(b)
@@ -328,6 +328,7 @@ pub(crate) fn build_resolved(
         warnings,
     })
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn build_intent(
     inputs: &[PlanInput],
     base: &assembly_intent::Request,
@@ -501,6 +502,7 @@ pub(crate) fn prefix(m: &Molecule, f: &Fragment, h: usize) -> Result<String, Err
         Ok(bases)
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn design(inputs: &[PlanInput], r: &Request) -> Result<Report, Error> {
     let context_revision = design_revision(inputs, r)?;
     let intent = build_intent(inputs, &r.base, &r.edits, None)?;
@@ -593,6 +595,19 @@ fn warning_guard(w: &[String]) -> Result<(), Error> {
     Ok(())
 }
 impl Intent {
+    pub fn validate_sources(
+        &self,
+        inputs: &[PlanInput],
+        expected: &str,
+        workspace: Option<&crate::documents::workspace::Workspace>,
+    ) -> Result<(), Error> {
+        if intent_revision(inputs, &self.base_request, &self.edits, workspace)? != expected {
+            return Err(bad("original source declaration changed"));
+        }
+        self.validate_binding(expected)?;
+        assembly_intent::validate_reference_rows(inputs, &self.fragments)
+    }
+
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
         assembly_intent::shape(&self.base_request)?;
         if self.context_revision != expected

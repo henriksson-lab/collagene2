@@ -1,5 +1,5 @@
 //! Worker-backed, explicitly reviewed regeneration of the displayed actual trace.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::reads::scf_export_model::Review;
 use crate::reads::scf_export_model::Scope;
 use crate::reads::scf_export_model::safe_filename;
@@ -50,7 +50,7 @@ pub fn ScfExportControls(
     let acknowledged = RwSignal::new(false);
     let prepared = RwSignal::new(None::<Arc<Prepared>>);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let clean = alive.clone();
     on_cleanup(move || {
@@ -105,7 +105,7 @@ pub fn ScfExportControls(
                     return;
                 }
             };
-            let active = match CachedWorker::new() {
+            let active = match NativeAnalysisSession::new() {
                 Ok(w) => Rc::new(w),
                 Err(e) => {
                     status.set(e);

@@ -365,7 +365,7 @@ pub fn allocation_highwater(w: &Workspace, library_id: &str) -> Result<u64, Erro
 }
 /// Host precondition: decode/validate BOTH full drafts and attest every capture
 /// before calling. The native probe below only establishes identity/allocation.
-pub fn create(
+pub fn create_receipt(
     w: &Workspace,
     before_raw: Vec<u8>,
     after: &[u8],
@@ -373,6 +373,7 @@ pub fn create(
     mut sources: Vec<EventBinding>,
     impacts: Vec<Impact>,
 ) -> Result<Record, Error> {
+    w.validate_receipt()?;
     if sources.len() > MAX_SOURCES || impacts.len() > MAX_IMPACTS {
         return Err(Error::TooLarge);
     }
@@ -415,7 +416,7 @@ pub fn create(
         after_next_id: next.next_id,
         allocation_highwater: before.next_id.max(next.next_id),
         proposal_revision: proposal_revision.into(),
-        source_workspace_fingerprint: run_lineage::workspace_fingerprint(w)?,
+        source_workspace_fingerprint: run_lineage::workspace_receipt_fingerprint(w)?,
         sources,
         impacts,
     };
@@ -425,11 +426,12 @@ pub fn create(
 }
 /// Consumes a private frame and stages both attachments together. The host must
 /// install this complete result in one transaction after final live-context checks.
-pub fn install(mut w: Workspace, record: Record, after: Vec<u8>) -> Result<Commit, Error> {
+pub fn install_receipt(mut w: Workspace, record: Record, after: Vec<u8>) -> Result<Commit, Error> {
+    w.validate_receipt()?;
     crate::planning::combinatorial::workspace_guard(&w)?;
     record.validate()?;
     attest(&w, &record)?;
-    if run_lineage::workspace_fingerprint(&w)? != record.source_workspace_fingerprint
+    if run_lineage::workspace_receipt_fingerprint(&w)? != record.source_workspace_fingerprint
         || active(&w)?.0 != record.before_active_hash
     {
         return Err(bad(
@@ -497,4 +499,24 @@ pub fn install(mut w: Workspace, record: Record, after: Vec<u8>) -> Result<Commi
         after_hash: record.after_hash,
         source_workspace_fingerprint: record.source_workspace_fingerprint,
     })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn create(
+    w: &Workspace,
+    before_raw: Vec<u8>,
+    after: &[u8],
+    proposal_revision: &str,
+    sources: Vec<EventBinding>,
+    impacts: Vec<Impact>,
+) -> Result<Record, Error> {
+    w.validate()?;
+    create_receipt(w, before_raw, after, proposal_revision, sources, impacts)
+}
+#[cfg(not(target_arch = "wasm32"))]
+pub fn install(w: Workspace, record: Record, after: Vec<u8>) -> Result<Commit, Error> {
+    w.validate()?;
+    let result = install_receipt(w, record, after)?;
+    result.workspace.validate()?;
+    Ok(result)
 }

@@ -8,7 +8,7 @@ use crate::assembly::{
 use collagene_core::{
     cloning::assembly::library_history::Impact,
     documents::workspace::Workspace,
-    material::lineage::workspace_fingerprint,
+    material::lineage::workspace_receipt_fingerprint,
     planning::combinatorial::{batch::RowRequest, primer_proposals as native},
     verification::evidence::Status,
 };
@@ -85,7 +85,8 @@ impl Capture {
             limits: native::Limits::default(),
         };
         let context = native::revision(frame, &request).map_err(|error| error.to_string())?;
-        let fingerprint = workspace_fingerprint(frame).map_err(|error| error.to_string())?;
+        let fingerprint =
+            workspace_receipt_fingerprint(frame).map_err(|error| error.to_string())?;
         Ok(Self {
             before: Arc::new(before),
             request: Arc::new(request),
@@ -106,7 +107,9 @@ impl Capture {
         Ok(())
     }
     pub fn workspace_current(&self, frame: &Workspace) -> Result<(), String> {
-        if workspace_fingerprint(frame).map_err(|error| error.to_string())? != self.fingerprint {
+        if workspace_receipt_fingerprint(frame).map_err(|error| error.to_string())?
+            != self.fingerprint
+        {
             return Err("Workspace changed after the primer proposal.".into());
         }
         Ok(())

@@ -67,9 +67,26 @@ impl Operation {
     /// Apply the exact ordered actions as one reference transaction. Every
     /// intermediate is admitted before its next copy; callers receive nothing
     /// until the whole transaction succeeds.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn apply_all(source: &Molecule, actions: &[Self]) -> Result<Molecule, Error> {
-        Self::apply_all_native(source, actions, None).map(|(molecule, _)| molecule)
+        Self::apply_all_inner(
+            source,
+            actions,
+            None,
+            annotations::TransformAdmission::Native,
+        )
+        .map(|(molecule, _)| molecule)
     }
+    pub fn apply_all_receipt(source: &Molecule, actions: &[Self]) -> Result<Molecule, Error> {
+        Self::apply_all_inner(
+            source,
+            actions,
+            None,
+            annotations::TransformAdmission::Receipt,
+        )
+        .map(|(molecule, _)| molecule)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn apply_all_with_ancestry(
         source: &Molecule,
         source_event: &crate::material::lineage::EventBinding,
@@ -82,8 +99,12 @@ impl Operation {
         ),
         Error,
     > {
-        let (molecule, trace) =
-            Self::apply_all_native(source, actions, Some((source_event, budget)))?;
+        let (molecule, trace) = Self::apply_all_inner(
+            source,
+            actions,
+            Some((source_event, budget)),
+            annotations::TransformAdmission::Native,
+        )?;
         Ok((
             molecule,
             trace.ok_or_else(|| Error::Format("native edit trace was not requested".into()))?,
@@ -109,13 +130,14 @@ impl Operation {
         crate::encoding::bounded_json::preflight(&actions, MAX_EDIT_BYTES)?;
         crate::encoding::bounded_json::hash(&("collagene-reference-edit-v1", source, actions))
     }
-    fn apply_all_native(
+    fn apply_all_inner(
         source: &Molecule,
         actions: &[Self],
         trace: Option<(
             &crate::material::lineage::EventBinding,
             crate::verification::ancestry::TraceBudget,
         )>,
+        admission: annotations::TransformAdmission,
     ) -> Result<
         (
             Molecule,
@@ -151,7 +173,7 @@ impl Operation {
             let capture = recorder
                 .as_mut()
                 .is_some_and(|recorder| recorder.capture(&current));
-            let (product, receipt) = action.clone().execute(&current, capture)?;
+            let (product, receipt) = action.clone().execute(&current, capture, admission)?;
             if let Some(recorder) = &mut recorder {
                 recorder.record(index, action, &current, &product, receipt);
             }
@@ -228,13 +250,16 @@ impl Operation {
             Self::SetTopology { .. } => "SetTopology",
         }
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn apply(self, source: &Molecule) -> Result<Molecule, Error> {
-        self.execute(source, false).map(|(molecule, _)| molecule)
+        self.execute(source, false, annotations::TransformAdmission::Native)
+            .map(|(molecule, _)| molecule)
     }
     fn execute(
         self,
         source: &Molecule,
         capture: bool,
+        admission: annotations::TransformAdmission,
     ) -> Result<(Molecule, Option<Receipt>), Error> {
         self.preflight()?;
         collagene_model::bounds::native_frame_preflight(std::iter::once(source), MAX_EDIT_BYTES)?;
@@ -249,11 +274,19 @@ impl Operation {
             };
         }
         match self {
-            Self::ReverseComplement => observed!(
-                annotations::reverse_complement_with_projection(source),
-                annotations::reverse_complement(source),
-                Receipt::Projection
-            ),
+            Self::ReverseComplement => match admission {
+                annotations::TransformAdmission::Receipt => observed!(
+                    annotations::reverse_complement_receipt_with_projection(source),
+                    annotations::reverse_complement_receipt(source),
+                    Receipt::Projection
+                ),
+                #[cfg(not(target_arch = "wasm32"))]
+                annotations::TransformAdmission::Native => observed!(
+                    annotations::reverse_complement_with_projection(source),
+                    annotations::reverse_complement(source),
+                    Receipt::Projection
+                ),
+            },
             Self::ReplaceSequence {
                 start,
                 end,
@@ -283,16 +316,19 @@ impl Operation {
                 Receipt::Annotations
             ),
             Self::MergeAnnotations { request } => {
-                if capture {
-                    annotations::merge::apply_with_projection(source, &request).map(
-                        |(applied, identity)| {
-                            (applied.molecule, Some(Receipt::Annotations(identity)))
-                        },
-                    )
-                } else {
-                    annotations::merge::apply(source, &request)
-                        .map(|applied| (applied.molecule, None))
-                }
+                let result = match admission {
+                    annotations::TransformAdmission::Receipt => {
+                        annotations::merge::apply_receipt_with_projection(source, &request)
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    annotations::TransformAdmission::Native => {
+                        annotations::merge::apply_with_projection(source, &request)
+                    }
+                }?;
+                Ok((
+                    result.0.molecule,
+                    capture.then_some(Receipt::Annotations(result.1)),
+                ))
             }
             Self::PasteReference {
                 source: donor,

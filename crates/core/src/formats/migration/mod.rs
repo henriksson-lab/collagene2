@@ -1,5 +1,6 @@
 //! Reviewed, bounded sequence-file batches. Private parser results are the only
 //! apply authority; imported history never becomes native material evidence.
+#[cfg(not(target_arch = "wasm32"))]
 mod application;
 mod model;
 mod session;
@@ -7,7 +8,9 @@ use crate::encoding::bounded_json;
 use collagene_model::Error;
 pub use model::*;
 use serde::Serialize;
-pub use session::{Session, preflight};
+#[cfg(not(target_arch = "wasm32"))]
+pub use session::Session;
+pub use session::preflight;
 pub const ENGINE: &str = "sequence-migration-1";
 pub const MAX_ENTRIES: usize = 1000;
 pub const MAX_JOB_BYTES: usize = 64 << 20;

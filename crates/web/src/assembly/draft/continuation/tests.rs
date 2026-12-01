@@ -32,9 +32,12 @@ fn fixture(circular: bool) -> (Workspace, EventBinding, PinnedOrigin, Draft) {
     };
     let stock = Molecule::dna("Original template", "ACGACCCCGGGGTAAC", topology).unwrap();
     let target = Molecule::dna("Independent target", "ACGACCCCGGGGTAAC", topology).unwrap();
-    let frame =
-        Workspace::from_documents("Saved intermediate", vec![stock.clone(), target.clone()], 0)
-            .unwrap();
+    let frame = Workspace::from_document_receipts(
+        "Saved intermediate",
+        vec![stock.clone(), target.clone()],
+        0,
+    )
+    .unwrap();
     let event = |index: usize| {
         let document = &frame.documents[index];
         EventBinding {
@@ -217,7 +220,7 @@ fn equal_dna_other_event_cannot_receive_the_saved_origin_and_old_exact_event_sur
     );
     let unrelated = Arc::new(Capture::new(&frame, old.clone(), &stock_event, 0).unwrap());
     assert!(unrelated.prepare(pin.clone(), settings()).is_err());
-    let mut histories = DocumentHistory::restore_all(&frame).unwrap();
+    let mut histories = DocumentHistory::restore_receipts(&frame).unwrap();
     histories
         .iter_mut()
         .find(|history| history.id == event.document_id)

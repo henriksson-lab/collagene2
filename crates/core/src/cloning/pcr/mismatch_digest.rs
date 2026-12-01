@@ -63,7 +63,7 @@ pub fn source_preflight(
         crate::material::capsule::material_origins_preflight([origin])?;
         let workspace = workspace
             .ok_or_else(|| bad("the exact owning workspace is required for saved material"))?;
-        origin.validate_for_workspace(workspace, origin.event())?;
+        origin.validate_workspace_receipt(workspace, origin.event())?;
         if crate::material::run::resolve(workspace, origin.event())? != source {
             return Err(bad("source snapshot differs from its exact retained event"));
         }
@@ -95,7 +95,7 @@ pub fn source_preflight(
         &request.base.source_role,
         &[fragment],
     )?;
-    let catalog = catalog_digest::builtin_catalog()?;
+    let catalog = catalog_digest::browsing_catalog()?;
     catalog_digest::source_preflight(
         &catalog,
         &request.base.selection,
@@ -125,12 +125,19 @@ fn selectable(p: &verification::pcr::MutagenesisPreview) -> bool {
         && p.report.products[0].certain
         && !p.report.products[0].overlapping_domains
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(
     source: &Molecule,
     origin: Option<&MaterialOrigin>,
     request: &Request,
     workspace: Option<&crate::documents::workspace::Workspace>,
 ) -> Result<Preview, Error> {
+    if let Some(origin) = origin {
+        let workspace =
+            workspace.ok_or_else(|| bad("saved material requires its owning native workspace"))?;
+        origin.validate_for_workspace(workspace, origin.event())?;
+    }
+
     let context_revision = inspection_revision(source, origin, request, workspace)?;
     let mut origin_findings = Vec::new();
     let mut origin_findings_total = 0;
@@ -375,7 +382,7 @@ impl Preview {
                 if !same(m, &self.pcr.documents[0])? {
                     return Err(bad("selected amplicon differs"));
                 }
-                let catalog = catalog_digest::builtin_catalog()?;
+                let catalog = catalog_digest::browsing_catalog()?;
                 let enzymes = self
                     .request
                     .base

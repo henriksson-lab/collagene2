@@ -206,7 +206,7 @@ pub fn preflight(inputs: &[(&str, &Molecule)], r: &Request) -> Result<(), Error>
     // Fusion preparation does not model independently declared outer termini.
     junction::inserts(&r.base.base, &r.base.edits)?;
     junction::intent_preflight(inputs, &r.base.base, &r.base.edits, None)?;
-    let catalog = catalog_digest::builtin_catalog()?;
+    let catalog = catalog_digest::browsing_catalog()?;
     let mut retained = Vec::new();
     let mut work = 0usize;
     for row in &r.base.rows {
@@ -501,6 +501,7 @@ fn fusions(intent: &Intent, r: &Request, g: &[Geometry], k: usize) -> Result<Vec
         })
         .collect()
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn fixed(
     inputs: &[PlanInput],
     r: &Request,
@@ -775,6 +776,7 @@ struct NativeSearch {
     terminal: Vec<String>,
     k: usize,
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl NativeSearch {
     fn new(inputs: &[PlanInput], request: &Request) -> Result<Self, Error> {
         let context_revision = inspect_revision(inputs, request)?;
@@ -818,6 +820,7 @@ pub(crate) enum Visit {
 }
 /// One assignment/geometry kernel. The score owner receives each feasible
 /// candidate once and must admit its work before performing its bounded score.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn search(
     inputs: &[PlanInput],
     request: &Request,
@@ -926,6 +929,7 @@ pub(crate) fn search(
     report.validate_binding(&native.context_revision)?;
     Ok(report)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(inputs: &[PlanInput], request: &Request) -> Result<Report, Error> {
     search(
         inputs,
@@ -1000,6 +1004,7 @@ fn placements(
         })
         .collect()
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn materialize(
     inputs: &[PlanInput],
     r: &Request,
@@ -1294,7 +1299,7 @@ impl Materialized {
         {
             return Err(bad("materialized fusion set changed"));
         }
-        let catalog = catalog_digest::builtin_catalog()?;
+        let catalog = catalog_digest::browsing_catalog()?;
         let pin = catalog_digest::select(
             &catalog,
             &[self.request.base.enzyme.profile().name.to_ascii_lowercase()],

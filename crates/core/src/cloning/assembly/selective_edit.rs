@@ -354,6 +354,7 @@ pub fn design_revision(inputs: &[PlanInput], r: &Request) -> Result<String, Erro
     )?;
     crate::encoding::bounded_json::hash(&(ENGINE_VERSION, pins(inputs)?, r))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn design(inputs: &[PlanInput], r: &Request) -> Result<Report, Error> {
     let context_revision = design_revision(inputs, r)?;
     let intent = junction::build_intent(inputs, &r.base, &r.edits, None)?;

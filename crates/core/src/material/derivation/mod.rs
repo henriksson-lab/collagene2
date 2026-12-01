@@ -292,6 +292,7 @@ fn name(s: &str) -> Result<(), Error> {
 impl Derivation {
     /// Resolve a graph HANDLE through the canonical capsule owner only after its
     /// full eventual wrapper/model bytes fit this derivation's retained format.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn from_topo_graph(
         workspace: &Workspace,
         graph: &crate::cloning::topo::graph_history::Selection,
@@ -319,7 +320,7 @@ impl Derivation {
         options: &crate::cloning::topo::physical::projection::Options,
         name: &str,
     ) -> Result<String, Error> {
-        let fingerprint = run_lineage::workspace_fingerprint(workspace)?;
+        let fingerprint = run_lineage::workspace_receipt_fingerprint(workspace)?;
         graph_component::context(
             &fingerprint,
             graph,
@@ -553,7 +554,7 @@ impl Request {
                 selection.validate()?;
                 options.validate()?;
                 if let Some(conditions) = conditions {
-                    conditions.validate_for(&catalog_digest::builtin_catalog()?, selection)?;
+                    conditions.validate_for(&catalog_digest::browsing_catalog()?, selection)?;
                 }
                 if *fragment_index >= options.max_fragments {
                     return Err(bad("fragment index exceeds declared bounds"));
@@ -803,6 +804,7 @@ fn limitations(
 }
 /// Only native, freshly executed sources may reach this adapter. Root's generic
 /// material resolver preserves both saved Run and Derived ancestry.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn fresh_source(
     source: &Molecule,
     origin: &SourceOrigin,
@@ -862,8 +864,9 @@ fn request_source(source: &Molecule, request: &Request) -> Result<(), Error> {
     }
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preflight(w: &Workspace, request: &Request) -> Result<(), Error> {
-    request.validate_shallow()?;
+    preflight_receipt(w, request)?;
     w.validate()?;
     crate::material::capsule::validate_derived_request_origins(w, request)?;
     for source in &request.sources {
@@ -873,13 +876,27 @@ pub fn preflight(w: &Workspace, request: &Request) -> Result<(), Error> {
         } else {
             request_source(molecule, request)?;
         }
-        let doc = w
+    }
+    Ok(())
+}
+/// Bounded declaration and exact-source admission for an editor receipt.
+/// Native preflight separately attests closed origins and source chemistry.
+pub fn preflight_receipt(w: &Workspace, request: &Request) -> Result<(), Error> {
+    request.validate_shallow()?;
+    w.validate_receipt()?;
+    for source in &request.sources {
+        run_material::resolve(w, &source.event)?;
+        source.origin.validate_shallow_for(&source.event)?;
+        if let SourceOrigin::Saved(origin) = &source.origin {
+            origin.validate_workspace_receipt(w, &source.event)?;
+        }
+        let document = w
             .documents
             .iter()
-            .find(|d| d.id == source.event.document_id)
+            .find(|document| document.id == source.event.document_id)
             .ok_or_else(|| bad("source document absent"))?;
-        if doc.head != source.event.revision
-            || doc.head_event.as_deref() != Some(source.event.event_id.as_str())
+        if document.head != source.event.revision
+            || document.head_event.as_deref() != Some(source.event.event_id.as_str())
         {
             return Err(bad("source head changed; recapture the selected document"));
         }
@@ -887,7 +904,7 @@ pub fn preflight(w: &Workspace, request: &Request) -> Result<(), Error> {
     if w.attachments.len() >= crate::documents::workspace::MAX_ATTACHMENTS
         || w.attachments
             .values()
-            .filter(|a| a.kind == WORKSPACE_ATTACHMENT_KIND)
+            .filter(|attachment| attachment.kind == WORKSPACE_ATTACHMENT_KIND)
             .count()
             >= MAX_RECORDS
     {
@@ -896,13 +913,18 @@ pub fn preflight(w: &Workspace, request: &Request) -> Result<(), Error> {
     Ok(())
 }
 pub fn revision(w: &Workspace, request: &Request) -> Result<String, Error> {
-    preflight(w, request)?;
+    request.validate_shallow()?;
+    w.validate_receipt()?;
+    for source in &request.sources {
+        run_material::resolve(w, &source.event)?;
+    }
     context(
-        &run_lineage::workspace_fingerprint(w)?,
+        &run_lineage::workspace_receipt_fingerprint(w)?,
         request,
         verification::ENGINE_VERSION,
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn fresh_template(
     source: &Molecule,
     request: &Request,
@@ -1293,9 +1315,10 @@ fn fresh_template(
         findings_truncated,
     })
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn prepare_install(w: &Workspace, request: &Request) -> Result<PreparedInstallation, Error> {
     let context_revision = revision(w, request)?;
-    let fingerprint = run_lineage::workspace_fingerprint(w)?;
+    let fingerprint = run_lineage::workspace_receipt_fingerprint(w)?;
     let snapshots = workspace_snapshots(w, request)?;
     let fresh = fresh(&snapshots, request, &context_revision)?;
     let histories = DocumentHistory::restore_all(w)?;
@@ -1433,6 +1456,7 @@ pub fn prepare_install(w: &Workspace, request: &Request) -> Result<PreparedInsta
         receipt,
     })
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn install(w: &Workspace, request: &Request) -> Result<Installed, Error> {
     let prepared = prepare_install(w, request)?;
     Ok(Installed {
@@ -1519,6 +1543,7 @@ pub(crate) fn attest_record_shallow(
     }
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn validate_workspace_records(w: &Workspace) -> Result<(), Error> {
     if w.attachments.values().any(|asset| {
         asset.kind.starts_with("material-derivation-v") && asset.kind != WORKSPACE_ATTACHMENT_KIND
@@ -1583,6 +1608,7 @@ pub(crate) fn documentary_capsule_parts(
     run_material::resolve(w, product)?;
     Ok((hash, record))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn capsule(w: &Workspace, product: &EventBinding) -> Result<Capsule, Error> {
     let mut roots = crate::material::capsule::documentary_origins(
         w,
@@ -1596,6 +1622,7 @@ pub fn capsule(w: &Workspace, product: &EventBinding) -> Result<Capsule, Error> 
     let _fresh = reconstruct(w, product)?;
     Ok(result)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn validate_capsule_for_workspace(
     w: &Workspace,
     capsule: &Capsule,
@@ -1606,12 +1633,14 @@ pub fn validate_capsule_for_workspace(
     }
     crate::material::capsule::validate_derived_capsule_origins(w, capsule)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn replay(capsule: &Capsule, reference: &Molecule) -> Result<FreshMaterial, Error> {
     capsule.validate_documentary()?;
     let record = load_record_shallow(&capsule.record_bytes)?;
     replay_fields(&record, &capsule.source_snapshots, reference)
 }
 /// Capture actual current derivation projections and nested saved-source receipts.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn replay_scoped(
     capsule: &Capsule,
     reference: &Molecule,
@@ -1667,6 +1696,7 @@ fn validate_replayed(
     }
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn replay_fields(
     record: &Record,
     source: &[SourceSnapshot],
@@ -1682,6 +1712,7 @@ fn replay_fields(
     validate_replayed(record, reference, &fresh)?;
     Ok(fresh)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn reconstruct(w: &Workspace, product: &EventBinding) -> Result<FreshMaterial, Error> {
     w.validate()?;
     let (_, record) = record_for(w, product)?;
@@ -1740,6 +1771,32 @@ impl Receipt {
         encoded(self, MAX_RECORD_BYTES)?;
         Ok(())
     }
+    pub fn validate_archive_receipt(&self, w: &Workspace) -> Result<(), Error> {
+        self.validate_binding(&self.context_revision)?;
+        w.validate_receipt()?;
+        run_material::resolve(w, &self.product)?;
+        for source in &self.sources {
+            run_material::resolve(w, &source.event)?;
+        }
+        let asset = w
+            .attachments
+            .get(&self.record_hash)
+            .ok_or_else(|| bad("missing installed record"))?;
+        if asset.kind != WORKSPACE_ATTACHMENT_KIND {
+            return Err(bad("installed record role differs"));
+        }
+        if let Some(hash) = &self.primer_attachment {
+            let asset = w
+                .attachments
+                .get(hash)
+                .ok_or_else(|| bad("missing installed primers"))?;
+            if asset.kind != crate::formats::oligos::TABLE_KIND {
+                return Err(bad("installed primer role differs"));
+            }
+        }
+        Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_archive(&self, w: &Workspace) -> Result<(), Error> {
         self.validate_binding(&self.context_revision)?;
         w.validate()?;
@@ -1785,10 +1842,8 @@ impl Receipt {
                         && evidence.report.options == *options
                 })
                 .ok_or_else(|| bad("receipt drops the declared documentary reaction setup"))?;
-            evidence.report.validate_for(
-                &catalog_digest::builtin_catalog()?,
-                selection,
-                options,
+            evidence.report.validate_binding(
+                &crate::cloning::restriction::conditions::documentary_revision(selection, options)?,
             )?;
         }
         if self.primer_attachment.is_some() != record.request.save_primers {
@@ -1818,6 +1873,17 @@ impl Receipt {
     }
 }
 impl Installed {
+    pub fn validate_receipt(&self, expected: &str) -> Result<(), Error> {
+        self.receipt.validate_binding(expected)?;
+        if self.archive.len() > crate::documents::workspace::MAX_ARCHIVE_BYTES
+            || !crate::documents::workspace::is_workspace_archive(&self.archive)
+        {
+            return Err(bad("invalid installed archive envelope"));
+        }
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
         self.receipt.validate_binding(expected)?;
         let w = crate::documents::workspace::load_workspace(&self.archive)?;
@@ -1919,9 +1985,9 @@ fn workspace_source<'a>(
         SourceOrigin::OriginalReference => None,
         SourceOrigin::Saved(origin) => Some(origin),
     })?;
-    w.validate()?;
+    w.validate_receipt()?;
     if let SourceOrigin::Saved(origin) = origin {
-        origin.validate_for_workspace(w, source)?;
+        origin.validate_workspace_receipt(w, source)?;
     }
     let molecule = run_material::resolve(w, source)?;
     source_origin_preflight(molecule, origin)?;
@@ -2005,6 +2071,7 @@ fn workspace_snapshots(w: &Workspace, request: &Request) -> Result<Vec<SourceSna
         })
         .collect()
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn fresh(
     snapshots: &[SourceSnapshot],
     request: &Request,
@@ -2014,6 +2081,7 @@ fn fresh(
     let mut replay = verification::replay_budget::ReplayBudget::plan_local(&mut cleavage);
     fresh_observed(snapshots, request, revision, &mut None, &mut replay)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn fresh_observed(
     snapshots: &[SourceSnapshot],
     request: &Request,

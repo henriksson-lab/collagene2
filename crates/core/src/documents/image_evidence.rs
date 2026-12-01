@@ -510,11 +510,11 @@ impl Prepared {
     /// No codec is invoked. The host must bind the worker response to its request
     /// and current workspace CAS; this method also rejects a changed document head.
     pub fn apply_to(&self, workspace: &Workspace) -> Result<Capture, Error> {
-        workspace.validate()?;
+        workspace.validate_receipt()?;
         let record = self.record()?;
         record.association.validate_selected(workspace)?;
         let source_workspace_fingerprint =
-            crate::material::lineage::workspace_fingerprint(workspace)?;
+            crate::material::lineage::workspace_receipt_fingerprint(workspace)?;
         let mut additions = BTreeMap::new();
         stage(
             &mut additions,
@@ -574,7 +574,7 @@ impl Prepared {
         for (key, asset) in additions {
             next.attachments.entry(key).or_insert(asset);
         }
-        next.validate()?;
+        next.validate_receipt()?;
         record.validate(&next)?;
         Ok(Capture {
             source_workspace_fingerprint,
@@ -608,7 +608,7 @@ pub struct ImageEvidence<'w> {
 }
 impl<'w> ImageEvidence<'w> {
     pub fn new(workspace: &'w Workspace) -> Result<Self, Error> {
-        workspace.validate()?;
+        workspace.validate_receipt()?;
         Ok(Self { workspace })
     }
     pub fn list(&self) -> Result<Vec<Summary>, Error> {

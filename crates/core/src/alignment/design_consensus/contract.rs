@@ -77,7 +77,7 @@ impl Request {
     }
     pub fn validate(&self, workspace: &Workspace) -> Result<(), Error> {
         self.shape()?;
-        workspace.validate()?;
+        workspace.validate_receipt()?;
         let (design, consensus) = self.sources(workspace)?;
         collagene_model::bounds::model_preflight(&[design, consensus])?;
         design.validate()?;
@@ -103,7 +103,7 @@ pub(super) fn revision(workspace: &Workspace, request: &Request) -> Result<Strin
     request.validate(workspace)?;
     bounded_json::hash(&(
         ENGINE_VERSION,
-        lineage::workspace_fingerprint(workspace)?,
+        lineage::workspace_receipt_fingerprint(workspace)?,
         request,
     ))
 }
@@ -133,7 +133,7 @@ impl Evidence {
     }
     /// Rebind retained semantic evidence to historical immutable events. This
     /// deliberately does not compare a pre-capture workspace fingerprint.
-    pub fn validate_sources(
+    pub fn validate_source_receipt(
         &self,
         workspace: &Workspace,
         pairwise: &review::Report,
@@ -142,14 +142,21 @@ impl Evidence {
         self.request.validate(workspace)?;
         let (design, consensus) = self.request.sources(workspace)?;
         pairwise.validate_sources(design, consensus)?;
-        let actual = [
-            super::provenance::capture(SourceRole::Design, &self.request.design, design),
-            super::provenance::capture(SourceRole::Consensus, &self.request.consensus, consensus),
-        ];
-        if self.provenance.as_slice() != actual.as_slice() {
-            return Err(bad(
-                "Retained source provenance differs from its immutable events",
-            ));
+        for (receipt, role, event, molecule) in [
+            (
+                &self.provenance[0],
+                SourceRole::Design,
+                &self.request.design,
+                design,
+            ),
+            (
+                &self.provenance[1],
+                SourceRole::Consensus,
+                &self.request.consensus,
+                consensus,
+            ),
+        ] {
+            super::provenance::validate_receipt(receipt, role, event, molecule)?;
         }
         for row in &self.cds {
             if row.design_translation.is_some() {
@@ -164,6 +171,26 @@ impl Evidence {
                     return Err(bad("Retained translated CDS annotation/source pin changed"));
                 }
             }
+        }
+        Ok(())
+    }
+    /// Native source admission also reparses retained original records.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn validate_sources(
+        &self,
+        workspace: &Workspace,
+        pairwise: &review::Report,
+    ) -> Result<(), Error> {
+        self.validate_source_receipt(workspace, pairwise)?;
+        let (design, consensus) = self.request.sources(workspace)?;
+        let actual = [
+            super::provenance::capture(SourceRole::Design, &self.request.design, design),
+            super::provenance::capture(SourceRole::Consensus, &self.request.consensus, consensus),
+        ];
+        if self.provenance.as_slice() != actual.as_slice() {
+            return Err(bad(
+                "Retained source provenance differs from its immutable events",
+            ));
         }
         Ok(())
     }
@@ -353,7 +380,8 @@ impl Report {
         let expected = revision(workspace, request)?;
         self.validate_binding(&expected)?;
         if &self.evidence.request != request
-            || self.evidence.workspace_fingerprint != lineage::workspace_fingerprint(workspace)?
+            || self.evidence.workspace_fingerprint
+                != lineage::workspace_receipt_fingerprint(workspace)?
         {
             return Err(bad("Semantic request/workspace binding changed"));
         }
@@ -361,6 +389,7 @@ impl Report {
         self.pairwise.validate_sources(design, consensus)
     }
     /// Explicit heavy reassessment of imported evidence.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_for(&self, workspace: &Workspace, request: &Request) -> Result<(), Error> {
         self.validate_request(workspace, request)?;
         if self.evidence.evidence_revision

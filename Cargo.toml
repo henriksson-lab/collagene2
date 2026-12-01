@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/core", "crates/web", "crates/worker", "crates/mcp", "crates/sources", "crates/source-gateway", "crates/protocol-units", "crates/enzyme-catalog", "crates/web-assets", "crates/model", "crates/recombination", "crates/read-alignments", "crates/variants", "crates/topo", "crates/local-storage", "crates/view-layout", "crates/map-label-layout", "crates/genomic-index", "crates/lab-library", "crates/library-protocol", "crates/library-sharing", "crates/library-host", "crates/server", "crates/library-sync", "crates/repository", "crates/desktop-protocol", "crates/desktop-host", "crates/desktop", "crates/desktop-credentials", "crates/desktop-sync-protocol", "crates/desktop-sync-host", "crates/desktop-mcp", "crates/design-exchange", "crates/structures", "crates/rna-chemistry", "crates/protein-liabilities", "crates/antibody-numbering", "crates/image-evidence", "crates/assembly-standards", "crates/oligo-binding"]
+members = ["crates/analysis-transport", "crates/analysis-host", "crates/core", "crates/web", "crates/mcp", "crates/sources", "crates/source-gateway", "crates/protocol-units", "crates/enzyme-catalog", "crates/web-assets", "crates/model", "crates/recombination", "crates/read-alignments", "crates/variants", "crates/topo", "crates/local-storage", "crates/view-layout", "crates/map-label-layout", "crates/genomic-index", "crates/lab-library", "crates/library-protocol", "crates/library-sharing", "crates/library-host", "crates/server", "crates/library-sync", "crates/repository", "crates/desktop-protocol", "crates/desktop-host", "crates/desktop", "crates/desktop-credentials", "crates/desktop-sync-protocol", "crates/desktop-sync-host", "crates/desktop-mcp", "crates/design-exchange", "crates/structures", "crates/rna-chemistry", "crates/protein-liabilities", "crates/antibody-numbering", "crates/image-evidence", "crates/assembly-standards", "crates/oligo-binding"]
 default-members = ["crates/core"]
 resolver = "2"
 
@@ -24,8 +24,8 @@ codegen-units = 1
 [profile.dev.package."*"]
 opt-level = 2
 
-# Delivered Trunk WASM needs dead-code optimization to fit the bounded worker
-# bundle. Ordinary native/WASM cargo check, dev and test profiles stay unchanged.
+# Development frontend assets need dead-code optimization. Heavy execution and
+# reference data belong to native hosts; full size optimization is for releases.
 [profile.frontend]
 inherits = "dev"
 opt-level = 1

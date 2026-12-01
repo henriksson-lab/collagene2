@@ -3,28 +3,26 @@ mod asset_compatibility;
 fn main() {
     println!("cargo:rerun-if-changed=tauri.conf.json");
     println!("cargo:rerun-if-changed=capabilities");
-    println!("cargo:rerun-if-changed=../../dist");
-    // Package a fresh frontend, never the historical public-server worker archive.
+    println!("cargo:rerun-if-env-changed=TAURI_CONFIG");
+    let (config, config_root) = tauri_codegen::get_config(Path::new("tauri.conf.json"))
+        .expect("read the effective Collagene desktop configuration");
+    let Some(tauri_utils::config::FrontendDist::Directory(frontend)) = config.build.frontend_dist
+    else {
+        panic!("desktop requires a directory of current native-execution frontend assets");
+    };
+    let frontend = config_root.join(frontend);
+    println!("cargo:rerun-if-changed={}", frontend.display());
+    // Validate the same effective asset directory that Tauri will embed.
     // No generated files or frontend bytes are changed by this check.
-    let frontend = Path::new("../../dist");
     let mut count = 0;
     let mut total = 0;
-    check_assets(frontend, 0, &mut count, &mut total)
-        .expect("prepare a fresh confined ../../dist before building Collagene desktop");
+    check_assets(&frontend, 0, &mut count, &mut total)
+        .expect("prepare a fresh confined frontend directory before building Collagene desktop");
     assert!(
         frontend.join("index.html").is_file(),
         "desktop frontend requires dist/index.html"
     );
-    asset_compatibility::check_native_bridge(frontend).expect("desktop requires a fresh main Leptos WASM with its native collagene_rpc bridge; browser-only assets cannot provide durable storage in an ephemeral desktop window");
-    if let Ok(workers) = fs::read_dir(frontend.join("workers")) {
-        let versions = workers
-            .collect::<Result<Vec<_>, _>>()
-            .expect("read current worker directory");
-        assert!(
-            versions.len() <= 1,
-            "desktop dist must contain only the current worker version; use a fresh Trunk output rather than the public history snapshot"
-        );
-    }
+    asset_compatibility::check_native_bridge(&frontend).expect("desktop requires current native-execution assets and main Leptos WASM with its collagene_rpc bridge");
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .app_manifest(tauri_build::AppManifest::new().commands(&["collagene_rpc"])),

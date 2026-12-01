@@ -1,6 +1,6 @@
 use super::model::{self, Capture, Draft};
 use crate::{
-    platform::worker::CachedWorker,
+    platform::analysis::NativeAnalysisSession,
     restriction::digest_product::{MaterialCreationSource, MaterialOpenRequest, MaterialOpener},
     sources::identity::SourceInfo,
 };
@@ -38,7 +38,7 @@ pub(crate) fn GraphComponentPicker(
     let status = RwSignal::new(String::new());
     let graph_page = RwSignal::new(0usize);
     let page = RwSignal::new(0usize);
-    let active = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let active = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -78,7 +78,7 @@ pub(crate) fn GraphComponentPicker(
         let prepared = (|| -> Result<_, String> {
             let frame = get_workspace.run(())?;
             let revision = graph::list_revision(&frame).map_err(|error| error.to_string())?;
-            let worker = Rc::new(CachedWorker::new()?);
+            let worker = Rc::new(NativeAnalysisSession::new()?);
             Ok((frame, revision, worker))
         })();
         let (frame, revision, worker) = match prepared {
@@ -162,7 +162,7 @@ pub(crate) fn GraphComponentPicker(
             let frame = get_workspace.run(())?;
             let revision =
                 graph::inspect_revision(&frame, &selected).map_err(|error| error.to_string())?;
-            let worker = Rc::new(CachedWorker::new()?);
+            let worker = Rc::new(NativeAnalysisSession::new()?);
             Ok((frame, revision, worker))
         })();
         let (frame, revision, worker) = match prepared {

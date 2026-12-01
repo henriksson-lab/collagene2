@@ -257,7 +257,7 @@ fn context(fp: &str, r: &Request) -> Result<String, Error> {
 pub fn preview_revision(w: &Workspace, r: &Request) -> Result<String, Error> {
     r.validate()?;
     layouts_bound(w)?;
-    context(&run_lineage::workspace_fingerprint(w)?, r)
+    context(&run_lineage::workspace_receipt_fingerprint(w)?, r)
 }
 struct Cache<'a> {
     w: &'a Workspace,
@@ -394,13 +394,15 @@ fn resolve<'a>(
     }
     Ok((out, cache))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview(w: &Workspace, r: &Request) -> Result<Layout, Error> {
+    w.validate()?;
     let revision = preview_revision(w, r)?;
     let (resolved, _) = resolve(w, r)?;
     let result = Layout {
         schema_version: 1,
         engine_version: ENGINE_VERSION.into(),
-        source_workspace_fingerprint: run_lineage::workspace_fingerprint(w)?,
+        source_workspace_fingerprint: run_lineage::workspace_receipt_fingerprint(w)?,
         context_revision: revision.clone(),
         request: r.clone(),
         resolved,
@@ -466,7 +468,7 @@ impl Layout {
     pub fn validate_for_workspace(&self, w: &Workspace) -> Result<(), Error> {
         self.validate_binding(&self.context_revision)?;
         layouts_bound(w)?;
-        w.validate()?;
+        w.validate_receipt()?;
         let (actual, _) = resolve(w, &self.request)?;
         if encode(&actual)? != encode(&self.resolved)? {
             return Err(bad(
@@ -502,9 +504,11 @@ pub fn load(w: &Workspace, h: &str) -> Result<Layout, Error> {
     r.validate_for_workspace(w)?;
     Ok(r)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn list(w: &Workspace) -> Result<Vec<Summary>, Error> {
-    layouts_bound(w)?;
     w.validate()?;
+    layouts_bound(w)?;
+    w.validate_receipt()?;
     w.attachments
         .iter()
         .filter(|(_, a)| a.kind == KIND)
@@ -520,7 +524,9 @@ pub fn list(w: &Workspace) -> Result<Vec<Summary>, Error> {
         })
         .collect()
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn capture(w: &Workspace, r: &Request) -> Result<Capture, Error> {
+    w.validate()?;
     if w.attachments.values().filter(|a| a.kind == KIND).count() >= MAX_LAYOUTS {
         return Err(Error::TooLarge);
     }
@@ -573,7 +579,9 @@ impl Capture {
         self.layout.validate_for_workspace(&self.workspace)?;
         let mut original = self.workspace.clone();
         original.attachments.remove(&self.attachment_hash);
-        if run_lineage::workspace_fingerprint(&original)? != self.source_workspace_fingerprint {
+        if run_lineage::workspace_receipt_fingerprint(&original)?
+            != self.source_workspace_fingerprint
+        {
             return Err(bad(
                 "capture changed source workspace beyond its single layout attachment",
             ));
@@ -702,7 +710,9 @@ fn profile(f: ExportFormat) -> (&'static str, &'static str) {
         ExportFormat::Pdf => ("pdf", "application/pdf"),
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export(w: &Workspace, h: &str, f: ExportFormat) -> Result<Exported, Error> {
+    w.validate()?;
     let l = load(w, h)?;
     let mut order = (0..l.request.assignments.len()).collect::<Vec<_>>();
     order.sort_by_key(|i| l.request.assignments[*i].well);

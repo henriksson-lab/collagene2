@@ -4,12 +4,12 @@ use crate::assembly::draft::model::Draft;
 use crate::assembly::library::assembly_batch_projection;
 use crate::cloning::preparation::golden_gate_pool_form::CandidateIntent;
 use crate::cloning::preparation::golden_gate_pool_form::PoolForm;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     cloning::golden_gate::reaction,
     documents::workspace::Workspace,
     material::lineage as run_lineage,
-    planning::combinatorial::{self as design, Recipe, batch::RowRequest},
+    planning::combinatorial::{self as design, batch::RowRequest},
     protocol::{
         request::Request,
         schema::{AnalysisJob, AnalysisResult},
@@ -32,6 +32,37 @@ struct Evidence {
     source_revision: String,
     report: reaction::Report,
     pool: Option<Arc<collagene_core::cloning::golden_gate::GoldenGateReport>>,
+}
+
+async fn resolve_pool(
+    worker: &NativeAnalysisSession,
+    design: design::Design,
+    construct: design::SelectedConstruct,
+    workspace: Workspace,
+) -> Result<design::pool_resolution::PoolResolution, String> {
+    let revision = design::pool_resolution::revision(&design, &construct, &workspace)
+        .map_err(|error| error.to_string())?;
+    let response = worker
+        .ask(Request {
+            id: 0,
+            revision: revision.clone(),
+            job: AnalysisJob::ResolveCombinatorialPool {
+                workspace: Box::new(workspace),
+                design,
+                construct,
+            },
+        })
+        .await?;
+    match response.result {
+        AnalysisResult::CombinatorialPoolResolved(resolved) => {
+            resolved
+                .validate_receipt(&revision)
+                .map_err(|error| error.to_string())?;
+            Ok(resolved)
+        }
+        AnalysisResult::Error(error) => Err(error),
+        _ => Err("Unexpected construct resolution response.".into()),
+    }
 }
 
 #[component]
@@ -57,7 +88,7 @@ pub fn AssemblyPoolView(
     let probe_page = RwSignal::new(0usize);
     let inspected = RwSignal::new(None::<usize>);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup_alive = alive.clone();
     on_cleanup(move || {
@@ -92,7 +123,8 @@ pub fn AssemblyPoolView(
                 "The construct, source or options changed; inspect the reaction again.".into(),
             );
         }
-        if run_lineage::workspace_fingerprint(&snapshot.run(())?).map_err(|e| e.to_string())?
+        if run_lineage::workspace_receipt_fingerprint(&snapshot.run(())?)
+            .map_err(|e| e.to_string())?
             != saved.fingerprint
         {
             return Err("The workspace changed; inspect the construct's reaction again.".into());
@@ -162,35 +194,19 @@ pub fn AssemblyPoolView(
                 .ok_or("The active construct is not in the matrix.")??;
             let frame = snapshot.run(())?;
             let fingerprint =
-                run_lineage::workspace_fingerprint(&frame).map_err(|e| e.to_string())?;
-            let resolved = design::resolve_pool(catalog, row, &frame).map_err(|e| e.to_string())?;
-            let Recipe::GoldenGatePool {
-                request,
-                source_revision,
-                ..
-            } = resolved.recipe
-            else {
-                return Err("Enable finite pool settings for this construct first.".into());
-            };
-            let revision = reaction::inspect_revision(&resolved.inputs, &resolved.target, &request)
-                .map_err(|e| e.to_string())?;
-            let worker = Rc::new(CachedWorker::new()?);
+                run_lineage::workspace_receipt_fingerprint(&frame).map_err(|e| e.to_string())?;
+            let worker = Rc::new(NativeAnalysisSession::new()?);
             Ok((
                 original,
                 epoch.get_untracked(),
                 fingerprint,
-                source_revision,
-                revision,
+                catalog.clone(),
+                row.clone(),
+                frame,
                 worker,
-                AnalysisJob::InspectGoldenGateReaction {
-                    inputs: resolved.inputs,
-                    target: resolved.target,
-                    request,
-                },
             ))
         })();
-        let (original, saved_epoch, fingerprint, source_revision, revision, w, job) = match prepared
-        {
+        let (original, saved_epoch, fingerprint, catalog, construct, frame, w) = match prepared {
             Ok(value) => value,
             Err(error) => {
                 status.set(error);
@@ -209,13 +225,38 @@ pub fn AssemblyPoolView(
         );
         let alive = inspect_alive.clone();
         spawn_local(async move {
-            let response = w
-                .ask(Request {
-                    id: token,
-                    revision: revision.clone(),
-                    job,
-                })
-                .await;
+            let response = async {
+                let resolved = resolve_pool(&w, catalog, construct, frame).await?;
+                if !alive.load(Ordering::Relaxed)
+                    || generation.try_get_untracked() != Some(token)
+                    || epoch.get_untracked() != saved_epoch
+                    || draft.get_untracked() != original
+                    || run_lineage::workspace_receipt_fingerprint(&snapshot.run(())?)
+                        .map_err(|error| error.to_string())?
+                        != fingerprint
+                {
+                    return Err("Construct or workspace changed during resolution.".to_string());
+                }
+                let revision = reaction::inspect_revision(
+                    &resolved.inputs,
+                    &resolved.target,
+                    &resolved.request,
+                )
+                .map_err(|error| error.to_string())?;
+                let response = w
+                    .ask(Request {
+                        id: token,
+                        revision: revision.clone(),
+                        job: AnalysisJob::InspectGoldenGateReaction {
+                            inputs: resolved.inputs,
+                            target: resolved.target,
+                            request: resolved.request,
+                        },
+                    })
+                    .await?;
+                Ok((response, revision, resolved.source_revision))
+            }
+            .await;
             w.close();
             if !alive.load(Ordering::Relaxed) || generation.get_untracked() != token {
                 return;
@@ -223,7 +264,7 @@ pub fn AssemblyPoolView(
             pending.set(false);
             worker.set_value(None);
             let result = (|| -> Result<Arc<Evidence>, String> {
-                let response = response?;
+                let (response, revision, source_revision) = response?;
                 if response.id != token || response.revision != revision {
                     return Err("Reaction response differs from its request.".into());
                 }
@@ -331,11 +372,12 @@ pub fn AssemblyPoolView(
             })
         })
     });
+    let handoff_alive = alive.clone();
     let handoff = Callback::new(move |finalize: bool| {
-        let result = (|| -> Result<(), String> {
-            if busy.get_untracked() {
-                return Err("Finish the current workspace operation first.".into());
-            }
+        if busy.get_untracked() || pending.get_untracked() {
+            return;
+        }
+        let prepared = (|| -> Result<_, String> {
             let original = draft.get_untracked();
             let active = original
                 .alternatives
@@ -348,57 +390,110 @@ pub fn AssemblyPoolView(
                 .request
                 .design
                 .as_ref()
-                .ok_or("Capture source alternatives first.")?;
+                .ok_or("Capture source alternatives first.")?
+                .clone();
             let construct = projected
                 .request
                 .rows
                 .iter()
                 .find_map(|row| match row {
-                    RowRequest::Ready(row) if row.id == active => Some(Ok(row)),
+                    RowRequest::Ready(row) if row.id == active => Some(Ok(row.clone())),
                     RowRequest::DraftError { id, message, .. } if id == &active => {
                         Some(Err(message.clone()))
                     }
                     _ => None,
                 })
                 .ok_or("The active construct is unavailable.")??;
-            let resolved = design::resolve_pool(catalog, construct, &snapshot.run(())?)
-                .map_err(|e| e.to_string())?;
-            let plan = resolved.compile().map_err(|e| e.to_string())?;
-            let intent = match resolved
-                .intent
-                .ok_or("An independent original-source target is required.")?
-            {
-                design::IndependentIntent::Regions(intent) => {
-                    crate::assembly::review::assembly_review::IntendedReference::Regions(intent)
-                }
-                design::IndependentIntent::Junctions(intent) => {
-                    crate::assembly::review::assembly_review::IntendedReference::Junctions(intent)
-                }
-                design::IndependentIntent::Substitutions(intent) => {
-                    crate::assembly::review::assembly_review::IntendedReference::Substitutions(
-                        intent,
-                    )
-                }
-                design::IndependentIntent::Edits(intent) => {
-                    crate::assembly::review::assembly_review::IntendedReference::Edits(intent)
-                }
-            };
-            let request = crate::assembly::draft::assembly_workspace::ReviewRequest {
-                candidate: collagene_core::documents::transfer::Candidate::new(plan),
-                sources: resolved
-                    .bindings
-                    .into_iter()
-                    .map(|binding| binding.event)
-                    .collect(),
-                intent,
-            };
-            if finalize {
-                on_finalize.run(request)
-            } else {
-                on_review.run(request)
-            }
+            let frame = snapshot.run(())?;
+            let fingerprint = run_lineage::workspace_receipt_fingerprint(&frame)
+                .map_err(|error| error.to_string())?;
+            Ok((
+                original,
+                epoch.get_untracked(),
+                fingerprint,
+                catalog,
+                construct,
+                frame,
+                Rc::new(NativeAnalysisSession::new()?),
+            ))
         })();
-        status.set(match result{Ok(())=>"The exact selected reaction was submitted for fresh native reconstruction and independent-target review.".into(),Err(error)=>error});
+        let (original, saved_epoch, fingerprint, catalog, construct, frame, w) = match prepared {
+            Ok(value) => value,
+            Err(error) => {
+                status.set(error);
+                return;
+            }
+        };
+        cancel.run(());
+        let token = generation.get_untracked().wrapping_add(1);
+        generation.set(token);
+        pending.set(true);
+        worker.set_value(Some(w.clone()));
+        let alive = handoff_alive.clone();
+        spawn_local(async move {
+            let resolved = resolve_pool(&w, catalog, construct, frame).await;
+            w.close();
+            if !alive.load(Ordering::Relaxed) || generation.try_get_untracked() != Some(token) {
+                return;
+            }
+            pending.set(false);
+            worker.set_value(None);
+            let result = (|| -> Result<(), String> {
+                if epoch.get_untracked() != saved_epoch
+                    || draft.get_untracked() != original
+                    || run_lineage::workspace_receipt_fingerprint(&snapshot.run(())?)
+                        .map_err(|error| error.to_string())?
+                        != fingerprint
+                {
+                    return Err("Construct or workspace changed during resolution.".into());
+                }
+                let resolved = resolved?;
+                let plan = resolved
+                    .plan
+                    .ok_or("Inspect the reaction and explicitly select a candidate first.")?;
+                let intent = match resolved
+                    .intent
+                    .ok_or("An independent original-source target is required.")?
+                {
+                    design::IndependentIntent::Regions(value) => {
+                        crate::assembly::review::assembly_review::IntendedReference::Regions(value)
+                    }
+                    design::IndependentIntent::Junctions(value) => {
+                        crate::assembly::review::assembly_review::IntendedReference::Junctions(
+                            value,
+                        )
+                    }
+                    design::IndependentIntent::Substitutions(value) => {
+                        crate::assembly::review::assembly_review::IntendedReference::Substitutions(
+                            value,
+                        )
+                    }
+                    design::IndependentIntent::Edits(value) => {
+                        crate::assembly::review::assembly_review::IntendedReference::Edits(value)
+                    }
+                };
+                let request = crate::assembly::draft::assembly_workspace::ReviewRequest {
+                    candidate: collagene_core::documents::transfer::Candidate::from_declaration(
+                        plan,
+                    ),
+                    sources: resolved
+                        .bindings
+                        .into_iter()
+                        .map(|binding| binding.event)
+                        .collect(),
+                    intent,
+                };
+                if finalize {
+                    on_finalize.run(request)
+                } else {
+                    on_review.run(request)
+                }
+            })();
+            status.set(match result {
+                Ok(()) => "Selected reaction ready for native review.".into(),
+                Err(error) => error,
+            });
+        });
     });
     view!{<details class="assembly-pool" aria-label="Construct reaction candidate"><summary>"Construct reaction candidate"</summary>
         <p class="helper">"Use this for a source-matrix construct with prepared fragments, whole originals or complete PCR amplicons. The finite one-copy pool includes competing digest pieces and circular carryover. A saved choice is intent; only fresh native reconstruction can check it."</p>

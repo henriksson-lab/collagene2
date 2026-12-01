@@ -16,8 +16,8 @@ use std::{
     collections::BTreeSet,
     io::{self, Write},
 };
-pub const KIND: &str = "protocol-quantities-v2";
-pub const ENGINE_VERSION: &str = "protocol-quantities-2";
+pub const KIND: &str = "protocol-quantities-v3";
+pub const ENGINE_VERSION: &str = "protocol-quantities-3";
 pub const MAX_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_EXPORT_BYTES: usize = 16 * 1024 * 1024;
 const MAX_EXPORT_ENVELOPE_BYTES: usize = 32 * 1024 * 1024 - 64 * 1024;
@@ -168,6 +168,7 @@ dto! {
 dto! {
     pub struct Preview {
         pub schema_version: u16,
+        pub report_revision: String,
         pub engine_version: String,
         pub units_engine: String,
         pub context_revision: String,
@@ -441,7 +442,7 @@ impl<'a> Scope<'a> {
             .values()
             .filter(|a| a.kind == run_lineage::WORKSPACE_ATTACHMENT_KIND)
         {
-            let record = run_lineage::load_run_record(&a.bytes)?;
+            let record = run_lineage::load_run_record_receipt(&a.bytes)?;
             if index.insert(record.run_id, a).is_some() {
                 return Err(bad("duplicate native run"));
             }
@@ -476,7 +477,7 @@ impl<'a> Scope<'a> {
                         .checked_add(asset.bytes.len())
                         .filter(|n| *n <= MAX_REFERENCED_BYTES)
                         .ok_or(Error::TooLarge)?;
-                    let record = run_lineage::load_run_record(&asset.bytes)?;
+                    let record = run_lineage::load_run_record_receipt(&asset.bytes)?;
                     if record.run_id != *run_id {
                         return Err(bad("native run identity differs"));
                     }
@@ -554,7 +555,7 @@ fn context(
     fp: &str,
     r: &Request,
     name: &str,
-    setups: &[restriction_setup::Review],
+    setups: &[restriction_setup::RequestPin],
 ) -> Result<String, Error> {
     hash(&(ENGINE_VERSION, units::ENGINE_VERSION, fp, r, name, setups))
 }
@@ -562,9 +563,13 @@ pub fn preview_revision(w: &Workspace, r: &Request) -> Result<String, Error> {
     shape(r)?;
     let mut scope = Scope::new(w)?;
     let p = scope.resolve(r)?;
-    let (reports, _, _) = calculations(r);
-    let setups = restriction_setup::assess(p, r, &reports)?;
-    context(&run_lineage::workspace_fingerprint(w)?, r, &p.name, &setups)
+    let setups = restriction_setup::declared_pins(p, r)?;
+    context(
+        &run_lineage::workspace_receipt_fingerprint(w)?,
+        r,
+        &p.name,
+        &setups,
+    )
 }
 fn finding(path: &str, message: impl ToString) -> Finding {
     Finding {
@@ -693,19 +698,23 @@ fn calculations(r: &Request) -> (Vec<ReactionReport>, Vec<Finding>, bool) {
 fn warnings() -> Vec<String> {
     vec!["Declared concentrations, volumes and dilution arithmetic are user inputs, not measured stock availability, inventory or chemical compatibility.".into(),"Quantities and restriction setup comparisons retain declared arithmetic and supplier documentary evidence separately; they do not establish molecular reconstruction, laboratory execution, material isolation or reaction success.".into(), "Arithmetic completeness covers only declared reactions and components. Unlisted operations and omitted reagents remain unspecified, even if an explicit fill alone balances the total.".into(), "Candidate event bindings are caller declarations checked against full retained snapshots, not proof of historical candidate ancestry. SavedRun bindings must match its native original target and input events exactly.".into(),"Dilution stock volumes use C1×V1=C2×V2 with additive volumes and zero-concentration diluent. Fill is included only when explicitly named. Quantization reports achieved concentration and deviation, not instrument accuracy. Explicit rounding can leave the requested concentration unmet even when arithmetic is complete; inspect achieved and target_reached.".into()]
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview(w: &Workspace, r: &Request) -> Result<Preview, Error> {
+    w.validate()?;
     shape(r)?;
     let mut scope = Scope::new(w)?;
     let p = scope.resolve(r)?;
-    let fp = run_lineage::workspace_fingerprint(w)?;
+    let fp = run_lineage::workspace_receipt_fingerprint(w)?;
     let name = p.name.clone();
     let (reactions, findings, complete) = calculations(r);
+    let pins = restriction_setup::declared_pins(p, r)?;
     let restriction_setups = restriction_setup::assess(p, r, &reactions)?;
-    let result = Preview {
-        schema_version: 2,
+    let mut result = Preview {
+        schema_version: 3,
+        report_revision: String::new(),
         engine_version: ENGINE_VERSION.into(),
         units_engine: units::ENGINE_VERSION.into(),
-        context_revision: context(&fp, r, &name, &restriction_setups)?,
+        context_revision: context(&fp, r, &name, &pins)?,
         source_workspace_fingerprint: fp,
         request: r.clone(),
         plan_name: name,
@@ -715,13 +724,41 @@ pub fn preview(w: &Workspace, r: &Request) -> Result<Preview, Error> {
         reactions,
         restriction_setups,
     };
+    result.report_revision = result.content_revision()?;
     result.validate_binding(&result.context_revision)?;
     Ok(result)
 }
 impl Preview {
+    /// Input identity of this retained document, independent of calculated evidence.
+    pub fn request_revision(&self) -> Result<String, Error> {
+        context(
+            &self.source_workspace_fingerprint,
+            &self.request,
+            &self.plan_name,
+            &restriction_setup::retained_pins(&self.restriction_setups)?,
+        )
+    }
+    /// Integrity of the returned evidence; this checksum confers no fresh authority.
+    pub fn content_revision(&self) -> Result<String, Error> {
+        hash(&(
+            self.schema_version,
+            &self.engine_version,
+            &self.units_engine,
+            &self.context_revision,
+            &self.source_workspace_fingerprint,
+            &self.request,
+            &self.plan_name,
+            self.complete,
+            &self.findings,
+            &self.warnings,
+            &self.reactions,
+            &self.restriction_setups,
+        ))
+    }
+
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
         shape(&self.request)?;
-        if self.schema_version != 2
+        if self.schema_version != 3
             || self.engine_version != ENGINE_VERSION
             || self.units_engine != units::ENGINE_VERSION
         {
@@ -732,12 +769,9 @@ impl Preview {
         if !digest(&self.source_workspace_fingerprint)
             || self.plan_name.trim().is_empty()
             || self.plan_name.len() > 1024
-            || context(
-                &self.source_workspace_fingerprint,
-                &self.request,
-                &self.plan_name,
-                &self.restriction_setups,
-            )? != expected
+            || self.request_revision()? != expected
+            || !digest(&self.report_revision)
+            || self.report_revision != self.content_revision()?
             || self.context_revision != expected
         {
             return Err(bad("quantity document context, engine or version changed"));
@@ -775,7 +809,9 @@ fn records(w: &Workspace) -> Result<(), Error> {
     }
     Ok(())
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn capture(w: &Workspace, r: &Request) -> Result<Capture, Error> {
+    w.validate()?;
     records(w)?;
     let preview = preview(w, r)?;
     let bytes = encode(&preview)?;
@@ -833,7 +869,9 @@ impl Capture {
         }
         let mut original = self.workspace.clone();
         original.attachments.remove(&self.attachment_hash);
-        if run_lineage::workspace_fingerprint(&original)? != self.source_workspace_fingerprint {
+        if run_lineage::workspace_receipt_fingerprint(&original)?
+            != self.source_workspace_fingerprint
+        {
             return Err(bad(
                 "capture changed documents, runs, candidate acceptance or unrelated attachments",
             ));
@@ -903,12 +941,14 @@ fn list_context(fp: &str, hashes: &[String]) -> Result<String, Error> {
 }
 pub fn list_revision(w: &Workspace) -> Result<String, Error> {
     let hashes = list_hashes(w)?;
-    list_context(&run_lineage::workspace_fingerprint(w)?, &hashes)
+    list_context(&run_lineage::workspace_receipt_fingerprint(w)?, &hashes)
 }
 /// Discovery-only summaries. Open/load validates the complete record before use.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn list(w: &Workspace) -> Result<Listed, Error> {
+    w.validate()?;
     let hashes = list_hashes(w)?;
-    let fp = run_lineage::workspace_fingerprint(w)?;
+    let fp = run_lineage::workspace_receipt_fingerprint(w)?;
     let mut scope = Scope::validated(w)?;
     let mut entries = vec![];
     for h in &hashes {
@@ -1008,11 +1048,13 @@ fn open_context(fp: &str, h: &str) -> Result<String, Error> {
 }
 pub fn open_revision(w: &Workspace, h: &str) -> Result<String, Error> {
     load(w, h)?;
-    open_context(&run_lineage::workspace_fingerprint(w)?, h)
+    open_context(&run_lineage::workspace_receipt_fingerprint(w)?, h)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn open(w: &Workspace, h: &str) -> Result<Opened, Error> {
+    w.validate()?;
     let preview = load(w, h)?;
-    let fp = run_lineage::workspace_fingerprint(w)?;
+    let fp = run_lineage::workspace_receipt_fingerprint(w)?;
     let result = Opened {
         context_revision: open_context(&fp, h)?,
         source_workspace_fingerprint: fp,
@@ -1086,7 +1128,7 @@ fn export_context(
 pub fn export_revision(w: &Workspace, h: &str, f: ExportFormat) -> Result<String, Error> {
     let p = load(w, h)?;
     let fp = if matches!(f, ExportFormat::ProtocolHtml | ExportFormat::ProtocolPdf) {
-        Some(run_lineage::workspace_fingerprint(w)?)
+        Some(run_lineage::workspace_receipt_fingerprint(w)?)
     } else {
         None
     };
@@ -1172,6 +1214,7 @@ fn appendix(p: &Preview, h: &str) -> Result<verification::output::ProtocolAppend
     appendix.validate()?;
     Ok(appendix)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn composed(
     w: &Workspace,
     p: &Preview,
@@ -1294,11 +1337,13 @@ fn paragraph_lines(p: &Preview, h: &str) -> Result<Vec<String>, Error> {
     );
     Ok(lines)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export(w: &Workspace, h: &str, f: ExportFormat) -> Result<Exported, Error> {
+    w.validate()?;
     let p = load(w, h)?;
     let source_workspace_fingerprint =
         if matches!(f, ExportFormat::ProtocolHtml | ExportFormat::ProtocolPdf) {
-            Some(run_lineage::workspace_fingerprint(w)?)
+            Some(run_lineage::workspace_receipt_fingerprint(w)?)
         } else {
             None
         };

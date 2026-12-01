@@ -1,7 +1,7 @@
 //! Inspect an actual two-original oligo preparation before pinning its geometry.
 use crate::cloning::preparation::cloning_methods_model::MethodsState;
 use crate::cloning::preparation::cloning_methods_model::OverlapPreparation;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
     chemistry::{self, AnnealOptions, FivePrime},
@@ -62,7 +62,7 @@ pub fn AnnealPreparationFields(
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
     let page = RwSignal::new(0usize);
-    let active = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let active = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -117,7 +117,7 @@ pub fn AnnealPreparationFields(
             status.set("An oligo source changed. Capture it again.".into());
             return;
         }
-        let worker = match CachedWorker::new() {
+        let worker = match NativeAnalysisSession::new() {
             Ok(w) => Rc::new(w),
             Err(error) => {
                 status.set(error);

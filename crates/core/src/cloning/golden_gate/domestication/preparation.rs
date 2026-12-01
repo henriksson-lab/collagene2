@@ -253,7 +253,7 @@ pub fn preflight(
     if let Some(origin) = &request.origin {
         let workspace =
             workspace.ok_or_else(|| bad("saved material requires its exact owning workspace"))?;
-        origin.validate_for_workspace(workspace, origin.event())?;
+        origin.validate_workspace_receipt(workspace, origin.event())?;
         if crate::material::run::resolve(workspace, origin.event())? != &input.molecule {
             return Err(bad(
                 "saved source snapshot differs from its exact native event",
@@ -420,11 +420,18 @@ fn readiness(method: &MethodEvidence) -> (bool, Vec<String>) {
 }
 /// Freeze the independently checked literal target BEFORE source-bound primer
 /// planning, then verify the one composed canonical operation graph once.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn materialize(
     input: &PlanInput,
     request: &Request,
     workspace: Option<&Workspace>,
 ) -> Result<Prepared, Error> {
+    if let Some(origin) = request.origin.as_ref() {
+        let workspace =
+            workspace.ok_or_else(|| bad("saved material requires its owning native workspace"))?;
+        origin.validate_for_workspace(workspace, origin.event())?;
+    }
+
     let context_revision = revision(input, request, workspace)?;
     let checked = domestication::check(&input.molecule, &request.design, &request.selection)?;
     let target = checked.target().clone();
@@ -583,7 +590,7 @@ pub fn materialize(
 impl Prepared {
     /// Bounded readonly source/target/method/graph checks, without genetic search,
     /// primer ranking, PCR simulation, native replay, or status adoption.
-    pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
+    pub fn validate_receipt(&self, expected: &str) -> Result<(), Error> {
         self.verification.validate_documentary()?;
         self.verification.validate_for_plan(&self.plan)?;
         serde_json::to_writer(&mut Bytes(0), self).map_err(|_| Error::TooLarge)?;
@@ -642,6 +649,105 @@ impl Prepared {
         {
             return Err(bad("checked substitutions changed source/target"));
         }
+        match (&self.request.route, &self.method) {
+            (
+                Route::InversePcr { .. },
+                MethodEvidence::InversePcr {
+                    options: actual,
+                    forward,
+                    reverse,
+                    forward_location,
+                    reverse_location,
+                    retained_template_length,
+                },
+            ) => {
+                let expected_options = options(input, &self.request)?;
+                if crate::encoding::bounded_json::hash(actual)?
+                    != crate::encoding::bounded_json::hash(&expected_options)?
+                    || *retained_template_length
+                        != input.molecule.sequence.len() - (actual.edit_end - actual.edit_start)
+                    || self.plan.steps.len() != 3 + usize::from(self.request.origin.is_some())
+                {
+                    return Err(bad("inverse-PCR declaration changed"));
+                }
+                for primer in [forward, reverse] {
+                    crate::cloning::pcr::outputs::primer(primer)?;
+                    if primer.name.is_empty()
+                        || primer.name.len() > 1024
+                        || primer.annealing.len() > 80
+                        || primer.tail.len() > 200
+                    {
+                        return Err(Error::TooLarge);
+                    }
+                }
+                forward_location.validate(input.molecule.sequence.len())?;
+                reverse_location.validate(input.molecule.sequence.len())?;
+            }
+            (
+                Route::OverlapExtension { .. },
+                MethodEvidence::OverlapExtension {
+                    context_revision,
+                    source_frame,
+                    preparation,
+                    designs,
+                    search,
+                },
+            ) => {
+                if !digest(context_revision)
+                    || designs.len() != 3
+                    || search.len() != 3
+                    || !digest(&source_frame.state_revision)
+                    || !digest(&source_frame.context_revision)
+                {
+                    return Err(bad("overlap-extension receipt shape changed"));
+                }
+                preparation.validate_shape()?;
+            }
+            (
+                Route::InversePcrRounds { rounds },
+                MethodEvidence::InversePcrRounds { rounds: evidence },
+            ) => {
+                super::rounds::validate_receipt(
+                    input,
+                    &self.request.selection.patches,
+                    rounds,
+                    evidence,
+                    &self.plan,
+                    self.request.origin.as_ref(),
+                )?;
+            }
+            _ => {
+                return Err(bad(
+                    "method evidence differs from requested preparation route",
+                ));
+            }
+        }
+        if self.verification.plan_revision
+            != crate::planning::plan::DesignPlan::revision(&self.plan)
+            || self.verification.target_revision != self.target.revision()
+            || self.verification.engine_version != verification::ENGINE_VERSION
+            || self.verification.planned_steps != self.plan.steps.len()
+        {
+            return Err(bad(
+                "verification belongs to another canonical plan/independent target",
+            ));
+        }
+        let (ready, findings) = readiness(&self.method);
+        if self.proposal_ready != ready || self.proposal_findings != findings {
+            return Err(bad(
+                "primer-proposal readiness differs from actual ranked search evidence",
+            ));
+        }
+        if self.warnings.len() > 64 || self.warnings.iter().any(|w| w.len() > 65536) {
+            return Err(Error::TooLarge);
+        }
+        Ok(())
+    }
+    /// Native deterministic reconstruction of the authored primer and operation graph.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
+        self.validate_receipt(expected)?;
+        let input = &self.plan.inputs[0];
         match (&self.request.route, &self.method) {
             (
                 Route::InversePcr { .. },
@@ -767,25 +873,6 @@ impl Prepared {
                     "method evidence differs from requested preparation route",
                 ));
             }
-        }
-        if self.verification.plan_revision
-            != crate::planning::plan::DesignPlan::revision(&self.plan)
-            || self.verification.target_revision != self.target.revision()
-            || self.verification.engine_version != verification::ENGINE_VERSION
-            || self.verification.planned_steps != self.plan.steps.len()
-        {
-            return Err(bad(
-                "verification belongs to another canonical plan/independent target",
-            ));
-        }
-        let (ready, findings) = readiness(&self.method);
-        if self.proposal_ready != ready || self.proposal_findings != findings {
-            return Err(bad(
-                "primer-proposal readiness differs from actual ranked search evidence",
-            ));
-        }
-        if self.warnings.len() > 64 || self.warnings.iter().any(|w| w.len() > 65536) {
-            return Err(Error::TooLarge);
         }
         Ok(())
     }

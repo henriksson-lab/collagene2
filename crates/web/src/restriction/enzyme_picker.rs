@@ -19,7 +19,7 @@ pub(crate) fn EnzymePicker(state: Restrictions, on_change: Callback<()>) -> impl
             })
             .collect::<Vec<_>>()
     });
-    let references = StoredValue::new(catalog::builtin_catalog().ok());
+    let references = StoredValue::new(catalog::browsing_catalog().ok());
     view! {
         <section class="enzyme-picker" aria-label="Enzyme selection">
             <h3>{move || format!("Selected enzymes ({})", state.names.with(Vec::len))}</h3>
@@ -76,7 +76,9 @@ pub(crate) fn EnzymePicker(state: Restrictions, on_change: Callback<()>) -> impl
                     <option value="uncertain">"Uncertain / incomplete"</option>
                 </select>
             </label>
-            <p class="helper">{move || state.region_status.get()}</p>
+            <Show when=move || !state.region_status.get().is_empty()>
+                <p class="helper">{move || state.region_status.get()}</p>
+            </Show>
             <div class="restriction-picker-actions">
                 <button class="text-tool" on:click=move |_| {
                     on_change.run(());
@@ -105,6 +107,22 @@ pub(crate) fn EnzymePicker(state: Restrictions, on_change: Callback<()>) -> impl
                     let change = name.clone();
                     let select_label = format!("Select enzyme {name}");
                     let count = name.clone();
+                    let reference_name = name.clone();
+                    let sources = references.with_value(|catalog| {
+                        catalog.as_ref().and_then(|catalog| {
+                            catalog.edition().enzymes.iter()
+                                .find(|enzyme| enzyme.name == name)
+                                .map(|enzyme| {
+                                    let mut sources = enzyme.citations.iter()
+                                        .filter_map(|citation| catalog.edition().sources.iter().find(|source| source.id == citation.source))
+                                        .map(|source| (source.url.clone(), source.publisher.clone()))
+                                        .collect::<Vec<_>>();
+                                    sources.sort_by(|left, right| left.0.cmp(&right.0));
+                                    sources.dedup_by(|left, right| left.0 == right.0);
+                                    sources
+                                })
+                        }).unwrap_or_default()
+                    });
                     view! {
                         <label class="restriction-enzyme">
                             <input
@@ -124,6 +142,13 @@ pub(crate) fn EnzymePicker(state: Restrictions, on_change: Callback<()>) -> impl
                             />
                             <span><strong>{enzyme.name}</strong><small>{enzyme.recognition}</small><small>{crate::restriction::cut_display::mechanism(&enzyme.mechanism)}</small></span>
                             <span class="restriction-count">{move || state.count(&count).label()}</span>
+                            <span class="restriction-enzyme-reference">{sources.into_iter().map(|(url, publisher)| {
+                                let label = format!("{reference_name} reference: {publisher}");
+                                view! {
+                                    <a class="text-tool restriction-enzyme-reference-link" href=url
+                                        aria-label=label.clone() title=label target="_blank" rel="noopener noreferrer">"↗"</a>
+                                }
+                            }).collect_view()}</span>
                         </label>
                     }
                 }).collect_view()}
@@ -131,31 +156,6 @@ pub(crate) fn EnzymePicker(state: Restrictions, on_change: Callback<()>) -> impl
             <Show when=move || choices.with(Vec::is_empty)>
                 <p class="helper">"No enzymes match. Uncertain counts are excluded from exact-count filters."</p>
             </Show>
-            <p class="helper">"Counts use the displayed reference. Example-only specificity stays incomplete; exact-count filters exclude it. Filters preserve selected enzymes."</p>
-            <details class="restriction-enzyme-sources">
-                <summary>"Enzyme references"</summary>
-                {move || references.with_value(|catalog| {
-                    let names = state.names.get();
-                    catalog.as_ref().map(|catalog| {
-                        catalog.edition().enzymes.iter()
-                            .filter(|enzyme| names.contains(&enzyme.name))
-                            .map(|enzyme| {
-                                let mut sources = enzyme.citations.iter()
-                                    .filter_map(|citation| catalog.edition().sources.iter().find(|source| source.id == citation.source))
-                                    .collect::<Vec<_>>();
-                                sources.sort_by(|left, right| left.url.cmp(&right.url));
-                                sources.dedup_by(|left, right| left.url == right.url);
-                                view! {
-                                    <div><strong>{enzyme.name.clone()}</strong>
-                                        <ul>{sources.into_iter().map(|source| view! {
-                                            <li><a href=source.url.clone() target="_blank" rel="noopener noreferrer">{source.publisher.clone()}</a></li>
-                                        }).collect_view()}</ul>
-                                    </div>
-                                }
-                            }).collect_view()
-                    })
-                })}
-            </details>
         </section>
     }
 }

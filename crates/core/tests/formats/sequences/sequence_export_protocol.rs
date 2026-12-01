@@ -139,6 +139,39 @@ fn source_trace() -> traces::Trace {
     traces::import_trace(&b).unwrap()
 }
 #[test]
+fn trace_reference_edit_receipt_matches_native_and_rejects_stale_calls() {
+    use collagene_core::{documents::reference_edit::Operation, sequence::annotations};
+    use collagene_model::{Alphabet, Sequence};
+    let source = source_trace().attached_molecule().unwrap();
+    let native = annotations::reverse_complement(&source).unwrap();
+    let receipt = annotations::reverse_complement_receipt(&source).unwrap();
+    assert_eq!(native, receipt);
+    assert_eq!(receipt.sequence.as_str(), "GT");
+    assert_eq!(receipt.metadata["trace_orientation"], "reverse_complement");
+    assert_eq!(
+        receipt.metadata["trace_original_base64"],
+        source.metadata["trace_original_base64"]
+    );
+    assert_eq!(
+        receipt.metadata["trace_source_hash"],
+        source.metadata["trace_source_hash"]
+    );
+    assert_eq!(
+        Operation::apply_all_receipt(&source, &[Operation::ReverseComplement]).unwrap(),
+        native
+    );
+    let restored = annotations::reverse_complement_receipt(&receipt).unwrap();
+    assert_eq!(restored.sequence, source.sequence);
+    assert_eq!(restored.metadata["trace_orientation"], "as_stored");
+    let mut stale = source.clone();
+    stale.sequence = Sequence::new(Alphabet::Dna, "AT").unwrap();
+    assert!(annotations::reverse_complement_receipt(&stale).is_err());
+    assert!(annotations::reverse_complement(&stale).is_err());
+    let mut missing = source;
+    missing.metadata.remove("trace_view_sequence_blake3");
+    assert!(annotations::reverse_complement_receipt(&missing).is_err());
+}
+#[test]
 fn trace_worker_pins_view_precision_and_actual_signal_and_refuses_fabrication() {
     let trace = source_trace();
     let before = trace.clone();

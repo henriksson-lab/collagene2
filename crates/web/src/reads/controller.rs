@@ -393,7 +393,7 @@ impl ReadController {
                     &attachments.get_untracked(),
                     &workspace_name.get_untracked(),
                 )?;
-                frame.validate().map_err(|e| e.to_string())?;
+                frame.validate_receipt().map_err(|e| e.to_string())?;
                 documents.set(docs);
                 message.set("Opened the retained read as a new document; its original source head is unchanged.".into());
                 Ok((next, id, event, revision))
@@ -567,7 +567,7 @@ impl ReadController {
                 return Err("Wait for the workspace operation to finish.".into());
             }
             let frame = contig_snapshot.run(())?;
-            let saved = collagene_core::review::reads::checks::load(&frame, &hash)
+            let saved = collagene_core::review::reads::checks::load_receipt(&frame, &hash)
                 .map_err(|e| e.to_string())?;
             if saved.reference.document_id != read_check_reference.get_untracked().document_id {
                 return Err("Choose the construct that owns this check.".into());
@@ -607,9 +607,11 @@ impl ReadController {
                     );
                 }
                 let frame = contig_snapshot.run(())?;
-                let saved =
-                    collagene_core::review::reads::checks::load(&frame, &request.attachment_hash)
-                        .map_err(|e| e.to_string())?;
+                let saved = collagene_core::review::reads::checks::load_receipt(
+                    &frame,
+                    &request.attachment_hash,
+                )
+                .map_err(|e| e.to_string())?;
                 let owner = read_check_reference.get_untracked();
                 if saved.reference.document_id != owner.document_id {
                     return Err(

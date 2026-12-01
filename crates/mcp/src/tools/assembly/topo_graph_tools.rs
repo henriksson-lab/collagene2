@@ -327,24 +327,24 @@ impl CollageneServer {
         materials: &[run_material::MaterialSelection],
     ) -> Result<(topo::Request, Vec<run_material::MaterialOrigin>), ErrorData> {
         let selected = request.selections()?;
-        let roots = if selected.is_empty() && materials.is_empty() {
-            collagene_core::material::capsule::DocumentaryOrigins {
-                materials: vec![],
-                graphs: vec![],
-            }
+        let (hydrated_materials, hydrated_graphs) = if selected.is_empty() && materials.is_empty() {
+            (vec![], vec![])
         } else {
             let frame = self.session.restore_workspace(
                 workspace_ref.ok_or_else(|| bad("saved TOPO sources require origin_workspace"))?,
             )?;
-            collagene_core::material::capsule::documentary_origins(&frame, materials, &selected)
-                .map_err(bad)?
+            let roots = collagene_core::material::capsule::documentary_origins(
+                &frame, materials, &selected,
+            )
+            .map_err(bad)?;
+            (roots.materials, roots.graphs)
         };
-        let mut graphs = roots.graphs.into_iter();
+        let mut graphs = hydrated_graphs.into_iter();
         let native = request.native(&mut graphs)?;
         if graphs.next().is_some() {
             return Err(bad("unused native graph hydration"));
         }
-        Ok((native, roots.materials))
+        Ok((native, hydrated_materials))
     }
     pub(crate) fn hydrate_topo_declaration(
         &self,
@@ -366,25 +366,25 @@ impl CollageneServer {
         let materials = template
             .map(|t| vec![t.selection.clone()])
             .unwrap_or_default();
-        let mut origins = if graphs.is_empty() && materials.is_empty() {
-            collagene_core::material::capsule::DocumentaryOrigins {
-                graphs: vec![],
-                materials: vec![],
-            }
+        let (mut hydrated_materials, mut hydrated_graphs) = if graphs.is_empty()
+            && materials.is_empty()
+        {
+            (vec![], vec![])
         } else {
             let frame = self.session.restore_workspace(
                 workspace_ref.ok_or_else(|| bad("saved preparation requires origin_workspace"))?,
             )?;
-            collagene_core::material::capsule::documentary_origins(&frame, &materials, &graphs)
-                .map_err(bad)?
+            let origins =
+                collagene_core::material::capsule::documentary_origins(&frame, &materials, &graphs)
+                    .map_err(bad)?;
+            (origins.materials, origins.graphs)
         };
-        let declaration = query.native(origins.graphs.pop())?;
+        let declaration = query.native(hydrated_graphs.pop())?;
         let template = if let Some(template) = template {
             Some(
                 collagene_core::cloning::topo::run_preparation::BoundTemplate {
                     role: template.role.clone(),
-                    origin: origins
-                        .materials
+                    origin: hydrated_materials
                         .pop()
                         .ok_or_else(|| bad("saved PCR template was not hydrated"))?,
                 },

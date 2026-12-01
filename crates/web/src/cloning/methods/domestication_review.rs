@@ -68,7 +68,7 @@ pub fn validate_origin(
         }
         origin
             .as_ref()
-            .validate_for_workspace(frame, event)
+            .validate_workspace_receipt(frame, event)
             .map_err(|e| e.to_string())?;
         if frame
             .revisions
@@ -82,8 +82,8 @@ pub fn validate_origin(
     Ok(())
 }
 pub fn stage(frame: &Workspace, opened: &Open) -> Result<Staged, String> {
-    frame.validate().map_err(|e| e.to_string())?;
-    let docs = DocumentHistory::restore_all(frame).map_err(|e| e.to_string())?;
+    frame.validate_receipt().map_err(|e| e.to_string())?;
+    let docs = DocumentHistory::restore_receipts(frame).map_err(|e| e.to_string())?;
     let original = docs
         .iter()
         .find(|d| d.id == opened.source.document_id)
@@ -127,7 +127,7 @@ pub fn stage(frame: &Workspace, opened: &Open) -> Result<Staged, String> {
         let expected = physical::revision(&input, &prepared.request, Some(frame))
             .map_err(|e| e.to_string())?;
         prepared
-            .validate_binding(&expected)
+            .validate_receipt(&expected)
             .map_err(|e| e.to_string())?;
         if fingerprint(&prepared.request.design).map_err(|e| e.to_string())?
             != fingerprint(&opened.request).map_err(|e| e.to_string())?
@@ -140,7 +140,7 @@ pub fn stage(frame: &Workspace, opened: &Open) -> Result<Staged, String> {
         {
             return Err("The proposed physical preparation differs from the checked original source and independent intent.".into());
         }
-        Some(Candidate::new(prepared.plan.clone()))
+        Some(Candidate::from_declaration(prepared.plan.clone()))
     } else {
         None
     };
@@ -240,7 +240,7 @@ pub fn stage(frame: &Workspace, opened: &Open) -> Result<Staged, String> {
     } else {
         staged.active_candidate = None;
     }
-    staged.validate().map_err(|e| e.to_string())?;
+    staged.validate_receipt().map_err(|e| e.to_string())?;
     Ok(Staged {
         workspace: staged,
         target,

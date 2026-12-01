@@ -98,7 +98,7 @@ fn preflight(source: &Molecule, request: &Request, reject_imported: bool) -> Res
         &request.source_role,
         &[fragment],
     )?;
-    let catalog = catalog_digest::builtin_catalog()?;
+    let catalog = catalog_digest::browsing_catalog()?;
     catalog_digest::source_preflight(
         &catalog,
         &request.selection,
@@ -124,6 +124,7 @@ pub fn inspection_revision(source: &Molecule, request: &Request) -> Result<Strin
 pub fn preview_revision(source: &Molecule, request: &Request) -> Result<String, Error> {
     inspection_revision(source, request)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect(source: &Molecule, request: &Request) -> Result<Preview, Error> {
     let context_revision = inspection_revision(source, request)?;
     let documents = verification::pcr::simulate_pcr_documents(
@@ -134,6 +135,7 @@ pub fn inspect(source: &Molecule, request: &Request) -> Result<Preview, Error> {
     )?;
     finish(source, request, context_revision, documents)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn finish(
     source: &Molecule,
     request: &Request,
@@ -231,7 +233,7 @@ impl Preview {
                 {
                     return Err(bad("amplicon source/primer binding differs"));
                 }
-                let catalog = catalog_digest::builtin_catalog()?;
+                let catalog = catalog_digest::browsing_catalog()?;
                 let enzymes = self.request.selection.assumed_cleavage_enzymes(&catalog)?;
                 report.validate_bindings_for(
                     &self.request.source_role,
@@ -275,7 +277,7 @@ pub fn preflight_from_material(
 ) -> Result<(), Error> {
     crate::material::capsule::material_origins_preflight([origin])?;
     preflight(source, request, false)?;
-    origin.validate_for_workspace(workspace, origin.event())?;
+    origin.validate_workspace_receipt(workspace, origin.event())?;
     if crate::material::run::resolve(workspace, origin.event())? != source {
         return Err(bad("source snapshot differs from its exact retained event"));
     }
@@ -296,12 +298,15 @@ pub fn inspection_revision_from_material(
         &context(&source.revision(), request)?,
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn inspect_from_material(
     source: &Molecule,
     origin: &crate::material::run::MaterialOrigin,
     request: &Request,
     workspace: &crate::documents::workspace::Workspace,
 ) -> Result<MaterialPreview, Error> {
+    origin.validate_for_workspace(workspace, origin.event())?;
+
     let context_revision = inspection_revision_from_material(source, origin, request, workspace)?;
     let material = origin.replay(source)?;
     let documents = verification::pcr::simulate_pcr_documents_from_fresh(

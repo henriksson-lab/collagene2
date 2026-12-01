@@ -15,8 +15,8 @@ pub fn stage(
     source: &EventBinding,
     report: &Report,
 ) -> Result<Workspace, String> {
-    frame.validate().map_err(|e| e.to_string())?;
-    let docs = DocumentHistory::restore_all(frame).map_err(|e| e.to_string())?;
+    frame.validate_receipt().map_err(|e| e.to_string())?;
+    let docs = DocumentHistory::restore_receipts(frame).map_err(|e| e.to_string())?;
     let original = docs
         .iter()
         .find(|doc| doc.id == source.document_id)
@@ -83,7 +83,7 @@ pub fn stage(
             bytes,
         });
     staged.active_document = target;
-    staged.validate().map_err(|e| e.to_string())?;
+    staged.validate_receipt().map_err(|e| e.to_string())?;
     Ok(staged)
 }
 

@@ -1,5 +1,5 @@
 use crate::{
-    platform::worker::CachedWorker, primers::collection_binding_model::Draft,
+    platform::analysis::NativeAnalysisSession, primers::collection_binding_model::Draft,
     sources::identity::SourceInfo,
 };
 use collagene_core::{
@@ -61,7 +61,7 @@ pub fn PrimerPoolPanel(
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
     let report = RwSignal::new(None::<Arc<native::Report>>);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let stop = Callback::new(move |()| {
         generation.update(|g| *g = g.wrapping_add(1));
@@ -241,7 +241,7 @@ pub fn PrimerPoolPanel(
                 stop.run(());
                 report.set(None);
                 let token = generation.get_untracked();
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 worker.set_value(Some(w.clone()));
                 busy.set(true);
                 Ok((workspace, request, context, token, w, epoch.get_untracked()))

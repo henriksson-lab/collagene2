@@ -2,7 +2,7 @@
 use crate::io::sequence_export_model::Capture;
 use crate::io::sequence_export_model::Mode;
 use crate::io::sequence_export_model::Review;
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::protocol::{
     request::Request,
     schema::{AnalysisJob, AnalysisResult},
@@ -39,7 +39,7 @@ pub fn SequenceCompatExport(
     let review = RwSignal::new(None::<Arc<Review>>);
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let source = Arc::new(source);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
@@ -82,7 +82,7 @@ pub fn SequenceCompatExport(
                     return;
                 }
             };
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(w) => Rc::new(w),
                 Err(e) => {
                     error.set(e);
@@ -164,7 +164,7 @@ pub fn SequenceCompatExport(
                 error.set("Export options changed; review again.".into());
                 return;
             }
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(w) => Rc::new(w),
                 Err(e) => {
                     error.set(e);

@@ -1,6 +1,6 @@
 //! Explicit ordered physical processing after a freshly inspected TOPO path.
 //! No target-driven deletion, implicit repair, or advisory-plan handoff.
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     cloning::topo::{
         self, actions as topo_actions,
@@ -208,7 +208,7 @@ pub fn TopoActionsView(
     let status = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cancel = Callback::new(move |()| {
         generation.update(|g| *g = g.wrapping_add(1));
@@ -448,7 +448,7 @@ pub fn TopoActionsView(
         inspected.set(None);
         on_reviewed.run(None);
         projected.set(None);
-        let executor = match CachedWorker::new() {
+        let executor = match NativeAnalysisSession::new() {
             Ok(v) => Rc::new(v),
             Err(e) => {
                 status.set(e);
@@ -613,7 +613,7 @@ pub fn TopoActionsView(
         };
         cancel.run(());
         projected.set(None);
-        let executor = match CachedWorker::new() {
+        let executor = match NativeAnalysisSession::new() {
             Ok(v) => Rc::new(v),
             Err(e) => {
                 status.set(e);

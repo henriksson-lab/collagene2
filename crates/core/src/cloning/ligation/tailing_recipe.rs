@@ -345,6 +345,7 @@ fn profile_assessment(
         (ProfileStatus::Matched, findings)
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview(inputs: &[PlanInput], target: &Molecule, recipe: &Recipe) -> Result<Preview, Error> {
     let context_revision = preview_revision(inputs, target, recipe)?;
     let compiled = compile(inputs, target, recipe)?;

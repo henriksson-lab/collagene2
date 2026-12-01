@@ -1,6 +1,6 @@
 //! Explicit IVT template controls in the Biology inspector.
 use super::model::{Capture, Draft};
-use crate::{platform::worker::CachedWorker, sources::identity::SourceInfo};
+use crate::{platform::analysis::NativeAnalysisSession, sources::identity::SourceInfo};
 use collagene_core::{
     documents::workspace::Workspace,
     protocol::{
@@ -66,7 +66,7 @@ pub(crate) fn IvtPanel(
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
     let report = RwSignal::new(None::<(Capture, Arc<ivt::Report>)>);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     Effect::new(move |_| {
         source.get();
@@ -118,7 +118,7 @@ pub(crate) fn IvtPanel(
                     return;
                 }
             };
-            let w = match CachedWorker::new() {
+            let w = match NativeAnalysisSession::new() {
                 Ok(value) => Rc::new(value),
                 Err(error) => {
                     status.set(error);

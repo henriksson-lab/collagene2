@@ -17,6 +17,7 @@ pub const STATEMENT: &str = "Supplied consensus and independently selected desig
 pub fn revision(workspace: &Workspace, request: &Request) -> Result<String, Error> {
     contract::revision(workspace, request)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn assess(workspace: &Workspace, request: &Request) -> Result<Report, Error> {
     assessment::assess(workspace, request)
 }

@@ -1,5 +1,5 @@
 //! Revision-bound unified search. Results are navigation evidence, never edits.
-use crate::platform::worker;
+use crate::platform::analysis;
 use collagene_core::{
     protocol::{
         request::Request,
@@ -92,7 +92,7 @@ pub fn SearchTools(
         page.set(0);
         message.set(String::new());
         spawn_local(async move {
-            let result = worker::analyze(Request {
+            let result = analysis::analyze(Request {
                 id,
                 revision: source.clone(),
                 job: AnalysisJob::SearchDocument {

@@ -70,7 +70,7 @@ impl AnnotationController {
                         hidden,
                     },
                 )?;
-                frame.validate().map_err(|e| e.to_string())?;
+                frame.validate_receipt().map_err(|e| e.to_string())?;
                 crate::viewer::sequence::annotation_visibility::validate_workspace(&frame)?;
                 attachments.set(frame.attachments);
                 Ok(())
@@ -107,7 +107,7 @@ impl AnnotationController {
             let hidden = attachments.with_untracked(|assets| {
                 crate::viewer::sequence::annotation_visibility::load(assets, &previous, doc.molecule.features.len())
             })?;
-            doc.commit(vec![collagene_core::documents::reference_edit::Operation::EditAnnotations {request}], "Batch edited annotations")
+            doc.commit_receipt(vec![collagene_core::documents::reference_edit::Operation::EditAnnotations {request}], "Batch edited annotations")
                 .map_err(|e| e.to_string())?;
             let source = current_event_binding(doc);
             let count = doc.molecule.features.len();
@@ -136,7 +136,7 @@ impl AnnotationController {
                     hidden,
                 },
             )?;
-            frame.validate().map_err(|e| e.to_string())?;
+            frame.validate_receipt().map_err(|e| e.to_string())?;
             crate::viewer::sequence::annotation_visibility::validate_workspace(&frame)?;
             batch(|| {
                 documents.set(staged_docs);

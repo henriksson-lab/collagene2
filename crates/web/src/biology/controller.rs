@@ -220,7 +220,7 @@ impl BiologyController {
                 &workspace_name.get_untracked(),
             )
             .and_then(|w| {
-                collagene_core::documents::rna_history::list(&w).map_err(|e| e.to_string())
+                collagene_core::documents::rna_history::list_receipt(&w).map_err(|e| e.to_string())
             })
         })
     }
@@ -270,7 +270,7 @@ impl BiologyController {
                 return Err("The workspace changed; calculate RNA chemistry again.".into());
             }
             let (next, _) =
-                collagene_core::documents::rna_history::capture(&contig_snapshot.run(())?, &record)
+                collagene_core::documents::rna_history::capture_receipt(&contig_snapshot.run(())?, &record)
                     .map_err(|e| e.to_string())?;
             attachments.set(next.attachments);
             Ok(())
@@ -293,8 +293,11 @@ impl BiologyController {
                 if workspace_restoring.get_untracked() {
                     return Err("Wait for the workspace update to finish.".into());
                 }
-                collagene_core::documents::rna_history::load(&contig_snapshot.run(())?, &hash)
-                    .map_err(|e| e.to_string())
+                collagene_core::documents::rna_history::load_receipt(
+                    &contig_snapshot.run(())?,
+                    &hash,
+                )
+                .map_err(|e| e.to_string())
             },
         )
     }
@@ -314,9 +317,11 @@ impl BiologyController {
             if workspace_restoring.get_untracked() {
                 return Err("Wait for the workspace update to finish.".into());
             }
-            let next =
-                collagene_core::documents::rna_history::delete(&contig_snapshot.run(())?, &hash)
-                    .map_err(|e| e.to_string())?;
+            let next = collagene_core::documents::rna_history::delete_receipt(
+                &contig_snapshot.run(())?,
+                &hash,
+            )
+            .map_err(|e| e.to_string())?;
             attachments.set(next.attachments);
             Ok(())
         })
@@ -409,7 +414,7 @@ impl BiologyController {
                     &attachments.get_untracked(),
                     &workspace_name.get_untracked(),
                 )?;
-                frame.validate().map_err(|e| e.to_string())?;
+                frame.validate_receipt().map_err(|e| e.to_string())?;
                 batch(|| {
                     documents.set(docs);
                     active.set(new_index);

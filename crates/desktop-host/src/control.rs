@@ -241,6 +241,10 @@ impl HostControl {
         }
         Ok(())
     }
+    pub(crate) fn analysis_owner(&self, access: &WindowAccess) -> HostResult<String> {
+        self.check(access)?;
+        Ok(format!("window:{}", access.id))
+    }
     pub fn revoke_window(&self, access: &WindowAccess) -> HostResult<()> {
         let mut registry = self
             .inner

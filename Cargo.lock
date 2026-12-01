@@ -51,16 +51,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e9d4ee0d472d1cd2e28c97dfa124b3d8d992e10eb0a035f33f5d12e3a177ba3b"
 
 [[package]]
-name = "analysis-worker"
-version = "0.0.1"
-dependencies = [
- "collagene-core",
- "js-sys",
- "wasm-bindgen",
- "web-sys",
-]
-
-[[package]]
 name = "android_system_properties"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -761,6 +751,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "collagene-analysis-host"
+version = "0.0.1"
+dependencies = [
+ "collagene-analysis-transport",
+ "collagene-core",
+ "collagene-enzyme-catalog",
+ "collagene-library-protocol",
+ "collagene-library-sharing",
+ "collagene-model",
+ "postcard",
+]
+
+[[package]]
+name = "collagene-analysis-transport"
+version = "0.0.1"
+dependencies = [
+ "blake3",
+ "collagene-desktop-protocol",
+ "collagene-library-protocol",
+ "postcard",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "collagene-antibody-numbering"
 version = "0.0.1"
 dependencies = [
@@ -842,6 +857,7 @@ name = "collagene-desktop"
 version = "0.0.1"
 dependencies = [
  "blake3",
+ "collagene-analysis-transport",
  "collagene-desktop-host",
  "collagene-desktop-mcp",
  "collagene-desktop-protocol",
@@ -885,6 +901,8 @@ dependencies = [
  "blake3",
  "cap-fs-ext",
  "cap-std",
+ "collagene-analysis-host",
+ "collagene-analysis-transport",
  "collagene-core",
  "collagene-desktop-protocol",
  "collagene-lab-library",
@@ -1031,6 +1049,7 @@ dependencies = [
  "collagene-core",
  "collagene-design-exchange",
  "collagene-model",
+ "postcard",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -1191,6 +1210,8 @@ dependencies = [
  "blake3",
  "cap-fs-ext",
  "cap-std",
+ "collagene-analysis-host",
+ "collagene-analysis-transport",
  "collagene-core",
  "collagene-lab-library",
  "collagene-library-host",
@@ -1298,11 +1319,14 @@ name = "collagene-web"
 version = "0.0.1"
 dependencies = [
  "blake3",
+ "collagene-analysis-transport",
+ "collagene-antibody-numbering",
  "collagene-assembly-standards",
  "collagene-core",
  "collagene-design-exchange",
  "collagene-desktop-protocol",
  "collagene-desktop-sync-protocol",
+ "collagene-enzyme-catalog",
  "collagene-library-protocol",
  "collagene-library-sharing",
  "collagene-map-label-layout",
@@ -1328,7 +1352,6 @@ name = "collagene-web-assets"
 version = "0.0.1"
 dependencies = [
  "base64 0.22.1",
- "blake3",
  "sha2 0.10.9",
 ]
 

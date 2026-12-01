@@ -1,4 +1,4 @@
-use crate::platform::worker;
+use crate::platform::analysis;
 use crate::workspace::session::current_event_binding;
 use collagene_core::documents::transfer;
 use collagene_core::material::lineage::EventBinding;
@@ -79,7 +79,7 @@ impl ProtocolController {
             };
             message.set("Reconstructing the assembly in background…".into());
             spawn_local(async move {
-                let result = worker::analyze(request).await;
+                let result = analysis::analyze(request).await;
                 if plan_generation.try_get_untracked() != Some(generation)
                     || workspace_epoch.get_untracked() != expected_epoch
                     || !expected_target.as_ref().is_some_and(|binding| {

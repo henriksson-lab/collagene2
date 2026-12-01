@@ -20,10 +20,33 @@ pub(crate) mod workspace;
 
 #[cfg(target_arch = "wasm32")]
 fn main() {
-    leptos::mount::mount_to_body(app::App);
+    wasm_bindgen_futures::spawn_local(async {
+        match platform::catalogs::initialize().await {
+            Ok(()) => {
+                leptos::mount::mount_to_body(app::App);
+                if let (Some(window), Ok(event)) = (
+                    web_sys::window(),
+                    web_sys::Event::new("CollageneApplicationReady"),
+                ) {
+                    let _ = window.dispatch_event(&event);
+                }
+            }
+            Err(error) => {
+                if let Some(loading) = web_sys::window()
+                    .and_then(|window| window.document())
+                    .and_then(|document| document.get_element_by_id("app-loading"))
+                {
+                    loading.set_text_content(Some(
+                        "Could not load Collagene catalogs. Reload to try again.",
+                    ));
+                    web_sys::console::error_1(&error.into());
+                }
+            }
+        }
+    });
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {
-    println!("Build the web application with: trunk serve crates/web/index.html");
+    println!("Build the web application with trunk build, then serve dist with collagene-server.");
 }

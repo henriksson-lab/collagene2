@@ -768,6 +768,7 @@ pub fn design_revision(
 }
 /// Derive literal tails without primer search or assembly. Actual saved strands
 /// require fresh origin reconstruction; callers must run this native phase off the UI thread.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn expected_tails(
     inputs: &[PlanInput],
     r: &Request,
@@ -787,6 +788,7 @@ pub fn expected_tails(
     let evidence = source_frames(&resolved, r)?;
     geometry(&frame_views(&borrowed, r, &evidence)?, r).map(|(_, tails)| tails)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn tail_preflight(
     inputs: &[PlanInput],
     r: &Request,
@@ -869,6 +871,7 @@ fn from_origin(preparation: Preparation, origin: &MaterialOrigin) -> Result<Prep
         },
     })
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn design(
     inputs: &[PlanInput],
     r: &Request,
@@ -886,6 +889,7 @@ pub fn design(
     design_with_budget(inputs, r, workspace, &mut budget, None)
 }
 /// Same proposal kernel with one caller-owned ledger across selected constructs.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn design_with_budget(
     inputs: &[PlanInput],
     r: &Request,

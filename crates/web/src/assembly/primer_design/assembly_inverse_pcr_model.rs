@@ -93,14 +93,8 @@ impl IntendedEdit for assembly_substitution_intent::Report {
             .map_err(|e| e.to_string())?;
         self.validate_binding(&expected)
             .map_err(|e| e.to_string())?;
-        let fresh = assembly_substitution_intent::build(inputs, base, workspace)
-            .map_err(|e| e.to_string())?;
-        if receipt(self)? != receipt(&fresh)? {
-            return Err(
-                "The substitution intent differs from its exact original source declaration."
-                    .into(),
-            );
-        }
+        self.validate_sources(inputs, &expected, workspace)
+            .map_err(|error| error.to_string())?;
         Ok(expected)
     }
 }
@@ -386,8 +380,8 @@ fn preparation_from_design(report: &InversePcrDesign) -> InversePcrPreparation {
 }
 
 /// Validate an existing worker result without rerunning molecular reconstruction
-/// on the UI thread. Native deterministic compilation checks the exact source,
-/// target, options, ordered oligos and steps; the shared product-snapshot adapter
+/// on the UI thread. Receipt validation checks the exact source, target, options,
+/// literal oligos and declared steps; the shared product-snapshot adapter
 /// checks the original worker report's outer pins, engine and product tags.
 ///
 /// Renaming an input changes its plan revision. Consequently the original worker
@@ -412,16 +406,25 @@ pub fn from_design<I: IntendedEdit + ?Sized>(
         options,
         workspace,
     )?;
-    let mut preparation = mutagenesis::compile_inverse_pcr(
+    let expected = mutagenesis::inverse_pcr_revision(
         &source,
         frozen_target,
-        captured.origin.as_ref().map(|p| p.as_ref()),
+        captured.origin.as_ref().map(|origin| origin.as_ref()),
         &native,
     )
-    .map_err(|e| e.to_string())?;
-    if receipt(&preparation)? != receipt(&preparation_from_design(&report))? {
-        return Err("The worker inverse-PCR plan, oligos or options differ from the pinned source declaration.".into());
+    .map_err(|error| error.to_string())?;
+    report
+        .validate_binding(&expected)
+        .map_err(|error| error.to_string())?;
+    if report.source_revision != source.revision()
+        || report.target_revision != frozen_target.revision()
+        || receipt(&report.options)? != receipt(&native)?
+    {
+        return Err(
+            "The inverse-PCR result differs from the pinned source, target or options.".into(),
+        );
     }
+    let mut preparation = preparation_from_design(&report);
     let checked = crate::assembly::review::assembly_product_model::Snapshot::new(
         report.plan.clone(),
         frozen_target.clone(),
@@ -442,8 +445,8 @@ pub fn from_design<I: IntendedEdit + ?Sized>(
         _=>return Err("The native inverse-PCR preparation no longer starts with the expected original-source PCR.".into()),
     }
     preparation.plan.inputs[0].id = captured.input_id.clone();
-    let candidate = Candidate::new(preparation.plan.clone());
-    candidate.validate().map_err(|e| e.to_string())?;
+    let candidate = Candidate::from_declaration(preparation.plan.clone());
+    candidate.validate_receipt().map_err(|e| e.to_string())?;
     Ok(Proposal {
         capture: captured,
         preparation,
@@ -455,7 +458,7 @@ pub fn from_design<I: IntendedEdit + ?Sized>(
 }
 
 impl Proposal {
-    /// Recheck the capture, exact native compilation and retained worker receipt.
+    /// Recheck the capture, literal preparation declaration and retained worker receipt.
     /// This rejects edits to public proposal fields without rerunning physics.
     /// Host staging and fresh verification still authorize the rebound candidate.
     pub fn validate_binding<I: IntendedEdit + ?Sized>(

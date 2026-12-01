@@ -6,7 +6,7 @@ use crate::cloning::preparation::{
     golden_gate_pool_form::PoolForm,
     review::TargetContext,
 };
-use crate::platform::worker::CachedWorker;
+use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::planning::combinatorial::MAX_BINS;
 use collagene_core::{
     chemistry::EndTreatment,
@@ -306,7 +306,7 @@ fn PreparedPool(
     let status = RwSignal::new(String::new());
     let pending = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     let cleanup = alive.clone();
     on_cleanup(move || {
@@ -450,7 +450,7 @@ fn PreparedPool(
                     revision,
                 )
             };
-            let w = Rc::new(CachedWorker::new()?);
+            let w = Rc::new(NativeAnalysisSession::new()?);
             Ok((job, revision, w))
         })();
         let (job, revision, w) = match prepared {
@@ -553,7 +553,7 @@ fn PreparedPool(
                     .report
                     .selection_revision(&selection)
                     .map_err(|e| e.to_string())?;
-                let w = Rc::new(CachedWorker::new()?);
+                let w = Rc::new(NativeAnalysisSession::new()?);
                 Ok((selection, revision, w))
             })();
             let (selection, revision, w) = match prepared {
@@ -613,7 +613,7 @@ fn PreparedPool(
                             "Selected candidate keys or parent pool context changed.".into()
                         );
                     }
-                    let candidate = Candidate::new(result.plan);
+                    let candidate = Candidate::from_declaration(result.plan);
                     if finalize {
                         on_finalize
                             .ok_or("Output creation context is unavailable.")?

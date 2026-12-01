@@ -65,10 +65,12 @@ jobs:
       # every target before running it, and compile its native helper once.
       - run: cargo fetch --locked
       - run: cargo build --locked -p collagene-web-assets
-      - name: Build current main frontend and current worker (frontend profile)
+      - name: Build current native-execution frontend (frontend profile)
         run: |
           rm -rf dist
           trunk build --cargo-profile frontend --locked true --offline true --skip-version-check
+      - name: Reject native datasets in browser WASM
+        run: python3 scripts/check_frontend_payload.py dist
       - name: Bound the fresh artifact before uploading
         shell: python
         run: |
@@ -93,9 +95,19 @@ jobs:
                   raise SystemExit("frontend special files forbidden")
           if count > 512 or total > 256 * 1024 * 1024:
               raise SystemExit("frontend artifact exceeds snapshot limits")
-          workers = root / "workers"
-          if not workers.is_dir() or len(list(workers.iterdir())) != 1:
-              raise SystemExit("expected exactly one current worker bundle")
+          if (root / "workers").exists():
+              raise SystemExit("scientific worker bundles are not part of current desktop assets")
+          from html.parser import HTMLParser
+          class ExecutionMarker(HTMLParser):
+              native = False
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if tag == "meta" and attrs.get("name") == "collagene-execution":
+                      self.native = attrs.get("content") == "native"
+          marker = ExecutionMarker()
+          marker.feed((root / "index.html").read_text(encoding="utf-8"))
+          if not marker.native:
+              raise SystemExit("frontend must declare native scientific execution")
           print(f"Fresh frontend: {count} files, {total} bytes")
       - uses: actions/upload-artifact@v7
         with:

@@ -119,7 +119,7 @@ impl Request {
         {
             return Err(bad("component is not associated with any named subject"));
         }
-        let current = catalog::builtin_catalog()?;
+        let current = catalog::browsing_catalog()?;
         let mut test_ids = BTreeSet::new();
         for test in &self.tests {
             if !text(&test.id, 96) || !text(&test.label, 256) || !test_ids.insert(test.id.as_str())
@@ -162,6 +162,7 @@ struct Material {
     revision: String,
     incomplete: bool,
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn material(component: &Component, replay: &mut ReplayBudget<'_>) -> Result<Material, Error> {
     // Canonical original guards or one shared native saved-origin replay run
     // before any override. Nested exact-PCR/cleavage cannot reset this request.
@@ -202,6 +203,7 @@ fn blank(test_index: usize, component_index: usize, component: &Component) -> Ce
         reason: String::new(),
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn cell(
     request: &Request,
     test_index: usize,
@@ -562,6 +564,7 @@ fn json_bytes(value: &impl serde::Serialize, limit: usize) -> Result<usize, Erro
     Ok(count.used)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn assess(request: &Request) -> Result<Report, Error> {
     let context_revision = revision(request)?;
     bounded_json::preflight(
@@ -897,6 +900,7 @@ impl Report {
         }
         Ok(())
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_for(&self, request: &Request) -> Result<(), Error> {
         self.validate_binding(&revision(request)?)?;
         if self.report_revision != assess(request)?.report_revision {

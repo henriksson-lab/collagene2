@@ -4,6 +4,7 @@ use super::FreshMaterial;
 use super::SourceOrigin;
 use super::bad;
 use super::encoded;
+#[cfg(not(target_arch = "wasm32"))]
 use super::fresh_source;
 use super::limitations;
 use super::original_source;
@@ -62,6 +63,7 @@ pub fn pcr_preview_revision(
         template_strand,
     ))
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview_pcr(
     source: &Molecule,
     origin: &SourceOrigin,
@@ -178,6 +180,7 @@ pub(super) fn mismatch_from_fresh(
     result.validate_binding(&result.context_revision)?;
     Ok(result)
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview_mismatch_pcr(
     source: &Molecule,
     origin: &SourceOrigin,

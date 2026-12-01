@@ -1,0 +1,16 @@
+[package]
+name = "collagene-analysis-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+[dependencies]
+collagene-library-sharing = { path = "../library-sharing" }
+collagene-enzyme-catalog = { path = "../enzyme-catalog" }
+postcard.workspace = true
+collagene-core = { path = "../core" }
+collagene-analysis-transport = { path = "../analysis-transport" }
+collagene-library-protocol = { path = "../library-protocol" }
+
+[dev-dependencies]
+collagene-model = { path = "../model" }

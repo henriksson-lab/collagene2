@@ -307,6 +307,7 @@ fn junctions(physical: &[Option<DuplexSummary>], rows: usize, circular: bool) ->
         })
         .collect()
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn preview(
     inputs: &[PlanInput],
     target: &Molecule,
@@ -318,6 +319,7 @@ pub fn preview(
 }
 /// Same fresh verifier pass as public preview; private raw-orientation duplexes
 /// cannot be reconstructed from the serialized summaries or molecule metadata.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn preview_with_tracked(
     inputs: &[PlanInput],
     target: &Molecule,

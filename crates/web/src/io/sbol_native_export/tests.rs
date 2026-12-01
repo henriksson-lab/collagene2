@@ -16,7 +16,7 @@ use collagene_core::{
 use collagene_model::{Molecule, Topology};
 use std::{collections::BTreeSet, sync::Arc};
 fn fixture() -> (Draft, Workspace) {
-    let frame = Workspace::from_documents(
+    let frame = Workspace::from_document_receipts(
         "library",
         vec![
             Molecule::dna("A", "AACCGGTT", Topology::Linear).unwrap(),

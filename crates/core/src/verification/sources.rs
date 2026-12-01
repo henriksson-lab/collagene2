@@ -312,6 +312,7 @@ impl ReferenceChecks {
             catalogue: CatalogueCheck::Retained,
         })
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn current(plan: &DesignPlan) -> Result<Self, Error> {
         Self::validate_work_bound(plan)?;
         let pinned_catalog = if plan.steps.iter().any(|step| {

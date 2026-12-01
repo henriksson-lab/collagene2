@@ -12,7 +12,7 @@ use crate::{
 use collagene_core::{
     cloning::assembly::intent::Selector,
     documents::workspace::{Workspace, WorkspaceAttachment},
-    material::lineage::{EventBinding, workspace_fingerprint},
+    material::lineage::{EventBinding, workspace_receipt_fingerprint},
     planning::combinatorial::resolve_event,
 };
 use collagene_model::{Alphabet, Topology};
@@ -86,7 +86,8 @@ impl Capture {
         event: &EventBinding,
         epoch: u64,
     ) -> Result<Self, String> {
-        let fingerprint = workspace_fingerprint(frame).map_err(|error| error.to_string())?;
+        let fingerprint =
+            workspace_receipt_fingerprint(frame).map_err(|error| error.to_string())?;
         let raw_revision = raw_revision(&before)?;
         let molecule = resolve_event(frame, event).map_err(|error| error.to_string())?;
         if molecule.sequence.alphabet() != Alphabet::Dna || molecule.sequence.is_empty() {
@@ -113,7 +114,9 @@ impl Capture {
     }
     pub fn current(&self, frame: &Workspace, current: &Draft, epoch: u64) -> Result<(), String> {
         self.current_draft(current, epoch)?;
-        if workspace_fingerprint(frame).map_err(|error| error.to_string())? != self.fingerprint {
+        if workspace_receipt_fingerprint(frame).map_err(|error| error.to_string())?
+            != self.fingerprint
+        {
             return Err(
                 "The workspace changed; refresh this continuation and select its material again."
                     .into(),
@@ -244,7 +247,9 @@ impl Prepared {
                 bytes,
             },
         );
-        workspace.validate().map_err(|error| error.to_string())?;
+        workspace
+            .validate_receipt()
+            .map_err(|error| error.to_string())?;
         Ok(Staged {
             workspace,
             recovery,

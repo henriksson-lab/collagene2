@@ -90,7 +90,7 @@ impl Capture {
         let request = form.request(workspace, choices, &product)?;
         let revision = causal::revision(workspace, &request).map_err(|error| error.to_string())?;
         let fingerprint =
-            lineage::workspace_fingerprint(workspace).map_err(|error| error.to_string())?;
+            lineage::workspace_receipt_fingerprint(workspace).map_err(|error| error.to_string())?;
         Ok(Self {
             product,
             epoch,
@@ -110,7 +110,8 @@ impl Capture {
         if self.product != *product
             || self.epoch != epoch
             || self.form != *form
-            || lineage::workspace_fingerprint(workspace).map_err(|error| error.to_string())?
+            || lineage::workspace_receipt_fingerprint(workspace)
+                .map_err(|error| error.to_string())?
                 != self.fingerprint
         {
             return Err("The workspace, selected event or CDS declarations changed; run the comparison again.".into());

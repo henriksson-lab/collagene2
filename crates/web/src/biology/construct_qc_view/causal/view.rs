@@ -3,7 +3,7 @@ use super::{
     model::Capture,
     selection::{self, EventChoice, Form},
 };
-use crate::{platform::worker::CachedWorker, sources::identity::SourceInfo};
+use crate::{platform::analysis::NativeAnalysisSession, sources::identity::SourceInfo};
 use collagene_core::{
     construct_qc::causal,
     documents::workspace::Workspace,
@@ -44,7 +44,7 @@ pub(crate) fn CausalQcPanel(
     let generation = RwSignal::new(0u32);
     let report = RwSignal::new(None::<(Capture, Arc<causal::Report>)>);
     let page = RwSignal::new(0usize);
-    let worker = StoredValue::new_local(None::<Rc<CachedWorker>>);
+    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = Arc::new(AtomicBool::new(true));
     Effect::new(move |_| {
         let _ = (source.get(), epoch.get());
@@ -170,7 +170,7 @@ pub(crate) fn CausalQcPanel(
                     return;
                 }
             };
-            let current_worker = match CachedWorker::new() {
+            let current_worker = match NativeAnalysisSession::new() {
                 Ok(worker) => Rc::new(worker),
                 Err(error) => {
                     status.set(error);

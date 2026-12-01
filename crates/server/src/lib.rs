@@ -671,31 +671,75 @@ async fn static_asset(State(state): State<ServerState>, request: Request<Body>) 
     let Some(asset) = state.0.assets.files.get(&path) else {
         return rejection(StatusCode::NOT_FOUND);
     };
+    let encoded = asset
+        .gzip
+        .as_ref()
+        .filter(|_| accepts_gzip(request.headers()));
+    let (bytes, etag) = encoded
+        .map(|(bytes, etag)| (bytes, etag.as_str()))
+        .unwrap_or((&asset.bytes, asset.etag.as_str()));
     let unchanged = request
         .headers()
         .get(header::IF_NONE_MATCH)
-        .is_some_and(|value| value.as_bytes() == asset.etag.as_bytes());
+        .is_some_and(|value| value.as_bytes() == etag.as_bytes());
     let mut response = Response::new(if unchanged || request.method() == Method::HEAD {
         Body::empty()
     } else {
-        Body::from(asset.bytes.clone())
+        Body::from(bytes.clone())
     });
     if unchanged {
         *response.status_mut() = StatusCode::NOT_MODIFIED;
     } else {
         response.headers_mut().insert(
             header::CONTENT_LENGTH,
-            HeaderValue::from(asset.bytes.len() as u64),
+            HeaderValue::from(bytes.len() as u64),
         );
     }
     response
         .headers_mut()
         .insert(header::CONTENT_TYPE, HeaderValue::from_static(asset.mime));
-    if let Ok(etag) = HeaderValue::from_str(&asset.etag) {
+    if let Ok(etag) = HeaderValue::from_str(etag) {
         response.headers_mut().insert(header::ETAG, etag);
     }
     response
         .headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    if asset.gzip.is_some() {
+        response
+            .headers_mut()
+            .insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
+    }
+    if encoded.is_some() {
+        response
+            .headers_mut()
+            .insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+    }
     response
+}
+fn accepts_gzip(headers: &axum::http::HeaderMap) -> bool {
+    let mut explicit = None;
+    let mut wildcard = false;
+    for value in headers.get_all(header::ACCEPT_ENCODING) {
+        let Ok(value) = value.to_str() else {
+            continue;
+        };
+        for item in value.split(',') {
+            let mut parts = item.split(';');
+            let coding = parts.next().unwrap_or_default().trim();
+            let mut allowed = true;
+            for parameter in parts {
+                if let Some((name, value)) = parameter.trim().split_once('=') {
+                    if name.trim().eq_ignore_ascii_case("q") {
+                        allowed = value.trim().parse::<f32>().is_ok_and(|q| q > 0. && q <= 1.);
+                    }
+                }
+            }
+            if coding.eq_ignore_ascii_case("gzip") {
+                explicit = Some(allowed);
+            } else if coding == "*" {
+                wildcard = allowed;
+            }
+        }
+    }
+    explicit.unwrap_or(wildcard)
 }

@@ -167,14 +167,7 @@ pub fn ReferencePastePanel(
             generation.set(token);
             busy.set(true);
             worker.set_value(Some(w.clone()));
-            status.set(
-                if apply {
-                    "Rebuilding the reference edit before applying…"
-                } else {
-                    "Preparing annotation-aware reference preview…"
-                }
-                .into(),
-            );
+            status.set(if apply { "Applying…" } else { "Preparing…" }.into());
             let alive = alive.clone();
             spawn_local(async move {
                 let result = w
@@ -230,7 +223,7 @@ pub fn ReferencePastePanel(
                     }
                     Ok(returned) => {
                         report.set(Some(Arc::new(returned)));
-                        status.set("Reference preview ready. Review retained, changed and unmapped annotations before applying.".into());
+                        status.set("Ready".into());
                     }
                     Err(error) => status.set(error),
                 }
@@ -246,13 +239,12 @@ pub fn ReferencePastePanel(
 
     view! {
         <section class="reference-paste-review">
-            <h3>"Paste reference with annotations"</h3>
-            <p class="helper">"This edits a sequence reference. It does not reconstruct digestion, ligation, synthesis or physical material. Source documents remain unchanged; Undo restores the destination's prior version."</p>
-            <p style="overflow-wrap:anywhere">{opened.with_value(|opened|format!("{} → {} · replace zero-based interval [{}, {})",opened.copied.source_molecule.name,opened.destination_molecule.name,opened.start,opened.end))}</p>
-            <details style="overflow-wrap:anywhere"><summary>"Exact source and destination versions"</summary>
-                <p>{opened.with_value(|opened|format!("Source {} · event {} · revision {}",opened.copied.source.document_id,opened.copied.source.event_id,opened.copied.source.revision))}</p>
-                <p>{opened.with_value(|opened|format!("Destination {} · event {} · revision {}",opened.destination.document_id,opened.destination.event_id,opened.destination.revision))}</p>
-            </details>
+            <h3>"Paste with annotations"</h3>
+            <p>{opened.with_value(|o|if o.start==o.end {
+                format!("{} → {} · insert at {}",o.copied.source_molecule.name,o.destination_molecule.name,o.start.saturating_add(1))
+            } else {
+                format!("{} → {} · replace {}–{}",o.copied.source_molecule.name,o.destination_molecule.name,o.start.saturating_add(1),o.end)
+            })}</p>
             <p class="helper" role="status">{move||status.get()}</p>
             {move||report.get().map(|shown|{
                 let total=shown.inserted_end-shown.inserted_start;
@@ -261,27 +253,29 @@ pub fn ReferencePastePanel(
                 let start=(page*600).min(total);let end=(start+600).min(total);
                 let letters=shown.product.sequence.as_str()[shown.inserted_start+start..shown.inserted_start+end].to_string();
                 let features_count=shown.product.features.len();let feature_pages=features_count.div_ceil(25).max(1);let feature_page=features_page.get().min(feature_pages-1);
+                let has_warnings=!shown.warnings.is_empty();
+                let warning_report=shown.clone();
                 let warning_pages=shown.warnings.len().div_ceil(20).max(1);let warning_page=warnings_page.get().min(warning_pages-1);
                 let evidence_pages=shown.unmapped_features.len().div_ceil(20).max(1);let evidence_page=unmapped_page.get().min(evidence_pages-1);
                 view!{
                     <p>{format!("Result {} bases · {} total annotations · {} copied annotations · {} unmapped source annotations · {} fully omitted source annotations",shown.product.sequence.len(),features_count,shown.copied_features,shown.unmapped_features.len(),shown.dropped_features)}</p>
-                    <p class="helper">{format!("Inserted destination interval [{}, {}). Cropped, interrupted or unsupported annotations remain review evidence; source IDs/names do not prove function.",shown.inserted_start,shown.inserted_end)}</p>
-                    <details open><summary>"Inserted reference bases · all pages"</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{letters}</pre><p>{format!("Fragment bases {}–{} of {total} · page {} of {sequence_pages}",start+1,end,page+1)}</p>
+                    <details open><summary>"Inserted sequence"</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{letters}</pre><p>{format!("Fragment bases {}–{} of {total} · page {} of {sequence_pages}",start+1,end,page+1)}</p>
                         <div class="method-row-actions"><button class="text-tool" disabled=move||busy.get()||page==0 on:click=move|_|sequence_page.set(page.saturating_sub(1))>"Previous bases"</button><button class="text-tool" disabled=move||{busy.get()||page+1>=sequence_pages} on:click=move|_|sequence_page.set((page+1).min(sequence_pages-1))>"Next bases"</button></div>
                     </details>
                     <details><summary>"Result annotations"</summary><ul>{shown.product.features.iter().skip(feature_page*25).take(25).map(|feature|view!{<li>{feature_label(feature)}</li>}).collect_view()}</ul><p>{format!("Annotation page {} of {feature_pages}",feature_page+1)}</p>
                         <div class="method-row-actions"><button class="text-tool" disabled=move||busy.get()||feature_page==0 on:click=move|_|features_page.set(feature_page.saturating_sub(1))>"Previous annotations"</button><button class="text-tool" disabled=move||{busy.get()||feature_page+1>=feature_pages} on:click=move|_|features_page.set((feature_page+1).min(feature_pages-1))>"Next annotations"</button></div>
                     </details>
-                    <div>{shown.warnings.iter().skip(warning_page*20).take(20).cloned().map(|warning|view!{<p class="helper">{warning}</p>}).collect_view()}</div><p>{format!("Warning page {} of {warning_pages}",warning_page+1)}</p>
+                    <Show when=move ||has_warnings>
+                    <div>{warning_report.warnings.iter().skip(warning_page*20).take(20).cloned().map(|warning|view!{<p class="helper">{warning}</p>}).collect_view()}</div><p>{format!("Warning page {} of {warning_pages}",warning_page+1)}</p>
                     <div class="method-row-actions"><button class="text-tool" disabled=move||busy.get()||warning_page==0 on:click=move|_|warnings_page.set(warning_page.saturating_sub(1))>"Previous warnings"</button><button class="text-tool" disabled=move||{busy.get()||warning_page+1>=warning_pages} on:click=move|_|warnings_page.set((warning_page+1).min(warning_pages-1))>"Next warnings"</button></div>
-                    <details><summary>"Unmapped annotation evidence"</summary><ul>{shown.unmapped_features.iter().skip(evidence_page*20).take(20).map(|feature|view!{<li>{feature_label(feature)}</li>}).collect_view()}</ul><p>{format!("Evidence page {} of {evidence_pages}",evidence_page+1)}</p>
+                    </Show>
+                    <details><summary>"Unmapped annotations"</summary><ul>{shown.unmapped_features.iter().skip(evidence_page*20).take(20).map(|feature|view!{<li>{feature_label(feature)}</li>}).collect_view()}</ul><p>{format!("Evidence page {} of {evidence_pages}",evidence_page+1)}</p>
                         <div class="method-row-actions"><button class="text-tool" disabled=move||busy.get()||evidence_page==0 on:click=move|_|unmapped_page.set(evidence_page.saturating_sub(1))>"Previous evidence"</button><button class="text-tool" disabled=move||{busy.get()||evidence_page+1>=evidence_pages} on:click=move|_|unmapped_page.set((evidence_page+1).min(evidence_pages-1))>"Next evidence"</button></div>
                     </details>
                 }
             })}
-            <p class="helper">"Full annotation details are retained in the saved document."</p>
 
-            <div class="method-row-actions"><button class="button primary" disabled=move||busy.get()||report.get().is_none() on:click=move|_|run.run(true)>"Apply reference paste"</button><button class="button secondary" on:click=move|_|cancel.run(())>"Cancel"</button></div>
+            <div class="method-row-actions"><button class="button primary" disabled=move||busy.get()||report.get().is_none() on:click=move|_|run.run(true)>"Apply"</button><button class="button secondary" on:click=move|_|cancel.run(())>"Cancel"</button></div>
         </section>
     }.into_any()
 }

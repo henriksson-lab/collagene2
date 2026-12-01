@@ -30,17 +30,17 @@ enum Action {
 fn clipboard() -> Result<web_sys::Clipboard, String> {
     let window = web_sys::window().ok_or("No browser window")?;
     if !window.is_secure_context() {
-        return Err("Menu clipboard access requires HTTPS or localhost. Focus the sequence and use its Copy/Cut/Paste shortcuts, or use the internal annotated-reference controls.".into());
+        return Err("Clipboard access requires HTTPS or localhost.".into());
     }
     let value = window.navigator().clipboard();
     if value.is_undefined() || value.is_null() {
-        return Err("This browser does not expose menu clipboard access. Use the focused sequence viewer shortcuts, internal annotated-reference controls, or the edit dialog.".into());
+        return Err("Browser clipboard unavailable.".into());
     }
     Ok(value)
 }
 
 #[component]
-pub fn ClipboardTools(
+pub fn ClipboardActions(
     molecule: Memo<Molecule>,
     selection: RwSignal<Option<(usize, usize)>>,
     selected_feature: RwSignal<Option<usize>>,
@@ -110,7 +110,7 @@ pub fn ClipboardTools(
                 }
             };
             if model.revision() != info.binding.revision {
-                message.set("The source version changed; select its bases again.".into());
+                message.set("Selection changed.".into());
                 return;
             }
             let source_molecule = Arc::new(model);
@@ -139,7 +139,7 @@ pub fn ClipboardTools(
             let token = generation.get_untracked().wrapping_add(1);
             generation.set(token);
             busy.set(true);
-            message.set("Copying the selected reference and projecting annotations…".into());
+            message.set(String::new());
             let alive = alive.clone();
             spawn_local(async move {
                 let response = w
@@ -164,10 +164,7 @@ pub fn ClipboardTools(
                         || molecule.with_untracked(Molecule::revision) != info.binding.revision
                         || current != declaration
                     {
-                        return Err(
-                            "The source or selection changed; no annotated reference was copied."
-                                .into(),
-                        );
+                        return Err("Selection changed.".into());
                     }
                     let response = response?;
                     if response.id != token as u32 || response.revision != revision {
@@ -190,15 +187,13 @@ pub fn ClipboardTools(
                 })();
                 match outcome {
                     Ok(fragment) => {
-                        let length = fragment.molecule.sequence.len();
-                        let count = fragment.molecule.features.len();
                         internal_clipboard.set(Some(Arc::new(Copied {
                             source: info.binding,
                             source_molecule,
                             fragment: Arc::new(fragment),
                             epoch: captured_epoch,
                         })));
-                        message.set(format!("Copied {length} reference bases and {count} projected annotations. Choose a destination range or caret, then preview annotated paste."));
+                        message.set(String::new());
                     }
                     Err(error) => message.set(error),
                 }
@@ -212,22 +207,22 @@ pub fn ClipboardTools(
         let result = (|| -> Result<(), String> {
             let copied = internal_clipboard
                 .get_untracked()
-                .ok_or("Copy a reference with annotations first.")?;
+                .ok_or("Clipboard is empty.")?;
             let captured_epoch = epoch.get_untracked();
             if copied.epoch != captured_epoch {
-                return Err("The workspace changed; copy the source reference again.".into());
+                return Err("Clipboard belongs to another workspace.".into());
             }
             if selected_feature.get_untracked().is_some() {
-                return Err("Choose contiguous destination bases or an insertion caret; an annotation is not a replacement interval.".into());
+                return Err("Select a range or insertion point.".into());
             }
             let (start, end) = selection
                 .get_untracked()
-                .ok_or("Select destination bases to replace or an insertion caret.")?;
+                .ok_or("Select a range or insertion point.")?;
             let destination = source.get_untracked().binding;
             let model = molecule.get_untracked();
             if destination.revision != model.revision() || start > end || end > model.sequence.len()
             {
-                return Err("The destination version or selected interval changed.".into());
+                return Err("Selection changed.".into());
             }
             on_preview.run(PasteOpen {
                 copied,
@@ -250,7 +245,7 @@ pub fn ClipboardTools(
         rich_worker.set_value(None);
         busy.set(false);
         internal_clipboard.set(None);
-        message.set("Internal annotated reference clipboard cleared.".into());
+        message.set(String::new());
     };
     let run = Callback::new(move |action: Action| {
         if locked.get_untracked() || busy.get_untracked() {
@@ -265,11 +260,11 @@ pub fn ClipboardTools(
         let source_identity = identity.get_untracked();
         let writing = matches!(action, Action::Copy | Action::CopyReverse | Action::Cut);
         if !writing && feature.is_some() {
-            message.set("Choose contiguous reference bases before pasting; a compound biological annotation is not a replacement span.".into());
+            message.set("Select a range or insertion point.".into());
             return;
         }
         if matches!(action, Action::Cut) && feature.is_some() {
-            message.set("Choose contiguous reference bases to cut. Annotation copying preserves biological order; cutting needs an explicit reference interval.".into());
+            message.set("Select a contiguous range to cut.".into());
             return;
         }
         let clipboard = match clipboard() {
@@ -309,7 +304,7 @@ pub fn ClipboardTools(
             }
         } else {
             if span.is_none() {
-                message.set("Select reference bases to replace, or select an insertion boundary using the sequence view.".into());
+                message.set("Select a range or insertion point.".into());
                 return;
             }
             None
@@ -333,12 +328,12 @@ pub fn ClipboardTools(
             let value = match result {
                 Ok(value) => value,
                 Err(_) => {
-                    message.set("System clipboard access failed. No sequence edit was made; use the internal annotated-reference controls or the edit dialog for external text.".into());
+                    message.set("Clipboard access denied.".into());
                     return;
                 }
             };
             if matches!(action, Action::Copy | Action::CopyReverse) {
-                message.set("Selected sequence copied as plain 5′→3′ text.".into());
+                message.set(String::new());
                 return;
             }
             if locked.get_untracked()
@@ -349,7 +344,7 @@ pub fn ClipboardTools(
                 || selected_feature.get_untracked() != feature
                 || highlighted_spans.get_untracked() != source_parts
             {
-                message.set("The document or selection changed while waiting for the clipboard. No sequence edit was made.".into());
+                message.set("Selection changed.".into());
                 return;
             }
             let replacement = if matches!(action, Action::Cut) {
@@ -401,18 +396,24 @@ pub fn ClipboardTools(
                 Ok(()) => {
                     selected_feature.set(None);
                     selection.set(None);
-                    message.set(if matches!(action,Action::Cut){"Selected reference bases copied and cut. Undo restores the previous document.".into()}else{"Clipboard sequence applied. Affected annotations require review; Undo restores the previous document.".into()});
+                    message.set(String::new());
                 }
-                Err(error) => message.set(format!("No sequence edit was made. {error}")),
+                Err(error) => message.set(error),
             }
         });
     });
-    view! {<details class="clipboard-tools"><summary>"Clipboard"</summary><div class="clipboard-actions"><p class="helper">"Annotation copying follows its biological orientation and compound parts. Cut and paste edit an explicitly selected reference span."</p><button class="text-tool" disabled=move||busy.get()||locked.get()||(selection.get().is_none()&&selected_feature.get().is_none()) on:click=move|_|run.run(Action::Copy)>"Copy selection"</button><button class="text-tool" disabled=move||busy.get()||locked.get()||molecule.with(|m|m.sequence.alphabet()==Alphabet::Protein)||(selection.get().is_none()&&selected_feature.get().is_none()) on:click=move|_|run.run(Action::CopyReverse)>"Copy reverse complement"</button><button class="text-tool" disabled=move||busy.get()||locked.get()||selection.get().is_none()||selected_feature.get().is_some() on:click=move|_|run.run(Action::Cut)>"Cut reference selection"</button><button class="text-tool" disabled=move||busy.get()||locked.get()||selection.get().is_none()||selected_feature.get().is_some() on:click=move|_|run.run(Action::Paste)>"Paste replacing selection"</button><button class="text-tool" disabled=move||busy.get()||locked.get()||selection.get().is_none()||selected_feature.get().is_some() on:click=move|_|run.run(Action::Insert)>"Paste before selection"</button><p class="helper">"Ctrl/Cmd+C, X and V use the focused sequence viewer. These menu buttons use browser clipboard access, which requires permission and HTTPS or localhost."</p>
-        <h4>"Annotated reference clipboard"</h4><p class="helper">"Copy reference bases and annotations within this workspace, without browser clipboard permission. Pasting is an explicit reference edit, not a cloning reaction."</p>
-        <button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|copy_reference.run(false)>"Copy with annotations"</button>
-        <button class="text-tool" disabled=move||busy.get()||locked.get()||molecule.with(|model|model.sequence.alphabet()==Alphabet::Protein) on:click=move|_|copy_reference.run(true)>"Copy reverse with annotations"</button>
-        <button class="text-tool" disabled=move||busy.get()||locked.get()||internal_clipboard.get().is_none()||selection.get().is_none()||selected_feature.get().is_some() on:click=preview_reference>"Paste with annotations…"</button>
-        <button class="text-tool" disabled=move||locked.get()||internal_clipboard.get().is_none() on:click=clear_reference>"Clear copied reference"</button>
-        <p class="helper" style="overflow-wrap:anywhere">{move||internal_clipboard.with(|copied|copied.as_ref().map(|copied|format!("Copied from {} · {} bases · {} annotations",copied.source_molecule.name,copied.fragment.molecule.sequence.len(),copied.fragment.molecule.features.len())).unwrap_or_else(||"No annotated reference copied.".into()))}</p>
-        </div></details>}.into_any()
+    view! {
+        <div class="clipboard-menu-actions">
+            <button role="menuitem" disabled=move ||busy.get()||locked.get()||(selection.get().is_none()&&selected_feature.get().is_none()) on:click=move |_|run.run(Action::Copy)>"Copy"</button>
+            <button role="menuitem" disabled=move ||busy.get()||locked.get()||molecule.with(|m|m.sequence.alphabet()==Alphabet::Protein)||(selection.get().is_none()&&selected_feature.get().is_none()) on:click=move |_|run.run(Action::CopyReverse)>"Copy reverse complement"</button>
+            <button role="menuitem" disabled=move ||busy.get()||locked.get()||selection.get().is_none()||selected_feature.get().is_some() on:click=move |_|run.run(Action::Cut)>"Cut"</button>
+            <button role="menuitem" disabled=move ||busy.get()||locked.get()||selection.get().is_none()||selected_feature.get().is_some() on:click=move |_|run.run(Action::Paste)>"Paste"</button>
+            <button role="menuitem" disabled=move ||busy.get()||locked.get()||selection.get().is_none()||selected_feature.get().is_some() on:click=move |_|run.run(Action::Insert)>"Paste before selection"</button>
+            <hr/>
+            <button role="menuitem" disabled=move ||busy.get()||locked.get() on:click=move |_|copy_reference.run(false)>"Copy with annotations"</button>
+            <button role="menuitem" disabled=move ||busy.get()||locked.get()||molecule.with(|m|m.sequence.alphabet()==Alphabet::Protein) on:click=move |_|copy_reference.run(true)>"Copy reverse with annotations"</button>
+            <button role="menuitem" disabled=move ||busy.get()||locked.get()||internal_clipboard.get().is_none()||selection.get().is_none()||selected_feature.get().is_some() on:click=preview_reference>"Paste with annotations…"</button>
+            <button role="menuitem" disabled=move ||locked.get()||internal_clipboard.get().is_none() on:click=clear_reference>"Clear copied annotations"</button>
+        </div>
+    }
 }

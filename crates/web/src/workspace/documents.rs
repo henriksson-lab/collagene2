@@ -52,12 +52,13 @@ impl DocumentController {
             let next_index = next.active().and_then(|id| {
                 documents.with_untracked(|docs| docs.iter().position(|doc| doc.id == id))
             });
+            let no_active_tab = next.active().is_none();
             batch(|| {
                 open_tabs.set(next);
                 if changed_selection {
                     if let Some(index) = next_index {
                         active.set(index);
-                    } else {
+                    } else if no_active_tab {
                         // Keep the retained archive document intact, but expose no
                         // editor/source-capture controls until a tab is opened.
                         selection.set(None);

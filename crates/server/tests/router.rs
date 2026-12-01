@@ -2058,3 +2058,113 @@ async fn benchling_session_import_uses_member_auth_and_existing_source_route_wit
     );
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
+
+#[tokio::test]
+async fn static_gzip_roundtrips_with_distinct_etags_and_head_metadata() {
+    let (app, _) = fixture(Limits::default());
+    let raw = app
+        .clone()
+        .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let raw_etag = raw.headers()[header::ETAG].clone();
+    let raw = to_bytes(raw.into_body(), 1 << 20).await.unwrap();
+    let compressed = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/")
+                .header(header::ACCEPT_ENCODING, "gzip")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(compressed.headers()[header::CONTENT_ENCODING], "gzip");
+    assert_eq!(compressed.headers()[header::VARY], "Accept-Encoding");
+    let compressed_etag = compressed.headers()[header::ETAG].clone();
+    assert_ne!(raw_etag, compressed_etag);
+    let length = compressed.headers()[header::CONTENT_LENGTH].clone();
+    let bytes = to_bytes(compressed.into_body(), 1 << 20).await.unwrap();
+    let mut decoded = vec![];
+    std::io::Read::read_to_end(
+        &mut flate2::read::GzDecoder::new(bytes.as_ref()),
+        &mut decoded,
+    )
+    .unwrap();
+    assert_eq!(decoded, raw);
+    let head = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("HEAD")
+                .uri("/")
+                .header(header::ACCEPT_ENCODING, "gzip")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(head.headers()[header::CONTENT_LENGTH], length);
+    assert_eq!(head.headers()[header::ETAG], compressed_etag);
+    assert!(
+        to_bytes(head.into_body(), 1 << 20)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let cached = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/")
+                .header(header::ACCEPT_ENCODING, "gzip")
+                .header(header::IF_NONE_MATCH, compressed_etag)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cached.status(), StatusCode::NOT_MODIFIED);
+    let other = app
+        .oneshot(
+            Request::builder()
+                .uri("/")
+                .header(header::ACCEPT_ENCODING, "gzip")
+                .header(header::IF_NONE_MATCH, raw_etag)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(other.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn static_gzip_negotiation_respects_explicit_refusal_and_wildcards() {
+    let (app, _) = fixture(Limits::default());
+    for (encoding, gzip) in [
+        ("gzip;q=0, *;q=1", false),
+        ("br", false),
+        ("gzip;q=invalid", false),
+        ("GZip;Q=0.5", true),
+        ("*", true),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/")
+                    .header(header::ACCEPT_ENCODING, encoding)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            response.headers().contains_key(header::CONTENT_ENCODING),
+            gzip,
+            "{encoding}"
+        );
+    }
+}

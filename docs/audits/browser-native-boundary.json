@@ -1,0 +1,156 @@
+{
+  "date": "2026-12-01",
+  "scope": "Browser/native execution investigation and slow-load fix",
+  "sizes": {
+    "main_wasm_raw_bytes": 100690882,
+    "main_wasm_code_bytes": 74699183,
+    "main_wasm_data_bytes": 25632891,
+    "worker_wasm_raw_bytes": 60570923,
+    "main_deployed_gzip_bytes": 25505864,
+    "worker_deployed_gzip_bytes": 15213797,
+    "backend_before_fix_bytes": 306288648,
+    "backend_before_fix_stripped_bytes": 182919736,
+    "backend_after_fix_bytes": 306205616
+  },
+  "embedded_antibody_references": {
+    "unique_reference_bytes": {
+      "main": 14132201,
+      "worker": 14132201
+    },
+    "files": [
+      {
+        "path": "crates/antibody-numbering/data/ogrdb-human-vj/references.json",
+        "bytes": 1500803,
+        "present": {
+          "main": true,
+          "worker": true
+        }
+      },
+      {
+        "path": "crates/antibody-numbering/data/ogrdb-rhesus-iglvj-v2/references.json",
+        "bytes": 1675473,
+        "present": {
+          "main": true,
+          "worker": true
+        }
+      },
+      {
+        "path": "crates/antibody-numbering/data/ogrdb-mouse-c57bl6-igh-v5/references.json",
+        "bytes": 403303,
+        "present": {
+          "main": true,
+          "worker": true
+        }
+      },
+      {
+        "path": "crates/antibody-numbering/data/imgt-rat-ig-202643-4/references.json",
+        "bytes": 1468601,
+        "present": {
+          "main": true,
+          "worker": true
+        }
+      },
+      {
+        "path": "crates/antibody-numbering/data/imgt-mouse-tcr-202643-4/references.json",
+        "bytes": 1641650,
+        "present": {
+          "main": true,
+          "worker": true
+        }
+      },
+      {
+        "path": "crates/antibody-numbering/data/ogrdb-mouse-c57bl6j-lambda-v1/references.json",
+        "bytes": 19898,
+        "present": {
+          "main": true,
+          "worker": true
+        }
+      },
+      {
+        "path": "crates/antibody-numbering/data/imgt-rhesus-ig-202643-4/references.json",
+        "bytes": 1788983,
+        "present": {
+          "main": true,
+          "worker": true
+        }
+      },
+      {
+        "path": "crates/antibody-numbering/data/imgt-human-tcr-202643-4/references.json",
+        "bytes": 1573365,
+        "present": {
+          "main": true,
+          "worker": true
+        }
+      },
+      {
+        "path": "crates/antibody-numbering/data/imgt-pig-ig-202643-4/references.json",
+        "bytes": 296698,
+        "present": {
+          "main": true,
+          "worker": true
+        }
+      },
+      {
+        "path": "crates/antibody-numbering/data/imgt-alpaca-igh-202643-4/references.json",
+        "bytes": 327643,
+        "present": {
+          "main": true,
+          "worker": true
+        }
+      },
+      {
+        "path": "crates/antibody-numbering/data/imgt-rabbit-ig-202643-4/references.json",
+        "bytes": 610228,
+        "present": {
+          "main": true,
+          "worker": true
+        }
+      },
+      {
+        "path": "crates/antibody-numbering/data/imgt-mouse-ig-202643-4/references.json",
+        "bytes": 2825556,
+        "present": {
+          "main": true,
+          "worker": true
+        }
+      }
+    ]
+  },
+  "compression_checks": [
+    {
+      "filter": "static_",
+      "exit_code": 0,
+      "output": "\nrunning 4 tests\ntest static_symlinks_are_rejected_before_snapshotting ... ok\ntest static_gzip_negotiation_respects_explicit_refusal_and_wildcards ... ok\ntest static_snapshot_preserves_hash_urls_without_filesystem_or_directory_access ... ok\ntest static_gzip_roundtrips_with_distinct_etags_and_head_metadata ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.14s\n\n"
+    },
+    {
+      "filter": "server_capability_marker_is_in_memory_exact_and_does_not_mutate_integrity_assets",
+      "exit_code": 0,
+      "output": "\nrunning 1 test\ntest server_capability_marker_is_in_memory_exact_and_does_not_mutate_integrity_assets ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.10s\n\n"
+    }
+  ],
+  "native_build_exit_code": 0,
+  "delivery": {
+    "url": "http://beagle:8082",
+    "pid": 758194,
+    "assets": "/big/temp/collagene2-fast-load-20261201T181917Z-staged",
+    "manifest": "/big/temp/collagene2-fast-load-20261201T181917Z-manifest.json",
+    "status": "running",
+    "startup": "pass",
+    "listening_socket_metadata": "pass",
+    "rollback_binary": "/big/temp/collagene2-preview-08c94bf-private/load-rollback-collagene-server"
+  },
+  "startup_diagnosis": {
+    "before_fix_local_mount_seconds": 2.88,
+    "before_fix_exceptions": [],
+    "after_fix_bandwidth_bytes_per_second": 2097152,
+    "after_fix_mount_seconds": 16.54,
+    "loading_indicator_seen": true,
+    "loading_indicator_removed_after_mount": true,
+    "exceptions": [],
+    "network_failures": [],
+    "isolated_fresh_profile": true,
+    "screenshots": false
+  },
+  "wasm_reused": "Compiled WASM and glue unchanged; only the HTML loading bootstrap was restaged.",
+  "implementation_status": "Compression/loading fix deployed; native execution migration investigated and queued, not implemented."
+}

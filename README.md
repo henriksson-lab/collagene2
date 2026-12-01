@@ -1,3 +1,5 @@
+<img src="crates/web/assets/branding/collagene-logo.png" alt="Collagene" width="320">
+
 # Collagene 2
 
 A molecular cloning workspace in Rust, WebAssembly and Leptos, with WebGL2 maps and deterministic design verification. [MIT licensed](LICENSE). Version **0.0.1**, in active development.

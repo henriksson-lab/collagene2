@@ -1,0 +1,81 @@
+{
+  "date": "2026-12-01",
+  "scope": "Selection Clipboard submenu, compact Find, folder navigation and supplied Collagene branding",
+  "checks": [
+    {
+      "stage": "native",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-web",
+        "--features",
+        "collagene-core/json-schema",
+        "--bin",
+        "collagene-web",
+        "--no-run",
+        "--message-format=json"
+      ],
+      "exit_code": 0,
+      "seconds": 25.38
+    },
+    {
+      "stage": "tests",
+      "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-c2ef8a3d07f922e7",
+      "exit_code": 0,
+      "output": "\nrunning 4 tests\ntest workspace::clipboard_model::tests::annotation_copy_uses_biological_complement_join_order_instead_of_first_highlight ... ok\ntest workspace::clipboard_model::tests::copy_uses_the_displayed_source_or_product_and_never_a_global_document ... ok\ntest workspace::clipboard_model::tests::readonly_locked_features_compound_and_stale_ranges_cannot_be_edited ... ok\ntest workspace::clipboard_model::tests::paste_normalizes_using_the_displayed_alphabet_and_cut_reports_the_exact_reference_edit ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 527 filtered out; finished in 0.49s\n\n"
+    },
+    {
+      "stage": "wasm",
+      "command": [
+        "cargo",
+        "check",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-web",
+        "--bins",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--message-format=json"
+      ],
+      "exit_code": 0,
+      "log": "/big/temp/collagene2-menu-branding-final-source-wasm.log"
+    }
+  ],
+  "selected_cases": 4,
+  "layout": {
+    "rust_files": 1828,
+    "directories": 342,
+    "violations": 0,
+    "size_warnings": 0
+  },
+  "static_review": [
+    "Clipboard actions stay mounted when context menu closes, preserving asynchronous operation ownership.",
+    "Displayed-source, revision, selection and epoch guards retained.",
+    "Right/control click preserves selection; map range gestures remain primary-button only.",
+    "Find query/options/results live inside a persistent dropdown.",
+    "The Documents pane fully collapses; no permanent left rail or 48px grid column remains.",
+    "Original supplied PNG copied unchanged; C SVG and PNG/ICO/ICNS renders provide software branding.",
+    "Native static asset handler supports SVG and PNG MIME types."
+  ],
+  "browser_checks": false,
+  "http_checks": false,
+  "preview_delivery": {
+    "status": "running",
+    "url": "http://beagle:8082",
+    "pid": 415420,
+    "assets": "/big/temp/collagene2-menu-branding-20261201T130928Z-staged",
+    "manifest": "/big/temp/collagene2-menu-branding-20261201T130928Z-manifest.json",
+    "immutable_assets": 20,
+    "bytes": 222152768,
+    "branding_assets_verified": true,
+    "startup": "pass",
+    "listening_socket_metadata": "pass",
+    "server_configuration": "Only --assets changed; existing database, members, MCP root and other services preserved."
+  }
+}

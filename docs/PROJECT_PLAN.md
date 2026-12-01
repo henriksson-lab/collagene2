@@ -1,6 +1,6 @@
 # Collagene 2 product and architecture plan
 
-Current implementation priorities updated: 29 November 2026.
+Current implementation priorities updated: 1 December 2026.
 
 Related research: [Open source molecular cloning software comparison](OPEN_SOURCE_LANDSCAPE.md). The survey is retained for context; its projects are not implementation foundations.
 
@@ -8,14 +8,132 @@ Current progress: [Implementation status](IMPLEMENTATION_STATUS.md). Local build
 
 Collagene 2 will be a Rust molecular cloning and sequence design application, delivered first through Leptos and WebAssembly in the browser, followed by a Tauri desktop application. Its distinguishing workflow is to let an AI propose a design through MCP, reconstruct that design with deterministic algorithms, inspect the evidence interactively, and export reproducible cloning instructions as HTML and PDF.
 
-The foundation comprises shared `collagene-model` document/location types, a Rust scientific core, a WebGL2 sequence renderer, background analysis workers and versioned binary application messages. Existing libraries supply parsing, alignment primitives, UI infrastructure, and serialization. The molecule model, cloning chemistry, annotation transformations, design verification, and interactive sequence layout require substantial application code.
+The foundation comprises shared `collagene-model` document/location types, a native Rust scientific engine, a WebGL2 sequence renderer, lightweight browser view caches and typed binary application messages. Existing libraries supply parsing, alignment primitives, UI infrastructure, and serialization. The molecule model, cloning chemistry, annotation transformations, design verification, and interactive sequence layout require substantial application code.
 
 This is a target specification and implementation proposal. Priority controls delivery order within the agreed scope. Library candidates below need dependency, license, target-build, and correctness checks before adoption.
 
+## Cloning-workflow prototype — current GUI
+
+The [current prototype](design/CLONING_WORKFLOW_PROTOTYPE.md) is deployed on8082.
+Sequence/workflow documents share tabs and Documents navigation. Plasmid name,
+File and viewer controls share one row; Sequence and Map toggle independently,
+with at least one visible. Create is in the shared context menu.
+
+New workflows start in Workflow builder. Collect components, set order/orientation,
+add spacers and choose a method. The supported PCR + HiFi method derives the native
+workflow and keeps it consistent after builder edits. Incomplete drafts clear
+stale steps. Manual workflow edits disable the builder while preserving its
+configuration; enable/disable controls are hidden. Workflow-only documents open
+Workflow directly. Component/result maps show captured annotations and respond to
+Reverse. Current internal workflow files use encoding3; other internal versions
+are rejected without compatibility adapters. Broader method coverage, a graph
+editor and database/MCP integration of these tabs remain deferred.
+
+## Next priority — rendering-focused WASM and native execution
+
+User decision, 1 December2026: WASM contains what is needed for speedy rendering,
+browsing and responsive interaction, including small self-contained calculations
+such as Tm. Place work by measured dependency size, runtime cost and interaction
+latency. Keep lightweight calculations local when they bring no heavy dependencies
+or reference packs. Native execution owns file parsers, file generation and heavy
+scientific computation. Browser server mode uses the configured backend; Tauri uses
+the same Rust engine locally and remains fully offline. Scientific implementations
+remain shared Rust libraries; no external scientific executables are introduced.
+
+Browser workers protect the UI thread during expensive work. Preserve that
+responsiveness: server calculations run off the HTTP event loop and desktop
+calculations off the native UI thread. A small browser worker may remain for layout,
+preparing drawing buffers, browsing indexes or bounded local calculations when
+profiling shows that offloading helps. Worker use is an execution choice for the
+same implementation, with measured transfer/copy costs.
+
+### Investigation findings
+
+The current main WASM is100.69 MB (74.70 MB code,25.63 MB data); its worker is
+60.57 MB. The deployed gzip representations are25.51 MB and15.21 MB. These are
+measured development artifacts, not a measured optimized production build.
+The frontend profile uses optimisation1, inherits development settings, and disables
+wasm-opt. Native backend size observed before the compression fix was306.29 MB;
+a stripped copy is182.92 MB. Per-library code attribution is still unmeasured.
+
+Exact byte comparisons confirm14.13 MB of antibody reference JSON in **each**
+WASM, plus1.57 MB of enzyme catalog JSON and0.84 MB of ligation-source spreadsheets.
+The PDF font is present only in the worker. A dependency on core alone does not
+prove every core function/asset is linked; measure actual reachable code/data.
+
+Current transport in `crates/web/src/platform/worker.rs` always creates browser
+Web Workers, including in Tauri. The native desktop command set currently handles
+storage, library operations and saving already-generated export bytes, not analysis.
+`crates/worker/src/main.rs` already calls the portable Rust
+`AnalysisSession::process_request`; this engine can run in either native host.
+
+### Native execution candidates
+
+| Function | Current location/evidence | Target |
+| --- | --- | --- |
+| File parsers/import review | Mixed direct GUI calls (`app/mod.rs`, `io/sequence_compat_import.rs`) and worker sessions (`io/migration/mod.rs`, `io/snapgene_source/mod.rs`) | First priority: native parsing; return validated molecules, structured warnings and review pages. Upload raw browser files; native Tauri can read permitted selected files directly. |
+| File exporters | GenBank/FASTA and other direct calls in `app/document_file_menu.rs`; compatibility exporters use worker sessions | First priority: native generation; frontend receives bounded artifact bytes or handles. |
+| PDF/SVG/PNG and protocol output | `io/map_export.rs` sends RenderMap to a browser worker; native handlers already exist in `core/src/protocol/execution/output.rs` | First priority: run these existing handlers natively, preserving exact source/view settings and revision binding. Keep file-generation engines, fonts, resvg, PDF and image codecs native; interactive drawing stays local. |
+| Reference/catalog data | Antibody and enzyme registries and ligation-source files are embedded in both WASMs | First priority: native data; return small selector descriptors, selected rows and calculated overlays. No full reference packs in the GUI. |
+| Heavy cloning/PCR/primer/design verification | Many worker jobs plus direct helpers such as `cloning/methods/topo_preparation.rs` and `workflow/model.rs` | Native execution for expensive generation, searches and reconstruction. GUI holds typed inputs, diagrams and bound results; small dependency-light calculations remain eligible for WASM. |
+| Alignment, reads, variants, protein/RNA analyses | Existing bounded worker/session operations | Native execution using the existing algorithms; keep these outside the first parser/export migration batch. |
+| Tracks and restriction scans | `CachedWorker` retains immutable source/index state | Native prepared-source session; return/cache display spans, cuts, labels and counts by revision. Prefetch adjacent windows. |
+| Tm and other small calculations | Self-contained arithmetic and small parameter tables | Keep in WASM for immediate feedback when dependencies and runtime stay small; isolate ownership so they do not require heavy engines or reference datasets. |
+| Lightweight rendering/browsing work | Layout, drawing-buffer preparation, local view indexes | Keep local; retain a small browser worker when measurements show a UI-thread benefit. |
+| Sequence/map rendering and interactions | WebGL/canvas, view layout crates, local editor state | Remain in WASM: pan/zoom/rotation, hit testing, selection, text editing, local coordinate transforms and lightweight data validation. No per-frame network round trips. |
+
+### Execution batch — authorized 1 December2026
+
+Store this plan before implementation and commit the reviewed GUI, startup fix and
+investigation as a checkpoint. Coordinate parallel ownership of native HTTP/Tauri
+execution hosting, parser/export migration and lightweight reference metadata.
+Integrate the frontend transport and remaining direct scientific callers in the
+same batch. Workers do not run independent builds. Finish coherent source/caller/
+protocol edits, then run focused native and WASM checks together; collect concrete
+failures before rechecking. Use meaningful bounds, isolation, fidelity and result-
+binding cases; no broad test expansion. Compile/deploy one complete preview for
+user review. Preserve small local Tm/rendering work and useful browser workers.
+
+### Implementation order
+
+1. Extract lightweight protocol/domain types from execution-heavy owners, updating
+   callers directly. Keep one current typed protocol and native implementation;
+   add no old-path facades, heavy scientific fallback route or duplicate models.
+   Lightweight browser calculations/workers are intentional current functionality.
+2. Add bounded native execution transport: authenticated same-origin binary RPC
+   for server mode and local Tauri IPC for desktop. Reuse the current request,
+   response, source-revision and admission semantics. Heavy work runs off the HTTP
+   event loop and desktop UI thread, with bounded concurrency, memory/work budgets
+   and cancellation.
+   Hosted sessions must be scoped to member/lab/workspace, expire, and close.
+3. Move parser/migration and file/PDF/image export calls, including review sessions
+   and direct GUI helpers. Keep generated bytes out of browser-side reconstruction;
+   native desktop export should generate and save locally instead of round-tripping
+   whole artifacts through WASM. URL import should fetch and parse in its native host.
+4. Move heavy analysis, builder compilation and reference/catalog lookup into native
+   sessions. Preserve local view caches and prefetching. Keep small calculations
+   such as Tm in WASM when their dependencies and runtime justify local feedback.
+   Existing stale-response rejection and result/selection binding remain mandatory.
+5. Remove heavy scientific execution and reference packs from the browser worker
+   once those callers have moved. Retain a lightweight rendering/browsing worker
+   where it helps responsiveness; update the build/assets contract to its actual
+   responsibilities. Remove the migrated algorithm/data dependencies from both
+   frontend bundles. Keep scrolling, typing and rotation free of blocking heavy
+   calculations and per-frame network round trips.
+6. Measure main raw/compressed bytes, native stripped bytes and reachable data after
+   each coherent migration; profile residual code and apply the production size
+   profile. Reuse scientific/native checks; user review remains GUI acceptance.
+
+Immediate slow-load mitigation is deployed: static gzip, representation-specific
+ETags/HEAD/Vary and a loading indicator. Five focused server cases pass. An isolated
+cold browser at2 MiB/s showed the loading indicator, mounted successfully in16.54s,
+and reported no startup exceptions. This fixes blank loading feedback and reduces
+transfer; native execution migration above remains implementation work.
+
 ## Next implementation phase — primers, migration and restriction enzymes
 
-This is the current implementation queue, updated on 29 November 2026. It governs
-execution ahead of dated checkpoint notes below. Deliver connected functionality;
+This feature queue follows the native execution migration above. It was updated
+on29November2026 and takes precedence over older checkpoint notes below. Deliver connected functionality;
 the user's review of the finished application remains primary product acceptance.
 
 **GUI planning checkpoint (29 November):** finish the currently integrated
@@ -926,7 +1044,7 @@ The entries are candidates, not a dependency lockfile. Pure Rust does not by its
 | --- | --- | --- |
 | Application UI | [Leptos](https://docs.rs/leptos/latest/leptos/) | Use client-side rendering initially; implement scientific panels, state transitions, shortcuts and virtualization |
 | Browser bindings | [web-sys WebGL2](https://docs.rs/web-sys/latest/web_sys/struct.WebGl2RenderingContext.html), `wasm-bindgen`, `js-sys` | Rust access to canvas and browser APIs; small generated/bootstrap JS is expected; handwritten TS should be exceptional |
-| Background compute | [gloo-worker](https://docs.rs/gloo-worker/latest/gloo_worker/) or direct `web-sys` workers | Worker lifecycle, typed jobs and cancellation; measure serialization/copies for large buffers |
+| Background execution | Native worker threads for heavy scientific jobs; direct `web-sys` workers for lightweight browser work | Preserve UI responsiveness; keep Tm and other small calculations local where appropriate. Measure dependency size, runtime and serialization/copies before choosing the execution location. |
 | Graphics | Direct WebGL2 first; [lyon](https://docs.rs/lyon/latest/lyon/) for tessellation | Build map/sequence/trace scene layout, text atlas, batching, selection and hit testing |
 | Alternative graphics backend | [wgpu](https://docs.rs/wgpu/latest/wgpu/) | Supports WASM WebGL2/WebGPU and native APIs; benchmark complexity and bundle size before replacing the direct backend |
 | Bioinformatics primitives | [Rust-Bio `bio`](https://docs.rs/bio/latest/bio/) | Pairwise alignment, alphabets, pattern search, indexing and ORF primitives; wrap with circular/strand-aware semantics |
@@ -984,21 +1102,27 @@ crates/
   render-web/  WebGL2 backend and browser interaction
   reports/     protocol data and HTML/PDF adapters
   app-web/     Leptos application and platform adapters
-  worker/      WASM analysis worker entry point
-  service/     server-mode lab library, authentication and binary API; optional hosted jobs
+  worker/      lightweight WASM rendering/browsing worker where useful
+  service/     server-mode library, authentication, binary API and native scientific jobs
   mcp/         native rmcp server and tool contracts
   desktop/     later Tauri shell and native adapters
 ```
 
-The scientific crates must compile and run without Leptos, WebGL, Tokio or Tauri. The same core is invoked by UI actions, native jobs, CLI fixtures and MCP tools. Shared verification runs locally for feedback and again at any trusted persistence/verified-export boundary.
+The scientific crates must compile and run without Leptos, WebGL, Tokio or Tauri. The same core is invoked by UI actions, native jobs, CLI fixtures and MCP tools. Heavy scientific jobs run in native hosts; lightweight dependency-free calculations can run in WASM. Preserve shared verification at trusted persistence/verified-export boundaries.
 
 Native filesystem access must be confined to operator-configured folders through directory capabilities, with no tool-controlled scope expansion or unchecked ambient paths. Managed MCP data now uses an existing `--storage-root` and a private generated session child; future Tauri file-open/save operations must reuse the same boundary and declare read/write permissions explicitly. Test traversal, symlinks/junctions, replacement and cleanup ownership on Windows/macOS/Linux. Public web previews serve only a read-only compiled-asset snapshot and expose no host filesystem API; browser file selection remains an explicit client-side action. [Current storage policy](LOCAL_STORAGE.md).
 
 ```mermaid
 flowchart TD
-    UI[Leptos UI] --> W[WASM analysis workers]
-    UI --> R[WebGL2 renderer]
-    W --> CORE[Shared Rust molecule and algorithm core]
+    UI[Leptos UI] --> R[Local WebGL2 renderer and interactions]
+    UI --> LOCAL[Local Tm and other lightweight calculations]
+    UI --> W[Optional lightweight layout and browsing worker]
+    W --> R
+    UI --> RPC[Typed binary requests and results]
+    RPC --> SERVER[Server background execution]
+    RPC --> TAURI[Offline Tauri background execution]
+    SERVER --> CORE[Shared native Rust scientific engine]
+    TAURI --> CORE
     AI[AI MCP client] --> MCP[Native or hosted MCP server]
     MCP --> PLAN[Typed candidate plan]
     PLAN --> V[Deterministic reconstruction and verification]
@@ -1007,7 +1131,6 @@ flowchart TD
     REPORT --> UI
     REPORT --> DOC[HTML and PDF protocol compiler]
     STORE[Projects and evidence adapters] <--> CORE
-    TAURI[Later Tauri shell] --> CORE
 ```
 
 ## AI design planning and deterministic verification

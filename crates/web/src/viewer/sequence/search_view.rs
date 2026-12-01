@@ -5,10 +5,10 @@ use collagene_core::{
         request::Request,
         schema::{AnalysisJob, AnalysisResult},
     },
-    sequence::search::{SearchHit, SearchMode, SearchOptions, SearchReport},
+    sequence::search::{SearchHit, SearchKind, SearchMode, SearchOptions, SearchReport},
 };
 use collagene_model::Molecule;
-use leptos::prelude::*;
+use leptos::{html, prelude::*};
 use wasm_bindgen_futures::spawn_local;
 
 #[component]
@@ -26,7 +26,8 @@ pub fn SearchTools(
     let both = RwSignal::new(true);
     let case = RwSignal::new(false);
     let words = RwSignal::new(false);
-    let open = RwSignal::new(false);
+    let menu = NodeRef::<html::Details>::new();
+    let input = NodeRef::<html::Input>::new();
     let busy = RwSignal::new(false);
     let report = RwSignal::new(None::<SearchReport>);
     let page = RwSignal::new(0usize);
@@ -43,7 +44,9 @@ pub fn SearchTools(
     Effect::new(move |_| {
         let _ = (revision.get(), identity.get(), epoch.get());
         query.set(String::new());
-        open.set(false);
+        if let Some(menu) = menu.get() {
+            menu.set_open(false);
+        }
     });
     Effect::new(move |_| {
         let _ = (revision.get(), identity.get(), epoch.get(), options.get());
@@ -82,10 +85,12 @@ pub fn SearchTools(
         let id = generation.get_untracked().wrapping_add(1);
         generation.set(id);
         busy.set(true);
-        open.set(true);
+        if let Some(menu) = menu.get() {
+            menu.set_open(true);
+        }
         report.set(None);
         page.set(0);
-        message.set("Searching in background…".into());
+        message.set(String::new());
         spawn_local(async move {
             let result = worker::analyze(Request {
                 id,
@@ -113,7 +118,7 @@ pub fn SearchTools(
                         if let Some(first) = value.hits.first() {
                             select.run(first.clone());
                         }
-                        message.set(format!("{} match(es) · {} search. Ambiguous sites remain possible rather than certain.",value.hits.len(),if value.complete{"complete"}else{"incomplete; limits reached"}));
+                        message.set(String::new());
                         report.set(Some(value));
                     }
                     AnalysisResult::Error(error) => message.set(error),
@@ -124,29 +129,55 @@ pub fn SearchTools(
         });
     };
     view! {
-        <div class="search-tools">
-            <div class="search"><input aria-label="Find nucleotide sequence" placeholder="Find sequence or annotation…" prop:value=move||query.get() on:input=move|e|query.set(event_target_value(&e)) on:keydown=move|e|if e.key()=="Enter"{run();}/><button title="Find on both strands" disabled=move||busy.get() on:click=move|_|run()>"Find"</button><button title="Search options and results" aria-expanded=move||open.get().to_string() on:click=move|_|open.update(|v|*v=!*v)>"⌄"</button></div>
-            <Show when=move||open.get()><section class="search-results" aria-label="Search options and results">
-                <div class="search-heading"><strong>"Find in this document"</strong><button class="icon-button" aria-label="Close search results" on:click=move|_|open.set(false)>"×"</button></div>
-                <label>"Search source"<select aria-label="Search source" prop:value=move||format!("{:?}",mode.get()) on:change=move|e|mode.set(match event_target_value(&e).as_str(){"Sequence"=>SearchMode::Sequence,"Annotations"=>SearchMode::Annotations,"Primers"=>SearchMode::Primers,"Enzymes"=>SearchMode::Enzymes,_=>SearchMode::All})><option value="All">"All"</option><option value="Sequence">"Sequence"</option><option value="Annotations">"Annotations and qualifiers"</option><option value="Primers">"Saved primers"</option><option value="Enzymes">"Enzyme recognition sites"</option></select></label>
-                <div class="search-options"><label><input type="checkbox" prop:checked=move||both.get() on:change=move|e|both.set(event_target_checked(&e))/><span>"Both strands"</span></label><label><input type="checkbox" prop:checked=move||case.get() on:change=move|e|case.set(event_target_checked(&e))/><span>"Case-sensitive text"</span></label><label><input type="checkbox" prop:checked=move||words.get() on:change=move|e|words.set(event_target_checked(&e))/><span>"Whole text words"</span></label></div>
-                <p class="helper">"Sequence queries use this document’s alphabet; nucleotide ambiguity symbols are supported. Enzymes use the starter catalog. Saved primers are primer_bind annotations. Changing options clears the previous results."</p>
-                <Show when=move||busy.get()><p role="status">"Searching…"</p></Show>
-                {move||report.get().map(|r|{let count=r.hits.len();let complete=r.complete;let has_warnings=!r.warnings.is_empty();view!{
-                    <p class="search-summary" role="status">{format!("{count} results · {} · page {} of {}",if complete{"complete"}else{"incomplete"},page.get()+1,count.div_ceil(50).max(1))}</p>
-                    <div class="search-hit-list">{r.hits.into_iter().skip(page.get()*50).take(50).map(|hit|{
-                        let coords=hit.parts.iter().map(|p|format!("{}–{}{}",p.start+1,p.end,if p.reverse{" reverse"}else{""})).collect::<Vec<_>>().join(", ");
-                        let cut=hit.enzyme.as_ref().map(|_|format!(" · {}",crate::restriction::cut_display::placements(&hit.cuts))).unwrap_or_default();
-                        let label=hit.label.clone();let kind=hit.kind;let id=hit.id.clone();let certain=hit.certain;
-                        view!{<button class="result-entry search-hit" data-hit-id=id on:click=move|_|select.run(hit.clone())><strong>{label}</strong><small>{format!("{kind:?} · {}{} · {}{cut}",if coords.is_empty(){"unresolved location"}else{&coords},if certain{""}else{" · possible / review"},if hit_parts_compound(&coords){"all parts highlighted"}else{"reference coordinates"})}</small></button>}
-                    }).collect_view()}</div>
-                    <Show when=move||{count>50}><div class="search-pages"><button disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous results"</button><button disabled=move||{(page.get()+1)*50>=count} on:click=move|_|page.update(|p|*p+=1)>"Next results"</button></div></Show>
-                    <Show when=move||has_warnings><details><summary>"Search warnings"</summary>{r.warnings.clone().into_iter().map(|s|view!{<p class="helper">{s}</p>}).collect_view()}</details></Show>
-                }})}
-            </section></Show>
-        </div>
+        <details class="search-tools toolbar-action-menu" data-menu-persistent="" node_ref=menu
+            on:keydown=move |event|if event.key()=="Escape"{if let Some(menu)=menu.get(){menu.set_open(false);}}
+            on:toggle=move |_|if menu.get().is_some_and(|m|m.open()){if let Some(input)=input.get(){let _=input.focus();}}>
+            <summary>"Find ▾"</summary>
+            <section class="search-results" aria-label="Find">
+                <div class="search-query-row">
+                    <input node_ref=input aria-label="Find sequence or annotation" placeholder="Sequence or annotation…"
+                        prop:value=move ||query.get() on:input=move |e|query.set(event_target_value(&e))
+                        on:keydown=move |event|if event.key()=="Enter"{run();}/>
+                    <button class="button secondary" disabled=move ||busy.get() on:click=move |_|run()>"Find"</button>
+                    <button class="icon-button" aria-label="Close Find" on:click=move |_|if let Some(menu)=menu.get(){menu.set_open(false);}>"×"</button>
+                </div>
+                <label>"Search"<select aria-label="Search source" prop:value=move ||format!("{:?}",mode.get()) on:change=move |e|mode.set(match event_target_value(&e).as_str(){"Sequence"=>SearchMode::Sequence,"Annotations"=>SearchMode::Annotations,"Primers"=>SearchMode::Primers,"Enzymes"=>SearchMode::Enzymes,_=>SearchMode::All})>
+                    <option value="All">"All"</option><option value="Sequence">"Sequence"</option><option value="Annotations">"Annotations"</option><option value="Primers">"Primers"</option><option value="Enzymes">"Restriction sites"</option>
+                </select></label>
+                <div class="search-options">
+                    <label><input type="checkbox" prop:checked=move ||both.get() on:change=move |e|both.set(event_target_checked(&e))/>"Both strands"</label>
+                    <label><input type="checkbox" prop:checked=move ||case.get() on:change=move |e|case.set(event_target_checked(&e))/>"Case sensitive"</label>
+                    <label><input type="checkbox" prop:checked=move ||words.get() on:change=move |e|words.set(event_target_checked(&e))/>"Whole words"</label>
+                </div>
+                <Show when=move ||busy.get()><p role="status">"Searching…"</p></Show>
+                {move ||report.get().map(|r| {
+                    let count=r.hits.len();
+                    let limited=!r.complete;
+                    let warnings=r.warnings;
+                    view! {
+                        <p class="search-summary" role="status">{format!("{count} matches{}",if limited{" · limit reached"}else{""})}</p>
+                        <div class="search-hit-list">
+                            {r.hits.into_iter().skip(page.get()*50).take(50).map(|hit| {
+                                let coordinates=hit.parts.iter().map(|p|format!("{}–{}{}",p.start+1,p.end,if p.reverse{" ←"}else{""})).collect::<Vec<_>>().join(", ");
+                                let cut=hit.enzyme.as_ref().map(|_|format!(" · {}",crate::restriction::cut_display::placements(&hit.cuts))).unwrap_or_default();
+                                let kind=match hit.kind {SearchKind::Sequence=>"Sequence",SearchKind::Annotation=>"Annotation",SearchKind::Primer=>"Primer",SearchKind::Enzyme=>"Restriction site"};
+                                let label=hit.label.clone();
+                                let id=hit.id.clone();
+                                let detail=format!("{kind} · {coordinates}{}{cut}",if hit.certain{""}else{" · possible"});
+                                view! {<button class="result-entry search-hit" data-hit-id=id on:click=move |_|select.run(hit.clone())><strong>{label}</strong><small>{detail}</small></button>}
+                            }).collect_view()}
+                        </div>
+                        <Show when={move ||count>50}>
+                            <div class="search-pages">
+                                <button disabled=move ||page.get()==0 on:click=move |_|page.update(|p|*p=p.saturating_sub(1))>"Previous"</button>
+                                <span>{move ||format!("{} / {}",page.get()+1,count.div_ceil(50))}</span>
+                                <button disabled=move ||(page.get()+1)*50>=count on:click=move |_|page.update(|p|*p+=1)>"Next"</button>
+                            </div>
+                        </Show>
+                        {(!warnings.is_empty()).then(||view!{<details><summary>"Warnings"</summary>{warnings.into_iter().map(|s|view!{<p>{s}</p>}).collect_view()}</details>})}
+                    }
+                })}
+            </section>
+        </details>
     }
-}
-fn hit_parts_compound(coordinates: &str) -> bool {
-    coordinates.contains(", ")
 }

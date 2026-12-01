@@ -273,7 +273,7 @@ impl ReferenceController {
                     search_regions.set(None);
                     pending_reference_paste.set(None);
                     modal.set("");
-                    message.set("Annotated reference pasted in one reversible edit. Original source and destination events remain retained; this does not verify a physical cloning reaction.".into());
+                    message.set(String::new());
                 });
                 Ok(())
             },

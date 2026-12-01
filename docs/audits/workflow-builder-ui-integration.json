@@ -1,0 +1,82 @@
+{
+  "date": "2026-12-01",
+  "scope": "Compact shared editor row, view toggles, workflow builder ownership and component maps",
+  "native": {
+    "native_build_exit_code": 0,
+    "tests_exit_code": 0,
+    "test_output": "\nrunning 11 tests\ntest workflow::linear_map::tests::summary_follows_builder_order_orientation_and_spacer_offsets ... ok\ntest workflow::linear_map::tests::reverse_mirrors_selected_coordinates_and_feature_direction ... ok\ntest workflow::linear_map::tests::selection_clips_features_and_empty_builder_has_no_summary ... ok\ntest workflow::tests::invalid_inputs_and_unsupported_steps_cannot_be_loaded_or_checked ... ok\ntest workflow::tests::captured_sources_are_frozen_and_binary_roundtrip_keeps_partial_builder ... ok\ntest workflow::tests::manual_edit_detaches_builder_and_failed_edits_preserve_it ... ok\ntest workflow::tests::incomplete_builder_clears_steps_and_recovers_after_new_components ... ok\ntest workflow::tests::removing_builder_preserves_steps_and_workflow_only_can_be_authored_directly ... ok\ntest workflow::tests::changed_builder_rejects_stale_steps_and_refreshes_the_workflow ... ok\ntest workflow::tests::spacers_are_added_by_native_pcr_tails_and_components_move_between_lists ... ok\ntest workflow::tests::generated_pcr_overlap_reconstructs_both_topologies_and_reversed_components ... ok\n\ntest result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 525 filtered out; finished in 0.06s\n\n"
+  },
+  "selected_cases": 11,
+  "layout": {
+    "rust_files": 1829,
+    "directories": 342,
+    "violations": 0,
+    "size_warnings": 0
+  },
+  "internal_workflow_encoding": 3,
+  "invariants": [
+    "An enabled builder has either its generated current steps or an incomplete draft with no stale steps.",
+    "Builder method selection persists; edits regenerate once a method is selected.",
+    "Manual step editing disables the builder atomically and preserves its configuration through save/reopen; failed edits preserve the enabled builder.",
+    "File validation rejects contradictory builder-derived steps and unsupported internal versions.",
+    "Workflow-only documents hide the builder and open Workflow.",
+    "At least one of Sequence and Map remains visible.",
+    "Feature maps clip captured annotations, mirror coordinates and strand on reversal, and include spacer offsets."
+  ],
+  "presentation": [
+    "Name, File and viewer controls share one row.",
+    "Create is in the shared context menu; each workflow destination is listed once.",
+    "Remove component/fragment uses an icon; raw Intended sequence and the requested sequence help are removed."
+  ],
+  "browser_checks": false,
+  "http_checks": false,
+  "preview_delivery": {
+    "status": "running",
+    "url": "http://beagle:8082",
+    "pid": 726994,
+    "build_exit_code": 0,
+    "assets": "/big/temp/collagene2-shared-row-20261201T173948Z-staged",
+    "manifest": "/big/temp/collagene2-shared-row-20261201T173948Z-manifest.json",
+    "immutable_assets": 20,
+    "bytes": 222117957,
+    "branding_assets_verified": true,
+    "startup": "pass",
+    "listening_socket_metadata": "pass",
+    "server_configuration": "Only --assets changed; existing database, members, MCP root and other services preserved."
+  },
+  "source_sha256": {
+    "Cargo.lock": "5f9a97986314229b87460037f36abb0f15d74ed2690981cf61c6aac492992d3a",
+    "Cargo.toml": "05cd77a13f010b55f9501355d360a31d2fc825e3ac21b8808f5b727d5c61e63b",
+    "crates/web/Cargo.toml": "60b52c04d07b60760ffff415ecdeaee683fd0eaeaad573b1df3b7f54158ceec0",
+    "crates/web/assets/branding/collagene-logo.png": "ebc420908f2a2a68bfba162fe1465a725f08f5473eeecdc93ec0df69b346ab0d",
+    "crates/web/assets/branding/collagene-mark-128.png": "fc888d8ea8dd910eca2de14e7e197bfc8da462d0e70a67a2b93522f7ac4fd7f9",
+    "crates/web/assets/branding/collagene-mark-32.png": "5930ceffe07e4c529f75e261f4d54dfdca7a8feefa174f353888ce2838be482f",
+    "crates/web/assets/branding/collagene-mark-64.png": "b176d3fcda686490975e4b4feb4edda79695436be935982d599cceb33f602391",
+    "crates/web/assets/branding/collagene-mark.svg": "2d701297821b7698ed4eea96848da74382af8ea8a3174c061b7fc12a068d2042",
+    "crates/web/index.html": "33cb8446df5e35fa4c0e67af6034b4cc5f2a5452a02190259074b2c07cbeb176",
+    "crates/web/src/app/mod.rs": "781f92c11364109c623fc3def802eee25238d8106156c80a4c45d0aab377e6f2",
+    "crates/web/src/app/shell.rs": "bce9caad99b1441448083b1b579eac76d5babd81b2f60abdfd2343d6aa31c609",
+    "crates/web/src/library/library_view.rs": "488ff2c2cc1738749da3a3c7c7ff6e42322a0290b4d27438b10b91ede4c5bd97",
+    "crates/web/src/main.rs": "e26cfc5103345d3cf1ed85c24e2a3019ac38857d7b8fbfdd26f56d944592c156",
+    "crates/web/src/viewer/sequence/search_view.rs": "c01feba2728048d8ff9d55508ee5aefee727cef50fc878b7dd0fc9258b7c1949",
+    "crates/web/src/viewer/sequence/sequence_view.rs": "0c70cd31ee5cb838b236ce92c9372008be1c384854a32b779a72417ced575f2a",
+    "crates/web/src/workflow/design_view.rs": "cd6aaa493078f8bdf50c9dc31e359e58acfd17ab9f2f1073165e74b3442e8040",
+    "crates/web/src/workflow/mod.rs": "457600f7aaa0ca38841f0c5ca27b322c069cf937063e82a30dff3798ee26dda6",
+    "crates/web/src/workflow/model.rs": "3244a5d619cf7c24b20842adfac00240e3f4d2b26d8faca65a4a18881819b82d",
+    "crates/web/src/workflow/steps_view.rs": "35717125e39c38f6b72627179eff356019772ec92a1231c446c1a01aa1f381e8",
+    "crates/web/src/workflow/tests.rs": "aed601137e362c78255fbb44469aeba15aae3960162d95d536c7f6ad75dac1bb",
+    "crates/web/src/workflow/view.rs": "f6a23c6cf65b0e673772f60fe7cf8d9de38dbfb8e6b04fe661b1a3db43a3ceba",
+    "crates/web/src/workspace/clipboard.rs": "47db822ceb35edf0116eeab04bf0879ca3a6488ea985ac5ff920d6c95e70b38f",
+    "crates/web/src/workspace/document_explorer.rs": "16bc5dce2ba743df7ae2ff8e92c5311d9051f3e50cedd78019a987fe28815027",
+    "crates/web/src/workspace/document_tabs_model.rs": "cf04a2aef6edc57ae1d54a6df0d2775f7c6bd33b1dc7c98a5e7e92c283f7a37b",
+    "crates/web/src/workspace/documents.rs": "188933b376cdeab36564448f4f3fccc635e321e2e06bf8d4ad84104abec6b09c",
+    "crates/web/src/workspace/mod.rs": "1f9a9d21bfa32c9435e7a081c86dd1ea12a22c93f1a6836b5b84588736b0d1bf",
+    "crates/web/src/workspace/reference_controller.rs": "dadcd8e8569dbc5dfa1432f1c27178f2ad36dcb761f12cd1aff6b073a303ed33",
+    "crates/web/src/workspace/reference_transfer_view.rs": "b857b3de07d53c4e03ffb492dd08416d833b08ff51becb459866c6e757de70c8",
+    "crates/web/src/workspace/selection_menu.rs": "e2133fb1d166a493e6a2f574721b54056d6a37a6a0b477760472d47f8eca01c7",
+    "crates/web/src/workspace/tabs.rs": "f192000a8dda6b27ce0bcdedf82cbc42034006d11e40a43920120b2537f16df4",
+    "crates/web/style.css": "32955f304ca753dbc4affb34dbc48cf34d2b6864fbd47d4899d16dbc10d1e9ab",
+    "crates/web/workspace.css": "91e8cc41e1bba1329d7e17449926c7e1a0738898b0de9ee469fcd7c5a385eb77",
+    "crates/web/src/workflow/linear_map.rs": "2ad162c295d9d128ec75c8422058d7196f2379540d826962d86c305204ada158"
+  }
+}

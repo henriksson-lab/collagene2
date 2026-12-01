@@ -16,6 +16,8 @@ pub(crate) mod reference_controller;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod reference_transfer_view;
 #[cfg(target_arch = "wasm32")]
+pub(crate) mod selection_menu;
+#[cfg(target_arch = "wasm32")]
 pub(crate) mod session;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod shell_state;

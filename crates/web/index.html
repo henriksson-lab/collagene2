@@ -7,6 +7,9 @@
   <meta name="collagene-worker" content="__COLLAGENE_WORKER_URL__">
   <meta name="description" content="Collagene — a precise, local molecular cloning workspace.">
   <title>Collagene — sequence workspace</title>
+  <link data-trunk rel="copy-dir" href="assets/branding" data-target-path="branding">
+  <link rel="icon" type="image/png" sizes="32x32" href="/branding/collagene-mark-32.png">
+  <link rel="icon" type="image/svg+xml" href="/branding/collagene-mark.svg">
   <link data-trunk rel="rust" data-wasm-opt="0" data-bin="collagene-web">
   <link data-trunk rel="rust" href="../worker/Cargo.toml" data-wasm-opt="0" data-type="worker" data-loader-shim>
   <link data-trunk rel="css" href="style.css">
@@ -14,5 +17,17 @@
   <link data-trunk rel="css" href="explorer.css">
   <link data-trunk rel="css" href="library.css">
 </head>
-<body></body>
+<body>
+  <div id="app-loading" role="status">Loading Collagene…</div>
+  <style>#app-loading{position:fixed;inset:0;display:grid;place-items:center;background:#fff;color:#365147;font:16px system-ui,sans-serif;z-index:10000}</style>
+  <script>
+    (() => {
+      const loading = document.getElementById("app-loading");
+      const failed = () => { if (loading.isConnected) loading.textContent = "Could not start Collagene. Reload the page."; };
+      addEventListener("TrunkApplicationStarted", () => loading.remove(), { once: true });
+      addEventListener("unhandledrejection", failed);
+      addEventListener("error", event => { if (event.error) failed(); });
+    })();
+  </script>
+</body>
 </html>

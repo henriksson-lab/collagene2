@@ -1,0 +1,122 @@
+{
+  "date": "2026-12-01",
+  "scope": "User-reviewed compact workflow UI iteration",
+  "checks": [
+    {
+      "stage": "native",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-web",
+        "--features",
+        "collagene-core/json-schema",
+        "--bin",
+        "collagene-web",
+        "--no-run",
+        "--message-format=json"
+      ],
+      "exit_code": 0,
+      "seconds": 24.48
+    },
+    {
+      "stage": "tests",
+      "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-c2ef8a3d07f922e7",
+      "exit_code": 0,
+      "output": "\nrunning 11 tests\ntest workflow::tests::captured_sources_are_frozen_and_binary_roundtrip_keeps_partial_intent ... ok\ntest workflow::tests::invalid_inputs_and_unsupported_steps_cannot_be_loaded_or_checked ... ok\ntest workflow::tests::rearranged_intent_does_not_change_steps_or_falsely_match ... ok\ntest workflow::tests::removing_intent_preserves_steps_and_workflow_only_can_be_authored_directly ... ok\ntest workflow::tests::generated_pcr_overlap_reconstructs_both_topologies_and_reversed_components ... ok\ntest workspace::document_tabs_model::tests::closing_background_keeps_selection_and_active_prefers_right_then_left ... ok\ntest workspace::document_tabs_model::tests::mixed_tabs_share_order_and_background_collection_does_not_change_focus ... ok\ntest workspace::document_tabs_model::tests::opening_is_idempotent_preserves_order_and_selects_existing_tabs ... ok\ntest workspace::document_tabs_model::tests::reconciliation_keeps_tab_order_and_closed_state_without_mutating_retained_documents ... ok\ntest workspace::document_tabs_model::tests::reset_discards_only_old_presentation_and_opens_the_requested_workspace_tab ... ok\ntest workflow::tests::spacers_are_added_by_native_pcr_tails_and_components_move_between_lists ... ok\n\ntest result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 520 filtered out; finished in 0.09s\n\n"
+    },
+    {
+      "stage": "wasm",
+      "command": [
+        "cargo",
+        "check",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-web",
+        "--bins",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--message-format=json"
+      ],
+      "exit_code": 0,
+      "seconds": 133.43
+    }
+  ],
+  "selected_cases": 11,
+  "layout": {
+    "rust_files": 1827,
+    "directories": 342,
+    "violations": 0,
+    "size_warnings": 0
+  },
+  "source_sha256": {
+    "Cargo.lock": "5f9a97986314229b87460037f36abb0f15d74ed2690981cf61c6aac492992d3a",
+    "Cargo.toml": "05cd77a13f010b55f9501355d360a31d2fc825e3ac21b8808f5b727d5c61e63b",
+    "crates/web/Cargo.toml": "60b52c04d07b60760ffff415ecdeaee683fd0eaeaad573b1df3b7f54158ceec0",
+    "crates/web/src/app/mod.rs": "f87f0f171c56f07e3735e1da64f723a5d0b368d97fb40396c74e131fdcb79369",
+    "crates/web/src/app/shell.rs": "6634e639a24d4c39607e4d8ebba3d40f67c58bceb85c5dfe9ea4a06940df9fcf",
+    "crates/web/src/main.rs": "e26cfc5103345d3cf1ed85c24e2a3019ac38857d7b8fbfdd26f56d944592c156",
+    "crates/web/src/workflow/design_view.rs": "5cae863e0e18bfe73393cd05cd331225f110543a2ffd75d6f1622ce98c093b59",
+    "crates/web/src/workflow/mod.rs": "479c16d25cc28405584d2658c8f69ed62b4c9d87dcbd8984999ad5ba2633a7c5",
+    "crates/web/src/workflow/model.rs": "0fcda71302fb3f7c7dfa49f0e68f357ed715d65270326c7c2e3d752461eb9348",
+    "crates/web/src/workflow/steps_view.rs": "71886ec5511c8d927b7e8eb9661549debb6c7627a62d11027dee3cee222dc525",
+    "crates/web/src/workflow/tests.rs": "a9239c3e8ba919b69a06f68e850e011a2c370e98901d49d36ec61afe407fb565",
+    "crates/web/src/workflow/view.rs": "2513788d5aaeb49bd4269fa88362458469952db9577c80473485d72a4cadcbea",
+    "crates/web/src/workspace/document_explorer.rs": "c7c2fbe3e2d099067e11fdc76f99e9f2568f053d31a403360b052ac2cf935734",
+    "crates/web/src/workspace/document_tabs_model.rs": "cf04a2aef6edc57ae1d54a6df0d2775f7c6bd33b1dc7c98a5e7e92c283f7a37b",
+    "crates/web/src/workspace/documents.rs": "188933b376cdeab36564448f4f3fccc635e321e2e06bf8d4ad84104abec6b09c",
+    "crates/web/src/workspace/tabs.rs": "f192000a8dda6b27ce0bcdedf82cbc42034006d11e40a43920120b2537f16df4",
+    "crates/web/workspace.css": "abd9b2897b0ac5c771748f679fd150cf01f0b3f7c87477705e8254609f2e6f47"
+  },
+  "requirements": {
+    "components_move": "Workflow.available_components filters placed components; place_component adds intent, and removing a placement returns it to the collection. DesignView omits the empty collection section.",
+    "spacers": "Typed Placement::Spacer stores editable DNA. Native PCR tails introduce leading, junction and trailing spacers; tests cover both topologies and all component orientations.",
+    "automatic_checks": "WorkflowDocument debounces edit/focus changes500ms, cancels superseded native jobs and guards stale replies. The shared status bar renders results; no check button remains.",
+    "header_space": "Removed the separate top bar, duplicate Workspace/Paste/Open/import shortcuts and plasmid statistics row. Logo is left of the mixed tab list; + contains creation, upload, URL import, pasting and workflow-file import.",
+    "messages": "Component-added success messages are suppressed; general/export/workflow messages use the shared status bar instead of main-view banners.",
+    "unified_navigation": "One Tabs state owns sequence/workflow order and active selection. Typed DocumentKind gives workflows their own icon/metadata and panel mapping in both the tab strip and Documents.",
+    "existing_scientific_tools": "Existing scientific panels and assembly wizard remain available."
+  },
+  "workflow_encoding": {
+    "current": 2,
+    "unsupported": [
+      1
+    ],
+    "compatibility_decoders": false
+  },
+  "browser_checks": false,
+  "http_checks": false,
+  "delivery": {
+    "status": "running on8082",
+    "frontend_build_exit_code": 0,
+    "static_staging_exit_code": 0,
+    "assets": "/big/temp/collagene2-compact-workflows-20261201T075533Z-staged",
+    "manifest": {
+      "assets": 15,
+      "bytes": 222027054,
+      "index_sha256": "64410607e5c1439cab7fbd14077d21fbcf320ceb1f522506b4848ed75fea5398",
+      "active_worker": "45e76389584a236068c93be2f49a72bc68358ff74a559dc22453a195826a95cf",
+      "worker_hashes": [
+        "45e76389584a236068c93be2f49a72bc68358ff74a559dc22453a195826a95cf"
+      ],
+      "static_integrity_checks": true,
+      "application_browser_checks": false,
+      "http_smoke_checks": false,
+      "root": "/big/temp/collagene2-compact-workflows-20261201T075533Z-staged"
+    },
+    "url": "http://beagle:8082",
+    "native_server_pid": 66646,
+    "startup": "pass",
+    "listening_socket_metadata": "pass",
+    "existing_database_credentials_and_restricted_roots": "preserved",
+    "previous_assets": "/big/temp/collagene2-workflow-prototype-20261201T002126Z-staged",
+    "browser_checks": false,
+    "http_checks": false
+  },
+  "completion": "All requested compact-layout changes are implemented and deployed for user review; native/WASM compilation and11 selected cases pass. Changes remain uncommitted."
+}

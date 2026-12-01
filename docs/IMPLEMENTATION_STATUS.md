@@ -1,10 +1,22 @@
 # Collagene 2 implementation status
 
-The current goal is to stabilize the integrated batch, with the foldable right-hand
-menu prioritized, then close it as requested by the user. The [project plan](PROJECT_PLAN.md) retains the broader scope and the [delivery queue](DELIVERY_AUDIT.md#current-implementation-queue)
-records remaining feature work. The user's final product review is the primary
-acceptance step. Historical checkpoints retain their evidence in Git and the
-linked audit records; they are not additional unfinished plans.
+The user-feedback iteration adds a compact shared tab strip and Documents entries
+for workflows, a single + menu, spacer DNA in intent, component movement into the
+construct and automatic native checks. Redundant headers/statistics and message
+banners are removed. Native/WASM compilation,11 focused cases and static asset validation pass.
+The compact layout is now deployed at http://beagle:8082. [Scoped evidence](audits/compact-workflow-ui-integration.json).
+
+The additive [cloning workflow tab proof of principle](design/CLONING_WORKFLOW_PROTOTYPE.md)
+is implemented and available for review at http://beagle:8082. It preserves the
+existing interface. Native/WASM compilation, five focused native cases and
+static asset validation pass. Startup and listening-socket metadata are verified;
+no browser automation or HTTP checks were run.
+[Scoped evidence](audits/workflow-prototype-integration.json).
+
+The approved prototype goal is complete. Broader redesign, method coverage,
+database and MCP integration remain deferred pending user review. The experiment
+is uncommitted; v0.0.1 remains the preceding published checkpoint. The
+[project plan](PROJECT_PLAN.md) retains remaining feature work.
 
 Application/scientific code is independently implemented and MIT licensed. Runtime
 scientific operations use Rust libraries, without external scientific programs.
@@ -38,8 +50,8 @@ format dialects and unsupported restriction mechanisms remain queued. Broad GUI
 cleanup and the unified cloning-workspace redesign are deferred by the user.
 The frontend build and static staging pass;8082 now serves08c94bf through the
 native server with a separate restricted storage root. Startup and listening-socket
-metadata are verified; no browser or application HTTP checks were run. The current
-goal is complete under the user's clarified scope. Graphical acceptance remains
+metadata are verified; no browser or application HTTP checks were run. That previous
+stabilization goal completed under the user's clarified scope. Graphical acceptance remains
 with the user.
 
 ## Published checkpoint

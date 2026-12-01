@@ -21,6 +21,7 @@ collagene-library-protocol = { path = "../library-protocol" }
 collagene-library-sharing = { path = "../library-sharing" }
 serde_json.workspace = true
 serde.workspace = true
+postcard.workspace = true
 blake3.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

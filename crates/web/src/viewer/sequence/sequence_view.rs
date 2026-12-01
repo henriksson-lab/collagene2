@@ -938,9 +938,9 @@ pub fn SequenceView(
                             {
                                 track_failure.set(None);
                                 status.set(if value.complete {
-                                    "Visible tracks complete".into()
+                                    String::new()
                                 } else {
-                                    "Visible tracks incomplete; inspect warnings".into()
+                                    "Incomplete tracks".into()
                                 });
                                 report.set(Some(value));
                             }
@@ -2109,9 +2109,9 @@ pub fn SequenceView(
             <button class="text-tool sequence-view-trigger" aria-label="Sequence view settings" aria-expanded=move||show_controls.get().to_string() title="Sequence display, annotations, restriction sites and track details" on:click=move|_|show_controls.update(|open|*open=!*open)>"View ▾"</button>
             <Show when=move||show_controls.get()><div class="track-controls sequence-view-popover" role="group" aria-label="Sequence view settings" style="max-width:220px;max-height:220px;overflow:auto;">
                 <div class="sequence-view-popover-heading"><strong>"Sequence view"</strong><button class="text-tool" aria-label="Close sequence view settings" on:click=move|_|show_controls.set(false)>"×"</button></div>
-                <details class="sequence-view-help"><summary>"Editing help"</summary><p class="helper">{if read_only{"Read-only sequence · drag bases to select · Shift + arrows to extend"}else{"Drag bases to select · type reference symbols to edit · Shift + arrows to extend"}}</p></details>
-                <div class="track-status" role="status">{move||status.get()}</div>
-                <button class="text-tool" on:click=move|_|retry.update(|n|*n=n.wrapping_add(1))>"Reload sequence tracks"</button>
+
+                <Show when=move||!status.get().is_empty()><div class="track-status" role="status">{move||status.get()}</div></Show>
+
                 <Show when=move||restriction_visible.get()&&molecule.with(|m|m.sequence.alphabet()==Alphabet::Dna)><p class="helper" role="status">{move||restriction_sites.with(|sites|sites.as_ref().map(|sites|format!("{} selected restriction sites.",sites.len())).unwrap_or_else(||"Restriction scan pending or unavailable.".into()))}</p></Show>
             <div class="annotation-row-controls"><label>"Annotation rows"<select aria-label="Annotation rows" prop:value=move||feature_rows.get().to_string() on:change=move|e|feature_rows.set(event_target_value(&e).parse::<usize>().ok().filter(|v|[1,3,6,8].contains(v)).unwrap_or(3))>{[1,3,6,8].map(|n|view!{<option value=n.to_string()>{n.to_string()}</option>})}</select></label><label>"Primer rows"<select aria-label="Primer rows" prop:value=move||primer_rows.get().to_string() on:change=move|e|primer_rows.set(event_target_value(&e).parse::<usize>().ok().filter(|v|[1,2,4,8].contains(v)).unwrap_or(2))>{[1,2,4,8].map(|n|view!{<option value=n.to_string()>{n.to_string()}</option>})}</select></label></div>
             <div class="track-toggles">
@@ -2123,13 +2123,13 @@ pub fn SequenceView(
                 <label><input type="checkbox" aria-label="ORF tracks" prop:checked=move||options.get().orfs disabled=move||molecule.with(|m|m.sequence.alphabet()==Alphabet::Protein) on:change=move|e|settings.update(|o|o.orfs=event_target_checked(&e))/><span>"Predicted ORFs"</span></label>
             </div>
             <Show when=move||shared_restrictions>            <button class="text-tool" on:click=move|_|on_show_restrictions.run(())>"Choose restriction enzymes"</button>
-            <p class="helper">"Restriction sites and cut boundaries come from the shared source scan. Viewport report downloads contain the sequence worker tracks only."</p>
+
             <Show when=move||restriction_visible.get()&&restriction_sites.with(|sites|sites.is_none())><p class="helper" role="status">"Shared restriction sites are not available yet. Choose restriction enzymes to inspect the source scan."</p></Show></Show>
             <label>"Track direction"<select aria-label="Track direction" prop:value=move||format!("{:?}",settings.get().orientation) on:change=move|e|settings.update(|o|o.orientation=match event_target_value(&e).as_str(){"Forward"=>TrackOrientation::Forward,"Reverse"=>TrackOrientation::Reverse,_=>TrackOrientation::Both})><option value="Both">"Both strands"</option><option value="Forward">"Forward"</option><option value="Reverse">"Reverse"</option></select></label>
             <div class="track-toggles">{(0u8..3).map(|frame|view!{<label><input type="checkbox" aria-label=format!("Track frame {}",frame+1) prop:checked=move||settings.with(|o|o.frames.contains(&frame)) on:change=move|e|settings.update(|o|{o.frames.retain(|f|*f!=frame);if event_target_checked(&e){o.frames.push(frame);o.frames.sort_unstable();}})/><span>{format!("Frame {}",frame+1)}</span></label>}).collect_view()}</div>
             <label>"Minimum ORF length (aa)"<input type="number" min="0" max="100000" aria-label="Track minimum ORF length" prop:value=move||settings.get().min_orf_amino_acids.to_string() on:change=move|e|settings.update(|o|o.min_orf_amino_acids=event_target_value(&e).parse::<usize>().unwrap_or(20).min(100000))/></label>
             <label>"Track genetic code"<select aria-label="Track genetic code" on:change=move|e|settings.update(|o|o.genetic_code=event_target_value(&e).parse().unwrap_or(1))>{collagene_core::sequence::translation::genetic_codes().iter().map(|c|view!{<option value=c.id.to_string()>{format!("{} · {}",c.id,c.name)}</option>}).collect_view()}</select></label>
-            <p class="helper">"Hover a restriction site to see recognition bases and strand cuts. ORFs and ambiguous sites are predictions."</p>
+
             <details class="viewport-tracks"><summary>"Viewport items and warnings"</summary>{move||report.get().map(|mut r|{let hidden=hidden.get();r.items.retain(|item|item.source_feature.is_none_or(|i|!hidden.contains(&i)));let count=r.items.len();view!{<p class="helper">{format!("{} items · {} work units · {}",count,r.work.used_units,if r.complete{"complete"}else{"incomplete"})}</p>{r.warnings.into_iter().map(|w|view!{<p class="helper">{w}</p>}).collect_view()}{r.items.into_iter().skip(page.get()*50).take(50).map(|item|{let text=format!("{:?} · {} · {}{}",item.kind,item.label,item.parts.iter().map(|p|format!("{}–{}",p.start+1,p.end)).collect::<Vec<_>>().join(", "),if item.certain{""}else{" · possible/review"});view!{<button class="result-entry viewport-item" data-kind=format!("{:?}",item.kind) on:click=move|_|choose.run(item.clone())>{text}</button>}}).collect_view()}<Show when=move||{count>50}><button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous track items"</button><button class="text-tool" disabled=move||{(page.get()+1)*50>=count} on:click=move|_|page.update(|p|*p+=1)>"Next track items"</button></Show>}})}</details>
         {move||selected_item.get().map(|item|view!{<div class="track-selection"><strong>{item.label}</strong><span>{format!(" · {:?}{}",item.kind,if item.certain{""}else{" · possible/review"})}</span><span>{(!item.cuts.is_empty()).then(||format!(" · {}",crate::restriction::cut_display::placements(&item.cuts)))}</span></div>})}
         {move||pcr.get().map(|overlay|{
@@ -2153,7 +2153,7 @@ pub fn SequenceView(
                 <div node_ref=paint_stack class="sequence-paint-stack">
                 <canvas node_ref=canvas class="sequence-canvas" role="textbox" aria-multiline="true" aria-readonly=move||(read_only||locked.get()).to_string() tabindex="0" aria-label=if read_only{"Read-only sequence. Drag reference or complement bases to select. Shift and arrow keys extend selection. Home and End move to sequence boundaries."}else{"Sequence editor. Drag reference or complement bases to select. Shift extends selection; type to replace reference symbols. Arrow keys move the caret; Shift and arrows extend. Home and End move to document boundaries."} on:keydown=keydown on:copy=copy on:cut=cut on:paste=paste
                     on:pointerdown=move|e:web_sys::PointerEvent|{
-                        if e.button()!=0 || locked.get_untracked(){return;}
+                        if e.button()!=0 || e.ctrl_key() || locked.get_untracked(){return;}
                         show_controls.set(false);
                         if let Some(c)=canvas.get(){
                             let _=c.focus();

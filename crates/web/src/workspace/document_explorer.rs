@@ -1,18 +1,9 @@
 //! Presentation-only document navigation. IDs, histories and scientific state stay with the app.
+use super::document_tabs_model::{DocumentItem, DocumentKind};
 use collagene_model::{Alphabet, Topology};
 use leptos::prelude::*;
 use wasm_bindgen::{JsCast, closure::Closure};
 
-#[derive(Clone, PartialEq, Eq)]
-pub struct DocumentItem {
-    pub id: String,
-    pub name: String,
-    pub length: usize,
-    pub alphabet: Alphabet,
-    pub topology: Topology,
-    /// Actual recorded provider/accession or known imported format; None when unknown.
-    pub source: Option<String>,
-}
 const PAGE: usize = 100;
 fn index(
     documents: Memo<Vec<DocumentItem>>,
@@ -26,40 +17,17 @@ fn index(
         })
     })
 }
-fn item_title(item: &DocumentItem) -> String {
-    format!(
-        "{}\n{}\nDocument ID: {}",
-        item.name,
-        metadata(item),
-        item.id
-    )
-}
-
-fn kind(item: &DocumentItem) -> &'static str {
-    match (item.alphabet, item.topology) {
-        (Alphabet::Protein, _) => "Protein",
-        (Alphabet::Rna, Topology::Circular) => "Circular RNA",
-        (Alphabet::Rna, _) => "Linear RNA",
-        (_, Topology::Circular) => "Circular DNA",
-        _ => "Linear DNA",
-    }
-}
-fn metadata(item: &DocumentItem) -> String {
-    let base = format!(
-        "{} {} · {}",
-        item.length,
-        item.alphabet.short_unit(),
-        kind(item)
-    );
-    match item.source.as_deref().filter(|s| !s.trim().is_empty()) {
-        Some(source) => format!("{base} · {source}"),
-        None => base,
-    }
-}
-fn icon(alphabet: Alphabet, topology: Topology) -> impl IntoView {
-    let path = match (alphabet, topology) {
-        (Alphabet::Protein, _) => "M2 13L5 3L8 13M3 9H7M9 13L12 3L15 13M10 9H14",
-        (_, Topology::Circular) => "M8 2A6 6 0 1 1 2 8M2 8V3M2 8H7",
+fn icon(kind: DocumentKind) -> impl IntoView {
+    let path = match kind {
+        DocumentKind::CloningWorkflow { .. } => "M2 3H6V7H2ZM10 9H14V13H10ZM6 5H12V9M2 11H6M4 7V11",
+        DocumentKind::Sequence {
+            alphabet: Alphabet::Protein,
+            ..
+        } => "M2 13L5 3L8 13M3 9H7M9 13L12 3L15 13M10 9H14",
+        DocumentKind::Sequence {
+            topology: Topology::Circular,
+            ..
+        } => "M8 2A6 6 0 1 1 2 8M2 8V3M2 8H7",
         _ => "M2 8H14M2 4V12M14 4V12",
     };
     view! {<svg class="explorer-document-icon" viewBox="0 0 16 16" aria-hidden="true"><path d=path/></svg>}
@@ -109,7 +77,6 @@ pub fn DocumentExplorer(
     active_document: Memo<String>,
     locked: Memo<bool>,
     on_activate: Callback<String>,
-    on_open: Callback<()>,
 ) -> impl IntoView {
     let indexed = index(documents);
     let query = RwSignal::new(String::new());
@@ -128,7 +95,7 @@ pub fn DocumentExplorer(
                             .source
                             .as_deref()
                             .is_some_and(|s| s.to_lowercase().contains(&needle))
-                        || kind(item).to_lowercase().contains(&needle)
+                        || item.kind_label().to_lowercase().contains(&needle)
                 })
                 .cloned()
                 .collect::<Vec<_>>()
@@ -137,7 +104,7 @@ pub fn DocumentExplorer(
             "name" => rows.sort_by_cached_key(|d| (d.name.to_lowercase(), d.id.clone())),
             "length" => rows.sort_by_cached_key(|d| {
                 (
-                    std::cmp::Reverse(d.length),
+                    std::cmp::Reverse(d.length()),
                     d.name.to_lowercase(),
                     d.id.clone(),
                 )
@@ -175,7 +142,7 @@ pub fn DocumentExplorer(
     });
     view! {
         <aside class="document-explorer" aria-label="Document explorer">
-            <div class="explorer-heading"><h2>"Documents"<span class="explorer-count">{move||documents.with(Vec::len)}</span></h2><button class="explorer-icon-button" aria-label="Open sequence file" title="Open sequence file" disabled=move||locked.get() on:click=move|_|{if !locked.get_untracked(){on_open.run(());}}>"+"</button></div>
+            <div class="explorer-heading"><h2>"Documents"<span class="explorer-count">{move||documents.with(Vec::len)}</span></h2></div>
             <div class="explorer-controls">
                 <div class="explorer-search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input type="search" aria-label="Filter documents" placeholder="Search documents" prop:value=move||query.get() on:input=move|e|query.set(event_target_value(&e))/></div>
                 <label class="explorer-sort"><span>"Sort"</span><select aria-label="Sort documents" prop:value=move||sort.get() on:change=move|e|sort.set(event_target_value(&e))><option value="workspace">"Workspace order"</option><option value="name">"Name · A–Z"</option><option value="length">"Length · largest first"</option><option value="source">"Source"</option></select></label>
@@ -184,12 +151,12 @@ pub fn DocumentExplorer(
                 <For each=move||visible.get() key=|item|item.id.clone() children=move|item:DocumentItem|{
                     let selected=item.id.clone();let aria=item.id.clone();let target=item.id.clone();let row_id=item.id.clone();
                     let row=Memo::new(move|_|indexed.with(|items|items.get(&row_id).cloned()));
-                    view!{<button class="document-entry" data-document-id=item.id.clone() data-document-name=move||row.with(|r|r.as_ref().map(|d|d.name.clone()).unwrap_or_default()) data-document-length=move||row.with(|r|r.as_ref().map(|d|d.length.to_string()).unwrap_or_default()) class:active=move||active_document.with(|id|id==&selected) aria-current=move||active_document.with(|id|if id==&aria{Some("page")}else{None}) title=move||row.with(|r|r.as_ref().map(item_title).unwrap_or_default()) disabled=move||locked.get() on:click=move|_|activate(target.clone(),active_document,locked,on_activate)>{move||row.get().map(|d|icon(d.alphabet,d.topology))}<span class="explorer-document-text"><strong>{move||row.with(|r|r.as_ref().map(|d|d.name.clone()).unwrap_or_default())}</strong><small>{move||row.with(|r|r.as_ref().map(metadata).unwrap_or_default())}</small></span></button>}
+                    view!{<button class="document-entry" data-document-id=item.id.clone() data-document-name=move||row.with(|r|r.as_ref().map(|d|d.name.clone()).unwrap_or_default()) data-document-length=move||row.with(|r|r.as_ref().map(|d|d.length().map(|n|n.to_string()).unwrap_or_default()).unwrap_or_default()) class:active=move||active_document.with(|id|id==&selected) aria-current=move||active_document.with(|id|if id==&aria{Some("page")}else{None}) title=move||row.with(|r|r.as_ref().map(DocumentItem::title).unwrap_or_default()) disabled=move||locked.get() on:click=move|_|activate(target.clone(),active_document,locked,on_activate)>{move||row.get().map(|d|icon(d.kind))}<span class="explorer-document-text"><strong>{move||row.with(|r|r.as_ref().map(|d|d.name.clone()).unwrap_or_default())}</strong><small>{move||row.with(|r|r.as_ref().map(DocumentItem::metadata).unwrap_or_default())}</small></span></button>}
                 }/>
-                <Show when=move||filtered.with(Vec::is_empty)><p class="explorer-empty">{move||if documents.with(Vec::is_empty){"Open a sequence file to start."}else{"No matching documents."}}</p></Show>
+                <Show when=move||filtered.with(Vec::is_empty)><p class="explorer-empty">{move||if documents.with(Vec::is_empty){"Use + to add a document."}else{"No matching documents."}}</p></Show>
             </div>
             <div class="explorer-list-footer"><span role="status">{move||filtered.with(|rows|if rows.is_empty(){"0 documents".into()}else{format!("{}–{} of {}",page.get()*PAGE+1,((page.get()+1)*PAGE).min(rows.len()),rows.len())})}</span><Show when=move||filtered.with(|rows|rows.len()>PAGE)><div class="explorer-pages"><button aria-label="Previous documents" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"‹"</button><button aria-label="Next documents" disabled=move||{(page.get()+1)*PAGE>=filtered.with(Vec::len)} on:click=move|_|page.update(|p|*p+=1)>"›"</button></div></Show></div>
-            <button class="explorer-open" disabled=move||locked.get() on:click=move|_|{if !locked.get_untracked(){on_open.run(());}}>"+ Open another sequence"</button>
+
         </aside>
     }
 }
@@ -201,6 +168,9 @@ pub fn DocumentTabs(
     locked: Memo<bool>,
     on_activate: Callback<String>,
     on_close: Callback<String>,
+    documents_visible: Memo<bool>,
+    on_toggle_documents: Callback<()>,
+    children: Children,
 ) -> impl IntoView {
     let indexed = index(documents);
     let alive = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
@@ -274,7 +244,16 @@ pub fn DocumentTabs(
         }
     });
     view! {
-        <div class="document-tabs" role="tablist" aria-label="Open sequence documents">
+        <div class="workspace-tabs-row">
+            <button class="documents-toggle" title="Documents" aria-label="Show or hide documents"
+                aria-expanded=move ||documents_visible.get().to_string() class:active=move ||documents_visible.get()
+                disabled=move ||locked.get() on:click=move |_|on_toggle_documents.run(())>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2h9v13H3z"/><path d="M3 10h18"/></svg>
+            </button>
+            <a class="tab-brand" href="#" title="Collagene" aria-label="Collagene">
+                <img src="/branding/collagene-mark.svg" width="30" height="30" alt="Collagene"/>
+            </a>
+        <div class="document-tabs" role="tablist" aria-label="Open documents">
             <For each=move||documents.get() key=|item|item.id.clone() children=move|item:DocumentItem|{
                 let selected=item.id.clone();let aria=item.id.clone();let focus=item.id.clone();let target=item.id.clone();let key_id=item.id.clone();
                 let middle_id=item.id.clone();let close_id=item.id.clone();
@@ -282,17 +261,19 @@ pub fn DocumentTabs(
                 view!{<div class="document-tab-shell" role="presentation" class:active=move||active_document.with(|id|id==&selected) on:pointerdown=move|event:web_sys::PointerEvent|{if event.button()==1&&!locked.get_untracked(){event.prevent_default();}} on:auxclick=move|event:web_sys::MouseEvent|{
                     if event.button()==1&&!locked.get_untracked(){event.prevent_default();close_tab.run(middle_id.clone());}
                 }>
-                    <button class="document-tab" role="tab" aria-controls="active-sequence-document" id=tab_id(&item.id) data-document-id=item.id.clone() aria-selected=move||active_document.with(|id|id==&aria).to_string() tabindex=move||active_document.with(|id|if id==&focus{0}else{-1}) title=move||row.with(|r|r.as_ref().map(item_title).unwrap_or_default()) disabled=move||locked.get() on:click=move|_|activate(target.clone(),active_document,locked,on_activate) on:keydown=move|e:web_sys::KeyboardEvent|{
+                    <button class="document-tab" role="tab" aria-controls=move||row.with(|r|r.as_ref().map(DocumentItem::panel_id).unwrap_or_default()) id=tab_id(&item.id) data-document-id=item.id.clone() aria-selected=move||active_document.with(|id|id==&aria).to_string() tabindex=move||active_document.with(|id|if id==&focus{0}else{-1}) title=move||row.with(|r|r.as_ref().map(DocumentItem::title).unwrap_or_default()) disabled=move||locked.get() on:click=move|_|activate(target.clone(),active_document,locked,on_activate) on:keydown=move|e:web_sys::KeyboardEvent|{
                         if locked.get_untracked()||e.alt_key()||e.ctrl_key()||e.meta_key(){return;}
                         let key=e.key();
                         if key=="Delete"{e.prevent_default();close_tab.run(key_id.clone());return;}
                         if !matches!(key.as_str(),"ArrowLeft"|"ArrowRight"|"Home"|"End"){return;}e.prevent_default();
                         let next=documents.with_untracked(|items|{if items.is_empty(){return None;}let at=items.iter().position(|d|d.id==key_id)?;let index=match key.as_str(){"Home"=>0,"End"=>items.len()-1,"ArrowLeft"=>(at+items.len()-1)%items.len(),_=>(at+1)%items.len()};Some(items[index].id.clone())});
                         if let Some(id)=next{activate(id.clone(),active_document,locked,on_activate);show_tab(&id,true);}
-                    }>{move||row.get().map(|d|icon(d.alphabet,d.topology))}<span>{move||row.with(|r|r.as_ref().map(|d|d.name.clone()).unwrap_or_default())}</span></button>
+                    }>{move||row.get().map(|d|icon(d.kind))}<span>{move||row.with(|r|r.as_ref().map(|d|d.name.clone()).unwrap_or_default())}</span></button>
                     <button class="document-tab-close" tabindex="-1" disabled=move||locked.get() aria-label=move||row.with(|r|format!("Close {} tab",r.as_ref().map(|item|item.name.as_str()).unwrap_or("document"))) title="Close tab · document remains in workspace" on:pointerdown=move|event:web_sys::PointerEvent|event.prevent_default() on:click=move|event|{event.stop_propagation();close_tab.run(close_id.clone());}>"×"</button>
                 </div>}
             }/>
+        </div>
+        {children()}
         </div>
     }
 }

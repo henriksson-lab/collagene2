@@ -8,28 +8,42 @@ pub(crate) struct DocumentTabs {
     pub(crate) has_open_document: Memo<bool>,
 }
 pub(crate) struct DocumentItems {
-    pub(crate) document_items: Memo<Vec<crate::workspace::document_explorer::DocumentItem>>,
+    pub(crate) document_items: Memo<Vec<crate::workspace::document_tabs_model::DocumentItem>>,
     pub(crate) explorer_active: Memo<String>,
-    pub(crate) explorer_documents: Memo<Vec<crate::workspace::document_explorer::DocumentItem>>,
-    pub(crate) tab_items: Memo<Vec<crate::workspace::document_explorer::DocumentItem>>,
+    pub(crate) explorer_documents: Memo<Vec<crate::workspace::document_tabs_model::DocumentItem>>,
+    pub(crate) tab_items: Memo<Vec<crate::workspace::document_tabs_model::DocumentItem>>,
     pub(crate) explorer_locked: Memo<bool>,
     pub(crate) explorer_activate: Callback<String>,
 }
 impl DocumentTabs {
-    pub(crate) fn new(session: WorkspaceSession) -> Self {
+    pub(crate) fn new(
+        session: WorkspaceSession,
+        open_tabs: RwSignal<crate::workspace::document_tabs_model::Tabs>,
+        workflow_items: Memo<Vec<crate::workspace::document_tabs_model::DocumentItem>>,
+    ) -> Self {
         let WorkspaceSession {
             documents,
             active,
             workspace_epoch,
             ..
         } = session;
-        let open_tabs = RwSignal::new(crate::workspace::document_tabs_model::Tabs::default());
         let tab_epoch = StoredValue::new(None::<u64>);
         let tab_document = StoredValue::new(None::<String>);
         let retained_document_ids = Memo::new(move |_| {
-            documents.with(|docs| docs.iter().map(|doc| doc.id.clone()).collect::<Vec<_>>())
+            let mut ids =
+                documents.with(|docs| docs.iter().map(|doc| doc.id.clone()).collect::<Vec<_>>());
+            ids.extend(
+                workflow_items
+                    .with(|items| items.iter().map(|item| item.id.clone()).collect::<Vec<_>>()),
+            );
+            ids
         });
-        let has_open_document = Memo::new(move |_| open_tabs.with(|tabs| tabs.active().is_some()));
+        let has_open_document = Memo::new(move |_| {
+            open_tabs.with(|tabs| {
+                tabs.active()
+                    .is_some_and(|id| documents.with(|docs| docs.iter().any(|doc| doc.id == id)))
+            })
+        });
         Effect::new(move |_| {
             let epoch = workspace_epoch.get();
             let index = active.get();
@@ -40,9 +54,7 @@ impl DocumentTabs {
                 // A finalized assembly also replaces the workspace frame. Keep
                 // working source tabs whose IDs remain in that frame; a different
                 // workspace naturally removes IDs it does not retain.
-                let retained = documents.with_untracked(|docs| {
-                    docs.iter().map(|doc| doc.id.clone()).collect::<Vec<_>>()
-                });
+                let retained = retained_document_ids.get_untracked();
                 next.reconcile(&retained);
                 if next.ids().is_empty() {
                     next.reset(id.as_deref());
@@ -87,6 +99,7 @@ impl DocumentTabs {
         &self,
         show_prepared_history: RwSignal<bool>,
         hidden_products: RwSignal<std::collections::BTreeSet<String>>,
+        workflow_items: Memo<Vec<crate::workspace::document_tabs_model::DocumentItem>>,
     ) -> DocumentItems {
         let WorkspaceSession {
             documents,
@@ -96,7 +109,7 @@ impl DocumentTabs {
         } = self.session;
         let open_tabs = self.open_tabs;
         let document_items = Memo::new(move |_| {
-            documents.with(|docs| {
+            let mut items = documents.with(|docs| {
                 docs.iter()
                     .map(|doc| {
                         let provider = doc.molecule.metadata.get("source:provider");
@@ -105,12 +118,14 @@ impl DocumentTabs {
                             .metadata
                             .get("source:accession_version")
                             .or_else(|| doc.molecule.metadata.get("source:identifier"));
-                        crate::workspace::document_explorer::DocumentItem {
+                        crate::workspace::document_tabs_model::DocumentItem {
                             id: doc.id.clone(),
                             name: doc.molecule.name.clone(),
-                            length: doc.molecule.sequence.len(),
-                            alphabet: doc.molecule.sequence.alphabet(),
-                            topology: doc.molecule.topology,
+                            kind: crate::workspace::document_tabs_model::DocumentKind::Sequence {
+                                length: doc.molecule.sequence.len(),
+                                alphabet: doc.molecule.sequence.alphabet(),
+                                topology: doc.molecule.topology,
+                            },
                             source: if doc
                                 .molecule
                                 .metadata
@@ -132,7 +147,9 @@ impl DocumentTabs {
                         }
                     })
                     .collect::<Vec<_>>()
-            })
+            });
+            items.extend(workflow_items.get());
+            items
         });
         let explorer_active =
             Memo::new(move |_| open_tabs.with(|tabs| tabs.active().unwrap_or_default().to_owned()));
@@ -167,14 +184,16 @@ impl DocumentTabs {
             if workspace_restoring.get_untracked() {
                 return;
             }
-            if let Some(index) =
-                documents.with_untracked(|docs| docs.iter().position(|doc| doc.id == id))
-            {
-                batch(|| {
-                    open_tabs.update(|tabs| tabs.open(&id));
-                    active.set(index);
-                });
+            if !document_items.with_untracked(|items| items.iter().any(|item| item.id == id)) {
+                return;
             }
+            let index = documents.with_untracked(|docs| docs.iter().position(|doc| doc.id == id));
+            batch(|| {
+                open_tabs.update(|tabs| tabs.open(&id));
+                if let Some(index) = index {
+                    active.set(index);
+                }
+            });
         });
         DocumentItems {
             document_items,

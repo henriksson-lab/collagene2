@@ -191,8 +191,11 @@ pub fn App() -> impl IntoView {
 
     // Working tabs are presentation state, separate from retained histories and
     // the archive's last working document index (which must remain valid).
-    let tabs = DocumentTabs::new(session);
-    let open_tabs = tabs.open_tabs;
+    let open_tabs = RwSignal::new(crate::workspace::document_tabs_model::Tabs::default());
+    let workflows = crate::workflow::view::Controller::new(open_tabs);
+    let workflow_items = workflows.items();
+    let selection_menu = crate::workspace::selection_menu::Menu::new();
+    let tabs = DocumentTabs::new(session, open_tabs, workflow_items);
     let has_open_document = tabs.has_open_document;
     let molecule = Memo::new(move |_| {
         documents.with(|docs| docs[active.get().min(docs.len() - 1)].molecule.clone())
@@ -411,7 +414,7 @@ pub fn App() -> impl IntoView {
         tab_items,
         explorer_locked,
         explorer_activate,
-    } = tabs.items(show_prepared_history, hidden_products);
+    } = tabs.items(show_prepared_history, hidden_products, workflow_items);
     let close_document_tab = DocumentController {
         session,
         viewer,
@@ -2041,51 +2044,86 @@ pub fn App() -> impl IntoView {
             search_regions.set(Some((molecule_revision.get_untracked(), spans)));
         });
     });
+    let capture_workflow_component = Callback::new(move |(): ()| {
+        if workspace_restoring.get_untracked() || !has_open_document.get_untracked() {
+            return Err("Open a DNA document first.".into());
+        }
+        if inspected_feature
+            .get_untracked()
+            .is_some_and(|f| f.location.spans().len() > 1)
+        {
+            return Err("Choose one continuous sequence range.".into());
+        }
+        documents.with_untracked(|docs| {
+            let doc = docs
+                .get(active.get_untracked())
+                .ok_or("No active document")?;
+            if doc.molecule.sequence.alphabet() != Alphabet::Dna {
+                return Err("Choose a DNA document.".into());
+            }
+            Ok(crate::workflow::view::Capture {
+                molecule: doc.molecule.clone(),
+                document: doc.id.clone(),
+                event: doc.head_event().to_string(),
+                range: selection.get_untracked().filter(|(a, b)| a < b),
+            })
+        })
+    });
+    Effect::new(move |_| {
+        let _ = selection.get();
+        let _ = molecule_revision.get();
+        let _ = workspace_epoch.get();
+        let _ = active.get();
+        let _ = open_tabs.with(|tabs| tabs.active().map(str::to_owned));
+        selection_menu.close();
+    });
+    let status_message = move || {
+        let mut parts = Vec::new();
+        for value in [
+            workflows.message.get(),
+            message.get(),
+            native_export_notice.get(),
+        ] {
+            if !value.is_empty() {
+                parts.push(value);
+            }
+        }
+        parts.join(" · ")
+    };
     view! {
                                     <Show when=move||workspace_restoring.get()&&!matches!(modal.get(),"assembly_finalize"|"read_check_capture"|"read_review_commit")><div role="status" aria-live="polite" style="position:fixed;inset:0;z-index:10000;background:#f5f8f4ed;display:grid;place-items:center;pointer-events:all"><p>"Updating workspace…"</p></div></Show>
-                                    <div class="application workspace-shell" on:click=dismiss_viewer_menus><div class="workspace-contents" inert=move||workspace_restoring.get()>
-                                        <header class="topbar">
-                                            <a class="brand" href="#" aria-label="Collagene workspace"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="3"/><path d="M9 7L23 25M7 10L11 6M21 26L25 22" stroke="currentColor" stroke-width="3"/></svg><span>"collagene"</span><span class="version">"2"</span></a>
-                                            <div class="top-divider"></div><span class="workspace-label">{move||workspace_name.get()}</span>
-                                            <div class="top-actions"><button class="button secondary" on:click=move|_|{modal_error.set(String::new());modal.set("workspace");}>"Workspace"</button><button class="button secondary" on:click=move|_|{modal_error.set(String::new());modal.set("import");}>"Paste sequence"</button><details class="toolbar-action-menu" data-transient-menu=""><summary class="button primary">"Open ▾"</summary><div class="toolbar-action-menu-content"><button class="text-tool" on:click=move|_|if let Some(input)=file_input.get(){input.click();}>"Open files…"</button><button class="text-tool" on:click=move|_|{modal_error.set(String::new());modal.set("migration");}>"Import files or folder…"</button></div></details></div>
+                                    <div class="application workspace-shell" on:click=dismiss_viewer_menus on:keydown=move |event:web_sys::KeyboardEvent|if event.key()=="Escape"{selection_menu.close();}><div class="workspace-contents" inert=move||workspace_restoring.get()>
                                             <input node_ref=file_input type="file" multiple accept=".gb,.gbk,.gbff,.genbank,.gp,.gpt,.genpept,.gcg,.seq,.pep,.uniprot,.swiss,.swissprot,.sbol,.jsonld,.json,.ape,.fa,.fasta,.fna,.faa,.frn,.txt,.cg2,.cg2design,.cg2plan,.dna,.prot,.geneious,.embl,.emb,.ab1,.abi,.scf,.fastq,.fq,.csv,.tsv,.gff3,.gff,.gtf,.bed,.xml,.collagene,.seqfile,.xdna,.xdgn,.xprt,.aln,.clustal,.sto,.stockholm,.afa,.afasta,.cg2aln,.phy,.phylip,.msf,.nex,.nexus,.pir,.nbrf,.gde,.slx,.selex,.sel,.sam,.bam,.vcf,.bcf,.gz" style="display:none" on:change=open_file/>
-                                        </header>
+
+                                                <crate::workspace::document_explorer::DocumentTabs documents=tab_items active_document=explorer_active locked=explorer_locked on_activate=explorer_activate on_close=close_document_tab documents_visible=Memo::new(move |_|show_library.get()) on_toggle_documents=Callback::new(move |()|{if layout.ready.get_untracked(){show_library.update(|v|*v=!*v);}})>
+                                                    <crate::workflow::view::WorkflowActions controller=workflows
+                                                        on_upload=Callback::new(move |()|if let Some(input)=file_input.get(){input.click();})
+                                                        on_paste=Callback::new(move |()|{modal_error.set(String::new());modal.set("import");})
+                                                        on_url=Callback::new(move |()|{modal_error.set(String::new());modal.set("url");})
+                                                        on_migration=Callback::new(move |()|{modal_error.set(String::new());modal.set("migration");})/>
+                                                </crate::workspace::document_explorer::DocumentTabs>
                                         <div class="body-layout" class:library-hidden=move||!show_library.get()>
-                                            <nav class="workspace-rail" aria-label="Workspace navigation">
-                                                <button class="rail-button" class:active=move||show_library.get() title="Documents" aria-label="Documents" aria-expanded=move||show_library.get().to_string() disabled=move||!layout.ready.get() on:click=move|_|show_library.update(|visible|*visible=!*visible)>
-                                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2h9v13H3z"/><path d="M3 10h18"/></svg>
-                                                </button>
-                                                <button class="rail-button" title="Import sequence files" aria-label="Import sequence files" on:click=move|_|if let Some(input)=file_input.get(){input.click();}>
-                                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>
-                                                </button>
-                                                <button class="rail-button" title="Import from Addgene or NCBI" aria-label="Import from Addgene or NCBI" on:click=move|_|{modal_error.set(String::new());modal.set("url");}>
-                                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 13 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 3 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0"/></svg>
-                                                </button>
-                                                <span class="rail-spacer"></span>
-                                                <button class="rail-button" title="Workspace files and settings" aria-label="Workspace files and settings" on:click=move|_|{modal_error.set(String::new());modal.set("workspace");}>
-                                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
-                                                </button>
-                                            </nav>
-                                            <div class="explorer-frame" id="document-explorer-pane"><Show when=crate::library::library_view::enabled><crate::library::library_view::LibraryPane client=crate::library::library_client::browser() current=library_current bindings=library_bindings capture=library_capture on_open=library_open on_binding=library_record_binding locked=native_catalog_locked refresh=native_catalog_refresh on_folder=native_folder_changed/></Show><Show when=crate::platform::desktop_rpc::is_desktop><crate::library::catalog_backup_view::CatalogBackupControls client=Callback::new(|command|->crate::library::catalog_backup_view::LocalResult<collagene_desktop_protocol::CatalogBackupSuccess>{Box::pin(async move{match crate::platform::desktop_rpc::call(collagene_desktop_protocol::Command::CatalogBackup(command)).await?{collagene_desktop_protocol::Success::CatalogBackup(value)=>Ok(value),_=>Err("Unexpected native catalog backup reply.".into())}})}) context=Memo::new(move|_|native_library_context.get()) locked=explorer_locked on_catalog_pending=catalog_pending_changed/><crate::library::remote_library_view::RemoteLibraryPane client=crate::platform::desktop_rpc::sync_client() native=true saved=native_saved destination=native_destination_memo locked=native_catalog_locked on_local_change=native_catalog_changed/></Show><crate::workspace::document_explorer::DocumentExplorer documents=explorer_documents active_document=explorer_active locked=explorer_locked on_activate=explorer_activate on_open=Callback::new(move|()|if let Some(input)=file_input.get(){input.click();})/><Show when=move||!hidden_products.with(|ids|ids.is_empty())><label class="preparation-visibility"><input type="checkbox" prop:checked=move||show_prepared_history.get() on:change=move|e|show_prepared_history.set(event_target::<HtmlInputElement>(&e).checked())/>{move||format!("Show preparation history ({})",hidden_products.with(|ids|ids.len()))}</label></Show><crate::workspace::workspace_layout::PaneResize layout=layout pane=crate::workspace::workspace_layout::Pane::Documents/></div>
+
+                                            <div class="explorer-frame" id="document-explorer-pane"><Show when=crate::library::library_view::enabled><crate::library::library_view::LibraryPane client=crate::library::library_client::browser() current=library_current bindings=library_bindings capture=library_capture on_open=library_open on_binding=library_record_binding locked=native_catalog_locked refresh=native_catalog_refresh on_folder=native_folder_changed/></Show><Show when=crate::platform::desktop_rpc::is_desktop><crate::library::catalog_backup_view::CatalogBackupControls client=Callback::new(|command|->crate::library::catalog_backup_view::LocalResult<collagene_desktop_protocol::CatalogBackupSuccess>{Box::pin(async move{match crate::platform::desktop_rpc::call(collagene_desktop_protocol::Command::CatalogBackup(command)).await?{collagene_desktop_protocol::Success::CatalogBackup(value)=>Ok(value),_=>Err("Unexpected native catalog backup reply.".into())}})}) context=Memo::new(move|_|native_library_context.get()) locked=explorer_locked on_catalog_pending=catalog_pending_changed/><crate::library::remote_library_view::RemoteLibraryPane client=crate::platform::desktop_rpc::sync_client() native=true saved=native_saved destination=native_destination_memo locked=native_catalog_locked on_local_change=native_catalog_changed/></Show><crate::workspace::document_explorer::DocumentExplorer documents=explorer_documents active_document=explorer_active locked=explorer_locked on_activate=explorer_activate/><Show when=move||!hidden_products.with(|ids|ids.is_empty())><label class="preparation-visibility"><input type="checkbox" prop:checked=move||show_prepared_history.get() on:change=move|e|show_prepared_history.set(event_target::<HtmlInputElement>(&e).checked())/>{move||format!("Show preparation history ({})",hidden_products.with(|ids|ids.len()))}</label></Show><crate::workspace::workspace_layout::PaneResize layout=layout pane=crate::workspace::workspace_layout::Pane::Documents/></div>
                                             <main>
-                                                <crate::workspace::document_explorer::DocumentTabs documents=tab_items active_document=explorer_active locked=explorer_locked on_activate=explorer_activate on_close=close_document_tab/>
-                                                <Show when=move||!has_open_document.get()><section class="empty-document-view" id="no-open-documents" tabindex="-1" aria-label="No open documents"><h2>"No documents open"</h2><p>"Choose a sequence from Documents, or import a file. Closing a tab keeps its document and history in the workspace."</p><div class="empty-document-actions"><button class="button primary" disabled=move||workspace_restoring.get() on:click=move|_|if let Some(input)=file_input.get(){input.click();}>"Open sequence…"</button><button class="button secondary" disabled=move||workspace_restoring.get() on:click=move|_|{modal_error.set(String::new());modal.set("url");}>"Import from URL…"</button></div></section></Show>
-                                                <div class="active-document" hidden=move||!has_open_document.get() id="active-sequence-document" role="tabpanel" aria-label="Active sequence document" tabindex="0">
-                                                <div class="document-header"><div><div class="eyebrow">"SEQUENCE"</div><h1>{move||molecule.get().name}</h1><div class="document-meta"><span>{move||format!("{} {}",molecule.get().sequence.len(),molecule.get().sequence.alphabet().short_unit())}</span><span>"·"</span><span>{move||format!("{} {}",if molecule.get().topology==Topology::Circular{"Circular"}else{"Linear"},match molecule.get().sequence.alphabet(){Alphabet::Dna=>"DNA",Alphabet::Rna=>"RNA",Alphabet::Protein=>"protein"})}</span><span>"·"</span><span>{move||molecule.get().sequence.gc_fraction().map(|v|format!("{:.1}% GC",v*100.)).unwrap_or_else(||"GC unavailable".into())}</span></div><Show when=move||molecule.get().metadata.contains_key("source:provider")><p class="source-provenance">{move||{let m=molecule.get();let mut parts=vec![format!("Source: {}",m.metadata.get("source:provider").map(String::as_str).unwrap_or("unknown")),m.metadata.get("source:accession_version").or_else(||m.metadata.get("source:identifier")).cloned().unwrap_or_else(||"record".into())];if let Some(id)=m.metadata.get("source:sequence_id"){parts.push(format!("sequence {id}"));}if let Some(category)=m.metadata.get("source:addgene_completeness"){parts.push(format!("{category} record (provider label)"));}parts.push(format!("retrieved {}",m.metadata.get("source:retrieved_at").map(String::as_str).unwrap_or("unknown")));parts.join(" · ")}}</p></Show></div>
-                                                    <document_file_menu::DocumentFileMenu session shell molecule has_open_document pending_sbol/>
-                                                </div>
+
+                                                <crate::workspace::selection_menu::SelectionMenu menu=selection_menu workflows=workflows
+                                                    on_annotation=Callback::new(move |()|{feature_for_editor.set(None);modal.set("feature");})
+                                                    on_pcr=Callback::new(move |()|panel.set("pcr"))
+                                                    on_assembly=Callback::new(move |()|assembly_visible.set(true))>
+                                                    <crate::workspace::clipboard::ClipboardActions source=Memo::new(move|_|documents.with(|docs|recombination_source_info(&docs[active.get()]))) internal_clipboard source_selection=reference_copy_selection on_preview=preview_reference_paste molecule=molecule selection=selection selected_feature=selected_feature highlighted_spans locked=workspace_restoring epoch=workspace_epoch identity=Memo::new(move|_|documents.with(|docs|docs.get(active.get()).map(|doc|doc.id.clone()).unwrap_or_default())) on_commit=commit_annotations message=message/>
+                                                </crate::workspace::selection_menu::SelectionMenu>
+                                                <crate::workflow::view::WorkflowDocuments controller=workflows/>
+                                                <Show when=move||!has_open_document.get()&&workflows.active_id().is_none()><section class="empty-document-view" id="no-open-documents" tabindex="-1" aria-label="No open documents"><h2>"No documents open"</h2><p>"Use + above to add or import a document."</p></section></Show>
+                                                <div class="active-document" hidden=move||!has_open_document.get()||workflows.active_id().is_some() on:contextmenu=move |event|selection_menu.open(event,capture_workflow_component.run(())) id="active-sequence-document" role="tabpanel" aria-label="Active sequence document" tabindex="0">
                                                 <crate::restriction::digest::DigestProvenance molecule=molecule/>
                                                 <Show when=move||molecule.with(|m|m.metadata.contains_key("crispr:producer_json"))><div class="crispr-historical"><strong>"Saved editing design"</strong><p>"Verify against the source and target before reuse."</p></div></Show>
-                                                <div class="editor-toolbar"><div class="tool-group"><button class="icon-button" title="Show documents" disabled=move||!layout.ready.get() on:click=move|_|show_library.update(|v|*v=!*v)>"☷"</button><button class="icon-button" title="Undo" disabled=move||documents.with(|docs|!docs[active.get()].can_undo()) on:click=move|_|documents.update(|docs|{let d=&mut docs[active.get_untracked()];if let Err(error)=d.undo(){message.set(error.to_string());}})>"↶"</button><button class="icon-button" title="Redo" disabled=move||documents.with(|docs|!docs[active.get()].can_redo()) on:click=move|_|documents.update(|docs|{let d=&mut docs[active.get_untracked()];if let Err(error)=d.redo(){message.set(error.to_string());}})>"↷"</button><span class="tool-separator"></span><button class="text-tool" disabled=move||selection.get().is_none()||inspected_feature.get().is_some_and(|f|f.location.spans().len()>1) on:click=move|_|{edit_text.set(selection.get_untracked().and_then(|(a,b)|molecule.get_untracked().sequence.as_str().get(a..b).map(str::to_owned)).unwrap_or_default());modal_error.set(String::new());modal.set("edit");}>"Edit selection"</button></div>
+                                                <div class="editor-view-bar">
+                                                <div class="editor-document-name"><h1 title=move||molecule.with(|m|m.name.clone())>{move||molecule.get().name}</h1><Show when=move||molecule.get().metadata.contains_key("source:provider")><p class="source-provenance">{move||{let m=molecule.get();let mut parts=vec![format!("Source: {}",m.metadata.get("source:provider").map(String::as_str).unwrap_or("unknown")),m.metadata.get("source:accession_version").or_else(||m.metadata.get("source:identifier")).cloned().unwrap_or_else(||"record".into())];if let Some(id)=m.metadata.get("source:sequence_id"){parts.push(format!("sequence {id}"));}if let Some(category)=m.metadata.get("source:addgene_completeness"){parts.push(format!("{category} record (provider label)"));}parts.push(format!("retrieved {}",m.metadata.get("source:retrieved_at").map(String::as_str).unwrap_or("unknown")));parts.join(" · ")}}</p></Show></div>
+                                                    <document_file_menu::DocumentFileMenu session shell molecule has_open_document pending_sbol/>
+                                                <div class="tool-group"><button class="icon-button" title="Undo" disabled=move||documents.with(|docs|!docs[active.get()].can_undo()) on:click=move|_|documents.update(|docs|{let d=&mut docs[active.get_untracked()];if let Err(error)=d.undo(){message.set(error.to_string());}})>"↶"</button><button class="icon-button" title="Redo" disabled=move||documents.with(|docs|!docs[active.get()].can_redo()) on:click=move|_|documents.update(|docs|{let d=&mut docs[active.get_untracked()];if let Err(error)=d.redo(){message.set(error.to_string());}})>"↷"</button><span class="tool-separator"></span><button class="text-tool" disabled=move||selection.get().is_none()||inspected_feature.get().is_some_and(|f|f.location.spans().len()>1) on:click=move|_|{edit_text.set(selection.get_untracked().and_then(|(a,b)|molecule.get_untracked().sequence.as_str().get(a..b).map(str::to_owned)).unwrap_or_default());modal_error.set(String::new());modal.set("edit");}>"Edit selection"</button></div>
                                                     <div class="viewer-command-menus">
-                                                    <details class="toolbar-action-menu" data-transient-menu="">
-                                                    <summary>"Create ▾"</summary>
-                                                    <div class="toolbar-action-menu-content">
-                                                    <button class="text-tool" on:click=move |_|{feature_for_editor.set(None);modal.set("feature");}>"Annotation…"</button>
-                                                    <button class="text-tool" on:click=move |_|panel.set("pcr")>"PCR product…"</button>
-                                                    <button class="text-tool" on:click=move |_|assembly_visible.set(true)>"Assembly…"</button>
-                                                    </div>
-                                                    </details>
+                                                    <crate::workflow::view::SendToWorkflow controller=workflows capture=capture_workflow_component/>
                                                     <details class="toolbar-action-menu" data-transient-menu="">
                                                     <summary>"Analyze ▾"</summary>
                                                     <div class="toolbar-action-menu-content">
@@ -2103,16 +2141,11 @@ pub fn App() -> impl IntoView {
                                                     </div>
                                                     </details>
                                                     </div>
-                                                    <crate::workspace::clipboard::ClipboardTools source=Memo::new(move|_|documents.with(|docs|recombination_source_info(&docs[active.get()]))) internal_clipboard source_selection=reference_copy_selection on_preview=preview_reference_paste molecule=molecule selection=selection selected_feature=selected_feature highlighted_spans locked=workspace_restoring epoch=workspace_epoch identity=Memo::new(move|_|documents.with(|docs|docs.get(active.get()).map(|doc|doc.id.clone()).unwrap_or_default())) on_commit=commit_annotations message=message/>
+
                                                     <crate::viewer::sequence::search_view::SearchTools molecule=molecule identity=Memo::new(move|_|documents.with(|docs|docs[active.get()].id.clone())) epoch=workspace_epoch selection=selection selected_feature=selected_feature regions=search_regions message=message/>
-                                                </div>
-                                                <Show when=move||!native_export_notice.get().is_empty()><div class="notice" role="status"><span>{move||native_export_notice.get()}</span><button class="icon-button" aria-label="Dismiss saved export receipt" on:click=move|_|native_export_notice.set(String::new())>"×"</button></div></Show>
-                                                <Show when=move||!message.get().is_empty()><div class="notice" role="status"><span>{move||message.get()}</span><button class="icon-button" aria-label="Dismiss message" on:click=move|_|message.set(String::new())>"×"</button></div></Show>
-                                                <Show when=move||molecule.with(|m|m.metadata.get("collagene:example").is_some_and(|value|value=="interface-demonstration"))><div class="demo-note mvp-example"><div><strong>"Explore the example, or open your sequence"</strong><span>"Synthetic annotations illustrate the viewer. Open a GenBank file to inspect your own sequence and simulate a digest."</span></div><button class="button secondary" on:click=move|_|if let Some(input)=file_input.get(){input.click();}>"Open a GenBank file"</button></div></Show>
-                                                <div class="editor-view-bar"><div class="view-switcher" role="group" aria-label="Editor view">
-                                                    <button aria-label="Split view" disabled=move||!layout.ready.get() aria-pressed=move||(editor_view.get()=="split").to_string() class:active=move||editor_view.get()=="split" on:click=move|_|editor_view.set("split")>"Split"</button>
-                                                    <button aria-label="Sequence view" disabled=move||!layout.ready.get() aria-pressed=move||(editor_view.get()=="sequence").to_string() class:active=move||editor_view.get()=="sequence" on:click=move|_|editor_view.set("sequence")>"Sequence"</button>
-                                                    <button aria-label="Map view" disabled=move||!layout.ready.get() aria-pressed=move||(editor_view.get()=="map").to_string() class:active=move||editor_view.get()=="map" on:click=move|_|editor_view.set("map")>"Map"</button>
+                                                <div class="view-switcher" role="group" aria-label="Editor view">
+                                                    <button aria-label="Show sequence" disabled=move||!layout.ready.get()||editor_view.get()=="sequence" aria-pressed=move||(editor_view.get()!="map").to_string() class:active=move||editor_view.get()!="map" on:click=move|_|editor_view.update(|view|*view=if *view=="split"{"map"}else{"split"})>"Sequence"</button>
+                                                    <button aria-label="Show map" disabled=move||!layout.ready.get()||editor_view.get()=="map" aria-pressed=move||(editor_view.get()!="sequence").to_string() class:active=move||editor_view.get()!="sequence" on:click=move|_|editor_view.update(|view|*view=if *view=="split"{"sequence"}else{"split"})>"Map"</button>
                                                 </div><div class="restriction-quick-controls"><label><input type="checkbox" aria-label="Show restriction enzymes in editor" prop:checked=move||restrictions.visible.get() disabled=move||molecule.with(|m|m.sequence.alphabet()!=Alphabet::Dna) on:change=move|e|restrictions.visible.set(event_target_checked(&e))/><span>"RE sites"</span></label><button class="text-tool" on:click=move|_|panel.set("restriction")>"Choose enzymes"</button><span class="restriction-quick-count">{move||restrictions.displayed.with(|v|v.as_ref().map(|sites|format!("{} shown",sites.len())).unwrap_or_else(||if restrictions.busy.get(){"Scanning…".into()}else{String::new()}))}</span></div></div>
                                                 <crate::viewer::sequence::selection_toolbar::SelectionToolbar molecule=molecule selection=selection selected_feature=selected_feature highlighted_spans=highlighted_spans locked=Memo::new(move|_|workspace_restoring.get())
                                                     on_annotate=Callback::new(move|()|{
@@ -2132,7 +2165,7 @@ pub fn App() -> impl IntoView {
                 })/></Show></section>
                                                     <crate::workspace::workspace_layout::PaneResize layout=layout pane=crate::workspace::workspace_layout::Pane::Sequence/>
                                                     <section class="map-panel"><div class="panel-heading"><div><h2>{move||if molecule.get().topology==Topology::Circular{"Plasmid map"}else{"Linear map"}}</h2></div><div class="map-controls"><button class="icon-button" title="Zoom out" on:click=move|_|if let Some(r)=renderer.get_value(){r.zoom(1./1.15);}>"−"</button><button class="icon-button" title="Reset map view" on:click=move|_|if let Some(r)=renderer.get_value(){r.reset();}>"Fit"</button><button class="icon-button" title="Zoom in" on:click=move|_|if let Some(r)=renderer.get_value(){r.zoom(1.15);}>"+"</button></div></div>
-                                                        <div class="map-stage"><canvas node_ref=gl_canvas aria-label=move||if molecule.with(|m|m.topology==Topology::Circular){"Interactive circular sequence overview; drag to rotate, scroll to zoom, click annotations to inspect"}else{"Interactive linear sequence overview; scroll to zoom, click annotations to inspect"} on:pointerdown=move|e|{if let Some(canvas)=gl_canvas.get(){let _=canvas.set_pointer_capture(e.pointer_id());}if let Some(r)=renderer.get_value(){r.pointer_down(e.client_x()as f64,e.client_y()as f64);}} on:pointermove=move|e|if let Some(r)=renderer.get_value(){r.pointer_move(e.client_x()as f64,e.client_y()as f64);} on:pointerup=move|e|if let Some(r)=renderer.get_value(){if let Some(hit)=r.pointer_up(e.client_x()as f64,e.client_y()as f64){if let Some(index)=hit.restriction_index{if let Some(site)=restrictions.scan.with_untracked(|s|s.as_ref().and_then(|s|s.sites.iter().find(|site|site.index==index).cloned())){navigate_restriction.run(site);}}else{batch(||{restrictions.selected.set(None);search_regions.set(None);selected_feature.set(hit.feature_index);selection.set(if hit.spans.len()==1{Some(hit.span)}else{None});if hit.spans.len()>1{search_regions.set(Some((molecule_revision.get_untracked(),hit.spans.clone())));}if hit.feature_index.is_some(){panel.set("features");}});}}} on:pointercancel=move|_|if let Some(r)=renderer.get_value(){r.pointer_cancel();} on:lostpointercapture=move|_|if let Some(r)=renderer.get_value(){r.pointer_cancel();} on:wheel=move|e|{e.prevent_default();if let Some(r)=renderer.get_value(){r.zoom(if e.delta_y()>0.{0.95}else{1.05});}}></canvas><canvas node_ref=label_canvas class="map-labels" aria-hidden="true"></canvas><p class="map-geometry-note" role="status">"Overview is simplified. Browse the annotation pages or export the full annotation set."</p><p class="restriction-map-note" role="status">"Some restriction labels are hidden for space. Open RE sites to inspect the selected positions."</p>
+                                                        <div class="map-stage"><canvas node_ref=gl_canvas aria-label=move||if molecule.with(|m|m.topology==Topology::Circular){"Interactive circular sequence overview; drag to rotate, scroll to zoom, click annotations to inspect"}else{"Interactive linear sequence overview; scroll to zoom, click annotations to inspect"} on:pointerdown=move|e|{if e.button()!=0||e.ctrl_key(){return;}if let Some(canvas)=gl_canvas.get(){let _=canvas.set_pointer_capture(e.pointer_id());}if let Some(r)=renderer.get_value(){r.pointer_down(e.client_x()as f64,e.client_y()as f64);}} on:pointermove=move|e|if let Some(r)=renderer.get_value(){r.pointer_move(e.client_x()as f64,e.client_y()as f64);} on:pointerup=move|e|if e.button()==0&&!e.ctrl_key(){if let Some(r)=renderer.get_value(){if let Some(hit)=r.pointer_up(e.client_x()as f64,e.client_y()as f64){if let Some(index)=hit.restriction_index{if let Some(site)=restrictions.scan.with_untracked(|s|s.as_ref().and_then(|s|s.sites.iter().find(|site|site.index==index).cloned())){navigate_restriction.run(site);}}else{batch(||{restrictions.selected.set(None);search_regions.set(None);selected_feature.set(hit.feature_index);selection.set(if hit.spans.len()==1{Some(hit.span)}else{None});if hit.spans.len()>1{search_regions.set(Some((molecule_revision.get_untracked(),hit.spans.clone())));}if hit.feature_index.is_some(){panel.set("features");}});}}} } on:pointercancel=move|_|if let Some(r)=renderer.get_value(){r.pointer_cancel();} on:lostpointercapture=move|_|if let Some(r)=renderer.get_value(){r.pointer_cancel();} on:wheel=move|e|{e.prevent_default();if let Some(r)=renderer.get_value(){r.zoom(if e.delta_y()>0.{0.95}else{1.05});}}></canvas><canvas node_ref=label_canvas class="map-labels" aria-hidden="true"></canvas><p class="map-geometry-note" role="status">"Overview is simplified. Browse the annotation pages or export the full annotation set."</p><p class="restriction-map-note" role="status">"Some restriction labels are hidden for space. Open RE sites to inspect the selected positions."</p>
                                                             <Show when=move||!render_error.get().is_empty()><div class="map-error">{move||render_error.get()}</div></Show>
                                                         </div><div class="map-caption"><span>{move||if molecule.get().topology==Topology::Circular{"Drag to rotate · scroll to zoom · select exact ranges in Sequence"}else{"Scroll to zoom · click features or sites to inspect"}}</span></div>
                                                         <Show when=move||{let stats=map_labels.get();stats.omitted>0||stats.abbreviated>0||stats.limited}><div class="map-label-note"><span>{move||{let stats=map_labels.get();let mut parts=vec![format!("{} of {} annotation labels shown",stats.displayed,stats.total)];if stats.abbreviated>0{parts.push(format!("{} abbreviated",stats.abbreviated));}if stats.unplaced>0{parts.push(format!("{} without local coordinates",stats.unplaced));}if stats.lane_overflow>0{parts.push(format!("{} overlapping features hidden (3 map lanes)",stats.lane_overflow));}if stats.limited{parts.push("display limit reached".into());}parts.join(" · ")}}</span><button class="text-tool" on:click=move|_|panel.set("features")>"Inspect annotations"</button></div></Show>
@@ -2550,8 +2583,15 @@ pub fn App() -> impl IntoView {
                                                     <crate::assembly::review::assembly_archive_view::AssemblyArchiveView snapshot=contig_snapshot epoch=workspace_epoch selected=selected_release_manifest busy=workspace_restoring
                                                         attachment_available=Callback::new(move|hash:String|attachments.with_untracked(|assets|assets.get(&hash).is_some_and(|asset|asset.kind==collagene_core::planning::combinatorial::release::KIND)))/>
                                                 </section></Show>
-                                                <footer class="statusbar"><span>{move||save_status.get()}</span><Show when=move||!layout.status.get().is_empty()><span role="status">{move||layout.status.get()}</span></Show><span>{move||selection_status.get()}</span><span>{move||documents.with(|docs|format!("{} {}",docs.len(),if docs.len()==1{"document"}else{"documents"}))}</span></footer>
+
                                                 </div>
+                                                <footer class="statusbar">
+                                                    <crate::workflow::view::WorkflowStatus controller=workflows/>
+                                                    <Show when=move ||workflows.active_id().is_none()><span>{move ||save_status.get()}</span><span>{move ||selection_status.get()}</span></Show>
+                                                    <span class="status-message" role="status" title=status_message>{status_message}</span>
+                                                    <Show when=move ||!layout.status.get().is_empty()><span role="status">{move ||layout.status.get()}</span></Show>
+                                                    <span>{move ||document_items.with(|items|format!("{} documents",items.len()))}</span>
+                                                </footer>
                                             </main>
                                         </div>
                                         </div>

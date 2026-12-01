@@ -15,6 +15,7 @@ pub(crate) mod reads;
 pub(crate) mod restriction;
 pub(crate) mod sources;
 pub(crate) mod viewer;
+pub(crate) mod workflow;
 pub(crate) mod workspace;
 
 #[cfg(target_arch = "wasm32")]

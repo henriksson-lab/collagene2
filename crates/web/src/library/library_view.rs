@@ -177,7 +177,7 @@ pub fn LibraryPane(
             return;
         }
         let reference = format!("{}@{}", document.id.as_str(), document.head.id.as_str());
-        // As in ClipboardTools, start clipboard access synchronously in the
+        // As in ClipboardActions, start clipboard access synchronously in the
         // actual click gesture, then await its result without retaining DNA.
         let promise = clipboard.write_text(&reference);
         let life = life.get_value();

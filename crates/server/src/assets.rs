@@ -7,7 +7,7 @@ use cap_std::{
 };
 use std::{
     collections::BTreeMap,
-    io::Read,
+    io::{Read, Write},
     path::{Path, PathBuf},
 };
 
@@ -20,6 +20,7 @@ pub(crate) struct Asset {
     pub bytes: Bytes,
     pub mime: &'static str,
     pub etag: String,
+    pub gzip: Option<(Bytes, String)>,
 }
 /// All HTTP reads are from this bounded immutable memory snapshot. No request
 /// path is ever used for a filesystem operation.
@@ -48,6 +49,30 @@ impl AssetSnapshot {
         }
         index.etag = format!("\"{}\"", blake3::hash(&enabled).to_hex());
         index.bytes = Bytes::from(enabled);
+        // Compression is computed once for public static content, never API data.
+        // Both representations share the existing immutable-snapshot memory budget.
+        let mut stored_bytes = adjusted;
+        for asset in files.values_mut() {
+            if !(asset.mime.starts_with("text/")
+                || matches!(
+                    asset.mime,
+                    "application/wasm" | "application/json" | "image/svg+xml"
+                ))
+            {
+                continue;
+            }
+            let mut encoder =
+                flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+            encoder.write_all(&asset.bytes)?;
+            let compressed = encoder.finish()?;
+            if compressed.len() < asset.bytes.len()
+                && compressed.len() <= MAX_ASSET_TOTAL_BYTES - stored_bytes
+            {
+                stored_bytes += compressed.len();
+                let etag = format!("\"{}\"", blake3::hash(&compressed).to_hex());
+                asset.gzip = Some((Bytes::from(compressed), etag));
+            }
+        }
         Ok(Self {
             files,
             canonical_root,
@@ -109,7 +134,7 @@ fn snapshot(
             return Err(Error::Configuration("asset byte limit"));
         }
         let mut bytes = Vec::new();
-        file.by_ref()
+        Read::by_ref(&mut file)
             .take(budget as u64 + 1)
             .read_to_end(&mut bytes)?;
         if bytes.len() > budget {
@@ -123,6 +148,7 @@ fn snapshot(
                 bytes: Bytes::from(bytes),
                 mime: mime(&name),
                 etag,
+                gzip: None,
             },
         );
     }

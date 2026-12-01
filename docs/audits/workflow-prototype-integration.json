@@ -1,0 +1,113 @@
+{
+  "date": "2026-12-01",
+  "scope": "Approved additive cloning-workflow proof of principle",
+  "specification": "docs/design/CLONING_WORKFLOW_PROTOTYPE.md",
+  "native_and_wasm": [
+    {
+      "stage": "native",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-web",
+        "--features",
+        "collagene-core/json-schema",
+        "--bin",
+        "collagene-web",
+        "--no-run",
+        "--message-format=json"
+      ],
+      "exit_code": 0,
+      "seconds": 46.52
+    },
+    {
+      "stage": "wasm",
+      "command": [
+        "cargo",
+        "check",
+        "--offline",
+        "--locked",
+        "-j2",
+        "-p",
+        "collagene-web",
+        "--bins",
+        "--target",
+        "wasm32-unknown-unknown",
+        "--message-format=json"
+      ],
+      "exit_code": 0,
+      "seconds": 143.92
+    }
+  ],
+  "focused_tests": {
+    "stage": "tests",
+    "binary": "/big/temp/collagene2-lean-target/debug/deps/collagene_web-c2ef8a3d07f922e7",
+    "exit_code": 0,
+    "output": "\nrunning 5 tests\ntest workflow::tests::captured_sources_are_frozen_and_binary_roundtrip_keeps_partial_intent ... ok\ntest workflow::tests::invalid_inputs_and_unsupported_steps_cannot_be_loaded_or_checked ... ok\ntest workflow::tests::rearranged_intent_does_not_change_steps_or_falsely_match ... ok\ntest workflow::tests::removing_intent_preserves_steps_and_workflow_only_can_be_authored_directly ... ok\ntest workflow::tests::generated_pcr_overlap_reconstructs_both_topologies_and_reversed_components ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 524 filtered out; finished in 0.06s\n\n"
+  },
+  "verification_scope": "Five focused prototype cases only; no broad suite or browser automation. Native report validation and the current worker Verify operation are reused.",
+  "layout": {
+    "rust_files": 1827,
+    "directories": 342,
+    "violations": 0,
+    "warnings": 0
+  },
+  "source_sha256": {
+    "Cargo.toml": "05cd77a13f010b55f9501355d360a31d2fc825e3ac21b8808f5b727d5c61e63b",
+    "Cargo.lock": "5f9a97986314229b87460037f36abb0f15d74ed2690981cf61c6aac492992d3a",
+    "crates/web/Cargo.toml": "60b52c04d07b60760ffff415ecdeaee683fd0eaeaad573b1df3b7f54158ceec0",
+    "crates/web/src/app/mod.rs": "d2ea2862fbefb7b831eb78ab64ec024bf57296d52ac27cba9c54972fa41ca5f1",
+    "crates/web/src/main.rs": "e26cfc5103345d3cf1ed85c24e2a3019ac38857d7b8fbfdd26f56d944592c156",
+    "crates/web/workspace.css": "53aaddee8f3a4f6975a8fc7254ebcf8576c7cc31ddbdbf426254ae0f2fd0554f",
+    "crates/web/src/workflow/design_view.rs": "f53b22e6df579ad45aa581f16f846751cb640f7e7f27a171ac8a8059cfdb66fa",
+    "crates/web/src/workflow/mod.rs": "479c16d25cc28405584d2658c8f69ed62b4c9d87dcbd8984999ad5ba2633a7c5",
+    "crates/web/src/workflow/model.rs": "99e3be168f5be444eadca6c63fc191200814a4cb19bf0e762affe1583e1aea10",
+    "crates/web/src/workflow/steps_view.rs": "8e35cc68af9f15b383e3d5a0a0fa7087873b05957cceb3b3d14fc8d1f04a825f",
+    "crates/web/src/workflow/tests.rs": "efce11a69e06cdfb7c47b4c65941dfb5c0ca5a31c1c091124896b1b2e97d5ef8",
+    "crates/web/src/workflow/view.rs": "13c59dd7f4b774dae4c61ae195bf76989fe3c143560d155f9ca462f0b1400ae9"
+  },
+  "requirements": {
+    "additive_tabs": "Controller/WorkflowTabs/WorkflowDocuments in workflow/view.rs; original DocumentTabs and active sequence view retained in app/mod.rs",
+    "component_collection": "Workflow.capture pins full parent sequence, source document/event and selected range. Toolbar and canvas context menu call Controller.send. Collection and Intent.arrangement are separate.",
+    "intent_and_workflow": "Workflow.intent is optional; concrete operations remain the core DesignPlan. Intent removal changes only intent.",
+    "generation": "Workflow.generate emits PCR plus oriented native ProfiledOverlap under the default HiFi profile; Handle.generate previews replacement of existing steps.",
+    "manual_editing": "steps_view.rs edits native PCR and overlap operations, input dependencies, primers, tails, orientations and overlap lengths.",
+    "state_and_files": "Controller retains closed tabs; Design/Steps views stay mounted; Workflow.encode/decode use a bounded current binary .cg2workflow format. No results are serialized.",
+    "native_check": "Handle.check uses the existing worker Verify request and validates the reply. Workflow.assess requires native agreement and consistent status to report Matches intent. Edit tickets and fingerprints discard stale replies.",
+    "deferred_scope": "No graph editor, database synchronization, MCP authoring, full method coverage or old-GUI removal."
+  },
+  "delivery": {
+    "status": "running on8082",
+    "frontend_build_exit_code": 0,
+    "static_staging_exit_code": 0,
+    "assets": "/big/temp/collagene2-workflow-prototype-20261201T002126Z-staged",
+    "manifest": {
+      "assets": 15,
+      "bytes": 222147831,
+      "index_sha256": "85cfb018c0facca8ee5eed8cba8ae7408b0d06064673b3b0b347f9d7c9458723",
+      "active_worker": "45e76389584a236068c93be2f49a72bc68358ff74a559dc22453a195826a95cf",
+      "worker_hashes": [
+        "45e76389584a236068c93be2f49a72bc68358ff74a559dc22453a195826a95cf"
+      ],
+      "static_integrity_checks": true,
+      "application_browser_checks": false,
+      "http_smoke_checks": false,
+      "root": "/big/temp/collagene2-workflow-prototype-20261201T002126Z-staged"
+    },
+    "url": "http://beagle:8082",
+    "native_server_pid": 3701641,
+    "startup": "pass",
+    "listening_socket_metadata": "pass",
+    "existing_database_credentials_and_restricted_roots": "preserved",
+    "previous_assets": "/big/temp/collagene2-next-phase-public-20261129T211305Z-staged",
+    "browser_checks": false,
+    "http_checks": false
+  },
+  "browser_checks": false,
+  "http_checks": false,
+  "completion": "Approved prototype scope implemented, native/WASM and five focused tests pass, current assets delivered for user review. Broader redesign and deferred methods/integrations are not claimed.",
+  "followup": "compact-workflow-ui-integration.json records the subsequent user-feedback iteration and current source."
+}

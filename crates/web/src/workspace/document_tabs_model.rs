@@ -1,4 +1,85 @@
 //! Presentation-only open document tabs, separate from retained documents/history.
+use collagene_model::{Alphabet, Topology};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum DocumentKind {
+    Sequence {
+        length: usize,
+        alphabet: Alphabet,
+        topology: Topology,
+    },
+    CloningWorkflow {
+        id: u64,
+        components: usize,
+    },
+}
+#[derive(Clone, PartialEq, Eq)]
+pub struct DocumentItem {
+    pub id: String,
+    pub name: String,
+    pub kind: DocumentKind,
+    pub source: Option<String>,
+}
+impl DocumentItem {
+    pub fn length(&self) -> Option<usize> {
+        match self.kind {
+            DocumentKind::Sequence { length, .. } => Some(length),
+            _ => None,
+        }
+    }
+    pub fn kind_label(&self) -> &'static str {
+        match self.kind {
+            DocumentKind::CloningWorkflow { .. } => "Cloning workflow",
+            DocumentKind::Sequence {
+                alphabet: Alphabet::Protein,
+                ..
+            } => "Protein",
+            DocumentKind::Sequence {
+                alphabet: Alphabet::Rna,
+                topology: Topology::Circular,
+                ..
+            } => "Circular RNA",
+            DocumentKind::Sequence {
+                alphabet: Alphabet::Rna,
+                ..
+            } => "Linear RNA",
+            DocumentKind::Sequence {
+                topology: Topology::Circular,
+                ..
+            } => "Circular DNA",
+            _ => "Linear DNA",
+        }
+    }
+    pub fn metadata(&self) -> String {
+        let base = match self.kind {
+            DocumentKind::Sequence {
+                length, alphabet, ..
+            } => format!(
+                "{} {} · {}",
+                length,
+                alphabet.short_unit(),
+                self.kind_label()
+            ),
+            DocumentKind::CloningWorkflow { components, .. } => {
+                format!("Cloning workflow · {components} components")
+            }
+        };
+        match self.source.as_deref().filter(|s| !s.trim().is_empty()) {
+            Some(source) => format!("{base} · {source}"),
+            None => base,
+        }
+    }
+    pub fn title(&self) -> String {
+        format!("{}\n{}", self.name, self.metadata())
+    }
+    pub fn panel_id(&self) -> String {
+        match self.kind {
+            DocumentKind::CloningWorkflow { id, .. } => format!("workflow-document-{id}"),
+            _ => "active-sequence-document".into(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tabs {
     ids: Vec<String>,
@@ -15,10 +96,13 @@ impl Tabs {
         if id.is_empty() {
             return;
         }
-        if !self.ids.iter().any(|open| open == id) {
+        self.open_background(id);
+        self.active = Some(id.into());
+    }
+    pub fn open_background(&mut self, id: &str) {
+        if !id.is_empty() && !self.ids.iter().any(|open| open == id) {
             self.ids.push(id.into());
         }
-        self.active = Some(id.into());
     }
     pub fn close(&mut self, id: &str) {
         let Some(index) = self.ids.iter().position(|open| open == id) else {
@@ -52,6 +136,32 @@ impl Tabs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mixed_tabs_share_order_and_background_collection_does_not_change_focus() {
+        let mut tabs = Tabs::default();
+        tabs.open("sequence-a");
+        tabs.open("cloning-workflow:1");
+        tabs.open("sequence-b");
+        tabs.open_background("cloning-workflow:2");
+        assert_eq!(tabs.active(), Some("sequence-b"));
+        assert_eq!(
+            tabs.ids(),
+            &[
+                "sequence-a",
+                "cloning-workflow:1",
+                "sequence-b",
+                "cloning-workflow:2"
+            ]
+        );
+        tabs.close("sequence-b");
+        assert_eq!(tabs.active(), Some("cloning-workflow:2"));
+        tabs.reconcile(&[
+            "sequence-a".into(),
+            "cloning-workflow:1".into(),
+            "cloning-workflow:2".into(),
+        ]);
+        assert_eq!(tabs.active(), Some("cloning-workflow:2"));
+    }
     #[test]
     fn opening_is_idempotent_preserves_order_and_selects_existing_tabs() {
         let mut tabs = Tabs::default();

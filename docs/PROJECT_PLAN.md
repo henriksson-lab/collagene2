@@ -170,6 +170,38 @@ with authentication disabled. Public account-configuration checks confirm that
 mode. A live institutional provider remains operator configuration, not a tested
 connection. [Integration record](audits/accounts-current.md).
 
+## Workflow completion gaps — current priority order
+
+The common-method scientific generators and protocol preview/export are integrated;
+the complete workflow document experience still needs the following work:
+
+1. Per-component mixed preparation: PCR, actual restriction fragments, supplied
+   linear DNA and designed synthetic fragments in the same assembly.
+2. Reuse virtual-digest preparation and add component-map enzyme selection with
+   boundary distances and whole-source unique-cutter filtering.
+3. Create/open a calculated product as a sequence document with annotations and
+   provenance, and reuse it as a subsequent workflow component. Preserve the
+   distinction between planned/reference products and native material state.
+4. Review/edit primers, tails, overlaps and junction scars without unnecessarily
+   detaching the builder; connect existing primer analysis/design controls.
+5. Compose multi-stage designs, reuse intermediates, inspect branches and select
+   intended paths/alternatives. Extend manual editing beyond its current PCR and
+   overlap controls. Bring remaining existing cloning owners, such as TOPO, into
+   the same workflow interface rather than parallel disconnected wizards.
+6. Include workflows in workspace autosave and shared database folders/offline
+   sync, with source-update choices and proper reopen. Remove the12-document
+   prototype limit through a real document lifecycle, not another storage format.
+7. Bind MCP/WebMCP operations to the actual workflow documents, including builder
+   and workflow-only authoring; underlying scientific tools alone do not provide
+   that document integration.
+8. Connect the existing quantity/reaction-setting owners and oligo/synthesis
+   sequence exports so protocols can contain the user's actual setup. Never
+   invent missing concentrations, amounts or reaction programs.
+
+Prioritize1–3, then persistence and guided primer editing. Multi-stage dependency
+inspection is necessary; a full graph editor is a later presentation decision and
+need not block the functional work. User review remains the primary GUI acceptance.
+
 ## Next workflow extension — mixed fragment preparation
 
 Requested after the common-method batch: choose preparation independently for each

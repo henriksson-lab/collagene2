@@ -349,3 +349,85 @@ async fn corrupt_browser_cookie_cannot_block_public_sign_in_or_session_recovery(
         assert!(cookie.unwrap().contains("; HttpOnly;"));
     }
 }
+
+#[tokio::test]
+async fn development_aliases_bootstrap_accounts_without_granting_other_origins_access() {
+    for development in [false, true] {
+        let (app, _) = fixture(development);
+        for (host, origin, alias) in [
+            ("lab.example", "https://lab.example", false),
+            ("localhost:18082", "https://localhost:18082", true),
+            ("192.0.2.10:8082", "https://192.0.2.10:8082", true),
+            ("[::1]:18082", "https://[::1]:18082", true),
+            ("lab.example:18082", "https://lab.example:18082", true),
+        ] {
+            for operation in [account::Request::Config, account::Request::Session] {
+                let request = Request::builder()
+                    .method("POST")
+                    .uri(account::PATH)
+                    .header(header::HOST, host)
+                    .header(header::ORIGIN, origin)
+                    .header(header::CONTENT_TYPE, account::MEDIA_TYPE)
+                    .body(Body::from(account::encode_request(&operation).unwrap()))
+                    .unwrap();
+                let response = app.clone().oneshot(request).await.unwrap();
+                if alias && !development {
+                    assert_eq!(response.status(), StatusCode::FORBIDDEN, "{host}");
+                } else {
+                    assert_eq!(response.status(), StatusCode::OK, "{host}");
+                    let bytes = to_bytes(response.into_body(), account::MAX_RESPONSE_BYTES)
+                        .await
+                        .unwrap();
+                    match account::decode_response(&bytes).unwrap() {
+                        account::Response::Config(config) => {
+                            assert_eq!(config.development, development)
+                        }
+                        account::Response::Development => assert!(development),
+                        account::Response::SignedOut => assert!(!development),
+                        _ => panic!("unexpected bootstrap response"),
+                    }
+                }
+            }
+        }
+        for (host, origin) in [
+            ("192.0.2.10:8082", "https://foreign.example"),
+            ("192.0.2.10:8082", "https://192.0.2.10:8083"),
+            ("192.0.2.10:8082", "http://192.0.2.10:8082"),
+            ("evil.example", "https://evil.example"),
+            (
+                "lab.example.evil.invalid",
+                "https://lab.example.evil.invalid",
+            ),
+            ("localhost:18082", "null"),
+            ("localhost:18082", "https://localhost:18082/other"),
+        ] {
+            let response = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method("POST")
+                        .uri(account::PATH)
+                        .header(header::HOST, host)
+                        .header(header::ORIGIN, origin)
+                        .header(header::CONTENT_TYPE, account::MEDIA_TYPE)
+                        .body(Body::from(
+                            account::encode_request(&account::Request::Config).unwrap(),
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(
+                response.status(),
+                StatusCode::FORBIDDEN,
+                "{host} / {origin}"
+            );
+            assert!(
+                response
+                    .headers()
+                    .get("access-control-allow-origin")
+                    .is_none()
+            );
+        }
+    }
+}

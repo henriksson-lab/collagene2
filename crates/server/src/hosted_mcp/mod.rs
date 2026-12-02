@@ -132,12 +132,19 @@ impl Workspace {
         let manager = Arc::new(manager);
         let mut config = StreamableHttpServerConfig::default();
         let authority = origin
-            .0
+            .canonical
             .split_once("://")
             .ok_or(Error::Configuration("MCP origin"))?
             .1;
         config.allowed_hosts = vec![authority.into()];
-        config.allowed_origins = vec![origin.0.clone()];
+        config.allowed_origins = vec![origin.canonical.clone()];
+        if origin.development_aliases {
+            // The outer adapter already enforces the validated Host/Origin pair.
+            // Do not reapply the canonical-only policy inside the SDK, where
+            // legitimate development aliases would otherwise fail a second time.
+            config.allowed_hosts.clear();
+            config.allowed_origins.clear();
+        }
         config.max_request_body_bytes = limits.max_body_bytes;
         config.json_response = true;
         config.stateless_protocol_metadata_required = true;
@@ -353,6 +360,7 @@ impl HostedMcp {
         origin: CanonicalOrigin,
     ) -> Result<Self> {
         limits.validate()?;
+        let origin = origin.for_access(&members);
         Ok(Self(Arc::new(Inner {
             root,
             permits: Arc::new(Semaphore::new(limits.max_concurrent_requests)),

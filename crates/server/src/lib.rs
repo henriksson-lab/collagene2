@@ -77,7 +77,10 @@ impl Limits {
     }
 }
 #[derive(Clone)]
-struct CanonicalOrigin(String);
+struct CanonicalOrigin {
+    canonical: String,
+    development_aliases: bool,
+}
 impl CanonicalOrigin {
     fn parse(value: &str) -> Result<Self> {
         if value.trim() != value || value.chars().any(char::is_control) {
@@ -94,7 +97,14 @@ impl CanonicalOrigin {
         {
             return Err(Error::Configuration("origin"));
         }
-        Ok(Self(url.origin().ascii_serialization()))
+        Ok(Self {
+            canonical: url.origin().ascii_serialization(),
+            development_aliases: false,
+        })
+    }
+    fn for_access(mut self, access: &AccessControl) -> Self {
+        self.development_aliases = access.is_development();
+        self
     }
     fn accepts(&self, headers: &HeaderMap) -> bool {
         let mut hosts = headers.get_all(header::HOST).iter();
@@ -107,12 +117,33 @@ impl CanonicalOrigin {
         {
             return false;
         }
-        let scheme = self.0.split_once("://").map(|p| p.0).unwrap_or("");
+        let scheme = self.canonical.split_once("://").map(|p| p.0).unwrap_or("");
         let Ok(host_origin) = Self::parse(&format!("{scheme}://{host}")) else {
             return false;
         };
-        if host_origin.0 != self.0 {
-            return false;
+        if host_origin.canonical != self.canonical {
+            if !self.development_aliases {
+                return false;
+            }
+            let Ok(alias) = url::Url::parse(&host_origin.canonical) else {
+                return false;
+            };
+            let Ok(configured) = url::Url::parse(&self.canonical) else {
+                return false;
+            };
+            // Development links may use an IP, localhost, or a forwarded port
+            // on the configured host. Arbitrary DNS names remain disallowed,
+            // so matching attacker-controlled DNS/Origin headers is insufficient.
+            let local_alias = match alias.host() {
+                Some(url::Host::Ipv4(_)) | Some(url::Host::Ipv6(_)) => true,
+                Some(url::Host::Domain(name)) => {
+                    name == "localhost" || Some(name) == configured.host_str()
+                }
+                None => false,
+            };
+            if !local_alias {
+                return false;
+            }
         }
         let mut origins = headers.get_all(header::ORIGIN).iter();
         if let Some(origin) = origins.next() {
@@ -125,7 +156,9 @@ impl CanonicalOrigin {
             let Ok(origin) = Self::parse(origin) else {
                 return false;
             };
-            if origin.0 != self.0 {
+            // Compare against the actual validated request authority, including
+            // its port. An alias never grants a different browser origin access.
+            if origin.canonical != host_origin.canonical {
                 return false;
             }
         }
@@ -190,6 +223,7 @@ impl ServerState {
         database.lab(&access)?;
         let mut assets = assets;
         assets.configure_authentication(members.is_development())?;
+        let origin = CanonicalOrigin::parse(origin)?.for_access(&members);
         // Only execute() is exposed: this config never creates another listener
         // or authorizes requests; the owning server enforces its lab policy.
         let gateway = sources::Gateway::with_backend(sources::Config::default(), backend);
@@ -205,7 +239,7 @@ impl ServerState {
             database: Mutex::new(database),
             access,
             members,
-            origin: CanonicalOrigin::parse(origin)?,
+            origin,
             assets,
             permits: Arc::new(Semaphore::new(limits.max_concurrent_library_requests)),
             limits,
@@ -248,7 +282,8 @@ impl ServerState {
         if label.trim().is_empty()
             || label.chars().any(char::is_control)
             || label.len() > 128
-            || configuration.redirect_url != format!("{}/auth/oidc/callback", self.0.origin.0)
+            || configuration.redirect_url
+                != format!("{}/auth/oidc/callback", self.0.origin.canonical)
         {
             return Err(Error::Configuration("identity-provider configuration"));
         }
@@ -481,7 +516,7 @@ async fn binary_library(
         return rejection(StatusCode::UNAUTHORIZED);
     };
     if matches!(endpoint, Endpoint::Source) {
-        let Ok(origin) = url::Url::parse(&state.0.origin.0) else {
+        let Ok(origin) = url::Url::parse(&state.0.origin.canonical) else {
             return rejection(StatusCode::FORBIDDEN);
         };
         let secure = origin.scheme() == "https"

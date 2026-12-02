@@ -61,6 +61,11 @@ administrator principal. Authentication remains enabled by default. This option
 is trusted startup configuration, never a request parameter. It preserves
 Host/Origin checks, expected lab pins and resource/filesystem limits. The public
 8082 development preview uses this mode until the user asks to enable login.
+Development links can use an IP literal, localhost or a different forwarded port
+on the configured host. Browser Origin must exactly match the request Host and
+port, using the configured scheme. Other DNS names, cross-origin requests and
+wildcard CORS remain disallowed; authenticated deployments retain the exact
+configured canonical origin.
 
 To configure OIDC SSO, add:
 

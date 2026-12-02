@@ -61,7 +61,7 @@ fn session_cookie(state: &ServerState, login: &collagene_accounts::Login) -> Hea
         login.token.expose(),
         "/",
         login.expires_at.saturating_sub(now),
-        state.0.origin.0.starts_with("https://"),
+        state.0.origin.canonical.starts_with("https://"),
     )
 }
 fn expired_session_cookie(state: &ServerState) -> HeaderValue {
@@ -70,7 +70,7 @@ fn expired_session_cookie(state: &ServerState) -> HeaderValue {
         "",
         "/",
         0,
-        state.0.origin.0.starts_with("https://"),
+        state.0.origin.canonical.starts_with("https://"),
     )
 }
 
@@ -331,7 +331,7 @@ pub(super) async fn sso_start(
             &redirect.browser_binding,
             oidc::BINDING_COOKIE_PATH,
             oidc::LOGIN_TTL_SECONDS,
-            state.0.origin.0.starts_with("https://"),
+            state.0.origin.canonical.starts_with("https://"),
         ),
     );
     response
@@ -381,7 +381,7 @@ pub(super) async fn sso_callback(
             "",
             oidc::BINDING_COOKIE_PATH,
             0,
-            state.0.origin.0.starts_with("https://"),
+            state.0.origin.canonical.starts_with("https://"),
         ),
     );
     let Some(provider) = &state.0.identity_provider else {

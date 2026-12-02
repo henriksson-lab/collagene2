@@ -2301,111 +2301,127 @@ fn development_fixture() -> (Router, TestSession, Arc<AtomicUsize>) {
 async fn development_mode_bootstraps_database_and_all_binary_services_without_credentials() {
     use collagene_analysis_transport as analysis;
     use collagene_library_sync as sync;
-    let (app, auth, source_calls) = development_fixture();
-    let get_index = Request::builder()
-        .uri("/")
-        .header(header::HOST, "lab.example")
-        .body(Body::empty())
+    for (host, origin) in [
+        ("lab.example", "https://lab.example"),
+        ("localhost:18082", "https://localhost:18082"),
+        ("192.0.2.10:8082", "https://192.0.2.10:8082"),
+        ("[::1]:18082", "https://[::1]:18082"),
+    ] {
+        let (app, auth, source_calls) = development_fixture();
+        let rehost = |mut request: Request<Body>| {
+            request
+                .headers_mut()
+                .insert(header::HOST, host.parse().unwrap());
+            request
+                .headers_mut()
+                .insert(header::ORIGIN, origin.parse().unwrap());
+            request
+        };
+        let get_index = Request::builder()
+            .uri("/")
+            .header(header::HOST, "lab.example")
+            .body(Body::empty())
+            .unwrap();
+        let response = app.clone().oneshot(rehost(get_index)).await.unwrap();
+        let html = String::from_utf8(
+            to_bytes(response.into_body(), 65536)
+                .await
+                .unwrap()
+                .to_vec(),
+        )
         .unwrap();
-    let response = app.clone().oneshot(get_index).await.unwrap();
-    let html = String::from_utf8(
-        to_bytes(response.into_body(), 65536)
+        assert!(html.contains("<meta name=\"collagene-authentication\" content=\"development\">"));
+
+        let frame = browse();
+        let mut req = request(&auth, Body::from(wire::encode_request(&frame).unwrap()));
+        req.headers_mut().remove(header::AUTHORIZATION);
+        req.headers_mut()
+            .remove(collagene_server::EXPECTED_LAB_HEADER);
+        let response = app.clone().oneshot(rehost(req)).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let reply = wire::decode_response_for(
+            &to_bytes(response.into_body(), 65536).await.unwrap(),
+            &frame,
+        )
+        .unwrap();
+        assert_eq!(reply.context.unwrap().lab_id, auth.lab);
+        assert!(matches!(
+            reply.outcome,
+            wire::Outcome::Success(wire::Success::Browsed(_))
+        ));
+
+        let create = envelope(wire::Request::CreateFolder {
+            parent: None,
+            name: wire::Text::new("Dev folder").unwrap(),
+        });
+        let mut req = request(&auth, Body::from(wire::encode_request(&create).unwrap()));
+        req.headers_mut().remove(header::AUTHORIZATION);
+        let response = app.clone().oneshot(rehost(req)).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let reply = wire::decode_response_for(
+            &to_bytes(response.into_body(), 65536).await.unwrap(),
+            &create,
+        )
+        .unwrap();
+        assert!(matches!(
+            reply.outcome,
+            wire::Outcome::Success(wire::Success::CreatedFolder(_))
+        ));
+
+        let command = analysis::Request {
+            request_id: 1,
+            session: analysis::SessionId::new([83; 16]).unwrap(),
+            command: analysis::Command::Close,
+        };
+        let req = Request::builder()
+            .method("POST")
+            .uri(analysis::PATH)
+            .header(header::HOST, "lab.example")
+            .header(header::ORIGIN, "https://lab.example")
+            .header(collagene_server::EXPECTED_LAB_HEADER, auth.lab.as_str())
+            .header(header::CONTENT_TYPE, analysis::MEDIA_TYPE)
+            .body(Body::from(analysis::encode_request(&command).unwrap()))
+            .unwrap();
+        let response = app.clone().oneshot(rehost(req)).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let reply = analysis::decode_response_for(
+            &to_bytes(response.into_body(), 65536).await.unwrap(),
+            &command,
+        )
+        .unwrap();
+        assert_eq!(reply.outcome, analysis::Outcome::Closed);
+
+        let lookup = sync_envelope(
+            &auth,
+            sync::Request::Lookup {
+                mutation_id: sync::MutationId::new(format!("mut-{:032x}", 10)).unwrap(),
+                expected_intent: wire::Digest::of(b"not submitted"),
+            },
+        );
+        let mut req = sync_request(&auth, Body::from(sync::encode_request(&lookup).unwrap()));
+        req.headers_mut().remove(header::AUTHORIZATION);
+        let response = app.clone().oneshot(rehost(req)).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        sync::decode_response_for(
+            &to_bytes(response.into_body(), 65536).await.unwrap(),
+            &lookup,
+        )
+        .unwrap();
+
+        let mut req = source_request(&auth, Body::from(source_frame()));
+        req.headers_mut().remove(header::AUTHORIZATION);
+        let response = app.clone().oneshot(rehost(req)).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), 8 * 1024 * 1024)
             .await
-            .unwrap()
-            .to_vec(),
-    )
-    .unwrap();
-    assert!(html.contains("<meta name=\"collagene-authentication\" content=\"development\">"));
-
-    let frame = browse();
-    let mut req = request(&auth, Body::from(wire::encode_request(&frame).unwrap()));
-    req.headers_mut().remove(header::AUTHORIZATION);
-    req.headers_mut()
-        .remove(collagene_server::EXPECTED_LAB_HEADER);
-    let response = app.clone().oneshot(req).await.unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    let reply = wire::decode_response_for(
-        &to_bytes(response.into_body(), 65536).await.unwrap(),
-        &frame,
-    )
-    .unwrap();
-    assert_eq!(reply.context.unwrap().lab_id, auth.lab);
-    assert!(matches!(
-        reply.outcome,
-        wire::Outcome::Success(wire::Success::Browsed(_))
-    ));
-
-    let create = envelope(wire::Request::CreateFolder {
-        parent: None,
-        name: wire::Text::new("Dev folder").unwrap(),
-    });
-    let mut req = request(&auth, Body::from(wire::encode_request(&create).unwrap()));
-    req.headers_mut().remove(header::AUTHORIZATION);
-    let response = app.clone().oneshot(req).await.unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    let reply = wire::decode_response_for(
-        &to_bytes(response.into_body(), 65536).await.unwrap(),
-        &create,
-    )
-    .unwrap();
-    assert!(matches!(
-        reply.outcome,
-        wire::Outcome::Success(wire::Success::CreatedFolder(_))
-    ));
-
-    let command = analysis::Request {
-        request_id: 1,
-        session: analysis::SessionId::new([83; 16]).unwrap(),
-        command: analysis::Command::Close,
-    };
-    let req = Request::builder()
-        .method("POST")
-        .uri(analysis::PATH)
-        .header(header::HOST, "lab.example")
-        .header(header::ORIGIN, "https://lab.example")
-        .header(collagene_server::EXPECTED_LAB_HEADER, auth.lab.as_str())
-        .header(header::CONTENT_TYPE, analysis::MEDIA_TYPE)
-        .body(Body::from(analysis::encode_request(&command).unwrap()))
-        .unwrap();
-    let response = app.clone().oneshot(req).await.unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    let reply = analysis::decode_response_for(
-        &to_bytes(response.into_body(), 65536).await.unwrap(),
-        &command,
-    )
-    .unwrap();
-    assert_eq!(reply.outcome, analysis::Outcome::Closed);
-
-    let lookup = sync_envelope(
-        &auth,
-        sync::Request::Lookup {
-            mutation_id: sync::MutationId::new(format!("mut-{:032x}", 10)).unwrap(),
-            expected_intent: wire::Digest::of(b"not submitted"),
-        },
-    );
-    let mut req = sync_request(&auth, Body::from(sync::encode_request(&lookup).unwrap()));
-    req.headers_mut().remove(header::AUTHORIZATION);
-    let response = app.clone().oneshot(req).await.unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    sync::decode_response_for(
-        &to_bytes(response.into_body(), 65536).await.unwrap(),
-        &lookup,
-    )
-    .unwrap();
-
-    let mut req = source_request(&auth, Body::from(source_frame()));
-    req.headers_mut().remove(header::AUTHORIZATION);
-    let response = app.clone().oneshot(req).await.unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    let bytes = to_bytes(response.into_body(), 8 * 1024 * 1024)
-        .await
-        .unwrap();
-    let reply = collagene_source_gateway::wire::decode_response(&bytes).unwrap();
-    assert!(matches!(
-        reply.result,
-        Ok(collagene_source_gateway::wire::Output::Imported(_))
-    ));
-    assert_eq!(source_calls.load(Ordering::SeqCst), 1);
+            .unwrap();
+        let reply = collagene_source_gateway::wire::decode_response(&bytes).unwrap();
+        assert!(matches!(
+            reply.result,
+            Ok(collagene_source_gateway::wire::Output::Imported(_))
+        ));
+        assert_eq!(source_calls.load(Ordering::SeqCst), 1);
+    }
 }
 
 #[tokio::test]

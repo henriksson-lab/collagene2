@@ -622,3 +622,69 @@ async fn development_admission_has_no_credential_but_retains_lab_and_origin_pins
         Some(StatusCode::PRECONDITION_FAILED)
     );
 }
+
+#[tokio::test]
+async fn development_aliases_reach_mcp_tools_through_both_admission_layers() {
+    let fixture = Fixture::new(HostedMcpLimits::default());
+    let lab = "lab-11111111111111111111111111111111";
+    let hosted = HostedMcp::new(
+        StorageRoot::existing(fixture.directory.join("managed")).unwrap(),
+        HostedMcpLimits::default(),
+        AccessControl::development(Store::open_in_memory().unwrap()),
+        lab.into(),
+        CanonicalOrigin::parse("https://lab.example").unwrap(),
+    )
+    .unwrap();
+    for (host, origin, expected) in [
+        (
+            "192.0.2.10:18082",
+            "https://192.0.2.10:18082",
+            StatusCode::OK,
+        ),
+        ("localhost:18082", "https://localhost:18082", StatusCode::OK),
+        ("[::1]:18082", "https://[::1]:18082", StatusCode::OK),
+        (
+            "192.0.2.10:18082",
+            "https://foreign.example",
+            StatusCode::FORBIDDEN,
+        ),
+        (
+            "evil.example",
+            "https://evil.example",
+            StatusCode::FORBIDDEN,
+        ),
+    ] {
+        let body = serde_json::json!({
+            "jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+                "name":"list_documents", "arguments":{}, "_meta":{
+                    "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                    "io.modelcontextprotocol/clientInfo":{"name":"development-alias-fixture","version":"1"},
+                    "io.modelcontextprotocol/clientCapabilities":{}
+                }
+            }
+        });
+        let response = hosted
+            .serve(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/api/mcp/alias")
+                    .header(header::HOST, host)
+                    .header(header::ORIGIN, origin)
+                    .header(crate::EXPECTED_LAB_HEADER, lab)
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .header(header::ACCEPT, "application/json, text/event-stream")
+                    .header("mcp-protocol-version", "2026-07-28")
+                    .header("mcp-method", "tools/call")
+                    .header("mcp-name", "list_documents")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await;
+        assert_eq!(response.status(), expected, "{host} / {origin}");
+        let bytes = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+        if expected == StatusCode::OK {
+            let report: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            assert!(report.get("error").is_none(), "{report}");
+        }
+    }
+}

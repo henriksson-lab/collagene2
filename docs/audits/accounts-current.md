@@ -67,3 +67,25 @@ No live institutional identity provider has been configured or tested in this
 batch. Native OIDC primitives and registered-identity lookup are covered by focused
 cases; an operator must register/configure the real provider before enabling SSO.
 Synthesis/mixed-preparation work remains a separately documented next phase.
+
+## Development-host startup follow-up
+
+The preview's no-auth option was active, but canonical hostname checks rejected
+same-origin IP/localhost and forwarded-port access before account bootstrap.
+The shared backend origin owner now accepts validated IP literals, localhost and
+forwarded ports on the configured host in explicit development mode. Browser
+Origin must match the request authority and configured scheme. Arbitrary DNS
+names, foreign origins, null origins and malformed authorities remain rejected;
+normal authenticated mode keeps the exact configured canonical origin.
+
+The same policy covers account, library, analysis, source, sync and hosted MCP
+admission. MCP's inner SDK filter defers to the validated outer development
+policy, avoiding a second canonical-only rejection. Native compilation and20
+affected focused cases pass, including actual MCP tools through both layers.
+Existing scientific/browser code is unchanged; no frontend rebuild was needed.
+
+The backend was updated on8082 with the same staged assets/database and
+`--development-no-auth`. Live public Config/Session checks pass for beagle,
+IPv4/IPv6 loopback and localhost with a forwarded port. Foreign-origin and
+arbitrary-DNS checks still return403 with no CORS grant. No private lab documents,
+user records or credentials were read for these live checks.

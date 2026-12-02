@@ -31,7 +31,10 @@ fn design(circular: bool, reverse: bool) -> Workflow {
     }
     w.builder = Some(Builder {
         enabled: true,
-        method: Some(BuilderMethod::PcrHifi),
+        method: Some(BuilderMethod::PcrOverlap {
+            method: OverlapMethod::HiFi,
+            overlap: 20,
+        }),
         arrangement: w
             .components
             .iter()
@@ -83,7 +86,7 @@ fn captured_sources_are_frozen_and_binary_roundtrip_keeps_partial_builder() {
     bad[11] = 1;
     assert!(Workflow::decode(&bad).is_err());
     let mut unsupported = bytes.clone();
-    unsupported[11] = 2;
+    unsupported[11] = 3;
     assert!(Workflow::decode(&unsupported).is_err());
     let mut trailing = bytes;
     trailing.push(0);
@@ -255,4 +258,241 @@ fn incomplete_builder_clears_steps_and_recovers_after_new_components() {
     w.builder.as_mut().unwrap().arrangement = placements;
     w.refresh_builder().unwrap();
     assert_eq!(calculate(&w).label, "Matches builder");
+}
+
+#[test]
+fn overlap_profiles_use_native_preparations_and_preserve_explicit_intent() {
+    for method in [
+        OverlapMethod::HiFi,
+        OverlapMethod::Gibson,
+        OverlapMethod::InFusion,
+    ] {
+        let mut workflow = design(true, true);
+        workflow.builder.as_mut().unwrap().method = Some(BuilderMethod::PcrOverlap {
+            method,
+            overlap: 18,
+        });
+        let result = resolve(workflow.clone()).unwrap();
+        result.validate_for(&workflow).unwrap();
+        let expected = workflow.target().unwrap();
+        let product = result.assessment.product.as_ref().unwrap();
+        assert!(crate::verification::engine::plan_target_matches(
+            &result.workflow.plan,
+            product,
+            &expected
+        ));
+        assert_eq!(
+            result
+                .assessment
+                .protocol_target
+                .as_ref()
+                .unwrap()
+                .revision(),
+            expected.revision()
+        );
+        if method == OverlapMethod::InFusion {
+            assert_eq!(result.assessment.label, "Sequence matches");
+            assert!(matches!(
+                result.workflow.plan.steps.last(),
+                Some(Operation::HomologyAnnealing { .. })
+            ));
+        } else {
+            assert_eq!(result.assessment.label, "Matches builder");
+            assert!(matches!(
+                result.workflow.plan.steps.last(),
+                Some(Operation::HomologyAssembly { .. })
+            ));
+        }
+        let html =
+            crate::verification::output::export_protocol_html(&result.workflow.plan, &expected);
+        assert!(html.contains("Cloning steps"));
+        let mut forged = result.clone();
+        forged.assessment.protocol_target = Some(source(142));
+        assert!(forged.validate_native().is_err());
+    }
+}
+
+#[test]
+fn wrapped_circular_component_retains_declared_source_coordinates() {
+    let mut template = source(731);
+    template.topology = Topology::Circular;
+    let mut workflow = Workflow::new("Across origin".into());
+    workflow
+        .capture(
+            &template,
+            "doc".into(),
+            "event".into(),
+            Some((150, 210)),
+            false,
+        )
+        .unwrap();
+    let id = workflow.components[0].id.clone();
+    let expected = format!(
+        "{}{}",
+        &template.sequence.as_str()[150..],
+        &template.sequence.as_str()[..30]
+    );
+    assert_eq!(workflow.piece(&id, false).unwrap(), expected);
+    assert_eq!(
+        workflow.piece(&id, true).unwrap(),
+        reverse_complement(&expected).unwrap()
+    );
+    workflow.place_component(&id).unwrap();
+    workflow.builder.as_mut().unwrap().circular = false;
+    workflow.builder.as_mut().unwrap().method = Some(BuilderMethod::PcrOverlap {
+        method: OverlapMethod::HiFi,
+        overlap: 20,
+    });
+    workflow.refresh_builder().unwrap();
+    assert_eq!(calculate(&workflow).label, "Matches builder");
+    let mut linear = template;
+    linear.topology = Topology::Linear;
+    assert!(
+        Workflow::new("Invalid".into())
+            .capture(
+                &linear,
+                "doc".into(),
+                "event".into(),
+                Some((150, 210)),
+                false
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn one_reversed_linear_fragment_is_an_actual_bottom_frame_pcr() {
+    let mut workflow = Workflow::new("Reverse amplicon".into());
+    workflow
+        .capture(
+            &source(731),
+            "doc".into(),
+            "event".into(),
+            Some((25, 135)),
+            false,
+        )
+        .unwrap();
+    workflow.builder.as_mut().unwrap().circular = false;
+    workflow.builder.as_mut().unwrap().method = Some(BuilderMethod::PcrOverlap {
+        method: OverlapMethod::HiFi,
+        overlap: 20,
+    });
+    workflow.builder.as_mut().unwrap().arrangement = vec![
+        Placement::Spacer {
+            bases: "GAC".into(),
+        },
+        Placement::Component {
+            component: "component-1".into(),
+            reverse: true,
+        },
+        Placement::Spacer {
+            bases: "CCAT".into(),
+        },
+    ];
+    workflow.refresh_builder().unwrap();
+    assert!(matches!(
+        workflow.plan.steps.as_slice(),
+        [
+            Operation::DeclareSourceModifications { .. },
+            Operation::Pcr {
+                template_strand: Strand::Bottom,
+                template: Source::Step(0),
+                ..
+            }
+        ]
+    ));
+    assert_eq!(calculate(&workflow).label, "Matches builder");
+}
+
+#[test]
+fn blunt_and_ta_presets_compile_declared_end_treatments_with_alternatives() {
+    for reverse in [false, true] {
+        for ta in [false, true] {
+            let mut workflow = design(true, reverse);
+            let ids = workflow
+                .builder
+                .as_ref()
+                .unwrap()
+                .arrangement
+                .iter()
+                .filter_map(|placement| match placement {
+                    Placement::Component { component, .. } => Some(component.clone()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            let mut method = if ta {
+                BuilderMethod::TaCloning(Default::default())
+            } else {
+                BuilderMethod::BluntLigation(Default::default())
+            };
+            method.prepare_components(&ids);
+            workflow.builder.as_mut().unwrap().method = Some(method);
+            let result = resolve(workflow.clone()).unwrap();
+            result.validate_for(&workflow).unwrap();
+            assert_eq!(
+                result.assessment.label, "Matches builder",
+                "{}",
+                result.assessment.detail
+            );
+            let expected = workflow.target().unwrap();
+            assert_eq!(expected.sequence.len(), 220 + usize::from(ta) * 2);
+            let (plan, target) = result.workflow.request().unwrap();
+            let report = verify(&plan, &target);
+            report.validate_for_plan(&plan).unwrap();
+            let alternatives = report
+                .physical_processing_reports
+                .iter()
+                .find_map(|step| match &step.evidence {
+                    crate::verification::evidence::PhysicalProcessingEvidence::LigationOutcomes(
+                        evidence,
+                    ) => Some(&evidence.report.alternatives),
+                    _ => None,
+                })
+                .expect("native alternatives retained");
+            assert!(!alternatives.is_empty());
+            let html = crate::verification::output::export_protocol_html(&plan, &target);
+            assert!(html.contains("Cloning steps"));
+            assert!(matches!(result.choices, Some(BuilderChoices::Ligation(_))));
+            let mut invalid = result.clone();
+            invalid.choices = None;
+            assert!(invalid.validate_receipt().is_err());
+            let used = workflow.components[0].id.clone();
+            let mut edited = result.workflow;
+            edited.remove_component(&used).unwrap();
+            assert!(edited.plan.steps.is_empty());
+            assert!(
+                edited
+                    .builder
+                    .as_ref()
+                    .unwrap()
+                    .method
+                    .as_ref()
+                    .unwrap()
+                    .ligation_settings()
+                    .unwrap()
+                    .preparations
+                    .iter()
+                    .all(|entry| entry.component != used)
+            );
+        }
+    }
+}
+
+#[test]
+fn overlap_preparation_accepts_short_linear_amplicons_and_long_valid_homology() {
+    for (length, overlap, circular) in [(24, 20, false), (33, 20, true), (100, 80, true)] {
+        let mut workflow = design(circular, false);
+        if !circular {
+            workflow.builder.as_mut().unwrap().arrangement.truncate(1);
+        }
+        for component in &mut workflow.components {
+            component.end = component.start + length;
+        }
+        workflow.builder.as_mut().unwrap().method = Some(BuilderMethod::PcrOverlap {
+            method: OverlapMethod::HiFi,
+            overlap,
+        });
+        workflow.refresh_builder().unwrap();
+        assert_eq!(calculate(&workflow).label, "Matches builder");
+    }
 }

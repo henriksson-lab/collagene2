@@ -1,28 +1,42 @@
 # Collagene 2 implementation status
 
-The compact workspace and Workflow builder prototype are implemented. Sequence
-and workflow tabs share one strip and the Documents list. The builder collects
-components, arranges orientation and spacers, and derives PCR + HiFi workflows.
-Component/result maps show annotations; Relative scale gives them a shared
-base-pair scale. Broader method coverage, a graph editor, and database/MCP
-integration of workflow tabs remain deferred pending user review.
+The Workflow builder now supports PCR + HiFi/Gibson/In-Fusion, restriction and
+ligation, Golden Gate, Gateway BP/LR, TA/blunt cloning, oligo annealing and PCR
+mutagenesis. It generates the existing typed native workflow from selected
+sources, primers, fragment choices and declared edits. Builder/workflow consistency
+is checked automatically; workflow-only authoring remains available. Component and
+result maps retain orientation, annotations and optional relative scaling.
 
-Scientific execution, file parsing and generated exports now run in the native
+The Protocol tab shows ordered instructions and offers HTML/PDF downloads from
+the same native protocol owner. Intended paths and alternative products remain
+available. Protocol previews and exports are bound to the current workflow;
+changed sources or settings invalidate earlier results. Browser HTML previews are
+sandboxed. In-Fusion retains its explicit downstream rescue step; Golden Gate
+builder generation currently targets circular constructs.
+
+Scientific execution, file parsing and generated exports run in the native
 HTTP/Tauri host. The browser keeps rendering, editing, compact catalog metadata
 and lightweight receipt checks. Native admission retains full source validation.
 Tauri uses the same engine offline. The scientific WASM worker is removed.
-Native, WASM and Tauri compilation and 50 focused native cases pass. The completed batch
-is deployed at http://beagle:8082. The normal development WASM is 78.75 MB
-uncompressed and 22.27 MB as served with gzip; there is no scientific worker
-download. Staging rejects embedded native reference packs and PDF fonts. No
-browser automation was run.
+The current internal workflow encoding is4 and calculation schema161; unsupported
+older internal versions are rejected directly. Native, WASM and desktop checks and82 distinct focused native cases pass. The
+frontend staging/payload gates pass. An isolated desktop-browser check exercised
+member connection, native import, HiFi workflow generation, protocol preview,
+HTML/PDF downloads and refresh after editing, with no console errors. The matching
+frontend/backend is deployed at http://beagle:8082. The normal development WASM
+is79.70 MB raw and22.47 MB as actually served with gzip; no scientific worker
+is downloaded. [Integration record](audits/common-workflows-current.md).
+
+Catalog startup is fixed for alternate listener hostnames. Public catalog downloads
+have the same reachability as GUI assets; authenticated lab APIs retain their
+canonical-origin checks.
 
 The [project plan](PROJECT_PLAN.md) records current scope and remaining work.
 
 Application/scientific code is independently implemented and MIT licensed. Runtime
 scientific operations use Rust libraries, without external scientific programs.
 
-## Working next-phase batch
+## Earlier next-phase checkpoint
 
 Current source adds backend-only downloads, typed import/design controls,
 clearer enzyme selection, reviewed multi-file migration, selected Geneious and
@@ -44,7 +58,7 @@ check. Unchanged passing results are reused; corrected affected cases supersede
 earlier failures. This is scoped evidence, not whole-workspace or installed-platform
 acceptance. [Stable integration record](audits/next-phase-stable-integration.json).
 
-Current global versions: worker159, candidate46/workspace plan44, assembly draft35,
+Checkpoint versions: worker159, candidate46/workspace plan44, assembly draft35,
 science50, material derivation8 (record/capsule7), MCP255 tools. Structure energies
 currently apply only to the explicit37°C/1MNaCl reference profile. Broader native
 format dialects and unsupported restriction mechanisms remain queued. Broad GUI
@@ -55,7 +69,7 @@ metadata are verified; no browser or application HTTP checks were run. That prev
 stabilization goal completed under the user's clarified scope. Graphical acceptance remains
 with the user.
 
-## Published checkpoint
+## Earlier published checkpoint
 
 | Item | Current version |
 | --- | --- |

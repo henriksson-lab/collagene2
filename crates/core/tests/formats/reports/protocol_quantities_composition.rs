@@ -171,7 +171,7 @@ fn saved_pcr_treatment_restart_exports_one_checked_protocol_with_exact_quantity_
             assert!(
                 text.contains(&r.target.event_id) && text.contains(&r.inputs[0].event.event_id)
             );
-            assert!(text.contains("Unlisted operations and omitted reagents remain unspecified"));
+            assert!(text.contains("<h2>Reaction quantities</h2>"));
         } else {
             check_xref(&e.bytes);
             let text = normalized_pdf(&e.bytes);

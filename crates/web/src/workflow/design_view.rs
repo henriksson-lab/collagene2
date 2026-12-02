@@ -1,3 +1,4 @@
+use super::method_view::MethodControls;
 use super::{
     linear_map::{LinearMap, MapView},
     view::Handle,
@@ -9,9 +10,19 @@ use leptos::prelude::*;
 pub fn DesignView(handle: Handle) -> impl IntoView {
     let relative_scale = RwSignal::new(false);
     let scale_length = Signal::derive(move || {
-        relative_scale
-            .get()
-            .then(|| LinearMap::reference_length(&handle.data()))
+        relative_scale.get().then(|| {
+            let declared = LinearMap::reference_length(&handle.data());
+            let calculated = handle.controller.entries.with(|entries| {
+                entries
+                    .iter()
+                    .find(|entry| entry.id == handle.id)
+                    .and_then(|entry| entry.assessment.as_ref())
+                    .and_then(|assessment| assessment.protocol_target.as_ref())
+                    .map(|target| target.sequence.len())
+                    .unwrap_or(0)
+            });
+            declared.max(calculated)
+        })
     });
     let change_topology = move |event| {
         let circular = event_target_checked(&event);
@@ -57,15 +68,16 @@ pub fn DesignView(handle: Handle) -> impl IntoView {
                         children=move |index| view! { <PlacementRow handle index scale_length/> }
                     />
                 </ol>
-                {move || LinearMap::combined(&handle.data()).map(|map|view! {
+                {move || {
+                    let workflow=handle.data();
+                    let map=if matches!(workflow.builder.as_ref().and_then(|b|b.method.as_ref()),Some(BuilderMethod::Mutagenesis(_))) {
+                        handle.controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).and_then(|entry|entry.assessment.as_ref()).and_then(|assessment|assessment.protocol_target.as_ref()).map(LinearMap::from_molecule))
+                    }else{LinearMap::combined(&workflow)};
+                    map.map(|map|view! {
                     <div class="wf-map-summary"><strong>"Result"</strong><MapView map label="Combined construct".into() scale_length/></div>
-                })}
-                <div class="wf-controls">
-                    <Show when=move ||handle.data().builder.as_ref().is_some_and(|b|b.method.is_none())>
-                        <button class="button primary" on:click=move |_|handle.generate()>"Build with PCR + HiFi"</button>
-                    </Show>
-                    <Show when=move ||handle.data().builder.as_ref().is_some_and(|b|matches!(b.method,Some(BuilderMethod::PcrHifi)))><span>"PCR + HiFi"</span></Show>
-                </div>
+                })}}
+                <MethodControls handle/>
+
             </Show>
         </section>
         </div>

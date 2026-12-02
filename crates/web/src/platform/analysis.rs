@@ -379,7 +379,7 @@ impl Drop for PendingRequest {
     }
 }
 
-/// A native-owned generated file. Only browser downloads fetch its payload.
+/// A native-owned generated file. Downloads and bounded HTML previews fetch payloads.
 #[derive(Clone)]
 pub struct PreparedArtifact {
     inner: Rc<PreparedArtifactState>,
@@ -395,6 +395,47 @@ impl PreparedArtifact {
     }
     pub fn cancel(&self) {
         self.inner.session.close();
+    }
+    async fn fetch_bytes(&self) -> Result<Vec<u8>, String> {
+        let meta = self.metadata();
+        let result = self
+            .inner
+            .session
+            .command(
+                wire::Command::FetchArtifact {
+                    artifact: meta.id.clone(),
+                },
+                None,
+            )
+            .await?;
+        let wire::Outcome::ArtifactBytes { artifact, bytes } = result else {
+            return Err("Unexpected export response.".into());
+        };
+        if artifact != meta.id
+            || bytes.len() as u64 != meta.bytes
+            || blake3::hash(bytes.as_slice()).to_hex().as_str() != meta.content_hash.as_str()
+        {
+            return Err("Downloaded export does not match the prepared file.".into());
+        }
+        Ok(bytes.into_vec())
+    }
+    /// A preview is display data from the same native HTML export owner. PDF and
+    /// other generated files continue to save directly through native Tauri IPC.
+    pub async fn preview_html(
+        &self,
+        guard: impl Fn() -> Result<(), String>,
+    ) -> Result<String, String> {
+        guard()?;
+        let meta = self.metadata();
+        if meta.mime.as_str() != "text/html" {
+            return Err("Protocol preview is not HTML.".into());
+        }
+        if meta.bytes > 4 * 1024 * 1024 {
+            return Err("Protocol is too large to preview. Download HTML instead.".into());
+        }
+        let bytes = self.fetch_bytes().await?;
+        guard()?;
+        String::from_utf8(bytes).map_err(|_| "Protocol preview is not valid text.".into())
     }
     pub async fn save(&self, guard: impl Fn() -> Result<(), String>) -> Result<String, String> {
         let meta = self.metadata();
@@ -429,30 +470,12 @@ impl PreparedArtifact {
                 _ => Err("Native export receipt does not match the prepared file.".into()),
             }
         } else {
-            let result = self
-                .inner
-                .session
-                .command(
-                    wire::Command::FetchArtifact {
-                        artifact: meta.id.clone(),
-                    },
-                    None,
-                )
-                .await?;
-            let wire::Outcome::ArtifactBytes { artifact, bytes } = result else {
-                return Err("Unexpected export response.".into());
-            };
-            if artifact != meta.id
-                || bytes.len() as u64 != meta.bytes
-                || blake3::hash(bytes.as_slice()).to_hex().as_str() != meta.content_hash.as_str()
-            {
-                return Err("Downloaded export does not match the prepared file.".into());
-            }
+            let bytes = self.fetch_bytes().await?;
             guard()?;
             crate::io::download::download_guarded(
                 meta.filename.as_str(),
                 meta.mime.as_str(),
-                bytes.as_slice(),
+                &bytes,
                 guard,
             )
             .await?;

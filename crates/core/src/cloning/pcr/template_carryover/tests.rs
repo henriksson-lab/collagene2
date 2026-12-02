@@ -257,7 +257,7 @@ fn same_execution_review_pins_both_states_and_never_claims_template_absence() {
             .protocol_lines()
             .unwrap()
             .iter()
-            .any(|line| line.contains("Template absence: NotEstablished"))
+            .any(|line| line.contains("Template removal: not assessed"))
     );
     assert!(
         review

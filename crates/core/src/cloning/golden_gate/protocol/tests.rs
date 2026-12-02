@@ -82,6 +82,9 @@ fn actual_multistage_protocol_retains_intended_alternatives_and_exact_json_witho
         assert_eq!(&selected.directed_sequence_key, directed_sequence_key);
         assert_eq!(&selected.physical_sequence_key, physical_sequence_key);
         assert_eq!(details.sources.len(), templates(&request.plan, index).len());
+        let readable = evidence.protocol_lines().unwrap().join("\n");
+        assert!(!readable.contains(&details.profile_revision));
+        assert!(!readable.contains("zero based"));
         let json: serde_json::Value = serde_json::from_str(&evidence.json().unwrap()).unwrap();
         assert!(json["Detailed"]["candidates"][0].get("duplex").is_none());
         assert!(
@@ -91,8 +94,8 @@ fn actual_multistage_protocol_retains_intended_alternatives_and_exact_json_witho
     }
     let html = crate::verification::output::export_protocol_html(&request.plan, target);
     assert!(html.contains("Golden Gate intended paths and alternatives"));
-    assert!(html.contains("Selected path (as declared in the plan)"));
-    assert!(html.contains("Alternative (not selected)"));
+    assert!(html.contains("Intended product"));
+    assert!(html.contains("Alternative 1"));
     let pdf = crate::output::pdf::export_protocol_pdf(&request.plan, target).unwrap();
     assert_eq!(pdf.status, baseline.report.status);
     for index in stages {

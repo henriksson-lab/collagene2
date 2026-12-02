@@ -21,12 +21,25 @@ pub(super) struct LinearMap {
     segments: Vec<Segment>,
 }
 impl LinearMap {
+    fn intended_length(workflow: &Workflow, id: &str) -> usize {
+        workflow
+            .component(id)
+            .map(|piece| {
+                piece.end.saturating_sub(piece.start)
+                    + workflow
+                        .intended_flanks(id)
+                        .map(|flanks| flanks.prefix.len() + flanks.suffix.len())
+                        .unwrap_or(0)
+                    + usize::from(workflow.added_tail(id).is_some())
+            })
+            .unwrap_or(0)
+    }
     /// One shared display axis includes collected pieces and the intended result.
     pub fn reference_length(workflow: &Workflow) -> usize {
         let components = workflow
             .components
             .iter()
-            .map(|component| component.end.saturating_sub(component.start))
+            .map(|component| Self::intended_length(workflow, &component.id))
             .max()
             .unwrap_or(1);
         let construct = workflow
@@ -37,10 +50,9 @@ impl LinearMap {
                     .arrangement
                     .iter()
                     .map(|placement| match placement {
-                        Placement::Component { component, .. } => workflow
-                            .component(component)
-                            .map(|piece| piece.end.saturating_sub(piece.start))
-                            .unwrap_or(0),
+                        Placement::Component { component, .. } => {
+                            Self::intended_length(workflow, component)
+                        }
                         Placement::Spacer { bases } => bases.len(),
                     })
                     .fold(0usize, usize::saturating_add)
@@ -57,7 +69,7 @@ impl LinearMap {
     }
     pub fn component(workflow: &Workflow, id: &str, reverse: bool) -> Option<Self> {
         let mut map = Self::new();
-        map.append_component(workflow, id, reverse)?;
+        map.append_intended_component(workflow, id, reverse)?;
         Some(map.layout())
     }
     pub fn combined(workflow: &Workflow) -> Option<Self> {
@@ -65,27 +77,75 @@ impl LinearMap {
         for placement in &workflow.builder.as_ref()?.arrangement {
             match placement {
                 Placement::Component { component, reverse } => {
-                    map.append_component(workflow, component, *reverse)?
+                    map.append_intended_component(workflow, component, *reverse)?
                 }
-                Placement::Spacer { bases } => {
-                    let end = map.length.checked_add(bases.len())?;
-                    map.segments.push(Segment {
-                        start: map.length,
-                        end,
-                        label: "Spacer".into(),
-                    });
-                    map.length = end;
-                }
+                Placement::Spacer { bases } => map.append_spacer(bases, "Spacer")?,
             }
         }
         (map.length > 0).then(|| map.layout())
     }
+    fn append_intended_component(
+        &mut self,
+        workflow: &Workflow,
+        id: &str,
+        reverse: bool,
+    ) -> Option<()> {
+        let flanks = workflow.intended_flanks(id);
+        if let Some(flanks) = flanks.filter(|flanks| !flanks.prefix.is_empty()) {
+            self.append_spacer(&flanks.prefix, "5′ cloning-site bases")?;
+        }
+        self.append_component(workflow, id, reverse)?;
+        if let Some(flanks) = flanks.filter(|flanks| !flanks.suffix.is_empty()) {
+            self.append_spacer(&flanks.suffix, "3′ cloning-site bases")?;
+        }
+        if let Some(tail) = workflow.added_tail(id) {
+            self.append_spacer(tail.as_str(), &format!("3′ {} tail", tail.as_str()))?;
+        }
+        Some(())
+    }
+    fn append_spacer(&mut self, bases: &str, label: &str) -> Option<()> {
+        let end = self.length.checked_add(bases.len())?;
+        self.segments.push(Segment {
+            start: self.length,
+            end,
+            label: label.into(),
+        });
+        self.length = end;
+        Some(())
+    }
+    pub fn from_molecule(source: &collagene_model::Molecule) -> Self {
+        let mut map = Self::new();
+        map.length = source.sequence.len();
+        map.segments.push(Segment {
+            start: 0,
+            end: map.length,
+            label: source.name.clone(),
+        });
+        for feature in source
+            .features
+            .iter()
+            .filter(|feature| !feature.kind.eq_ignore_ascii_case("source"))
+        {
+            for (start, end, reverse) in feature.location.spans() {
+                if map.marks.len() >= 256 {
+                    break;
+                }
+                map.marks.push(Mark {
+                    feature: feature.clone(),
+                    start,
+                    end,
+                    reverse,
+                    partial: false,
+                    lane: 0,
+                });
+            }
+        }
+        map.layout()
+    }
     fn append_component(&mut self, workflow: &Workflow, id: &str, reverse: bool) -> Option<()> {
         let component = workflow.component(id).ok()?;
         let source = &workflow.plan.inputs.iter().find(|p| p.id == id)?.molecule;
-        if component.start >= component.end || component.end > source.sequence.len() {
-            return None;
-        }
+        let source_spans = component.source_spans(source).ok()?;
         let offset = self.length;
         self.length = offset.checked_add(component.end - component.start)?;
         self.segments.push(Segment {
@@ -98,27 +158,34 @@ impl LinearMap {
                 continue;
             }
             for (start, end, strand) in feature.location.spans() {
-                if self.marks.len() >= 256 {
-                    break 'features;
+                let mut relative = 0;
+                for (selected_start, selected_end) in &source_spans {
+                    let a = start.max(*selected_start);
+                    let b = end.min(*selected_end);
+                    if a < b {
+                        if self.marks.len() >= 256 {
+                            break 'features;
+                        }
+                        let (a, b) = (relative + a - selected_start, relative + b - selected_start);
+                        let (a, b) = if reverse {
+                            (
+                                component.end - component.start - b,
+                                component.end - component.start - a,
+                            )
+                        } else {
+                            (a, b)
+                        };
+                        self.marks.push(Mark {
+                            feature: feature.clone(),
+                            start: offset + a,
+                            end: offset + b,
+                            reverse: strand ^ reverse,
+                            partial: !source_spans.iter().any(|(a, b)| start >= *a && end <= *b),
+                            lane: 0,
+                        });
+                    }
+                    relative += selected_end - selected_start;
                 }
-                let a = start.max(component.start);
-                let b = end.min(component.end);
-                if a >= b {
-                    continue;
-                }
-                let (a, b) = if reverse {
-                    (component.end - b, component.end - a)
-                } else {
-                    (a - component.start, b - component.start)
-                };
-                self.marks.push(Mark {
-                    feature: feature.clone(),
-                    start: offset + a,
-                    end: offset + b,
-                    reverse: strand ^ reverse,
-                    partial: start < component.start || end > component.end,
-                    lane: 0,
-                });
             }
         }
         Some(())
@@ -246,5 +313,36 @@ mod tests {
             (0, 10, true)
         );
         assert!(LinearMap::combined(&w).is_none());
+    }
+}
+
+#[cfg(test)]
+mod circular_tests {
+    use super::*;
+    use collagene_model::{Feature, Location, Molecule, Topology};
+    #[test]
+    fn wrapped_source_features_keep_order_and_reverse_coordinates() {
+        let mut source = Molecule::dna("Circle", &"A".repeat(80), Topology::Circular).unwrap();
+        source.features.push(Feature {
+            kind: "CDS".into(),
+            location: Location::range(0, 20),
+            qualifiers: vec![],
+            needs_review: false,
+        });
+        let mut workflow = Workflow::new("Wrapped".into());
+        workflow
+            .capture(
+                &source,
+                "doc".into(),
+                "event".into(),
+                Some((60, 100)),
+                false,
+            )
+            .unwrap();
+        let forward = LinearMap::component(&workflow, "component-1", false).unwrap();
+        let reverse = LinearMap::component(&workflow, "component-1", true).unwrap();
+        assert_eq!((forward.marks[0].start, forward.marks[0].end), (20, 40));
+        assert_eq!((reverse.marks[0].start, reverse.marks[0].end), (0, 20));
+        assert!(reverse.marks[0].reverse);
     }
 }

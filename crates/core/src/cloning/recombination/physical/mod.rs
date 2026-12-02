@@ -1138,39 +1138,42 @@ impl Report {
         self.validate_documentary()?;
         let ActivityAssumption::DeclaredActive { rationale } =
             &self.request.hypothesis.substrate_activity;
-        let mut out = vec![
-            format!(
-                "Physical Gateway model: {}. Conditional completed exchange; substrate activity declared: {}",
-                self.model_version, rationale
-            ),
-            format!(
-                "Selected candidate{}, component{}; all{} reciprocal components retained.",
-                self.request.selection.candidate_id,
-                self.request.selection.component_id,
-                self.components.len()
-            ),
-        ];
-        for s in &self.sources {
-            out.push(format!(
-                "Source{} role{}: full reference{}; actual strand state{}.",
-                s.input, s.role, s.reference_revision, s.state_revision
+        let mut lines = vec![format!("Gateway substrates: {rationale}")];
+        let mut alternative = 0;
+        for component in &self.components {
+            let label = if component.component_id == self.request.selection.component_id {
+                "Intended product".to_string()
+            } else {
+                alternative += 1;
+                format!("Reciprocal product {alternative}")
+            };
+            lines.push(format!(
+                "{label}: {} bp, {}; {} retained nicks.",
+                component.duplex.top_length,
+                if component.duplex.topology == collagene_model::Topology::Circular {
+                    "circular"
+                } else {
+                    "linear"
+                },
+                component.duplex.nicks.len()
             ));
-        }
-        for c in &self.components {
-            out.push(format!("Component{}: reference{}; state{}; Top{}nt Bottom{}nt;{} inherited mappings;{} completed-exchange bonds;{} retained nicks. Modified eligible calls{}, unknown{}, unmodified{}.",c.component_id,c.reference_revision,c.state_revision,c.duplex.top_length,c.duplex.bottom_length,c.mappings.len(),c.bonds.len(),c.duplex.nicks.len(),c.modifications.known_modified,c.modifications.unknown_eligible,c.modifications.known_unmodified));
-            for m in &c.mappings {
-                let p = &m.mapping;
-                out.push(format!("Physical atoms: input{} {:?}[{}..{}) -> {:?}[{}..{}); inherited, no synthesis.",m.input,p.source_strand,p.source_start,p.source_end,p.product_strand,p.product_start,p.product_end));
+            if component.modifications.known_modified > 0
+                || component.modifications.unknown_eligible > 0
+            {
+                lines.push(format!(
+                    "{label} methylation (Dam/Dcm/CpG): modified {}, unknown {}.",
+                    component.modifications.known_modified,
+                    component.modifications.unknown_eligible
+                ));
             }
-            for b in &c.bonds {
-                out.push(format!("Completed-exchange bond {:?}@{}: input{} {:?}@{} -> input{} {:?}@{}; specificity{}.",b.strand,b.boundary,b.from.input,b.from.strand,b.from.boundary,b.to.input,b.to.strand,b.to.boundary,b.subtype));
-            }
         }
-        out.extend(self.warnings.clone());
-        for c in &self.citations {
-            out.push(format!("Source: {}; {}; {}", c.title, c.url, c.locator));
+        if !self.complete {
+            lines.push("Reciprocal-product reconstruction is incomplete.".into());
         }
-        Ok(out)
+        for citation in &self.citations {
+            lines.push(format!("{}: {}", citation.title, citation.url));
+        }
+        Ok(lines)
     }
 }
 

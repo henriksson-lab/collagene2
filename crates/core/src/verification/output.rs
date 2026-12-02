@@ -61,6 +61,170 @@ fn embedded_evidence(json: &str) -> String {
     )
 }
 
+/// User-facing failures only; rule IDs, source keys and pass-by-pass diagnostics
+/// remain in the typed verification report rather than the protocol prose.
+pub(crate) fn protocol_notes(plan: &DesignPlan, report: &VerificationReport) -> Vec<String> {
+    use super::checks::{CheckScope, CheckVerdict, RuleId};
+    let mut notes = Vec::new();
+    for finding in &report.findings {
+        if matches!(
+            finding.verdict,
+            CheckVerdict::Pass | CheckVerdict::Informational
+        ) {
+            continue;
+        }
+        let message = if finding.rule == RuleId::HomologyReconstruction
+            && matches!(&finding.scope, CheckScope::Step { step_index } if matches!(plan.steps.get(*step_index), Some(Operation::HomologyAnnealing { policy, .. }) if policy.planned_rescue.is_some()))
+        {
+            "Cellular repair after transformation is not simulated.".to_string()
+        } else {
+            finding.message.clone()
+        };
+        let note = match &finding.scope {
+            CheckScope::Plan => message,
+            CheckScope::Input { input_id } => format!(
+                "{}: {message}",
+                source_name(&Source::Input(input_id.clone()), plan)
+            ),
+            CheckScope::Step { step_index } | CheckScope::Target { step_index } => format!(
+                "Step {}: {message}",
+                step_index
+                    .checked_add(1)
+                    .map_or_else(|| "out of range".into(), |index| index.to_string())
+            ),
+        };
+        if !notes.contains(&note) {
+            notes.push(note);
+        }
+    }
+    if plan.steps.iter().any(|operation| {
+        matches!(
+            operation,
+            Operation::Overlap { .. } | Operation::ProfiledOverlap { .. }
+        )
+    }) {
+        notes.push(
+            "Alternative products were not enumerated for reference-only sequence joins.".into(),
+        );
+    }
+    notes
+}
+
+/// Record missing laboratory settings once, rather than repeating generic
+/// conditions disclaimers after every already-specified molecular operation.
+pub(crate) fn missing_settings(plan: &DesignPlan, report: &VerificationReport) -> Vec<String> {
+    let mut settings = std::collections::BTreeSet::new();
+    for (index, operation) in plan.steps.iter().enumerate() {
+        match operation {
+            Operation::Pcr { .. }
+            | Operation::PcrWithMismatches { .. }
+            | Operation::OverlapExtension { .. } => {
+                settings.insert("PCR: polymerase, buffer and cycling program.");
+            }
+            Operation::HomologyAssembly { options, .. }
+            | Operation::HomologyAnnealing { options, .. } => {
+                use crate::cloning::overlap::profiles::OverlapMethod;
+                settings.insert(match options.method {
+                    OverlapMethod::Gibson => "Gibson: reaction mix and incubation.",
+                    OverlapMethod::HiFi => "HiFi: reaction mix and incubation.",
+                    OverlapMethod::InFusion => "In-Fusion: reaction mix and incubation.",
+                });
+            }
+            Operation::CatalogDigest { .. } | Operation::CheckedDigest { .. } => {
+                if report
+                    .step_reports
+                    .iter()
+                    .find(|entry| entry.step_index == index)
+                    .and_then(|entry| entry.reaction_conditions())
+                    .is_none()
+                {
+                    settings.insert("Digest: enzyme formulations, buffer and incubation.");
+                }
+            }
+            Operation::Digest { .. } => {
+                settings.insert("Digest: enzyme formulations, buffer and incubation.");
+            }
+            Operation::StagedDigest { request, .. }
+                if request
+                    .stages
+                    .iter()
+                    .any(|stage| stage.conditions.is_none()) =>
+            {
+                settings.insert("Digest: enzyme formulations, buffer and incubation.");
+            }
+            Operation::Ligate { .. } => {
+                settings.insert("Ligation: ligase, buffer and incubation.");
+            }
+            Operation::GoldenGate { .. } | Operation::SelectedGoldenGate { .. } => {
+                settings.insert("Golden Gate: ligase, buffer and incubation program.");
+            }
+            Operation::PhysicalRecombine { .. } => {
+                settings.insert("Gateway: reaction mix and incubation.");
+            }
+            Operation::AnnealOligos { .. } => {
+                settings.insert("Oligo annealing: buffer and temperature program.");
+            }
+            Operation::TreatEnds { .. }
+            | Operation::RepairEnds { .. }
+            | Operation::Tail3Prime { .. } => {
+                settings.insert("End preparation: reagents, buffer and incubation.");
+            }
+            _ => (),
+        }
+    }
+    settings.into_iter().map(str::to_string).collect()
+}
+
+/// Readable common geometry details shared by the HTML and PDF protocol owners.
+pub(crate) fn processing_text(evidence: &PhysicalProcessingEvidence) -> Option<String> {
+    Some(match evidence {
+        PhysicalProcessingEvidence::ThreePrimeResection(geometry) => format!(
+            "3′ resection: bottom-left {} nt; top-right {} nt. Retained strands: top {} nt, bottom {} nt.",
+            geometry.cuts.left,
+            geometry.cuts.right,
+            geometry.product.top.len(),
+            geometry.product.bottom.len()
+        ),
+        PhysicalProcessingEvidence::HomologyAnnealing(geometry) => {
+            let mut lines = vec![format!(
+                "{} annealed junctions; joining strands remain unsealed.",
+                geometry.junctions.len()
+            )];
+            for junction in &geometry.junctions {
+                lines.push(format!(
+                    "Fragments {} → {}: {} bp overlap.",
+                    junction.left_source + 1,
+                    junction.right_source + 1,
+                    junction.overlap
+                ));
+            }
+            if geometry.incomplete || !geometry.terminal_search_complete {
+                lines.push("Junction analysis is incomplete.".into());
+            }
+            lines.join("\n")
+        }
+        PhysicalProcessingEvidence::HomologyAssembly(geometry) => {
+            let mut lines = geometry.junctions.iter().map(|junction|format!("Fragments {} → {}: {} bp overlap; top/bottom gaps {}/{} nt; {} of 2 joining bonds sealed.", junction.left_source+1, junction.right_source+1, junction.overlap, junction.top_gap, junction.bottom_gap, usize::from(junction.top_sealed)+usize::from(junction.bottom_sealed))).collect::<Vec<_>>();
+            if geometry.incomplete || !geometry.terminal_search_complete {
+                lines.push("Junction analysis is incomplete.".into());
+            }
+            lines.join("\n")
+        }
+        PhysicalProcessingEvidence::OverlapExtension(geometry) => format!(
+            "Overlap extension: {} bp homology.{}",
+            geometry.options.overlap,
+            if !geometry.terminal_pairings.complete {
+                " Terminal-pairing analysis is incomplete."
+            } else if !geometry.terminal_pairings.unique {
+                " Multiple terminal pairings are possible."
+            } else {
+                ""
+            }
+        ),
+        _ => return None,
+    })
+}
+
 /// Resolve only a validated bound input or an actually reconstructed preceding
 /// step. Invalid/forward/missing references must not invent ordered oligo bases.
 pub(crate) fn protocol_oligo_sequence<'a>(
@@ -161,6 +325,17 @@ impl<'a> CheckedProtocol<'a> {
     pub(crate) fn target(&self) -> &'a Molecule {
         self.target
     }
+    pub(crate) fn starting_materials(
+        &self,
+    ) -> impl Iterator<Item = (usize, &crate::planning::plan::PlanInput)> {
+        self.plan.inputs.iter().enumerate().filter(|(_, input)| {
+            self.plan.steps.iter().any(|step| {
+                step.sources()
+                    .iter()
+                    .any(|source| matches!(source,Source::Input(id) if id==&input.id))
+            })
+        })
+    }
     pub(crate) fn report(&self) -> &VerificationReport {
         &self.report
     }
@@ -180,14 +355,14 @@ impl<'a> CheckedProtocol<'a> {
         let report = self.report();
         let e = escape_html;
         let mut body = format!(
-            "<h1>{}</h1><p><strong>{}</strong> · computed sequence checks; laboratory conditions require review.</p><p>Target: {} · {} bases · {:?}</p><h2>Starting materials</h2><ul>",
+            "<h1>{}</h1><p><strong>{}</strong></p><p>Target: {} · {} bases · {:?}</p><h2>Starting materials</h2><ul>",
             e(&plan.name),
             report.status.label(),
             e(&target.name),
             target.sequence.len(),
             target.topology
         );
-        for (index, input) in plan.inputs.iter().enumerate() {
+        for (index, input) in self.starting_materials() {
             body.push_str(&format!(
                 "<li>Source {}: <strong>{}</strong> · {} bases · {:?}</li>",
                 index + 1,
@@ -231,21 +406,16 @@ impl<'a> CheckedProtocol<'a> {
                     .and_then(|entry| entry.reaction_conditions())
                 {
                     match evidence.protocol_lines() {
-                        Ok(lines) => { body.push_str("<li><ul>"); for line in lines { body.push_str(&format!("<li>{}</li>", e(&line))); } body.push_str("</ul></li>"); }
-                        Err(_) => body.push_str("<li>Documentary reaction-condition evidence failed its retained integrity check.</li>"),
+                        Ok(lines) => {
+                            body.push_str("<li><ul>");
+                            for line in lines {
+                                body.push_str(&format!("<li>{}</li>", e(&line)));
+                            }
+                            body.push_str("</ul></li>");
+                        }
+                        Err(_) => body.push_str("<li>Reaction settings are unavailable.</li>"),
                     }
-                } else {
-                    body.push_str("<li>Documentary reaction conditions unassessed: no explicit formulation/buffer/temperature/time choices were declared. Complete cleavage remains an explicit molecular assumption.</li>");
                 }
-            }
-            if matches!(step, Operation::Digest { .. }) {
-                body.push_str("<li>Documentary reaction conditions unsupported for uncatalogued Digest: use an exact catalog selection to retain formulation-specific choices.</li>");
-            }
-            if matches!(
-                step,
-                Operation::GoldenGate { .. } | Operation::SelectedGoldenGate { .. }
-            ) {
-                body.push_str("<li>Golden Gate mixture documentary conditions unassessed: supplier formulations, buffer, temperature schedule, ligase, duration and star-activity compatibility are not assessed.</li>");
             }
         }
         body.push_str("</ol>");
@@ -289,9 +459,9 @@ impl<'a> CheckedProtocol<'a> {
             let index = outcome.step_index;
             let Some(product) = &outcome.product else {
                 body.push_str(&format!(
-                    "<li>Step {}: {:?}; direct blockers <code>{}</code></li>",
+                    "<li>Step {}: {}. Blocked by {}</li>",
                     index + 1,
-                    outcome.state,
+                    outcome.state.label(),
                     e(&outcome
                         .blocked_by
                         .iter()
@@ -315,7 +485,7 @@ impl<'a> CheckedProtocol<'a> {
             {
                 body.push_str(&format!(
                     "<li><pre style=\"white-space:pre-wrap\">{}</pre></li>",
-                    e(&summary.describe())
+                    e(&crate::output::pdf::duplex_text(&summary))
                 ));
             }
         }
@@ -327,19 +497,22 @@ impl<'a> CheckedProtocol<'a> {
                 e(&error.to_string())
             )),
         }
-        body.push_str("<h2>Verification findings</h2><ul>");
-        for finding in &report.findings {
-            body.push_str(&format!("<li>{}<ul>", e(&finding.summary())));
-            for citation in &finding.citations {
-                body.push_str(&format!(
-                    "<li>{} · {}</li>",
-                    e(&citation.source),
-                    e(&citation.locator)
-                ));
+        let notes = protocol_notes(plan, report);
+        if !notes.is_empty() {
+            body.push_str("<h2>Checks to resolve</h2><ul>");
+            for note in notes {
+                body.push_str(&format!("<li>{}</li>", e(&note)));
             }
-            body.push_str("</ul></li>");
+            body.push_str("</ul>");
         }
-        body.push_str("</ul>");
+        let settings = missing_settings(plan, report);
+        if !settings.is_empty() {
+            body.push_str("<h2>Reaction settings not specified</h2><ul>");
+            for setting in settings {
+                body.push_str(&format!("<li>{}</li>", e(&setting)));
+            }
+            body.push_str("</ul>");
+        }
         for entry in &report.step_reports {
             if let Some(exchange) = entry.physical_recombination() {
                 body.push_str("<h2>Physical BP/LR exchange</h2><ul>");
@@ -439,76 +612,37 @@ impl<'a> CheckedProtocol<'a> {
                         }
                     }
                     PhysicalProcessingEvidence::LigationOutcomes(evidence) => {
-                        body.push_str(&format!("<li>Step {} ligation outcomes: intended path retained; {} alternatives, {} checked paths, {} incompatible and {} unresolved. Enumeration complete {}, exhaustive within one-copy scope {}. Limits: {}. These are possible native paths, not probabilities, a complete mixture model or proof of isolation.<ol>",step.step_index+1,evidence.report.alternatives.len(),evidence.report.paths_checked,evidence.report.incompatible_paths,evidence.report.unresolved_paths,evidence.report.enumeration_complete,evidence.report.exhaustive_within_scope,e(&format!("{:?}",evidence.report.limits))));
-                        for (i, product) in std::iter::once(&evidence.report.intended)
-                            .chain(&evidence.report.alternatives)
-                            .enumerate()
-                        {
-                            body.push_str(&format!(
-                                "<li>{}: {} · {:?}, {} bases ; {} retained nicks.</li>",
-                                if i == 0 {
-                                    "Intended".into()
-                                } else {
-                                    format!("Alternative {i}")
-                                },
-                                e(&product
-                                    .path
-                                    .iter()
-                                    .map(|p| format!(
-                                        "{} ({})",
-                                        evidence
-                                            .bindings
-                                            .iter()
-                                            .find(|binding| binding.key == p.key)
-                                            .map(|binding| source_name(&binding.source, plan))
-                                            .unwrap_or_else(|| "saved material".into()),
-                                        if p.reverse { "reverse" } else { "forward" }
-                                    ))
-                                    .collect::<Vec<_>>()
-                                    .join(" → ")),
-                                product.topology,
-                                product.sequence.len(),
-                                product.duplex.nicks.len()
-                            ));
-                        }
-                        body.push_str(
-                            "</ol><details><summary>Full extractable outcome FASTA</summary><pre>",
-                        );
+                        body.push_str(&format!(
+                            "<li>Step {} ligation products<pre>{}</pre>",
+                            step.step_index + 1,
+                            e(&crate::output::pdf::ligation_evidence_text(plan, evidence)
+                                .unwrap_or_else(|error| format!("Products unavailable: {error}")))
+                        ));
+                        body.push_str("<details><summary>Product sequences (FASTA)</summary><pre>");
                         body.push_str(&e(&evidence.report.fasta().unwrap_or_else(|error| {
-                            format!("Outcome extraction refused: {error}")
+                            format!("Product sequences unavailable: {error}")
                         })));
                         body.push_str("</pre></details>");
                         match serde_json::to_string(evidence) {
                             Ok(json) => body.push_str(&embedded_evidence(&json)),
                             Err(error) => body.push_str(&format!(
-                                "<p>Retained outcome evidence unavailable: {}</p>",
+                                "<p>Product record unavailable: {}</p>",
                                 e(&error.to_string())
                             )),
                         }
                         body.push_str("</li>");
                     }
-                    PhysicalProcessingEvidence::ThreePrimeResection(geometry) => {
-                        body.push_str(&format!("<li>Step {} actual3′ resection: bottom left {} nt / top right {} nt; retained top {} nt, bottom {} nt at offset {}. Exact copied/removed source spans and unchanged5′ groups remain in the retained evidence.</li>",step.step_index+1,geometry.cuts.left,geometry.cuts.right,geometry.product.top.len(),geometry.product.bottom.len(),geometry.product.bottom_start));
-                    }
-                    PhysicalProcessingEvidence::HomologyAnnealing(geometry) => {
-                        body.push_str(&format!("<li>Step {} annealed diagnostic: {} actual surviving strands, {} junctions; paired gapless diagnostic {}; terminal search complete {}. No joining bond is sealed and no host repair is assumed.<ul>",step.step_index+1,geometry.segments.len(),geometry.junctions.len(),geometry.paired_diagnostic.is_some(),geometry.terminal_search_complete));
-                        for j in &geometry.junctions {
-                            body.push_str(&format!("<li>Sources {} → {}: {} bp homology; top discontinuity [{}, {}) 3′ {:?}/5′ {:?}; bottom [{}, {}) 5′ {:?}/3′ {:?}. Equal boundaries mean an unsealed nick; nonempty intervals remain unfilled gaps.</li>",j.left_source+1,j.right_source+1,j.overlap,j.top.start,j.top.end,j.top.three_prime,j.top.five_prime,j.bottom.start,j.bottom.end,j.bottom.five_prime,j.bottom.three_prime));
+                    PhysicalProcessingEvidence::ThreePrimeResection(_)
+                    | PhysicalProcessingEvidence::HomologyAnnealing(_)
+                    | PhysicalProcessingEvidence::HomologyAssembly(_)
+                    | PhysicalProcessingEvidence::OverlapExtension(_) => {
+                        if let Some(text) = processing_text(&step.evidence) {
+                            body.push_str(&format!(
+                                "<li>Step {}<pre>{}</pre></li>",
+                                step.step_index + 1,
+                                e(&text)
+                            ));
                         }
-                        body.push_str("</ul></li>");
-                    }
-                    PhysicalProcessingEvidence::HomologyAssembly(geometry) => {
-                        body.push_str(&format!("<li>Step {} physical homology assembly: {} junctions, {} resected strand spans; paired diagnostic product available {}; incomplete {}; terminal search complete {}; {} comparisons.<ul>",step.step_index+1,geometry.junctions.len(),geometry.resected.len(),geometry.product.is_some(),geometry.incomplete,geometry.terminal_search_complete,geometry.comparisons));
-                        for junction in &geometry.junctions {
-                            body.push_str(&format!("<li>Sources {} → {}: {} bp homology; gaps top/bottom {}/{}; seals top/bottom {}/{}; top nick at {} and bottom nick at {} (zero-based product boundaries).</li>",junction.left_source+1,junction.right_source+1,junction.overlap,junction.top_gap,junction.bottom_gap,junction.top_sealed,junction.bottom_sealed,junction.top_nick,junction.bottom_nick));
-                        }
-                        for note in geometry.warnings.iter().chain(&geometry.limits) {
-                            body.push_str(&format!("<li>{}</li>", e(note)));
-                        }
-                        body.push_str("</ul></li>");
-                    }
-                    PhysicalProcessingEvidence::OverlapExtension(geometry) => {
-                        body.push_str(&format!("<li>Step {} reciprocal extension: selected homology {} bp; retained terminal pairings {:?}; complete search {}; unique within terminal model {}; {} comparisons. Exact copied/synthesized strand mappings remain in the reconstruction report.</li>", step.step_index+1, geometry.options.overlap, geometry.terminal_pairings.overlaps, geometry.terminal_pairings.complete, geometry.terminal_pairings.unique, geometry.terminal_pairings.comparisons));
                     }
                     PhysicalProcessingEvidence::DerivedOrigin(evidence) => {
                         body.push_str("<li>Origin report documentary reaction-condition provenance: these retained choices do not declare current reaction conditions or establish compatibility.<ul>");
@@ -605,17 +739,8 @@ impl<'a> CheckedProtocol<'a> {
             }
             body.push_str("</ul>");
         }
-        body.push_str("<h2>Assumptions and limits</h2><ul>");
-        for assumption in &report.assumptions {
-            body.push_str(&format!("<li>{}</li>", e(assumption)));
-        }
-        body.push_str(&format!(
-            "</ul><h2>Source context</h2><p>Plan: {}<br>Target: {}</p>",
-            e(&plan.name),
-            e(&target.name)
-        ));
         if let Some(appendix) = self.appendix() {
-            body.push_str("<section><h2>Declared reaction quantities</h2><p>Arithmetic for the declared subset is separate from the molecular verification above. Unlisted conditions and reagents remain unspecified.</p>");
+            body.push_str("<section><h2>Reaction quantities</h2>");
             for line in &appendix.paragraphs {
                 body.push_str(&format!("<p>{}</p>", e(line)));
             }

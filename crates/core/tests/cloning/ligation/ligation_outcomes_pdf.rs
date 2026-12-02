@@ -95,7 +95,7 @@ fn streams(bytes: &[u8]) -> Vec<&[u8]> {
     result
 }
 #[test]
-fn pdf_prints_both_actual_sequences_and_embeds_full_bound_evidence_and_fasta() {
+fn pdf_lists_both_products_and_embeds_full_bound_evidence_and_fasta() {
     let (plan, target) = fixture(Options::default(), false);
     let fresh = verification::engine::verify(&plan, &target);
     assert_eq!(
@@ -129,15 +129,10 @@ fn pdf_prints_both_actual_sequences_and_embeds_full_bound_evidence_and_fasta() {
     for required in [
         "Intended path:",
         "Alternative 1:",
-        "AGTCCGGACTGA",
-        "AGTCCGTCAGTC",
         "Circular",
-        "TCAGTCCGGACT",
-        "GACTGACGGACT",
-        "Scope: 2 source fragments",
+        "One copy of each of the 2 fragments",
         "Retained nicks",
-        "Actual modifications: known modified 0, unknown eligible 0, known unmodified 12",
-        "enumeration complete true",
+        "Methylation (Dam/Dcm/CpG): modified 0, unknown 0, unmodified 12",
     ] {
         assert!(text.contains(required), "missing {required}: {text}")
     }
@@ -161,6 +156,8 @@ fn pdf_prints_both_actual_sequences_and_embeds_full_bound_evidence_and_fasta() {
     assert!(fasta.contains(">step_5_alternative_1_bottom"));
     assert!(fasta.contains("AGTCCGGACTGA"));
     assert!(fasta.contains("AGTCCGTCAGTC"));
+    assert!(fasta.contains("TCAGTCCGGACT"));
+    assert!(fasta.contains("GACTGACGGACT"));
     let syntax = String::from_utf8_lossy(&output.bytes);
     assert!(syntax.contains("/EmbeddedFiles"));
     assert!(syntax.contains("ligation-step-0005.json"));
@@ -199,11 +196,8 @@ fn bounded_enumeration_and_real_nicks_remain_explicit_in_pdf() {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    assert!(text.contains("enumeration complete false"));
-    assert!(text.contains("Products"));
+    assert!(text.contains("Alternative-product search is incomplete"));
     assert!(text.contains("Retained nicks"));
-    assert!(text.contains("unresolved"));
-    assert!(text.contains("not absent alternatives"));
     let embedded = streams(&output.bytes)
         .into_iter()
         .find_map(|s| {

@@ -91,85 +91,86 @@ impl SourceReport {
     /// Plain text: HTML callers must escape it; PDF callers use their text encoder.
     pub fn protocol_lines(&self) -> Result<Vec<String>, Error> {
         self.validate_historical()?;
-        let mut lines = vec![
-            format!("Reaction conditions: {}.", self.report.documentary_status.label()),
-            format!("Catalogue edition {}.", self.report.catalog_edition),
-            format!("{} at {}.{:03} °C for {} minutes; minimum recorded activity {}%; activity assay {}; temperature assay {}.", self.report.options.buffer, self.report.options.temperature_milli_c / 1000, self.report.options.temperature_milli_c % 1000, self.report.options.incubation_minutes, self.report.options.minimum_activity_percent, self.report.options.activity_context.as_deref().unwrap_or("not selected"), self.report.options.temperature_context.as_deref().unwrap_or("not selected")),
-            "Assay activity does not predict digestion yield; methylation and star activity require separate review.".into(),
-        ];
-        let names = self
-            .report
-            .formulations
-            .iter()
-            .map(|row| {
-                row.formulation
-                    .as_ref()
-                    .map(|form| form.name.clone())
-                    .unwrap_or_else(|| row.enzyme_id.clone())
+        reaction_lines(&self.report)
+    }
+}
+
+/// Shared presentation of validated chosen conditions, independent of how those
+/// conditions are bound to a digest or parental-template treatment.
+pub(crate) fn reaction_lines(report: &super::ConditionsReport) -> Result<Vec<String>, Error> {
+    report.validate()?;
+    let mut lines = vec![format!(
+        "{} buffer; {} °C for {} minutes.",
+        report.options.buffer,
+        report.options.temperature_milli_c as f64 / 1000.0,
+        report.options.incubation_minutes
+    )];
+    for (index, formulation) in report.formulations.iter().enumerate() {
+        let name = formulation
+            .formulation
+            .as_ref()
+            .map(|form| form.name.clone())
+            .or_else(|| {
+                report
+                    .selection
+                    .enzymes
+                    .iter()
+                    .find(|enzyme| enzyme.id == formulation.enzyme_id)
+                    .map(|enzyme| enzyme.enzyme.name.clone())
             })
-            .collect::<Vec<_>>();
-        lines.extend(self.report.recommendations.protocol_lines(&names));
-        for formulation in &self.report.formulations {
+            .unwrap_or_else(|| format!("Enzyme {}", index + 1));
+        lines.push(format!("Enzyme: {name}."));
+        if formulation.activity.status != EvidenceStatus::Known
+            || formulation.temperature.status != EvidenceStatus::Known
+        {
             lines.push(format!(
-                "{}: activity {}; incubation temperature {}.",
-                formulation
-                    .formulation
-                    .as_ref()
-                    .map(|form| form.name.as_str())
-                    .unwrap_or(&formulation.enzyme_id),
+                "{name}: buffer activity {}; temperature {}.",
                 formulation.activity.status.label(),
                 formulation.temperature.status.label()
             ));
-            if let Some(form) = &formulation.formulation {
-                if let Some(setup) = &form.setup {
-                    for instruction in &setup.heat_inactivation {
-                        lines.push(format!("Heat-inactivation guidance for {}: {} °C for {} minutes; complete inactivation in this mixture is not established.", form.name, instruction.temperature_milli_c as f64 / 1000.0, instruction.minutes));
+        }
+        if let Some(form) = &formulation.formulation {
+            for index in &formulation.activity.evidence_indices {
+                let fact = &form.evidence[*index];
+                let activity = match &fact.value {
+                    catalog::FactValue::Percent(value) => format!("{value}% relative activity"),
+                    catalog::FactValue::LessThanPercent(value) => {
+                        format!("<{value}% relative activity")
                     }
+                    catalog::FactValue::Untested => "buffer activity not tested".into(),
+                    catalog::FactValue::Unknown(reason) => {
+                        format!("buffer activity unknown: {reason}")
+                    }
+                    _ => continue,
+                };
+                let line = format!("{name}: {activity}.");
+                if !lines.contains(&line) {
+                    lines.push(line);
                 }
-                for index in &formulation.activity.evidence_indices {
-                    let fact = &form.evidence[*index];
-                    lines.push(format!(
-                        "Activity assay {}: {}.",
-                        fact.context,
-                        match &fact.value {
-                            catalog::FactValue::Percent(value) =>
-                                format!("{value}% relative activity"),
-                            catalog::FactValue::LessThanPercent(value) =>
-                                format!("<{value}% relative activity"),
-                            catalog::FactValue::Untested => "Not tested".into(),
-                            catalog::FactValue::Unknown(reason) => reason.clone(),
-                            _ => "No relative activity value".into(),
-                        }
-                    ));
-                    lines.extend(fact.qualifiers.iter().cloned());
+                for qualifier in &fact.qualifiers {
+                    if !lines.contains(qualifier) {
+                        lines.push(qualifier.clone());
+                    }
                 }
             }
         }
-        if let Some(setup) = &self.report.setup {
-            lines.extend(setup.protocol_lines()?);
-        }
-        for formulation in &self.report.formulations {
+        for warning in &formulation.incubation_duration.warnings {
             lines.push(format!(
-                "Incubation guidance for {}: {}. {}",
-                formulation.enzyme_id,
-                formulation.incubation_duration.status.label(),
-                formulation.incubation_duration.explanation
-            ));
-            lines.extend(
-                formulation
-                    .incubation_duration
-                    .warnings
-                    .iter()
-                    .map(|warning| warning.message.clone()),
-            );
-            lines.extend(formulation.star_risk.reasons.iter().cloned());
-        }
-        for source in &self.report.sources {
-            lines.push(format!(
-                "Source: {} — {} ({}; reviewed {}).",
-                source.publisher, source.url, source.edition, source.retrieved_on
+                "Recorded guidance: no additional benefit beyond {} minutes for {name}.",
+                warning.minutes
             ));
         }
-        Ok(lines)
+        if formulation.incubation_duration.status != EvidenceStatus::Known {
+            lines.push(format!(
+                "{name}: duration guidance is unavailable for this incubation."
+            ));
+        }
     }
+    if let Some(setup) = &report.setup {
+        lines.extend(setup.protocol_lines(&report.formulations)?);
+    }
+    for source in &report.sources {
+        lines.push(format!("{}: {}", source.publisher, source.url));
+    }
+    Ok(lines)
 }

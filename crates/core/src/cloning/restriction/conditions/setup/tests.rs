@@ -69,7 +69,7 @@ fn literal_two_stocks_sum_exact_units_glycerol_and_units_per_positive_microgram(
     report.validate_for(&fixture(), &choices()).unwrap();
     assert!(
         report
-            .protocol_lines()
+            .protocol_lines(&[])
             .unwrap()
             .iter()
             .any(|line| line.contains("1/40"))

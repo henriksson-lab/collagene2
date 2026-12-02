@@ -1,3 +1,11 @@
+pub mod annealing;
+pub mod golden_gate;
+pub mod ligation;
+pub mod mutagenesis;
+mod overlap;
+pub mod recombination;
+
+use crate::cloning::overlap::profiles::OverlapMethod;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::verification::{
     engine::plan_target_matches,
@@ -5,7 +13,7 @@ use crate::verification::{
 };
 use crate::{
     chemistry::Strand,
-    planning::plan::{DesignPlan, Operation, OrientedSource, PlanInput, Source},
+    planning::plan::{DesignPlan, Operation, PlanInput, Source},
     sequence::analysis::Primer,
 };
 use collagene_model::{Alphabet, Molecule, Sequence, Topology};
@@ -13,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BASES: usize = 500_000;
-const MAGIC: &[u8] = b"CG2WORKFLOW\x03";
+const MAGIC: &[u8] = b"CG2WORKFLOW\x04";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -26,15 +34,132 @@ pub struct Component {
     pub end: usize,
     pub reverse: bool,
 }
+impl Component {
+    /// Original-source spans in captured order. Circular ranges may cross zero
+    /// once, represented by an unwrapped end coordinate above source length.
+    pub fn source_spans(&self, source: &Molecule) -> Result<Vec<(usize, usize)>, String> {
+        let length = source.sequence.len();
+        if self.start >= self.end
+            || self.start >= length
+            || self.end - self.start > length
+            || (self.end > length && source.topology != Topology::Circular)
+        {
+            return Err("Captured range is outside its source.".into());
+        }
+        if self.end <= length {
+            Ok(vec![(self.start, self.end)])
+        } else {
+            Ok(vec![(self.start, length), (0, self.end - length)])
+        }
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum Placement {
     Component { component: String, reverse: bool },
     Spacer { bases: String },
 }
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub enum BuilderMethod {
-    PcrHifi,
+    PcrOverlap {
+        method: OverlapMethod,
+        overlap: usize,
+    },
+    GoldenGate(golden_gate::Settings),
+    Mutagenesis(mutagenesis::Settings),
+    RestrictionLigation(ligation::Settings),
+    BluntLigation(ligation::Settings),
+    TaCloning(ligation::Settings),
+    Recombination(recombination::Settings),
+    Annealing(annealing::Settings),
+}
+impl BuilderMethod {
+    pub fn ligation_settings(&self) -> Option<&ligation::Settings> {
+        match self {
+            Self::RestrictionLigation(settings)
+            | Self::BluntLigation(settings)
+            | Self::TaCloning(settings) => Some(settings),
+            _ => None,
+        }
+    }
+    pub fn ligation_settings_mut(&mut self) -> Option<&mut ligation::Settings> {
+        match self {
+            Self::RestrictionLigation(settings)
+            | Self::BluntLigation(settings)
+            | Self::TaCloning(settings) => Some(settings),
+            _ => None,
+        }
+    }
+    /// A chosen method supplies explicit initial recipes for newly placed parts.
+    /// The recipes remain ordinary editable declaration data after insertion.
+    pub fn prepare_components(&mut self, components: &[String]) {
+        use crate::cloning::ligation::tailing::TailingBase;
+        let kind = match self {
+            Self::RestrictionLigation(_) => 0,
+            Self::BluntLigation(_) => 1,
+            Self::TaCloning(_) => 2,
+            _ => return,
+        };
+        let settings = self.ligation_settings_mut().unwrap();
+        for (index, component) in components.iter().enumerate() {
+            if settings
+                .preparations
+                .iter()
+                .any(|entry| &entry.component == component)
+            {
+                continue;
+            }
+            let preparation = if kind == 0 {
+                ligation::Preparation::Digest {
+                    enzymes: vec!["ecori".into()],
+                    fragment_index: 0,
+                    conditions: None,
+                    pcr: None,
+                    product_flanks: None,
+                    repair: None,
+                    tail: None,
+                    end_treatment: None,
+                }
+            } else {
+                ligation::Preparation::Pcr {
+                    tail: if kind == 2 {
+                        Some(if index == 0 {
+                            TailingBase::T
+                        } else {
+                            TailingBase::A
+                        })
+                    } else {
+                        None
+                    },
+                    phosphorylate: true,
+                }
+            };
+            settings.preparations.push(ligation::ComponentPreparation {
+                component: component.clone(),
+                preparation,
+            });
+        }
+    }
+    pub fn uses_supporting_component(&self, id: &str) -> bool {
+        match self {
+            Self::Annealing(settings)=>settings.bottom==id,
+            Self::Recombination(settings)=>settings.sources.iter().any(|source|source==id),
+            _=>self.ligation_settings().is_some_and(|settings|settings.preparations.iter().any(|entry|matches!(&entry.preparation,ligation::Preparation::Anneal {bottom,..} if bottom==id))),
+        }
+    }
+    pub fn validate(&self) -> Result<(), String> {
+        match self {
+            Self::PcrOverlap { overlap, .. } => overlap::validate(*overlap),
+            Self::GoldenGate(settings) => settings.validate(),
+            Self::Mutagenesis(settings) => settings.validate(),
+            Self::RestrictionLigation(settings)
+            | Self::BluntLigation(settings)
+            | Self::TaCloning(settings) => settings.validate(),
+            Self::Recombination(settings) => settings.validate(),
+            Self::Annealing(settings) => settings.validate(),
+        }
+    }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -60,6 +185,7 @@ pub struct Assessment {
     pub label: String,
     pub detail: String,
     pub product: Option<Molecule>,
+    pub protocol_target: Option<Molecule>,
 }
 impl Workflow {
     pub fn new(name: String) -> Self {
@@ -134,12 +260,14 @@ impl Workflow {
         let (start, end) = range.unwrap_or((0, source.sequence.len()));
         if source.sequence.alphabet() != Alphabet::Dna
             || start >= end
-            || end > source.sequence.len()
+            || start >= source.sequence.len()
+            || end - start > source.sequence.len()
+            || (end > source.sequence.len() && source.topology != Topology::Circular)
         {
             return Err("Choose a nonempty DNA range or a DNA document.".into());
         }
         if self.components.len() >= 32 || self.plan.inputs.len() >= 32 {
-            return Err("This prototype supports up to 32 captured components.".into());
+            return Err("A workflow supports up to 32 captured components.".into());
         }
         if source.sequence.len()
             + self
@@ -150,7 +278,7 @@ impl Workflow {
                 .sum::<usize>()
             > MAX_BASES
         {
-            return Err("Captured templates exceed the prototype's 500,000-base limit.".into());
+            return Err("Captured templates exceed 500,000 bases.".into());
         }
         source.validate().map_err(|e| e.to_string())?;
         let id = (1..=64)
@@ -188,21 +316,62 @@ impl Workflow {
             .iter()
             .find(|p| p.id == id)
             .ok_or("Captured template is unavailable.")?;
-        let bases = source
-            .molecule
-            .sequence
-            .as_str()
-            .get(c.start..c.end)
-            .ok_or("Captured range is invalid.")?;
+        let mut bases = String::new();
+        for (start, end) in c.source_spans(&source.molecule)? {
+            bases.push_str(&source.molecule.sequence.as_str()[start..end]);
+        }
         if reverse {
-            reverse_complement(bases)
+            reverse_complement(&bases)
         } else {
-            Ok(bases.into())
+            Ok(bases)
+        }
+    }
+
+    pub fn intended_flanks(&self, component: &str) -> Option<&ligation::PrimerTails> {
+        let settings = self
+            .builder
+            .as_ref()?
+            .method
+            .as_ref()?
+            .ligation_settings()?;
+        match &settings
+            .preparations
+            .iter()
+            .find(|entry| entry.component == component)?
+            .preparation
+        {
+            ligation::Preparation::Digest { product_flanks, .. } => product_flanks.as_ref(),
+            _ => None,
+        }
+    }
+    pub fn added_tail(
+        &self,
+        component: &str,
+    ) -> Option<crate::cloning::ligation::tailing::TailingBase> {
+        let settings = self
+            .builder
+            .as_ref()?
+            .method
+            .as_ref()?
+            .ligation_settings()?;
+        match &settings
+            .preparations
+            .iter()
+            .find(|entry| entry.component == component)?
+            .preparation
+        {
+            ligation::Preparation::Digest { tail, .. }
+            | ligation::Preparation::Pcr { tail, .. } => *tail,
+            ligation::Preparation::Anneal { .. } => None,
         }
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn target(&self) -> Result<Molecule, String> {
+        self.validate_structure()?;
         let builder = self.builder.as_ref().ok_or("No builder attached.")?;
+        if let Some(BuilderMethod::Mutagenesis(settings)) = &builder.method {
+            return settings.target(self);
+        }
         if builder.arrangement.is_empty() {
             return Err("Arrange components to define the intended product.".into());
         }
@@ -210,12 +379,22 @@ impl Workflow {
         for p in &builder.arrangement {
             match p {
                 Placement::Component { component, reverse } => {
-                    bases.push_str(&self.piece(component, *reverse)?)
+                    let flanks = self.intended_flanks(component);
+                    if let Some(flanks) = flanks {
+                        bases.push_str(&flanks.prefix);
+                    }
+                    bases.push_str(&self.piece(component, *reverse)?);
+                    if let Some(flanks) = flanks {
+                        bases.push_str(&flanks.suffix);
+                    }
+                    if let Some(tail) = self.added_tail(component) {
+                        bases.push_str(tail.as_str());
+                    }
                 }
                 Placement::Spacer { bases: spacer } => bases.push_str(spacer),
             }
             if bases.len() > MAX_BASES {
-                return Err("Intended product exceeds the prototype limit.".into());
+                return Err("Intended product exceeds 500,000 bases.".into());
             }
         }
         Molecule::dna(
@@ -243,9 +422,7 @@ impl Workflow {
         // Bottom source or an extra experimental PCR step.
         let bases = self.piece(id, false)?;
         if bases.len() < 24 {
-            return Err(
-                "PCR preparation needs at least 24 selected bases in this prototype.".into(),
-            );
+            return Err("PCR preparation needs at least 24 selected bases.".into());
         }
         let n = 20.min(bases.len() / 2);
         let forward_tail = if reverse {
@@ -259,10 +436,7 @@ impl Workflow {
             reverse_complement(suffix)?
         };
         if forward_tail.len() > 100 || reverse_tail.len() > 100 {
-            return Err(
-                "This spacer needs a primer tail longer than the prototype's 100-base limit."
-                    .into(),
-            );
+            return Err("Spacer and overlap require a primer tail longer than 100 bases.".into());
         }
         Ok(Operation::Pcr {
             template: Source::Input(id.into()),
@@ -286,7 +460,10 @@ impl Workflow {
                 !self.builder.as_ref().is_some_and(|builder| {
                     builder.arrangement.iter().any(
                         |p| matches!(p,Placement::Component {component,..} if component == &c.id),
-                    )
+                    ) || builder
+                        .method
+                        .as_ref()
+                        .is_some_and(|method| method.uses_supporting_component(&c.id))
                 })
             })
             .collect()
@@ -308,6 +485,17 @@ impl Workflow {
             component: component.id,
             reverse: component.reverse,
         });
+        let components = builder
+            .arrangement
+            .iter()
+            .filter_map(|placement| match placement {
+                Placement::Component { component, .. } => Some(component.clone()),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        if let Some(method) = &mut builder.method {
+            method.prepare_components(&components);
+        }
         Ok(())
     }
     pub fn add_spacer(&mut self, bases: &str) -> Result<(), String> {
@@ -327,72 +515,35 @@ impl Workflow {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn generate(&self) -> Result<Vec<Operation>, String> {
         self.target()?;
-        let builder = self.builder.as_ref().ok_or("Add builder first.")?;
-        // A spacer has no invented template: synthesize its bases in the
-        // neighboring PCR primer tails, preserving their actual orientation.
-        let mut components = Vec::new();
-        let mut prefixes = Vec::new();
-        let mut pending = String::new();
-        for placement in &builder.arrangement {
-            match placement {
-                Placement::Spacer { bases } => pending.push_str(bases),
-                Placement::Component { component, reverse } => {
-                    components.push((component, *reverse, self.piece(component, *reverse)?));
-                    prefixes.push(std::mem::take(&mut pending));
-                }
+        let builder = self.builder.as_ref().ok_or("No builder attached.")?;
+        match builder.method.as_ref().ok_or("Choose a cloning method.")? {
+            BuilderMethod::PcrOverlap { method, overlap } => {
+                overlap::compile(self, *method, *overlap)
             }
+            BuilderMethod::GoldenGate(settings) => settings.compile(self),
+            BuilderMethod::Mutagenesis(settings) => settings.compile(self),
+            BuilderMethod::RestrictionLigation(settings)
+            | BuilderMethod::BluntLigation(settings)
+            | BuilderMethod::TaCloning(settings) => settings.compile(self),
+            BuilderMethod::Recombination(settings) => settings.compile(self),
+            BuilderMethod::Annealing(settings) => settings.compile(self),
         }
-        if components.is_empty() || components.len() > 32 {
-            return Err("Arrange 1–32 captured components before generating steps.".into());
-        }
-        if components.iter().any(|(_, _, bases)| bases.len() <= 40) {
-            return Err(
-                "Automatic overlap preparation needs components longer than 40 bases.".into(),
-            );
-        }
-        if builder.circular {
-            prefixes[0] = format!("{}{}", pending, prefixes[0]);
-            pending.clear();
-        }
-        let mut steps = Vec::new();
-        for (i, (component, reverse, _)) in components.iter().enumerate() {
-            let mut prefix = String::new();
-            if i > 0 || builder.circular {
-                let prev = &components[if i > 0 { i - 1 } else { components.len() - 1 }].2;
-                prefix.push_str(&prev[prev.len() - 20..]);
-            }
-            prefix.push_str(&prefixes[i]);
-            let suffix = if i + 1 == components.len() {
-                pending.as_str()
-            } else {
-                ""
-            };
-            steps.push(self.default_pcr(component, *reverse, &prefix, suffix)?);
-        }
-        steps.push(Operation::ProfiledOverlap {
-            fragments: components
-                .iter()
-                .enumerate()
-                .map(|(i, (_, reverse, _))| OrientedSource {
-                    source: Source::Step(i),
-                    reverse: *reverse,
-                })
-                .collect(),
-            options: Default::default(),
-            overlaps: vec![20; components.len() - 1 + usize::from(builder.circular)],
-            circular: builder.circular,
-        });
-        Ok(steps)
     }
+
     pub fn remove_component(&mut self, id: &str) -> Result<(), String> {
-        if self.plan.steps.iter().any(|op| {
-            op.sources()
-                .iter()
-                .any(|s| matches!(s,Source::Input(input) if input == id))
-        }) {
+        if !self.builder_enabled()
+            && self.plan.steps.iter().any(|op| {
+                op.sources()
+                    .iter()
+                    .any(|s| matches!(s,Source::Input(input) if input == id))
+            })
+        {
             return Err(
                 "This component is used by a step. Change or remove that step first.".into(),
             );
+        }
+        if self.builder_enabled() {
+            self.plan.steps.clear();
         }
         self.components.retain(|c| c.id != id);
         self.plan.inputs.retain(|p| p.id != id);
@@ -400,12 +551,23 @@ impl Workflow {
             builder
                 .arrangement
                 .retain(|p| !matches!(p,Placement::Component {component,..} if component == id));
+            if let Some(settings) = builder
+                .method
+                .as_mut()
+                .and_then(BuilderMethod::ligation_settings_mut)
+            {
+                settings.preparations.retain(|entry| entry.component != id);
+            }
         }
         Ok(())
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn request(&self) -> Result<(DesignPlan, Molecule), String> {
         self.validate()?;
+        self.request_context()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn request_context(&self) -> Result<(DesignPlan, Molecule), String> {
         if self.plan.steps.is_empty() {
             return Err("Add experimental steps first.".into());
         }
@@ -450,13 +612,22 @@ impl Workflow {
             )
         } else {
             (
-                "Cannot yet check",
-                "The product comparison alone does not resolve all step checks.",
+                "Sequence matches",
+                "Some preparation or product checks remain unresolved.",
             )
         };
         Assessment {
             label: label.into(),
             detail: detail.into(),
+            protocol_target: if product.is_some() {
+                if self.builder_enabled() {
+                    Some(target.clone())
+                } else {
+                    product.clone()
+                }
+            } else {
+                None
+            },
             product,
         }
     }
@@ -465,10 +636,10 @@ impl Workflow {
             || self.name.len() > 256
             || self.components.len() > 32
             || self.plan.inputs.len() > 32
-            || self.plan.steps.len() > 64
+            || self.plan.steps.len() > 256
             || self.plan.standard.is_some()
         {
-            return Err("Workflow exceeds the prototype's supported scope.".into());
+            return Err("Workflow exceeds the supported workflow limits.".into());
         }
         let mut ids = std::collections::BTreeSet::new();
         let mut total = 0usize;
@@ -499,6 +670,9 @@ impl Workflow {
             self.piece(&c.id, c.reverse)?;
         }
         if let Some(builder) = &self.builder {
+            if let Some(method) = &builder.method {
+                method.validate()?;
+            }
             if builder.arrangement.len() > 64 {
                 return Err("Too many placements.".into());
             }
@@ -518,57 +692,27 @@ impl Workflow {
                 }
             }
         }
-        for (index, op) in self.plan.steps.iter().enumerate() {
-            match op {
-                Operation::Pcr {
-                    forward,
-                    reverse,
-                    parental_template_treatment: None,
-                    ..
-                } => {
-                    for p in [forward, reverse] {
-                        if p.name.len() > 256 || p.annealing.len() > 100 || p.tail.len() > 100 {
-                            return Err("Primer exceeds the prototype limit.".into());
-                        }
-                        Primer::new(&p.name, p.annealing.as_str(), &p.tail)
-                            .map_err(|e| e.to_string())?;
-                    }
-                }
-                Operation::ProfiledOverlap {
-                    fragments,
-                    overlaps,
-                    options,
-                    ..
-                } if *options == Default::default()
-                    && !fragments.is_empty()
-                    && fragments.len() <= 32
-                    && overlaps.len() <= 32
-                    && overlaps.iter().all(|n| *n <= 100) => {}
-                _ => {
-                    return Err(
-                        "This prototype supports PCR and ordered overlap assembly steps.".into(),
-                    );
-                }
-            }
-            for source in op.sources() {
-                match source {
-                    Source::Input(id) if self.plan.inputs.iter().any(|i| i.id == *id) => {}
-                    Source::Step(i) if *i < index => {}
-                    _ => return Err("A step refers to a missing input or a later step.".into()),
-                }
-            }
-        }
+        crate::planning::editing::validate_steps(
+            &self
+                .plan
+                .inputs
+                .iter()
+                .map(|input| input.id.clone())
+                .collect::<Vec<_>>(),
+            &self.plan.steps,
+        )
+        .map_err(|error| error.to_string())?;
         Ok(())
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn validate(&self) -> Result<(), String> {
         self.validate_structure()?;
         if let Some(builder) = self.builder.as_ref().filter(|b| b.enabled) {
-            match builder.method {
+            match &builder.method {
                 None if !self.plan.steps.is_empty() => {
                     return Err("Choose a builder method before adding workflow steps.".into());
                 }
-                Some(BuilderMethod::PcrHifi) => match self.generate() {
+                Some(_) => match self.generate() {
                     Ok(expected) => {
                         if postcard::to_allocvec(&expected).map_err(|e| e.to_string())?
                             != postcard::to_allocvec(&self.plan.steps).map_err(|e| e.to_string())?
@@ -634,14 +778,137 @@ pub fn reverse_complement(s: &str) -> Result<String, String> {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub enum BuilderChoices {
+    Ligation(
+        #[serde(
+            deserialize_with = "collagene_model::decode::bounded_vec::<_, ligation::ComponentChoices, 32>"
+        )]
+        Vec<ligation::ComponentChoices>,
+    ),
+    Recombination {
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        choices: Option<recombination::Choices>,
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        error: Option<String>,
+    },
+    Annealing {
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        choices: Option<annealing::PairingChoices>,
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        error: Option<String>,
+    },
+}
+impl BuilderChoices {
+    pub fn validate_receipt(&self, workflow: &Workflow) -> Result<(), String> {
+        let method = workflow
+            .builder
+            .as_ref()
+            .filter(|builder| builder.enabled)
+            .and_then(|builder| builder.method.as_ref())
+            .ok_or("Unexpected preparation choices.")?;
+        let error_ok = |error: &Option<String>| {
+            error
+                .as_ref()
+                .is_some_and(|message| !message.is_empty() && message.len() <= 4096)
+        };
+        match (self, method) {
+            (Self::Ligation(rows), method) if method.ligation_settings().is_some() => {
+                if rows.len() > 32 {
+                    return Err("Too many fragment previews.".into());
+                }
+                let mut ids = std::collections::BTreeSet::new();
+                for row in rows {
+                    if !ids.insert(&row.component) {
+                        return Err("Repeated fragment preview.".into());
+                    }
+                    row.validate_receipt(workflow)?;
+                }
+            }
+            (Self::Recombination { choices, error }, BuilderMethod::Recombination(settings)) => {
+                match (choices, error) {
+                    (Some(choices), None) => choices.validate_receipt(workflow, settings)?,
+                    (None, _) if error_ok(error) => (),
+                    _ => return Err("Invalid Gateway choices.".into()),
+                }
+            }
+            (Self::Annealing { choices, error }, BuilderMethod::Annealing(settings)) => {
+                match (choices, error) {
+                    (Some(choices), None) => choices.validate_receipt(workflow, settings)?,
+                    (None, _) if error_ok(error) => (),
+                    _ => return Err("Invalid annealing choices.".into()),
+                }
+            }
+            _ => return Err("Preparation choices belong to another method.".into()),
+        }
+        Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn calculate(workflow: &Workflow) -> Option<Self> {
+        let method = workflow
+            .builder
+            .as_ref()
+            .filter(|builder| builder.enabled)?
+            .method
+            .as_ref()?;
+        if let Some(settings) = method.ligation_settings() {
+            return Some(Self::Ligation(settings.choices(workflow)));
+        }
+        match method {
+            BuilderMethod::Recombination(settings) => Some(match settings.choices(workflow) {
+                Ok(choices) => Self::Recombination {
+                    choices: Some(choices),
+                    error: None,
+                },
+                Err(error) => Self::Recombination {
+                    choices: None,
+                    error: Some(error),
+                },
+            }),
+            BuilderMethod::Annealing(settings) => Some(match settings.choices(workflow) {
+                Ok(choices) => Self::Annealing {
+                    choices: Some(choices),
+                    error: None,
+                },
+                Err(error) => Self::Annealing {
+                    choices: None,
+                    error: Some(error),
+                },
+            }),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ResolvedWorkflow {
     pub request_fingerprint: String,
     pub workflow: Workflow,
     pub assessment: Assessment,
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    pub choices: Option<BuilderChoices>,
 }
 impl ResolvedWorkflow {
     pub fn validate_receipt(&self) -> Result<(), String> {
         self.workflow.validate_structure()?;
+        if let Some(choices) = &self.choices {
+            choices.validate_receipt(&self.workflow)?;
+        }
+        let needs_choices = self
+            .workflow
+            .builder
+            .as_ref()
+            .filter(|builder| builder.enabled)
+            .and_then(|builder| builder.method.as_ref())
+            .is_some_and(|method| {
+                method.ligation_settings().is_some()
+                    || matches!(
+                        method,
+                        BuilderMethod::Recombination(_) | BuilderMethod::Annealing(_)
+                    )
+            });
+        if needs_choices != self.choices.is_some() {
+            return Err("Workflow preparation choices are missing or unexpected.".into());
+        }
         if self.request_fingerprint.len() != 64
             || !self
                 .request_fingerprint
@@ -658,7 +925,7 @@ impl ResolvedWorkflow {
             {
                 ()
             }
-            "Matches builder" | "Does not match builder"
+            "Matches builder" | "Sequence matches" | "Does not match builder"
                 if self.workflow.builder_enabled() && self.assessment.product.is_some() =>
             {
                 ()
@@ -667,15 +934,44 @@ impl ResolvedWorkflow {
             "Cannot yet check" => (),
             _ => return Err("Invalid workflow result status.".into()),
         }
-        if let Some(product) = &self.assessment.product {
-            product.validate().map_err(|e| e.to_string())?;
+        if self.assessment.product.is_some() != self.assessment.protocol_target.is_some() {
+            return Err("Workflow protocol target is missing or stale.".into());
+        }
+        for molecule in [&self.assessment.product, &self.assessment.protocol_target]
+            .into_iter()
+            .flatten()
+        {
+            molecule.validate().map_err(|e| e.to_string())?;
+            if molecule.sequence.len() > MAX_BASES {
+                return Err("Workflow product is too large.".into());
+            }
+        }
+        if !self.workflow.builder_enabled()
+            && self.assessment.product.as_ref().map(Molecule::revision)
+                != self
+                    .assessment
+                    .protocol_target
+                    .as_ref()
+                    .map(Molecule::revision)
+        {
+            return Err(
+                "Workflow-only protocol target differs from the calculated product.".into(),
+            );
         }
         Ok(())
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn validate_native(&self) -> Result<(), String> {
         self.validate_receipt()?;
-        self.workflow.validate()
+        self.workflow.validate()?;
+        if self.workflow.builder_enabled() {
+            if let Some(target) = &self.assessment.protocol_target {
+                if target.revision() != self.workflow.target()?.revision() {
+                    return Err("Protocol target differs from the builder declaration.".into());
+                }
+            }
+        }
+        Ok(())
     }
     pub fn validate_for(&self, original: &Workflow) -> Result<(), String> {
         self.validate_receipt()?;
@@ -706,10 +1002,11 @@ pub fn resolve(mut workflow: Workflow) -> Result<ResolvedWorkflow, collagene_mod
             label: "Cannot yet check".into(),
             detail: error,
             product: None,
+            protocol_target: None,
         }
     } else {
-        workflow.validate().map_err(Error::Format)?;
-        match workflow.request() {
+        workflow.validate_structure().map_err(Error::Format)?;
+        match workflow.request_context() {
             Ok((plan, target)) => {
                 let report = crate::verification::engine::verify(&plan, &target);
                 report.validate_for_plan(&plan)?;
@@ -719,15 +1016,20 @@ pub fn resolve(mut workflow: Workflow) -> Result<ResolvedWorkflow, collagene_mod
                 label: "Cannot yet check".into(),
                 detail: error,
                 product: None,
+                protocol_target: None,
             },
         }
     };
+    let choices = BuilderChoices::calculate(&workflow);
     let result = ResolvedWorkflow {
         request_fingerprint,
         workflow,
         assessment,
+        choices,
     };
-    result.validate_native().map_err(Error::Format)?;
+    // Steps were compiled from this declaration above and independently run.
+    // Transport/persistence admission can recompile an externally supplied plan.
+    result.validate_receipt().map_err(Error::Format)?;
     Ok(result)
 }
 

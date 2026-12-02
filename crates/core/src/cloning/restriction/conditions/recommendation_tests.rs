@@ -300,7 +300,7 @@ fn different_product_assay_contexts_remain_separate_and_cannot_silently_fill_glo
     );
 }
 #[test]
-fn source_bound_printable_recommendations_preserve_material_and_do_not_execute_stages() {
+fn selected_protocol_conditions_and_separate_recommendations_preserve_material() {
     let catalogue = catalog::Catalog::builtin().unwrap();
     let options = options(&[("ecori", "neb-r0101"), ("smai", "neb-r0141")]);
     let selection =
@@ -319,10 +319,29 @@ fn source_bound_printable_recommendations_preserve_material_and_do_not_execute_s
         source::SourceReport::assess(&catalogue, &molecule, &tracked, &selection, &options)
             .unwrap();
     let lines = report.protocol_lines().unwrap().join("\n");
-    assert!(lines.contains("Sequential alternative"));
-    assert!(lines.contains("Required: isolate DNA"));
-    assert!(lines.contains("not established"));
+    assert!(lines.contains(&options.buffer));
+    assert!(!lines.contains("Sequential alternative"));
+    assert!(!lines.contains(&report.context_revision));
     assert!(!lines.contains("\"formulations\":"));
+    let names = report
+        .report
+        .formulations
+        .iter()
+        .map(|form| {
+            form.formulation
+                .as_ref()
+                .map(|form| form.name.clone())
+                .unwrap_or_else(|| "Unspecified enzyme".into())
+        })
+        .collect::<Vec<_>>();
+    let alternatives = report
+        .report
+        .recommendations
+        .protocol_lines(&names)
+        .join("\n");
+    assert!(alternatives.contains("Sequential alternative"));
+    assert!(alternatives.contains("Required: isolate DNA"));
+    assert!(alternatives.contains("not established"));
     assert_eq!(tracked.state_revision().unwrap(), before);
     report
         .validate_for(&catalogue, &molecule, &tracked, &selection, &options)

@@ -652,3 +652,11 @@
 .wf-map-summary { padding:8px 0; }
 .wf-map-summary>strong { font-size:12px; }
 .wf-remove { display:inline-grid; place-items:center; }
+.wf-protocol { display:flex; flex-direction:column; gap:8px; min-height:0; }
+.wf-protocol-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.wf-protocol-frame { display:block; width:100%; height:calc(100vh - 220px); min-height:360px; border:1px solid #dce3e8; border-radius:5px; background:white; }
+.wf-method-settings { display:flex; flex-direction:column; gap:8px; margin:8px 0; }
+.wf-preparation { padding:10px; border:1px solid #dce3e8; border-radius:5px; }
+.wf-preparation>strong { font-size:12px; }
+.wf-controls input[type=number] { width:76px; }
+.wf-method-settings label { font-size:12px; }

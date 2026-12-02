@@ -235,7 +235,7 @@ impl Review {
             ));
         }
         if let Some(setup) = &self.conditions.setup {
-            lines.extend(setup.protocol_lines()?);
+            lines.extend(setup.protocol_lines(&self.conditions.formulations)?);
         }
         lines.push(format!(
             "Exact condition request {}; catalogue {} / {}; documentary activity/temperature {:?}.",

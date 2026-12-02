@@ -427,50 +427,123 @@ impl Evidence {
     }
     pub fn protocol_lines(&self) -> Result<Vec<String>, Error> {
         self.validate_documentary()?;
-        let mut lines = vec![STATEMENT.into()];
+        let ordinal = |index: usize| {
+            index
+                .checked_add(1)
+                .map_or_else(|| "out of range".into(), |value| value.to_string())
+        };
+        let mut lines = vec!["Products use one copy of each selected fragment.".into()];
         match self {
             Self::Limited {
                 candidates,
                 accepted,
                 reason,
             } => {
-                lines.push(format!("Golden Gate protocol detail {:?}. Computed candidate records: {}; selected path (as declared in the plan): {}. Omitted candidate records: {}. Pool/cleavage completeness is unavailable at this retention level. Counts refer to computed records; zero or unavailable records do not establish absence of alternatives.",reason,candidates.map_or("unavailable".into(),|n|n.to_string()),accepted.map_or("unresolved".into(),|n|format!("{} (zero based)",n)),candidates.map_or("unavailable".into(),|n|n.to_string())));
+                if let Some(count) = candidates {
+                    lines.push(format!("Golden Gate: {count} calculated products."));
+                }
+                if let Some(selected) = accepted {
+                    lines.push(format!("Intended product {}.", ordinal(*selected)));
+                }
+                lines.push(
+                    match reason {
+                        LimitReason::NoPool => "Golden Gate products could not be calculated.",
+                        LimitReason::Budget => "Alternative-product search is incomplete.",
+                        LimitReason::CaptureWork => {
+                            "Some calculated products are omitted from this protocol."
+                        }
+                        LimitReason::Nested => {
+                            "Product details are retained in the earlier workflow."
+                        }
+                        LimitReason::Probe => "Product selection remains unresolved.",
+                    }
+                    .into(),
+                );
             }
             Self::Detailed(details) => {
-                lines.push(format!("Golden Gate native pool: {} candidates; {} retained, {} omitted. Finite enumeration complete {}; documentary capture complete {}; products determined {}. Selected path (as declared in the plan): {}.",details.candidate_count,details.candidates.len(),details.candidates_omitted,details.enumeration_complete,details.capture_complete,details.products_determined,details.accepted.map_or("unresolved".into(),|index|format!("native index {index} (zero based)"))));
-                lines.push(format!("Checked profile {}; cumulative enclosing-plan cleavage work at this step {}; examined finite states {}. Intact circular carryover source indices (zero based): {:?}.",details.profile_revision,details.cleavage_comparisons,details.states_examined,details.carryover_sources));
-                for (index, source) in details.sources.iter().enumerate() {
-                    lines.push(format!("Source {index}: {:?}; reference {}; actual state {}; {} recognition sites, cleavage complete {}.",source.source,source.reference_revision,source.state_revision,source.recognition_sites,source.cleavage_complete));
+                lines.push(format!(
+                    "Golden Gate: {} calculated products, {} listed.",
+                    details.candidate_count,
+                    details.candidates.len()
+                ));
+                if details.accepted.is_none() {
+                    lines.push("Choose the intended product.".into());
                 }
+                if !details.products_determined {
+                    lines.push("Some cleavage products could not be resolved.".into());
+                }
+                for (index, source) in details.sources.iter().enumerate() {
+                    if !source.cleavage_complete {
+                        lines.push(format!(
+                            "Source {}: cleavage is incomplete.",
+                            ordinal(index)
+                        ));
+                    }
+                }
+                if !details.carryover_sources.is_empty() {
+                    lines.push(format!(
+                        "Uncut circular carryover: {}.",
+                        details
+                            .carryover_sources
+                            .iter()
+                            .map(|index| format!("source {}", ordinal(*index)))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ));
+                }
+                let mut alternative = 0;
                 for candidate in &details.candidates {
+                    let label = if details.accepted == Some(candidate.index) {
+                        "Intended product".to_string()
+                    } else {
+                        alternative += 1;
+                        format!("Alternative {alternative}")
+                    };
                     let path = candidate
                         .path
                         .iter()
                         .map(|part| {
                             let fragment = &details.fragments[part.fragment];
                             format!(
-                                "source {} fragment {} {}",
-                                fragment.source_index,
-                                fragment.source_fragment_index,
-                                if part.reverse { "reverse" } else { "forward" }
+                                "source {}, fragment {}{}",
+                                ordinal(fragment.source_index),
+                                ordinal(fragment.source_fragment_index),
+                                if part.reverse { " (reverse)" } else { "" }
                             )
                         })
                         .collect::<Vec<_>>()
-                        .join(" -> ");
-                    lines.push(format!("{} native path {}: {path}; {} bases, {:?}; directed key {}, physical key {}; recut scan complete {}, retained sites {}.",if details.accepted==Some(candidate.index){"Selected path (as declared in the plan)"}else{"Alternative (not selected)"},candidate.index,candidate.length,candidate.topology,candidate.directed_sequence_key,candidate.physical_sequence_key,candidate.recut_complete,candidate.recut_sites));
+                        .join(" → ");
+                    lines.push(format!(
+                        "{label}: {path}; {} bp, {}.",
+                        candidate.length,
+                        if candidate.topology == Topology::Circular {
+                            "circular"
+                        } else {
+                            "linear"
+                        }
+                    ));
+                    if candidate.recut_sites > 0 {
+                        lines.push(format!(
+                            "{label} retains {} {:?} recognition sites.",
+                            candidate.recut_sites, details.options.enzyme
+                        ));
+                    }
+                    if !candidate.recut_complete {
+                        lines.push(format!("{label}: restriction-site scan is incomplete."));
+                    }
                 }
-                lines.extend(
-                    details
-                        .truncation_reasons
-                        .iter()
-                        .map(|reason| format!("Native search limit: {reason}")),
-                );
-                lines.extend(
-                    details
-                        .warnings
-                        .iter()
-                        .map(|warning| format!("Native pool warning: {warning}")),
-                );
+                if details.candidates_omitted > 0 {
+                    lines.push(format!(
+                        "{} additional calculated products are omitted.",
+                        details.candidates_omitted
+                    ));
+                }
+                if !details.enumeration_complete
+                    || !details.capture_complete
+                    || !details.truncation_reasons.is_empty()
+                {
+                    lines.push("Alternative-product listing is incomplete.".into());
+                }
             }
         }
         Ok(lines)

@@ -746,6 +746,82 @@ pub(crate) fn topo_actions_evidence_text(
 }
 // A single typed human step transcript is shared by HTML and PDF. Exact
 // internal provenance remains on the plan and retained machine evidence.
+fn topology_text(topology: Topology) -> &'static str {
+    match topology {
+        Topology::Circular => "circular",
+        Topology::Linear => "linear",
+    }
+}
+fn method_name(method: crate::cloning::overlap::profiles::OverlapMethod) -> &'static str {
+    use crate::cloning::overlap::profiles::OverlapMethod;
+    match method {
+        OverlapMethod::Gibson => "Gibson",
+        OverlapMethod::HiFi => "HiFi",
+        OverlapMethod::InFusion => "In-Fusion",
+    }
+}
+fn oriented_sources(
+    fragments: &[crate::planning::plan::OrientedSource],
+    plan: &DesignPlan,
+) -> String {
+    fragments
+        .iter()
+        .map(|fragment| {
+            format!(
+                "{}{}",
+                source_name(&fragment.source, plan),
+                if fragment.reverse {
+                    " (reverse complement)"
+                } else {
+                    ""
+                }
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" → ")
+}
+fn overlap_text(overlaps: &[usize]) -> String {
+    if overlaps.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " Junction overlaps: {} bp.",
+            overlaps
+                .iter()
+                .map(usize::to_string)
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    }
+}
+fn resection_text(label: &str, cuts: impl Iterator<Item = (usize, usize)>) -> String {
+    let cuts = cuts
+        .enumerate()
+        .filter(|(_, (left, right))| *left > 0 || *right > 0)
+        .map(|(index, (left, right))| format!("{}: {left}/{right}", display_number(index)))
+        .collect::<Vec<_>>();
+    if cuts.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " {label} resection (left/right nt per fragment): {}.",
+            cuts.join("; ")
+        )
+    }
+}
+fn primer_text(primer: &crate::sequence::analysis::Primer) -> String {
+    if primer.tail.is_empty() {
+        format!("{}: {}", primer.name, primer.ordered_sequence())
+    } else {
+        format!(
+            "{}: {} (annealing {}; 5′ tail {})",
+            primer.name,
+            primer.ordered_sequence(),
+            primer.annealing.as_str(),
+            primer.tail
+        )
+    }
+}
 pub(crate) fn step_text(
     step: &Operation,
     plan: &DesignPlan,
@@ -754,7 +830,7 @@ pub(crate) fn step_text(
 ) -> Result<String, Error> {
     Ok(match step {
         Operation::ResectThreePrime { source, cuts } => format!(
-            "Explicit3′→5′ shortening of {}: bottom3′ left {} nt, top3′ right {} nt. Original5′ groups and surviving source modifications remain; no unblocking, synthesis, ligation or host repair. The actual bottom5′ extension remains physical even beyond the displayed top reference.",
+            "Resect the 3′ ends of {}: bottom-left {} nt; top-right {} nt.",
             source_name(source, plan),
             cuts.left,
             cuts.right
@@ -764,107 +840,87 @@ pub(crate) fn step_text(
             options,
             policy,
         } => format!(
-            "Generic3′ processing/exposed5′tail annealing of {} with {:?} advisory guidance. Explicit overlaps {:?}, cuts {:?}, topology {:?}, minimum paired {} bases, comparison/candidate bounds {}/{}. Planned next step: {} (documentary only; no transformation or host repair is simulated). Advisory repeated-overlap scan {}; comparison bound {}; occurrence bound {}. Every joining strand remains separate at a nick or gap: no cellular rescue, filling, sealing or reusable assembled material is inferred.",
-            fragments
-                .iter()
-                .map(|fragment| format!(
-                    "{} ({})",
-                    source_name(&fragment.source, plan),
-                    if fragment.reverse {
-                        "reverse complement"
-                    } else {
-                        "forward"
-                    }
-                ))
-                .collect::<Vec<_>>()
-                .join(" -> "),
-            options.method,
-            policy.overlaps,
-            policy.cuts,
-            policy.topology,
-            policy.min_paired_bases,
-            policy.max_comparisons,
-            policy.max_candidates,
-            policy
-                .planned_rescue
-                .as_ref()
-                .map(|r| r.label())
-                .unwrap_or("none declared"),
-            options.scan_repeated_overlaps,
-            options.max_comparisons,
-            options.max_occurrences
+            "{} assembly: anneal {} into a {} construct.{}\n{}",
+            method_name(options.method),
+            oriented_sources(fragments, plan),
+            topology_text(policy.topology),
+            overlap_text(&policy.overlaps),
+            format!(
+                "{}{}",
+                resection_text("3′", policy.cuts.iter().map(|cuts| (cuts.left, cuts.right))),
+                if policy.planned_rescue.is_some() {
+                    " Next: transform E. coli for repair. Cellular repair is not simulated."
+                } else {
+                    " The junctions remain unsealed; a repair step is not specified."
+                }
+            )
         ),
         Operation::HomologyAssembly {
             fragments,
             options,
             policy,
-        } => format!(
-            "Physical homology assembly of {}. Explicit source-strand resection, complementary synthesis and sealing under policy {}. {:?} sequence guidance (repeated-overlap scan {}; comparison bound {}; occurrence bound {}) remains advisory; this model does not establish reagent activity, experimental completion or mixture uniqueness.",
-            fragments
-                .iter()
-                .map(|fragment| format!(
-                    "{} ({})",
-                    source_name(&fragment.source, plan),
-                    if fragment.reverse {
-                        "reverse complement"
-                    } else {
-                        "forward"
-                    }
-                ))
-                .collect::<Vec<_>>()
-                .join(" -> "),
-            format!(
-                "overlaps {:?} bp; {:?} topology; resection {:?}; outer ends {:?}; minimum paired {} bases; at most {} comparisons and {} candidates",
-                policy.overlaps,
-                policy.topology,
-                policy.resection,
-                policy.outer_end_policy,
-                policy.min_paired_bases,
-                policy.max_comparisons,
-                policy.max_candidates
-            ),
-            options.method,
-            options.scan_repeated_overlaps,
-            options.max_comparisons,
-            options.max_occurrences
-        ),
+        } => {
+            let mut instruction = format!(
+                "{} assembly: join {} into a {} construct.{}",
+                method_name(options.method),
+                oriented_sources(fragments, plan),
+                topology_text(policy.topology),
+                overlap_text(&policy.overlaps)
+            );
+            if let crate::cloning::overlap::assembly::Resection::Explicit { cuts } =
+                &policy.resection
+            {
+                instruction.push_str(&resection_text(
+                    "5′",
+                    cuts.iter().map(|cuts| (cuts.left, cuts.right)),
+                ));
+            }
+            if let crate::cloning::overlap::assembly::OuterEndPolicy::AllAccessibleEnds {
+                left,
+                right,
+            } = &policy.outer_end_policy
+            {
+                instruction.push_str(&format!(
+                    " Outer-end processing: left {left} nt, right {right} nt."
+                ));
+            }
+            instruction
+        }
         Operation::OverlapExtension {
             left,
             right,
             options,
         } => format!(
-            "Denature overlapping duplexes {} ({}) and {} ({}), reanneal left top/right bottom over {} bp, and extend both paired 3prime ends. Minimum terminal pairing {} bp. Retained strands preserve positional modifications; complementary synthesis is assumed unmodified. The selected geometry does not establish isolation, amplification efficiency or experimental success.",
+            "Overlap-extension PCR: combine {}{} and {}{} with {} bp overlap, then extend the paired 3′ ends.",
             source_name(&left.source, plan),
             if left.reverse {
-                "reverse complement"
+                " (reverse complement)"
             } else {
-                "forward"
+                ""
             },
             source_name(&right.source, plan),
             if right.reverse {
-                "reverse complement"
+                " (reverse complement)"
             } else {
-                "forward"
+                ""
             },
-            options.overlap,
-            options.min_paired_bases
+            options.overlap
         ),
         Operation::ReconstructRunProduct { template, origin } => format!(
-            "Reconstruct already-prepared saved material {} from originating step {}. Original independent target {}. Replay uses the retained origin plan unchanged, including its separate target and source declarations. Historical status and imported strand summaries do not grant chemical authority. This is material reuse, not a new execution of historical laboratory reactions, isolation or a supplier guarantee; all origin assumptions and incomplete findings remain applicable.",
+            "Use {} from step {} of the saved {} workflow.",
             source_name(template, plan),
             display_number(origin.selection.step_index),
             origin.target.name
         ),
-        Operation::ReconstructMaterial { template, .. } => format!(
-            "Retrieve saved material {} by replaying its original source and typed native recipe. Retain actual strands, termini, modifications and inherited limitations. This is material retrieval, not a new laboratory reaction, invented target check or evidence of isolation.",
-            source_name(template, plan)
-        ),
+        Operation::ReconstructMaterial { template, .. } => {
+            format!("Use saved material {}.", source_name(template, plan))
+        }
         Operation::DeclareSourceTermini {
             template,
             left,
             right,
         } => format!(
-            "Declare original intact linear duplex termini for {}: left 5prime {:?} / 3prime {:?}; right 5prime {:?} / 3prime {:?}. These are explicit source-material assumptions, not measured chemistry, imported proof, synthesis or repair of a physical intermediate.",
+            "Starting end chemistry for {}: left 5′ {:?} / 3′ {:?}; right 5′ {:?} / 3′ {:?}.",
             source_name(template, plan),
             left.five_prime,
             left.three_prime,
@@ -875,86 +931,66 @@ pub(crate) fn step_text(
             sources,
             request,
             selection,
-        } => topo_step_text(sources, request, selection, None, plan, &report)?,
+        } => topo_step_text(sources, request, selection, None, plan, report)?,
         Operation::CheckedTopo {
             sources,
             request,
             selection,
             policy,
-        } => topo_step_text(sources, request, selection, Some(policy), plan, &report)?,
+        } => topo_step_text(sources, request, selection, Some(policy), plan, report)?,
         Operation::TopoActions { sources, request } => {
-            topo_actions_step_text(sources, request, plan, &report)?
+            topo_actions_step_text(sources, request, plan, report)?
         }
-        Operation::PhysicalRecombine { sources, request } => format!(
-            "Completed lambda-derived BP/LR exchange of {} under the explicit active-substrate hypothesis, model {}. Select declared candidate {}, reciprocal component {}. All reciprocal components and actual inherited strands are reconstructed. This does not establish activity, isolation, host repair or experimental success.",
-            sources
-                .iter()
-                .enumerate()
-                .map(|(index, source)| format!(
-                    "parent {}: {}",
-                    index + 1,
-                    source_name(&source.source, plan)
-                ))
-                .collect::<Vec<_>>()
-                .join(", "),
-            request.hypothesis.model_version,
-            display_number(request.selection.candidate_id),
-            display_number(request.selection.component_id),
-        ),
+        Operation::PhysicalRecombine { sources, request } => {
+            let reaction = match &request.exchange {
+                crate::cloning::recombination::physical::Exchange::TwoParent(exchange) => {
+                    format!("{:?}", exchange.reaction)
+                }
+                crate::cloning::recombination::physical::Exchange::MultiSite(exchange) => {
+                    format!("{:?}", exchange.reaction.reaction)
+                }
+            };
+            format!(
+                "Gateway {} reaction: combine {}. Intended product {}.",
+                reaction.to_uppercase(),
+                sources
+                    .iter()
+                    .map(|source| source_name(&source.source, plan))
+                    .collect::<Vec<_>>()
+                    .join(" + "),
+                display_number(request.selection.component_id)
+            )
+        }
         Operation::MultiSiteRecombineReference {
             sources,
             request,
             selection,
         } => format!(
-            "Multi-parent {:?} reference exchange of {}. Declared full-context profile {} / {}; specificities {:?}. Candidate {}, component {}. All reciprocal components retained. Reference sequence agreement establishes neither physical chemistry nor kit success.",
+            "Reference-only {:?} exchange: {}. Intended product {}. Physical exchange is not modelled in this step.",
             request.reaction.reaction,
             sources
                 .iter()
-                .enumerate()
-                .map(|(index, source)| format!(
-                    "parent {}: {}",
-                    index + 1,
-                    source_name(&source.source, plan)
-                ))
+                .map(|source| source_name(&source.source, plan))
                 .collect::<Vec<_>>()
-                .join(", "),
-            request.reaction.profile.id,
-            request.reaction.profile.edition,
-            request.reaction.specificities,
-            selection.candidate_id + 1,
-            selection.component_id + 1
+                .join(" + "),
+            display_number(selection.component_id)
         ),
         Operation::RecombineReference {
             sources,
             request,
             selection,
         } => format!(
-            "Reference-only {:?} exchange of {} and {}. Profile {} / {}. Select candidate {}, component {}. Limits: {} input bases, {} comparisons, {} sites, {} combinations, {} candidates, {} components per candidate, {} product bases, {} report bytes. Annotation limits: {} work units, {} copied bytes, {} features, {} report bytes. All reciprocal components are reconstructed; reference agreement establishes neither physical chemistry, repair, efficacy nor experimental selection.",
+            "Reference-only {:?} exchange: {} + {}. Intended product {}. Physical exchange is not modelled in this step.",
             request.reaction,
             source_name(&sources[0], plan),
             source_name(&sources[1], plan),
-            request.profile.profile.id,
-            request.profile.profile.edition,
-            selection.candidate_id + 1,
-            selection.component_id + 1,
-            request.limits.max_input_bases,
-            request.limits.max_comparisons,
-            request.limits.max_sites,
-            request.limits.max_combinations,
-            request.limits.max_candidates,
-            request.limits.max_components_per_candidate,
-            request.limits.max_product_bases,
-            request.limits.max_report_bytes,
-            request.annotation_limits.max_work,
-            request.annotation_limits.max_copy_bytes,
-            request.annotation_limits.max_features,
-            request.annotation_limits.max_report_bytes
+            display_number(selection.component_id)
         ),
         Operation::DeclareSourceModifications {
             template,
             assumptions,
         } => format!(
-            "Declare source-generation modification assumptions for {}: Dam {:?}, Dcm {:?}, CpG {:?}. Documentary host: {}. This is an explicit three-mechanism generation model; it is not measured methylation or an imported physical-state claim.",
+            "Source methylation for {}: Dam {:?}, Dcm {:?}, CpG {:?}{}.",
             source_name(template, plan),
             assumptions.dam,
             assumptions.dcm,
@@ -962,11 +998,11 @@ pub(crate) fn step_text(
             assumptions
                 .host
                 .as_ref()
-                .map(|host| host.preset.name.as_str())
-                .unwrap_or("unspecified")
+                .map(|host| format!("; host {}", host.preset.name))
+                .unwrap_or_default()
         ),
         Operation::StagedDigest { template, request } => format!(
-            "Digest {} in {} stage(s): {}. {}",
+            "Digest {} in {} stages: {}. {}",
             source_name(template, plan),
             request.stages.len(),
             request
@@ -974,8 +1010,8 @@ pub(crate) fn step_text(
                 .iter()
                 .enumerate()
                 .map(|(index, stage)| format!(
-                    "stage {}: {}",
-                    index + 1,
+                    "{}: {}",
+                    display_number(index),
                     stage
                         .selection
                         .enzymes
@@ -987,7 +1023,7 @@ pub(crate) fn step_text(
                 .collect::<Vec<_>>()
                 .join("; "),
             if request.selected_path.is_empty() {
-                "Review the resulting fragments and choose the intended product.".to_string()
+                "Choose the intended fragment.".into()
             } else {
                 format!(
                     "Intended fragment path: {}.",
@@ -1003,27 +1039,24 @@ pub(crate) fn step_text(
         Operation::CheckedDigest {
             template,
             selection,
-            options,
+            fragment_index,
+            ..
+        }
+        | Operation::CatalogDigest {
+            template,
+            selection,
             fragment_index,
             ..
         } => format!(
-            "Checked digest of {} with {}; select fragment {} in top-reference cut order. Catalog edition {} and limits {} are pinned; unknown/impaired effects withhold products. No enzyme conditions or reaction completion are inferred.",
+            "Digest {} with {}. Keep fragment {}.",
             source_name(template, plan),
             selection
                 .enzymes
                 .iter()
-                .map(|e| e.enzyme.name.as_str())
+                .map(|entry| entry.enzyme.name.as_str())
                 .collect::<Vec<_>>()
-                .join(", "),
-            display_number(*fragment_index),
-            selection.catalog_edition,
-            format!(
-                "{} comparisons, {} sites, {} fragments, {} report bytes",
-                options.max_comparisons,
-                options.max_sites,
-                options.max_fragments,
-                options.max_report_bytes
-            )
+                .join(" + "),
+            display_number(*fragment_index)
         ),
         Operation::PcrWithMismatches {
             template,
@@ -1031,79 +1064,37 @@ pub(crate) fn step_text(
             reverse,
             options,
         } => format!(
-            "Intentional-mismatch PCR of {}. Oligos 5′→3′: {} (annealing {}; tail {}), {} (annealing {}; tail {}). Recorded binding/search policy: {}. Primer-derived changes are reconstructed; empirical amplification is not established.",
+            "Mutagenic PCR of {}. Primers 5′→3′:\n{}\n{}\nUp to {} primer mismatches; {} exact bases required at each 3′ end.",
             source_name(template, plan),
-            forward.ordered_sequence(),
-            forward.annealing.as_str(),
-            forward.tail,
-            reverse.ordered_sequence(),
-            reverse.annealing.as_str(),
-            reverse.tail,
-            format!(
-                "at most {} mismatches, {} exact 3prime bases required, {} binding hits, {} binding work units; {} pair checks, {} products, {} product bases",
-                options.binding.max_mismatches,
-                options.binding.min_three_prime_exact,
-                options.binding.max_hits,
-                options.binding.max_work,
-                options.max_pair_checks,
-                options.max_products,
-                options.max_product_bases
-            )
+            primer_text(forward),
+            primer_text(reverse),
+            options.binding.max_mismatches,
+            options.binding.min_three_prime_exact
         ),
         Operation::SelectedGoldenGate {
             templates,
             options,
             candidate_index,
             ..
-        } => format!(
-            "Key-bound Golden Gate with {:?}; inputs {}. Explicit candidate {}. Fresh native enumeration must match both declared sequence keys under policy {}. Finite one-copy search does not establish exhaustive reaction-mixture uniqueness; conditions and quantities are not specified by the molecular model.",
-            options.enzyme,
-            templates
-                .iter()
-                .map(|source| source_name(source, plan))
-                .collect::<Vec<_>>()
-                .join(", "),
-            display_number(*candidate_index),
-            format!(
-                "{} product; both orientations {}; {}–{} fragments, at most {} products and {} states",
-                if options.circular {
-                    "circular"
-                } else {
-                    "linear"
-                },
-                options.both_orientations,
-                options.min_fragments,
-                options.max_fragments,
-                options.max_products,
-                options.max_states
-            )
-        ),
-        Operation::GoldenGate {
+        }
+        | Operation::GoldenGate {
             templates,
             options,
             candidate_index,
         } => format!(
-            "Golden Gate with {:?}; inputs {}. Explicit candidate {} under search policy {}. Complete cleavage, orientation, cohesive ends and recognition-site removal are checked. One-copy fragment search does not establish exhaustive mixture uniqueness; reaction conditions and quantities are not specified by the molecular model.",
+            "Golden Gate assembly with {:?}: {}. Intended {} product {}.",
             options.enzyme,
             templates
                 .iter()
                 .map(|source| source_name(source, plan))
                 .collect::<Vec<_>>()
-                .join(", "),
-            display_number(*candidate_index),
-            format!(
-                "{} product; both orientations {}; {}–{} fragments, at most {} products and {} states",
-                if options.circular {
-                    "circular"
-                } else {
-                    "linear"
-                },
-                options.both_orientations,
-                options.min_fragments,
-                options.max_fragments,
-                options.max_products,
-                options.max_states
-            )
+                .join(" + "),
+            if options.circular {
+                "circular"
+            } else {
+                "linear"
+            },
+            display_number(*candidate_index)
         ),
         Operation::Pcr {
             template,
@@ -1112,53 +1103,39 @@ pub(crate) fn step_text(
             template_strand,
             ..
         } => format!(
-            "PCR of {} using the actual {:?} template frame. Primers 5′→3′:\n{}: {} (annealing {}; 5′ tail {})\n{}: {} (annealing {}; 5′ tail {}).\nThe molecular model does not specify reaction conditions, enzyme choice or quantities.",
+            "PCR of {}{}. Primers 5′→3′:\n{}\n{}",
             source_name(template, plan),
-            template_strand,
-            forward.name,
-            forward.ordered_sequence(),
-            forward.annealing.as_str(),
-            forward.tail,
-            reverse.name,
-            reverse.ordered_sequence(),
-            reverse.annealing.as_str(),
-            reverse.tail
-        ),
-        Operation::CatalogDigest {
-            template,
-            selection,
-            fragment_index,
-            ..
-        } => format!(
-            "Catalog-pinned complete digest of {}. Enzymes: {}. Exact identities and cleavage geometry remain bound to the selected catalogue records. Select fragment {} in top-reference cut ordering. The embedded catalog pin is checked; complete cleavage/conditions remain assumptions. Supplier documentary observations do not prove methylation compatibility, reaction kinetics or experimental completion.",
-            source_name(template, plan),
-            selection
-                .enzymes
-                .iter()
-                .map(|entry| entry.enzyme.name.as_str())
-                .collect::<Vec<_>>()
-                .join(", "),
-            display_number(*fragment_index)
+            if *template_strand == crate::chemistry::Strand::Bottom {
+                " (reverse-complement template)"
+            } else {
+                ""
+            },
+            primer_text(forward),
+            primer_text(reverse)
         ),
         Operation::Digest {
             template,
             enzymes,
             fragment_index,
         } => format!(
-            "Complete restriction digest of {} with {}. Select fragment {} in ascending top-reference cut order. Cleavage assumes compatible conditions and no blocking methylation.",
+            "Digest {} with {}. Keep fragment {}.",
             source_name(template, plan),
-            enzymes.join(", "),
+            enzymes.join(" + "),
             display_number(*fragment_index)
         ),
         Operation::TreatEnds {
             template,
             treatment,
         } => format!(
-            "Terminal {treatment:?} treatment of {}. Internal nick repair is not assumed; reaction conditions and quantities are not specified by the molecular model.",
+            "{} the 5′ ends of {}.",
+            match treatment {
+                crate::chemistry::EndTreatment::Phosphorylate => "Phosphorylate",
+                crate::chemistry::EndTreatment::Dephosphorylate => "Dephosphorylate",
+            },
             source_name(template, plan)
         ),
         Operation::Tail3Prime { template, base } => format!(
-            "Append one {} nucleotide to BOTH strand3′ ends of {}. Requires reconstructed blunt linear DNA and accessible3′-OH. Retain5′ chemistry and internal nicks. No template ancestry, enzyme kinetics or commercial kit activity is inferred.",
+            "Add one {} nucleotide to both strand 3′ ends of {}.",
             base.as_str(),
             source_name(template, plan)
         ),
@@ -1168,30 +1145,21 @@ pub(crate) fn step_text(
             circular,
             options,
         } => format!(
-            "{:?} profiled ordered overlap assembly: {}. Homology lengths {:?}bp; {} product. Explicit orientations are checked. Vendor recommendations are advisory; reagent compatibility, completion and uniqueness remain unestablished. Options {}.",
-            options.method,
-            fragments
-                .iter()
-                .map(|f| format!(
-                    "{} ({})",
-                    source_name(&f.source, plan),
-                    if f.reverse {
-                        "reverse complement"
-                    } else {
-                        "forward"
-                    }
-                ))
-                .collect::<Vec<_>>()
-                .join(" -> "),
-            overlaps,
-            if *circular { "circular" } else { "linear" },
-            format!(
-                "scan repeated overlaps {}; at most {} comparisons and {} occurrences",
-                options.scan_repeated_overlaps, options.max_comparisons, options.max_occurrences
-            )
+            "{} reference-only sequence join: {}. {} product.{}",
+            method_name(options.method),
+            oriented_sources(fragments, plan),
+            if *circular { "Circular" } else { "Linear" },
+            overlap_text(overlaps)
         ),
         Operation::RepairEnds { template, method } => format!(
-            "End repair {method:?} of {}. Reconstruct explicit 3′ fill-in/exonuclease changes. Five-prime chemistry and internal nicks remain unchanged; conditions, reagents and empirical success are not established.",
+            "{} of {}.",
+            match method {
+                crate::chemistry::EndRepairMethod::FillFivePrimeOverhangs =>
+                    "Fill in the 5′ overhangs",
+                crate::chemistry::EndRepairMethod::RemoveThreePrimeOverhangs =>
+                    "Remove the 3′ overhangs",
+                crate::chemistry::EndRepairMethod::Blunt => "Blunt the ends",
+            },
             source_name(template, plan)
         ),
         Operation::AnnealOligos {
@@ -1200,71 +1168,56 @@ pub(crate) fn step_text(
             options,
             candidate_index,
         } => format!(
-            "Anneal declared 5′→3′ ssDNA inputs {} and {}.\nTop ordered oligo 5′→3′: {} (5′ {:?}; 3′ {:?}).\nBottom ordered oligo 5′→3′: {} (5′ {:?}; 3′ {:?}).\nSelect candidate {} under policy {}. Exact antiparallel pairing and placement alternatives are reconstructed. Terminal chemistry is an explicit assumption; annealing performs no ligation or implicit phosphorylation.",
+            "Anneal {} + {}.\nTop oligo 5′→3′: {} (5′ {:?}; 3′ {:?}).\nBottom oligo 5′→3′: {} (5′ {:?}; 3′ {:?}).\nIntended annealing product {}.",
             source_name(top, plan),
             source_name(bottom, plan),
-            verification::output::protocol_oligo_sequence(plan, &report, top, index)
-                .unwrap_or("Unresolved or unsupported bound oligo sequence"),
+            verification::output::protocol_oligo_sequence(plan, report, top, index)
+                .unwrap_or("Sequence unavailable"),
             options.top_chemistry.five_prime,
             options.top_chemistry.three_prime,
-            verification::output::protocol_oligo_sequence(plan, &report, bottom, index)
-                .unwrap_or("Unresolved or unsupported bound oligo sequence"),
+            verification::output::protocol_oligo_sequence(plan, report, bottom, index)
+                .unwrap_or("Sequence unavailable"),
             options.bottom_chemistry.five_prime,
             options.bottom_chemistry.three_prime,
-            display_number(*candidate_index),
-            format!(
-                "minimum {} paired bases; at most {} comparisons and {} candidates",
-                options.min_paired_bases, options.max_comparisons, options.max_candidates
-            )
+            display_number(*candidate_index)
         ),
         Operation::Ligate {
             fragments,
             circular,
             allow_nicked,
-            options,
+            ..
         } => format!(
-            "Ordered intended ligation plus bounded alternative enumeration: {}. {} topology; nicks allowed {}. Exactly one copy of every declared fragment. Up to {} operands are enumerated with at most {} paths, {} retained products, {} product bases, {} report bytes and {} work units. Intended material remains distinct from alternatives; no product isolation, probabilities or experimental success is inferred.",
-            fragments
-                .iter()
-                .map(|f| format!(
-                    "{} ({})",
-                    source_name(&f.source, plan),
-                    if f.reverse { "reverse" } else { "forward" }
-                ))
-                .collect::<Vec<_>>()
-                .join(", "),
+            "Ligate {} into a {} construct.{}",
+            oriented_sources(fragments, plan),
             if *circular { "circular" } else { "linear" },
-            allow_nicked,
-            options.max_enumeration_fragments,
-            options.max_path_checks,
-            options.max_products,
-            options.max_total_product_bases,
-            options.max_report_bytes,
-            options.max_work
+            if *allow_nicked {
+                " Nicked products are allowed."
+            } else {
+                ""
+            }
         ),
         Operation::Overlap {
             fragments,
             overlaps,
             circular,
         } => format!(
-            "Ordered overlap assembly: {}. Junction overlaps {overlaps:?} bp; {} product. Reagent conditions and quantities are not specified by the molecular model.",
+            "Reference-only sequence join: {}. {} product.{}",
             fragments
                 .iter()
                 .map(|source| source_name(source, plan))
                 .collect::<Vec<_>>()
-                .join(", "),
-            if *circular { "circular" } else { "linear" }
+                .join(" → "),
+            if *circular { "Circular" } else { "Linear" },
+            overlap_text(overlaps)
         ),
     })
 }
 
 fn status_text(status: Status) -> &'static str {
     match status {
-        Status::Invalid => "DRAFT - INVALID: do not use as a validated protocol",
-        Status::Incomplete => "DRAFT - INCOMPLETE: scientific checks are unresolved",
-        Status::ConsistentUnderAssumptions => {
-            "Consistent under assumptions - laboratory review required"
-        }
+        Status::Invalid => "DRAFT - INVALID",
+        Status::Incomplete => "DRAFT - INCOMPLETE",
+        Status::ConsistentUnderAssumptions => "Sequence and step checks passed",
     }
 }
 
@@ -1325,84 +1278,118 @@ fn ligation_path(
         .collect::<Vec<_>>()
         .join(" -> ")
 }
-fn ligation_evidence_text(
+pub(crate) fn duplex_text(summary: &DuplexSummary) -> String {
+    let end = |end: &crate::chemistry::End| {
+        let shape = match end.polarity {
+            crate::chemistry::Polarity::Blunt => "blunt".into(),
+            crate::chemistry::Polarity::FivePrime => format!("5′ overhang {}", end.overhang),
+            crate::chemistry::Polarity::ThreePrime => format!("3′ overhang {}", end.overhang),
+        };
+        format!(
+            "{shape}; 5′ terminus {:?}, 3′ terminus {:?}",
+            end.chemistry.five_prime, end.chemistry.three_prime
+        )
+    };
+    let mut lines = vec![format!(
+        "Top strand: {} nt; bottom strand: {} nt.",
+        summary.top_length, summary.bottom_length
+    )];
+    if let Some((left, right)) = &summary.ends {
+        lines.push(format!("Left end: {}", end(left)));
+        lines.push(format!("Right end: {}", end(right)));
+    }
+    let nicks = if summary.nicks.is_empty() {
+        "none".into()
+    } else {
+        summary
+            .nicks
+            .iter()
+            .map(|nick| {
+                format!(
+                    "{:?} strand {} (5′ {:?}; 3′ {:?})",
+                    nick.strand,
+                    if nick.position == 0 {
+                        "at the origin".into()
+                    } else {
+                        format!("after reference base {}", nick.position)
+                    },
+                    nick.chemistry.five_prime,
+                    nick.chemistry.three_prime
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    lines.push(format!("Retained nicks: {nicks}"));
+    if summary.covalently_closed_in_model {
+        lines.push("Covalently closed.".into());
+    }
+    lines.join("\n")
+}
+pub(crate) fn ligation_evidence_text(
     plan: &DesignPlan,
     e: &verification::evidence::LigationOutcomeEvidence,
 ) -> Result<String, Error> {
     use io::Write as _;
     e.validate_documentary()?;
-    let r = &e.report;
+    let report = &e.report;
     let mut out = TopoText(Vec::new());
-    writeln!(out,"LIGATION INTENDED PATH AND ALTERNATIVES. Exactly one copy of every declared fragment, declared {:?} topology and explicit nick policy only. No partial assemblies, additional copy numbers, vector-only/self-ligation, multimers, concentrations, kinetics, yields or isolation. Alternatives do not establish target success. No probabilities are assigned.",r.intended.topology).map_err(|_|Error::TooLarge)?;
-    writeln!(out,"Scope: {} source fragments; enumeration fragment limit {}; checked paths {}; incompatible {}; unresolved {}; withheld products {}; enumeration complete {}; exhaustive within this scope only {}. Limits {:?}. Retained bases {}; work {}.",r.sources.len(),r.request.options.max_enumeration_fragments,r.paths_checked,r.incompatible_paths,r.unresolved_paths,r.withheld_products,r.enumeration_complete,r.exhaustive_within_scope,r.limits,r.retained_product_bases,r.work).map_err(|_|Error::TooLarge)?;
-    writeln!(out,"Request limits: paths {}, products {}, product bases {}, report bytes {}, work {}. Alternative product sequences are attached as FASTA; their topology, ends, nicks and modification state are described below.",r.request.options.max_path_checks,r.request.options.max_products,r.request.options.max_total_product_bases,r.request.options.max_report_bytes,r.request.options.max_work).map_err(|_|Error::TooLarge)?;
-    for (index, b) in e.bindings.iter().enumerate() {
-        writeln!(
-            out,
-            "Operand {}: {}.",
-            index + 1,
-            source_name(&b.source, plan)
-        )
-        .map_err(|_| Error::TooLarge)?;
-    }
-    for (i, p) in std::iter::once(&r.intended)
-        .chain(&r.alternatives)
+    writeln!(
+        out,
+        "Intended ligation and alternative products. One copy of each of the {} fragments.",
+        report.sources.len()
+    )
+    .map_err(|_| Error::TooLarge)?;
+    for (index, product) in std::iter::once(&report.intended)
+        .chain(&report.alternatives)
         .enumerate()
     {
-        let label = if i == 0 {
+        let label = if index == 0 {
             "Intended path".into()
         } else {
-            format!("Alternative {i}")
+            format!("Alternative {index}")
         };
         writeln!(
             out,
-            "{label}: {}. {:?}; {} reference bases. {}",
-            ligation_path(&p.path, e, plan),
-            p.topology,
-            p.sequence.len(),
-            p.duplex.summary()?.describe()
+            "{label}: {}. {}; {} bp.\n{}",
+            ligation_path(&product.path, e, plan),
+            topology_text(product.topology),
+            product.sequence.len(),
+            duplex_text(&product.duplex.summary()?)
         )
         .map_err(|_| Error::TooLarge)?;
-        write!(out,"Actual modifications: known modified {}, unknown eligible {}, known unmodified {}. Generation provenance: ",p.modifications.known_modified,p.modifications.unknown_eligible,p.modifications.known_unmodified).map_err(|_|Error::TooLarge)?;
-        for (index, generation) in p.modifications.generation.iter().enumerate() {
-            write!(
-                out,
-                "source {}: host {}; Dam {:?}, Dcm {:?}, CpG {:?}; ",
-                index + 1,
-                generation
-                    .assumptions
-                    .host
-                    .as_ref()
-                    .map(|host| host.preset.name.as_str())
-                    .unwrap_or("unspecified"),
-                generation.assumptions.dam,
-                generation.assumptions.dcm,
-                generation.assumptions.cpg
-            )
-            .map_err(|_| Error::TooLarge)?;
-        }
-        writeln!(out, ".").map_err(|_| Error::TooLarge)?;
         writeln!(
             out,
-            "Top strand 5prime to 3prime: {}
-Bottom strand 5prime to 3prime: {}",
-            p.duplex.top.as_str(),
-            p.duplex.bottom.as_str()
+            "Methylation (Dam/Dcm/CpG): modified {}, unknown {}, unmodified {}.",
+            product.modifications.known_modified,
+            product.modifications.unknown_eligible,
+            product.modifications.known_unmodified
         )
         .map_err(|_| Error::TooLarge)?;
     }
-    for x in &r.unresolved_examples {
+    if !report.enumeration_complete || !report.exhaustive_within_scope || !report.limits.is_empty()
+    {
+        writeln!(out, "Alternative-product search is incomplete.").map_err(|_| Error::TooLarge)?;
+    }
+    if report.unresolved_paths > 0 || report.withheld_products > 0 {
+        writeln!(
+            out,
+            "{} unresolved paths; {} products could not be calculated.",
+            report.unresolved_paths, report.withheld_products
+        )
+        .map_err(|_| Error::TooLarge)?;
+    }
+    for unresolved in &report.unresolved_examples {
         writeln!(
             out,
             "Unresolved path {}: {}",
-            ligation_path(&x.path, e, plan),
-            x.reason
+            ligation_path(&unresolved.path, e, plan),
+            unresolved.reason
         )
         .map_err(|_| Error::TooLarge)?;
     }
-    writeln!(out,"Unresolved examples retained {} of {}; examples truncated {}. Unresolved paths and withheld products are not absent alternatives.",r.unresolved_examples.len(),r.unresolved_paths,r.unresolved_examples_truncated).map_err(|_|Error::TooLarge)?;
-    for w in &r.warnings {
-        writeln!(out, "Scope note: {w}").map_err(|_| Error::TooLarge)?;
+    if report.unresolved_examples_truncated {
+        writeln!(out, "Additional unresolved paths are omitted.").map_err(|_| Error::TooLarge)?;
     }
     out.finish()
 }
@@ -2212,7 +2199,6 @@ fn export_protocol_pdf_checked_inner(
     }
 
     layout.paragraph_size(&plan.name, 21.0, GREEN)?;
-    layout.paragraph("Computed sequence/chemistry checks. Reaction conditions, quantities and experimental outcome require laboratory review.")?;
     layout.paragraph(&format!(
         "Target: {} | {} symbols | {:?} {:?}",
         target.name,
@@ -2221,7 +2207,7 @@ fn export_protocol_pdf_checked_inner(
         target.sequence.alphabet()
     ))?;
     layout.heading("Starting materials")?;
-    for (index, input) in plan.inputs.iter().enumerate() {
+    for (index, input) in checked.starting_materials() {
         layout.paragraph(&format!(
             "Source {}: {} | {} symbols | {:?}",
             index + 1,
@@ -2266,8 +2252,6 @@ fn export_protocol_pdf_checked_inner(
                 for line in evidence.protocol_lines()? {
                     layout.paragraph(&line)?;
                 }
-            } else {
-                layout.paragraph("Documentary reaction conditions unassessed: no explicit formulation/buffer/temperature/time choices were declared. Complete cleavage remains an explicit molecular assumption.")?;
             }
         }
         if let Some(review) = report
@@ -2292,9 +2276,6 @@ fn export_protocol_pdf_checked_inner(
             }
             layout.golden_gate_attachment(index, evidence)?;
         }
-        if matches!(step, Operation::Digest { .. }) {
-            layout.paragraph("Documentary reaction conditions unsupported for uncatalogued Digest: use an exact catalog selection to retain formulation-specific choices.")?;
-        }
         if let Some(exchange) = report
             .step_reports
             .iter()
@@ -2304,12 +2285,6 @@ fn export_protocol_pdf_checked_inner(
             for line in exchange.protocol_lines()? {
                 layout.paragraph(&line)?;
             }
-        }
-        if matches!(
-            step,
-            Operation::GoldenGate { .. } | Operation::SelectedGoldenGate { .. }
-        ) {
-            layout.paragraph("Golden Gate mixture documentary conditions unassessed: supplier formulations, buffer, temperature schedule, ligase, duration and star-activity compatibility are not assessed.")?;
         }
 
         if let Some(topo) = report
@@ -2397,22 +2372,27 @@ fn export_protocol_pdf_checked_inner(
                     geometry,
                 ) => {
                     geometry.validate_documentary()?;
-                    layout.paragraph_size(&format!("Actual3′ resection left/right {}/{} nt. Retained top/bottom {}/{} nt; bottom start {}. Unchanged5′ groups left/right {:?}/{:?};3′ groups {:?}/{:?}. Detailed copied/removed strand mappings remain in the reconstruction report.",geometry.cuts.left,geometry.cuts.right,geometry.product.top.len(),geometry.product.bottom.len(),geometry.product.bottom_start,geometry.product.left.five_prime,geometry.product.right.five_prime,geometry.product.left.three_prime,geometry.product.right.three_prime),9.0,INK)?;
+                    if let Some(text) = verification::output::processing_text(&entry.evidence) {
+                        layout.paragraph_size(&text, 9.0, INK)?;
+                    }
                 }
                 verification::evidence::PhysicalProcessingEvidence::HomologyAnnealing(geometry) => {
                     geometry.validate_documentary()?;
-                    layout.paragraph_size(&format!("Annealed diagnostic: {} separate surviving strands, {} junctions; gapless paired view {}, terminal search complete {}. No assembled private material. Missing strand intervals remain gaps, not filled bases.",geometry.segments.len(),geometry.junctions.len(),geometry.paired_diagnostic.is_some(),geometry.terminal_search_complete),9.0,INK)?;
-                    for j in &geometry.junctions {
-                        layout.paragraph_size(&format!("Sources {} → {}, homology {} bp. Unsealed top [{}..{})3′{:?}/5′{:?}, bottom [{}..{})5′{:?}/3′{:?}. Equal boundaries are nicks. Circular coordinates are unwrapped to preserve actual gap lengths.",j.left_source+1,j.right_source+1,j.overlap,j.top.start,j.top.end,j.top.three_prime,j.top.five_prime,j.bottom.start,j.bottom.end,j.bottom.five_prime,j.bottom.three_prime),9.0,INK)?;
+                    if let Some(text) = verification::output::processing_text(&entry.evidence) {
+                        layout.paragraph_size(&text, 9.0, INK)?;
                     }
                 }
                 verification::evidence::PhysicalProcessingEvidence::HomologyAssembly(geometry) => {
                     geometry.validate_documentary()?;
-                    layout.paragraph_size(&format!("Homology assembly physical evidence: selected product top length {:?}; terminal search complete {}; incomplete {}; comparisons {}. Full strand/resection/mapping evidence remains in the retained report.", geometry.product.as_ref().map(|product|product.top.len()), geometry.terminal_search_complete, geometry.incomplete, geometry.comparisons), 9.0, INK)?;
+                    if let Some(text) = verification::output::processing_text(&entry.evidence) {
+                        layout.paragraph_size(&text, 9.0, INK)?;
+                    }
                 }
                 verification::evidence::PhysicalProcessingEvidence::OverlapExtension(geometry) => {
                     geometry.validate_documentary()?;
-                    layout.paragraph_size(&format!("Reciprocal extension evidence: selected homology {} bp; retained terminal pairings {:?}; complete {}; unique within terminal model {}; {} comparisons. Exact copied/synthesized strand mappings are retained in the reconstruction report.", geometry.options.overlap, geometry.terminal_pairings.overlaps, geometry.terminal_pairings.complete, geometry.terminal_pairings.unique, geometry.terminal_pairings.comparisons), 9.0, INK)?;
+                    if let Some(text) = verification::output::processing_text(&entry.evidence) {
+                        layout.paragraph_size(&text, 9.0, INK)?;
+                    }
                 }
                 verification::evidence::PhysicalProcessingEvidence::TopoActions(evidence) => layout
                     .paragraph_size(
@@ -2484,34 +2464,28 @@ fn export_protocol_pdf_checked_inner(
                 .get("duplex_model")
                 .and_then(|s| serde_json::from_str::<DuplexSummary>(s).ok())
             {
-                layout.paragraph_size(&summary.describe(), 9.0, INK)?;
+                layout.paragraph_size(&duplex_text(&summary), 9.0, INK)?;
             }
         } else {
             layout.paragraph_size("No reconstructed product for this step. Review its typed outcome and direct dependencies; independent later steps are reported separately.",9.0,RED)?;
         }
     }
-    layout.heading("Verification findings")?;
-    for finding in &report.findings {
-        layout.paragraph(&format!("- {}", finding.summary()))?;
-        for citation in &finding.citations {
-            layout.paragraph_size(
-                &format!("{} · {}", citation.source, citation.locator),
-                9.0,
-                INK,
-            )?;
+    let notes = verification::output::protocol_notes(plan, report);
+    if !notes.is_empty() {
+        layout.heading("Checks to resolve")?;
+        for note in notes {
+            layout.paragraph(&note)?;
         }
     }
-    layout.heading("Assumptions and limits")?;
-    for assumption in &report.assumptions {
-        layout.paragraph(&format!("- {assumption}"))?;
+    let missing = verification::output::missing_settings(plan, report);
+    if !missing.is_empty() {
+        layout.heading("Reaction settings not specified")?;
+        for setting in missing {
+            layout.paragraph(&setting)?;
+        }
     }
-    layout.paragraph(&format!(
-        "Exhaustive alternative-product search: {}",
-        report.exhaustive_alternative_search
-    ))?;
     if let Some(appendix) = checked.appendix() {
         layout.heading("Declared reaction quantities")?;
-        layout.paragraph("Arithmetic for the declared reaction subset is separate from molecular verification. Unlisted operations and omitted reagents remain unspecified.")?;
         for line in &appendix.paragraphs {
             layout.paragraph(line)?;
         }
@@ -2523,14 +2497,6 @@ fn export_protocol_pdf_checked_inner(
             }
         }
     }
-    layout.heading("Laboratory details to complete before use")?;
-    layout.paragraph(if checked.appendix().is_some() {
-        "The appendix records only explicitly declared quantities. Review all unlisted operations/reagents, stock measurements, buffer, temperature/time program, purification/selection and experimental confirmation. Arithmetic does not validate chemical suitability or laboratory outcome."
-    } else {
-        "Record reaction volumes, material quantities/concentrations, enzymes/reagents, buffer, temperature/time program, purification/selection and experimental confirmation. These are not supplied or validated by the sequence model."
-    })?;
-    layout.heading("Source context")?;
-    layout.paragraph(&format!("Plan: {}\nTarget: {}", plan.name, target.name))?;
     let mut map_warnings = Vec::new();
     match svg::layout_map(target) {
         Ok(scene) => {

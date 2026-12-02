@@ -538,12 +538,14 @@ impl Report {
         }
         Ok(())
     }
-    pub fn protocol_lines(&self) -> Result<Vec<String>, Error> {
+    pub fn protocol_lines(
+        &self,
+        formulations: &[super::FormulationAssessment],
+    ) -> Result<Vec<String>, Error> {
         self.validate()?;
         let mut lines = vec![
-            STATEMENT.into(),
             format!(
-                "Declared component volume: {} nL{}; glycerol: {} nL{}.",
+                "Component volume: {} nL{}; glycerol: {} nL{}.",
                 self.component_volume.known.canonical(),
                 if self.component_volume.complete {
                     ""
@@ -558,29 +560,33 @@ impl Report {
                 }
             ),
             format!(
-                "Known glycerol contribution (v/v): {}; final glycerol fraction: {}.",
-                self.known_glycerol_fraction
-                    .map_or_else(|| "Unknown".into(), |value| value.to_string()),
+                "Final glycerol (v/v): {}.",
                 self.final_glycerol_fraction
-                    .map_or_else(|| "Unknown".into(), |value| value.to_string())
+                    .map_or_else(|| "unspecified".into(), |value| value.to_string())
             ),
         ];
-        for enzyme in &self.enzymes {
+        for (index, enzyme) in self.enzymes.iter().enumerate() {
+            let name = formulations
+                .iter()
+                .find(|form| form.enzyme_id == enzyme.enzyme_id)
+                .and_then(|form| form.formulation.as_ref())
+                .map(|form| form.name.clone())
+                .unwrap_or_else(|| format!("Enzyme {}", index + 1));
             lines.push(format!(
-                "Enzyme {} ({}): {} U{}; U/µg: {}.",
-                enzyme.enzyme_id,
-                enzyme
-                    .formulation_id
-                    .as_deref()
-                    .unwrap_or("formulation unspecified"),
+                "{name}: {} U{}; U/µg {}.",
                 enzyme.known_units,
                 if enzyme.complete { "" } else { " (partial)" },
                 enzyme
                     .units_per_microgram
-                    .map_or_else(|| "Unknown".into(), |value| value.to_string())
+                    .map_or_else(|| "unspecified".into(), |value| value.to_string())
             ));
+            if enzyme.component_ids.is_empty() {
+                lines.push(format!("{name}: stock amount not specified."));
+            }
         }
-        lines.extend(self.unknowns.iter().cloned());
+        if !self.components_complete {
+            lines.push("Some reaction components are not specified.".into());
+        }
         Ok(lines)
     }
 }

@@ -12,9 +12,10 @@ The foundation comprises shared `collagene-model` document/location types, a nat
 
 This is a target specification and implementation proposal. Priority controls delivery order within the agreed scope. Library candidates below need dependency, license, target-build, and correctness checks before adoption.
 
-## Cloning-workflow prototype — current GUI
+## Workflow documents — current GUI
 
-The [current prototype](design/CLONING_WORKFLOW_PROTOTYPE.md) is deployed on8082.
+The [initial prototype design](design/CLONING_WORKFLOW_PROTOTYPE.md) established the
+workflow document layout used on8082.
 Sequence/workflow documents share tabs and Documents navigation. Plasmid name,
 File and viewer controls share one row; Sequence and Map toggle independently,
 with at least one visible. Create is in the shared context menu. View fits its available pane height; it has
@@ -25,15 +26,14 @@ accept normalized IUPAC DNA (including degenerate bases) up to1,000 bases, rejec
 invalid edits/pastes without truncation, and preserve the input caret.
 
 New workflows start in Workflow builder. Collect components, set order/orientation,
-add spacers and choose a method. The supported PCR + HiFi method derives the native
-workflow and keeps it consistent after builder edits. Incomplete drafts clear
+add spacers and choose a method. The method families below derive the native
+workflow and keep it consistent after builder edits. Incomplete drafts clear
 stale steps. Manual workflow edits disable the builder while preserving its
 configuration; enable/disable controls are hidden. Workflow-only documents open
 Workflow directly. Component/result maps show captured annotations and respond to
 Reverse. Relative scale beside Circular product gives component/result maps a
-shared base-pair scale. Current internal workflow files use encoding3; other internal versions
-are rejected without compatibility adapters. Method coverage is the next batch
-below. A graph editor and database/MCP integration of these tabs remain deferred.
+shared base-pair scale. Workflow files are explicitly versioned; unsupported
+internal versions are rejected without compatibility adapters. A graph editor and database/MCP integration of these tabs remain deferred.
 
 ## Current goal — common Workflow builder methods and protocol viewer
 
@@ -85,6 +85,26 @@ Implementation order:
    alternatives, stale results and protocol escaping/output. Coordinate one
    native/WASM integration batch and normal development preview build. No broad
    browser regression pass; the user's inspection is primary product acceptance.
+
+Source integration now contains the method selector, actual native source/fragment
+and oligo-pairing choices, explicit Gateway source-path adoption, declared TA
+terminal bases, and inverse-PCR edit targets. Primer/template sources remain
+immutable. Generated protocol targets are native-bound to the declaration;
+workflow-only protocols use the reconstructed final product. Preview/export
+lifetime guards invalidate changed workflows, and HTML previews are sandboxed.
+The current internal workflow encoding is4 and calculation schema161; superseded
+internal encodings are rejected, without fallback decoding. Native and WASM compilation and82 distinct focused native cases pass, covering
+all method families, primer/strand geometry, wrapped source fragments, retained
+cloning-site flanks, alternative products, protocol output and stale-result guards.
+Reversed templates use actual bottom-frame PCR with native paired source
+declarations; target checks remain strict. Restriction/PCR fragment choices
+explicitly retain cloning-site flanks in the intended construct. The frontend staging and native-payload gates, desktop compilation and scoped
+protocol/download check also pass. The isolated browser exercised native import,
+HiFi workflow generation, HTML preview/download, PDF download and refreshed output
+after a builder edit without console errors. The matching frontend/backend is
+deployed at http://beagle:8082. This implementation batch is complete; graphical
+and installed-platform product acceptance remains with the user.
+[Integration record](audits/common-workflows-current.md).
 
 This batch excludes inventory/freezers/ELN, automation, workflow scheduling,
 mobile redesign, external scientific executables and the deferred graph editor.

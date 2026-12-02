@@ -254,57 +254,54 @@ impl Review {
     }
     pub fn protocol_lines(&self) -> Result<Vec<String>, Error> {
         self.validate_binding(&self.context_revision)?;
-        let mut lines = vec![
-            format!(
-                "Parental-template treatment advice · PCR step{} · plan{}",
-                self.binding.pcr_step + 1,
-                self.binding.plan_revision
-            ),
-            SCOPE.into(),
-        ];
+        let mut lines = vec![format!(
+            "DpnI treatment after PCR step {}.",
+            self.binding.pcr_step + 1
+        )];
         match &self.state {
             ReviewState::Unavailable { reason } => {
-                lines.push(format!("Eligibility unavailable: {reason}"))
+                lines.push(format!("DpnI eligibility unavailable: {reason}"))
             }
             ReviewState::Assessed {
                 parent,
                 product,
                 conditions,
             } => {
-                for (role, evidence) in [("Parent", parent), ("New PCR product", product)] {
-                    lines.push(format!("{role}: actual state {}; recognition scan complete={}; eligibility fully determined={}; {} retained sites; {} charged comparisons.",evidence.source_revision,evidence.complete,evidence.products_determined,evidence.sites.len(),evidence.comparisons));
-                    for site in &evidence.sites {
+                use crate::chemistry::methylation::Outcome;
+                for (role, evidence) in [("Parent", parent), ("PCR product", product)] {
+                    let eligible = evidence
+                        .sites
+                        .iter()
+                        .filter(|site| site.outcome == Outcome::PermittedUnderProfile)
+                        .count();
+                    let unresolved = evidence
+                        .sites
+                        .iter()
+                        .filter(|site| matches!(site.outcome, Outcome::Unknown | Outcome::Impaired))
+                        .count();
+                    lines.push(format!(
+                        "{role}: {eligible} of {} GATC sites eligible for DpnI.",
+                        evidence.sites.len()
+                    ));
+                    if unresolved > 0 {
                         lines.push(format!(
-                            "{role} GATC at{}; nominal typed cut placements {:?}; {:?}: {}",
-                            site.recognition_start, site.cuts, site.outcome, site.reason
+                            "{role}: {unresolved} sites have unresolved cleavage."
                         ));
                     }
-                    lines.extend(evidence.limits.iter().cloned());
+                    if !evidence.complete || !evidence.products_determined {
+                        lines.push(format!("{role}: DpnI eligibility analysis is incomplete."));
+                    }
                 }
                 if let Some(report) = conditions {
-                    lines.push(format!("Documentary conditions {:?}; request {}; buffer {}; temperature {} mC; incubation {} minutes. Activity evidence is not cleavage completion.",report.documentary_status,report.request_revision,report.options.buffer,report.options.temperature_milli_c,report.options.incubation_minutes));
-                    for formulation in &report.formulations {
-                        lines.push(format!(
-                            "Exact formulation evidence: {}",
-                            serde_json::to_string(formulation)
-                                .map_err(|error| Error::Format(error.to_string()))?
-                        ));
-                    }
-                    if let Some(setup) = &report.setup {
-                        lines.extend(setup.protocol_lines()?);
-                    }
-                    for source in &report.sources {
-                        lines.push(format!(
-                            "Condition source: {} · {}",
-                            source.url, source.edition
-                        ));
-                    }
+                    lines.extend(conditions::source::reaction_lines(report)?);
+                } else {
+                    lines.push("DpnI buffer and incubation are not specified.".into());
                 }
             }
         }
-        lines.push("Template absence: NotEstablished. No purification, isolation or colony-background claim.".into());
+        lines.push("Template removal: not assessed.".into());
         for citation in &self.citations {
-            lines.push(format!("Source: {} · {}", citation.url, citation.locator));
+            lines.push(citation.url.clone());
         }
         Ok(lines)
     }

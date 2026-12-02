@@ -1,0 +1,170 @@
+//! Method selection and shared homology/Type IIS settings.
+use super::view::Handle;
+use collagene_core::{
+    cloning::{golden_gate::GoldenGateEnzyme, overlap::profiles::OverlapMethod},
+    planning::workflow::BuilderMethod,
+};
+use leptos::prelude::*;
+
+#[component]
+pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
+    let changed = move |event| {
+        let value = event_target_value(&event);
+        handle.builder_apply(|workflow| {
+            let mut method = match value.as_str() {
+                "" => None,
+                "hifi" => Some(BuilderMethod::PcrOverlap {
+                    method: OverlapMethod::HiFi,
+                    overlap: 20,
+                }),
+                "gibson" => Some(BuilderMethod::PcrOverlap {
+                    method: OverlapMethod::Gibson,
+                    overlap: 20,
+                }),
+                "infusion" => Some(BuilderMethod::PcrOverlap {
+                    method: OverlapMethod::InFusion,
+                    overlap: 15,
+                }),
+                "goldengate" => Some(BuilderMethod::GoldenGate(Default::default())),
+                "ligation" => Some(BuilderMethod::RestrictionLigation(Default::default())),
+                "blunt" => Some(BuilderMethod::BluntLigation(Default::default())),
+                "ta" => Some(BuilderMethod::TaCloning(Default::default())),
+                "gateway" => Some(BuilderMethod::Recombination(
+                    collagene_core::planning::workflow::recombination::Settings::suggested(
+                        workflow,
+                        collagene_core::cloning::recombination::reference::Reaction::BP,
+                    ),
+                )),
+                "mutagenesis" => Some(BuilderMethod::Mutagenesis(
+                    collagene_core::planning::workflow::mutagenesis::Settings::suggested(workflow),
+                )),
+                "annealing" => Some(BuilderMethod::Annealing(
+                    collagene_core::planning::workflow::annealing::Settings::suggested(workflow)?,
+                )),
+                _ => return Err("Choose a cloning method.".into()),
+            };
+            let components = workflow
+                .builder
+                .as_ref()
+                .ok_or("No builder attached.")?
+                .arrangement
+                .iter()
+                .filter_map(|placement| match placement {
+                    collagene_core::planning::workflow::Placement::Component {
+                        component, ..
+                    } => Some(component.clone()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            if let Some(method) = &mut method {
+                method.prepare_components(&components);
+            }
+            let builder = workflow.builder.as_mut().unwrap();
+            if let Some(BuilderMethod::Annealing(settings)) = &method {
+                builder.circular = false;
+                if !settings.top.is_empty() {
+                    builder.arrangement =
+                        vec![collagene_core::planning::workflow::Placement::Component {
+                            component: settings.top.clone(),
+                            reverse: false,
+                        }];
+                }
+            }
+            builder.method = method;
+            Ok(())
+        });
+    };
+    let change_overlap = move |event| {
+        let overlap = event_target_value(&event).parse::<usize>().ok();
+        handle.builder_apply(|workflow| {
+            let method = workflow
+                .builder
+                .as_mut()
+                .and_then(|b| b.method.as_mut())
+                .ok_or("Choose a cloning method.")?;
+            match method {
+                BuilderMethod::PcrOverlap { overlap: value, .. } => {
+                    *value = overlap.ok_or("Enter an overlap length.")?
+                }
+                _ => return Err("Choose an overlap assembly method.".into()),
+            }
+            method.validate()
+        });
+    };
+    view! {
+        <div class="wf-controls">
+            <label>"Method "<select aria-label="Cloning method" on:change=changed
+                prop:value=move ||match handle.data().builder.and_then(|b|b.method) {
+                    None => "",
+                    Some(BuilderMethod::PcrOverlap {method:OverlapMethod::HiFi,..})=>"hifi",
+                    Some(BuilderMethod::PcrOverlap {method:OverlapMethod::Gibson,..})=>"gibson",
+                    Some(BuilderMethod::PcrOverlap {method:OverlapMethod::InFusion,..})=>"infusion",
+                    Some(BuilderMethod::GoldenGate(_))=>"goldengate",
+                    Some(BuilderMethod::RestrictionLigation(_))=>"ligation",
+                    Some(BuilderMethod::BluntLigation(_))=>"blunt",
+                    Some(BuilderMethod::TaCloning(_))=>"ta",
+                    Some(BuilderMethod::Recombination(_))=>"gateway",
+                    Some(BuilderMethod::Mutagenesis(_))=>"mutagenesis",
+                    Some(BuilderMethod::Annealing(_))=>"annealing",
+                }>
+                <option value="">"Choose method…"</option>
+                <option value="hifi">"PCR + HiFi"</option>
+                <option value="gibson">"PCR + Gibson"</option>
+                <option value="infusion">"PCR + In-Fusion"</option>
+                <option value="goldengate">"Golden Gate"</option>
+                <option value="ligation">"Restriction + ligation"</option>
+                <option value="blunt">"Blunt cloning"</option>
+                <option value="ta">"TA cloning"</option>
+                <option value="gateway">"Gateway"</option>
+                <option value="mutagenesis">"PCR mutagenesis"</option>
+                <option value="annealing">"Oligo annealing"</option>
+            </select></label>
+            <Show when=move ||handle.data().builder.as_ref().is_some_and(|b|matches!(b.method,Some(BuilderMethod::PcrOverlap {..})))>
+                <label>"Overlap "<input type="number" min="12" max="80" aria-label="Overlap length" on:change=change_overlap
+                    prop:value=move ||handle.data().builder.and_then(|b|b.method).and_then(|method|match method {BuilderMethod::PcrOverlap {overlap,..}=>Some(overlap), _=>None}).unwrap_or(20)/>" bp"</label>
+            </Show>
+            <Show when=move ||handle.data().builder.as_ref().is_some_and(|b|matches!(b.method,Some(BuilderMethod::GoldenGate(_))))>
+                <GoldenGateControls handle/>
+            </Show>
+        </div>
+        <Show when=move ||handle.data().builder.as_ref().and_then(|b|b.method.as_ref()).is_some_and(|method|method.ligation_settings().is_some())>
+            <super::ligation_view::LigationControls handle/>
+        </Show>
+        <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Mutagenesis(_)))>
+            <super::mutagenesis_view::MutagenesisControls handle/>
+        </Show>
+        <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Recombination(_)))>
+            <super::recombination_view::RecombinationControls handle/>
+        </Show>
+        <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Annealing(_)))>
+            <super::annealing_view::AnnealingControls handle/>
+        </Show>
+    }
+}
+
+#[component]
+fn GoldenGateControls(handle: Handle) -> impl IntoView {
+    let changed = move |event| {
+        let enzyme = match event_target_value(&event).as_str() {
+            "BsaI" => GoldenGateEnzyme::BsaI,
+            "BsmBI" => GoldenGateEnzyme::BsmBI,
+            "BbsI" => GoldenGateEnzyme::BbsI,
+            "SapI" => GoldenGateEnzyme::SapI,
+            _ => return,
+        };
+        handle.builder_apply(|workflow| {
+            if let Some(BuilderMethod::GoldenGate(settings)) =
+                workflow.builder.as_mut().and_then(|b| b.method.as_mut())
+            {
+                *settings =
+                    collagene_core::planning::workflow::golden_gate::Settings::for_enzyme(enzyme);
+            }
+            Ok(())
+        });
+    };
+    view! {<label>"Enzyme "<select aria-label="Golden Gate enzyme" on:change=changed
+        prop:value=move ||handle.data().builder.and_then(|b|b.method).map(|method|match method {BuilderMethod::GoldenGate(s)=>format!("{:?}",s.enzyme), _=>String::new()}).unwrap_or_default()>
+        <option value="BsaI">"BsaI"</option><option value="BsmBI">"BsmBI"</option>
+        <option value="BbsI">"BbsI"</option><option value="SapI">"SapI"</option>
+    </select></label>}
+}

@@ -1,5 +1,5 @@
 use crate::workspace::document_tabs_model::{DocumentItem, DocumentKind, Tabs};
-use collagene_core::planning::workflow::{Assessment, MAX_FILE_BYTES, Workflow};
+use collagene_core::planning::workflow::{Assessment, BuilderChoices, MAX_FILE_BYTES, Workflow};
 use collagene_core::protocol::{
     request::Request,
     schema::{AnalysisJob, AnalysisResult},
@@ -25,6 +25,7 @@ pub struct Entry {
     pub id: u64,
     pub data: Workflow,
     pub assessment: Option<Assessment>,
+    pub choices: Option<BuilderChoices>,
     pub error: String,
     pub running: bool,
     pub ticket: u64,
@@ -95,6 +96,7 @@ impl Controller {
                 id,
                 data,
                 assessment: None,
+                choices: None,
                 error: String::new(),
                 running: false,
                 ticket: 0,
@@ -172,6 +174,7 @@ impl Handle {
                     Ok(()) => {
                         e.data = next;
                         e.assessment = None;
+                        e.choices = None;
                         e.ticket += 1;
                         e.revision += 1;
                         if let Some(run) = e.active_run.take() {
@@ -217,15 +220,6 @@ impl Handle {
             if let Some(builder) = &mut w.builder {
                 builder.enabled = false;
             }
-            Ok(())
-        });
-    }
-    pub fn generate(self) {
-        self.builder_apply(|w| {
-            w.builder
-                .as_mut()
-                .ok_or("Workflow builder is disabled.")?
-                .method = Some(collagene_core::planning::workflow::BuilderMethod::PcrHifi);
             Ok(())
         });
     }
@@ -290,6 +284,7 @@ impl Handle {
                         Ok(value) => {
                             e.data = value.workflow;
                             e.assessment = Some(value.assessment);
+                            e.choices = value.choices;
                         }
                         Err(error) => e.error = error,
                     }
@@ -478,15 +473,17 @@ fn WorkflowDocument(handle: Handle) -> impl IntoView {
         });
     });
     let mode = move || {
-        if !handle.data().builder_enabled() {
-            return "steps";
-        }
-        controller.entries.with(|es| {
+        let selected = controller.entries.with(|es| {
             es.iter()
                 .find(|e| e.id == handle.id)
                 .map(|e| e.mode)
                 .unwrap_or("design")
-        })
+        });
+        if selected == "design" && !handle.data().builder_enabled() {
+            "steps"
+        } else {
+            selected
+        }
     };
     let rename = move |event| {
         let name = event_target_value(&event);
@@ -549,18 +546,19 @@ fn WorkflowDocument(handle: Handle) -> impl IntoView {
                 } else { "Collect here" }}</button>
                 <button class="button secondary" on:click=save>"Save workflow…"</button>
             <nav class="wf-views" aria-label="Workflow view">
-                {["design","steps"].into_iter().map(move |name| {
+                {["design","steps","protocol"].into_iter().map(move |name| {
                     let activate = move |_| controller.entries.update(|es| {
                         if let Some(e) = es.iter_mut().find(|e| e.id == handle.id) { e.mode = name; }
                     });
                     view! { <button hidden=move ||name=="design"&&!handle.data().builder_enabled() class:active=move || mode() == name on:click=activate>
-                        {if name == "design" { "Workflow builder" } else { "Workflow" }}
+                        {match name { "design" => "Workflow builder", "steps" => "Workflow", _ => "Protocol" }}
                     </button> }
                 }).collect_view()}
             </nav>
             </header>
             <div hidden=move || mode() != "design"><super::design_view::DesignView handle/></div>
             <div hidden=move || mode() != "steps"><super::steps_view::StepsView handle/><CalculatedProduct handle/></div>
+            <Show when=move ||mode()=="protocol"&&controller.active_id()==Some(handle.id)><super::protocol_view::ProtocolView handle/></Show>
         </section>
     }
 }

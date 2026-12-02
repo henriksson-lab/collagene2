@@ -193,13 +193,13 @@ fn binary_response(bytes: Vec<u8>, media: &'static str) -> Response {
 
 /// Public immutable supplier/reference selector metadata; never lab data or a
 /// scientific operation. A cold snapshot is generated once on a bounded lane.
-pub(super) async fn metadata(State(state): State<ServerState>, request: Request<Body>) -> Response {
+pub(super) async fn metadata(request: Request<Body>) -> Response {
     use collagene_analysis_host::metadata as source;
     use collagene_analysis_transport::metadata as wire;
     static BUILD_PERMITS: Semaphore = Semaphore::const_new(2);
-    if !state.0.origin.accepts(request.headers()) {
-        return rejection(StatusCode::FORBIDDEN);
-    }
+    // Like the public GUI assets, these source-independent catalogs are served
+    // on every listener hostname. No lab state, credentials or CORS grant is
+    // exposed; canonical-origin admission remains on authenticated APIs.
     if request.uri().query().is_some()
         || request.uri().authority().is_some()
         || request.uri().scheme().is_some()

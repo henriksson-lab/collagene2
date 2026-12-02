@@ -2245,42 +2245,53 @@ async fn analysis_authenticates_and_pins_lab_before_reading_session_frames() {
 }
 
 #[tokio::test]
-async fn public_metadata_has_only_bounded_immutable_catalogs_and_checks_origin() {
+async fn public_metadata_loads_on_alternate_hosts_without_granting_cross_origin_access() {
     use collagene_analysis_transport::metadata;
     let (app, _) = fixture(Limits::default());
-    let denied = app
-        .clone()
-        .oneshot(
-            Request::builder()
-                .uri(metadata::PATH)
-                .header(header::HOST, "lab.example")
-                .header(header::ORIGIN, "https://elsewhere.example")
-                .body(Body::empty())
-                .unwrap(),
+    let mut previous = None;
+    for (host, origin) in [
+        ("lab.example", None),
+        ("127.0.0.1:8082", None),
+        ("preview.example:8082", Some("https://elsewhere.example")),
+    ] {
+        let mut request = Request::builder()
+            .uri(metadata::PATH)
+            .header(header::HOST, host);
+        if let Some(origin) = origin {
+            request = request.header(header::ORIGIN, origin);
+        }
+        let response = app
+            .clone()
+            .oneshot(request.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers()[header::CONTENT_TYPE],
+            metadata::MEDIA_TYPE
+        );
+        assert!(
+            !response
+                .headers()
+                .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+        );
+        let bytes = to_bytes(response.into_body(), metadata::MAX_RESPONSE_BYTES)
+            .await
+            .unwrap();
+        let snapshot = metadata::decode_response(&bytes).unwrap();
+        collagene_core::cloning::ligation::profiles::install_descriptors(&snapshot.ligation)
+            .unwrap();
+        collagene_core::cloning::restriction::catalog::catalog::browsing::install_descriptors(
+            &snapshot.enzymes,
         )
-        .await
         .unwrap();
-    assert_eq!(denied.status(), StatusCode::FORBIDDEN);
-    let response = app
-        .oneshot(
-            Request::builder()
-                .uri(metadata::PATH)
-                .header(header::HOST, "lab.example")
-                .body(Body::empty())
-                .unwrap(),
+        collagene_core::antibody_numbering::references::descriptors::install_descriptors(
+            &snapshot.antibody,
         )
-        .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(
-        response.headers()[header::CONTENT_TYPE],
-        metadata::MEDIA_TYPE
-    );
-    let bytes = to_bytes(response.into_body(), metadata::MAX_RESPONSE_BYTES)
-        .await
-        .unwrap();
-    let snapshot = metadata::decode_response(&bytes).unwrap();
-    assert!(!snapshot.antibody.is_empty());
-    assert!(!snapshot.enzymes.is_empty());
-    assert!(!snapshot.ligation.is_empty());
+        if let Some(previous) = &previous {
+            assert_eq!(previous, &bytes);
+        }
+        previous = Some(bytes);
+    }
 }

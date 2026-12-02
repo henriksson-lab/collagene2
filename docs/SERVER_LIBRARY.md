@@ -96,6 +96,11 @@ the proxy forward the original `Host` header. Forwarded identity/origin headers
 are ignored. No deployment, firewall change or access-key publication happens
 as a side effect of building this crate.
 
+The source-independent `GET /api/metadata` catalog snapshot is public like the
+GUI assets and loads on every listener hostname. It sends no CORS access grant
+and contains no lab data. Canonical-origin checks still protect authenticated lab
+and analysis APIs.
+
 The server itself serves HTTP. Use a TLS reverse proxy for any non-loopback
 access: a bearer key sent over unencrypted HTTP can be read in transit. Keep the
 backend on a protected interface and configure normal proxy connection/header

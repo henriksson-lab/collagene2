@@ -1,6 +1,6 @@
 # Collagene 2 product and architecture plan
 
-Current implementation priorities updated: 1 December 2026.
+Current implementation priorities updated: 2 December 2026.
 
 Related research: [Open source molecular cloning software comparison](OPEN_SOURCE_LANDSCAPE.md). The survey is retained for context; its projects are not implementation foundations.
 
@@ -32,10 +32,65 @@ configuration; enable/disable controls are hidden. Workflow-only documents open
 Workflow directly. Component/result maps show captured annotations and respond to
 Reverse. Relative scale beside Circular product gives component/result maps a
 shared base-pair scale. Current internal workflow files use encoding3; other internal versions
-are rejected without compatibility adapters. Broader method coverage, a graph
-editor and database/MCP integration of these tabs remain deferred.
+are rejected without compatibility adapters. Method coverage is the next batch
+below. A graph editor and database/MCP integration of these tabs remain deferred.
 
-## Next priority — rendering-focused WASM and native execution
+## Current goal — common Workflow builder methods and protocol viewer
+
+Authorized 2 December 2026, after fixing catalog startup. Public catalog downloads
+now behave like public GUI assets on alternate listener hostnames, without CORS
+access grants. Authenticated lab APIs retain canonical-origin checks. Native
+router tests cover the complete download/decode/install path and lab isolation;
+an isolated browser session opens the current preview without console errors.
+
+Extend the existing Workflow builder, preserving its collected components,
+arrangement, orientation, spacers, shared map scaling and workflow-only editing.
+Users may collect parts before choosing a method. Use method-specific typed
+settings and the existing scientific owners; avoid a separate wizard plan or a
+second concrete workflow representation.
+
+| Builder method family | Required generated work |
+| --- | --- |
+| PCR + Gibson / HiFi / In-Fusion | Tail-bearing primers, PCR products, oriented overlap junctions and the selected native homology assembly profile. |
+| Restriction + ligation | Actual recognition/cut coordinates, selected source fragments, compatible ends, applicable end treatments and intended ligation product. |
+| Golden Gate | Type IIS source/primer preparation, chosen overhangs, internal-site handling and the existing selected assembly/reaction model. |
+| Gateway | Existing BP/LR exchange models with actual source attachment sites and explicit intended product selection. |
+| TA and blunt cloning | Required tailing/repair/preparation, actual vector/insert ends and intended orientation; retain alternative products. |
+| Oligo annealing | Explicit top/bottom oligos, annealed material and downstream insertion/ligation when requested. |
+| PCR mutagenesis | Declared substitutions/insertions/deletions, suitable primers and required circularization/preparation. |
+
+Implementation order:
+
+1. Review the current builder generation and protocol output owners. Extend the
+   builder declaration directly and replace superseded internal encodings rather
+   than accepting old variants. Keep source documents immutable. Represent
+   method-created junctions/scars explicitly in the intended construct; never
+   redefine the intended target from the generated product to make a check pass.
+2. Implement native generators in coherent method batches: overlap profiles and
+   protocol viewing first, then restriction/ligation and Golden Gate, then
+   Gateway, TA/blunt, annealing and mutagenesis. Reuse existing chemistry and
+   verification algorithms. Bind fragment/candidate choices to actual source
+   geometry and retain incomplete drafts without stale generated steps.
+3. Add a Protocol view in the existing workflow document. Show ordered readable
+   steps, named inputs/outputs, primers with tails, enzymes and relevant reaction
+   settings. Reuse the current checked protocol output owner for HTML/PDF; keep
+   generation and file export native for HTTP and offline Tauri. Display no JSON,
+   internal IDs or generic scientific disclaimers. Preserve existing controls.
+4. Tie results, protocol previews and exports to the current source/builder
+   revision. Enforce builder/workflow consistency while enabled and preserve
+   direct workflow authoring. Carry the intended path and alternative products
+   through to the protocol; do not add probability estimates. Never invent
+   quantities, reaction settings or successful products for an incomplete design.
+5. Use focused native cases for each method's product, primer/junction geometry,
+   alternatives, stale results and protocol escaping/output. Coordinate one
+   native/WASM integration batch and normal development preview build. No broad
+   browser regression pass; the user's inspection is primary product acceptance.
+
+This batch excludes inventory/freezers/ELN, automation, workflow scheduling,
+mobile redesign, external scientific executables and the deferred graph editor.
+Heavy parsing, scientific generation and PDF/image export stay native.
+
+## Rendering-focused WASM and native execution — completed batch
 
 User decision, 1 December 2026: WASM contains what is needed for speedy rendering,
 browsing and responsive interaction, including small self-contained calculations

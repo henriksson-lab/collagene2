@@ -36,6 +36,17 @@ pub fn DesignView(handle: Handle) -> impl IntoView {
         <Show when=move || !handle.data().available_components().is_empty()>
             <section class="wf-components">
                 <h2>"Collected components"</h2>
+                <Show when=move || {
+                    let workflow = handle.data();
+                    workflow.builder_enabled() && workflow.builder.as_ref().is_some_and(|builder|
+                        !builder.arrangement.iter().any(|placement| matches!(placement, Placement::Component {..})))
+                }>
+                    <button class="button secondary" on:click=move |_|handle.builder_apply(|workflow| {
+                        let ids = workflow.available_components().into_iter().map(|component| component.id.clone()).collect::<Vec<_>>();
+                        for id in ids { workflow.place_component(&id)?; }
+                        Ok(())
+                    })>"Add all components"</button>
+                </Show>
                 <For
                     each={move || handle.data().available_components().into_iter().map(|c|c.id.clone()).collect::<Vec<_>>()}
                     key=|id|id.clone()

@@ -33,6 +33,13 @@ Credentials and access keys never belong inside scientific archives. Credential-
 remote bindings may be retained in a local workspace backup, but are excluded
 from per-plasmid publication and biological document exports.
 
+Browser startup asks for the member access key and verifies the lab database before
+opening the workspace. The session belongs to the application; hiding Documents
+does not disconnect it. Sign out from the Lab library heading. Reauthentication
+keeps unsaved documents/workflows mounted and recalculates the active workflow and
+protocol. Keys remain in memory for the page session. Tauri opens its local
+database offline without this browser sign-in.
+
 ## Operator configuration
 
 Initialize storage and generate a separate credential for each member:

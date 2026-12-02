@@ -23,7 +23,7 @@ fn main() {
     wasm_bindgen_futures::spawn_local(async {
         match platform::catalogs::initialize().await {
             Ok(()) => {
-                leptos::mount::mount_to_body(app::App);
+                leptos::mount::mount_to_body(library::server_session::ServerApplication);
                 if let (Some(window), Ok(event)) = (
                     web_sys::window(),
                     web_sys::Event::new("CollageneApplicationReady"),

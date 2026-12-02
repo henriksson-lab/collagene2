@@ -834,7 +834,7 @@ pub fn SequenceView(
         }
         client.set_value(None);
         if !connected {
-            set_track_error("Connect to the lab to analyze sequence tracks.".into());
+            status.set("Signing in…".into());
             return;
         }
         let worker = match NativeAnalysisSession::new() {

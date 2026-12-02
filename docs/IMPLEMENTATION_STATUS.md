@@ -24,8 +24,18 @@ frontend staging/payload gates pass. An isolated desktop-browser check exercised
 member connection, native import, HiFi workflow generation, protocol preview,
 HTML/PDF downloads and refresh after editing, with no console errors. The matching
 frontend/backend is deployed at http://beagle:8082. The normal development WASM
-is79.70 MB raw and22.47 MB as actually served with gzip; no scientific worker
+is80.18 MB raw and22.64 MB as actually served with gzip; no scientific worker
 is downloaded. [Integration record](audits/common-workflows-current.md).
+
+The current browser-session follow-up adds application-level sign-in before the
+workspace opens, keeps authentication independent of sidebar visibility, and
+retains the mounted workspace during reauthentication. Tauri still opens its
+local database offline. Add all components is shown when a construct has no
+component placements. The final WASM check, layout audit, staging and isolated browser check pass.
+Rejected keys remain gated; sidebar hiding retains the session; signing back in
+preserves the workflow and refreshes its protocol. HTML/PDF downloads pass with no
+console errors. The follow-up is deployed on8082. Mixed PCR/restriction preparation
+for overlap assembly and component-map enzyme selection are queued in the plan.
 
 Catalog startup is fixed for alternate listener hostnames. Public catalog downloads
 have the same reachability as GUI assets; authenticated lab APIs retain their

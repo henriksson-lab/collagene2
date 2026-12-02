@@ -224,6 +224,10 @@ impl Handle {
         });
     }
     pub fn check(self) {
+        let connection = untrack(crate::library::library_client::analysis_connection);
+        if !connection.1 {
+            return;
+        }
         let data = self.data();
         let fingerprint = match data.fingerprint() {
             Ok(value) => value,
@@ -256,6 +260,9 @@ impl Handle {
         };
         spawn_local(async move {
             let response = crate::platform::analysis::analyze_cancellable(request, alive).await;
+            if untrack(crate::library::library_client::analysis_connection) != connection {
+                return;
+            }
             let Some(entries) = self.controller.entries.try_get_untracked() else {
                 return;
             };
@@ -414,20 +421,45 @@ pub fn SendToWorkflow(
 fn WorkflowDocument(handle: Handle) -> impl IntoView {
     let controller = handle.controller;
     let scheduled = StoredValue::new(None::<i32>);
+    let observed_session = StoredValue::new(None::<u64>);
     let changes = Memo::new(move |_| {
         let active = controller.active_id() == Some(handle.id);
         let revision = controller
             .entries
             .with(|es| es.iter().find(|e| e.id == handle.id).map(|e| e.revision));
-        (active, revision)
+        (
+            active,
+            revision,
+            crate::library::library_client::analysis_connection(),
+        )
     });
     Effect::new(move |_| {
-        let (active, revision) = changes.get();
+        let (active, revision, connection) = changes.get();
+        let session_changed = observed_session
+            .get_value()
+            .is_some_and(|epoch| epoch != connection.0);
+        observed_session.set_value(Some(connection.0));
         if let Some(id) = scheduled.get_value() {
             if let Some(window) = web_sys::window() {
                 window.clear_timeout_with_handle(id);
             }
             scheduled.set_value(None);
+        }
+        if session_changed || !connection.1 {
+            // Authentication is application-scoped. Retain the editable workflow,
+            // but discard all results and work bound to the previous session.
+            controller.entries.update(|entries| {
+                if let Some(entry) = entries.iter_mut().find(|entry| entry.id == handle.id) {
+                    if let Some(run) = entry.active_run.take() {
+                        run.store(false, Ordering::Relaxed);
+                    }
+                    entry.ticket += 1;
+                    entry.running = false;
+                    entry.assessment = None;
+                    entry.choices = None;
+                    entry.error.clear();
+                }
+            });
         }
         let has_steps = controller.entries.with_untracked(|es| {
             es.iter().find(|e| e.id == handle.id).is_some_and(|e| {
@@ -438,14 +470,17 @@ fn WorkflowDocument(handle: Handle) -> impl IntoView {
                         .is_some_and(|b| b.enabled && b.method.is_some())
             })
         });
-        if !active || !has_steps {
+        if !active || !connection.1 || !has_steps {
             return;
         }
         let callback = wasm_bindgen::closure::Closure::once_into_js(move || {
             let current = controller
                 .entries
                 .with_untracked(|es| es.iter().find(|e| e.id == handle.id).map(|e| e.revision));
-            if controller.active_id() == Some(handle.id) && current == revision {
+            if controller.active_id() == Some(handle.id)
+                && current == revision
+                && untrack(crate::library::library_client::analysis_connection) == connection
+            {
                 handle.check();
             }
         });

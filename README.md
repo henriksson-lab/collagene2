@@ -80,9 +80,9 @@ cargo build -p collagene-server
 ```
 
 Start the server with the generated `dist` assets and a configured lab, following
-[server setup](docs/SERVER_LIBRARY.md#operator-configuration). Connect to that lab
-in the application. Browser imports and analyses run on the server; the Tauri
-application uses its local engine offline.
+[server setup](docs/SERVER_LIBRARY.md#operator-configuration). Sign in with your
+member access key when opening the browser app. Browser imports and analyses run
+on the server; the Tauri application uses its local engine offline.
 
 [Application guide](docs/APPLICATION_GUIDE.md)
 

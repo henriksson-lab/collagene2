@@ -41,11 +41,11 @@ Source responses use `application/vnd.collagene.source+postcard`.
 
 `library_client::browser()` and the source dialog use one app-scoped
 `Rc<Session>`. `Session::source_request` requires both its private lab bearer and
-an established LabContext. Users connect to the Lab library and load/review its
-context first. Source import never receives or exposes that bearer string; the
+an established LabContext. Browser startup establishes this session before the
+workspace opens. Source import never receives or exposes that bearer string; the
 session adds Authorization and `X-Collagene-Expected-Lab`. Requests omit browser
 cookies and reject redirects. A source dialog closing does not disconnect the
-shared lab session. Library sign-out aborts its pending source fetches and late
+shared lab session. Application sign-out aborts its pending source fetches and late
 responses from the old login are rejected. A lab identity change requires a new
 login/context review; source requests never bootstrap a new context silently.
 

@@ -157,7 +157,6 @@ pub fn LibraryPane(
     let life = StoredValue::new_local(Rc::new(Cell::new(0u64)));
     let busy = RwSignal::new(false);
     let connected = RwSignal::new(initial_context);
-    let key = RwSignal::new(String::new());
     let status = RwSignal::new(String::new());
     let copy_mcp = Callback::new(move |document: wire::Document| {
         if !native_local {
@@ -221,7 +220,9 @@ pub fn LibraryPane(
     let origin = StoredValue::new(server_key);
     on_cleanup(move || {
         life.with_value(|life| life.set(life.get().wrapping_add(1)));
-        session.with_value(|session| session.disconnect());
+        if local {
+            session.with_value(|session| session.disconnect());
+        }
     });
     let remote = Memo::new(move |_| {
         connected.get().map(|context| Remote {
@@ -524,9 +525,36 @@ pub fn LibraryPane(
         });
     });
     runner.set_value(Some(send));
-    if local || connected.with_untracked(Option::is_some) {
+    if local {
         send.run(Command::Browse(Navigation::default()));
     }
+    let initial_browse = RwSignal::new(false);
+    Effect::new(move |_| {
+        if local {
+            return;
+        }
+        let _ = crate::library::library_client::analysis_connection();
+        let context = session.with_value(|client| client.context());
+        life.with_value(|life| life.set(life.get().wrapping_add(1)));
+        busy.set(false);
+        connected.set(context.clone());
+        entries.set(vec![]);
+        editor.set(None);
+        moving.set(None);
+        history.set(None);
+        publication.set(None);
+        sequence_requirements.set(None);
+        search.set(String::new());
+        status.set(String::new());
+        navigation.set(Navigation::default());
+        initial_browse.set(context.is_some());
+    });
+    Effect::new(move |_| {
+        if initial_browse.get() && !locked.get() && !busy.get() {
+            initial_browse.set(false);
+            send.run(Command::Browse(Navigation::default()));
+        }
+    });
     let observed_refresh = StoredValue::new_local(0u64);
     Effect::new(move |_| {
         let Some(refresh) = refresh else {
@@ -612,37 +640,7 @@ pub fn LibraryPane(
             },
         ));
     });
-    let connect = Callback::new(move |()| {
-        let result = session.with_value(|session| session.connect(key.get_untracked()));
-        key.set(String::new());
-        match result {
-            Ok(()) => {
-                connected.set(None);
-                entries.set(vec![]);
-                editor.set(None);
-                name.set(String::new());
-                search.set(String::new());
-                moving.set(None);
-                history.set(None);
-                send.run(Command::Browse(Navigation::default()));
-            }
-            Err(error) => status.set(error),
-        }
-    });
-    let disconnect = move |_| {
-        life.with_value(|life| life.set(life.get().wrapping_add(1)));
-        session.with_value(|session| session.disconnect());
-        connected.set(None);
-        editor.set(None);
-        name.set(String::new());
-        search.set(String::new());
-        entries.set(vec![]);
-        history.set(None);
-        moving.set(None);
-        busy.set(false);
-        key.set(String::new());
-        status.set("Disconnected. Local documents and unpublished edits are retained.".into());
-    };
+    let disconnect = move |_| session.with_value(|session| session.disconnect());
     let submit_name = move || {
         let result = wire::Text::new(name.get_untracked())
             .map_err(|error| error.to_string())
@@ -677,15 +675,8 @@ pub fn LibraryPane(
     };
     view! {
         <details class="lab-library-pane"><summary>{if local { "Local library" } else { "Lab library" }}</summary>
-            <Show when=move||!local&&connected.with(Option::is_none)>
-                <form class="library-connect" on:submit=move|event|{event.prevent_default();connect.run(());}>
-                    <label>"Member access key"<input type="password" autocomplete="off" aria-label="Lab member access key" prop:value=move||key.get() disabled=move||busy.get() on:input=move|event|key.set(event_target_value(&event))/></label>
-                    <button class="button secondary" type="submit" disabled=move||busy.get()||locked.get()>"Connect"</button>
-                    <p class="helper">"The key is kept in memory for this session. Local documents stay on this device."</p>
-                </form>
-            </Show>
             <Show when=move||connected.with(Option::is_some)>
-                <div class="library-heading"><strong>{move||connected.get().map(|context|context.name.into_string()).unwrap_or_default()}</strong><Show when=move||!local><button class="text-tool" on:click=disconnect>"Disconnect"</button></Show></div>
+                <div class="library-heading"><strong>{move||connected.get().map(|context|context.name.into_string()).unwrap_or_default()}</strong><Show when=move||!local><button class="text-tool" on:click=disconnect>"Sign out"</button></Show></div>
                 <div class="library-location"><button class="text-tool" disabled=move||busy.get() on:click=move|_|{search.set(String::new());send.run(Command::Browse(Navigation::default()));}>"Library"</button>
                     {move||navigation.with(|nav|nav.path.iter().enumerate().map(|(index,folder)|{let path=nav.path[..=index].to_vec();let label=folder.name.to_string();view!{<span>" / "</span><button class="text-tool" disabled=move||busy.get() on:click=move|_|{search.set(String::new());send.run(Command::Browse(Navigation{path:path.clone(),..Default::default()}));}>{label}</button>}}).collect_view())}
                 </div>

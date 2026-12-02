@@ -660,3 +660,12 @@
 .wf-preparation>strong { font-size:12px; }
 .wf-controls input[type=number] { width:76px; }
 .wf-method-settings label { font-size:12px; }
+
+.authenticated-application { height:100%; }
+.server-sign-in { position:fixed;inset:0;z-index:11000;display:grid;place-items:center;background:var(--bg,#f4f7f5);padding:24px; }
+.server-sign-in form { display:grid;gap:18px;width:min(360px,100%);padding:32px;background:var(--surface,#fff);border:1px solid var(--border,#d8e1db);border-radius:12px;box-shadow:0 12px 40px #17382c12; }
+.server-sign-in img { justify-self:center;object-fit:contain; }
+.server-sign-in h1 { margin:0;font-size:22px;text-align:center; }
+.server-sign-in label { display:grid;gap:8px; }
+.server-sign-in input { min-width:0;width:100%;box-sizing:border-box; }
+.server-sign-in p { margin:0;color:#a52a2a;overflow-wrap:anywhere; }

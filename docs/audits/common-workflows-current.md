@@ -69,3 +69,34 @@ Startup/listening-socket checks and static identity/gzip HEAD checks pass. The
 existing preview database and configuration were preserved, along with a rollback
 binary and assets. Production member credentials were not read or used.
 
+
+## Application-session follow-up
+
+Browser server mode now establishes a confirmed database session before mounting
+the workspace. A typed failed initial reply cannot establish that session. Sidebar
+visibility does not own authentication; an initial listing waits until workspace
+restoration unlocks the UI. Sign-out leaves the workspace mounted and inert,
+cancels calculation/artifact work from the previous session, and reauthentication
+recalculates the active workflow and refreshes its protocol. Tauri keeps its
+existing offline native-database path. Add all components uses the existing
+transactional placement owner and appears only before any component is placed.
+
+A parallel read-only session review found the initial-failure admission and
+locked-initial-listing issues; both are fixed and were reviewed again. The final
+WASM check and formatted layout audit pass (1,862 Rust files,344 directories,
+no violations or warnings). No scientific/native engine code changed; the prior
+focused scientific and desktop compilation evidence remains scoped to that code.
+The normal frontend build, source-integrity and payload/staging gates pass.
+
+The disposable desktop-browser check passes rejected-key gating, successful
+sign-in, hiding Documents without signing out, native sequence import, Add all
+components, automatic HiFi generation, protocol preview/refresh, actual HTML/PDF
+downloads and protocol recovery after sign-out/sign-in, with no console errors.
+The helper's first sidebar-close click preceded asynchronous view-preference
+restoration; its wait was corrected without changing application source.
+
+The new frontend is deployed at http://beagle:8082 with the same lab database and
+member configuration. Startup/socket and static asset checks pass. The development
+WASM is80,181,268 bytes raw and22,642,291 bytes as actually served with gzip.
+Mixed PCR/restriction preparation and contextual component-map enzyme selection
+are planned separately, not implemented in this follow-up.

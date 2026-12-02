@@ -21,7 +21,6 @@ pub trait LibraryClient {
     fn context(&self) -> Option<wire::LabContext>;
     /// Changes whenever this login is invalidated, including a reconnect to the same lab.
     fn publication_epoch(&self) -> u64;
-    fn connect(&self, key: String) -> Result<(), String>;
     fn disconnect(&self);
     fn request(
         &self,
@@ -83,9 +82,6 @@ impl LibraryClient for Session {
     }
     fn publication_epoch(&self) -> u64 {
         self.0.borrow().epoch
-    }
-    fn connect(&self, key: String) -> Result<(), String> {
-        Session::connect(self, key)
     }
     fn disconnect(&self) {
         Session::disconnect(self);
@@ -503,6 +499,13 @@ impl Session {
         if state.epoch != epoch {
             return Err("The library session changed; this reply was discarded.".into());
         }
+        // A typed server failure can carry the lab identity without granting a
+        // confirmed application session. Only a successful initial reply opens it.
+        if state.context.is_none()
+            && matches!(&reply, Reply::Library(envelope) if matches!(&envelope.outcome, wire::Outcome::Failure(_)))
+        {
+            return Ok(reply);
+        }
         let established = state.context.is_none() && reply_context.is_some();
         if let Some(previous) = &state.context {
             if reply_context
@@ -571,9 +574,6 @@ impl LibraryClient for DesktopSession {
     }
     fn publication_epoch(&self) -> u64 {
         self.epoch.get()
-    }
-    fn connect(&self, _key: String) -> Result<(), String> {
-        Ok(())
     }
     fn disconnect(&self) {
         self.epoch.set(self.epoch.get().wrapping_add(1));

@@ -110,6 +110,83 @@ This batch excludes inventory/freezers/ELN, automation, workflow scheduling,
 mobile redesign, external scientific executables and the deferred graph editor.
 Heavy parsing, scientific generation and PDF/image export stay native.
 
+## Browser server session and builder usability — current follow-up
+
+Browser server mode requires a confirmed connection to its shared lab database
+before opening the workspace. Sign-in belongs to the application, not the Documents
+sidebar. Hiding or reopening that pane must preserve authentication. Expired or
+revoked credentials return to sign-in while retaining the mounted workspace and
+unsaved workflows; Tauri continues to use its offline native database. Sequence
+tracks and automatic workflow generation share the established application session.
+Remove the separate sidebar connection form and the resulting track-login prompt. Sign-out cancels prior-session workflow calculations and protocol artifacts;
+reauthentication recalculates the active workflow and refreshes its protocol.
+Failed initial database responses do not establish a session. The first sidebar
+listing waits until workspace restoration has unlocked the UI.
+
+The parallel session review is complete and its two admission/listing findings
+are fixed. Final integrated WASM checking and preview staging pass. A disposable browser
+check verifies rejected-key gating, application sign-in, session persistence when
+Documents is hidden, Add all components, workflow/protocol recovery after
+reauthentication, and HTML/PDF downloads without console errors. The completed
+follow-up is deployed at http://beagle:8082; its lab database is unchanged.
+
+Show **Add all components** when the construct has no component placements and
+there are collected components available. Add them in collected order using the
+same placement/preparation owner as individual Add to construct actions.
+
+## Next workflow extension — mixed fragment preparation
+
+Requested after the common-method batch: choose preparation independently for each
+component in Gibson and HiFi assembly, allowing PCR products and actual selected
+restriction fragments in the same construct. Keep the assembly method independent
+of preparation. Reuse typed native PCR/digest operations, strand-aware fragment
+choices, retained cloning-site residues and deterministic junction verification.
+Generate primers only where PCR is selected. Never fabricate overlap bases on a
+digest-only fragment; derive homology from actual ends and neighbouring PCR tails.
+Keep intended-path constraints and alternative-product reporting.
+
+When a component is collected from a virtual digest, retain the chosen enzymes,
+selected fragment, immutable source identity and strand-cut geometry as typed
+preparation context. Reuse that selection in the builder rather than asking the
+user to choose enzymes again or inferring the preparation from the fragment DNA.
+Bind the selection to its source and settings; changed sources require a new
+selection.
+
+For components collected without a digest, offer native enzyme shortlists ranked
+by distance from the intended component's 5′ and 3′ boundaries. Show both distances
+on the component and in the shortlist. Provide a unique-cutter filter based on
+complete double-strand breaks across the whole original source, not a cropped
+component's recognition-site count. Draw recognition sites and actual strand cuts
+on the component's linear map; selecting a site there updates the same preparation
+choice used by the table. Keep this interaction in the component view rather than
+adding another wizard.
+
+Distances use explicit signed offsets from component boundaries and follow its
+orientation, including reversed components and circular source wraparound. Convert
+interbase cut coordinates to readable labels at the display boundary. Distinguish
+the intended component from the physically obtainable digest fragment, including
+retained flanking bases and staggered ends. Rank proximity as a useful starting
+point; verify the selected fragment and assembly junctions using actual native
+geometry. Nickases do not independently delimit a double-stranded fragment;
+ambiguous or multiple-cut mechanisms must retain their native semantics and must
+not acquire an exact unique-cutter label from a simplified site count.
+
+Implement in connected parallel batches where ownership permits: native digest
+selection/provenance and boundary ranking can proceed alongside the component-map
+interaction, using one typed response and preparation representation. Integrate
+callers and source-bound checks together before compiling.
+
+Apply the same preparation choices to In-Fusion within its documented end/homology
+requirements. Takara explicitly documents restriction-linearized vectors with PCR
+inserts and different overlap counting for 5′ versus 3′ overhangs. This does not
+establish arbitrary restriction-only fragments as compatible; inspect actual ends
+and keep unsupported preparation/profile combinations explicit.
+
+Sources: [NEB Gibson/HiFi preparation options](https://www.neb.com/en/tools-and-resources/usage-guidelines/optimization-tips-for-nebuilder-hifi-dna-assembly-and-neb-gibson-assembly),
+[Takara vector preparation](https://help.takarabio.com/36168/kb/article/109890/what-are-vector-linearization-and-purification-options-for-in-fusion),
+[Takara In-Fusion primer/end requirements](https://help.takarabio.com/36168/kb/article/109895/what-are-pcr-primer-design-considerations-for-compatible-with-infusion-cloning).
+This extension is planned, not part of the current sign-in/UI fix.
+
 ## Rendering-focused WASM and native execution — completed batch
 
 User decision, 1 December 2026: WASM contains what is needed for speedy rendering,

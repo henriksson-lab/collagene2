@@ -14,6 +14,7 @@ use wasm_bindgen_futures::spawn_local;
 
 #[derive(Clone)]
 struct Preview {
+    session_epoch: u64,
     revision: u64,
     document: String,
 }
@@ -38,6 +39,9 @@ impl ProtocolTask {
     }
 }
 fn capture(handle: Handle) -> Result<(u64, ProtocolSource), String> {
+    if !untrack(crate::library::library_client::analysis_connection).1 {
+        return Err("Signing in…".into());
+    }
     handle.controller.entries.with_untracked(|entries| {
         let entry = entries
             .iter()
@@ -55,8 +59,12 @@ fn guard(
     revision: u64,
     source: &ProtocolSource,
     alive: &AtomicBool,
+    connection: (u64, bool),
 ) -> Result<(), String> {
-    if !alive.load(Ordering::Relaxed) {
+    if !alive.load(Ordering::Relaxed)
+        || !connection.1
+        || untrack(crate::library::library_client::analysis_connection) != connection
+    {
         return Err("Protocol request cancelled.".into());
     }
     let current = handle
@@ -97,7 +105,8 @@ pub(super) fn ProtocolView(handle: Handle) -> impl IntoView {
     let export_key = StoredValue::new(None::<(bool, String)>);
     // Native resolution changes running/assessment without changing edit revision.
     let identity = Memo::new(move |_| {
-        handle.controller.entries.with(|entries| {
+        let connection = crate::library::library_client::analysis_connection();
+        let entry = handle.controller.entries.with(|entries| {
             entries
                 .iter()
                 .find(|entry| entry.id == handle.id)
@@ -108,16 +117,21 @@ pub(super) fn ProtocolView(handle: Handle) -> impl IntoView {
                         ProtocolSource::is_ready(&entry.data, entry.assessment.as_ref()),
                     )
                 })
-        })
+        });
+        (connection, entry)
     });
     Effect::new(move |_| {
-        let _ = identity.get();
+        let (connection, _) = identity.get();
         preview_task.update_value(ProtocolTask::cancel);
         export_task.update_value(ProtocolTask::cancel);
         export_key.set_value(None);
         preview.set(None);
         preview_busy.set(false);
         export_busy.set(false);
+        if !connection.1 {
+            notice.set("Signing in…".into());
+            return;
+        }
         let (revision, source) = match capture(handle) {
             Ok(source) => source,
             Err(error) => {
@@ -130,7 +144,7 @@ pub(super) fn ProtocolView(handle: Handle) -> impl IntoView {
         preview_busy.set(true);
         notice.set("Preparing protocol…".into());
         spawn_local(async move {
-            let current = || guard(handle, revision, &source, &alive);
+            let current = || guard(handle, revision, &source, &alive, connection);
             let result = async {
                 let prepared = prepare_artifact_cancellable(
                     Request {
@@ -157,7 +171,11 @@ pub(super) fn ProtocolView(handle: Handle) -> impl IntoView {
             preview_busy.set(false);
             match result {
                 Ok(document) => {
-                    preview.set(Some(Preview { revision, document }));
+                    preview.set(Some(Preview {
+                        session_epoch: connection.0,
+                        revision,
+                        document,
+                    }));
                     notice.set(String::new());
                 }
                 Err(error) => notice.set(error),
@@ -180,6 +198,7 @@ pub(super) fn ProtocolView(handle: Handle) -> impl IntoView {
                 return;
             }
         };
+        let connection = untrack(crate::library::library_client::analysis_connection);
         // Preserve the prepared artifact's operation ID after an uncertain save
         // response. Retrying the same format/source repeats the exact commit.
         let key = (pdf, source.fingerprint.clone());
@@ -198,7 +217,7 @@ pub(super) fn ProtocolView(handle: Handle) -> impl IntoView {
         export_busy.set(true);
         notice.set("Preparing export…".into());
         spawn_local(async move {
-            let current = || guard(handle, revision, &source, &alive);
+            let current = || guard(handle, revision, &source, &alive, connection);
             let result = async {
                 let prepared = match prepared_retry {
                     Some(prepared) => prepared,
@@ -239,11 +258,11 @@ pub(super) fn ProtocolView(handle: Handle) -> impl IntoView {
         });
     });
     let unavailable = move || {
-        preview_busy.get()
+        let (connection, entry) = identity.get();
+        !connection.1
+            || preview_busy.get()
             || export_busy.get()
-            || identity
-                .get()
-                .is_none_or(|(_, running, assessed)| running || !assessed)
+            || entry.is_none_or(|(_, running, assessed)| running || !assessed)
     };
     view! {
         <section class="wf-protocol" aria-label="Generated cloning protocol">
@@ -252,7 +271,7 @@ pub(super) fn ProtocolView(handle: Handle) -> impl IntoView {
                 <button class="button secondary" disabled=unavailable on:click=move |_|export.run(true)>"Download PDF"</button>
                 <Show when=move ||!notice.get().is_empty()><span role="status">{move ||notice.get()}</span></Show>
             </div>
-            <Show when=move ||preview.with(|preview|preview.as_ref().is_some_and(|preview|identity.get()==Some((preview.revision,false,true))))>
+            <Show when=move ||preview.with(|preview|preview.as_ref().is_some_and(|preview|identity.get()==((preview.session_epoch,true),Some((preview.revision,false,true)))))>
                 <iframe class="wf-protocol-frame" title="Cloning protocol" sandbox="" referrerpolicy="no-referrer" srcdoc=move ||preview.with(|preview|preview.as_ref().map(|preview|preview.document.clone()).unwrap_or_default())/>
             </Show>
         </section>

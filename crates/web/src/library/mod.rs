@@ -27,3 +27,6 @@ pub(crate) mod remote_library_view;
 pub(crate) mod remote_removal_model;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod remote_removal_view;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod server_session;

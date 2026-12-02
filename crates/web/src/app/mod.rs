@@ -2153,6 +2153,7 @@ pub fn App() -> impl IntoView {
                                                         on_paste=Callback::new(move |()|{modal_error.set(String::new());modal.set("import");})
                                                         on_url=Callback::new(move |()|{modal_error.set(String::new());modal.set("url");})
                                                         on_migration=Callback::new(move |()|{modal_error.set(String::new());modal.set("migration");})/>
+                                                    <crate::accounts::session::AccountMenu/>
                                                 </crate::workspace::document_explorer::DocumentTabs>
                                         <div class="body-layout" class:library-hidden=move||!show_library.get()>
 

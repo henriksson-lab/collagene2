@@ -1,5 +1,5 @@
-//! Same-origin shared-library transport. Credentials live only in this session;
-//! signing out aborts pending requests and invalidates their eventual replies.
+//! Same-origin shared-library transport using the application session cookie.
+//! Signing out aborts pending requests and invalidates their eventual replies.
 use collagene_library_protocol as wire;
 use leptos::prelude::{ArcRwSignal, Get, Update};
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
@@ -30,8 +30,7 @@ pub trait LibraryClient {
 
 pub type Client = Rc<dyn LibraryClient>;
 thread_local! {
-    // One app-scoped login; source import borrows this session without ever
-    // receiving its bearer value. Library panes created by browser() share it.
+    // One app-scoped database context; source import and library panes share it.
     static BROWSER_SESSION: Rc<Session> = Rc::new(Session::default());
 }
 pub(crate) fn browser_session() -> Rc<Session> {
@@ -66,7 +65,6 @@ pub(crate) fn analysis_connection() -> (u64, bool) {
 struct State {
     epoch: u64,
     next_request: u64,
-    key: String,
     context: Option<wire::LabContext>,
     pending: BTreeMap<u64, web_sys::AbortController>,
 }
@@ -112,22 +110,16 @@ struct BinaryProfile {
 }
 
 impl Session {
-    /// A connection is confirmed only by a successfully validated server reply.
-    pub fn connect(&self, key: String) -> Result<(), String> {
-        let key = key.trim();
-        if key.len() != 64 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err("Enter the 64-character member access key.".into());
-        }
+    /// Reopen the configured database using the host's session cookie (or its
+    /// explicit development mode). Only a successful reply confirms the context.
+    pub fn begin(&self) {
         self.disconnect();
-        self.0.borrow_mut().key = key.to_owned();
-        Ok(())
     }
 
     pub fn disconnect(&self) {
         let pending = {
             let mut state = self.0.borrow_mut();
             state.epoch = state.epoch.wrapping_add(1);
-            state.key.clear();
             state.context = None;
             std::mem::take(&mut state.pending)
         };
@@ -200,22 +192,19 @@ impl Session {
         }
         let controller =
             web_sys::AbortController::new().map_err(|_| "Cannot start server request")?;
-        let (id, epoch, key, context) = {
+        let (id, epoch, context) = {
             let mut state = self.0.borrow_mut();
             let context = state
                 .context
                 .clone()
                 .ok_or("Connect to the lab to run this action.")?;
-            if state.key.is_empty() {
-                return Err("Connect to the lab to run this action.".into());
-            }
             state.next_request = state
                 .next_request
                 .checked_add(1)
                 .ok_or("Library request IDs exhausted; reload the app.")?;
             let id = state.next_request;
             state.pending.insert(id, controller.clone());
-            (id, state.epoch, state.key.clone(), context)
+            (id, state.epoch, context)
         };
         let mut lifetime = RequestLifetime {
             state: self.0.clone(),
@@ -248,7 +237,7 @@ impl Session {
         let init = web_sys::RequestInit::new();
         init.set_method("POST");
         init.set_mode(web_sys::RequestMode::SameOrigin);
-        init.set_credentials(web_sys::RequestCredentials::Omit);
+        init.set_credentials(web_sys::RequestCredentials::SameOrigin);
         init.set_redirect(web_sys::RequestRedirect::Error);
         init.set_signal(Some(&controller.signal()));
         init.set_body(&js_sys::Uint8Array::from(bytes));
@@ -261,12 +250,8 @@ impl Session {
             .set("Accept", profile.media)
             .map_err(|_| "Cannot set server response type")?;
         http.headers()
-            .set("Authorization", &format!("Bearer {key}"))
-            .map_err(|_| "Cannot authorize server request")?;
-        http.headers()
             .set(wire::EXPECTED_LAB_HEADER, context.lab_id.as_str())
             .map_err(|_| "Cannot pin server lab")?;
-        drop(key);
         let response = JsFuture::from(window.fetch_with_request(&http))
             .await
             .map_err(|_| "Server request interrupted or timed out.")?
@@ -331,11 +316,8 @@ impl Session {
     async fn exchange(&self, operation: Call) -> Result<Reply, String> {
         let controller =
             web_sys::AbortController::new().map_err(|_| "Cannot start a library request")?;
-        let (request_id, epoch, key, context) = {
+        let (request_id, epoch, context) = {
             let mut state = self.0.borrow_mut();
-            if state.key.is_empty() {
-                return Err("Connect to the lab library first.".into());
-            }
             let mutation = match &operation {
                 Call::Discussion(_) => true,
                 Call::Library(request) => request.is_mutation(),
@@ -348,7 +330,7 @@ impl Session {
             )?;
             let id = state.next_request;
             state.pending.insert(id, controller.clone());
-            (id, state.epoch, state.key.clone(), state.context.clone())
+            (id, state.epoch, state.context.clone())
         };
         let mut lifetime = RequestLifetime {
             state: self.0.clone(),
@@ -403,7 +385,7 @@ impl Session {
         let init = web_sys::RequestInit::new();
         init.set_method("POST");
         init.set_mode(web_sys::RequestMode::SameOrigin);
-        init.set_credentials(web_sys::RequestCredentials::Omit);
+        init.set_credentials(web_sys::RequestCredentials::SameOrigin);
         init.set_redirect(web_sys::RequestRedirect::Error);
         init.set_signal(Some(&controller.signal()));
         init.set_body(&body);
@@ -415,15 +397,11 @@ impl Session {
         http.headers()
             .set("Accept", media)
             .map_err(|_| "Cannot prepare the library response type")?;
-        http.headers()
-            .set("Authorization", &format!("Bearer {key}"))
-            .map_err(|_| "Cannot prepare lab authorization")?;
         if let Some(context) = &context {
             http.headers()
                 .set(wire::EXPECTED_LAB_HEADER, context.lab_id.as_str())
                 .map_err(|_| "Cannot pin the requested lab database")?;
         }
-        drop(key);
         let response = JsFuture::from(window.fetch_with_request(&http))
             .await
             .map_err(|_| "Library request interrupted or timed out; local work is unchanged.")?
@@ -435,7 +413,7 @@ impl Session {
         match response.status() {
             401 => {
                 self.disconnect();
-                return Err("The member access key was not accepted. Connect again.".into());
+                return Err("Your session has ended. Sign in again.".into());
             }
             403 => return Err("Your current member role does not permit this operation.".into()),
             412 => {

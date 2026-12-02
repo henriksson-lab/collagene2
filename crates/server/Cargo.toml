@@ -7,6 +7,8 @@ rust-version = "1.88"
 description = "Native same-origin server for an authenticated shared plasmid library"
 
 [dependencies]
+collagene-accounts = { path = "../accounts" }
+collagene-account-protocol = { path = "../account-protocol" }
 collagene-analysis-host = { path = "../analysis-host" }
 collagene-analysis-transport = { path = "../analysis-transport" }
 collagene-model = { path = "../model" }
@@ -21,8 +23,6 @@ rmcp = { version = "=3.11.0", default-features = false, features = ["server", "t
 futures-util = "0.3"
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio"] }
 tokio = { version = "=1.54.1", features = ["net", "rt-multi-thread", "time", "sync", "macros", "signal"] }
-subtle = "=2.6.1"
-getrandom = "=0.4.3"
 blake3 = { version = "1", default-features = false, features = ["pure", "std"] }
 cap-std = "=4.0.3"
 cap-fs-ext = "=4.0.3"

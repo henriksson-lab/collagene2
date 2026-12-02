@@ -1,7 +1,7 @@
 //! Member-scoped scientific workspaces over the SDK's Streamable HTTP transport.
 //! Workspace labels select memory state, never filesystem paths or shared-library rights.
 use crate::{
-    CanonicalOrigin, Error, MemberRegistry, Result, ServerState, expected_lab_pin, rejection,
+    AccessControl, CanonicalOrigin, Error, Result, ServerState, expected_lab_pin, rejection,
 };
 use axum::{
     body::{Body, to_bytes},
@@ -232,7 +232,7 @@ impl WorkspacePool {
         &mut self,
         now: Instant,
         limits: &HostedMcpLimits,
-        members: &MemberRegistry,
+        members: &AccessControl,
         shutdown: bool,
     ) {
         let retired = &mut self.retired;
@@ -258,7 +258,7 @@ impl WorkspacePool {
 struct Inner {
     root: StorageRoot,
     limits: HostedMcpLimits,
-    members: MemberRegistry,
+    members: AccessControl,
     lab: String,
     origin: CanonicalOrigin,
     workspaces: Mutex<WorkspacePool>,
@@ -348,7 +348,7 @@ impl HostedMcp {
     pub(crate) fn new(
         root: StorageRoot,
         limits: HostedMcpLimits,
-        members: MemberRegistry,
+        members: AccessControl,
         lab: String,
         origin: CanonicalOrigin,
     ) -> Result<Self> {
@@ -389,20 +389,14 @@ impl HostedMcp {
     fn admit(
         &self,
         request: &Request<Body>,
-    ) -> std::result::Result<(HeaderValue, String, WorkspaceKey), StatusCode> {
+    ) -> std::result::Result<(Option<crate::access::Credential>, String, WorkspaceKey), StatusCode>
+    {
         let headers = request.headers();
-        let mut authorization = headers.get_all(header::AUTHORIZATION).iter();
-        let credential = authorization
-            .next()
-            .ok_or(StatusCode::UNAUTHORIZED)?
-            .clone();
-        if authorization.next().is_some() {
-            return Err(StatusCode::UNAUTHORIZED);
-        }
+        let credential = self.0.members.credential(headers)?;
         let member = self
             .0
             .members
-            .authenticate(credential.as_bytes())
+            .authenticate(credential.as_ref())
             .ok_or(StatusCode::UNAUTHORIZED)?;
         if !self.0.origin.accepts(headers) {
             return Err(StatusCode::FORBIDDEN);
@@ -496,12 +490,13 @@ impl HostedMcp {
         if self
             .0
             .members
-            .authenticate(credential.as_bytes())
+            .authenticate(credential.as_ref())
             .is_none_or(|m| m.author.id.as_str() != actor)
         {
             return rejection(StatusCode::UNAUTHORIZED);
         }
         parts.headers.remove(header::AUTHORIZATION);
+        parts.headers.remove(header::COOKIE);
         if parts.method == Method::DELETE && !has_session {
             return match self.0.remove(&key, &lease.workspace) {
                 Ok(()) => StatusCode::NO_CONTENT.into_response(),
@@ -536,7 +531,7 @@ impl HostedMcp {
         if self
             .0
             .members
-            .authenticate(credential.as_bytes())
+            .authenticate(credential.as_ref())
             .is_none_or(|m| m.author.id.as_str() != actor)
             || workspace.service.config.cancellation_token.is_cancelled()
         {

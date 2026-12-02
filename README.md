@@ -23,6 +23,7 @@ These tables summarize implemented capabilities; see the linked profiles for lim
 - Protein properties, [conditional antibody numbering and independently selected regions](docs/ANTIBODY_NUMBERING.md), [sequence-liability screening](docs/PROTEIN_LIABILITIES.md), declared [RNA chemistry](docs/RNA_MODIFICATIONS.md) and imported structure viewing.
 - [Protein fusion/coding design, linked nucleotide detail and requested control references](docs/PROTEIN_DESIGN_AND_CONTROLS.md).
 - MCP-assisted design, optional WebMCP, shared plasmid folders and offline desktop storage/sync.
+- Lab accounts with password login, registered-user SSO and user administration.
 
 ### Cloning methods
 
@@ -81,7 +82,8 @@ cargo build -p collagene-server
 
 Start the server with the generated `dist` assets and a configured lab, following
 [server setup](docs/SERVER_LIBRARY.md#operator-configuration). Sign in with your
-member access key when opening the browser app. Browser imports and analyses run
+username and password (or configured SSO). Development previews can use
+`--development-no-auth`. Browser imports and analyses run
 on the server; the Tauri application uses its local engine offline.
 
 [Application guide](docs/APPLICATION_GUIDE.md)

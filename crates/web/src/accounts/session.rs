@@ -1,0 +1,244 @@
+//! One confirmed database session for the browser; desktop stays local and offline.
+use super::client;
+use crate::library::library_client::{analysis_connection, browser_session};
+use collagene_account_protocol as wire;
+use leptos::{html, prelude::*};
+use wasm_bindgen_futures::spawn_local;
+
+#[derive(Clone, Copy)]
+pub(crate) struct AccountContext {
+    pub config: RwSignal<Option<wire::Config>>,
+    pub user: RwSignal<Option<wire::User>>,
+    pub show_users: RwSignal<bool>,
+    pub notice: RwSignal<String>,
+    pub busy: RwSignal<bool>,
+}
+impl AccountContext {
+    pub fn is_administrator(self) -> bool {
+        self.config
+            .with(|value| value.as_ref().is_some_and(|config| config.development))
+            || self.user.with(|value| {
+                value
+                    .as_ref()
+                    .is_some_and(|user| user.role == wire::Role::Administrator)
+            })
+    }
+    pub fn is_development(self) -> bool {
+        self.config
+            .with(|value| value.as_ref().is_some_and(|config| config.development))
+    }
+}
+
+/// The session cookie is revoked by the native host; hiding a pane is unrelated.
+pub(crate) fn sign_out_action() -> Callback<()> {
+    let context = use_context::<AccountContext>();
+    Callback::new(move |()| {
+        if let Some(context) = context {
+            if context.busy.get_untracked() {
+                return;
+            }
+            context.busy.set(true);
+        }
+        spawn_local(async move {
+            let result = client::ask(wire::Request::Logout)
+                .await
+                .and_then(client::checked);
+            match result {
+                Ok(wire::Response::SignedOut) => {
+                    if let Some(context) = context {
+                        context.user.set(None);
+                        context.show_users.set(false);
+                        context.notice.set(String::new());
+                    }
+                    browser_session().disconnect();
+                }
+                Ok(_) => {
+                    if let Some(context) = context {
+                        context.notice.set("Could not sign out.".into());
+                    }
+                }
+                Err(error) => {
+                    if let Some(context) = context {
+                        context.notice.set(error);
+                    }
+                }
+            }
+            if let Some(context) = context {
+                context.busy.set(false);
+            }
+        });
+    })
+}
+
+async fn open_database() -> Result<(), String> {
+    let session = browser_session();
+    session.begin();
+    let reply = session
+        .request(collagene_library_protocol::Request::Browse {
+            parent: None,
+            page: collagene_library_protocol::PageRequest {
+                offset: 0,
+                limit: 1,
+                expected_catalog_generation: None,
+            },
+        })
+        .await?;
+    match reply.outcome {
+        collagene_library_protocol::Outcome::Success(
+            collagene_library_protocol::Success::Browsed(_),
+        ) if session.context().is_some() => Ok(()),
+        collagene_library_protocol::Outcome::Failure(failure) => Err(failure.message.into_string()),
+        _ => Err("Could not open the lab database.".into()),
+    }
+}
+
+#[component]
+pub(crate) fn ServerApplication() -> impl IntoView {
+    let desktop = crate::platform::desktop_rpc::is_desktop();
+    let connected = Memo::new(move |_| desktop || analysis_connection().1);
+    // Keep unsaved documents/workflows mounted behind the sign-in screen.
+    let started = RwSignal::new(desktop);
+    let busy = RwSignal::new(!desktop);
+    let error = RwSignal::new(String::new());
+    let username = NodeRef::<html::Input>::new();
+    let password = NodeRef::<html::Input>::new();
+    let context = AccountContext {
+        config: RwSignal::new(None),
+        user: RwSignal::new(None),
+        show_users: RwSignal::new(false),
+        notice: RwSignal::new(String::new()),
+        busy,
+    };
+    provide_context(context);
+    Effect::new(move |_| {
+        if connected.get() {
+            started.set(true);
+        }
+        if !connected.get() || !context.is_administrator() {
+            context.show_users.set(false);
+        }
+    });
+    let connect = Callback::new(move |request: wire::Request| {
+        busy.set(true);
+        error.set(String::new());
+        spawn_local(async move {
+            let result = async {
+                let config = match client::ask(wire::Request::Config)
+                    .await
+                    .and_then(client::checked)?
+                {
+                    wire::Response::Config(config) => config,
+                    _ => return Err("Could not load sign-in settings.".into()),
+                };
+                context.config.set(Some(config.clone()));
+                match client::ask(request).await.and_then(client::checked)? {
+                    wire::Response::Development if config.development => context.user.set(None),
+                    wire::Response::SignedIn(session) => context.user.set(Some(session.user)),
+                    wire::Response::SignedOut => return Ok(()),
+                    _ => return Err("Could not sign in.".into()),
+                }
+                open_database().await
+            }
+            .await;
+            if let Err(message) = result {
+                error.set(message);
+            }
+            busy.set(false);
+        });
+    });
+    let popup = StoredValue::new_local(super::popup::PopupLogin::default());
+    on_cleanup(move || popup.with_value(|popup| popup.stop()));
+    let sso_login = Callback::new(move |url: String| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        error.set(String::new());
+        let done = Callback::new(move |()| {
+            busy.set(false);
+            connect.run(wire::Request::Session);
+        });
+        let failed = Callback::new(move |message: String| {
+            busy.set(false);
+            error.set(message);
+        });
+        if let Err(message) = popup.with_value(|popup| popup.start(&url, done, failed)) {
+            busy.set(false);
+            error.set(message);
+        }
+    });
+    if !desktop {
+        connect.run(wire::Request::Session);
+    }
+    let submit = move |event: web_sys::SubmitEvent| {
+        event.prevent_default();
+        if busy.get_untracked() {
+            return;
+        }
+        if context
+            .config
+            .with_untracked(|config| config.as_ref().is_none_or(|config| config.development))
+        {
+            connect.run(wire::Request::Session);
+            return;
+        }
+        let (Some(name), Some(secret)) = (username.get(), password.get()) else {
+            return;
+        };
+        let value = secret.value();
+        secret.set_value("");
+        let request = collagene_library_protocol::Text::new(name.value())
+            .map_err(|error| error.to_string())
+            .and_then(|username| {
+                wire::Secret::new(value)
+                    .map(|password| wire::Request::Login { username, password })
+                    .map_err(|error| error.to_string())
+            });
+        match request {
+            Ok(request) => connect.run(request),
+            Err(message) => error.set(message),
+        }
+    };
+    view! {
+        <Show when=move ||started.get()>
+            <div class="authenticated-application" inert=move ||!connected.get()>
+                <div class="account-workspace" inert=move ||context.show_users.get()><crate::app::App/></div>
+                <Show when=move ||context.show_users.get()&&context.is_administrator()>
+                    <super::view::UsersPanel on_close=Callback::new(move |()|context.show_users.set(false))/>
+                </Show>
+            </div>
+        </Show>
+        <Show when=move ||!connected.get()>
+            <main class="server-sign-in" aria-label="Sign in to Collagene">
+                <form on:submit=submit>
+                    <img src="/branding/collagene-logo.png" alt="Collagene" width="96" height="96"/>
+                    <h1>{move ||if context.is_development(){"Collagene"}else{"Sign in to Collagene"}}</h1>
+                    <Show when=move ||context.config.with(|config|config.as_ref().is_some_and(|config|!config.development&&config.password_login))>
+                        <label>"Username"<input node_ref=username aria-label="Username" autocomplete="username" maxlength="64" required disabled=move ||busy.get()/></label>
+                        <label>"Password"<input node_ref=password aria-label="Password" type="password" autocomplete="current-password" maxlength="1024" required disabled=move ||busy.get()/></label>
+                    </Show>
+                    <Show when=move ||!error.get().is_empty()><p role="alert">{move ||error.get()}</p></Show>
+                    <Show when=move ||busy.get()||context.config.with(|config|config.as_ref().is_none_or(|config|config.development||config.password_login))>
+                        <button class="button primary" type="submit" disabled=move ||busy.get()>{move ||if busy.get(){"Connecting…"}else if context.is_development(){"Retry"}else{"Sign in"}}</button>
+                    </Show>
+                    {move ||context.config.get().and_then(|config|config.sso).filter(|info|info.login_url.as_str().starts_with('/')&&!info.login_url.as_str().starts_with("//")).map(|info|view!{
+                        <button type="button" class="button secondary" disabled=move ||busy.get() on:click=move |_|sso_login.run(info.login_url.as_str().to_owned())>{format!("Sign in with {}",info.label.as_str())}</button>
+                    })}
+                </form>
+            </main>
+        </Show>
+    }
+}
+
+#[component]
+pub(crate) fn AccountMenu() -> impl IntoView {
+    let context = use_context::<AccountContext>();
+    view! {
+        {context.map(|context|view! {
+            <Show when=move ||!crate::platform::desktop_rpc::is_desktop()&&context.is_administrator()>
+                <button class="text-tool account-users-button" on:click=move |_|context.show_users.set(true)>"Users"</button>
+            </Show>
+            <Show when=move ||!context.notice.get().is_empty()><span role="alert">{move ||context.notice.get()}</span></Show>
+        })}
+    }
+}

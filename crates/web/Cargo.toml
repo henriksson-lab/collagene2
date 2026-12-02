@@ -6,6 +6,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+collagene-account-protocol = { path = "../account-protocol" }
 collagene-enzyme-catalog = { path = "../enzyme-catalog" }
 collagene-antibody-numbering = { path = "../antibody-numbering" }
 collagene-analysis-transport = { path = "../analysis-transport" }

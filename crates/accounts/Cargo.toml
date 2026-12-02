@@ -1,0 +1,21 @@
+[package]
+name = "collagene-accounts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Native persistent Collagene accounts, passwords and revocable sessions"
+
+[dependencies]
+collagene-account-protocol = { path = "../account-protocol" }
+collagene-library-protocol = { path = "../library-protocol" }
+rusqlite = { version = "=0.32.1", features = ["bundled"] }
+argon2 = "=0.5.3"
+getrandom = "=0.4.3"
+blake3.workspace = true
+thiserror.workspace = true
+url = "=2.5.8"
+openidconnect = { version = "4", default-features = false, features = ["reqwest", "rustls-tls"] }
+
+[dev-dependencies]
+serde_json.workspace = true

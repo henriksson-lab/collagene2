@@ -150,6 +150,8 @@ pub fn LibraryPane(
     #[prop(optional)] on_folder: Option<Callback<Option<wire::FolderId>>>,
 ) -> impl IntoView {
     let local = client.is_local();
+    let account_context = use_context::<crate::accounts::session::AccountContext>();
+    let sign_out = crate::accounts::session::sign_out_action();
     let native_local = local && crate::platform::desktop_rpc::is_desktop();
     let initial_context = client.context();
     let server_key = client.remote_key();
@@ -640,7 +642,7 @@ pub fn LibraryPane(
             },
         ));
     });
-    let disconnect = move |_| session.with_value(|session| session.disconnect());
+    let disconnect = move |_| sign_out.run(());
     let submit_name = move || {
         let result = wire::Text::new(name.get_untracked())
             .map_err(|error| error.to_string())
@@ -676,7 +678,7 @@ pub fn LibraryPane(
     view! {
         <details class="lab-library-pane"><summary>{if local { "Local library" } else { "Lab library" }}</summary>
             <Show when=move||connected.with(Option::is_some)>
-                <div class="library-heading"><strong>{move||connected.get().map(|context|context.name.into_string()).unwrap_or_default()}</strong><Show when=move||!local><button class="text-tool" on:click=disconnect>"Sign out"</button></Show></div>
+                <div class="library-heading"><strong>{move||connected.get().map(|context|context.name.into_string()).unwrap_or_default()}</strong><Show when=move||!local&&!account_context.is_some_and(|context|context.is_development())><button class="text-tool" on:click=disconnect>"Sign out"</button></Show></div>
                 <div class="library-location"><button class="text-tool" disabled=move||busy.get() on:click=move|_|{search.set(String::new());send.run(Command::Browse(Navigation::default()));}>"Library"</button>
                     {move||navigation.with(|nav|nav.path.iter().enumerate().map(|(index,folder)|{let path=nav.path[..=index].to_vec();let label=folder.name.to_string();view!{<span>" / "</span><button class="text-tool" disabled=move||busy.get() on:click=move|_|{search.set(String::new());send.run(Command::Browse(Navigation{path:path.clone(),..Default::default()}));}>{label}</button>}}).collect_view())}
                 </div>

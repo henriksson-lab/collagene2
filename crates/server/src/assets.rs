@@ -41,8 +41,8 @@ impl AssetSnapshot {
         let index = files
             .get_mut("/index.html")
             .ok_or(Error::Configuration("asset index.html missing"))?;
-        let enabled = enable_index_marker(&index.bytes, "collagene-library")?;
-        let enabled = enable_index_marker(&enabled, "collagene-source-gateway")?;
+        let enabled = set_index_marker(&index.bytes, "collagene-library", "enabled")?;
+        let enabled = set_index_marker(&enabled, "collagene-source-gateway", "enabled")?;
         let adjusted = total - index.bytes.len() + enabled.len();
         if enabled.len() > MAX_ASSET_FILE_BYTES || adjusted > MAX_ASSET_TOTAL_BYTES {
             return Err(Error::Configuration("asset byte limit"));
@@ -77,6 +77,46 @@ impl AssetSnapshot {
             files,
             canonical_root,
         })
+    }
+    pub(crate) fn configure_authentication(&mut self, development: bool) -> Result<()> {
+        let content = if development {
+            "development"
+        } else {
+            "required"
+        };
+        let index = self
+            .files
+            .get("/index.html")
+            .ok_or(Error::Configuration("asset index.html missing"))?;
+        let bytes = set_index_marker(&index.bytes, "collagene-authentication", content)?;
+        let stored_without_index = self
+            .files
+            .values()
+            .map(|asset| {
+                asset.bytes.len() + asset.gzip.as_ref().map_or(0, |(bytes, _)| bytes.len())
+            })
+            .sum::<usize>()
+            - index.bytes.len()
+            - index.gzip.as_ref().map_or(0, |(bytes, _)| bytes.len());
+        if bytes.len() > MAX_ASSET_FILE_BYTES
+            || bytes.len() > MAX_ASSET_TOTAL_BYTES - stored_without_index
+        {
+            return Err(Error::Configuration("asset byte limit"));
+        }
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        encoder.write_all(&bytes)?;
+        let compressed = encoder.finish()?;
+        let gzip = (compressed.len() < bytes.len()
+            && compressed.len() <= MAX_ASSET_TOTAL_BYTES - stored_without_index - bytes.len())
+        .then(|| {
+            let etag = format!("\"{}\"", blake3::hash(&compressed).to_hex());
+            (Bytes::from(compressed), etag)
+        });
+        let index = self.files.get_mut("/index.html").expect("checked index");
+        index.etag = format!("\"{}\"", blake3::hash(&bytes).to_hex());
+        index.bytes = Bytes::from(bytes);
+        index.gzip = gzip;
+        Ok(())
     }
     pub fn file_count(&self) -> usize {
         self.files.len()
@@ -209,8 +249,8 @@ const MAX_INDEX_BYTES: usize = 2 * 1024 * 1024;
 /// Transform only the trusted index snapshot. This deliberately accepts a
 /// restricted HTML document structure and fails closed on ambiguous markers;
 /// it does not rewrite script/link text or other asset bytes.
-fn enable_index_marker(bytes: &[u8], marker_name: &str) -> Result<Vec<u8>> {
-    let canonical_meta = format!("<meta name=\"{marker_name}\" content=\"enabled\">");
+fn set_index_marker(bytes: &[u8], marker_name: &str, content: &str) -> Result<Vec<u8>> {
+    let canonical_meta = format!("<meta name=\"{marker_name}\" content=\"{content}\">");
     let bad = || Error::Configuration("ambiguous capability marker/index HTML");
     if bytes.len() > MAX_INDEX_BYTES {
         return Err(bad());
@@ -280,7 +320,7 @@ fn enable_index_marker(bytes: &[u8], marker_name: &str) -> Result<Vec<u8>> {
                     || names.len() != 1
                     || contents.len() != 1
                     || names[0].1 != marker_name
-                    || contents[0].1 != "enabled"
+                    || contents[0].1 != content
                     || attributes
                         .iter()
                         .any(|(key, _)| !keys.insert(key.to_ascii_lowercase()))

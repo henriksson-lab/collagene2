@@ -26,14 +26,11 @@ impl Drop for CancelOnDrop {
 }
 pub(super) async fn request(State(state): State<ServerState>, request: Request<Body>) -> Response {
     let headers = request.headers();
-    let mut credentials = headers.get_all(header::AUTHORIZATION).iter();
-    let Some(credential) = credentials.next().cloned() else {
-        return rejection(StatusCode::UNAUTHORIZED);
+    let credential = match state.0.members.credential(headers) {
+        Ok(credential) => credential,
+        Err(status) => return rejection(status),
     };
-    if credentials.next().is_some() {
-        return rejection(StatusCode::UNAUTHORIZED);
-    }
-    let Some(member) = state.0.members.authenticate(credential.as_bytes()) else {
+    let Some(member) = state.0.members.authenticate(credential.as_ref()) else {
         return rejection(StatusCode::UNAUTHORIZED);
     };
     if !state.0.origin.accepts(headers) {
@@ -113,7 +110,7 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
     if state
         .0
         .members
-        .authenticate(credential.as_bytes())
+        .authenticate(credential.as_ref())
         .is_none_or(|m| m.author.id != member.author.id)
     {
         return rejection(StatusCode::UNAUTHORIZED);
@@ -153,7 +150,7 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
         if work_state
             .0
             .members
-            .authenticate(work_credential.as_bytes())
+            .authenticate(work_credential.as_ref())
             .is_none_or(|member| member.author.id != actor)
         {
             return Err(StatusCode::UNAUTHORIZED);
@@ -171,7 +168,7 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
     if state
         .0
         .members
-        .authenticate(credential.as_bytes())
+        .authenticate(credential.as_ref())
         .is_none_or(|m| m.author.id != member.author.id)
     {
         state.0.analysis.close_owner(&owner);

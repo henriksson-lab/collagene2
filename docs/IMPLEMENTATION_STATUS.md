@@ -24,7 +24,7 @@ frontend staging/payload gates pass. An isolated desktop-browser check exercised
 member connection, native import, HiFi workflow generation, protocol preview,
 HTML/PDF downloads and refresh after editing, with no console errors. The matching
 frontend/backend is deployed at http://beagle:8082. The normal development WASM
-is80.18 MB raw and22.64 MB as actually served with gzip; no scientific worker
+is80.47 MB raw and22.67 MB as actually served with gzip; no scientific worker
 is downloaded. [Integration record](audits/common-workflows-current.md).
 
 The current browser-session follow-up adds application-level sign-in before the
@@ -40,6 +40,19 @@ for overlap assembly and component-map enzyme selection are queued in the plan.
 Catalog startup is fixed for alternate listener hostnames. Public catalog downloads
 have the same reachability as GUI assets; authenticated lab APIs retain their
 canonical-origin checks.
+
+The current account batch replaces flat member-key configuration with persistent
+username/password accounts, private browser-session cookies, a Users control panel
+and registered-identity OIDC. The operator can explicitly disable authentication
+for development; this workstation's previews must remain in that mode until the
+user asks otherwise. The existing lab database remains connected in both modes.
+Password and SSO login use one account authority. Native/MCP clients use per-account
+API keys. Independent reviews, native/WASM compilation,59 focused native cases,
+layout/staging and an isolated browser account/protocol check pass. The matching
+build is deployed at http://beagle:8082 with authentication disabled, confirmed by
+its public configuration. No live institutional identity provider is configured;
+SSO links and native verification are ready for operator setup.
+[Account design](design/ACCOUNT_AUTHENTICATION.md) · [Integration record](audits/accounts-current.md).
 
 The [project plan](PROJECT_PLAN.md) records current scope and remaining work.
 

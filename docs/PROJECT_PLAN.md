@@ -134,6 +134,42 @@ Show **Add all components** when the construct has no component placements and
 there are collected components available. Add them in collected order using the
 same placement/preparation owner as individual Add to construct actions.
 
+## Development access and registered accounts — current batch
+
+User instruction: keep authentication disabled on this workstation's development
+previews, including8082, until explicitly told to enable it. Record the setting in
+AGENTS.md and pass `--development-no-auth` on development starts/updates. The
+configured lab database is still required. Shipping server defaults require
+accounts; development access does not introduce an offline browser mode.
+
+Add persistent username/password accounts and a Users control panel for creating
+users, role changes, disabling/re-enabling users, password resets and explicit SSO
+links. Use one account authority for password sessions, SSO sessions and account-
+owned API keys used by native/MCP clients. Replace the former flat member-key
+configuration directly; do not retain its internal format as a compatibility path.
+Keep browser session credentials in HttpOnly same-site cookies and check current
+roles/revocation on native requests. Password hashes use Argon2id; credential
+storage keeps only random-token digests. Prevent removal of the last usable admin.
+
+Reuse the local MIT `inlogg` OIDC work used by boka/puzzla, adapting its flow and
+labmon's stable-identity approach. Verify PKCE, state, nonce, issuer, audience,
+signatures and expiry. Bind exactly `(issuer, subject)` to an enabled registered
+account; successful provider login alone never creates a user or grants a role.
+Use a separate sign-in window so SSO reauthentication retains unsaved workflow tabs.
+Keep provider secrets/configuration native. [Account design](design/ACCOUNT_AUTHENTICATION.md).
+
+Implementation runs in parallel native account/protocol, native OIDC, server
+integration and browser controls batches, followed by one focused native/WASM
+integration check, scientific-code checks reused where unchanged, normal preview
+build and scoped session/user-management checks. The implementation and independent reviews are complete. Native/WASM compilation,
+59 distinct focused native cases, formatted layout/source-integrity checks and
+preview staging pass. The isolated browser check covers account controls, own-role
+and own-password reauthentication, workflow/protocol preservation and development
+auto-connection, with no console errors. The matching build is deployed on8082
+with authentication disabled. Public account-configuration checks confirm that
+mode. A live institutional provider remains operator configuration, not a tested
+connection. [Integration record](audits/accounts-current.md).
+
 ## Next workflow extension — mixed fragment preparation
 
 Requested after the common-method batch: choose preparation independently for each
@@ -144,6 +180,15 @@ choices, retained cloning-site residues and deterministic junction verification.
 Generate primers only where PCR is selected. Never fabricate overlap bases on a
 digest-only fragment; derive homology from actual ends and neighbouring PCR tails.
 Keep intended-path constraints and alternative-product reporting.
+
+Also support synthetic linear dsDNA fragments, such as gBlocks, alongside PCR and
+digestion. Separate acquisition/provenance from preparation. Offer **Use supplied
+fragment** when actual sequence/ends already fit, and **Design for synthesis** to
+declare/export a complete fragment including required overlaps or cloning sites.
+Do not require PCR for a synthetic component or ban PCR solely because of its
+provenance. Product-specific supplier guidance informs defaults. Use the same
+native assembly owners for compatible Gibson/HiFi, In-Fusion, Golden Gate and
+restriction/ligation preparations. [Evidence and implementation design](design/SYNTHETIC_FRAGMENT_PREPARATION.md).
 
 When a component is collected from a virtual digest, retain the chosen enzymes,
 selected fragment, immutable source identity and strand-cut geometry as typed

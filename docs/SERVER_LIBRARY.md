@@ -18,70 +18,66 @@ calculation retains its capacity slot until it exits. Generated files stay nativ
 until a browser download is requested. Tauri generates and saves files locally.
 Neither host launches external scientific executables.
 
-One trusted startup lab is shared through an operator-owned member registry. Each
-credential resolves to a stable actor ID, display name and Reader, Contributor or
-Maintainer role. Clients cannot choose their author or role. Readers can browse
-and read revisions, but ordinary document writes and reliable sync `Apply` are
-forbidden. Contributors can edit documents and author discussion/reviews;
-maintainers can additionally resolve/reopen other authors' discussion threads.
-There are no user-private folders or self-service account administration.
+One configured lab is shared by registered accounts in `accounts.sqlite`.
+Stable account IDs supply authorship; changing a username/display name does not
+change identity. Reader accounts can browse, Contributor accounts can edit, and
+Administrator accounts can manage users and moderation. Disabling an account or
+changing its role is checked again before native dispatch.
 
-Tauri keeps local plasmids and runs the scientific engine offline. This server is
-an optional shared remote; desktop storage and synchronization use explicit remote
-bindings and retain local revisions for conflict review.
-Credentials and access keys never belong inside scientific archives. Credential-free
-remote bindings may be retained in a local workspace backup, but are excluded
-from per-plasmid publication and biological document exports.
+Browser startup establishes an HttpOnly same-site session before opening the
+workspace. Hiding Documents does not sign out. Reauthentication keeps unsaved
+workflows mounted and refreshes the active workflow/protocol. Browser sessions
+are not stored in scientific archives or exposed as JavaScript bearer values.
+Native MCP/API clients can use revocable, labeled API keys belonging to a
+registered account; each key is shown once when issued in the Users panel.
 
-Browser startup asks for the member access key and verifies the lab database before
-opening the workspace. The session belongs to the application; hiding Documents
-does not disconnect it. Sign out from the Lab library heading. Reauthentication
-keeps unsaved documents/workflows mounted and recalculates the active workflow and
-protocol. Keys remain in memory for the page session. Tauri opens its local
-database offline without this browser sign-in.
+Tauri keeps its existing offline native-database path and explicit remote sync.
+Credential-free remote bindings may be retained in workspace backups; passwords,
+sessions and API keys must never be embedded in scientific files.
 
 ## Operator configuration
 
-Initialize storage and generate a separate credential for each member:
+Initialize the lab, then create its first administrator. Put the initial password
+in a private file rather than a command-line argument:
 
-```text
-collagene-server keygen --key-file /private/lab/alice.key
+```sh
 collagene-server init --storage-root /private/lab/database --lab-name "Example lab"
+collagene-server create-admin --storage-root /private/lab/database \
+  --username alice --display-name "Alice" --password-file /private/lab/password
 collagene-server serve --storage-root /private/lab/database \
-  --lab-id lab-ID-PRINTED-BY-INIT --members-file /private/lab/members.json \
-  --assets /srv/collagene/static-snapshot
+  --lab-id lab-ID-PRINTED-BY-INIT --assets /srv/collagene/static-snapshot
 ```
 
-Before serving, create an owner-only `members.json` outside the static asset tree:
+`create-admin` works only for an empty account store. After that, administrators
+create and manage users, change roles, reset passwords, link SSO identities and
+issue/revoke account API keys through the Users panel. Passwords are Argon2id
+hashed; opaque session/API secrets are random and stored only as digests.
+Browser login uses username/password or a configured identity provider. Account
+administration rechecks the current administrator inside the write transaction.
 
-```json
-{
-  "schema_version": 1,
-  "members": [
-    {
-      "actor_id": "alice",
-      "display_name": "Alice",
-      "role": "Maintainer",
-      "key_file": "alice.key"
-    }
-  ]
-}
+For development, add the valueless `--development-no-auth` flag. The browser
+opens the configured lab directly, and actions use the explicit Development
+administrator principal. Authentication remains enabled by default. This option
+is trusted startup configuration, never a request parameter. It preserves
+Host/Origin checks, expected lab pins and resource/filesystem limits. The public
+8082 development preview uses this mode until the user asks to enable login.
+
+To configure OIDC SSO, add:
+
+```sh
+--oidc-issuer https://identity.example \
+--oidc-client-id collagene \
+--oidc-client-secret-file /private/lab/oidc-secret \
+--oidc-label "Lab sign-in"
 ```
 
-Use a stable actor ID per person; changing a display name does not change identity.
-Relative key paths resolve against the registry directory. Duplicate actor IDs or
-secrets, unknown fields/roles/versions, unsafe files and keys inside static assets
-are rejected. The registry supports 1–256 members and at most 256 KiB. On Unix both
-registry and key files must be owner-only (`0600`). On Windows restrict them with
-operator-managed ACLs. The registry contains key paths, never embedded key values.
-
-`serve` loads the registry at startup. Restart with an updated registry to revoke a
-credential or change a role; no public administration endpoint is exposed. Embedded
-hosts can atomically replace the shared registry. Requests resolve current registry
-membership before reading bodies and again before native dispatch, so a cached lab
-capability cannot bypass revocation. Do not share individual keys or reuse actor
-IDs for different people. The former shared-key serve configuration is removed;
-`--key-file` is used only by `keygen`.
+The callback is the configured canonical origin plus `/auth/oidc/callback`.
+Register that exact URL with the provider. Public clients can omit the secret
+file. HTTPS is required; `--oidc-allow-loopback-http` is an explicit exception for
+local loopback provider development. SSO uses state, nonce, PKCE and a private
+browser-binding cookie. Only an already registered exact issuer/subject identity
+can sign in; there is no auto-provisioning or email matching. A popup flow leaves
+unsaved workflows in the main window intact.
 
 The current SQLite schema is 2. Earlier internal schemas are rejected without
 migration. Use an explicitly initialized current-schema storage area for cutover;
@@ -114,34 +110,34 @@ backend on a protected interface and configure normal proxy connection/header
 limits. The canonical public origin is operator configuration; it is never
 learned from a request.
 
-`keygen` uses the operating system random source for 32 random bytes, writes 64
-hex characters plus a newline, and creates a new file exclusively. On Unix it
-creates mode `0600`, and key loading refuses group/other permissions. The key
-is never accepted on the command line, printed or included in request logs. Key
-loading accepts exactly 64 hex characters with an optional final newline; an
-imported key must also come from a cryptographic random generator. Length/encoding
-checks alone cannot prove that a manually supplied secret has entropy.
-
-On Unix the database directory must be owner-only (`0700` is appropriate). On
-Windows protect the key and database directories using administrator-configured
-ACLs; the process inherits those ACLs rather than invoking platform permission
-tools. Run under a restricted service account. The key file must be outside the
-static asset root, and asset/database roots must be separate trees. Only trusted
-operators may modify these startup directories.
+On Unix the database directory must be owner-only (`0700` is appropriate), and
+operator password/SSO-secret files must be owner-only (`0600`). Those files are
+bounded and opened without following symlinks. On Windows protect the database
+and private operator files with administrator-managed ACLs. Run under a restricted
+service account. Static assets and managed data must remain separate trees.
+The account store has its own current schema and is separate from the plasmid
+library backup format.
 
 ## Binary API and authentication
 
-Clients send `Authorization: Bearer <64 hex characters>` and content type
-`application/vnd.collagene.library+postcard`. Requests and responses use the
-versioned/checksummed library protocol, not JSON. Native document/workspace data
-remain binary. No cookies or CORS permissions are provided.
+Browser clients send the HttpOnly `collagene_session` cookie. Non-browser clients
+send an account-owned `Authorization: Bearer <secret>` API key. Both use the same
+current account authority; the server rejects multiple or conflicting credential
+sources. Development mode explicitly admits requests without credentials.
 
-Authentication uses constant-time comparison of the decoded 32-byte secret before
-reading or decoding the request body. The API then checks `Host` against the
-configured origin and, when present, requires `Origin` to match. `Origin: null`,
-foreign origins, multiple origin/authorization values, wrong hosts, unsupported
-content encoding/type and query-string API requests are rejected. Non-browser
-clients may omit `Origin` but still need the key and correct host.
+Library requests use `application/vnd.collagene.library+postcard`. Account login,
+session and user-administration actions use binary `POST /api/accounts/v1` with
+`application/vnd.collagene.accounts+postcard`; no raw session token appears in
+its response body. Successful login sets HttpOnly, SameSite=Lax, host-only cookies
+with Secure on HTTPS. Logout revokes the session and expires the cookie. Password
+hashing and account writes run off the HTTP event loop under a bounded permit.
+
+Protected endpoints resolve current account authority before reading bodies and
+again before native dispatch. `Host` must match the configured canonical origin;
+`Origin`, when present, must match too. Foreign/null origins, duplicate credential
+headers, unsupported media/encoding and query-string API requests are rejected.
+No cross-origin access grants are added. Non-browser API clients can omit Origin
+but still require the correct Host, database pin and current API key.
 
 Every known lab context is also pinned with the
 `X-Collagene-Expected-Lab: lab-…` request header. The header is an assertion about
@@ -268,7 +264,7 @@ or making application HTTP/browser checks. Fixtures cover authentication before
 body polling, origin/host/content/body rejection, trusted lab binary dispatch and
 CAS, precise archive closure versus unrelated/whole-workspace publication,
 body-timeout/concurrency limits, immutable hashed assets and traversal handling,
-exclusive/private key generation and symlink refusal. Native host/storage/sharing
+private operator-file bounds/symlink refusal and current cookie/account admission. Native host/storage/sharing
 fixtures separately exercise actual archived cloning evidence and restart history.
 Additional sync router fixtures cover early authentication, namespace/media
 separation, shared response admission, lost-reply lookup/replay, nonce mismatch,
@@ -289,7 +285,7 @@ Discussion schema 2 rejects prior internal versions directly. Requests are at
 most 16 KiB and responses at most 2 MiB. The expected-lab header
 is required on every request, including identity lookup. The endpoint supports
 `Identify`, revision-bound `List` and compare-and-append `Append`. Authenticated
-author/role come only from the trusted member registry. Appends include an
+author/role come only from the current registered-account authority. Appends include an
 `expected_actor` consistency pin from the loaded review. It never grants identity
 or permission: if current authentication resolves to another actor, the host
 refuses the write before adding an event. Roles are always resolved afresh.

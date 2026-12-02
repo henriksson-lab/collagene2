@@ -6,9 +6,7 @@ use axum::{
 };
 use collagene_lab_library::Library;
 use collagene_library_protocol as wire;
-use collagene_server::{
-    AccessKey, AssetSnapshot, Limits, MemberCredential, MemberRegistry, ServerState,
-};
+use collagene_server::{AccessControl, AssetSnapshot, Limits, ServerState};
 use std::{
     convert::Infallible,
     path::PathBuf,
@@ -44,21 +42,24 @@ impl Drop for Temp {
     }
 }
 
-fn registry(key: AccessKey) -> MemberRegistry {
-    use collagene_lab_library::collaboration::{ActorId, Author, Role};
-    MemberRegistry::new(vec![
-        MemberCredential::new(
-            key,
-            Author::new(
-                ActorId::parse("fixture-scientist").unwrap(),
-                "Fixture scientist",
-            )
-            .unwrap(),
-            Role::Contributor,
+fn account_access() -> (AccessControl, String) {
+    let store = collagene_accounts::Store::open_in_memory().unwrap();
+    let user = store
+        .bootstrap_administrator("scientist", "Fixture scientist", "Fixture password 2026")
+        .unwrap();
+    let issued = store
+        .issue_api_key(
+            collagene_accounts::Principal::Account(user.id.as_str()),
+            user.id.as_str(),
+            user.generation,
+            "Fixture",
+            None,
         )
-        .unwrap(),
-    ])
-    .unwrap()
+        .unwrap();
+    (
+        AccessControl::new(store),
+        format!("Bearer {}", issued.key.expose()),
+    )
 }
 
 struct TestSession {
@@ -85,13 +86,7 @@ fn source_fixture<B: collagene_source_gateway::Backend>(
         b"original hashed worker",
     )
     .unwrap();
-    let keyfile = temp.0.join("access.key");
-    AccessKey::generate_file(&keyfile).unwrap();
-    let authorization = format!(
-        "Bearer {}",
-        std::fs::read_to_string(&keyfile).unwrap().trim()
-    );
-    let key = AccessKey::read(&keyfile).unwrap();
+    let (accounts, authorization) = account_access();
     let snapshot = AssetSnapshot::load(&assets).unwrap();
     let mut db = Library::open_in_memory().unwrap();
     let lab = db.create_lab("Trusted startup lab").unwrap();
@@ -99,7 +94,7 @@ fn source_fixture<B: collagene_source_gateway::Backend>(
     let state = ServerState::with_source_backend(
         db,
         access,
-        registry(key),
+        accounts,
         "https://lab.example",
         snapshot,
         limits,
@@ -570,32 +565,6 @@ async fn static_snapshot_preserves_hash_urls_without_filesystem_or_directory_acc
         StatusCode::METHOD_NOT_ALLOWED
     );
 }
-#[test]
-fn key_creation_is_exclusive_private_and_not_an_implicit_startup_action() {
-    let temp = Temp::new();
-    let path = temp.0.join("key");
-    assert!(AccessKey::read(&path).is_err());
-    AccessKey::generate_file(&path).unwrap();
-    let first = std::fs::read(&path).unwrap();
-    assert_eq!(first.len(), 65);
-    assert!(AccessKey::generate_file(&path).is_err());
-    assert_eq!(std::fs::read(&path).unwrap(), first);
-    AccessKey::read(&path).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::{PermissionsExt, symlink};
-        assert_eq!(
-            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
-            0o600
-        );
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
-        assert!(AccessKey::read(&path).is_err());
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
-        let link = temp.0.join("link");
-        symlink(&path, &link).unwrap();
-        assert!(AccessKey::read(&link).is_err());
-    }
-}
 #[cfg(unix)]
 #[test]
 fn static_symlinks_are_rejected_before_snapshotting() {
@@ -623,9 +592,7 @@ async fn server_capability_marker_is_in_memory_exact_and_does_not_mutate_integri
         std::fs::read(root.join("index.html")).unwrap(),
         original.as_bytes()
     );
-    let key_path = temp.0.join("key");
-    AccessKey::generate_file(&key_path).unwrap();
-    let key = AccessKey::read(&key_path).unwrap();
+    let (accounts, _) = account_access();
     let mut db = Library::open_in_memory().unwrap();
     let lab = db.create_lab("Lab").unwrap();
     let access = db.trusted_host_access(&lab.id).unwrap();
@@ -633,7 +600,7 @@ async fn server_capability_marker_is_in_memory_exact_and_does_not_mutate_integri
         ServerState::new(
             db,
             access,
-            registry(key),
+            accounts,
             "https://lab.example",
             snapshot,
             Limits::default(),
@@ -643,7 +610,7 @@ async fn server_capability_marker_is_in_memory_exact_and_does_not_mutate_integri
     let source_marker = "<meta name=\"collagene-source-gateway\" content=\"enabled\">";
     let expected = original.replacen(
         "<head>",
-        &format!("<head>\n{source_marker}\n\n{MARKER}\n"),
+        &format!("<head>\n<meta name=\"collagene-authentication\" content=\"required\">\n\n{source_marker}\n\n{MARKER}\n"),
         1,
     );
     let response = app
@@ -2294,4 +2261,215 @@ async fn public_metadata_loads_on_alternate_hosts_without_granting_cross_origin_
         }
         previous = Some(bytes);
     }
+}
+
+fn development_fixture() -> (Router, TestSession, Arc<AtomicUsize>) {
+    let temp = Temp::new();
+    let assets = temp.0.join("assets");
+    std::fs::create_dir(&assets).unwrap();
+    std::fs::write(
+        assets.join("index.html"),
+        b"<html><head><title>Development</title></head><body>snapshot</body></html>",
+    )
+    .unwrap();
+    let mut database = Library::open_in_memory().unwrap();
+    let lab = database.create_lab("Development lab").unwrap();
+    let access = database.trusted_host_access(&lab.id).unwrap();
+    let backend = fake_source(false);
+    let calls = backend.calls.clone();
+    let state = ServerState::with_source_backend(
+        database,
+        access,
+        AccessControl::development(collagene_accounts::Store::open_in_memory().unwrap()),
+        "https://lab.example",
+        AssetSnapshot::load(&assets).unwrap(),
+        Limits::default(),
+        backend,
+    )
+    .unwrap();
+    (
+        collagene_server::router(state),
+        TestSession {
+            authorization: String::new(),
+            lab: wire::LabId::new(lab.id.as_str()).unwrap(),
+        },
+        calls,
+    )
+}
+
+#[tokio::test]
+async fn development_mode_bootstraps_database_and_all_binary_services_without_credentials() {
+    use collagene_analysis_transport as analysis;
+    use collagene_library_sync as sync;
+    let (app, auth, source_calls) = development_fixture();
+    let get_index = Request::builder()
+        .uri("/")
+        .header(header::HOST, "lab.example")
+        .body(Body::empty())
+        .unwrap();
+    let response = app.clone().oneshot(get_index).await.unwrap();
+    let html = String::from_utf8(
+        to_bytes(response.into_body(), 65536)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(html.contains("<meta name=\"collagene-authentication\" content=\"development\">"));
+
+    let frame = browse();
+    let mut req = request(&auth, Body::from(wire::encode_request(&frame).unwrap()));
+    req.headers_mut().remove(header::AUTHORIZATION);
+    req.headers_mut()
+        .remove(collagene_server::EXPECTED_LAB_HEADER);
+    let response = app.clone().oneshot(req).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let reply = wire::decode_response_for(
+        &to_bytes(response.into_body(), 65536).await.unwrap(),
+        &frame,
+    )
+    .unwrap();
+    assert_eq!(reply.context.unwrap().lab_id, auth.lab);
+    assert!(matches!(
+        reply.outcome,
+        wire::Outcome::Success(wire::Success::Browsed(_))
+    ));
+
+    let create = envelope(wire::Request::CreateFolder {
+        parent: None,
+        name: wire::Text::new("Dev folder").unwrap(),
+    });
+    let mut req = request(&auth, Body::from(wire::encode_request(&create).unwrap()));
+    req.headers_mut().remove(header::AUTHORIZATION);
+    let response = app.clone().oneshot(req).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let reply = wire::decode_response_for(
+        &to_bytes(response.into_body(), 65536).await.unwrap(),
+        &create,
+    )
+    .unwrap();
+    assert!(matches!(
+        reply.outcome,
+        wire::Outcome::Success(wire::Success::CreatedFolder(_))
+    ));
+
+    let command = analysis::Request {
+        request_id: 1,
+        session: analysis::SessionId::new([83; 16]).unwrap(),
+        command: analysis::Command::Close,
+    };
+    let req = Request::builder()
+        .method("POST")
+        .uri(analysis::PATH)
+        .header(header::HOST, "lab.example")
+        .header(header::ORIGIN, "https://lab.example")
+        .header(collagene_server::EXPECTED_LAB_HEADER, auth.lab.as_str())
+        .header(header::CONTENT_TYPE, analysis::MEDIA_TYPE)
+        .body(Body::from(analysis::encode_request(&command).unwrap()))
+        .unwrap();
+    let response = app.clone().oneshot(req).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let reply = analysis::decode_response_for(
+        &to_bytes(response.into_body(), 65536).await.unwrap(),
+        &command,
+    )
+    .unwrap();
+    assert_eq!(reply.outcome, analysis::Outcome::Closed);
+
+    let lookup = sync_envelope(
+        &auth,
+        sync::Request::Lookup {
+            mutation_id: sync::MutationId::new(format!("mut-{:032x}", 10)).unwrap(),
+            expected_intent: wire::Digest::of(b"not submitted"),
+        },
+    );
+    let mut req = sync_request(&auth, Body::from(sync::encode_request(&lookup).unwrap()));
+    req.headers_mut().remove(header::AUTHORIZATION);
+    let response = app.clone().oneshot(req).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    sync::decode_response_for(
+        &to_bytes(response.into_body(), 65536).await.unwrap(),
+        &lookup,
+    )
+    .unwrap();
+
+    let mut req = source_request(&auth, Body::from(source_frame()));
+    req.headers_mut().remove(header::AUTHORIZATION);
+    let response = app.clone().oneshot(req).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = to_bytes(response.into_body(), 8 * 1024 * 1024)
+        .await
+        .unwrap();
+    let reply = collagene_source_gateway::wire::decode_response(&bytes).unwrap();
+    assert!(matches!(
+        reply.result,
+        Ok(collagene_source_gateway::wire::Output::Imported(_))
+    ));
+    assert_eq!(source_calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn development_mode_retains_origin_lab_pin_and_body_admission_boundaries() {
+    let (app, auth, _) = development_fixture();
+    let polled = Arc::new(AtomicUsize::new(0));
+    for (case, expected) in [
+        (0, StatusCode::FORBIDDEN),
+        (1, StatusCode::PRECONDITION_REQUIRED),
+        (2, StatusCode::PRECONDITION_FAILED),
+        (3, StatusCode::UNAUTHORIZED),
+    ] {
+        let mut req = source_request(&auth, Body::new(PendingBody(polled.clone())));
+        req.headers_mut().remove(header::AUTHORIZATION);
+        match case {
+            0 => {
+                req.headers_mut()
+                    .insert(header::ORIGIN, "https://elsewhere.example".parse().unwrap());
+            }
+            1 => {
+                req.headers_mut()
+                    .remove(collagene_server::EXPECTED_LAB_HEADER);
+            }
+            2 => {
+                req.headers_mut().insert(
+                    collagene_server::EXPECTED_LAB_HEADER,
+                    "lab-ffffffffffffffffffffffffffffffff".parse().unwrap(),
+                );
+            }
+            _ => {
+                req.headers_mut()
+                    .append(header::AUTHORIZATION, "one".parse().unwrap());
+                req.headers_mut()
+                    .append(header::AUTHORIZATION, "two".parse().unwrap());
+            }
+        }
+        assert_eq!(app.clone().oneshot(req).await.unwrap().status(), expected);
+    }
+    assert_eq!(polled.load(Ordering::SeqCst), 0);
+    let (authenticated, auth) = fixture(Limits::default());
+    let mut req = request(&auth, Body::new(PendingBody(polled.clone())));
+    req.headers_mut().remove(header::AUTHORIZATION);
+    assert_eq!(
+        authenticated.clone().oneshot(req).await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(polled.load(Ordering::SeqCst), 0);
+    let response = authenticated
+        .oneshot(
+            Request::builder()
+                .uri("/")
+                .header(header::HOST, "lab.example")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let html = String::from_utf8(
+        to_bytes(response.into_body(), 65536)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    assert!(html.contains("<meta name=\"collagene-authentication\" content=\"required\">"));
+    assert!(!html.contains("content=\"development\""));
 }

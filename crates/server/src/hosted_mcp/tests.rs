@@ -1,6 +1,7 @@
 use super::*;
-use crate::{AccessKey, MemberCredential};
-use collagene_lab_library::collaboration::{ActorId, Author, Role};
+use crate::AccessControl;
+use collagene_account_protocol as accounts;
+use collagene_accounts::{CreateUser, Principal, Store};
 use std::{path::PathBuf, sync::atomic::AtomicU64};
 
 struct Fixture {
@@ -8,6 +9,9 @@ struct Fixture {
     hosted: HostedMcp,
     alice: String,
     bob: String,
+    alice_id: String,
+    bob_id: String,
+    store: Store,
 }
 impl Fixture {
     fn new(limits: HostedMcpLimits) -> Self {
@@ -22,16 +26,49 @@ impl Fixture {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         std::fs::create_dir(&directory).unwrap();
-        let (alice, a) = Self::credential(&directory, "alice");
-        let (bob, b) = Self::credential(&directory, "bob");
-        let members = MemberRegistry::new(vec![a, b]).unwrap();
+        let store = Store::open_in_memory().unwrap();
+        let a = store
+            .bootstrap_administrator("alice", "Alice", "Fixture password 2026")
+            .unwrap();
+        let b = store
+            .create_user(
+                Principal::Account(a.id.as_str()),
+                &CreateUser {
+                    username: collagene_library_protocol::Text::new("bob").unwrap(),
+                    display_name: collagene_library_protocol::Text::new("Bob").unwrap(),
+                    password: Some(accounts::Secret::new("Bob fixture password 2026").unwrap()),
+                    role: accounts::Role::Administrator,
+                },
+            )
+            .unwrap();
+        let alice = store
+            .issue_api_key(
+                Principal::Account(a.id.as_str()),
+                a.id.as_str(),
+                a.generation,
+                "Alice fixture",
+                None,
+            )
+            .unwrap();
+        let bob = store
+            .issue_api_key(
+                Principal::Account(a.id.as_str()),
+                b.id.as_str(),
+                b.generation,
+                "Bob fixture",
+                None,
+            )
+            .unwrap();
+        let alice = format!("Bearer {}", alice.key.expose());
+        let bob = format!("Bearer {}", bob.key.expose());
+        let members = AccessControl::new(store.clone());
         let root = directory.join("managed");
         std::fs::create_dir(&root).unwrap();
         let hosted = HostedMcp::new(
             StorageRoot::existing(root).unwrap(),
             limits,
             members,
-            "lab_fixture".into(),
+            "lab-11111111111111111111111111111111".into(),
             CanonicalOrigin::parse("https://lab.example").unwrap(),
         )
         .unwrap();
@@ -40,22 +77,22 @@ impl Fixture {
             hosted,
             alice,
             bob,
+            alice_id: a.id.into_string(),
+            bob_id: b.id.into_string(),
+            store,
         }
     }
-    fn credential(directory: &std::path::Path, actor: &str) -> (String, MemberCredential) {
-        let key = directory.join(format!("{actor}.key"));
-        AccessKey::generate_file(&key).unwrap();
-        let authorization = format!("Bearer {}", std::fs::read_to_string(&key).unwrap().trim());
-        let member = MemberCredential::new(
-            AccessKey::read(&key).unwrap(),
-            Author::new(ActorId::parse(actor).unwrap(), actor).unwrap(),
-            Role::Contributor,
-        )
-        .unwrap();
-        (authorization, member)
-    }
     fn key(&self, actor: &str, label: &str) -> WorkspaceKey {
-        WorkspaceKey::new(&self.hosted.0.lab, actor, label).unwrap()
+        WorkspaceKey::new(
+            &self.hosted.0.lab,
+            if actor == "alice" {
+                &self.alice_id
+            } else {
+                &self.bob_id
+            },
+            label,
+        )
+        .unwrap()
     }
     fn lease(&self, actor: &str, label: &str) -> std::result::Result<Lease, StatusCode> {
         let global = self
@@ -271,8 +308,24 @@ fn delayed_delete_cannot_retire_a_replacement_under_the_same_workspace_key() {
 fn revocation_cancels_active_scope_and_shutdown_forbids_new_admission() {
     let fixture = Fixture::new(HostedMcpLimits::default());
     let lease = fixture.lease("alice", "design").unwrap();
-    let (_, bob) = Fixture::credential(&fixture.directory, "replacement");
-    fixture.hosted.0.members.replace(vec![bob]).unwrap();
+    let alice = fixture
+        .store
+        .enabled_user(&fixture.alice_id)
+        .unwrap()
+        .unwrap();
+    fixture
+        .store
+        .update_user(
+            Principal::Development,
+            &accounts::UpdateUser {
+                user_id: alice.id,
+                expected_generation: alice.generation,
+                display_name: alice.display_name,
+                role: alice.role,
+                enabled: false,
+            },
+        )
+        .unwrap();
     fixture.hosted.0.sweep(Instant::now());
     assert!(
         lease
@@ -294,7 +347,6 @@ fn revocation_cancels_active_scope_and_shutdown_forbids_new_admission() {
 }
 
 #[tokio::test]
-#[ignore = "application HTTP acceptance is deferred until all in-scope implementation is complete"]
 async fn http_auth_origin_lab_and_member_isolation_use_actual_scientific_tools() {
     let fixture = Fixture::new(HostedMcpLimits::default());
     let rpc = |name: &str, arguments: serde_json::Value| {
@@ -309,6 +361,22 @@ async fn http_auth_origin_lab_and_member_isolation_use_actual_scientific_tools()
             }
         })
         .to_string()
+    };
+    // SEP-2243 routing headers are required by the selected 2026 protocol.
+    let tool_request = |member: &str, workspace: &str, name: &str, arguments: serde_json::Value| {
+        let mut request = fixture.request(
+            member,
+            workspace,
+            Method::POST,
+            Body::from(rpc(name, arguments)),
+        );
+        request
+            .headers_mut()
+            .insert("mcp-method", HeaderValue::from_static("tools/call"));
+        request
+            .headers_mut()
+            .insert("mcp-name", HeaderValue::from_str(name).unwrap());
+        request
     };
     let mut absent = fixture.request("alice", "one", Method::POST, Body::from("not-json"));
     absent.headers_mut().remove(header::AUTHORIZATION);
@@ -329,7 +397,7 @@ async fn http_auth_origin_lab_and_member_isolation_use_actual_scientific_tools()
     let mut wrong_lab = fixture.request("alice", "one", Method::POST, Body::empty());
     wrong_lab.headers_mut().insert(
         crate::EXPECTED_LAB_HEADER,
-        HeaderValue::from_static("other-lab"),
+        HeaderValue::from_static("lab-22222222222222222222222222222222"),
     );
     assert_eq!(
         fixture.hosted.serve(wrong_lab).await.status(),
@@ -337,18 +405,21 @@ async fn http_auth_origin_lab_and_member_isolation_use_actual_scientific_tools()
     );
     let imported = fixture
         .hosted
-        .serve(fixture.request(
+        .serve(tool_request(
             "alice",
             "one",
-            Method::POST,
-            Body::from(rpc(
-                "import_document",
-                serde_json::json!({"text":">retained\nACGTTGCA"}),
-            )),
+            "import_document",
+            serde_json::json!({"text":">retained\nACGTTGCA"}),
         ))
         .await;
-    assert_eq!(imported.status(), StatusCode::OK);
+    let status = imported.status();
     let import_bytes = to_bytes(imported.into_body(), 1024 * 1024).await.unwrap();
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "{}",
+        String::from_utf8_lossy(&import_bytes)
+    );
     let report: serde_json::Value = serde_json::from_slice(&import_bytes).unwrap();
     assert!(
         report.get("error").is_none(),
@@ -359,11 +430,11 @@ async fn http_auth_origin_lab_and_member_isolation_use_actual_scientific_tools()
     {
         let reply = fixture
             .hosted
-            .serve(fixture.request(
+            .serve(tool_request(
                 member,
                 workspace,
-                Method::POST,
-                Body::from(rpc("list_documents", serde_json::json!({}))),
+                "list_documents",
+                serde_json::json!({}),
             ))
             .await;
         assert_eq!(reply.status(), StatusCode::OK);
@@ -434,7 +505,6 @@ fn operator_storage_cannot_overlap_assets_or_change_after_state_is_shared() {
 }
 
 #[tokio::test]
-#[ignore = "application HTTP acceptance is deferred until all in-scope implementation is complete"]
 async fn legacy_protocol_session_ids_do_not_cross_member_or_workspace_scopes() {
     let fixture = Fixture::new(HostedMcpLimits::default());
     let initialize = serde_json::json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
@@ -475,7 +545,6 @@ async fn legacy_protocol_session_ids_do_not_cross_member_or_workspace_scopes() {
 }
 
 #[tokio::test]
-#[ignore = "application HTTP acceptance is deferred until all in-scope implementation is complete"]
 async fn authentication_precedes_body_poll_and_body_byte_and_time_limits_are_enforced() {
     use axum::body::Bytes;
     let mut limits = HostedMcpLimits::default();
@@ -510,5 +579,46 @@ async fn authentication_precedes_body_poll_and_body_byte_and_time_limits_are_enf
             .await
             .status(),
         StatusCode::REQUEST_TIMEOUT
+    );
+}
+
+#[tokio::test]
+async fn development_admission_has_no_credential_but_retains_lab_and_origin_pins() {
+    let fixture = Fixture::new(HostedMcpLimits::default());
+    let lab = "lab-11111111111111111111111111111111";
+    let hosted = HostedMcp::new(
+        StorageRoot::existing(fixture.directory.join("managed")).unwrap(),
+        HostedMcpLimits::default(),
+        AccessControl::development(Store::open_in_memory().unwrap()),
+        lab.into(),
+        CanonicalOrigin::parse("https://lab.example").unwrap(),
+    )
+    .unwrap();
+    let build = |origin: &str, pin: &str| {
+        Request::builder()
+            .method(Method::POST)
+            .uri("/api/mcp/development")
+            .header(header::HOST, "lab.example")
+            .header(header::ORIGIN, origin)
+            .header(crate::EXPECTED_LAB_HEADER, pin)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::empty())
+            .unwrap()
+    };
+    let (credential, actor, _) = hosted.admit(&build("https://lab.example", lab)).unwrap();
+    assert!(credential.is_none());
+    assert_eq!(actor, "development");
+    assert_eq!(
+        hosted.admit(&build("https://elsewhere.example", lab)).err(),
+        Some(StatusCode::FORBIDDEN)
+    );
+    assert_eq!(
+        hosted
+            .admit(&build(
+                "https://lab.example",
+                "lab-22222222222222222222222222222222"
+            ))
+            .err(),
+        Some(StatusCode::PRECONDITION_FAILED)
     );
 }

@@ -1,12 +1,13 @@
 //! Authenticated same-origin HTTP adapter. No client identity/lab fields grant
 //! permission; operator-configured individual credentials share one startup lab.
+mod access;
+mod account_http;
 mod analysis;
 mod assets;
-mod auth;
 mod hosted_mcp;
-mod members;
+use access::Credential;
+pub use access::{AccessControl, AuthenticatedMember};
 pub use assets::AssetSnapshot;
-pub use auth::AccessKey;
 use axum::{
     Router,
     body::{Body, Bytes, to_bytes},
@@ -20,7 +21,6 @@ use collagene_lab_library::{LabAccess, Library};
 use collagene_library_host as host;
 use collagene_library_protocol as wire;
 pub use hosted_mcp::HostedMcpLimits;
-pub use members::{AuthenticatedMember, MemberCredential, MemberRegistry};
 use wire::discussion;
 
 use collagene_library_sync as sync;
@@ -38,8 +38,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Error {
     #[error("invalid server configuration: {0}")]
     Configuration(&'static str),
-    #[error("operating-system random generation failed")]
-    Entropy,
+    #[error(transparent)]
+    Accounts(#[from] collagene_accounts::Error),
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
@@ -144,12 +144,14 @@ struct Inner {
     analysis_permits: Arc<Semaphore>,
     database: Mutex<Library>,
     access: LabAccess,
-    members: MemberRegistry,
+    members: AccessControl,
     origin: CanonicalOrigin,
     assets: AssetSnapshot,
     permits: Arc<Semaphore>,
     limits: Limits,
     hosted_mcp: Option<hosted_mcp::HostedMcp>,
+    identity_provider: Option<account_http::IdentityProvider>,
+    account_permits: Arc<Semaphore>,
 }
 #[derive(Clone)]
 pub struct ServerState(Arc<Inner>);
@@ -159,7 +161,7 @@ impl ServerState {
     pub fn new(
         database: Library,
         access: LabAccess,
-        members: MemberRegistry,
+        members: AccessControl,
         origin: &str,
         assets: AssetSnapshot,
         limits: Limits,
@@ -178,7 +180,7 @@ impl ServerState {
     pub fn with_source_backend<B: sources::Backend>(
         database: Library,
         access: LabAccess,
-        members: MemberRegistry,
+        members: AccessControl,
         origin: &str,
         assets: AssetSnapshot,
         limits: Limits,
@@ -186,6 +188,8 @@ impl ServerState {
     ) -> Result<Self> {
         limits.validate()?;
         database.lab(&access)?;
+        let mut assets = assets;
+        assets.configure_authentication(members.is_development())?;
         // Only execute() is exposed: this config never creates another listener
         // or authorizes requests; the owning server enforces its lab policy.
         let gateway = sources::Gateway::with_backend(sources::Config::default(), backend);
@@ -206,6 +210,8 @@ impl ServerState {
             permits: Arc::new(Semaphore::new(limits.max_concurrent_library_requests)),
             limits,
             hosted_mcp: None,
+            identity_provider: None,
+            account_permits: Arc::new(Semaphore::new(2)),
         })))
     }
 
@@ -234,6 +240,31 @@ impl ServerState {
         Ok(self)
     }
 
+    pub async fn with_identity_provider(
+        mut self,
+        configuration: collagene_accounts::oidc::Config,
+        label: String,
+    ) -> Result<Self> {
+        if label.trim().is_empty()
+            || label.chars().any(char::is_control)
+            || label.len() > 128
+            || configuration.redirect_url != format!("{}/auth/oidc/callback", self.0.origin.0)
+        {
+            return Err(Error::Configuration("identity-provider configuration"));
+        }
+        let provider = collagene_accounts::oidc::Provider::discover(configuration)
+            .await
+            .map_err(|_| Error::Configuration("identity-provider discovery failed"))?;
+        let inner = Arc::get_mut(&mut self.0).ok_or(Error::Configuration(
+            "configure identity provider before sharing server state",
+        ))?;
+        inner.identity_provider = Some(account_http::IdentityProvider {
+            provider: Arc::new(provider),
+            label,
+        });
+        Ok(self)
+    }
+
     /// Close scientific workspace transports before graceful listener shutdown.
     pub fn shutdown_hosted_mcp(&self) {
         if let Some(hosted) = &self.0.hosted_mcp {
@@ -243,6 +274,13 @@ impl ServerState {
 }
 pub fn router(state: ServerState) -> Router {
     Router::new()
+        .route(
+            collagene_account_protocol::PATH,
+            post(account_http::request),
+        )
+        .route("/auth/oidc/start", get(account_http::sso_start))
+        .route("/auth/oidc/callback", get(account_http::sso_callback))
+        .route("/auth/oidc/complete", get(account_http::sso_complete))
         .route(collagene_analysis_transport::PATH, post(analysis::request))
         .route(
             collagene_analysis_transport::metadata::PATH,
@@ -258,7 +296,13 @@ pub fn router(state: ServerState) -> Router {
         .with_state(state)
 }
 async fn response_headers(request: Request<Body>, next: Next) -> Response {
+    let identity_route = request.uri().path().starts_with("/auth/oidc/");
     let mut response = next.run(request).await;
+    if identity_route {
+        response
+            .headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    }
     response.headers_mut().insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
@@ -351,19 +395,10 @@ async fn binary_library(
 ) -> Response {
     // Authenticate before reading, buffering, decoding or dispatching any body.
     let headers = request.headers();
-    let mut authorization = headers.get_all(header::AUTHORIZATION).iter();
-    let Some(credential) = authorization.next().cloned() else {
-        return rejection(StatusCode::UNAUTHORIZED);
+    let credential = match state.0.members.credential(headers) {
+        Ok(credential) => credential,
+        Err(status) => return rejection(status),
     };
-    if authorization.next().is_some()
-        || state
-            .0
-            .members
-            .authenticate(credential.as_bytes())
-            .is_none()
-    {
-        return rejection(StatusCode::UNAUTHORIZED);
-    }
     if !state.0.origin.accepts(headers) {
         return rejection(StatusCode::FORBIDDEN);
     }
@@ -442,7 +477,7 @@ async fn binary_library(
         Ok(Err(_)) => return rejection(StatusCode::PAYLOAD_TOO_LARGE),
         Err(_) => return rejection(StatusCode::REQUEST_TIMEOUT),
     };
-    let Some(member) = state.0.members.authenticate(credential.as_bytes()) else {
+    let Some(member) = state.0.members.authenticate(credential.as_ref()) else {
         return rejection(StatusCode::UNAUTHORIZED);
     };
     if matches!(endpoint, Endpoint::Source) {
@@ -515,7 +550,7 @@ async fn binary_library(
         let member = state
             .0
             .members
-            .authenticate(credential.as_bytes())
+            .authenticate(credential.as_ref())
             .ok_or(StatusCode::UNAUTHORIZED)?;
         match &decoded {
             Decoded::Library(request) if !member.permits_library(&request.request) => {
@@ -584,7 +619,7 @@ async fn execute_source(
     bytes: Bytes,
     permit: Arc<OwnedSemaphorePermit>,
     access: sources::Access,
-    credential: HeaderValue,
+    credential: Option<Credential>,
     expected_actor: String,
 ) -> Response {
     let request = match source_wire::decode_request(&bytes) {
@@ -623,7 +658,7 @@ async fn execute_source(
     if state
         .0
         .members
-        .authenticate(credential.as_bytes())
+        .authenticate(credential.as_ref())
         .is_none_or(|member| member.author.id.as_str() != expected_actor)
     {
         return rejection(StatusCode::UNAUTHORIZED);

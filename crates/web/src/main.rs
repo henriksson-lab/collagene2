@@ -1,3 +1,5 @@
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod accounts;
 pub(crate) mod ai;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod app;
@@ -23,7 +25,7 @@ fn main() {
     wasm_bindgen_futures::spawn_local(async {
         match platform::catalogs::initialize().await {
             Ok(()) => {
-                leptos::mount::mount_to_body(library::server_session::ServerApplication);
+                leptos::mount::mount_to_body(accounts::session::ServerApplication);
                 if let (Some(window), Ok(event)) = (
                     web_sys::window(),
                     web_sys::Event::new("CollageneApplicationReady"),

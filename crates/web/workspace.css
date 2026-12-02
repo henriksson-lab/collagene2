@@ -669,3 +669,28 @@
 .server-sign-in label { display:grid;gap:8px; }
 .server-sign-in input { min-width:0;width:100%;box-sizing:border-box; }
 .server-sign-in p { margin:0;color:#a52a2a;overflow-wrap:anywhere; }
+
+.account-workspace { height:100%; }
+.account-users-button { flex:none; }
+.account-panel-backdrop { position:fixed;inset:0;z-index:10500;background:#17382c55;display:grid;place-items:center;padding:24px; }
+.account-panel { display:flex;flex-direction:column;gap:14px;width:min(960px,100%);max-height:calc(100dvh - 48px);overflow:auto;background:#fff;border:1px solid #d6e0da;border-radius:10px;padding:20px;box-shadow:0 12px 50px #17382c33; }
+.account-panel>header { display:flex;align-items:center;justify-content:space-between;gap:12px; }
+.account-panel h2,.account-panel h3 { margin:0; }
+.account-panel-actions,.account-credential-row { display:flex;align-items:center;gap:10px;flex-wrap:wrap; }
+.account-table-scroll { overflow:auto;max-height:320px;flex:none; }
+.account-table { width:100%;border-collapse:collapse;font-size:13px; }
+.account-table th,.account-table td { text-align:left;padding:8px 10px;border-bottom:1px solid #e1e8e4; }
+.account-table th { background:#f4f7f5;position:sticky;top:0; }
+.account-editor { border-top:1px solid #d6e0da;padding-top:16px; }
+.account-editor form,.account-editor details { margin-top:12px; }
+.account-fields { display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:12px; }
+.account-fields label,.account-issued-key { display:grid;gap:6px; }
+.account-fields .account-enabled { display:flex;align-items:center;gap:8px; }
+.account-fields input:not([type=checkbox]),.account-fields select { width:100%;box-sizing:border-box;min-width:0; }
+.account-credential-row { margin-top:10px; }
+.account-credential-row input { flex:1;min-width:120px; }
+.account-editor ul { padding-left:20px;margin:10px 0; }
+.account-editor li { display:flex;gap:12px;align-items:center;overflow-wrap:anywhere; }
+.account-editor li>span { flex:1;min-width:0; }
+.account-error { color:#a52a2a;margin:0; }
+.account-issued-key input { font-family:monospace;width:100%;box-sizing:border-box; }

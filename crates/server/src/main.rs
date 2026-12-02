@@ -1,7 +1,5 @@
 use collagene_lab_library::{LabId, Library, StorageOptions, backup};
-use collagene_server::{
-    AccessKey, AssetSnapshot, Error, Limits, MemberRegistry, Result, ServerState,
-};
+use collagene_server::{AccessControl, AssetSnapshot, Error, Limits, Result, ServerState};
 use std::{
     collections::BTreeMap,
     net::SocketAddr,
@@ -27,16 +25,46 @@ async fn run() -> Result<()> {
         if !flag.starts_with("--") {
             return Err(Error::Configuration(USAGE));
         }
+        if command == "serve"
+            && matches!(
+                flag.as_str(),
+                "--development-no-auth" | "--oidc-allow-loopback-http"
+            )
+        {
+            if options.insert(flag, String::new()).is_some() {
+                return Err(Error::Configuration("duplicate option"));
+            }
+            continue;
+        }
         let value = args.next().ok_or(Error::Configuration(USAGE))?;
         if options.insert(flag, value).is_some() {
             return Err(Error::Configuration("duplicate option"));
         }
     }
     match command.as_str() {
-        "keygen" => {
-            allowed(&options, &["--key-file"])?;
-            AccessKey::generate_file(Path::new(required(&options, "--key-file")?))?;
-            println!("Access key file created; its contents were not printed.");
+        "create-admin" => {
+            allowed(
+                &options,
+                &[
+                    "--storage-root",
+                    "--username",
+                    "--display-name",
+                    "--password-file",
+                ],
+            )?;
+            let root = storage_root(Path::new(required(&options, "--storage-root")?), false)?;
+            let accounts = collagene_accounts::Store::open(&accounts_path(&root)?)?;
+            let password = private_text(Path::new(required(&options, "--password-file")?), 1024)?;
+            let username = required(&options, "--username")?;
+            let display_name = options
+                .get("--display-name")
+                .map(String::as_str)
+                .unwrap_or(username);
+            let user = accounts.bootstrap_administrator(username, display_name, &password)?;
+            println!(
+                "Created administrator {}. The password was not printed.",
+                user.username.as_str()
+            );
         }
         "init" => {
             allowed(
@@ -63,13 +91,18 @@ async fn run() -> Result<()> {
                 &[
                     "--storage-root",
                     "--lab-id",
-                    "--members-file",
+                    "--development-no-auth",
                     "--assets",
                     "--bind",
                     "--origin",
                     "--max-concurrent",
                     "--max-lab-bytes",
                     "--mcp-storage-root",
+                    "--oidc-issuer",
+                    "--oidc-client-id",
+                    "--oidc-client-secret-file",
+                    "--oidc-label",
+                    "--oidc-allow-loopback-http",
                 ],
             )?;
             let bind: SocketAddr = options
@@ -104,10 +137,13 @@ async fn run() -> Result<()> {
                     "storage and asset roots must be separate",
                 ));
             }
-            let members = MemberRegistry::read_file(
-                Path::new(required(&options, "--members-file")?),
-                &assets_root,
-            )?;
+            let development = options.contains_key("--development-no-auth");
+            let accounts = collagene_accounts::Store::open(&accounts_path(&root)?)?;
+            let members = if development {
+                AccessControl::development(accounts)
+            } else {
+                AccessControl::new(accounts)
+            };
             let assets = AssetSnapshot::load(&assets_root)?;
             let file_count = assets.file_count();
             let database = Library::open_with_options(
@@ -127,10 +163,48 @@ async fn run() -> Result<()> {
                 let mcp_root = collagene_local_storage::StorageRoot::existing(path)?;
                 state = state.with_hosted_mcp(mcp_root, Default::default())?;
             }
+            if let Some(issuer) = options.get("--oidc-issuer") {
+                let client_secret = if let Some(path) = options.get("--oidc-client-secret-file") {
+                    let path = Path::new(path);
+                    if path.canonicalize()?.starts_with(&assets_root) {
+                        return Err(Error::Configuration(
+                            "identity-provider secret must be outside static assets",
+                        ));
+                    }
+                    Some(private_text(path, 4096)?)
+                } else {
+                    None
+                };
+                let configuration = collagene_accounts::oidc::Config {
+                    issuer: issuer.clone(),
+                    client_id: required(&options, "--oidc-client-id")?.to_owned(),
+                    client_secret,
+                    redirect_url: format!("{}/auth/oidc/callback", origin.trim_end_matches('/')),
+                    allow_loopback_http: options.contains_key("--oidc-allow-loopback-http"),
+                };
+                state = state
+                    .with_identity_provider(
+                        configuration,
+                        options
+                            .get("--oidc-label")
+                            .cloned()
+                            .unwrap_or_else(|| "Single sign-on".into()),
+                    )
+                    .await?;
+            } else if options.keys().any(|key| key.starts_with("--oidc-")) {
+                return Err(Error::Configuration(
+                    "identity-provider options require --oidc-issuer",
+                ));
+            }
             let shutdown = state.clone();
             let listener = tokio::net::TcpListener::bind(bind).await?;
+            let authentication = if development {
+                "DEVELOPMENT: authentication disabled; requests use the Development actor."
+            } else {
+                "Registered account sessions or account-owned API keys are required for API requests."
+            };
             println!(
-                "Shared-library server on {bind}; {file_count} immutable static assets; lab {lab_id}. Individual member credentials are required for API requests."
+                "Shared-library server on {bind}; {file_count} immutable static assets; lab {lab_id}. {authentication}"
             );
             axum::serve(listener, collagene_server::router(state))
                 .with_graceful_shutdown(async move {
@@ -275,6 +349,68 @@ fn storage_root(path: &Path, create: bool) -> Result<PathBuf> {
     }
     Ok(path.canonicalize()?)
 }
+fn accounts_path(root: &Path) -> Result<PathBuf> {
+    for suffix in [
+        "accounts.sqlite",
+        "accounts.sqlite-wal",
+        "accounts.sqlite-shm",
+    ] {
+        match std::fs::symlink_metadata(root.join(suffix)) {
+            Ok(metadata) if !metadata.is_file() || metadata.file_type().is_symlink() => {
+                return Err(Error::Configuration(
+                    "account database must be a regular file",
+                ));
+            }
+            Ok(_) => (),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(root.join("accounts.sqlite"))
+}
+fn private_text(path: &Path, max_bytes: usize) -> Result<String> {
+    use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
+    use cap_std::{
+        ambient_authority,
+        fs::{Dir, OpenOptions},
+    };
+    use std::io::Read;
+    let parent = path
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let name = path
+        .file_name()
+        .ok_or(Error::Configuration("private file path"))?;
+    let directory = Dir::open_ambient_dir(parent, ambient_authority())?;
+    let mut options = OpenOptions::new();
+    options.read(true).follow(FollowSymlinks::No);
+    let mut file = directory.open_with(name, &options)?.into_std();
+    let metadata = file.metadata()?;
+    if !metadata.is_file() || metadata.len() > max_bytes as u64 + 2 {
+        return Err(Error::Configuration("private file size"));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if metadata.mode() & 0o077 != 0 {
+            return Err(Error::Configuration("private file must be owner-only"));
+        }
+    }
+    let mut bytes = Vec::new();
+    Read::by_ref(&mut file)
+        .take(max_bytes as u64 + 3)
+        .read_to_end(&mut bytes)?;
+    if bytes.ends_with(b"\r\n") {
+        bytes.truncate(bytes.len() - 2);
+    } else if bytes.ends_with(b"\n") {
+        bytes.pop();
+    }
+    if bytes.is_empty() || bytes.len() > max_bytes {
+        return Err(Error::Configuration("private file size"));
+    }
+    String::from_utf8(bytes).map_err(|_| Error::Configuration("private file encoding"))
+}
 fn database_path(root: &Path, must_exist: bool) -> Result<PathBuf> {
     let path = root.join("library.sqlite");
     for suffix in ["library.sqlite", "library.sqlite-wal", "library.sqlite-shm"] {
@@ -296,7 +432,7 @@ fn database_path(root: &Path, must_exist: bool) -> Result<PathBuf> {
     }
     Ok(path)
 }
-const USAGE: &str = "Usage:\n  collagene-server keygen --key-file PATH\n  collagene-server init --storage-root DIRECTORY --lab-name NAME [--max-lab-bytes N]\n  collagene-server backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N] [--max-lab-bytes N]\n  collagene-server verify-backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N]\n  collagene-server restore-new --storage-root DIRECTORY --lab-id ID --backup-id NAME --destination-root NEW_DIRECTORY [--max-backup-bytes N]\n  collagene-server serve --storage-root DIRECTORY --lab-id ID --members-file PATH --assets DIRECTORY [--bind 127.0.0.1:8084] [--origin https://your-host] [--max-concurrent N] [--max-lab-bytes N] [--mcp-storage-root DIRECTORY]";
+const USAGE: &str = "Usage:\n  collagene-server init --storage-root DIRECTORY --lab-name NAME [--max-lab-bytes N]\n  collagene-server create-admin --storage-root DIRECTORY --username NAME --password-file PATH [--display-name NAME]\n  collagene-server backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N] [--max-lab-bytes N]\n  collagene-server verify-backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N]\n  collagene-server restore-new --storage-root DIRECTORY --lab-id ID --backup-id NAME --destination-root NEW_DIRECTORY [--max-backup-bytes N]\n  collagene-server serve --storage-root DIRECTORY --lab-id ID --assets DIRECTORY [--development-no-auth] [--bind 127.0.0.1:8084] [--origin https://your-host] [--max-concurrent N] [--max-lab-bytes N] [--mcp-storage-root DIRECTORY] [--oidc-issuer URL --oidc-client-id ID [--oidc-client-secret-file PATH] [--oidc-label NAME] [--oidc-allow-loopback-http]]";
 
 #[cfg(test)]
 mod backup_cli_tests {
@@ -383,5 +519,32 @@ mod backup_cli_tests {
         symlink(&outside.0, temp.0.join("backups")).unwrap();
         assert!(backup_path(&temp.0, "snapshot", true).is_err());
         assert_eq!(std::fs::read_dir(&outside.0).unwrap().count(), 0);
+    }
+    #[test]
+    fn private_operator_text_is_bounded_and_rejects_exposed_files() {
+        use std::io::Write;
+        let temp = Temp::new();
+        let path = temp.0.join("private-password");
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.open(&path).unwrap();
+        file.write_all(b"  exact password  \r\n").unwrap();
+        drop(file);
+        assert_eq!(private_text(&path, 64).unwrap(), "  exact password  ");
+        assert!(private_text(&path, 4).is_err());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{PermissionsExt, symlink};
+            let link = temp.0.join("alias");
+            symlink(&path, &link).unwrap();
+            assert!(private_text(&link, 64).is_err());
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+            assert!(private_text(&path, 64).is_err());
+        }
     }
 }

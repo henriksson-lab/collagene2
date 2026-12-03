@@ -477,25 +477,25 @@ fn verifier_advice_does_not_change_products_or_scientific_status_and_is_required
     let ordinary_revision = ordinary.revision();
     let declared_revision = declared.revision();
     assert_ne!(ordinary_revision, declared_revision);
-    let mut expected = baseline.final_product().unwrap().clone();
+    assert_eq!(baseline.plan_revision, ordinary_revision);
+    assert_eq!(result.plan_revision, declared_revision);
+    let producers = ordinary.producer_revisions().unwrap();
+    assert_eq!(producers, declared.producer_revisions().unwrap());
+    let producer = producers
+        .last()
+        .and_then(Option::as_ref)
+        .expect("valid producer");
     assert_eq!(
-        expected.metadata.get("plan_revision"),
-        Some(&ordinary_revision)
-    );
-    assert_eq!(
-        result
+        baseline
             .final_product()
             .unwrap()
             .metadata
-            .get("plan_revision"),
-        Some(&declared_revision)
+            .get("producer_revision"),
+        Some(producer)
     );
-    // The changed declaration changes its genuine plan identity. Every other
-    // product field, including DNA, annotations and physical evidence, is exact.
-    expected
-        .metadata
-        .insert("plan_revision".into(), declared_revision);
-    assert_eq!(result.final_product(), Some(&expected));
+    // Advisory declarations retain full report identity without changing the
+    // source-bound scientific producer or any byte of its reconstructed product.
+    assert_eq!(result.final_product(), baseline.final_product());
     let advisory = result.standard_review.as_ref().unwrap();
     advisory
         .validate_native(

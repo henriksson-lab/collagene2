@@ -131,7 +131,8 @@ fn read_slot(
     if Digest::of(&bytes) != descriptor.archive_hash || bytes.len() as u64 != descriptor.bytes {
         return Err(HostError::Corrupt);
     }
-    validate(&bytes).map_err(|_| HostError::Corrupt)?;
+    // A read exposes exact bounded bytes, not a supported workspace receipt.
+    // In particular recovery must be able to retain an older internal format.
     Ok((info.version.ok_or(HostError::Corrupt)?, bytes))
 }
 impl Working {
@@ -193,16 +194,32 @@ impl Working {
         F: FnOnce() -> HostResult<()>,
     {
         let current_meta = validate(current)?;
-        let previous_meta = previous.map(validate).transpose()?;
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let old = row(&tx)?;
         check(&old, expected)?;
-        let previous_meta = if previous.is_some() {
-            previous_meta
-        } else {
-            old.previous
+        let previous_meta = match previous {
+            Some(bytes) => {
+                let stored = old.current.as_ref().is_some_and(|metadata| {
+                    metadata.archive_hash == Digest::of(bytes)
+                        && metadata.bytes == bytes.len() as u64
+                });
+                if stored {
+                    // Retention is not format admission: preserve the exact
+                    // current bytes without parsing unsupported originals.
+                    let (_, original) = read_slot(&tx, wire::WorkingSlot::Current, expected)?;
+                    if original.as_slice() != bytes {
+                        return Err(HostError::Corrupt);
+                    }
+                    old.current.clone()
+                } else {
+                    // An in-memory backup may differ from the stored current,
+                    // but arbitrary opaque bodies cannot enter that path.
+                    Some(validate(bytes)?)
+                }
+            }
+            None => old.previous,
         };
         let generation = old
             .generation
@@ -307,5 +324,157 @@ impl Working {
             version: Some(new),
             bytes: Blob::new(bytes.to_vec()).map_err(|_| HostError::Unavailable)?,
         })
+    }
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::*;
+    use collagene_core::documents::workspace::{self, Workspace};
+    use collagene_model::{Molecule, Topology};
+    use std::{
+        path::PathBuf,
+        sync::atomic::{AtomicU64, Ordering},
+    };
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    struct File(PathBuf);
+    impl File {
+        fn new() -> Self {
+            Self(std::env::temp_dir().join(format!(
+                "collagene-working-recovery-{}-{}.sqlite",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            )))
+        }
+    }
+    impl Drop for File {
+        fn drop(&mut self) {
+            for path in [
+                self.0.clone(),
+                PathBuf::from(format!("{}-wal", self.0.display())),
+                PathBuf::from(format!("{}-shm", self.0.display())),
+            ] {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+    fn current() -> Vec<u8> {
+        workspace::save_workspace(
+            &Workspace::from_documents(
+                "Current documents",
+                vec![Molecule::dna("Plasmid", "ACGTACGT", Topology::Circular).unwrap()],
+                0,
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    }
+    fn stored_opaque(working: &Working, bytes: &[u8]) -> Digest {
+        // A storage fixture only: no superseded archive parser or decoder.
+        let metadata = Some(wire::SlotMetadata {
+            archive_hash: Digest::of(bytes),
+            bytes: bytes.len() as u64,
+        });
+        let version = version("desktop-working-1", 1, &None, &metadata, &None).unwrap();
+        working.connection.execute("UPDATE working SET generation=1,version=?1,current_hash=?2,current_archive=?3 WHERE singleton=1",params![version.as_str(),Digest::of(bytes).as_str(),bytes]).unwrap();
+        version
+    }
+    #[test]
+    fn unreadable_original_survives_atomic_replacement_and_remains_readable_as_opaque_bytes() {
+        let file = File::new();
+        let mut working = Working::open(&file.0).unwrap();
+        let original = b"opaque original archive\x00\xff not a supported workspace";
+        let baseline = stored_opaque(&working, original);
+        assert_eq!(
+            working
+                .read(wire::WorkingSlot::Current, &Some(baseline.clone()))
+                .unwrap()
+                .1,
+            original
+        );
+        let new = current();
+        let metadata = working
+            .save(&Some(baseline), &new, Some(original), || Ok(()))
+            .unwrap();
+        drop(working);
+        let mut working = Working::open(&file.0).unwrap();
+        assert_eq!(
+            working
+                .read(wire::WorkingSlot::Previous, &metadata.version)
+                .unwrap()
+                .1,
+            original
+        );
+        assert_eq!(
+            working
+                .read(wire::WorkingSlot::Current, &metadata.version)
+                .unwrap()
+                .1,
+            new
+        );
+        assert!(
+            working
+                .recover(metadata.version.as_ref().unwrap(), || Ok(()))
+                .is_err()
+        );
+        assert_eq!(working.metadata().unwrap(), metadata);
+    }
+    #[test]
+    fn recovery_refuses_another_opaque_body_stale_cas_invalid_current_and_cancelled_commit() {
+        let file = File::new();
+        let mut working = Working::open(&file.0).unwrap();
+        let original = b"unreadable original";
+        let baseline = stored_opaque(&working, original);
+        let before = working.metadata().unwrap();
+        let new = current();
+        assert!(
+            working
+                .save(
+                    &Some(baseline.clone()),
+                    &new,
+                    Some(b"different invalid archive"),
+                    || Ok(())
+                )
+                .is_err()
+        );
+        assert!(
+            working
+                .save(&None, &new, Some(original), || Ok(()))
+                .is_err()
+        );
+        assert!(
+            working
+                .save(
+                    &Some(baseline.clone()),
+                    b"invalid new current",
+                    Some(original),
+                    || Ok(())
+                )
+                .is_err()
+        );
+        assert!(
+            working
+                .save(&Some(baseline.clone()), &new, Some(original), || Err(
+                    HostError::Cancelled
+                ))
+                .is_err()
+        );
+        assert_eq!(working.metadata().unwrap(), before);
+        assert_eq!(
+            working
+                .read(wire::WorkingSlot::Current, &Some(baseline.clone()))
+                .unwrap()
+                .1,
+            original
+        );
+        let saved = working
+            .save(&Some(baseline.clone()), &new, Some(original), || Ok(()))
+            .unwrap();
+        assert!(
+            working
+                .save(&Some(baseline), &new, Some(original), || Ok(()))
+                .is_err()
+        );
+        assert_eq!(working.metadata().unwrap(), saved);
     }
 }

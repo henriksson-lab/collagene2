@@ -1579,6 +1579,7 @@ pub(crate) fn preparation_steps(
                 candidate_index: *candidate_index,
             }),
             Preparation::DeclaredDuplex { left, right } => Some(Operation::DeclareSourceTermini {
+                generation: None,
                 template: input.clone(),
                 left: *left,
                 right: *right,

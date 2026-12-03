@@ -1,148 +1,12 @@
 //! Explicit native preparation of captured components for ordered ligation.
 //! Source ranges describe the intended retained strand, not a search target.
 use super::Workflow;
-use crate::{
-    chemistry::{EndRepairMethod, EndTreatment},
-    cloning::ligation::{outcomes, tailing::TailingBase},
-};
+#[cfg(not(target_arch = "wasm32"))]
+use super::native_sources::NativeSources;
+use crate::{chemistry::EndTreatment, cloning::ligation::outcomes};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PrimerTails {
-    /// Both tails use the original top-reference orientation. The reverse primer
-    /// receives the reverse complement of `suffix`.
-    pub prefix: String,
-    pub suffix: String,
-}
-impl PrimerTails {
-    pub fn validate(&self) -> Result<(), String> {
-        for bases in [&self.prefix, &self.suffix] {
-            if bases.len() > 100
-                || (!bases.is_empty()
-                    && collagene_model::Sequence::dna(bases)
-                        .map_err(|error| error.to_string())?
-                        .as_str()
-                        != bases)
-            {
-                return Err("Use at most 100 normalized DNA bases per primer tail.".into());
-            }
-        }
-        Ok(())
-    }
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub enum Preparation {
-    /// An actual catalog fragment, optionally obtained from a tail-bearing PCR.
-    /// Without PCR, a forward placement captures the repaired top-strand source
-    /// interval; a reverse placement captures the bottom-strand projection into
-    /// the original top-reference frame. Start is canonical, end may exceed the
-    /// source length only for a wrapped interval on circular DNA.
-    Digest {
-        /// Exact catalog enzyme IDs; aliases and formulations are not enzymes.
-        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, String, 64>")]
-        enzymes: Vec<String>,
-        fragment_index: usize,
-        #[serde(deserialize_with = "crate::encoding::required_option")]
-        conditions: Option<crate::cloning::restriction::conditions::ReactionConditions>,
-        #[serde(deserialize_with = "crate::encoding::required_option")]
-        pcr: Option<PrimerTails>,
-        /// Declared retained cloning-site DNA in the placed strand's 5′→3′
-        /// frame. Selecting a source preparation may declare these bases; the
-        /// final ligation product never supplies or changes this declaration.
-        #[serde(deserialize_with = "crate::encoding::required_option")]
-        product_flanks: Option<PrimerTails>,
-        #[serde(deserialize_with = "crate::encoding::required_option")]
-        repair: Option<EndRepairMethod>,
-        #[serde(deserialize_with = "crate::encoding::required_option")]
-        tail: Option<TailingBase>,
-        #[serde(deserialize_with = "crate::encoding::required_option")]
-        end_treatment: Option<EndTreatment>,
-    },
-    /// An exact blunt PCR product; A/T tails and phosphorylation are separate,
-    /// explicit operations. Imported DNA never supplies these end assumptions.
-    Pcr {
-        #[serde(deserialize_with = "crate::encoding::required_option")]
-        tail: Option<TailingBase>,
-        phosphorylate: bool,
-    },
-    Anneal {
-        bottom: String,
-        #[serde(deserialize_with = "crate::encoding::required_option")]
-        candidate_index: Option<usize>,
-        options: crate::chemistry::AnnealOptions,
-        phosphorylate: bool,
-    },
-}
-impl Preparation {
-    pub fn annealing_settings(&self, top: &str) -> Option<super::annealing::Settings> {
-        match self {
-            Self::Anneal {
-                bottom,
-                candidate_index,
-                options,
-                ..
-            } => Some(super::annealing::Settings {
-                top: top.into(),
-                bottom: bottom.clone(),
-                candidate_index: *candidate_index,
-                options: options.clone(),
-            }),
-            _ => None,
-        }
-    }
-    pub fn validate(&self) -> Result<(), String> {
-        if let Some(settings) = self.annealing_settings("") {
-            settings.validate()?;
-        }
-        if let Self::Digest {
-            enzymes,
-            fragment_index,
-            conditions,
-            pcr,
-            product_flanks,
-            ..
-        } = self
-        {
-            if enzymes.is_empty() || enzymes.len() > 64 || *fragment_index > 100_000 {
-                return Err("Choose 1–64 enzymes and an actual digest fragment.".into());
-            }
-            let mut ids = std::collections::BTreeSet::new();
-            for id in enzymes {
-                if id.is_empty()
-                    || id.len() > 96
-                    || id.chars().any(char::is_control)
-                    || !ids.insert(id)
-                {
-                    return Err("Choose distinct exact enzyme IDs.".into());
-                }
-            }
-            if let Some(tails) = pcr {
-                tails.validate()?;
-            }
-            if let Some(flanks) = product_flanks {
-                flanks.validate()?;
-            }
-            if let Some(conditions) = conditions {
-                crate::encoding::bounded_json::preflight(
-                    conditions,
-                    crate::cloning::restriction::conditions::MAX_OPTIONS_BYTES,
-                )
-                .map_err(|error| error.to_string())?;
-            }
-        }
-        Ok(())
-    }
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ComponentPreparation {
-    pub component: String,
-    pub preparation: Preparation,
-}
+use super::preparation::{ComponentPreparation, Preparation, PrimerTails};
 
 /// A native digest selection projected into the captured source coordinates.
 /// `end` is unwrapped and may cross source zero once on circular DNA. For a
@@ -220,6 +84,15 @@ impl Settings {
     /// other usable fragments; the error explains any withheld preparations.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn choices(&self, workflow: &Workflow) -> Vec<ComponentChoices> {
+        let sources = NativeSources::frozen(workflow);
+        self.choices_with_sources(workflow, &sources)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn choices_with_sources(
+        &self,
+        workflow: &Workflow,
+        sources: &NativeSources<'_>,
+    ) -> Vec<ComponentChoices> {
         let invalid = self
             .validate()
             .and_then(|()| workflow.validate_structure())
@@ -265,7 +138,7 @@ impl Settings {
                 let result = if let Some(error) = invalid.as_ref().or(suggestion_error.as_ref()) {
                     Err(error.clone())
                 } else {
-                    self.component_choices(workflow, &component.id)
+                    self.component_choices(workflow, sources, &component.id)
                 };
                 match result {
                     Ok((choices, error)) => ComponentChoices {
@@ -370,6 +243,7 @@ impl Settings {
     fn component_choices(
         &self,
         workflow: &Workflow,
+        sources: &NativeSources<'_>,
         component: &str,
     ) -> Result<(Vec<FragmentChoice>, Option<String>), String> {
         use crate::chemistry;
@@ -424,9 +298,9 @@ impl Settings {
             .assumed_cleavage_enzymes(&catalog)
             .map_err(|error| error.to_string())?;
         let substrate = if let Some(tails) = pcr {
-            amplify(workflow, component, tails, &mut vec![])?.1
+            amplify(workflow, sources, component, tails, None, &mut vec![])?.1
         } else {
-            chemistry::Duplex::from_molecule(&input.molecule).map_err(|error| error.to_string())?
+            sources.material_input(component, &mut Vec::new())?.1
         };
         let fragments =
             chemistry::digest(&substrate, &cleavage).map_err(|error| error.to_string())?;
@@ -534,6 +408,15 @@ impl Settings {
         &self,
         workflow: &Workflow,
     ) -> Result<Vec<crate::planning::plan::Operation>, String> {
+        let sources = NativeSources::frozen(workflow);
+        self.compile_with_sources(workflow, &sources)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn compile_with_sources(
+        &self,
+        workflow: &Workflow,
+        sources: &NativeSources<'_>,
+    ) -> Result<Vec<crate::planning::plan::Operation>, String> {
         use super::Placement;
         use crate::{chemistry, planning::plan::Operation};
 
@@ -572,9 +455,11 @@ impl Settings {
                 })?;
             let (source, material) = self.prepare(
                 workflow,
+                sources,
                 component,
                 *reverse,
                 &config.preparation,
+                None,
                 &mut steps,
             )?;
             let (left, right) = material.ends().map_err(|error| error.to_string())?;
@@ -627,12 +512,14 @@ impl Settings {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn prepare(
+    pub(super) fn prepare(
         &self,
         workflow: &Workflow,
+        sources: &NativeSources<'_>,
         component: &str,
         reverse: bool,
         preparation: &Preparation,
+        expected_overlap_fragment: Option<&str>,
         steps: &mut Vec<crate::planning::plan::Operation>,
     ) -> Result<(crate::planning::plan::Source, crate::chemistry::Duplex), String> {
         use crate::{
@@ -643,14 +530,17 @@ impl Settings {
             Preparation::Pcr {
                 tail,
                 phosphorylate,
+                primers,
             } => {
                 let (source, material) = amplify(
                     workflow,
+                    sources,
                     component,
                     &PrimerTails {
                         prefix: String::new(),
                         suffix: String::new(),
                     },
+                    primers.as_ref(),
                     steps,
                 )?;
                 (
@@ -672,7 +562,43 @@ impl Settings {
                     phosphorylate.then_some(EndTreatment::Phosphorylate),
                 )
             }
+            Preparation::Supplied {
+                generation,
+                input,
+                acquisition,
+                left,
+                right,
+            } => {
+                let frozen = workflow
+                    .plan
+                    .inputs
+                    .iter()
+                    .find(|source| source.id == *input)
+                    .ok_or("The supplied fragment is unavailable.")?;
+                if frozen.molecule.topology != collagene_model::Topology::Linear
+                    || frozen.molecule.sequence.as_str() != workflow.piece(component, false)?
+                {
+                    return Err("The supplied fragment must exactly match the complete captured linear component.".into());
+                }
+                if matches!(
+                    acquisition,
+                    super::preparation::Acquisition::DesignedSynthesis { .. }
+                ) && frozen
+                    .molecule
+                    .metadata
+                    .get("acquisition:kind")
+                    .map(String::as_str)
+                    != Some("planned_synthesis")
+                {
+                    return Err("Declare the complete synthesis fragment before using it.".into());
+                }
+                let (source, material) =
+                    sources.prepare(input, generation.as_ref(), Some((*left, *right)), steps)?;
+                let material = material.duplex;
+                (source, material, None, None)
+            }
             Preparation::Digest {
+                generation,
                 enzymes,
                 fragment_index,
                 conditions,
@@ -695,19 +621,25 @@ impl Settings {
                     .assumed_cleavage_enzymes(&catalog)
                     .map_err(|error| error.to_string())?;
                 let (template, substrate) = if let Some(tails) = pcr {
-                    amplify(workflow, component, tails, steps)?
+                    let result = amplify(workflow, sources, component, tails, None, steps)?;
+                    if let Some(generation) = generation {
+                        let molecule = collagene_model::Molecule::dna(
+                            "PCR",
+                            result.1.top.as_str(),
+                            result.1.topology,
+                        )
+                        .map_err(|e| e.to_string())?;
+                        let physical = crate::chemistry::tracked_duplex::TrackedDuplex::exact_pcr(
+                            &result.1.top,
+                        )
+                        .map_err(|e| e.to_string())?;
+                        super::native_sources::assert_generation(&molecule, &physical, generation)?;
+                    }
+                    result
                 } else {
-                    let input = workflow
-                        .plan
-                        .inputs
-                        .iter()
-                        .find(|input| input.id == component)
-                        .ok_or("Captured source is unavailable.")?;
-                    (
-                        Source::Input(component.into()),
-                        chemistry::Duplex::from_molecule(&input.molecule)
-                            .map_err(|error| error.to_string())?,
-                    )
+                    let (source, material) =
+                        sources.prepare(component, generation.as_ref(), None, steps)?;
+                    (source, material.duplex)
                 };
                 let fragments =
                     chemistry::digest(&substrate, &cleavage).map_err(|error| error.to_string())?;
@@ -756,15 +688,46 @@ impl Settings {
                         ));
                     }
                 } else {
-                    match_source_interval(
-                        workflow,
-                        component,
-                        reverse,
-                        fragment.top_start,
-                        &material,
-                    )?;
+                    if let Some(expected) = expected_overlap_fragment {
+                        let (start, end) = source_interval(
+                            &input_molecule(workflow, component)?,
+                            fragment.top_start,
+                            &material,
+                            reverse,
+                        )?;
+                        let captured = workflow.component(component)?;
+                        let source_length = input_molecule(workflow, component)?.sequence.len();
+                        let contains_core =
+                            [captured.start, captured.start.saturating_add(source_length)]
+                                .iter()
+                                .any(|core_start| {
+                                    start <= *core_start
+                                        && core_start
+                                            .checked_add(captured.end - captured.start)
+                                            .is_some_and(|core_end| core_end <= end)
+                                });
+                        let actual = if reverse {
+                            material.bottom.as_str()
+                        } else {
+                            material.top.as_str()
+                        };
+                        if !contains_core || actual != expected {
+                            return Err("The selected digest fragment does not retain the declared component and homology arms.".into());
+                        }
+                    } else {
+                        match_source_interval(
+                            workflow,
+                            component,
+                            reverse,
+                            fragment.top_start,
+                            &material,
+                        )?;
+                    }
                 }
-                if let Some(flanks) = product_flanks {
+                if let Some(flanks) = product_flanks
+                    .as_ref()
+                    .filter(|_| expected_overlap_fragment.is_none())
+                {
                     let expected = format!(
                         "{}{}{}",
                         flanks.prefix,
@@ -815,6 +778,20 @@ impl Settings {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn input_molecule(
+    workflow: &Workflow,
+    component: &str,
+) -> Result<collagene_model::Molecule, String> {
+    workflow
+        .plan
+        .inputs
+        .iter()
+        .find(|input| input.id == component)
+        .map(|input| input.molecule.clone())
+        .ok_or("Captured source is unavailable.".into())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn emit(
     steps: &mut Vec<crate::planning::plan::Operation>,
     operation: crate::planning::plan::Operation,
@@ -830,13 +807,28 @@ fn emit(
 #[cfg(not(target_arch = "wasm32"))]
 fn amplify(
     workflow: &Workflow,
+    sources: &NativeSources<'_>,
     component: &str,
     tails: &PrimerTails,
+    primers: Option<&super::preparation::PrimerPair>,
     steps: &mut Vec<crate::planning::plan::Operation>,
 ) -> Result<(crate::planning::plan::Source, crate::chemistry::Duplex), String> {
     use crate::{planning::plan::Operation, sequence::analysis};
     tails.validate()?;
-    let operation = workflow.default_pcr(component, false, &tails.prefix, &tails.suffix)?;
+    let mut operation = workflow.default_pcr(component, false, &tails.prefix, &tails.suffix)?;
+    if let Operation::Pcr { template, .. } = &mut operation {
+        *template = sources.template(component, steps)?;
+    }
+    if let Some(primers) = primers {
+        primers.validate()?;
+        if let Operation::Pcr {
+            forward, reverse, ..
+        } = &mut operation
+        {
+            *forward = primers.forward.clone();
+            *reverse = primers.reverse.clone();
+        }
+    }
     let Operation::Pcr {
         forward, reverse, ..
     } = &operation
@@ -1003,6 +995,7 @@ fn match_source_interval(
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+    use crate::{chemistry::EndRepairMethod, cloning::ligation::tailing::TailingBase};
     use crate::{
         planning::{plan::Operation, workflow::Placement},
         verification::{
@@ -1083,6 +1076,7 @@ mod tests {
     }
     fn digest(pcr: Option<PrimerTails>) -> Preparation {
         Preparation::Digest {
+            generation: None,
             enzymes: vec!["ecori".into()],
             fragment_index: 1,
             conditions: None,
@@ -1151,6 +1145,7 @@ mod tests {
                     preparation: Preparation::Pcr {
                         tail,
                         phosphorylate: true,
+                        primers: None,
                     },
                 });
             }
@@ -1243,6 +1238,7 @@ mod tests {
                         None
                     },
                     phosphorylate: true,
+                    primers: None,
                 },
             });
         }
@@ -1611,7 +1607,7 @@ mod tests {
         workflow.validate().unwrap();
         checked(&workflow, &settings);
         let encoded = workflow.encode().unwrap();
-        assert!(encoded.starts_with(b"CG2WORKFLOW\x04"));
+        assert!(encoded.starts_with(b"CG2WORKFLOW\x06"));
         let restored = Workflow::decode(&encoded).unwrap();
         assert_eq!(restored.target().unwrap().sequence.as_str(), expected);
         assert_eq!(restored.encode().unwrap(), encoded);
@@ -1665,6 +1661,7 @@ mod tests {
             let core = bases(731);
             let component = capture(&mut workflow, &core, 0, core.len(), reverse);
             let preparation = Preparation::Digest {
+                generation: None,
                 enzymes: vec!["bbvci".into(), "ecori".into()],
                 fragment_index: 0,
                 conditions: None,
@@ -1800,10 +1797,9 @@ impl ComponentChoices {
             .builder
             .as_ref()
             .and_then(|builder| builder.method.as_ref())
-            .and_then(|method| method.ligation_settings())
-            .and_then(|settings| {
-                settings
-                    .preparations
+            .and_then(|method| method.preparations())
+            .and_then(|preparations| {
+                preparations
                     .iter()
                     .find(|entry| entry.component == self.component)
             })

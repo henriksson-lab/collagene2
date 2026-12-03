@@ -141,7 +141,9 @@ fn ComponentCard(handle: Handle, id: String, scale_length: Signal<Option<usize>>
                 "Add to construct"
             </button>
             <button class="icon-button wf-remove" title="Remove component" aria-label="Remove component" on:click=move |_| handle.builder_apply(|w| w.remove_component(&id.get_value()))><TrashIcon/></button>
-            {move || {let w=handle.data();w.component(&id.get_value()).ok().and_then(|c|LinearMap::component(&w,&c.id,c.reverse)).map(|map|view! {<MapView map label="Component".into() scale_length/>})}}
+            <For each=move ||handle.data().component(&id.get_value()).ok().map(|component|vec![(component.id.clone(),component.reverse)]).unwrap_or_default()
+                key=|(id,reverse)|(id.clone(),*reverse)
+                children=move |(id,reverse)|view! {<super::enzyme_view::ComponentMap handle id reverse scale_length/>}/>
         </article>
     }
 }
@@ -352,7 +354,9 @@ fn PlacementRow(
             <button class="text-tool" aria-label="Move component earlier" disabled=index==0 on:click=move |_|shift(-1)>"↑"</button>
             <button class="text-tool" aria-label="Move component later" disabled=move ||handle.data().builder.as_ref().is_none_or(|i|index+1>=i.arrangement.len()) on:click=move |_|shift(1)>"↓"</button>
             <button class="icon-button wf-remove" title="Remove component" aria-label="Remove component" on:click=remove><TrashIcon/></button>
-            {move || match placement() {Some(Placement::Component {component,reverse})=>LinearMap::component(&handle.data(),&component,reverse).map(|map|view! {<MapView map label="Placed component".into() scale_length/>}),_=>None}}
+            <For each=move ||match placement() {Some(Placement::Component {component,reverse})=>vec![(component,reverse)],_=>vec![]}
+                key=|(id,reverse)|(id.clone(),*reverse)
+                children=move |(id,reverse)|view! {<super::enzyme_view::ComponentMap handle id reverse scale_length/>}/>
         </li>
     }
 }

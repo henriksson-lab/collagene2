@@ -160,6 +160,7 @@ pub fn DigestPanel(
     on_navigate: Callback<Navigation>,
     on_open: Callback<crate::restriction::digest_product::DigestOpenRequest, Result<(), String>>,
     on_assembly: Callback<AssemblyFragment, Result<(), String>>,
+    on_workflow: Callback<AssemblyFragment, Result<(), String>>,
     boundary_pick: RwSignal<Option<BoundaryPick>>,
     restrictions: crate::restriction::restriction_view::Restrictions,
     on_methylation: Callback<()>,
@@ -706,7 +707,7 @@ pub fn DigestPanel(
         }
     });
     let assembly_alive = alive.clone();
-    let use_in_assembly = Callback::new(move |index: usize| {
+    let use_fragment = Callback::new(move |(index, workflow): (usize, bool)| {
         let selected_conditions = match transfer_conditions.run(()) {
             Ok(value) => value,
             Err(error) => {
@@ -784,7 +785,15 @@ pub fn DigestPanel(
             status.set("Source or digest settings changed; run the digest again.".into());
             return;
         }
-        match on_assembly.run(payload){Ok(())=>status.set("Digest fragment assigned to the active assembly slot with its original source and exact catalog selection. Review the intended construct and preparation.".into()),Err(error)=>status.set(error)}
+        let result = if workflow {
+            on_workflow.run(payload)
+        } else {
+            on_assembly.run(payload)
+        };
+        match result {
+            Ok(()) => status.set(String::new()),
+            Err(error) => status.set(error),
+        }
     });
     let navigate_fragment = Callback::new(move |index: usize| {
         let Some(data) = bound.get_untracked() else {
@@ -1280,7 +1289,7 @@ pub fn DigestPanel(
         <button class="button secondary" disabled={move || (site_page.get() + 1) * 25 >= sites} on:click=move |_| site_page.update(|page| *page += 1)>"Next digest sites"</button>
     </div>
             <h3>"Reference-strand fragment lengths"</h3><p class="fragment-sizes">{data.inspection.inspection.ref_top_lengths.as_ref().map(|lengths|lengths.iter().take(100).map(|n|format!("{n} nt")).collect::<Vec<_>>().join(" · ")).unwrap_or_else(||"Not determined from this recognition evidence.".into())}</p><p class="helper">"First 100 lengths shown, following the reference/top strand and sorted by size. Physical summaries below use ascending reference cut order; staggered ends can give different top and bottom lengths."</p>
-            <h3>{format!("{fragments} virtual fragment(s)")}</h3>{data.inspection.inspection.fragments.iter().skip(fragment_page.get()*25).take(25).map(|fragment|{let index=fragment.index;let circular=fragment.duplex.topology==Topology::Circular;let ends=fragment.duplex.ends.as_ref().map(|(a,b)|format!("Left: {} · right: {}",end_label(a),end_label(b))).unwrap_or_else(||"Uncut circular substrate: no free ends".into());view!{<article class="digest-fragment"><h4>{format!("Fragment {} · {}",index+1,if fragment.duplex.topology==Topology::Circular{"circular"}else{"linear"})}</h4><p>{format!("{} nt top / {} nt bottom · original reference start {}",fragment.duplex.top_length,fragment.duplex.bottom_length,fragment.top_start+1)}</p><p>{ends}</p>{data.saved_inspection().and_then(|saved|saved.fragment_modifications.get(index)).map(|mods|view!{<p class="helper">{format!("Retained positional calls: {} modified · {} eligible unknown · {} unmodified",mods.known_modified,mods.unknown_eligible,mods.known_unmodified)}</p>})}<div class="digest-actions"><button class="button secondary" disabled=move||busy.get() on:click=move|_|navigate_fragment.run(index)>"View fragment in source"</button><button class="button primary" disabled=move||busy.get()||circular on:click=move|_|use_in_assembly.run(index)>"Use in active assembly slot"</button><button class="button secondary" disabled=move||busy.get() on:click=move|_|open.run(index)>"Open fragment"</button><button class="button secondary" disabled=move||busy.get() on:click=move|_|export_product.run(index)>{move||if product_busy.get()==Some(index){"Reconstructing…"}else{"Export fragment GenBank"}}</button></div></article>}}).collect_view()}<div class="digest-actions"><button class="button secondary" disabled=move||fragment_page.get()==0 on:click=move|_|fragment_page.update(|p|*p=p.saturating_sub(1))>"Previous digest fragments"</button><button class="button secondary" disabled={move||(fragment_page.get()+1)*25>=fragments} on:click=move|_|fragment_page.update(|p|*p+=1)>"Next digest fragments"</button></div><p class="helper">"Opening reconstructs the fragment again and retains its exact source event in the workspace. GenBank preserves a reference/annotation view. Exact duplex termini, modifications, retained source ancestry and reaction limitations require the native workspace."</p></div>}})}
+            <h3>{format!("{fragments} virtual fragment(s)")}</h3>{data.inspection.inspection.fragments.iter().skip(fragment_page.get()*25).take(25).map(|fragment|{let index=fragment.index;let circular=fragment.duplex.topology==Topology::Circular;let ends=fragment.duplex.ends.as_ref().map(|(a,b)|format!("Left: {} · right: {}",end_label(a),end_label(b))).unwrap_or_else(||"Uncut circular substrate: no free ends".into());view!{<article class="digest-fragment"><h4>{format!("Fragment {} · {}",index+1,if fragment.duplex.topology==Topology::Circular{"circular"}else{"linear"})}</h4><p>{format!("{} nt top / {} nt bottom · original reference start {}",fragment.duplex.top_length,fragment.duplex.bottom_length,fragment.top_start+1)}</p><p>{ends}</p>{data.saved_inspection().and_then(|saved|saved.fragment_modifications.get(index)).map(|mods|view!{<p class="helper">{format!("Retained positional calls: {} modified · {} eligible unknown · {} unmodified",mods.known_modified,mods.unknown_eligible,mods.known_unmodified)}</p>})}<div class="digest-actions"><button class="button secondary" disabled=move||busy.get() on:click=move|_|navigate_fragment.run(index)>"View fragment in source"</button><button class="button primary" disabled=move||busy.get()||circular on:click=move|_|use_fragment.run((index, false))>"Use in active assembly slot"</button><button class="button primary" disabled=move||busy.get()||circular on:click=move|_|use_fragment.run((index, true))>"Send to cloning workflow"</button><button class="button secondary" disabled=move||busy.get() on:click=move|_|open.run(index)>"Open fragment"</button><button class="button secondary" disabled=move||busy.get() on:click=move|_|export_product.run(index)>{move||if product_busy.get()==Some(index){"Reconstructing…"}else{"Export fragment GenBank"}}</button></div></article>}}).collect_view()}<div class="digest-actions"><button class="button secondary" disabled=move||fragment_page.get()==0 on:click=move|_|fragment_page.update(|p|*p=p.saturating_sub(1))>"Previous digest fragments"</button><button class="button secondary" disabled={move||(fragment_page.get()+1)*25>=fragments} on:click=move|_|fragment_page.update(|p|*p+=1)>"Next digest fragments"</button></div><p class="helper">"Opening reconstructs the fragment again and retains its exact source event in the workspace. GenBank preserves a reference/annotation view. Exact duplex termini, modifications, retained source ancestry and reaction limitations require the native workspace."</p></div>}})}
             </section>
         }.into_any()
 }

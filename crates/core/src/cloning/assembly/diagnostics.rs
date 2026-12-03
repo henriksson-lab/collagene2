@@ -98,9 +98,18 @@ fn guard(
             return Err(bad("stale original input revision"));
         }
     }
-    for product in report.steps.iter().filter_map(|step| step.product.as_ref()) {
+    let producers = plan.producer_revisions()?;
+    for (index, product) in report.steps.iter().filter_map(|step| {
+        step.product
+            .as_ref()
+            .map(|product| (step.step_index, product))
+    }) {
         product.validate()?;
-        if product.metadata.get("plan_revision") != Some(&report.plan_revision)
+        let producer = producers
+            .get(index)
+            .and_then(Option::as_ref)
+            .ok_or_else(|| bad("retained product has an invalid step index"))?;
+        if product.metadata.get("producer_revision") != Some(producer)
             || product.metadata.get("engine_version") != Some(&report.engine_version)
         {
             return Err(bad(

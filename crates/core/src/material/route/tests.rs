@@ -254,11 +254,13 @@ fn equal_dna_under_distinct_events_remains_distinct_original_operands() {
         ],
         steps: vec![
             Operation::DeclareSourceTermini {
+                generation: None,
                 template: Source::Input("a".into()),
                 left: Terminus::CLEAVED,
                 right: Terminus::CLEAVED,
             },
             Operation::DeclareSourceTermini {
+                generation: None,
                 template: Source::Input("b".into()),
                 left: Terminus::CLEAVED,
                 right: Terminus::CLEAVED,

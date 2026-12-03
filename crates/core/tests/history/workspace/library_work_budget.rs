@@ -79,6 +79,7 @@ fn source(family: usize) -> (Workspace, EventBinding, Preparation) {
                 target_revision: event(&w, 1).revision.clone(),
                 inputs: vec![input],
                 steps: vec![Operation::DeclareSourceTermini {
+                    generation: None,
                     template: Source::Input("stock".into()),
                     left: Terminus::CLEAVED,
                     right: Terminus::CLEAVED,

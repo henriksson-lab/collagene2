@@ -18,8 +18,8 @@ These tables summarize implemented capabilities; see the linked profiles for lim
 - Bounded pairwise comparison, circular-origin search and conditional design/consensus CDS review.
 - Source-bound CRISPR/VCF guide assessment, pegRNA/repeat-array design and degenerate-codon libraries.
 - [Structural construct checks, assembly-standard checks and oligo collection binding](docs/DESIGN_CHECKS.md).
-- Independent target verification, retained intermediate products and alternative cloning products.
-- Saved history and [multistage assembly routes](docs/ASSEMBLY_ROUTES.md), [reaction choices](docs/CLONING_REACTION_CONDITIONS.md), primer orders and HTML/PDF protocols.
+- Workflow builder with mixed preparations, editable primers, reusable intermediate products and independent target verification.
+- Workflow tabs, autosave, shared folders and [multistage assembly routes](docs/ASSEMBLY_ROUTES.md), [reaction choices](docs/CLONING_REACTION_CONDITIONS.md), primer orders and HTML/PDF protocols.
 - Protein properties, [conditional antibody numbering and independently selected regions](docs/ANTIBODY_NUMBERING.md), [sequence-liability screening](docs/PROTEIN_LIABILITIES.md), declared [RNA chemistry](docs/RNA_MODIFICATIONS.md) and imported structure viewing.
 - [Protein fusion/coding design, linked nucleotide detail and requested control references](docs/PROTEIN_DESIGN_AND_CONTROLS.md).
 - MCP-assisted design, optional WebMCP, shared plasmid folders and offline desktop storage/sync.
@@ -31,7 +31,7 @@ These tables summarize implemented capabilities; see the linked profiles for lim
 | --- | --- |
 | Restriction/ligation | Sticky/blunt ends, ordered fragments and alternative products |
 | PCR/mutagenesis | Added primer bases, mismatch/inverse PCR, sequential changes and optional DpnI template assessment |
-| Gibson/HiFi, In-Fusion | Overlap preparation, selected-library primer proposals and method-specific finishing assumptions |
+| Gibson/HiFi, In-Fusion | Mixed PCR/restriction/supplied/synthetic preparations, overlap design and method-specific finishing |
 | Overlap-extension PCR | Source PCRs, reciprocal extension, outer PCR and reusable products |
 | Golden Gate | Type IIS preparation, fusion design and construct libraries |
 | Gateway, TOPO | Conditional physical BP/LR, selected MultiSite profiles and explicit strand-transfer chemistry |

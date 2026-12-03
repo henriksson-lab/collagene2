@@ -136,11 +136,13 @@ macro_rules! dto {($($t:tt)*)=>{#[derive(Debug,Clone,PartialEq,Eq,Serialize,Dese
 pub enum PayloadKind {
     NativeDocument,
     WorkspaceArchive,
+    CloningWorkflow,
 }
 impl PayloadKind {
     pub fn maximum_bytes(self) -> usize {
         match self {
             Self::NativeDocument => MAX_DOCUMENT_BYTES,
+            Self::CloningWorkflow => 8 << 20,
             Self::WorkspaceArchive => MAX_ARCHIVE_BYTES,
         }
     }
@@ -165,7 +167,9 @@ fn validate_payload_descriptor(
         return Err(Error::TooLarge);
     }
     match kind {
-        PayloadKind::NativeDocument if selection.is_some() || sharing.is_some() => {
+        PayloadKind::NativeDocument | PayloadKind::CloningWorkflow
+            if selection.is_some() || sharing.is_some() =>
+        {
             return Err(Error::Invalid("native document sharing/selection"));
         }
         PayloadKind::WorkspaceArchive if selection.is_none() || sharing.is_none() => {

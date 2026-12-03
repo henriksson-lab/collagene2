@@ -86,7 +86,14 @@ fn terminus() -> Value {
     json!({"five_prime":"Phosphate","three_prime":"Hydroxyl"})
 }
 fn declaration(id: &str) -> Value {
-    json!({"DeclareSourceTermini":{"template":{"Input":id},"left":terminus(),"right":terminus()}})
+    json!({
+        "DeclareSourceTermini": {
+            "template": {"Input": id},
+            "generation": null,
+            "left": terminus(),
+            "right": terminus()
+        }
+    })
 }
 #[tokio::test]
 async fn explicit_original_source_termini_enable_declared_ligation_without_mutating_sources() {
@@ -175,7 +182,30 @@ async fn explicit_original_source_termini_enable_declared_ligation_without_mutat
     );
     // The direct typed tool exposes the same explicit operation; no recipe-only
     // bypass and no ability to redeclare a prior Step as an intact original.
-    let direct=call(&client,"propose_plan",json!({"standard": null,"name":"Direct terminal declarations","target":target,"inputs":inputs,"steps":[declaration("l"),declaration("r"),{"Ligate":{"fragments":[{"source":{"Step":0},"reverse":false},{"source":{"Step":1},"reverse":false}],"circular":false,"allow_nicked":false,"options":collagene_core::cloning::ligation::outcomes::Options::default()}}]})).await;
+    let direct = call(
+        &client,
+        "propose_plan",
+        json!({
+            "standard": null,
+            "name": "Direct terminal declarations",
+            "target": target,
+            "inputs": inputs,
+            "steps": [
+                declaration("l"),
+                declaration("r"),
+                {"Ligate": {
+                    "fragments": [
+                        {"source": {"Step": 0}, "reverse": false},
+                        {"source": {"Step": 1}, "reverse": false}
+                    ],
+                    "circular": false,
+                    "allow_nicked": false,
+                    "options": collagene_core::cloning::ligation::outcomes::Options::default()
+                }}
+            ]
+        }),
+    )
+    .await;
     assert_eq!(
         call(
             &client,
@@ -185,7 +215,26 @@ async fn explicit_original_source_termini_enable_declared_ligation_without_mutat
         .await["status"],
         "ConsistentUnderAssumptions"
     );
-    let step=call(&client,"propose_plan",json!({"standard": null,"name":"Step cannot become original","target":l,"inputs":inputs,"steps":[declaration("l"),{"DeclareSourceTermini":{"template":{"Step":0},"left":terminus(),"right":terminus()}}]})).await;
+    let step = call(
+        &client,
+        "propose_plan",
+        json!({
+            "standard": null,
+            "name": "Step cannot become original",
+            "target": l,
+            "inputs": inputs,
+            "steps": [
+                declaration("l"),
+                {"DeclareSourceTermini": {
+                    "template": {"Step": 0},
+                    "generation": null,
+                    "left": terminus(),
+                    "right": terminus()
+                }}
+            ]
+        }),
+    )
+    .await;
     assert_eq!(
         call(
             &client,

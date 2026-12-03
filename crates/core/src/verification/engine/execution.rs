@@ -324,6 +324,16 @@ impl<'a, 'scope> Execution<'a, 'scope> {
                 return;
             }
         };
+        let producer_revisions = match plan.producer_revisions() {
+            Ok(revisions) => revisions,
+            Err(_) => {
+                self.mandatory(CheckFinding::new(RuleId::Admission,CheckVerdict::Indeterminate,CheckScope::Plan,"Producer identity declarations exceeded native resource or serialization limits; no product was reconstructed."));
+                for index in 0..plan.steps.len() {
+                    self.not_evaluated(index,"Native producer identity could not be established within the admitted limits.");
+                }
+                return;
+            }
+        };
         let plan_hash = self.report.plan_revision.clone();
         for (index, operation) in plan.steps.iter().enumerate() {
             if self.limited {
@@ -432,11 +442,19 @@ impl<'a, 'scope> Execution<'a, 'scope> {
                 self.not_evaluated(index, "The shared native exact-PCR work budget is exhausted; no fresh binding search or product was evaluated.");
                 continue;
             }
+            let Some(producer_revision) = producer_revisions[index].as_deref() else {
+                self.not_evaluated(
+                    index,
+                    "The producing operation has an invalid or unavailable source identity.",
+                );
+                continue;
+            };
             let attempt = StepAttempt::run(
                 plan,
                 target,
                 index,
                 &plan_hash,
+                producer_revision,
                 &inputs,
                 &self.report.steps,
                 &self.physical,

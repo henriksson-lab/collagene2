@@ -1,4 +1,6 @@
 //! Explicit intended reference edits and native inverse-PCR preparation.
+#[cfg(not(target_arch = "wasm32"))]
+use super::native_sources::{Kind, NativeSources};
 use super::{Placement, Workflow};
 use crate::cloning::pcr::mutagenesis::InversePcrOptions;
 use serde::{Deserialize, Serialize};
@@ -134,15 +136,52 @@ impl Settings {
         &self,
         workflow: &Workflow,
     ) -> Result<Vec<crate::planning::plan::Operation>, String> {
+        let sources = NativeSources::frozen(workflow);
+        self.compile_with_sources(workflow, &sources)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn compile_with_sources(
+        &self,
+        workflow: &Workflow,
+        sources: &NativeSources<'_>,
+    ) -> Result<Vec<crate::planning::plan::Operation>, String> {
         use crate::{cloning::pcr::mutagenesis, planning::plan::Source};
         let source = self.source(workflow)?;
         if self.options.edit_start == self.options.edit_end && self.options.inserted.is_empty() {
             return Err("Specify bases to remove or DNA to insert.".into());
         }
         let target = self.target(workflow)?;
-        let prepared = mutagenesis::compile_inverse_pcr(source, &target, None, &self.options)
+        let input = sources.input(&self.component)?;
+        if matches!(input.kind, Kind::Intermediate) {
+            let material = input
+                .material
+                .as_ref()
+                .ok_or("Inverse PCR requires reconstructed native strand material.")?;
+            if let Some(generation) = self
+                .options
+                .parental_template_treatment
+                .as_ref()
+                .and_then(|declaration| declaration.original_generation.as_ref())
+            {
+                super::native_sources::assert_generation(source, material, generation)?;
+            }
+            let template = sources.template(&self.component, &mut Vec::new())?;
+            return mutagenesis::compile_inverse_pcr_native(
+                source,
+                material,
+                template,
+                &self.options,
+            )
+            .map_err(|error| error.to_string());
+        }
+        let origin = match &input.kind {
+            Kind::Retained(origin) => Some(origin),
+            _ => None,
+        };
+        let prepared = mutagenesis::compile_inverse_pcr(source, &target, origin, &self.options)
             .map_err(|error| error.to_string())?;
         let mut steps = prepared.plan.steps;
+        let root = workflow.source_input(&self.component)?;
         for step in &mut steps {
             for source in step.sources_mut() {
                 if let Source::Input(id) = source {
@@ -151,7 +190,7 @@ impl Settings {
                             "Inverse-PCR preparation referenced an unexpected template.".into()
                         );
                     }
-                    *id = self.component.clone();
+                    *id = root.into();
                 }
             }
         }
@@ -160,15 +199,14 @@ impl Settings {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::{
         planning::workflow::BuilderMethod,
         verification::engine::{plan_target_matches, verify},
     };
     use collagene_model::{Molecule, Topology};
-    #[test]
-    fn literal_substitution_insertion_deletion_and_wrapped_edits_reconstruct_from_actual_primers() {
+    pub(in crate::planning::workflow) fn template() -> Molecule {
         let mut seed = 731u64;
         let bases = (0..180)
             .map(|_| {
@@ -178,7 +216,11 @@ mod tests {
                 b"ACGT"[(seed & 3) as usize] as char
             })
             .collect::<String>();
-        let source = Molecule::dna("Template", &bases, Topology::Circular).unwrap();
+        Molecule::dna("Template", &bases, Topology::Circular).unwrap()
+    }
+    #[test]
+    fn literal_substitution_insertion_deletion_and_wrapped_edits_reconstruct_from_actual_primers() {
+        let source = template();
         for (start, end, inserted) in [
             (50, 53, "TTC"),
             (65, 65, "GAC"),

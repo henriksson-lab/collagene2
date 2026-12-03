@@ -586,6 +586,7 @@ fn native_nicked_prepared_sequence_retains_geometry_without_turning_format_advic
         ],
         steps: vec![
             Operation::DeclareSourceTermini {
+                generation: None,
                 template: Source::Input("left".into()),
                 left: Terminus {
                     five_prime: FivePrime::Phosphate,
@@ -597,6 +598,7 @@ fn native_nicked_prepared_sequence_retains_geometry_without_turning_format_advic
                 },
             },
             Operation::DeclareSourceTermini {
+                generation: None,
                 template: Source::Input("right".into()),
                 left: Terminus {
                     five_prime: FivePrime::Hydroxyl,

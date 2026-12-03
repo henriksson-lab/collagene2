@@ -255,6 +255,7 @@ pub(crate) fn protocol_oligo_sequence<'a>(
 
 /// Native-generated documentary appendix. It cannot supply molecular status.
 pub(crate) struct ProtocolAppendix {
+    pub heading: String,
     pub paragraphs: Vec<String>,
     pub tables: Vec<ProtocolTable>,
 }
@@ -277,6 +278,7 @@ impl ProtocolAppendix {
                 .ok_or(Error::TooLarge)?;
             Ok(())
         };
+        charge(&self.heading)?;
         for p in &self.paragraphs {
             charge(p)?;
         }
@@ -740,7 +742,7 @@ impl<'a> CheckedProtocol<'a> {
             body.push_str("</ul>");
         }
         if let Some(appendix) = self.appendix() {
-            body.push_str("<section><h2>Reaction quantities</h2>");
+            body.push_str(&format!("<section><h2>{}</h2>", e(&appendix.heading)));
             for line in &appendix.paragraphs {
                 body.push_str(&format!("<p>{}</p>", e(line)));
             }
@@ -762,7 +764,7 @@ impl<'a> CheckedProtocol<'a> {
             body.push_str("</section>");
         }
         format!(
-            "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{}</title><style>body{{font:16px/1.6 system-ui;max-width:850px;margin:40px auto;padding:0 24px;color:#18302d}}code{{overflow-wrap:anywhere}}pre{{white-space:pre-wrap;overflow-wrap:anywhere}}.protocol-map>svg{{display:block;max-width:100%;height:auto}}h1,h2{{line-height:1.2}}li{{margin:12px 0}}@media print{{body{{margin:0;max-width:none}}h2{{break-after:avoid}}li{{break-inside:avoid}}}}</style>{body}</html>",
+            "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{}</title><style>body{{font:16px/1.6 system-ui;max-width:850px;margin:40px auto;padding:0 24px;color:#18302d}}code{{overflow-wrap:anywhere}}table{{width:100%;border-collapse:collapse}}th,td{{overflow-wrap:anywhere;vertical-align:top;text-align:left}}pre{{white-space:pre-wrap;overflow-wrap:anywhere}}.protocol-map>svg{{display:block;max-width:100%;height:auto}}h1,h2{{line-height:1.2}}li{{margin:12px 0}}@media print{{body{{margin:0;max-width:none}}h2{{break-after:avoid}}li{{break-inside:avoid}}}}</style>{body}</html>",
             e(&plan.name)
         )
     }

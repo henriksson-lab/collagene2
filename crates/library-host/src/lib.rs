@@ -124,6 +124,18 @@ pub fn review_payload(payload: &wire::Payload) -> Result<PublicationReview, Erro
             protocol::load_document(payload.bytes.as_slice()).map_err(|_| Error::Native)?;
             None
         }
+        wire::PayloadKind::CloningWorkflow => {
+            let workflow =
+                collagene_core::planning::workflow::Workflow::decode(payload.bytes.as_slice())
+                    .map_err(|_| Error::Native)?;
+            if let Some(context) = &workflow.source_context {
+                collagene_library_sharing::workflow_sources::validate_workflow_sources(
+                    context, &workflow,
+                )
+                .map_err(|_| Error::Native)?;
+            }
+            None
+        }
         wire::PayloadKind::WorkspaceArchive => {
             let frame =
                 workspace::load_workspace(payload.bytes.as_slice()).map_err(|_| Error::Native)?;
@@ -183,7 +195,10 @@ pub fn document_publication_scope(
     payload: &wire::Payload,
 ) -> Result<Option<PublicationScope>, Error> {
     payload.validate().map_err(|_| Error::Wire)?;
-    if payload.kind == wire::PayloadKind::NativeDocument {
+    if matches!(
+        payload.kind,
+        wire::PayloadKind::NativeDocument | wire::PayloadKind::CloningWorkflow
+    ) {
         review_payload(payload)?;
         return Ok(None);
     }
@@ -282,6 +297,7 @@ fn payload_to_store(payload: &wire::Payload) -> Result<store::Payload, Error> {
         kind: match payload.kind {
             wire::PayloadKind::NativeDocument => store::PayloadKind::NativeDocument,
             wire::PayloadKind::WorkspaceArchive => store::PayloadKind::WorkspaceArchive,
+            wire::PayloadKind::CloningWorkflow => store::PayloadKind::CloningWorkflow,
         },
         bytes: payload.bytes.as_slice().to_vec(),
         archive_hash: store::Digest::parse(payload.archive_hash.as_str())
@@ -295,6 +311,7 @@ fn payload_to_wire(payload: store::Payload) -> Result<wire::Payload, Error> {
         kind: match payload.kind {
             store::PayloadKind::NativeDocument => wire::PayloadKind::NativeDocument,
             store::PayloadKind::WorkspaceArchive => wire::PayloadKind::WorkspaceArchive,
+            store::PayloadKind::CloningWorkflow => wire::PayloadKind::CloningWorkflow,
         },
         bytes: wire::Blob::new(payload.bytes).map_err(|_| Error::Unavailable)?,
         archive_hash: wire::Digest::new(payload.archive_hash.as_str())

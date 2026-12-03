@@ -75,6 +75,7 @@ pub fn App() -> impl IntoView {
         workspace_epoch,
         workspace_name,
         attachments,
+        ..
     } = session;
 
     let genome_links = Memo::new(move |_| {
@@ -194,6 +195,7 @@ pub fn App() -> impl IntoView {
     // the archive's last working document index (which must remain valid).
     let open_tabs = RwSignal::new(crate::workspace::document_tabs_model::Tabs::default());
     let workflows = crate::workflow::view::Controller::new(open_tabs);
+    session.bind_workflow_count(Signal::derive(move || workflows.entries.with(Vec::len)));
     let workflow_items = workflows.items();
     let selection_menu = crate::workspace::selection_menu::Menu::new();
     let tabs = DocumentTabs::new(session, open_tabs, workflow_items);
@@ -428,6 +430,7 @@ pub fn App() -> impl IntoView {
         db,
         native_library_context,
         loaded,
+        recovery,
         save_status,
         save_generation,
         ..
@@ -896,7 +899,20 @@ pub fn App() -> impl IntoView {
             reference_transfer_state.restore();
             assembly_state.restore(state.assembly_draft);
             digest_workspace_state.restore();
+            let has_navigation = state
+                .attachments
+                .values()
+                .any(|a| a.kind == collagene_core::documents::workflow_session::ATTACHMENT_KIND);
+            let mut workflow_state = state.workflow_session;
+            if !has_navigation {
+                if let Some(document) = state.documents.get(state.active) {
+                    workflow_state.open_tabs.push(document.id.clone());
+                    workflow_state.active_tab = Some(document.id.clone());
+                }
+            }
             session.install_documents(state.name, state.documents, state.active, state.attachments);
+            workflows.restore(workflow_state);
+            tabs.restored_navigation();
             viewer.clear();
             shell.workspace_replaced();
         });
@@ -943,6 +959,13 @@ pub fn App() -> impl IntoView {
     );
     let library_current = Memo::new(move |_| {
         let epoch = workspace_epoch.get();
+        if let Some(id) = workflows.active_id() {
+            return workflows.entries.with(|entries| {
+                entries.iter().find(|e| e.id == id).and_then(|e| {
+                    crate::library::library_documents::current_workflow(&e.data, id, epoch).ok()
+                })
+            });
+        }
         documents.with(|docs| {
             let document = docs.get(active.get())?;
             Some(crate::library::library_view::LocalDocument {
@@ -1003,7 +1026,7 @@ pub fn App() -> impl IntoView {
         })
     });
     let library_snapshot = Callback::new(move |()| {
-        documents.with_untracked(|docs| {
+        let mut frame = documents.with_untracked(|docs| {
             WorkspaceSession::snapshot(
                 docs,
                 active.get_untracked(),
@@ -1012,44 +1035,23 @@ pub fn App() -> impl IntoView {
                 &attachments.get_untracked(),
                 &workspace_name.get_untracked(),
             )
-        })
+        })?;
+        workflows.snapshot().store(&mut frame.attachments)?;
+        Ok::<_, String>(frame)
     });
-    let library_capture = Callback::new(
-        move |request: crate::library::library_documents::CaptureRequest| -> crate::library::library_view::LocalResult<
-            crate::library::library_documents::CaptureOutcome,
-        > {
-            let prepared = (|| {
-                if workspace_restoring.get_untracked() || !loaded.get_untracked() {
-                    return Err("Wait for local workspace storage to finish opening.".to_string());
-                }
-                Ok((library_snapshot.run(())?, workspace_epoch.get_untracked()))
-            })();
-            Box::pin(async move {
-                let (frame, epoch) = prepared?;
-                let captured = if crate::platform::desktop_rpc::is_desktop() {
-                    crate::library::library_documents::capture_private_local(frame, epoch, request)
-                        .await?
-                } else {
-                    crate::library::library_documents::capture(frame, epoch, request).await?
-                };
-                if workspace_epoch.try_get_untracked() != Some(epoch)
-                    || workspace_restoring.try_get_untracked().unwrap_or(true)
-                {
-                    return Err(
-                        "Workspace changed while preparing the shared plasmid; nothing was sent."
-                            .into(),
-                    );
-                }
-                Ok(captured)
-            })
-        },
-    );
+    workflows.configure(library_snapshot, workspace_epoch, workspace_restoring);
+    let library_capture = LibraryController {
+        session,
+        viewer,
+        shell,
+    }
+    .library_capture(workflows, library_snapshot, loaded);
     let library_record_binding = LibraryController {
         session,
         viewer,
         shell,
     }
-    .library_record_binding(library_bindings);
+    .library_record_binding(library_bindings, workflows);
     let library_open = LibraryController {
         session,
         viewer,
@@ -1065,11 +1067,19 @@ pub fn App() -> impl IntoView {
         save_generation,
     );
     autosave.observe(
+        Signal::derive(move || workflows.snapshot()),
         assembly_draft,
         pair_draft,
         stored_candidates,
         candidate,
         apply_restored,
+    );
+    let create_workflow_product = crate::workflow::products::callback(
+        session,
+        workflows,
+        library_snapshot,
+        apply_restored,
+        message,
     );
     Effect::new(move |_| {
         if !has_open_document.get() {
@@ -1322,6 +1332,22 @@ pub fn App() -> impl IntoView {
         second_treatment,
     );
 
+    let use_digest_in_workflow = Callback::new(move |fragment: crate::restriction::digest_fragment_model::AssemblyFragment| -> Result<(), String> {
+        if workspace_restoring.get_untracked() || workspace_epoch.get_untracked()!=fragment.epoch {
+            return Err("The workspace changed; run the digest again.".into());
+        }
+        let digest=fragment.workflow_capture()?;
+        documents.with_untracked(|docs| {
+            if !docs.iter().any(|doc|current_event_binding(doc)==fragment.source.binding) {
+                return Err("The digest source changed.".to_string());
+            }
+            Ok(())
+        })?;
+        workflows.send_capture(workflows.destination.get_untracked(),crate::workflow::view::Capture {
+            molecule:fragment.molecule.as_ref().clone(), document:fragment.source.binding.document_id,
+            event:fragment.source.binding.event_id, range:Some((fragment.top_start,fragment.top_start.checked_add(fragment.top_length).ok_or("Digest range overflow")?)),
+        },Some(digest))
+    });
     let use_digest_in_assembly = Callback::new(
         move |fragment: crate::restriction::digest_fragment_model::AssemblyFragment| -> Result<(), String> {
             if workspace_restoring.get_untracked()
@@ -2166,7 +2192,7 @@ pub fn App() -> impl IntoView {
                                                     on_assembly=Callback::new(move |()|assembly_visible.set(true))>
                                                     <crate::workspace::clipboard::ClipboardActions source=Memo::new(move|_|documents.with(|docs|recombination_source_info(&docs[active.get()]))) internal_clipboard source_selection=reference_copy_selection on_preview=preview_reference_paste molecule=molecule selection=selection selected_feature=selected_feature highlighted_spans locked=workspace_restoring epoch=workspace_epoch identity=Memo::new(move|_|documents.with(|docs|docs.get(active.get()).map(|doc|doc.id.clone()).unwrap_or_default())) on_commit=commit_annotations message=message/>
                                                 </crate::workspace::selection_menu::SelectionMenu>
-                                                <crate::workflow::view::WorkflowDocuments controller=workflows/>
+                                                <crate::workflow::view::WorkflowDocuments controller=workflows on_product=create_workflow_product/>
                                                 <Show when=move||!has_open_document.get()&&workflows.active_id().is_none()><section class="empty-document-view" id="no-open-documents" tabindex="-1" aria-label="No open documents"><h2>"No documents open"</h2><p>"Use + above to add or import a document."</p></section></Show>
                                                 <div class="active-document" hidden=move||!has_open_document.get()||workflows.active_id().is_some() on:contextmenu=move |event|selection_menu.open(event,capture_workflow_component.run(())) id="active-sequence-document" role="tabpanel" aria-label="Active sequence document" tabindex="0">
                                                 <crate::restriction::digest::DigestProvenance molecule=molecule/>
@@ -2344,7 +2370,7 @@ pub fn App() -> impl IntoView {
             })}
         </div>
     </Show>
-                                                        <Show when=move||panel.get()=="enzymes"><crate::restriction::digest::DigestPanel origin=digest_run_origin get_workspace=contig_snapshot saved=saved_digests on_save=save_digest_setup on_load=load_digest_setup on_delete=delete_digest_setup on_gel=queue_digest_gel on_fork=fork_digest_source source=Memo::new(move|_|documents.with(|docs|{let d=&docs[active.get()];crate::sources::identity::SourceInfo{binding:collagene_core::material::lineage::EventBinding{document_id:d.id.clone(),event_id:d.head_event().to_string(),revision:molecule_revision.get()},name:d.molecule.name.clone(),length:d.molecule.sequence.len(),alphabet:d.molecule.sequence.alphabet(),topology:d.molecule.topology}})) get_molecule=Callback::new(move|()|molecule.get_untracked()) epoch=workspace_epoch on_navigate=navigate_digest on_open=open_digest on_assembly=use_digest_in_assembly boundary_pick=digest_boundary_pick restrictions on_methylation=Callback::new(move|()|panel.set("methylation"))/></Show>
+                                                        <Show when=move||panel.get()=="enzymes"><crate::restriction::digest::DigestPanel origin=digest_run_origin get_workspace=contig_snapshot saved=saved_digests on_save=save_digest_setup on_load=load_digest_setup on_delete=delete_digest_setup on_gel=queue_digest_gel on_fork=fork_digest_source source=Memo::new(move|_|documents.with(|docs|{let d=&docs[active.get()];crate::sources::identity::SourceInfo{binding:collagene_core::material::lineage::EventBinding{document_id:d.id.clone(),event_id:d.head_event().to_string(),revision:molecule_revision.get()},name:d.molecule.name.clone(),length:d.molecule.sequence.len(),alphabet:d.molecule.sequence.alphabet(),topology:d.molecule.topology}})) get_molecule=Callback::new(move|()|molecule.get_untracked()) epoch=workspace_epoch on_navigate=navigate_digest on_open=open_digest on_assembly=use_digest_in_assembly on_workflow=use_digest_in_workflow boundary_pick=digest_boundary_pick restrictions on_methylation=Callback::new(move|()|panel.set("methylation"))/></Show>
                                                         <Show when=move||panel.get()=="pcr"><div class="inspector-content"><h2>"Simulate PCR"</h2><p class="helper">"Enter both primers 5′→3′. Annealing must match exactly; tails are introduced into the product."</p><crate::primers::primer_picker::PrimerPicker label="Forward".to_string() sources=primer_sources list_primers=list_saved_primers resolve_primer=resolve_saved_primer epoch=workspace_epoch on_copy=Callback::new(move|primer:Primer|batch(||{pcr_forward_name.set(primer.name);pcr_forward.set(primer.annealing.as_str().into());pcr_forward_tail.set(primer.tail);pcr_generation.update(|g|*g=g.wrapping_add(1));}))/>
                         <crate::primers::primer_picker::PrimerPicker label="Reverse".to_string() sources=primer_sources list_primers=list_saved_primers resolve_primer=resolve_saved_primer epoch=workspace_epoch on_copy=Callback::new(move|primer:Primer|batch(||{pcr_reverse_name.set(primer.name);pcr_reverse.set(primer.annealing.as_str().into());pcr_reverse_tail.set(primer.tail);pcr_generation.update(|g|*g=g.wrapping_add(1));}))/>
                         <label>"Forward name"<input maxlength="256" prop:value=move||pcr_forward_name.get() on:input=move|e|pcr_forward_name.set(event_target_value(&e))/></label>
@@ -2636,6 +2662,7 @@ pub fn App() -> impl IntoView {
                                                 </div>
                                                 <footer class="statusbar">
                                                     <crate::workflow::view::WorkflowStatus controller=workflows/>
+                                                    <Show when=move ||recovery.get()><button class="text-tool" disabled=move ||workspace_restoring.get() on:click=move |_|modal.set("workspace")>"Workspace recovery"</button></Show>
                                                     <Show when=move ||workflows.active_id().is_none()><span>{move ||save_status.get()}</span><span>{move ||selection_status.get()}</span></Show>
                                                     <span class="status-message" role="status" title=status_message>{status_message}</span>
                                                     <Show when=move ||!layout.status.get().is_empty()><span role="status">{move ||layout.status.get()}</span></Show>
@@ -2668,7 +2695,7 @@ pub fn App() -> impl IntoView {
                             batch(||{candidate.set(Some(prepared.candidate.clone()));candidate_events.set(Some(preferred));plan_report.set(None);last_plan.set(None);last_plan_target.set(None);last_plan_events.set(None);plan_generation.update(|g|*g=g.wrapping_add(1));panel.set("plan");modal_error.set(String::new());modal.set("plan_edit");});
                             message.set("Editing the retained plan against its exact independent target and source events. Viewer heads are unchanged; verify edits afresh.".into());
                             Ok(())
-                        })/></Show><Show when=move||modal.get()=="workspace"><crate::workspace::workspace_view::WorkspacePanel snapshot=Callback::new(move|()|documents.with_untracked(|docs|stored_candidates.with_untracked(|plans|attachments.with_untracked(|assets|candidate.with_untracked(|current|WorkspaceSession::snapshot(docs,active.get_untracked(),current.as_ref(),plans,assets,&workspace_name.get_untracked())))))) validate=validate_workspace_frame on_restore=restore_workspace_frame db=db busy=workspace_restoring loaded=loaded save_generation=save_generation message=message/></Show>
+                        })/></Show><Show when=move||modal.get()=="workspace"><crate::workspace::workspace_view::WorkspacePanel snapshot=library_snapshot validate=validate_workspace_frame on_restore=restore_workspace_frame db=db busy=workspace_restoring loaded=loaded recovery save_generation=save_generation message=message/></Show>
                                             <Show when=move||modal.get()=="read_review">{move||reviewed_check.get().map(|hash|view!{<crate::reads::read_review_view::ReadReviewPanel attachment_hash=hash reference=read_check_reference snapshot=contig_snapshot epoch=workspace_epoch on_commit=save_read_review on_read=navigate_read_call on_reference=navigate_check_reference event_available=primer_anchor_available attachment_available=read_check_attachment_available initial_request=review_seed.get_untracked()/>})}</Show>
                                             <Show when=move||modal.get()=="read_review_commit">{move||pending_read_review.get().map(|pending|view!{<crate::reads::read_review_capture::ReadReviewCapturePanel request=pending.request snapshot=read_review_snapshot validate=validate_workspace_frame on_restore=restore_read_review db busy=workspace_restoring loaded save_generation epoch=workspace_epoch message/>})}</Show>
                                             <Show when=move||modal.get()=="read_check_capture">{move||pending_read_check.get().map(|request|view!{<crate::reads::read_checks_view::ReadCheckCapturePanel request snapshot=read_check_snapshot validate=validate_workspace_frame on_restore=restore_read_check db busy=workspace_restoring loaded save_generation epoch=workspace_epoch message/>})}</Show>

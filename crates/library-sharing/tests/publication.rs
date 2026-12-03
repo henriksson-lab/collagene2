@@ -479,3 +479,48 @@ fn current_and_historical_app_state_is_local_but_future_or_scientific_schemas_ar
         }
     }
 }
+
+#[test]
+fn sharing_one_plasmid_omits_private_workflow_documents_and_navigation() {
+    use collagene_core::documents::workflow_session::{Document, Session};
+    let mut source = Workspace::from_documents(
+        "Private workspace",
+        vec![Molecule::dna("Shared plasmid", DNA, Topology::Circular).unwrap()],
+        0,
+    )
+    .unwrap();
+    let state = Session {
+        documents: vec![Document {
+            id: 5,
+            workflow: collagene_core::planning::workflow::Workflow::new(
+                "Private unfinished design".into(),
+            ),
+        }],
+        destination: Some(5),
+        open_tabs: vec!["document-1".into(), "cloning-workflow:5".into()],
+        active_tab: Some("cloning-workflow:5".into()),
+    };
+    state.store(&mut source.attachments).unwrap();
+    let document = &source.documents[0];
+    let selection = Selection {
+        document_id: document.id.clone(),
+        revision: document.head.clone(),
+        head_event: document.head_event.clone(),
+    };
+    let closure = sharing::document_closure(&source, &selection).unwrap();
+    let received = workspace::load_workspace(&closure.archive).unwrap();
+    assert!(
+        Session::from_attachments(&received.attachments)
+            .unwrap()
+            .documents
+            .is_empty()
+    );
+    assert_eq!(
+        Session::from_attachments(&source.attachments)
+            .unwrap()
+            .documents[0]
+            .workflow
+            .name,
+        "Private unfinished design"
+    );
+}

@@ -32,7 +32,7 @@ const MAX_ENTRIES: usize = 50_000;
 const MAX_STACK: usize = 1000;
 const FORMAT: &str = "collagene-workspace";
 const VERSION: u32 = 2;
-pub const PLAN_SCHEMA_VERSION: u32 = 44;
+pub const PLAN_SCHEMA_VERSION: u32 = 45;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -462,6 +462,12 @@ impl Workspace {
             candidate.validate()?;
             crate::material::capsule::validate_plan_origins(self, &candidate.plan)?;
         }
+        super::workflow_session::Session::from_attachments(&self.attachments)
+            .and_then(|session| {
+                session.validate_workspace(self)?;
+                session.validate_native()
+            })
+            .map_err(|error| bad(&error))?;
         for attachment in self.attachments.values() {
             if attachment.kind == crate::formats::alignment::WORKSPACE_ATTACHMENT_KIND {
                 if attachment.media_type != "application/json" {

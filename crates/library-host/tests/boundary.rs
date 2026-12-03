@@ -638,3 +638,100 @@ fn malformed_frames_and_unknown_actor_claims_never_reach_storage() {
     assert_eq!(page.catalog_generation, 0);
     assert!(page.entries.is_empty());
 }
+
+#[test]
+fn cloning_workflows_are_distinct_shared_documents_with_native_validation_and_revision_conflicts() {
+    let (mut db, access) = setup();
+    let mut workflow = collagene_core::planning::workflow::Workflow::new("Assembly draft".into());
+    let source = Molecule::dna("Exact captured source", "ACGTACGT", Topology::Circular).unwrap();
+    workflow
+        .capture(
+            &source,
+            "local-source".into(),
+            "source-event".into(),
+            None,
+            false,
+        )
+        .unwrap();
+    let payload = |workflow: &collagene_core::planning::workflow::Workflow| {
+        let bytes = workflow.encode().unwrap();
+        wire::Payload {
+            kind: wire::PayloadKind::CloningWorkflow,
+            archive_hash: wire::Digest::of(&bytes),
+            bytes: wire::Blob::new(bytes).unwrap(),
+            selection: None,
+            sharing: None,
+        }
+    };
+    let initial = payload(&workflow);
+    assert!(
+        host::document_publication_scope(&access, &initial)
+            .unwrap()
+            .is_none()
+    );
+    let wire::Success::Imported(document) = success(call(
+        &mut db,
+        &access,
+        wire::Request::ImportDocument {
+            folder: None,
+            name: wire::Text::new("Assembly draft").unwrap(),
+            payload: initial,
+        },
+        None,
+    )) else {
+        panic!("expected workflow import");
+    };
+    assert_eq!(document.head.kind, wire::PayloadKind::CloningWorkflow);
+    assert!(document.head.selection.is_none());
+    workflow.name = "Revised assembly".into();
+    let changed = payload(&workflow);
+    success(call(
+        &mut db,
+        &access,
+        wire::Request::SaveRevision {
+            id: document.id.clone(),
+            base_revision: document.head.id.clone(),
+            payload: changed.clone(),
+        },
+        None,
+    ));
+    failed(
+        call(
+            &mut db,
+            &access,
+            wire::Request::SaveRevision {
+                id: document.id.clone(),
+                base_revision: document.head.id.clone(),
+                payload: changed,
+            },
+            None,
+        ),
+        wire::ErrorCode::Conflict,
+    );
+    let wire::Success::Opened { payload, .. } = success(call(
+        &mut db,
+        &access,
+        wire::Request::OpenDocument {
+            id: document.id,
+            revision: Some(document.head.id),
+        },
+        None,
+    )) else {
+        panic!("expected saved historical workflow");
+    };
+    let historical =
+        collagene_core::planning::workflow::Workflow::decode(payload.bytes.as_slice()).unwrap();
+    assert_eq!(historical.name, "Assembly draft");
+    assert_eq!(
+        historical.plan.inputs[0].molecule.sequence.as_str(),
+        "ACGTACGT"
+    );
+    let invalid = wire::Payload {
+        kind: wire::PayloadKind::CloningWorkflow,
+        bytes: wire::Blob::new(b"not a workflow".to_vec()).unwrap(),
+        archive_hash: wire::Digest::of(b"not a workflow"),
+        selection: None,
+        sharing: None,
+    };
+    assert!(host::review_payload(&invalid).is_err());
+}

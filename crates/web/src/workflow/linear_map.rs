@@ -1,4 +1,7 @@
 //! Compact presentation of captured annotations in component and builder coordinates.
+use collagene_core::planning::workflow::enzyme_selection::{
+    Report as EnzymeChoices, Site as EnzymeSite,
+};
 use collagene_core::planning::workflow::{Placement, Workflow};
 use collagene_model::Feature;
 
@@ -19,6 +22,9 @@ pub(super) struct LinearMap {
     length: usize,
     marks: Vec<Mark>,
     segments: Vec<Segment>,
+    enzyme_sites: Vec<EnzymeSite>,
+    source_frame: Option<(String, String, usize, usize, bool)>,
+    restriction_offset: usize,
 }
 impl LinearMap {
     fn intended_length(workflow: &Workflow, id: &str) -> usize {
@@ -65,12 +71,38 @@ impl LinearMap {
             length: 0,
             marks: vec![],
             segments: vec![],
+            enzyme_sites: vec![],
+            source_frame: None,
+            restriction_offset: 0,
         }
     }
     pub fn component(workflow: &Workflow, id: &str, reverse: bool) -> Option<Self> {
         let mut map = Self::new();
         map.append_intended_component(workflow, id, reverse)?;
+        let source = &workflow.plan.inputs.iter().find(|p| p.id == id)?.molecule;
+        let part = workflow.component(id).ok()?;
+        map.source_frame = Some((id.into(), source.revision(), part.start, part.end, reverse));
+        map.restriction_offset = workflow
+            .intended_flanks(id)
+            .map(|p| p.prefix.len())
+            .unwrap_or(0);
         Some(map.layout())
+    }
+    pub fn with_enzyme_sites(mut self, choices: &EnzymeChoices) -> Self {
+        if self
+            .source_frame
+            .as_ref()
+            .is_some_and(|(id, revision, start, end, reverse)| {
+                id == &choices.component
+                    && revision == &choices.source_revision
+                    && start == &choices.start
+                    && end == &choices.end
+                    && reverse == &choices.reverse
+            })
+        {
+            self.enzyme_sites = choices.sites.clone();
+        }
+        self
     }
     pub fn combined(workflow: &Workflow) -> Option<Self> {
         let mut map = Self::new();
@@ -213,11 +245,14 @@ pub(super) fn MapView(
     map: LinearMap,
     label: String,
     #[prop(default=Signal::derive(||None))] scale_length: Signal<Option<usize>>,
+    #[prop(optional)] on_enzyme: Option<Callback<EnzymeSite>>,
 ) -> impl IntoView {
     let map_length = map.length;
     let length = map_length.max(1) as f64;
+    let restriction_offset = map.restriction_offset as i64;
+    let has_sites = !map.enzyme_sites.is_empty();
     view! {
-        <div class="wf-linear-map" role="img" aria-label=format!("{label}, {} bp",map_length)>
+        <div class="wf-linear-map" style:height=has_sites.then_some("90px") role=if has_sites {"group"} else {"img"} aria-label=format!("{label}, {} bp",map_length)>
             <div class="wf-map-canvas" style:width=move ||scale_length.get().map(|reference|format!("calc((100cqi - 48px) * {})",map_length as f64/reference.max(map_length).max(1) as f64)).unwrap_or_else(||"100%".into())>
             <div class="wf-map-backbone"></div>
             {map.segments.into_iter().enumerate().map(|(index,segment)|view! {
@@ -236,6 +271,33 @@ pub(super) fn MapView(
                         <span>{label}</span>
                     </div>
                 }
+            }).collect_view()}
+            {map.enzyme_sites.into_iter().filter_map(|site| {
+                let start = site.position + restriction_offset;
+                let end = start + site.recognition_length as i64;
+                if end < 0 || start > map_length as i64 { return None; }
+                let label = site.enzyme.clone();
+                let title = format!("{} · 5′ {} · 3′ {}", label,
+                    site.distance_5.map(|n|format!("{n:+} bp")).unwrap_or_else(||"—".into()),
+                    site.distance_3.map(|n|format!("{n:+} bp")).unwrap_or_else(||"—".into()));
+                let cut_marks = site.projected_cuts.iter().filter_map(|cut| {
+                    let top = cut.top + restriction_offset;
+                    let bottom = cut.bottom + restriction_offset;
+                    if top < 0 || bottom < 0 || top > map_length as i64 || bottom > map_length as i64 { return None; }
+                    let cut_pick = site.clone();
+                    Some(view! {
+                        <button class="text-tool" title=site.enzyme.clone() on:click=move |_| { if let Some(callback) = on_enzyme { callback.run(cut_pick.clone()); } } style=format!("position:absolute;left:calc({}% - 4px);top:40px;width:9px;height:20px;padding:0;border:0;background:transparent",top as f64/length*100.)><span style="border-left:1px solid currentColor;height:100%;display:block"></span></button>
+                        <span style=format!("position:absolute;left:{}%;top:42px;width:1px;height:7px;background:currentColor",top as f64/length*100.)></span>
+                        <span style=format!("position:absolute;left:{}%;top:49px;width:1px;height:7px;background:currentColor",bottom as f64/length*100.)></span>
+                    })
+                }).collect_view();
+                let picked = site.clone();
+                Some(view! {
+                    {cut_marks}
+                    <button class="text-tool wf-map-enzyme" title=title
+                        style=format!("position:absolute;left:{}%;top:57px;font-size:10px;padding:0 2px",start.max(0) as f64/length*100.)
+                        on:click=move |_| { if let Some(callback) = on_enzyme { callback.run(picked.clone()); } }>{label}</button>
+                })
             }).collect_view()}
             <span class="wf-map-length">{format!("{} bp",map_length)}</span>
             </div>

@@ -274,6 +274,9 @@ pub async fn decode(opened: &Opened) -> Result<Decoded, String> {
                         == Some(wire::WorkspaceSharing::ExplicitWholeWorkspace),
             }
         }
+        wire::PayloadKind::CloningWorkflow => {
+            return Err("Open this item as a cloning workflow.".into());
+        }
         wire::PayloadKind::NativeDocument => {
             let mut identity = blake3::Hasher::new();
             for part in [
@@ -427,4 +430,154 @@ fn retain_branch(
         "Retained local library branches",
         bytes,
     )
+}
+
+/// Current document identity uses the same canonical workflow fingerprint as its
+/// native file bytes. Reopening retains sources, never cached verification.
+pub fn current_workflow(
+    workflow: &collagene_core::planning::workflow::Workflow,
+    id: u64,
+    epoch: u64,
+) -> Result<LocalDocument, String> {
+    Ok(LocalDocument {
+        id: format!("cloning-workflow:{id}"),
+        name: workflow.name.clone(),
+        revision: wire::Digest::new(workflow.fingerprint()?).map_err(|e| e.to_string())?,
+        head_event: None,
+        workspace_epoch: epoch,
+    })
+}
+pub async fn capture_workflow(
+    workspace: Workspace,
+    workflow: collagene_core::planning::workflow::Workflow,
+    id: u64,
+    epoch: u64,
+    request: CaptureRequest,
+) -> Result<CaptureOutcome, String> {
+    let local = current_workflow(&workflow, id, epoch)?;
+    if request.approved.is_some()
+        || !request.choices.is_empty()
+        || request
+            .expected
+            .as_ref()
+            .is_some_and(|expected| expected != &local)
+    {
+        return Err("Workflow changed; prepare a fresh save.".into());
+    }
+    let Outcome::WorkflowCaptured { bytes, .. } = native(service::Request::CaptureWorkflow {
+        workspace,
+        workflow,
+    })
+    .await?
+    else {
+        return Err("Unexpected workflow save response.".into());
+    };
+    let payload = wire::Payload {
+        kind: wire::PayloadKind::CloningWorkflow,
+        archive_hash: wire::Digest::of(&bytes),
+        bytes: wire::Blob::new(bytes).map_err(|e| e.to_string())?,
+        selection: None,
+        sharing: None,
+    };
+    payload.validate().map_err(|e| e.to_string())?;
+    if payload.archive_hash != local.revision {
+        return Err("Native workflow save changed its revision.".into());
+    }
+    Ok(CaptureOutcome::Ready(Captured { local, payload }))
+}
+pub async fn decode_workflow(
+    opened: &Opened,
+) -> Result<collagene_core::planning::workflow::Workflow, String> {
+    if !opened.guard.is_current() || opened.payload.kind != wire::PayloadKind::CloningWorkflow {
+        return Err("Workflow library selection changed.".into());
+    }
+    opened.payload.validate().map_err(|e| e.to_string())?;
+    let Outcome::WorkflowDecoded(workflow) = native(service::Request::DecodeWorkflow {
+        bytes: opened.payload.bytes.as_slice().to_vec(),
+    })
+    .await?
+    else {
+        return Err("Unexpected workflow import response.".into());
+    };
+    if !opened.guard.is_current() || workflow.fingerprint()? != opened.payload.archive_hash.as_str()
+    {
+        return Err("Workflow library selection changed during import.".into());
+    }
+    Ok(workflow)
+}
+
+pub async fn prepare_workflow(
+    workspace: Workspace,
+    workflow: collagene_core::planning::workflow::Workflow,
+) -> Result<collagene_core::planning::workflow::Workflow, String> {
+    match native(service::Request::CaptureWorkflow {
+        workspace,
+        workflow,
+    })
+    .await?
+    {
+        Outcome::WorkflowCaptured { workflow, .. } => Ok(workflow),
+        _ => Err("Unexpected workflow preparation response.".into()),
+    }
+}
+
+pub fn checkout_workflow(
+    local: &Workspace,
+    workflow: collagene_core::planning::workflow::Workflow,
+    opened: &Opened,
+    epoch: u64,
+) -> Result<(Workspace, LocalDocument), String> {
+    use collagene_core::documents::workflow_session::{Document, Session};
+    let mut next = local.clone();
+    let mut state = Session::from_attachments(&next.attachments)?;
+    let records = bindings(&next.attachments)?;
+    let clean = state
+        .documents
+        .iter()
+        .find(|document| {
+            records
+                .get(&opened.remote, &format!("cloning-workflow:{}", document.id))
+                .is_some_and(|binding| {
+                    binding.remote_document == opened.document.id
+                        && document.workflow.fingerprint().ok().as_deref()
+                            == Some(binding.local_revision.as_str())
+                })
+        })
+        .map(|document| document.id);
+    let id = match clean {
+        Some(id) => {
+            state
+                .documents
+                .iter_mut()
+                .find(|document| document.id == id)
+                .ok_or("Missing workflow")?
+                .workflow = workflow.clone();
+            id
+        }
+        None => {
+            let id = state
+                .documents
+                .iter()
+                .map(|d| d.id)
+                .max()
+                .unwrap_or(0)
+                .checked_add(1)
+                .ok_or("Workflow identity limit reached")?;
+            state.documents.push(Document {
+                id,
+                workflow: workflow.clone(),
+            });
+            id
+        }
+    };
+    let tab = format!("cloning-workflow:{id}");
+    if !state.open_tabs.contains(&tab) {
+        state.open_tabs.push(tab.clone());
+    }
+    state.active_tab = Some(tab);
+    state.destination = Some(id);
+    state.validate_workspace(&next)?;
+    state.store(&mut next.attachments)?;
+    let info = current_workflow(&workflow, id, epoch)?;
+    Ok((next, info))
 }

@@ -161,6 +161,7 @@ fn actual_declared_termini_product_and_all_restrictive_documentary_shapes_cannot
             molecule: stock.clone(),
         }],
         steps: vec![Operation::DeclareSourceTermini {
+            generation: None,
             template: Source::Input("stock".into()),
             left: Terminus::CLEAVED,
             right: Terminus::CLEAVED,

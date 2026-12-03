@@ -270,7 +270,7 @@ pub fn LibraryPane(
         busy.set(true);
         status.set(
             match &command {
-                Command::Publish(_) => "Preparing plasmid history…",
+                Command::Publish(_) => "Preparing document…",
                 Command::Open(..) => "Opening library revision…",
                 _ => "Loading library…",
             }
@@ -315,26 +315,27 @@ pub fn LibraryPane(
                                 return Ok(());
                             }
                         };
-                        let selected = value
-                            .payload
-                            .selection
-                            .as_ref()
-                            .ok_or("A shared plasmid must retain its native history.")?;
-                        if value.payload.kind != wire::PayloadKind::WorkspaceArchive
-                            || value.payload.sharing
-                                != Some(if client.is_local() {
+                        value.payload.validate().map_err(|e| e.to_string())?;
+                        match value.payload.kind {
+                            wire::PayloadKind::CloningWorkflow => {
+                                if value.payload.archive_hash != value.local.revision
+                                    || value.local.head_event.is_some() {
+                                    return Err("Captured workflow changed before saving.".into());
+                                }
+                            }
+                            wire::PayloadKind::WorkspaceArchive => {
+                                let selected = value.payload.selection.as_ref()
+                                    .ok_or("The saved document needs its history.")?;
+                                if value.payload.sharing != Some(if client.is_local() {
                                     wire::WorkspaceSharing::ExplicitWholeWorkspace
-                                } else {
-                                    wire::WorkspaceSharing::DocumentClosure
-                                })
-                            || selected.document_id.as_str() != value.local.id
-                            || selected.revision != value.local.revision
-                            || selected.head_event.as_ref().map(|id| id.as_str())
-                                != value.local.head_event.as_deref()
-                        {
-                            return Err(
-                                "Captured plasmid does not match its published history pin.".into(),
-                            );
+                                } else { wire::WorkspaceSharing::DocumentClosure })
+                                    || selected.document_id.as_str() != value.local.id
+                                    || selected.revision != value.local.revision
+                                    || selected.head_event.as_ref().map(|id| id.as_str())
+                                        != value.local.head_event.as_deref()
+                                { return Err("Captured document changed before saving.".into()); }
+                            }
+                            wire::PayloadKind::NativeDocument => return Err("Save the document with its history.".into()),
                         }
                         let remote = remote
                             .get_untracked()
@@ -683,10 +684,10 @@ pub fn LibraryPane(
                     {move||navigation.with(|nav|nav.path.iter().enumerate().map(|(index,folder)|{let path=nav.path[..=index].to_vec();let label=folder.name.to_string();view!{<span>" / "</span><button class="text-tool" disabled=move||busy.get() on:click=move|_|{search.set(String::new());send.run(Command::Browse(Navigation{path:path.clone(),..Default::default()}));}>{label}</button>}}).collect_view())}
                 </div>
                 <form class="library-search" on:submit=move|event|{event.prevent_default();send.run(Command::Browse(Navigation{query:search.get_untracked(),..Default::default()}));}>
-                    <input type="search" aria-label="Search lab plasmids and folders" placeholder={if local { "Search local library" } else { "Search lab library" }} prop:value=move||search.get() on:input=move|event|search.set(event_target_value(&event))/><button type="submit" class="text-tool" disabled=move||busy.get()>"Find"</button>
+                    <input type="search" aria-label="Search lab documents and folders" placeholder={if local { "Search local library" } else { "Search lab library" }} prop:value=move||search.get() on:input=move|event|search.set(event_target_value(&event))/><button type="submit" class="text-tool" disabled=move||busy.get()>"Find"</button>
                 </form>
                 <div class="library-actions"><button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|{name.set(String::new());editor.set(Some(NameEditor::Folder));}>"New folder"</button>
-                    <button class="text-tool" disabled=move||busy.get()||locked.get()||current.with(Option::is_none) on:click=move|_|prepare_publication.run(())>{move||if local { if current_binding.get().is_some(){"Save plasmid revision"}else{"Save current plasmid"} } else if current_binding.get().is_some(){"Push plasmid revision"}else{"Share current plasmid"}}</button>
+                    <button class="text-tool" disabled=move||busy.get()||locked.get()||current.with(Option::is_none) on:click=move|_|prepare_publication.run(())>{move||if local { if current_binding.get().is_some(){"Save revision"}else{"Save current document"} } else if current_binding.get().is_some(){"Push revision"}else{"Share current document"}}</button>
                     <Show when=move||!local>
                     <details><summary>"SBOL sequence alternatives"</summary><p class="helper">"Only needed when a reachable SBOL component has alternative sequences. Declare choices explicitly as original file hash → component IRI → sequence IRI array. No alternative is automatically selected."</p><textarea aria-label="Explicit SBOL sequence alternative declarations" maxlength="16384" prop:value=move||publication_choices.get() disabled=move||busy.get() on:input=move|event|{publication_choices.set(event_target_value(&event));publication.set(None);}/></details>
                     {move||sequence_requirements.get().map(|(_,requirements)|view!{<details open><summary>"Reachable SBOL sequence choices"</summary><p class="helper">"These identifiers belong to selected structural dependencies. For each component with no required sequence, explicitly declare one or more available sequences using the JSON field above. Required native source sequences must remain included. No first alternative is chosen."</p>{requirements.into_iter().map(|r|view!{<div><p>"Original file: "<code>{r.original_hash}</code></p><p>"Component: "<code>{r.component_iri}</code></p><p>{format!("Required by native source: {:?}",r.required_sequences)}</p><ul>{r.available_sequences.into_iter().map(|id|view!{<li><code>{id}</code></li>}).collect_view()}</ul></div>}).collect_view()}</details>})}
@@ -701,14 +702,14 @@ pub fn LibraryPane(
                 </div>
                 {move||editor.get().map(|_|view!{<form class="library-name-editor" on:submit=move|event|{event.prevent_default();submit_name();}><label>"Name"<input autofocus=true prop:value=move||name.get() on:input=move|event|name.set(event_target_value(&event))/></label><button class="text-tool" disabled=move||busy.get()||locked.get() type="submit">"Save"</button><button class="text-tool" type="button" on:click=move|_|editor.set(None)>"Cancel"</button></form>})}
                 {move||moving.get().map(|entry|view!{<div class="library-move"><p>{format!("Choose a destination for {}.",entry.name())}</p><button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|{let parent=navigation.get_untracked().parent();let request=match entry.clone(){wire::Entry::Folder(folder)=>wire::Request::MoveFolder{id:folder.id,expected_generation:folder.generation,parent},wire::Entry::Document(document)=>wire::Request::MoveDocument{id:document.id,expected_generation:document.generation,folder:parent}};send.run(Command::Request(request,"Item moved.".into()));}>"Move here"</button><button class="text-tool" on:click=move|_|moving.set(None)>"Cancel move"</button></div>})}
-                <ul class="lab-library-entries" aria-label={if local { "Local plasmids and folders" } else { "Shared plasmids and folders" }}>{move||entries.get().into_iter().map(|entry|{
-                    let open=entry.clone();let rename=entry.clone();let move_entry=entry.clone();let history_entry=entry.clone();let mcp_entry=entry.clone();let delete=entry.clone();let is_folder=matches!(entry,wire::Entry::Folder(_));let label=entry.name().to_owned();
-                    view!{<li class:library-folder=is_folder><button class="library-entry-name" disabled=move||busy.get()||locked.get() on:click=move|_|match &open{wire::Entry::Folder(folder)=>{let mut path=if navigation.with_untracked(|nav|nav.query.is_empty()){navigation.get_untracked().path}else{vec![]};path.push(folder.clone());search.set(String::new());send.run(Command::Browse(Navigation{path,..Default::default()}));},wire::Entry::Document(document)=>send.run(Command::Open(document.clone(),None))}><span aria-hidden="true">{if is_folder{"▸"}else{"○"}}</span>{label}</button>
+                <ul class="lab-library-entries" aria-label={if local { "Local documents and folders" } else { "Shared documents and folders" }}>{move||entries.get().into_iter().map(|entry|{
+                    let open=entry.clone();let rename=entry.clone();let move_entry=entry.clone();let history_entry=entry.clone();let mcp_entry=entry.clone();let delete=entry.clone();let is_folder=matches!(entry,wire::Entry::Folder(_));let label=entry.name().to_owned(); let is_workflow=matches!(&entry,wire::Entry::Document(document) if document.head.kind==wire::PayloadKind::CloningWorkflow);
+                    view!{<li class:library-folder=is_folder><button class="library-entry-name" disabled=move||busy.get()||locked.get() on:click=move|_|match &open{wire::Entry::Folder(folder)=>{let mut path=if navigation.with_untracked(|nav|nav.query.is_empty()){navigation.get_untracked().path}else{vec![]};path.push(folder.clone());search.set(String::new());send.run(Command::Browse(Navigation{path,..Default::default()}));},wire::Entry::Document(document)=>send.run(Command::Open(document.clone(),None))}><span aria-hidden="true">{if is_folder{"▸"}else if is_workflow{"⇢"}else{"○"}}</span>{label}</button>
                         <details class="library-entry-menu" data-transient-menu=""><summary aria-label="Item actions">"⋯"</summary><div>
                             <button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|{name.set(rename.name().to_owned());editor.set(Some(NameEditor::Rename(rename.clone())));}>"Rename"</button>
                             <button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|moving.set(Some(move_entry.clone()))>"Move…"</button>
                             {(!is_folder).then(||view!{<button class="text-tool" disabled=move||busy.get() on:click=move|_|if let wire::Entry::Document(document)=&history_entry{send.run(Command::Request(wire::Request::ListRevisions{id:document.id.clone(),page:Default::default()},String::new()));}>"Revision history"</button>})}
-                            {(native_local&&!is_folder).then(||view!{<button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|if let wire::Entry::Document(document)=&mcp_entry{copy_mcp.run(document.clone());}>"Copy MCP reference"</button>})}
+                            {(native_local&&!is_folder&&!is_workflow).then(||view!{<button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|if let wire::Entry::Document(document)=&mcp_entry{copy_mcp.run(document.clone());}>"Copy MCP reference"</button>})}
                             {is_folder.then(||view!{<button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|if let wire::Entry::Folder(folder)=&delete{send.run(Command::Request(wire::Request::DeleteEmptyFolder{id:folder.id.clone(),expected_generation:folder.generation},"Empty folder removed.".into()));}>"Delete empty folder"</button>})}
                         </div></details>
                     </li>}

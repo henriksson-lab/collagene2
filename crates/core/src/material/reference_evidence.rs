@@ -363,6 +363,7 @@ fn validate(e: &Evidence, r: &RunRecord) -> Result<(), Error> {
     if expected.len() != e.steps.len() {
         return Err(bad("reference step evidence is missing or duplicated"));
     }
+    let producer_revisions = r.plan.producer_revisions()?;
     for (index, step) in expected.into_iter().zip(&e.steps) {
         let crate::verification::evidence::ReferenceStepEvidence::MultiSiteRecombination {
             selection,
@@ -422,10 +423,16 @@ fn validate(e: &Evidence, r: &RunRecord) -> Result<(), Error> {
             .iter()
             .find(|product| product.step_index == index)
             .ok_or_else(|| bad("selected reference step has no retained event"))?;
+        let producer_revision = producer_revisions
+            .get(index)
+            .and_then(Option::as_ref)
+            .ok_or_else(|| {
+                bad("recorded reference product has unresolved producer dependencies")
+            })?;
         let mut recorded = document.molecule.clone();
         recorded
             .metadata
-            .insert("plan_revision".into(), r.plan_revision.clone());
+            .insert("producer_revision".into(), producer_revision.clone());
         recorded
             .metadata
             .insert("engine_version".into(), r.assessment.engine_version.clone());

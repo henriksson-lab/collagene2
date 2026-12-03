@@ -1,4 +1,5 @@
 use super::*;
+use crate::cloning::overlap::profiles::OverlapMethod;
 use crate::{
     planning::plan::{Operation, Source},
     verification::engine::verify,
@@ -31,10 +32,10 @@ fn design(circular: bool, reverse: bool) -> Workflow {
     }
     w.builder = Some(Builder {
         enabled: true,
-        method: Some(BuilderMethod::PcrOverlap {
-            method: OverlapMethod::HiFi,
-            overlap: 20,
-        }),
+        method: Some(BuilderMethod::Overlap(overlap::Settings::new(
+            OverlapMethod::HiFi,
+            20,
+        ))),
         arrangement: w
             .components
             .iter()
@@ -268,10 +269,8 @@ fn overlap_profiles_use_native_preparations_and_preserve_explicit_intent() {
         OverlapMethod::InFusion,
     ] {
         let mut workflow = design(true, true);
-        workflow.builder.as_mut().unwrap().method = Some(BuilderMethod::PcrOverlap {
-            method,
-            overlap: 18,
-        });
+        workflow.builder.as_mut().unwrap().method =
+            Some(BuilderMethod::Overlap(overlap::Settings::new(method, 18)));
         let result = resolve(workflow.clone()).unwrap();
         result.validate_for(&workflow).unwrap();
         let expected = workflow.target().unwrap();
@@ -339,10 +338,9 @@ fn wrapped_circular_component_retains_declared_source_coordinates() {
     );
     workflow.place_component(&id).unwrap();
     workflow.builder.as_mut().unwrap().circular = false;
-    workflow.builder.as_mut().unwrap().method = Some(BuilderMethod::PcrOverlap {
-        method: OverlapMethod::HiFi,
-        overlap: 20,
-    });
+    workflow.builder.as_mut().unwrap().method = Some(BuilderMethod::Overlap(
+        overlap::Settings::new(OverlapMethod::HiFi, 20),
+    ));
     workflow.refresh_builder().unwrap();
     assert_eq!(calculate(&workflow).label, "Matches builder");
     let mut linear = template;
@@ -373,10 +371,9 @@ fn one_reversed_linear_fragment_is_an_actual_bottom_frame_pcr() {
         )
         .unwrap();
     workflow.builder.as_mut().unwrap().circular = false;
-    workflow.builder.as_mut().unwrap().method = Some(BuilderMethod::PcrOverlap {
-        method: OverlapMethod::HiFi,
-        overlap: 20,
-    });
+    workflow.builder.as_mut().unwrap().method = Some(BuilderMethod::Overlap(
+        overlap::Settings::new(OverlapMethod::HiFi, 20),
+    ));
     workflow.builder.as_mut().unwrap().arrangement = vec![
         Placement::Spacer {
             bases: "GAC".into(),
@@ -452,7 +449,10 @@ fn blunt_and_ta_presets_compile_declared_end_treatments_with_alternatives() {
             assert!(!alternatives.is_empty());
             let html = crate::verification::output::export_protocol_html(&plan, &target);
             assert!(html.contains("Cloning steps"));
-            assert!(matches!(result.choices, Some(BuilderChoices::Ligation(_))));
+            assert!(matches!(
+                result.choices,
+                Some(BuilderChoices::Preparations(_))
+            ));
             let mut invalid = result.clone();
             invalid.choices = None;
             assert!(invalid.validate_receipt().is_err());
@@ -488,11 +488,120 @@ fn overlap_preparation_accepts_short_linear_amplicons_and_long_valid_homology() 
         for component in &mut workflow.components {
             component.end = component.start + length;
         }
-        workflow.builder.as_mut().unwrap().method = Some(BuilderMethod::PcrOverlap {
-            method: OverlapMethod::HiFi,
-            overlap,
-        });
+        workflow.builder.as_mut().unwrap().method = Some(BuilderMethod::Overlap(
+            overlap::Settings::new(OverlapMethod::HiFi, overlap),
+        ));
         workflow.refresh_builder().unwrap();
         assert_eq!(calculate(&workflow).label, "Matches builder");
     }
+}
+
+#[test]
+fn digest_capture_seeds_preparation_after_placement_without_changing_source_geometry() {
+    use crate::{
+        cloning::restriction::{
+            catalog,
+            inspection::InspectionOptions,
+            setups::{CleavageMode, Recipe},
+        },
+        material::{derivation::SourceOrigin, lineage::EventBinding},
+        planning::workflow::{enzyme_selection::DigestCapture, preparation::Preparation},
+    };
+    let source = Molecule::dna(
+        "Digest source",
+        "AAAAAAGAATTCACGTCGATCGTAGCTAGCTACGATCGTACGATGAATTCTTTTTT",
+        Topology::Linear,
+    )
+    .unwrap();
+    let recipe = Recipe {
+        source: EventBinding {
+            document_id: "document-digest".into(),
+            event_id: format!("event-{}", "1".repeat(64)),
+            revision: source.revision(),
+        },
+        origin: SourceOrigin::OriginalReference,
+        selection: catalog::select(&catalog::builtin_catalog().unwrap(), &["ecori".into()])
+            .unwrap(),
+        options: InspectionOptions::default(),
+        cleavage_mode: CleavageMode::AssumedCompleteMethylationUnassessed,
+        conditions: None,
+    };
+    let preview = recipe.inspect(&source).unwrap();
+    let fragment = &preview.inspection.fragments[1];
+    let (start, end) = (
+        fragment.top_start,
+        fragment.top_start + fragment.duplex.top_length,
+    );
+    let capture = DigestCapture {
+        recipe,
+        context_revision: preview.context_revision.clone(),
+        fragment_index: fragment.index,
+        top_start: fragment.top_start,
+        top_length: fragment.duplex.top_length,
+        bottom_start: fragment.bottom_start,
+        bottom_length: fragment.duplex.bottom_length,
+    };
+    let mut workflow = Workflow::new("Digest capture clone".into());
+    workflow
+        .capture(
+            &source,
+            "document-digest".into(),
+            format!("event-{}", "1".repeat(64)),
+            Some((start, end)),
+            false,
+        )
+        .unwrap();
+    workflow.components[0].digest_capture = Some(capture);
+    let id = workflow.components[0].id.clone();
+    workflow.place_component(&id).unwrap();
+    assert!(workflow.builder.as_ref().unwrap().method.is_none());
+    workflow.builder.as_mut().unwrap().method = Some(BuilderMethod::Overlap(
+        overlap::Settings::new(OverlapMethod::HiFi, 20),
+    ));
+    workflow.ensure_preparations();
+    let recipes = workflow
+        .builder
+        .as_ref()
+        .unwrap()
+        .method
+        .as_ref()
+        .unwrap()
+        .preparations()
+        .unwrap();
+    assert!(
+        matches!(&recipes[0].preparation,Preparation::Digest{enzymes,fragment_index,pcr:None,conditions:None,..}if enzymes==&["ecori".to_string()]&&*fragment_index==fragment.index)
+    );
+    assert_eq!(
+        (workflow.components[0].start, workflow.components[0].end),
+        (start, end)
+    );
+    assert_eq!(workflow.plan.inputs[0].molecule.sequence, source.sequence);
+    let recipes = workflow
+        .builder
+        .as_mut()
+        .unwrap()
+        .method
+        .as_mut()
+        .unwrap()
+        .preparations_mut()
+        .unwrap();
+    recipes[0].preparation = Preparation::Pcr {
+        tail: None,
+        phosphorylate: false,
+        primers: None,
+    };
+    workflow.ensure_preparations();
+    assert!(matches!(
+        &workflow
+            .builder
+            .as_ref()
+            .unwrap()
+            .method
+            .as_ref()
+            .unwrap()
+            .preparations()
+            .unwrap()[0]
+            .preparation,
+        Preparation::Pcr { .. }
+    ));
 }

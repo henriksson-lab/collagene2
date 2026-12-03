@@ -1,4 +1,6 @@
 //! Builder declarations for source-bound BP/LR exchange and its reciprocal products.
+#[cfg(not(target_arch = "wasm32"))]
+use super::native_sources::NativeSources;
 use super::{Placement, Workflow};
 use crate::cloning::recombination::reference::{self, Reaction};
 use serde::{Deserialize, Serialize};
@@ -113,7 +115,16 @@ impl Settings {
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn choices(&self, workflow: &Workflow) -> Result<Choices, String> {
-        let context = Context::new(self, workflow)?;
+        let sources = NativeSources::frozen(workflow);
+        self.choices_with_sources(workflow, &sources)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn choices_with_sources(
+        &self,
+        workflow: &Workflow,
+        sources: &NativeSources<'_>,
+    ) -> Result<Choices, String> {
+        let context = Context::new(self, workflow, sources)?;
         let crate::cloning::recombination::physical::ReferenceBatch::TwoParent(batch) =
             &context.geometry.batch
         else {
@@ -199,11 +210,20 @@ impl Settings {
         &self,
         workflow: &Workflow,
     ) -> Result<Vec<crate::planning::plan::Operation>, String> {
+        let sources = NativeSources::frozen(workflow);
+        self.compile_with_sources(workflow, &sources)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn compile_with_sources(
+        &self,
+        workflow: &Workflow,
+        sources: &NativeSources<'_>,
+    ) -> Result<Vec<crate::planning::plan::Operation>, String> {
         use crate::{
             cloning::recombination::{self, physical},
             planning::plan::Operation,
         };
-        let mut context = Context::new(self, workflow)?;
+        let mut context = Context::new(self, workflow, sources)?;
         let physical::ReferenceBatch::TwoParent(batch) = &context.geometry.batch else {
             return Err("Gateway two-source discovery changed reaction type.".into());
         };
@@ -598,14 +618,10 @@ impl Choices {
                         .components
                         .iter()
                         .find(|component| {
-                            component.document == original.document
-                                && component.event == original.event
+                            component.parent_input.as_deref() == Some(input_id.as_str())
                                 && component.start == *start
                                 && component.end == *end
-                                && next.plan.inputs.iter().any(|candidate| {
-                                    candidate.id == component.id
-                                        && candidate.revision == input.revision
-                                })
+                                && component.reverse == *reverse
                         })
                         .map(|component| component.id.clone());
                     let id = if let Some(id) = existing {
@@ -618,11 +634,14 @@ impl Choices {
                             Some((*start, *end)),
                             *reverse,
                         )?;
-                        next.components
-                            .last()
-                            .ok_or("Gateway source fragment was not captured.")?
-                            .id
-                            .clone()
+                        let component = next
+                            .components
+                            .last_mut()
+                            .ok_or("Gateway source fragment was not captured.")?;
+                        component.parent_input = Some(input_id.clone());
+                        component.material_origin = original.material_origin.clone();
+                        component.digest_capture = original.digest_capture.clone();
+                        component.id.clone()
                     };
                     arrangement.push(Placement::Component {
                         component: id,
@@ -660,7 +679,11 @@ struct Context {
 }
 #[cfg(not(target_arch = "wasm32"))]
 impl Context {
-    fn new(settings: &Settings, workflow: &Workflow) -> Result<Self, String> {
+    fn new(
+        settings: &Settings,
+        workflow: &Workflow,
+        native_sources: &NativeSources<'_>,
+    ) -> Result<Self, String> {
         use crate::{
             cloning::recombination::{self, physical},
             planning::plan::{Source, TopoSource},
@@ -669,6 +692,7 @@ impl Context {
         workflow.validate_structure()?;
         let mut inputs = Vec::with_capacity(2);
         let mut sources = Vec::with_capacity(2);
+        let mut steps = Vec::new();
         for id in &settings.sources {
             workflow
                 .component(id)
@@ -685,20 +709,32 @@ impl Context {
             });
             sources.push(TopoSource {
                 role: id.clone(),
-                source: Source::Input(id.clone()),
+                source: if id == &settings.sources[0] && settings.bp_pcr_annealing.is_some() {
+                    Source::Input(id.clone())
+                } else {
+                    native_sources.template(id, &mut steps)?
+                },
             });
         }
         let profile = recombination::ProfileSnapshot::manufacturer_context()
             .map_err(|error| error.to_string())?;
-        let mut steps = Vec::new();
         if let Some(length) = settings.bp_pcr_annealing {
-            let (preparation, product) = Self::bp_pcr(
+            let (mut preparation, product) = Self::bp_pcr(
                 workflow,
+                native_sources,
                 &settings.sources[0],
                 length,
                 settings.bp_pcr_reverse,
                 &profile.profile,
             )?;
+            let offset = steps.len();
+            for operation in &mut preparation {
+                for source in operation.sources_mut() {
+                    if let Source::Step(index) = source {
+                        *index += offset;
+                    }
+                }
+            }
             steps.extend(preparation);
             inputs[0].molecule = product;
             sources[0].source = Source::Step(steps.len() - 1);
@@ -826,6 +862,7 @@ impl Context {
     }
     fn bp_pcr(
         workflow: &Workflow,
+        sources: &NativeSources<'_>,
         id: &str,
         length: usize,
         reverse: bool,
@@ -839,7 +876,7 @@ impl Context {
     > {
         use crate::{
             chemistry::Strand,
-            planning::plan::{Operation, Source},
+            planning::plan::Operation,
             sequence::analysis::{self, Primer},
         };
         use collagene_model::{Molecule, Topology};
@@ -887,20 +924,11 @@ impl Context {
             .ok_or("Gateway PCR source is unavailable.")?;
         let mut preparation = Vec::new();
         let template_strand = if reverse { Strand::Bottom } else { Strand::Top };
+        let template;
         let products = if reverse {
-            // Declare the original paired substrate without inventing methylation
-            // clearance. Copy its actual native bottom frame so the prepared
-            // amplicon is B1 + reverse(insert) + reverse(B2), keeping the intended
-            // donor-forward reference frame through the reciprocal graph.
-            let tracked = crate::chemistry::tracked_duplex::TrackedDuplex::from_input(
-                &input.molecule,
-                &Default::default(),
-            )
-            .map_err(|error| error.to_string())?;
-            preparation.push(Operation::DeclareSourceModifications {
-                template: Source::Input(id.into()),
-                assumptions: Default::default(),
-            });
+            let (native_template, tracked) =
+                sources.prepare(id, Some(&Default::default()), None, &mut preparation)?;
+            template = native_template;
             std::mem::swap(&mut forward, &mut reverse_primer);
             forward.name = "attB forward".into();
             reverse_primer.name = "attB reverse".into();
@@ -909,6 +937,7 @@ impl Context {
                 .map_err(|error| error.to_string())?
                 .0
         } else {
+            template = sources.template(id, &mut preparation)?;
             analysis::simulate_pcr_geometry(&input.molecule, &forward, &reverse_primer)
                 .map_err(|error| error.to_string())?
         };
@@ -937,11 +966,7 @@ impl Context {
         )
         .map_err(|error| error.to_string())?;
         preparation.push(Operation::Pcr {
-            template: if reverse {
-                Source::Step(0)
-            } else {
-                Source::Input(id.into())
-            },
+            template,
             forward,
             reverse: reverse_primer,
             template_strand,
@@ -952,7 +977,7 @@ impl Context {
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::{
         planning::plan::{DesignPlan, Operation},
@@ -969,24 +994,30 @@ mod tests {
             .collect::<String>();
         Molecule::dna("Donor", &bases, Topology::Circular).unwrap()
     }
-    fn bp() -> (Workflow, Settings) {
+    pub(in crate::planning::workflow) fn bp() -> (Workflow, Settings) {
         let mut workflow = Workflow::new("BP entry clone".into());
         let insert = Molecule::dna("Insert", INSERT, Topology::Linear).unwrap();
+        let binding = crate::documents::history::DocumentHistory::new("insert", insert.clone())
+            .unwrap()
+            .binding();
         workflow
             .capture(
                 &insert,
-                "insert".into(),
-                "event".into(),
+                binding.document_id,
+                binding.event_id,
                 Some((8, 51)),
                 false,
             )
             .unwrap();
         let donor = donor();
+        let binding = crate::documents::history::DocumentHistory::new("donor", donor.clone())
+            .unwrap()
+            .binding();
         workflow
             .capture(
                 &donor,
-                "donor".into(),
-                "event".into(),
+                binding.document_id,
+                binding.event_id,
                 Some((2902, donor.sequence.len() + 651)),
                 false,
             )

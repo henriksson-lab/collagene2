@@ -1,9 +1,6 @@
 //! Captured display/export inputs; protocol instructions remain native-owned.
 use collagene_core::{
-    planning::{
-        plan::DesignPlan,
-        workflow::{Assessment, Workflow},
-    },
+    planning::workflow::{Assessment, Workflow},
     protocol::schema::AnalysisJob,
 };
 use collagene_model::Molecule;
@@ -11,7 +8,7 @@ use collagene_model::Molecule;
 #[derive(Clone)]
 pub(super) struct ProtocolSource {
     pub fingerprint: String,
-    pub plan: DesignPlan,
+    pub workflow: Workflow,
     pub target: Molecule,
 }
 impl ProtocolSource {
@@ -49,25 +46,23 @@ impl ProtocolSource {
             .ok_or("Complete the workflow to view its protocol.")?
             .clone();
         target.validate().map_err(|error| error.to_string())?;
-        let mut plan = workflow.plan.clone();
-        plan.name = workflow.name.clone();
-        plan.target_revision = target.revision();
+
         Ok(Self {
             fingerprint: workflow.fingerprint()?,
-            plan,
+            workflow: workflow.clone(),
             target,
         })
     }
     pub fn html_job(&self) -> AnalysisJob {
-        AnalysisJob::ExportProtocolHtml {
-            plan: self.plan.clone(),
-            target: self.target.clone(),
+        AnalysisJob::ExportWorkflowProtocol {
+            workflow: self.workflow.clone(),
+            format: collagene_core::output::workflow_protocol::Format::Html,
         }
     }
     pub fn pdf_job(&self) -> AnalysisJob {
-        AnalysisJob::ExportProtocolPdf {
-            plan: self.plan.clone(),
-            target: self.target.clone(),
+        AnalysisJob::ExportWorkflowProtocol {
+            workflow: self.workflow.clone(),
+            format: collagene_core::output::workflow_protocol::Format::Pdf,
         }
     }
     pub fn matches(&self, workflow: &Workflow) -> bool {
@@ -129,7 +124,17 @@ mod tests {
         let (mut workflow, assessment) = fixture();
         let source = ProtocolSource::capture(&workflow, Some(&assessment)).unwrap();
         assert_eq!(source.target.sequence.as_str(), "GGCCACGT");
-        assert_eq!(source.plan.target_revision, source.target.revision());
+        assert_eq!(
+            source.workflow.fingerprint().unwrap(),
+            workflow.fingerprint().unwrap()
+        );
+        assert!(matches!(
+            source.html_job(),
+            AnalysisJob::ExportWorkflowProtocol {
+                format: collagene_core::output::workflow_protocol::Format::Html,
+                ..
+            }
+        ));
         assert!(source.matches(&workflow));
         if let Operation::Pcr { forward, .. } = &mut workflow.plan.steps[0] {
             forward.tail = "TTAA".into();
@@ -158,10 +163,12 @@ mod tests {
         let (mut workflow, mut assessment) = fixture();
         workflow.builder = Some(Builder {
             enabled: true,
-            method: Some(BuilderMethod::PcrOverlap {
-                method: OverlapMethod::InFusion,
-                overlap: 20,
-            }),
+            method: Some(BuilderMethod::Overlap(
+                collagene_core::planning::workflow::overlap::Settings::new(
+                    OverlapMethod::InFusion,
+                    20,
+                ),
+            )),
             arrangement: vec![Placement::Component {
                 component: workflow.components[0].id.clone(),
                 reverse: false,

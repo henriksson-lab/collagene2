@@ -255,19 +255,20 @@ fn unresolved_native_selection_and_partial_capture_never_become_absent_alternati
             entry.step_index != stages[0] || entry.golden_gate_protocol().is_none()
         })
     );
+    assert_ne!(fresh.report.plan_revision, rejected.report.plan_revision);
+    let original_producers = request.plan.producer_revisions().unwrap();
+    let changed_producers = malformed.producer_revisions().unwrap();
     for index in 0..stages[0] {
-        let mut expected = fresh.report.product(index).unwrap().clone();
-        assert_eq!(
-            expected.metadata.get("plan_revision"),
-            Some(&fresh.report.plan_revision)
-        );
-        // Material is unchanged, while its documentary enclosing-plan binding
-        // correctly identifies the newly evaluated malformed plan.
-        expected.metadata.insert(
-            "plan_revision".into(),
-            rejected.report.plan_revision.clone(),
-        );
-        assert_eq!(rejected.report.product(index), Some(&expected));
+        let expected = fresh.report.product(index).unwrap();
+        let producer = original_producers
+            .get(index)
+            .and_then(Option::as_ref)
+            .expect("valid upstream producer");
+        assert_eq!(expected.metadata.get("producer_revision"), Some(producer));
+        assert_eq!(original_producers[index], changed_producers[index]);
+        // Changing a later consumer cannot change its ancestors' physical or
+        // reference identity. The two complete reports remain separately bound.
+        assert_eq!(rejected.report.product(index), Some(expected));
     }
 
     // An unselected raw reaction is an admitted inquiry. It really computes a

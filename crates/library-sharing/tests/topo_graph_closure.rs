@@ -132,3 +132,156 @@ fn graph_consuming_run_closes_both_records_and_exact_sources_then_replays() {
             .is_err()
     );
 }
+
+#[test]
+fn unfinished_and_broken_workflows_retain_only_declared_saved_vector_history() {
+    use collagene_core::{
+        cloning::{ligation::tailing::TailingBase, topo::preparation},
+        planning::{
+            plan::Source,
+            workflow::{BuilderMethod, Workflow, topo::Settings},
+        },
+        sequence::analysis::Primer,
+    };
+    let captured = literal::captured();
+    let source = literal::event(&captured.workspace, 2);
+    let molecule = captured.workspace.revisions.get(&source.revision).unwrap();
+    let mut workflow = Workflow::new("Unfinished saved-vector design".into());
+    workflow
+        .capture(
+            molecule,
+            source.document_id.clone(),
+            source.event_id.clone(),
+            None,
+            false,
+        )
+        .unwrap();
+    workflow.builder.as_mut().unwrap().method = Some(BuilderMethod::Topo(Settings {
+        sources: vec![collagene_core::planning::plan::TopoSource {
+            role: "template".into(),
+            source: Source::Input(workflow.components[0].id.clone()),
+        }],
+        preparation: Some(preparation::PreparationRequest {
+            mode: preparation::PreparationMode::Ta,
+            source: preparation::PreparationSource::SavedVector {
+                material_id: "actual retained vector".into(),
+                origin: g::documentary_capsule(&captured.workspace, &captured.receipt.selection)
+                    .unwrap(),
+                vector_strands: [0, 1],
+                insert: preparation::ExactPcrDeclaration {
+                    material_id: "insert PCR".into(),
+                    template_role: "template".into(),
+                    forward: Primer::new("F", "CGA", "").unwrap(),
+                    reverse: Primer::new("R", "CAT", "").unwrap(),
+                    tail: Some(TailingBase::A),
+                },
+            },
+            engine_limits: Default::default(),
+            projection_options: Default::default(),
+        }),
+        ..Default::default()
+    }));
+    assert!(workflow.plan.steps.is_empty());
+    let context =
+        sharing::workflow_sources::project_workflow_sources(&captured.workspace, &workflow)
+            .unwrap()
+            .unwrap();
+    assert!(
+        context
+            .attachments
+            .contains_key(&captured.receipt.record_hash)
+    );
+    assert!(
+        !context
+            .revisions
+            .contains_key(&literal::event(&captured.workspace, 5).revision)
+    );
+    assert!(
+        !context
+            .revisions
+            .contains_key(&literal::event(&captured.workspace, 4).revision)
+    );
+    sharing::workflow_sources::validate_workflow_sources(&context, &workflow).unwrap();
+    let mut missing = captured.workspace.clone();
+    missing.attachments.remove(&captured.receipt.record_hash);
+    assert!(sharing::workflow_sources::project_workflow_sources(&missing, &workflow).is_err());
+
+    let Some(BuilderMethod::Topo(settings)) =
+        workflow.builder.as_ref().and_then(|b| b.method.as_ref())
+    else {
+        panic!()
+    };
+    let declaration = settings.preparation.clone().unwrap();
+    let compiled = preparation::compile(&declaration).unwrap();
+    let inputs = vec![t::Input {
+        role: "template".into(),
+        molecule: molecule.clone(),
+    }];
+    let inspected = t::inspect_orientations(
+        &inputs,
+        &compiled.request,
+        compiled.vector_strands,
+        compiled.insert_strands,
+        compiled.directional,
+    )
+    .unwrap();
+    let request = inspected.candidate_requests[0].clone();
+    let component = &inspected.reference.candidates[0].product.components[0];
+    let call =
+        inspected.reference.candidates[0].product.chains[component.chains[0]].sources[0].clone();
+    let selection = t::Selection {
+        batch_revision: t::run_preparation::preparation_revision(&inputs, None, &request).unwrap(),
+        component: 0,
+        reference_seed: t::physical::Call {
+            strand: call.source_strand,
+            index: call.start,
+        },
+    };
+    workflow.builder = None;
+    workflow.plan.steps = vec![
+        Operation::Pcr {
+            template: Source::Input(workflow.components[0].id.clone()),
+            forward: Primer::new("Missing F", "AAAAAA", "").unwrap(),
+            reverse: Primer::new("Missing R", "CCCCCC", "").unwrap(),
+            template_strand: collagene_core::chemistry::Strand::Top,
+            parental_template_treatment: None,
+        },
+        Operation::Topo {
+            sources: vec![collagene_core::planning::plan::TopoSource {
+                role: "template".into(),
+                source: Source::Step(0),
+            }],
+            request: request.clone(),
+            selection,
+        },
+    ];
+    workflow
+        .remember_topo_preparation(declaration, &request)
+        .unwrap();
+    workflow.source_context =
+        sharing::workflow_sources::project_workflow_sources(&captured.workspace, &workflow)
+            .unwrap();
+    let restored = Workflow::decode(&workflow.encode().unwrap()).unwrap();
+    assert_eq!(restored.plan.steps.len(), 2);
+    assert_eq!(restored.topo_preparations.len(), 1);
+    let context = restored.source_context.as_ref().unwrap();
+    sharing::workflow_sources::validate_workflow_sources(context, &restored).unwrap();
+    assert!(
+        context
+            .attachments
+            .contains_key(&captured.receipt.record_hash)
+    );
+    assert!(
+        !context
+            .revisions
+            .contains_key(&literal::event(&captured.workspace, 5).revision)
+    );
+    assert!(
+        collagene_core::output::workflow_protocol::export(
+            &restored,
+            collagene_core::output::workflow_protocol::Format::Html,
+            &restored.fingerprint().unwrap()
+        )
+        .is_err()
+    );
+}

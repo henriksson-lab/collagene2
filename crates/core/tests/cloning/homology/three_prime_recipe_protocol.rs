@@ -237,6 +237,7 @@ fn standalone_resection_current_encoding_rejects_unsupported_frames() {
         inputs: vec![input("a", A)],
         steps: vec![
             Operation::DeclareSourceTermini {
+                generation: None,
                 template: Source::Input("a".into()),
                 left: Terminus::PCR,
                 right: Terminus::PCR,

@@ -652,11 +652,13 @@ fn genuine_incomplete_origin_stays_conditional_after_fresh_inverse_pcr() {
         ],
         steps: vec![
             Operation::DeclareSourceTermini {
+                generation: None,
                 template: Source::Input("a".into()),
                 left: Terminus::PCR,
                 right: Terminus::PCR,
             },
             Operation::DeclareSourceTermini {
+                generation: None,
                 template: Source::Input("b".into()),
                 left: Terminus::PCR,
                 right: Terminus::PCR,

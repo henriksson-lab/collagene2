@@ -197,6 +197,7 @@ fn saved_circle_keeps_the_cut_overhangs_instead_of_unknown_reference_ends() {
         Molecule::dna("Independent circle", "GGAATTCTTACG", Topology::Circular).unwrap(),
         vec![
             Operation::DeclareSourceTermini {
+                generation: None,
                 template: Source::Input("input-0".into()),
                 left: Terminus::CLEAVED,
                 right: Terminus::CLEAVED,

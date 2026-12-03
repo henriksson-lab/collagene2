@@ -2,7 +2,7 @@
 use super::view::Handle;
 use collagene_core::{
     cloning::{golden_gate::GoldenGateEnzyme, overlap::profiles::OverlapMethod},
-    planning::workflow::BuilderMethod,
+    planning::workflow::{BuilderMethod, overlap::Settings},
 };
 use leptos::prelude::*;
 
@@ -11,24 +11,31 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
     let changed = move |event| {
         let value = event_target_value(&event);
         handle.builder_apply(|workflow| {
+            let preparations = workflow
+                .builder
+                .as_ref()
+                .and_then(|builder| builder.method.as_ref())
+                .and_then(BuilderMethod::preparations)
+                .map(|recipes| recipes.to_vec());
             let mut method = match value.as_str() {
                 "" => None,
-                "hifi" => Some(BuilderMethod::PcrOverlap {
-                    method: OverlapMethod::HiFi,
-                    overlap: 20,
-                }),
-                "gibson" => Some(BuilderMethod::PcrOverlap {
-                    method: OverlapMethod::Gibson,
-                    overlap: 20,
-                }),
-                "infusion" => Some(BuilderMethod::PcrOverlap {
-                    method: OverlapMethod::InFusion,
-                    overlap: 15,
-                }),
+                "hifi" => Some(BuilderMethod::Overlap(Settings::new(
+                    OverlapMethod::HiFi,
+                    20,
+                ))),
+                "gibson" => Some(BuilderMethod::Overlap(Settings::new(
+                    OverlapMethod::Gibson,
+                    20,
+                ))),
+                "infusion" => Some(BuilderMethod::Overlap(Settings::new(
+                    OverlapMethod::InFusion,
+                    15,
+                ))),
                 "goldengate" => Some(BuilderMethod::GoldenGate(Default::default())),
                 "ligation" => Some(BuilderMethod::RestrictionLigation(Default::default())),
                 "blunt" => Some(BuilderMethod::BluntLigation(Default::default())),
                 "ta" => Some(BuilderMethod::TaCloning(Default::default())),
+                "topo" => Some(BuilderMethod::Topo(Default::default())),
                 "gateway" => Some(BuilderMethod::Recombination(
                     collagene_core::planning::workflow::recombination::Settings::suggested(
                         workflow,
@@ -43,21 +50,10 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
                 )),
                 _ => return Err("Choose a cloning method.".into()),
             };
-            let components = workflow
-                .builder
-                .as_ref()
-                .ok_or("No builder attached.")?
-                .arrangement
-                .iter()
-                .filter_map(|placement| match placement {
-                    collagene_core::planning::workflow::Placement::Component {
-                        component, ..
-                    } => Some(component.clone()),
-                    _ => None,
-                })
-                .collect::<Vec<_>>();
-            if let Some(method) = &mut method {
-                method.prepare_components(&components);
+            if let Some(current) = method.as_mut().and_then(BuilderMethod::preparations_mut) {
+                if let Some(previous) = preparations {
+                    *current = previous;
+                }
             }
             let builder = workflow.builder.as_mut().unwrap();
             if let Some(BuilderMethod::Annealing(settings)) = &method {
@@ -71,6 +67,7 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
                 }
             }
             builder.method = method;
+            workflow.ensure_preparations();
             Ok(())
         });
     };
@@ -83,8 +80,8 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
                 .and_then(|b| b.method.as_mut())
                 .ok_or("Choose a cloning method.")?;
             match method {
-                BuilderMethod::PcrOverlap { overlap: value, .. } => {
-                    *value = overlap.ok_or("Enter an overlap length.")?
+                BuilderMethod::Overlap(settings) => {
+                    settings.overlap = overlap.ok_or("Enter an overlap length.")?
                 }
                 _ => return Err("Choose an overlap assembly method.".into()),
             }
@@ -96,39 +93,45 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
             <label>"Method "<select aria-label="Cloning method" on:change=changed
                 prop:value=move ||match handle.data().builder.and_then(|b|b.method) {
                     None => "",
-                    Some(BuilderMethod::PcrOverlap {method:OverlapMethod::HiFi,..})=>"hifi",
-                    Some(BuilderMethod::PcrOverlap {method:OverlapMethod::Gibson,..})=>"gibson",
-                    Some(BuilderMethod::PcrOverlap {method:OverlapMethod::InFusion,..})=>"infusion",
+                    Some(BuilderMethod::Overlap(Settings {method:OverlapMethod::HiFi,..}))=>"hifi",
+                    Some(BuilderMethod::Overlap(Settings {method:OverlapMethod::Gibson,..}))=>"gibson",
+                    Some(BuilderMethod::Overlap(Settings {method:OverlapMethod::InFusion,..}))=>"infusion",
                     Some(BuilderMethod::GoldenGate(_))=>"goldengate",
                     Some(BuilderMethod::RestrictionLigation(_))=>"ligation",
                     Some(BuilderMethod::BluntLigation(_))=>"blunt",
                     Some(BuilderMethod::TaCloning(_))=>"ta",
+                    Some(BuilderMethod::Topo(_))=>"topo",
                     Some(BuilderMethod::Recombination(_))=>"gateway",
                     Some(BuilderMethod::Mutagenesis(_))=>"mutagenesis",
                     Some(BuilderMethod::Annealing(_))=>"annealing",
                 }>
                 <option value="">"Choose method…"</option>
-                <option value="hifi">"PCR + HiFi"</option>
-                <option value="gibson">"PCR + Gibson"</option>
-                <option value="infusion">"PCR + In-Fusion"</option>
+                <option value="hifi">"HiFi"</option>
+                <option value="gibson">"Gibson"</option>
+                <option value="infusion">"In-Fusion"</option>
                 <option value="goldengate">"Golden Gate"</option>
                 <option value="ligation">"Restriction + ligation"</option>
                 <option value="blunt">"Blunt cloning"</option>
                 <option value="ta">"TA cloning"</option>
+                <option value="topo">"TOPO"</option>
                 <option value="gateway">"Gateway"</option>
                 <option value="mutagenesis">"PCR mutagenesis"</option>
                 <option value="annealing">"Oligo annealing"</option>
             </select></label>
-            <Show when=move ||handle.data().builder.as_ref().is_some_and(|b|matches!(b.method,Some(BuilderMethod::PcrOverlap {..})))>
+            <Show when=move ||handle.data().builder.as_ref().is_some_and(|b|matches!(b.method,Some(BuilderMethod::Overlap(_))))>
                 <label>"Overlap "<input type="number" min="12" max="80" aria-label="Overlap length" on:change=change_overlap
-                    prop:value=move ||handle.data().builder.and_then(|b|b.method).and_then(|method|match method {BuilderMethod::PcrOverlap {overlap,..}=>Some(overlap), _=>None}).unwrap_or(20)/>" bp"</label>
+                    prop:value=move ||handle.data().builder.and_then(|b|b.method).and_then(|method|match method {BuilderMethod::Overlap(settings)=>Some(settings.overlap), _=>None}).unwrap_or(20)/>" bp"</label>
             </Show>
             <Show when=move ||handle.data().builder.as_ref().is_some_and(|b|matches!(b.method,Some(BuilderMethod::GoldenGate(_))))>
                 <GoldenGateControls handle/>
             </Show>
         </div>
-        <Show when=move ||handle.data().builder.as_ref().and_then(|b|b.method.as_ref()).is_some_and(|method|method.ligation_settings().is_some())>
-            <super::ligation_view::LigationControls handle/>
+        <Show when=move ||handle.data().builder.as_ref().and_then(|b|b.method.as_ref()).is_some_and(|method|method.preparations().is_some())>
+            <super::ligation_view::PreparationControls handle/>
+        </Show>
+        <super::primer_controls::PrimerControls handle/>
+        <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Topo(_)))>
+            <super::topo_controls::TopoControls handle/>
         </Show>
         <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Mutagenesis(_)))>
             <super::mutagenesis_view::MutagenesisControls handle/>
@@ -156,8 +159,10 @@ fn GoldenGateControls(handle: Handle) -> impl IntoView {
             if let Some(BuilderMethod::GoldenGate(settings)) =
                 workflow.builder.as_mut().and_then(|b| b.method.as_mut())
             {
+                let preparations = std::mem::take(&mut settings.preparations);
                 *settings =
                     collagene_core::planning::workflow::golden_gate::Settings::for_enzyme(enzyme);
+                settings.preparations = preparations;
             }
             Ok(())
         });

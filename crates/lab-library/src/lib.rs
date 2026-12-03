@@ -135,6 +135,7 @@ impl LabAccess {
 pub enum PayloadKind {
     NativeDocument,
     WorkspaceArchive,
+    CloningWorkflow,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorkspaceSharing {
@@ -163,6 +164,7 @@ impl Payload {
     pub fn validate(&self) -> Result<()> {
         let maximum = match self.kind {
             PayloadKind::NativeDocument => MAX_NATIVE_DOCUMENT_BYTES,
+            PayloadKind::CloningWorkflow => 8 << 20,
             PayloadKind::WorkspaceArchive => MAX_WORKSPACE_BYTES,
         };
         if self.bytes.is_empty() || self.bytes.len() > maximum {
@@ -172,7 +174,11 @@ impl Payload {
             return Err(Error::Invalid("archive hash"));
         }
         match self.kind {
-            PayloadKind::NativeDocument if self.selection.is_none() && self.sharing.is_none() => (),
+            PayloadKind::NativeDocument | PayloadKind::CloningWorkflow
+                if self.selection.is_none() && self.sharing.is_none() =>
+            {
+                ()
+            }
             PayloadKind::WorkspaceArchive if self.selection.is_some() && self.sharing.is_some() => {
                 let selection = self.selection.as_ref().unwrap();
                 native_id(&selection.document_id)?;
@@ -547,6 +553,11 @@ impl Library {
                 expected: base_revision.clone(),
                 actual: document.head.id,
             });
+        }
+        if (document.head.kind == PayloadKind::CloningWorkflow)
+            != (payload.kind == PayloadKind::CloningWorkflow)
+        {
+            return Err(Error::Invalid("document kind cannot change"));
         }
         if document.head.number >= MAX_DOCUMENT_REVISIONS {
             return Err(Error::Limit("document revisions"));
@@ -1010,6 +1021,7 @@ fn get_revision(
             .map_err(|_| Error::Corrupt("payload metadata"))?;
     let max = match metadata.kind {
         PayloadKind::NativeDocument => MAX_NATIVE_DOCUMENT_BYTES,
+        PayloadKind::CloningWorkflow => 8 << 20,
         PayloadKind::WorkspaceArchive => MAX_WORKSPACE_BYTES,
     };
     if number == 0 || number > MAX_DOCUMENT_REVISIONS || size == 0 || size > max as u64 {

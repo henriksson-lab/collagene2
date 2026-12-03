@@ -377,12 +377,12 @@ fn operation_origins(operation: &Operation) -> Result<Vec<(usize, Pending<'_>)>,
         _ => vec![],
     })
 }
-fn origins(plan: &DesignPlan) -> Result<Vec<(usize, Pending<'_>)>, Error> {
-    if plan.steps.len() > MAX_STEPS {
+fn origins(operations: &[Operation]) -> Result<Vec<(usize, Pending<'_>)>, Error> {
+    if operations.len() > MAX_STEPS {
         return Err(Error::TooLarge);
     }
     let mut result = vec![];
-    for operation in &plan.steps {
+    for operation in operations {
         result.extend(operation_origins(operation)?);
     }
     Ok(result)
@@ -845,7 +845,7 @@ pub fn plan_resource_preflight(plan: &DesignPlan) -> Result<(), Error> {
     };
     budget.plan_resources(plan)?;
     walk(
-        origins(plan)?,
+        origins(&plan.steps)?,
         budget,
         |_, _| Ok(()),
         |_, _| Ok(()),
@@ -907,12 +907,12 @@ pub fn plan_preflight(plan: &DesignPlan) -> Result<(), Error> {
     if let Some(declaration) = &plan.standard {
         declaration.validate()?;
     }
-    if origins(plan)?.is_empty() {
+    if origins(&plan.steps)?.is_empty() {
         return Ok(());
     }
     let mut budget = Budget::default();
     budget.plan(plan)?;
-    let nodes = origins(plan)?;
+    let nodes = origins(&plan.steps)?;
     walk(
         nodes,
         budget,
@@ -1330,7 +1330,7 @@ pub fn documentary_origins(
                 budget.plan(&record.plan)?;
                 budget.model(target)?;
                 nodes.extend(
-                    origins(&record.plan)?
+                    origins(&record.plan.steps)?
                         .into_iter()
                         .map(|(depth, node)| (depth + 1, node)),
                 );
@@ -1588,14 +1588,35 @@ fn workspace_walk(
         None,
     )
 }
+/// Attest native origins carried by editable operations without pretending their
+/// enclosing draft already has a bound target. The same mixed-origin walker
+/// admits all nested run, derivation and TOPO graph roots under one ledger.
+/// Source membership, ordering and complete plan admission remain caller-owned;
+/// resolved plans must still pass `validate_plan_origins` before materialization.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn validate_operations_origins(
+    workspace: &Workspace,
+    operations: &[Operation],
+) -> Result<(), Error> {
+    let nodes = origins(operations)?;
+    if nodes.is_empty() {
+        return Ok(());
+    }
+    let mut budget = Budget::default();
+    add(&mut budget.steps, operations.len(), MAX_STEPS)?;
+    for operation in operations {
+        budget.operation_resources(operation)?;
+    }
+    workspace_walk(workspace, nodes, budget)
+}
 #[cfg(not(target_arch = "wasm32"))]
 pub fn validate_plan_origins(workspace: &Workspace, plan: &DesignPlan) -> Result<(), Error> {
-    if origins(plan)?.is_empty() {
+    if origins(&plan.steps)?.is_empty() {
         return Ok(());
     }
     let mut budget = Budget::default();
     budget.plan(plan)?;
-    let nodes = origins(plan)?;
+    let nodes = origins(&plan.steps)?;
     workspace_walk(workspace, nodes, budget)
 }
 #[cfg(not(target_arch = "wasm32"))]
@@ -1661,7 +1682,7 @@ pub fn visit_candidate_plans(
     let candidate = transfer::decode_candidate_shallow(first)?;
     budget.plan(&candidate.plan)?;
     visit(&candidate)?;
-    let nodes = origins(&candidate.plan)?
+    let nodes = origins(&candidate.plan.steps)?
         .into_iter()
         .map(|(depth, node)| (depth + 1, node))
         .collect();

@@ -177,6 +177,9 @@ pub enum Operation {
     /// measurement, synthesis, repair or restoration of imported physical state.
     DeclareSourceTermini {
         template: Source,
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
+        generation: Option<GenerationAssumptions>,
         left: chemistry::Terminus,
         right: chemistry::Terminus,
     },
@@ -436,9 +439,260 @@ impl DesignPlan {
         crate::encoding::bounded_json::preflight(&treatments, 128 * 1024)
     }
 
+    /// Content identity of each physical producer, independent of consumers,
+    /// the comparison target and plan-level names or advisory declarations.
+    /// Missing, stale, ambiguous or non-earlier dependencies leave only their
+    /// producer and descendants without identity. This is not plan acceptance.
+    pub fn producer_revisions(&self) -> Result<Vec<Option<String>>, collagene_model::Error> {
+        use collagene_model::Error;
+        use std::collections::BTreeMap;
+        if self.inputs.len() > MAX_INPUTS || self.steps.len() > MAX_STEPS {
+            return Err(Error::TooLarge);
+        }
+        crate::encoding::bounded_json::preflight(&self.steps, 32 << 20)?;
+        let mut inputs = BTreeMap::new();
+        for input in &self.inputs {
+            match inputs.entry(input.id.as_str()) {
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    entry.insert(Some(input));
+                }
+                std::collections::btree_map::Entry::Occupied(mut entry) => {
+                    entry.insert(None);
+                }
+            }
+        }
+        #[derive(Serialize)]
+        enum Dependency<'a> {
+            Input(&'a str, &'a str),
+            Step(usize, &'a str),
+        }
+        let mut originals: BTreeMap<&str, Option<&str>> = BTreeMap::new();
+        let mut producers: Vec<Option<String>> = Vec::with_capacity(self.steps.len());
+        let mut references = 0usize;
+        for (index, operation) in self.steps.iter().enumerate() {
+            let sources = operation.sources();
+            references = references
+                .checked_add(sources.len())
+                .filter(|count| *count <= 100_000)
+                .ok_or(Error::TooLarge)?;
+            if sources.len() > MAX_SOURCES_PER_STEP {
+                return Err(Error::TooLarge);
+            }
+            let mut dependencies = Vec::with_capacity(sources.len());
+            let mut valid = true;
+            for source in sources {
+                match source {
+                    Source::Input(id) => {
+                        if !originals.contains_key(id.as_str()) {
+                            let admitted = if let Some(Some(input)) = inputs.get(id.as_str()) {
+                                if id.is_empty()
+                                    || id.len() > 128
+                                    || id.chars().any(char::is_control)
+                                    || input.revision.len() != 64
+                                    || !input.revision.bytes().all(|byte| byte.is_ascii_hexdigit())
+                                {
+                                    None
+                                } else {
+                                    collagene_model::bounds::model_preflight(&[&input.molecule])?;
+                                    match input.molecule.validate() {
+                                        Ok(()) if input.revision == input.molecule.revision() => {
+                                            Some(input.revision.as_str())
+                                        }
+                                        Err(Error::TooLarge) => return Err(Error::TooLarge),
+                                        _ => None,
+                                    }
+                                }
+                            } else {
+                                None
+                            };
+                            originals.insert(id, admitted);
+                        }
+                        match originals.get(id.as_str()).copied().flatten() {
+                            Some(revision) => dependencies.push(Dependency::Input(id, revision)),
+                            None => {
+                                valid = false;
+                                break;
+                            }
+                        }
+                    }
+                    Source::Step(producer) => {
+                        match producers.get(*producer).and_then(Option::as_deref) {
+                            Some(revision) if *producer < index => {
+                                dependencies.push(Dependency::Step(*producer, revision))
+                            }
+                            _ => {
+                                valid = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            let revision = if valid {
+                Some(crate::encoding::bounded_json::hash(&(
+                    "collagene-producer-1",
+                    crate::verification::ENGINE_VERSION,
+                    index,
+                    operation,
+                    dependencies,
+                ))?)
+            } else {
+                None
+            };
+            producers.push(revision);
+        }
+        Ok(producers)
+    }
+
     pub fn revision(&self) -> String {
         blake3::hash(&serde_json::to_vec(self).expect("serializable plan"))
             .to_hex()
             .to_string()
+    }
+}
+
+#[cfg(test)]
+mod producer_tests {
+    use super::*;
+    use collagene_model::{Molecule, Topology};
+    fn fixture() -> (DesignPlan, Molecule) {
+        let source = Molecule::dna(
+            "Template",
+            "ACGTTGCAAGTCCGATCGTAGCTAGGCTAACCGTTAGCGA",
+            Topology::Linear,
+        )
+        .unwrap();
+        let bases = source.sequence.as_str();
+        let operation = Operation::Pcr {
+            template: Source::Input("template".into()),
+            forward: Primer::new("F", &bases[..16], "").unwrap(),
+            reverse: Primer::new(
+                "R",
+                collagene_model::Sequence::dna(&bases[bases.len() - 16..])
+                    .unwrap()
+                    .reverse_complement()
+                    .unwrap()
+                    .as_str(),
+                "",
+            )
+            .unwrap(),
+            template_strand: chemistry::Strand::Top,
+            parental_template_treatment: None,
+        };
+        let plan = DesignPlan {
+            standard: None,
+            name: "PCR".into(),
+            target_revision: source.revision(),
+            inputs: vec![PlanInput {
+                id: "template".into(),
+                revision: source.revision(),
+                molecule: source.clone(),
+            }],
+            steps: vec![operation],
+        };
+        (plan, source)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn appended_consumers_and_unrelated_plan_context_do_not_change_upstream_products() {
+        let (prefix, target) = fixture();
+        let before = crate::verification::engine::verify(&prefix, &target);
+        let upstream = before.steps[0].product.as_ref().unwrap();
+        let mut full = prefix.clone();
+        full.name = "Another workflow name".into();
+        let target = Molecule::dna(
+            "Independent later target",
+            target.sequence.as_str(),
+            target.topology,
+        )
+        .unwrap();
+        full.target_revision = target.revision();
+        let unused = Molecule::dna(
+            "Unrelated private input",
+            "AAAACCCCGGGGTTTT",
+            Topology::Circular,
+        )
+        .unwrap();
+        full.inputs.push(PlanInput {
+            id: "unused".into(),
+            revision: unused.revision(),
+            molecule: unused,
+        });
+        full.steps.push(Operation::TreatEnds {
+            template: Source::Step(0),
+            treatment: chemistry::EndTreatment::Phosphorylate,
+        });
+        let after = crate::verification::engine::verify(&full, &target);
+        assert_ne!(before.plan_revision, after.plan_revision);
+        assert_eq!(
+            upstream.revision(),
+            after.steps[0].product.as_ref().unwrap().revision()
+        );
+        assert!(!upstream.metadata.contains_key("plan_revision"));
+        assert_eq!(
+            upstream.metadata.get("producer_revision"),
+            prefix.producer_revisions().unwrap()[0].as_ref()
+        );
+    }
+    #[test]
+    fn producer_indices_inputs_and_operations_are_bound_without_inventing_missing_dependencies() {
+        let (mut plan, _) = fixture();
+        let original = plan.producer_revisions().unwrap()[0].clone().unwrap();
+        plan.steps.push(plan.steps[0].clone());
+        let duplicate = plan.producer_revisions().unwrap();
+        assert_ne!(duplicate[0], duplicate[1]);
+        if let Operation::Pcr { forward, .. } = &mut plan.steps[0] {
+            forward.tail = "GG".into();
+        }
+        assert_ne!(
+            plan.producer_revisions().unwrap()[0].as_ref(),
+            Some(&original)
+        );
+        let (mut changed, _) = fixture();
+        changed.inputs[0].molecule.name = "Another physical source".into();
+        assert!(
+            changed.producer_revisions().unwrap()[0].is_none(),
+            "A stale original revision cannot identify different source content"
+        );
+        changed.inputs[0].revision = changed.inputs[0].molecule.revision();
+        assert_ne!(
+            changed.producer_revisions().unwrap()[0].as_ref(),
+            Some(&original)
+        );
+        let (mut branches, _) = fixture();
+        branches.steps.push(Operation::TreatEnds {
+            template: Source::Input("missing".into()),
+            treatment: chemistry::EndTreatment::Phosphorylate,
+        });
+        branches.steps.push(Operation::TreatEnds {
+            template: Source::Step(1),
+            treatment: chemistry::EndTreatment::Phosphorylate,
+        });
+        branches.steps.push(branches.steps[0].clone());
+        let identities = branches.producer_revisions().unwrap();
+        assert_eq!(
+            identities.iter().map(Option::is_some).collect::<Vec<_>>(),
+            vec![true, false, false, true]
+        );
+        let (mut duplicate_ids, _) = fixture();
+        duplicate_ids.inputs.push(duplicate_ids.inputs[0].clone());
+        assert!(duplicate_ids.producer_revisions().unwrap()[0].is_none());
+        let (mut forward, _) = fixture();
+        forward.steps.insert(
+            0,
+            Operation::TreatEnds {
+                template: Source::Step(1),
+                treatment: chemistry::EndTreatment::Phosphorylate,
+            },
+        );
+        assert_eq!(
+            forward
+                .producer_revisions()
+                .unwrap()
+                .iter()
+                .map(Option::is_some)
+                .collect::<Vec<_>>(),
+            vec![false, true]
+        );
     }
 }

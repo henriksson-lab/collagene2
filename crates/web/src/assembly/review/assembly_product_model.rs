@@ -115,15 +115,26 @@ pub(crate) fn operation_label(operation: &Operation) -> String {
             treatment
         ),
         Operation::DeclareSourceTermini {
+            generation,
             template,
             left,
             right,
-        } => format!(
-            "Original duplex terminal assumption for {} · left {:?} · right {:?}",
-            source_label(template),
-            left,
-            right
-        ),
+        } => {
+            format!(
+                "Original duplex terminal assumption for {} · left {:?} · right {:?}",
+                source_label(template),
+                left,
+                right
+            ) + &generation
+                .as_ref()
+                .map(|assumptions| {
+                    format!(
+                        " · Dam {:?}, Dcm {:?}, CpG {:?}",
+                        assumptions.dam, assumptions.dcm, assumptions.cpg
+                    )
+                })
+                .unwrap_or_default()
+        }
         Operation::AnnealOligos {
             top,
             bottom,
@@ -256,9 +267,20 @@ impl Snapshot {
                 .filter_map(|step| step.product.as_ref())
                 .collect::<Vec<_>>();
             collagene_model::bounds::model_preflight(&products).map_err(|e| e.to_string())?;
-            for molecule in products {
+            let producers = plan
+                .producer_revisions()
+                .map_err(|error| error.to_string())?;
+            for (index, molecule) in report.steps.iter().filter_map(|step| {
+                step.product
+                    .as_ref()
+                    .map(|molecule| (step.step_index, molecule))
+            }) {
                 molecule.validate().map_err(|e| e.to_string())?;
-                if molecule.metadata.get("plan_revision") != Some(&plan_revision)
+                let producer = producers
+                    .get(index)
+                    .and_then(Option::as_ref)
+                    .ok_or("A product has an invalid step index.")?;
+                if molecule.metadata.get("producer_revision") != Some(producer)
                     || molecule.metadata.get("engine_version").map(String::as_str)
                         != Some(verification::ENGINE_VERSION)
                 {
@@ -490,7 +512,7 @@ mod tests {
             .as_mut()
             .unwrap()
             .metadata
-            .insert("plan_revision".into(), "0".repeat(64));
+            .insert("producer_revision".into(), "0".repeat(64));
         assert_eq!(
             Snapshot::new(plan.clone(), target.clone(), changed).reconstructed_count,
             0

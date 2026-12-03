@@ -41,6 +41,7 @@ impl StepAttempt {
         target: &Molecule,
         index: usize,
         plan_hash: &str,
+        producer_revision: &str,
         inputs: &BTreeMap<String, &Molecule>,
         steps: &[StepOutcome],
         physical: &[Option<TrackedDuplex>],
@@ -1713,6 +1714,7 @@ impl StepAttempt {
                     )?
                 }
                 Operation::DeclareSourceTermini {
+                    generation,
                     template,
                     left,
                     right,
@@ -1725,11 +1727,15 @@ impl StepAttempt {
                     declared_source_termini_preflight(substrate)?;
                     // Start from the same guarded intact reference assumption as
                     // other input chemistry; summaries never supply strand state.
-                    let mut duplex = Duplex::from_molecule(substrate)?;
-                    duplex.left = *left;
-                    duplex.right = *right;
-                    duplex.validate()?;
-                    let tracked = TrackedDuplex::from_unknown_duplex(&duplex)?;
+                    let mut tracked = if let Some(assumptions) = generation {
+                        TrackedDuplex::from_input(substrate, assumptions)?
+                    } else {
+                        TrackedDuplex::from_unknown_duplex(&Duplex::from_molecule(substrate)?)?
+                    };
+                    tracked.duplex.left = *left;
+                    tracked.duplex.right = *right;
+                    tracked.validate()?;
+                    let duplex = &tracked.duplex;
                     // DNA and all source feature/citation evidence are unchanged.
                     let mut product = substrate.clone();
                     let source_token = ancestry.source(template);
@@ -1744,8 +1750,8 @@ impl StepAttempt {
                         serde_json::to_string(&duplex.summary()?)
                             .map_err(|e| Error::Format(e.to_string()))?,
                     );
-                    product.metadata.insert("source:declared_termini".into(),serde_json::to_string(&(substrate.revision(),left,right,"Operator hypothesis for intact original linear DNA; not measured chemistry, synthesis, repair or proof of material state.")).map_err(|e|Error::Format(e.to_string()))?);
-                    findings.push(format!("Step {} explicitly assumes original intact linear duplex terminal groups: left {:?}, right {:?}. This is an operator hypothesis, not measured chemistry, synthesis, nick repair or recovery of imported physical state. Original DNA/features/citations are retained; positional modification states remain unknown.",index+1,left,right));
+                    product.metadata.insert("source:declared_termini".into(),serde_json::to_string(&(substrate.revision(),left,right,generation,"Operator hypothesis for intact original linear DNA; not measured chemistry, synthesis, repair or proof of material state.")).map_err(|e|Error::Format(e.to_string()))?);
+                    findings.push(format!("Step {} explicitly assumes original intact linear duplex terminal groups: left {:?}, right {:?}. This is an operator hypothesis, not measured chemistry, synthesis, nick repair or recovery of imported physical state. Original DNA/features/citations are retained. Positional modification states are {}.",index+1,left,right,if generation.is_some(){"derived from the explicit source-generation declaration"}else{"unknown"}));
                     next_physical = Some(tracked);
                     product
                 }
@@ -2584,9 +2590,10 @@ impl StepAttempt {
                     "plan products exceed the 32 million base materialization budget".into(),
                 ));
             }
+            product.metadata.remove("plan_revision");
             product
                 .metadata
-                .insert("plan_revision".into(), plan_hash.into());
+                .insert("producer_revision".into(), producer_revision.into());
             product
                 .metadata
                 .insert("engine_version".into(), ENGINE_VERSION.into());

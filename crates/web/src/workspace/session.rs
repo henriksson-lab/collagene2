@@ -70,6 +70,7 @@ pub(crate) fn open_histories(
     Ok(result)
 }
 pub(crate) struct RestoredWorkspace {
+    pub(crate) workflow_session: collagene_core::documents::workflow_session::Session,
     pub(crate) name: String,
     pub(crate) documents: Vec<OpenDocument>,
     pub(crate) active: usize,
@@ -198,6 +199,10 @@ impl RestoredWorkspace {
             None => crate::primers::primer_pair_model::PairDraft::default(),
         };
         Ok(RestoredWorkspace {
+            workflow_session:
+                collagene_core::documents::workflow_session::Session::from_attachments(
+                    &frame.attachments,
+                )?,
             hidden_products: collagene_core::material::outputs::load_hidden(frame)
                 .map_err(|e| e.to_string())?,
             assembly_draft,
@@ -301,6 +306,7 @@ pub(crate) struct WorkspaceSession {
     pub(crate) workspace_epoch: RwSignal<u64>,
     pub(crate) workspace_name: RwSignal<String>,
     pub(crate) attachments: RwSignal<Attachments>,
+    workflow_count: StoredValue<Option<Signal<usize>>>,
 }
 impl WorkspaceSession {
     pub(crate) fn new(molecule: Molecule) -> Self {
@@ -313,7 +319,11 @@ impl WorkspaceSession {
             workspace_epoch: RwSignal::new(0u64),
             workspace_name: RwSignal::new("Collagene workspace".to_string()),
             attachments: RwSignal::new(Attachments::new()),
+            workflow_count: StoredValue::new(None),
         }
+    }
+    pub(crate) fn bind_workflow_count(&self, count: Signal<usize>) {
+        self.workflow_count.set_value(Some(count));
     }
     /// Advance identity before installing any state from a replacement frame.
     pub(crate) fn begin_replacement(&self) {
@@ -397,10 +407,23 @@ impl WorkspaceSession {
                 .map(|d| document_bytes(&d.molecule))
                 .sum::<usize>()
         });
-        if first + molecules.len() > 1000
-            || existing + molecules.iter().map(document_bytes).sum::<usize>() > MAX_WORKSPACE_BYTES
+        let workflow_count = match self.workflow_count.get_value() {
+            Some(count) => count.get_untracked(),
+            None => collagene_core::documents::workflow_session::Session::from_attachments(
+                &self.attachments.get_untracked(),
+            )?
+            .documents
+            .len(),
+        };
+        if first
+            .checked_add(molecules.len())
+            .and_then(|n| n.checked_add(workflow_count))
+            .is_none_or(|n| n > 1000)
+            || existing
+                .checked_add(molecules.iter().map(document_bytes).sum::<usize>())
+                .is_none_or(|n| n > MAX_WORKSPACE_BYTES)
         {
-            return Err("This prototype supports at most 1,000 open documents and 64 MiB of document data. Export your work and open fewer records.".into());
+            return Err("Workspace supports at most 1,000 sequence and workflow documents and 64 MiB of sequence document data.".into());
         }
         let additions = documents.with_untracked(|docs| open_histories(molecules, docs))?;
         documents.update(|docs| docs.extend(additions));

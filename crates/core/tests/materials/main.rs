@@ -4,3 +4,4 @@ mod overlap_extension;
 mod pcr;
 mod pcr_digest;
 mod recipes;
+mod workflow_outputs;

@@ -349,6 +349,7 @@ fn resection_plan() -> (DesignPlan, Molecule, Molecule) {
         inputs: vec![input("stock", source.clone())],
         steps: vec![
             Operation::DeclareSourceTermini {
+                generation: None,
                 template: Source::Input("stock".into()),
                 left: Terminus::PCR,
                 right: Terminus::PCR,
@@ -536,6 +537,7 @@ fn source_accessibility_and_single_linear_vs_self_circle_policies_are_not_implic
     single.target_revision = target.revision();
     single.steps = vec![
         Operation::DeclareSourceTermini {
+            generation: None,
             template: Source::Input("stock".into()),
             left: Terminus::PCR,
             right: Terminus::PCR,

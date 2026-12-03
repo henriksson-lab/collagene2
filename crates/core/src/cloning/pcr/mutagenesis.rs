@@ -552,6 +552,65 @@ pub(crate) fn inverse_parts(
         retained,
     })
 }
+impl InverseParts {
+    /// Both standalone and enclosing-graph compilation use the same actual
+    /// primer domains, tail bases, phosphorylation and circular ligation.
+    fn operations(
+        &self,
+        template: Source,
+        index: usize,
+        options: &InversePcrOptions,
+    ) -> Vec<Operation> {
+        vec![
+            Operation::Pcr {
+                template,
+                forward: self.forward.clone(),
+                reverse: self.reverse.clone(),
+                template_strand: chemistry::Strand::Top,
+                parental_template_treatment: options
+                    .parental_template_treatment
+                    .as_ref()
+                    .map(|declaration| declaration.treatment.clone()),
+            },
+            Operation::TreatEnds {
+                template: Source::Step(index),
+                treatment: chemistry::EndTreatment::Phosphorylate,
+            },
+            Operation::Ligate {
+                fragments: vec![OrientedSource {
+                    source: Source::Step(index + 1),
+                    reverse: false,
+                }],
+                circular: true,
+                allow_nicked: false,
+                options: Default::default(),
+            },
+        ]
+    }
+}
+/// A freshly reconstructed intermediate is admitted through its real PCR frame,
+/// never through the original-reference or documentary saved-origin interface.
+/// The enclosing graph keeps the actual Source dependency and reexecutes it.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn compile_inverse_pcr_native(
+    source: &Molecule,
+    material: &chemistry::tracked_duplex::TrackedDuplex,
+    template: Source,
+    options: &InversePcrOptions,
+) -> Result<Vec<Operation>, Error> {
+    collagene_model::bounds::model_preflight(&[source])?;
+    let frame = super::source::Template::fresh(source, material, chemistry::Strand::Top)?;
+    if frame.topology != Topology::Circular {
+        return Err(unsupported(
+            "inverse PCR requires a circular native template",
+        ));
+    }
+    if let Some(declaration) = &options.parental_template_treatment {
+        declaration.treatment.validate()?;
+    }
+    let parts = inverse_parts(frame.sequence, options)?;
+    Ok(parts.operations(template, 0, options))
+}
 const INVERSE_ENGINE_VERSION: &str = "inverse-pcr-preparation-3";
 fn inverse_context(
     source: &Molecule,
@@ -614,13 +673,7 @@ pub fn compile_inverse_pcr(
             conditions.validate_for(&catalog, &declaration.treatment.profile.selection)?;
         }
     }
-    let InverseParts {
-        forward,
-        reverse,
-        forward_location,
-        reverse_location,
-        retained,
-    } = inverse_parts(&source.sequence, options)?;
+    let parts = inverse_parts(&source.sequence, options)?;
     let mut steps = Vec::new();
     if let Some(origin) = origin {
         steps.push(match origin {
@@ -647,33 +700,19 @@ pub fn compile_inverse_pcr(
         }
     }
     let pcr_step = steps.len();
-    steps.push(Operation::Pcr {
-        template: if pcr_step == 0 {
-            Source::Input("template".into())
-        } else {
-            Source::Step(pcr_step - 1)
-        },
-        parental_template_treatment: options
-            .parental_template_treatment
-            .as_ref()
-            .map(|declaration| declaration.treatment.clone()),
-        forward: forward.clone(),
-        reverse: reverse.clone(),
-        template_strand: crate::chemistry::Strand::Top,
-    });
-    steps.push(Operation::TreatEnds {
-        template: Source::Step(pcr_step),
-        treatment: chemistry::EndTreatment::Phosphorylate,
-    });
-    steps.push(Operation::Ligate {
-        fragments: vec![OrientedSource {
-            source: Source::Step(pcr_step + 1),
-            reverse: false,
-        }],
-        circular: true,
-        allow_nicked: false,
-        options: Default::default(),
-    });
+    let template = if pcr_step == 0 {
+        Source::Input("template".into())
+    } else {
+        Source::Step(pcr_step - 1)
+    };
+    steps.extend(parts.operations(template, pcr_step, options));
+    let InverseParts {
+        forward,
+        reverse,
+        forward_location,
+        reverse_location,
+        retained,
+    } = parts;
     let plan = DesignPlan {
         standard: None,
         name: format!("Inverse-PCR replacement in {}", source.name),

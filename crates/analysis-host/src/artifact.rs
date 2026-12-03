@@ -21,10 +21,17 @@ enum Kind {
     Sequence,
     Oligo,
     Sbol,
-    PlanOligos { plan: String },
+    PlanOligos {
+        plan: String,
+    },
     Map,
-    Pdf { plan: String },
+    Pdf {
+        plan: String,
+    },
     Html,
+    WorkflowProtocol {
+        format: collagene_core::output::workflow_protocol::Format,
+    },
 }
 pub(crate) enum Rejection {
     Code(ErrorCode),
@@ -96,6 +103,11 @@ impl Admission {
                 );
                 (request.source_revision, filename, Kind::Map)
             }
+            AnalysisJob::ExportWorkflowProtocol { workflow, format } => (
+                workflow.fingerprint().map_err(|_| ErrorCode::Invalid)?,
+                workflow.name,
+                Kind::WorkflowProtocol { format },
+            ),
             AnalysisJob::ExportProtocolPdf { target, plan } => (
                 target.revision(),
                 target.name,
@@ -125,6 +137,26 @@ impl Admission {
             return Err(Rejection::Message(message.clone()));
         }
         let (filename, mime, bytes, warnings) = match (self.kind, response.result) {
+            (Kind::WorkflowProtocol { format }, AnalysisResult::SequenceFileExported(value)) => {
+                value
+                    .validate_binding(&self.context)
+                    .map_err(|_| ErrorCode::Invalid)?;
+                let (mime, extension) = match format {
+                    collagene_core::output::workflow_protocol::Format::Html => {
+                        ("text/html", ".html")
+                    }
+                    collagene_core::output::workflow_protocol::Format::Pdf => {
+                        ("application/pdf", ".pdf")
+                    }
+                };
+                if value.source_revision != self.source
+                    || value.mime != mime
+                    || !value.filename.ends_with(extension)
+                {
+                    return Err(ErrorCode::Invalid.into());
+                }
+                (value.filename, value.mime, value.bytes, value.warnings)
+            }
             (Kind::Sequence, AnalysisResult::SequenceFileExported(value)) => {
                 value
                     .validate_binding(&self.context)
@@ -312,4 +344,71 @@ fn portable_name(name: &str) -> String {
         );
     }
     result
+}
+
+#[cfg(test)]
+mod workflow_protocol_tests {
+    use super::*;
+    use collagene_core::{
+        formats::sequence::file_service, output::workflow_protocol::Format,
+        planning::workflow::Workflow,
+    };
+
+    #[test]
+    fn workflow_protocol_extraction_rejects_a_foreign_format_or_source() {
+        let workflow = Workflow::new("Assembly".into());
+        let revision = workflow.fingerprint().unwrap();
+        let request = Request {
+            id: 8,
+            revision: revision.clone(),
+            job: AnalysisJob::ExportWorkflowProtocol {
+                workflow,
+                format: Format::Pdf,
+            },
+        };
+        let frame = request.encode().unwrap();
+        let artifact = |source: &str, mime: &str, extension: &str| {
+            file_service::Artifact::new(
+                revision.clone(),
+                source.into(),
+                "Protocol",
+                &format!(".{extension}"),
+                mime,
+                b"%PDF-test".to_vec(),
+                Vec::new(),
+            )
+            .unwrap()
+        };
+        let response = |value| {
+            Response {
+                id: 8,
+                revision: revision.clone(),
+                result: AnalysisResult::SequenceFileExported(value),
+            }
+            .encode()
+            .unwrap()
+        };
+        assert!(
+            Admission::decode(&frame)
+                .unwrap()
+                .extract(&response(artifact(&revision, "text/html", "html")))
+                .is_err()
+        );
+        assert!(
+            Admission::decode(&frame)
+                .unwrap()
+                .extract(&response(artifact(
+                    &"a".repeat(64),
+                    "application/pdf",
+                    "pdf"
+                )))
+                .is_err()
+        );
+        assert!(
+            Admission::decode(&frame)
+                .unwrap()
+                .extract(&response(artifact(&revision, "application/pdf", "pdf")))
+                .is_ok()
+        );
+    }
 }

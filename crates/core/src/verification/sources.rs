@@ -474,6 +474,13 @@ impl ReferenceChecks {
             }
         }
         if let Operation::DeclareSourceTermini {
+            generation: Some(generation),
+            ..
+        } = step
+        {
+            generation.validate()?;
+        }
+        if let Operation::DeclareSourceTermini {
             template: Source::Input(id),
             ..
         } = step

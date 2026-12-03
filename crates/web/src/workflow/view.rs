@@ -40,19 +40,66 @@ pub struct Controller {
     pub destination: RwSignal<Option<u64>>,
     pub message: RwSignal<String>,
     next_id: StoredValue<u64>,
+    context: StoredValue<Option<Context>>,
+    alive: StoredValue<Arc<AtomicBool>>,
+    stage: StoredValue<Option<StageContext>>,
+}
+#[derive(Clone)]
+struct StageContext {
+    parent: Workflow,
+    bindings: Vec<collagene_core::planning::workflow::method_stage::Binding>,
+}
+#[derive(Clone, Copy)]
+struct Context {
+    snapshot: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
+    epoch: RwSignal<u64>,
+    restoring: RwSignal<bool>,
 }
 impl Controller {
     pub fn new(tabs: RwSignal<Tabs>) -> Self {
+        let alive = Arc::new(AtomicBool::new(true));
+        let entries = RwSignal::new(Vec::<Entry>::new());
+        let cleanup = alive.clone();
+        on_cleanup(move || {
+            cleanup.store(false, Ordering::Relaxed);
+            let _ = entries.try_with_untracked(|entries| {
+                for entry in entries {
+                    if let Some(run) = &entry.active_run {
+                        run.store(false, Ordering::Relaxed);
+                    }
+                }
+            });
+        });
         Self {
-            entries: RwSignal::new(vec![]),
+            entries,
             tabs,
             destination: RwSignal::new(None),
             message: RwSignal::new(String::new()),
             next_id: StoredValue::new(1),
+            context: StoredValue::new(None),
+            alive: StoredValue::new(alive),
+            stage: StoredValue::new(None),
         }
     }
     pub fn document_id(id: u64) -> String {
         format!("cloning-workflow:{id}")
+    }
+    /// Ephemeral method editor; the committed parent remains the only saved plan.
+    pub fn configure_stage(
+        self,
+        parent: Workflow,
+        bindings: Vec<collagene_core::planning::workflow::method_stage::Binding>,
+    ) {
+        self.stage
+            .set_value(Some(StageContext { parent, bindings }));
+    }
+    pub fn workspace_epoch(self) -> Option<u64> {
+        self.context.get_value().map(|context| context.epoch.get())
+    }
+    pub fn workspace_busy(self) -> bool {
+        self.context
+            .get_value()
+            .is_some_and(|context| context.restoring.get())
     }
     pub fn active_id(self) -> Option<u64> {
         self.tabs.with(|tabs| {
@@ -86,11 +133,22 @@ impl Controller {
         } else {
             "steps"
         };
-        if self.entries.with_untracked(Vec::len) >= 12 {
-            return Err("This prototype supports up to 12 workflow documents. Save files before reloading the application.".into());
+        let mut state = self.snapshot();
+        let proposed = self.next_id.get_value();
+        state
+            .documents
+            .push(collagene_core::documents::workflow_session::Document {
+                id: proposed,
+                workflow: data.clone(),
+            });
+        state.encode()?;
+        if let Some(context) = self.context.get_value() {
+            let frame = context.snapshot.run(())?;
+            state.validate_workspace(&frame)?;
         }
         let id = self.next_id.get_value();
-        self.next_id.set_value(id + 1);
+        self.next_id
+            .set_value(id.checked_add(1).ok_or("Workflow identity limit reached")?);
         self.entries.update(|entries| {
             entries.push(Entry {
                 id,
@@ -117,32 +175,210 @@ impl Controller {
             self.next_id.get_value()
         )))
     }
+    pub fn configure(
+        self,
+        snapshot: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
+        epoch: RwSignal<u64>,
+        restoring: RwSignal<bool>,
+    ) {
+        self.context.set_value(Some(Context {
+            snapshot,
+            epoch,
+            restoring,
+        }));
+    }
+    pub fn snapshot(self) -> collagene_core::documents::workflow_session::Session {
+        collagene_core::documents::workflow_session::Session {
+            documents: self.entries.with(|entries| {
+                entries
+                    .iter()
+                    .map(
+                        |entry| collagene_core::documents::workflow_session::Document {
+                            id: entry.id,
+                            workflow: entry.data.clone(),
+                        },
+                    )
+                    .collect()
+            }),
+            destination: self.destination.get(),
+            open_tabs: self.tabs.with(|tabs| tabs.ids().to_vec()),
+            active_tab: self.tabs.with(|tabs| tabs.active().map(str::to_owned)),
+        }
+    }
+    pub fn restore(self, state: collagene_core::documents::workflow_session::Session) {
+        let previous = self.entries.get_untracked();
+        let revisions = previous
+            .iter()
+            .map(|entry| (entry.id, entry.revision.saturating_add(1)))
+            .collect::<std::collections::BTreeMap<_, _>>();
+        for entry in previous {
+            if let Some(run) = entry.active_run {
+                run.store(false, Ordering::Relaxed);
+            }
+        }
+        self.next_id.set_value(
+            state
+                .documents
+                .iter()
+                .map(|d| d.id)
+                .max()
+                .unwrap_or(0)
+                .saturating_add(1),
+        );
+        self.entries.set(
+            state
+                .documents
+                .into_iter()
+                .map(|d| Entry {
+                    id: d.id,
+                    mode: if d.workflow.builder_enabled() {
+                        "design"
+                    } else {
+                        "steps"
+                    },
+                    data: d.workflow,
+                    assessment: None,
+                    choices: None,
+                    error: String::new(),
+                    running: false,
+                    ticket: 0,
+                    revision: revisions.get(&d.id).copied().unwrap_or(0),
+                    active_run: None,
+                })
+                .collect(),
+        );
+        self.destination.set(state.destination);
+        self.tabs.update(|tabs| {
+            tabs.reset(None);
+            for id in state.open_tabs {
+                tabs.open_background(&id);
+            }
+            if let Some(id) = state.active_tab {
+                tabs.open(&id);
+            }
+        });
+    }
     pub fn send(self, destination: Option<u64>, capture: Capture) {
-        let result = (|| {
-            let id = match destination {
-                Some(id) => id,
-                None => self.create()?,
-            };
-            let handle = Handle {
-                controller: self,
-                id,
-            };
-            handle.edit(|w| {
-                w.capture(
-                    &capture.molecule,
-                    capture.document,
-                    capture.event,
-                    capture.range,
-                    false,
-                )
-            })?;
-            self.tabs.update(|tabs| tabs.open(&Self::document_id(id)));
-            self.message.set(String::new());
-            Ok::<_, String>(())
-        })();
-        if let Err(error) = result {
+        if let Err(error) = self.send_capture(destination, capture, None) {
             self.message.set(error);
         }
+    }
+    pub fn send_capture(
+        self,
+        destination: Option<u64>,
+        capture: Capture,
+        digest: Option<collagene_core::planning::workflow::enzyme_selection::DigestCapture>,
+    ) -> Result<(), String> {
+        let context = self.context.get_value().ok_or("Workspace is not ready")?;
+        if context.restoring.get_untracked() {
+            return Err("Workspace is busy".into());
+        }
+        let id = match destination {
+            Some(id) => id,
+            None => self.create()?,
+        };
+        let handle = Handle {
+            controller: self,
+            id,
+        };
+        let workflow = self
+            .entries
+            .with_untracked(|entries| entries.iter().find(|e| e.id == id).map(|e| e.data.clone()))
+            .ok_or("Workflow is unavailable")?;
+        let original = workflow.fingerprint()?;
+        let workspace = context.snapshot.run(())?;
+        let epoch = context.epoch.get_untracked();
+        let source = collagene_core::material::lineage::EventBinding {
+            document_id: capture.document,
+            event_id: capture.event,
+            revision: capture.molecule.revision(),
+        };
+        let request = collagene_core::material::workflow_outputs::Capture {
+            workspace: workspace.clone(),
+            workflow,
+            source,
+            selection: digest
+                .as_ref()
+                .and_then(|capture| match &capture.recipe.origin {
+                    collagene_core::material::derivation::SourceOrigin::Saved(origin) => {
+                        Some(origin.selection())
+                    }
+                    collagene_core::material::derivation::SourceOrigin::OriginalReference => None,
+                }),
+            range: capture.range,
+            reverse: false,
+        };
+        let revision = request.revision().map_err(|e| e.to_string())?;
+        let alive = self.alive.get_value();
+        let connection = untrack(crate::library::library_client::analysis_connection);
+        spawn_local(async move {
+            let result = async {
+                let guard = || -> Result<(), String> {
+                    if !alive.load(Ordering::Relaxed) {
+                        return Err("Workflow closed".into());
+                    }
+                    if untrack(crate::library::library_client::analysis_connection) != connection {
+                        return Err("Connection changed while collecting source".into());
+                    }
+                    if !self
+                        .entries
+                        .with_untracked(|entries| entries.iter().any(|e| e.id == id))
+                    {
+                        return Err("Workflow was removed".into());
+                    }
+                    Ok(())
+                };
+                let response = crate::platform::analysis::analyze_cancellable(
+                    Request {
+                        id: 0,
+                        revision,
+                        job: AnalysisJob::WorkflowCapture {
+                            request: request.clone(),
+                        },
+                    },
+                    alive.clone(),
+                )
+                .await?;
+                guard()?;
+                let captured = match response.result {
+                    AnalysisResult::WorkflowCaptured(captured) => captured,
+                    AnalysisResult::Error(error) => return Err(error),
+                    _ => return Err("Could not collect workflow source".into()),
+                };
+                captured.validate_for(&request).map_err(|e| e.to_string())?;
+                let mut workflow = captured.workflow;
+                if let Some(digest) = digest {
+                    workflow
+                        .components
+                        .last_mut()
+                        .ok_or("Missing captured component")?
+                        .digest_capture = Some(digest);
+                }
+                let workflow =
+                    crate::library::library_documents::prepare_workflow(workspace, workflow)
+                        .await?;
+                guard()?;
+                if context.epoch.get_untracked() != epoch || context.restoring.get_untracked() {
+                    return Err("Workspace changed while collecting source".into());
+                }
+                handle.edit(|current| {
+                    if current.fingerprint()? != original {
+                        return Err("Workflow changed while collecting source".into());
+                    }
+                    *current = workflow;
+                    Ok(())
+                })?;
+                self.tabs.update(|tabs| tabs.open(&Self::document_id(id)));
+                Ok::<_, String>(())
+            }
+            .await;
+            if alive.load(Ordering::Relaxed) {
+                if let Err(error) = result {
+                    self.message.set(error);
+                }
+            }
+        });
+        Ok(())
     }
 }
 #[derive(Clone, Copy)]
@@ -161,32 +397,59 @@ impl Handle {
                 .clone()
         })
     }
+    fn admit(self, workflow: &Workflow) -> Result<(), String> {
+        workflow.validate_structure()?;
+        let mut state = untrack(move || self.controller.snapshot());
+        state
+            .documents
+            .iter_mut()
+            .find(|document| document.id == self.id)
+            .ok_or("Workflow is unavailable")?
+            .workflow = workflow.clone();
+        state.encode()?;
+        if let Some(context) = self.controller.context.get_value() {
+            let frame = untrack(move || context.snapshot.run(()))?;
+            state.validate_workspace(&frame)?;
+        }
+        Ok(())
+    }
     pub fn edit(
         self,
         change: impl FnOnce(&mut Workflow) -> Result<(), String>,
     ) -> Result<(), String> {
-        let mut result = Err("Workflow is unavailable.".into());
-        self.controller.entries.update(|entries| {
-            if let Some(e) = entries.iter_mut().find(|e| e.id == self.id) {
-                let mut next = e.data.clone();
-                result = change(&mut next).and_then(|()| next.validate_structure());
-                match &result {
-                    Ok(()) => {
-                        e.data = next;
-                        e.assessment = None;
-                        e.choices = None;
-                        e.ticket += 1;
-                        e.revision += 1;
-                        if let Some(run) = e.active_run.take() {
-                            run.store(false, Ordering::Relaxed);
-                        }
-                        e.running = false;
-                        e.error.clear();
+        let result = (|| {
+            let mut next = self
+                .controller
+                .entries
+                .with_untracked(|entries| {
+                    entries
+                        .iter()
+                        .find(|entry| entry.id == self.id)
+                        .map(|entry| entry.data.clone())
+                })
+                .ok_or("Workflow is unavailable")?;
+            change(&mut next)?;
+            next.prune_topo_preparations()?;
+            self.admit(&next)?;
+            self.controller.entries.update(|entries| {
+                if let Some(entry) = entries.iter_mut().find(|entry| entry.id == self.id) {
+                    entry.data = next;
+                    entry.assessment = None;
+                    entry.choices = None;
+                    entry.ticket = entry.ticket.wrapping_add(1);
+                    entry.revision = entry.revision.wrapping_add(1);
+                    if let Some(run) = entry.active_run.take() {
+                        run.store(false, Ordering::Relaxed);
                     }
-                    Err(error) => e.error = error.clone(),
+                    entry.running = false;
+                    entry.error.clear();
                 }
-            }
-        });
+            });
+            Ok::<_, String>(())
+        })();
+        if let Err(error) = &result {
+            self.error(error.clone());
+        }
         result
     }
     pub fn apply(self, change: impl FnOnce(&mut Workflow) -> Result<(), String>) {
@@ -236,6 +499,47 @@ impl Handle {
                 return;
             }
         };
+        let stage_request = self.controller.stage.get_value().map(|stage| {
+            collagene_core::planning::workflow::method_stage::Request {
+                parent: stage.parent,
+                task: collagene_core::planning::workflow::method_stage::Task::Preview {
+                    draft: collagene_core::planning::workflow::method_stage::Draft {
+                        workflow: data.clone(),
+                        bindings: stage
+                            .bindings
+                            .into_iter()
+                            .filter(|binding| {
+                                data.plan
+                                    .inputs
+                                    .iter()
+                                    .any(|input| input.id == binding.component)
+                            })
+                            .collect(),
+                    },
+                },
+            }
+        });
+        let (revision, job) = if let Some(stage) = &stage_request {
+            match stage.revision() {
+                Ok(revision) => (
+                    revision,
+                    AnalysisJob::WorkflowMethodStage {
+                        request: stage.clone(),
+                    },
+                ),
+                Err(error) => {
+                    self.error(error);
+                    return;
+                }
+            }
+        } else {
+            (
+                fingerprint.clone(),
+                AnalysisJob::ResolveWorkflow {
+                    workflow: data.clone(),
+                },
+            )
+        };
         let mut ticket = 0;
         let alive = Arc::new(AtomicBool::new(true));
         let active_run = alive.clone();
@@ -251,15 +555,17 @@ impl Handle {
                 e.error.clear();
             }
         });
+        let owner_alive = self.controller.alive.get_value();
         let request = Request {
             id: 0,
-            revision: fingerprint.clone(),
-            job: AnalysisJob::ResolveWorkflow {
-                workflow: data.clone(),
-            },
+            revision,
+            job,
         };
         spawn_local(async move {
             let response = crate::platform::analysis::analyze_cancellable(request, alive).await;
+            if !owner_alive.load(Ordering::Relaxed) {
+                return;
+            }
             if untrack(crate::library::library_client::analysis_connection) != connection {
                 return;
             }
@@ -274,15 +580,28 @@ impl Handle {
                 return;
             }
             let resolved = match response {
-                Ok(reply) => match reply.result {
-                    AnalysisResult::WorkflowResolved(result) => {
-                        result.validate_for(&data).map(|()| result)
+                Ok(reply) => {
+                    match reply.result {
+                        AnalysisResult::WorkflowResolved(result) => {
+                            result.validate_for(&data).map(|()| result)
+                        }
+                        AnalysisResult::WorkflowMethodStage(result) => {
+                            let validated = stage_request
+                                .as_ref()
+                                .ok_or_else(|| "Unexpected stage result.".to_string())
+                                .and_then(|request| result.validate_for(request));
+                            validated.and_then(|()| match result.outcome {
+                            collagene_core::planning::workflow::method_stage::Outcome::Preview(resolved) => resolved.validate_for(&data).map(|()| resolved),
+                            _ => Err("Unexpected stage calculation result.".into()),
+                        })
+                        }
+                        AnalysisResult::Error(error) => Err(error),
+                        _ => Err("Unexpected workflow calculation response.".into()),
                     }
-                    AnalysisResult::Error(error) => Err(error),
-                    _ => Err("Unexpected workflow calculation response.".into()),
-                },
+                }
                 Err(error) => Err(error),
             };
+            let resolved = resolved.and_then(|value| self.admit(&value.workflow).map(|()| value));
             self.controller.entries.update(|entries| {
                 if let Some(e) = entries.iter_mut().find(|e| e.id == self.id) {
                     e.running = false;
@@ -381,10 +700,13 @@ fn workflow_name(controller: Controller, id: u64) -> String {
     })
 }
 #[component]
-pub fn WorkflowDocuments(controller: Controller) -> impl IntoView {
+pub fn WorkflowDocuments(
+    controller: Controller,
+    on_product: Callback<(Workflow, bool)>,
+) -> impl IntoView {
     view! {
         <For each=move || controller.entries.with(|es| es.iter().map(|e| e.id).collect::<Vec<_>>())
-            key=|id| *id children=move |id| view! { <WorkflowDocument handle=Handle {controller,id}/> }
+            key=|id| *id children=move |id| view! { <WorkflowDocument handle=Handle {controller,id} on_product/> }
         />
     }
 }
@@ -418,7 +740,8 @@ pub fn SendToWorkflow(
     }
 }
 #[component]
-fn WorkflowDocument(handle: Handle) -> impl IntoView {
+fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> impl IntoView {
+    let allow_incomplete = RwSignal::new(false);
     let controller = handle.controller;
     let scheduled = StoredValue::new(None::<i32>);
     let observed_session = StoredValue::new(None::<u64>);
@@ -536,16 +859,47 @@ fn WorkflowDocument(handle: Handle) -> impl IntoView {
                 return;
             }
         };
+        let alive = controller.alive.get_value();
+        let connection = untrack(crate::library::library_client::analysis_connection);
         spawn_local(async move {
             let result = async {
+                let context = handle
+                    .controller
+                    .context
+                    .get_value()
+                    .ok_or("Workspace is not ready")?;
+                let epoch = context.epoch.get_untracked();
+                let workflow = crate::library::library_documents::prepare_workflow(
+                    context.snapshot.run(())?,
+                    workflow,
+                )
+                .await?;
+                if !alive.load(Ordering::Relaxed) {
+                    return Err("Workflow closed".into());
+                }
+                if untrack(crate::library::library_client::analysis_connection) != connection {
+                    return Err("Connection changed before export".into());
+                }
+                if context.epoch.get_untracked() != epoch || context.restoring.get_untracked() {
+                    return Err("Workspace changed before export".into());
+                }
                 let artifact = crate::platform::analysis::prepare_artifact(Request {
                     id: 0,
-                    revision: fingerprint.clone(),
+                    revision: workflow.fingerprint()?,
                     job: AnalysisJob::SaveWorkflow { workflow },
                 })
                 .await?;
+                let download_alive = alive.clone();
                 artifact
                     .save(move || {
+                        if !download_alive.load(Ordering::Relaxed) {
+                            return Err("Workflow closed".into());
+                        }
+                        if untrack(crate::library::library_client::analysis_connection)
+                            != connection
+                        {
+                            return Err("Connection changed before export".into());
+                        }
                         let current = handle
                             .controller
                             .entries
@@ -563,8 +917,10 @@ fn WorkflowDocument(handle: Handle) -> impl IntoView {
                 Ok::<_, String>(())
             }
             .await;
-            if let Err(error) = result {
-                handle.error(error);
+            if alive.load(Ordering::Relaxed) {
+                if let Err(error) = result {
+                    handle.error(error);
+                }
             }
         });
     };
@@ -580,6 +936,14 @@ fn WorkflowDocument(handle: Handle) -> impl IntoView {
                     "Current destination"
                 } else { "Collect here" }}</button>
                 <button class="button secondary" on:click=save>"Save workflow…"</button>
+                <button class="button secondary" on:click=move |_| on_product.run((handle.data(), allow_incomplete.get_untracked()))
+                    disabled=move ||controller.entries.with(|entries|entries.iter().find(|e|e.id==handle.id).is_none_or(|e|e.running||e.assessment.as_ref().and_then(|a|a.protocol_target.as_ref()).is_none()))>"Create product"</button>
+                <label><input type="checkbox" prop:checked=move ||allow_incomplete.get() on:change=move |e|allow_incomplete.set(event_target_checked(&e))/>"Keep unresolved steps"</label>
+                <button class="text-tool" title="Delete workflow" aria-label="Delete workflow" on:click=move |_| {
+                    controller.entries.update(|entries| { entries.retain(|entry| { if entry.id == handle.id { if let Some(run)=&entry.active_run {run.store(false,Ordering::Relaxed);} false }else{true} }); });
+                    controller.tabs.update(|tabs|tabs.close(&Controller::document_id(handle.id)));
+                    if controller.destination.get_untracked()==Some(handle.id) { controller.destination.set(None); }
+                }>"×"</button>
             <nav class="wf-views" aria-label="Workflow view">
                 {["design","steps","protocol"].into_iter().map(move |name| {
                     let activate = move |_| controller.entries.update(|es| {

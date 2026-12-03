@@ -716,6 +716,11 @@ fn execute(
                     actual: current.head.id,
                 });
             }
+            if (current.head.kind == PayloadKind::CloningWorkflow)
+                != (payload.kind == PayloadKind::CloningWorkflow)
+            {
+                return Err(Error::Invalid("document kind cannot change"));
+            }
             if current.head.number >= MAX_DOCUMENT_REVISIONS {
                 return Err(Error::Limit("document revisions"));
             }

@@ -1,6 +1,10 @@
 use collagene_core::documents::transfer;
 
 use leptos::prelude::*;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use wasm_bindgen_futures::spawn_local;
 
@@ -19,6 +23,121 @@ pub(crate) struct LibraryController {
     pub(crate) shell: ShellState,
 }
 impl LibraryController {
+    pub(crate) fn library_capture(
+        &self,
+        workflows: crate::workflow::view::Controller,
+        library_snapshot: Callback<
+            (),
+            Result<collagene_core::documents::workspace::Workspace, String>,
+        >,
+        loaded: RwSignal<bool>,
+    ) -> Callback<
+        crate::library::library_documents::CaptureRequest,
+        crate::library::library_view::LocalResult<
+            crate::library::library_documents::CaptureOutcome,
+        >,
+    > {
+        let alive = Arc::new(AtomicBool::new(true));
+        let cleanup = alive.clone();
+        on_cleanup(move || cleanup.store(false, Ordering::Relaxed));
+        let WorkspaceSession {
+            workspace_restoring,
+            workspace_epoch,
+            ..
+        } = self.session;
+        Callback::new(
+            move |request: crate::library::library_documents::CaptureRequest| -> crate::library::library_view::LocalResult<
+                crate::library::library_documents::CaptureOutcome,
+            > {
+                let alive = alive.clone();
+                let connection = untrack(crate::library::library_client::analysis_connection);
+                let prepared = (|| {
+                    if workspace_restoring.get_untracked() || !loaded.get_untracked() {
+                        return Err(
+                            "Wait for local workspace storage to finish opening.".to_string()
+                        );
+                    }
+                    let workflow = workflows.active_id().and_then(|id| {
+                        workflows.entries.with_untracked(|es| {
+                            es.iter().find(|e| e.id == id).map(|e| (id, e.data.clone()))
+                        })
+                    });
+                    Ok((
+                        library_snapshot.run(())?,
+                        workspace_epoch.get_untracked(),
+                        workflow,
+                    ))
+                })();
+                Box::pin(async move {
+                    let (frame, epoch, workflow) = prepared?;
+                    let captured = if let Some((id, original)) = workflow {
+                        let fingerprint = original.fingerprint()?;
+                        let prepared = crate::library::library_documents::prepare_workflow(
+                            frame.clone(),
+                            original,
+                        )
+                        .await?;
+                        if !alive.load(Ordering::Relaxed) {
+                            return Err("Workspace closed".into());
+                        }
+                        if untrack(crate::library::library_client::analysis_connection)
+                            != connection
+                        {
+                            return Err("Connection changed while saving workflow".into());
+                        }
+                        if workspace_epoch.get_untracked() != epoch
+                            || workspace_restoring.get_untracked()
+                        {
+                            return Err("Workspace changed while saving workflow".into());
+                        }
+                        let handle = crate::workflow::view::Handle {
+                            controller: workflows,
+                            id,
+                        };
+                        handle.edit(|current| {
+                            if current.fingerprint()? != fingerprint {
+                                return Err("Workflow changed while saving".into());
+                            }
+                            *current = prepared.clone();
+                            Ok(())
+                        })?;
+                        let mut request = request;
+                        request.expected =
+                            Some(crate::library::library_documents::current_workflow(
+                                &prepared, id, epoch,
+                            )?);
+                        crate::library::library_documents::capture_workflow(
+                            frame, prepared, id, epoch, request,
+                        )
+                        .await?
+                    } else if crate::platform::desktop_rpc::is_desktop() {
+                        crate::library::library_documents::capture_private_local(
+                            frame, epoch, request,
+                        )
+                        .await?
+                    } else {
+                        crate::library::library_documents::capture(frame, epoch, request).await?
+                    };
+                    if !alive.load(Ordering::Relaxed) {
+                        return Err("Workspace closed".into());
+                    }
+                    if untrack(crate::library::library_client::analysis_connection) != connection {
+                        return Err("Connection changed while saving document".into());
+                    }
+                    if workspace_epoch.try_get_untracked() != Some(epoch)
+                        || workspace_restoring.try_get_untracked().unwrap_or(true)
+                    {
+                        return Err(
+                        "Workspace changed while preparing the shared plasmid; nothing was sent."
+                            .into(),
+                    );
+                    }
+                    Ok(captured)
+                })
+            },
+        )
+    }
+
     pub(crate) fn catalog_pending_changed(
         &self,
         native_catalog_epoch: RwSignal<u64>,
@@ -72,6 +191,7 @@ impl LibraryController {
     pub(crate) fn library_record_binding(
         &self,
         library_bindings: Memo<crate::library::library_bindings::Bindings>,
+        workflows: crate::workflow::view::Controller,
     ) -> Callback<(u64, crate::library::library_bindings::Binding), Result<(), String>> {
         let session = self.session;
         let WorkspaceSession {
@@ -86,17 +206,28 @@ impl LibraryController {
                 if workspace_epoch.get_untracked() != epoch || workspace_restoring.get_untracked() {
                     return Err("The server saved its revision, but the local workspace changed; no local link was overwritten.".to_string());
                 }
-                let retained = documents.with_untracked(|docs| {
-                    docs.iter()
-                        .find(|document| document.id == binding.local_document)
-                        .is_some_and(|document| {
-                            document.summaries().iter().any(|event| {
-                                event.revision == binding.local_revision.as_str()
-                                    && binding.local_head_event.as_deref()
-                                        == Some(event.event_id.as_str())
+                let retained_workflow = binding
+                    .local_document
+                    .strip_prefix("cloning-workflow:")
+                    .and_then(|id| id.parse::<u64>().ok())
+                    .is_some_and(|id| {
+                        workflows
+                            .entries
+                            .with_untracked(|entries| entries.iter().any(|e| e.id == id))
+                    })
+                    && binding.local_head_event.is_none();
+                let retained = retained_workflow
+                    || documents.with_untracked(|docs| {
+                        docs.iter()
+                            .find(|document| document.id == binding.local_document)
+                            .is_some_and(|document| {
+                                document.summaries().iter().any(|event| {
+                                    event.revision == binding.local_revision.as_str()
+                                        && binding.local_head_event.as_deref()
+                                            == Some(event.event_id.as_str())
+                                })
                             })
-                        })
-                });
+                    });
                 if !retained {
                     return Err("The remote revision is saved, but its captured local history is no longer present; reopen it from the lab library.".into());
                 }
@@ -134,6 +265,9 @@ impl LibraryController {
         crate::library::library_view::Opened,
         crate::library::library_view::LocalResult<crate::library::library_view::LocalDocument>,
     > {
+        let alive = Arc::new(AtomicBool::new(true));
+        let cleanup = alive.clone();
+        on_cleanup(move || cleanup.store(false, Ordering::Relaxed));
         let session = self.session;
         let WorkspaceSession {
             documents,
@@ -148,6 +282,8 @@ impl LibraryController {
             move |opened: crate::library::library_view::Opened| -> crate::library::library_view::LocalResult<
                 crate::library::library_view::LocalDocument,
             > {
+                let alive = alive.clone();
+                let connection = untrack(crate::library::library_client::analysis_connection);
                 let prepared = (|| {
                     if workspace_restoring.get_untracked()
                         || !loaded.get_untracked()
@@ -168,32 +304,44 @@ impl LibraryController {
                 Box::pin(async move {
                     let (database, backup, fingerprint, epoch) = prepared?;
                     let result=async {
-                let decoded=crate::library::library_documents::decode(&opened).await?;
                 let guard=||->Result<(),String>{
+                    if !alive.load(Ordering::Relaxed) {return Err("Workspace closed".into());}
+                    if untrack(crate::library::library_client::analysis_connection)!=connection {return Err("Connection changed while opening document".into());}
                     if !opened.guard.is_current() || workspace_epoch.get_untracked()!=epoch
                         || collagene_core::material::lineage::workspace_receipt_fingerprint(&library_snapshot.run(())?).map_err(|error|error.to_string())?!=fingerprint
                     {return Err("Local workspace or library session changed; the import was not committed.".into());}
                     Ok(())
                 };
                 guard()?;
-                let mut next=crate::library::library_documents::merge(&backup,&decoded,&opened).await?;
-                guard()?;
-                let mut state=RestoredWorkspace::from_frame(&next)?;
-                let document=state.documents.get(state.active).ok_or("Imported document is unavailable")?;
-                let mut info=crate::library::library_view::LocalDocument{
-                    id:document.id.clone(),name:document.molecule.name.clone(),
-                    revision:collagene_library_protocol::Digest::new(document.head_revision()).map_err(|error|error.to_string())?,
-                    head_event:Some(document.head_event().into()),workspace_epoch:epoch.wrapping_add(1),
+                let (mut next,mut info) = if opened.payload.kind == collagene_library_protocol::PayloadKind::CloningWorkflow {
+                    let workflow=crate::library::library_documents::decode_workflow(&opened).await?;
+                    guard()?;
+                    crate::library::library_documents::checkout_workflow(&backup,workflow,&opened,epoch.wrapping_add(1))?
+                } else {
+                    let decoded=crate::library::library_documents::decode(&opened).await?;
+                    guard()?;
+                    let next=crate::library::library_documents::merge(&backup,&decoded,&opened).await?;
+                    let state=RestoredWorkspace::from_frame(&next)?;
+                    let document=state.documents.get(state.active).ok_or("Imported document is unavailable")?;
+                    let info=crate::library::library_view::LocalDocument{
+                        id:document.id.clone(),name:document.molecule.name.clone(),
+                        revision:collagene_library_protocol::Digest::new(document.head_revision()).map_err(|error|error.to_string())?,
+                        head_event:Some(document.head_event().into()),workspace_epoch:epoch.wrapping_add(1),
+                    };
+                    (next,info)
                 };
+                guard()?;
                 crate::library::library_documents::record_binding(&mut next.attachments,crate::library::library_bindings::Binding{
                     remote:opened.remote.clone(),local_document:info.id.clone(),local_revision:info.revision.clone(),
                     local_head_event:info.head_event.clone(),remote_document:opened.document.id.clone(),remote_revision:opened.revision.id.clone(),
                 })?;
-                state.attachments=next.attachments.clone();
+                let state=RestoredWorkspace::from_frame(&next)?;
                 let current=encode_workspace(next,u32::MAX-303).await?;
                 let previous=encode_workspace(backup,u32::MAX-304).await?;
                 guard()?;
                 crate::platform::storage::replace_workspace(&database,&current,&previous).await?;
+                if !alive.load(Ordering::Relaxed) {return Err("Workspace closed after saving".into());}
+                if untrack(crate::library::library_client::analysis_connection)!=connection {return Err("Connection changed after saving document".into());}
                 // A committed storage transaction reaches App even if its sidebar
                 // has closed; a late view cancellation must not undo durable work.
                 let visible=assembly_visible.get_untracked();
@@ -201,7 +349,9 @@ impl LibraryController {
                 info.workspace_epoch=workspace_epoch.get_untracked();
                 Ok(info)
             }.await;
-                    workspace_restoring.set(false);
+                    if alive.load(Ordering::Relaxed) {
+                        workspace_restoring.set(false);
+                    }
                     result
                 })
             },

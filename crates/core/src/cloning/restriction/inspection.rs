@@ -322,6 +322,36 @@ pub fn scan(
     es: &[Enzyme],
     o: &InspectionOptions,
 ) -> Result<RestrictionInspection, Error> {
+    scan_starts(role, m, es, o, None)
+}
+/// Recognition candidates in original-reference start windows. This produces no
+/// whole-source absence, uniqueness or product claim. Circular recognition and
+/// paired geometry still use the original molecule, including origin crossings.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn scan_windows(
+    role: &str,
+    m: &Molecule,
+    es: &[Enzyme],
+    o: &InspectionOptions,
+    windows: &[(usize, usize)],
+) -> Result<(Vec<InspectionSite>, bool, u64), Error> {
+    if windows.len() > 8
+        || windows.is_empty()
+        || windows.iter().any(|(a, b)| a >= b || *b > m.sequence.len())
+        || windows.windows(2).any(|pair| pair[0].1 > pair[1].0)
+    {
+        return Err(bad("invalid recognition start windows"));
+    }
+    let scan = scan_starts(role, m, es, o, Some(windows))?;
+    Ok((scan.sites, scan.scan_complete, scan.comparisons))
+}
+fn scan_starts(
+    role: &str,
+    m: &Molecule,
+    es: &[Enzyme],
+    o: &InspectionOptions,
+    windows: Option<&[(usize, usize)]>,
+) -> Result<RestrictionInspection, Error> {
     source_preflight(role, m, es, o)?;
     let mut r = RestrictionInspection {
         engine_version: ENGINE_VERSION.into(),
@@ -368,7 +398,9 @@ pub fn scan(
             } else {
                 n - p.len() + 1
             };
-            for start in 0..end {
+            let full_window = [(0, end)];
+            let starts = windows.unwrap_or(&full_window);
+            for start in starts.iter().flat_map(|(a, b)| *a..(*b).min(end)) {
                 let (mut certain, mut matched) = (true, true);
                 for (j, b) in pattern.bytes().enumerate() {
                     if r.comparisons == o.max_comparisons {

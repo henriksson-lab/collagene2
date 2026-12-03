@@ -1,11 +1,19 @@
 pub mod annealing;
+pub mod authoring;
+pub mod authoring_catalog;
+pub mod enzyme_selection;
 pub mod golden_gate;
 pub mod ligation;
+pub mod method_stage;
 pub mod mutagenesis;
-mod overlap;
+#[cfg(not(target_arch = "wasm32"))]
+mod native_sources;
+pub mod overlap;
+pub mod preparation;
+pub mod primer_analysis;
 pub mod recombination;
+pub mod topo;
 
-use crate::cloning::overlap::profiles::OverlapMethod;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::verification::{
     engine::plan_target_matches,
@@ -21,18 +29,25 @@ use serde::{Deserialize, Serialize};
 
 pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BASES: usize = 500_000;
-const MAGIC: &[u8] = b"CG2WORKFLOW\x04";
+const MAGIC: &[u8] = b"CG2WORKFLOW\x06";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Component {
     pub id: String,
+    /// A source-derived view of another frozen input, never a new material source.
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    pub parent_input: Option<String>,
     pub label: String,
     pub document: String,
     pub event: String,
     pub start: usize,
     pub end: usize,
     pub reverse: bool,
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    pub digest_capture: Option<enzyme_selection::DigestCapture>,
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    pub material_origin: Option<crate::material::run::MaterialOrigin>,
 }
 impl Component {
     /// Original-source spans in captured order. Circular ranges may cross zero
@@ -62,10 +77,7 @@ pub enum Placement {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum BuilderMethod {
-    PcrOverlap {
-        method: OverlapMethod,
-        overlap: usize,
-    },
+    Overlap(overlap::Settings),
     GoldenGate(golden_gate::Settings),
     Mutagenesis(mutagenesis::Settings),
     RestrictionLigation(ligation::Settings),
@@ -73,8 +85,28 @@ pub enum BuilderMethod {
     TaCloning(ligation::Settings),
     Recombination(recombination::Settings),
     Annealing(annealing::Settings),
+    Topo(topo::Settings),
 }
 impl BuilderMethod {
+    pub fn preparations(&self) -> Option<&[preparation::ComponentPreparation]> {
+        match self {
+            Self::Overlap(settings) => Some(&settings.preparations),
+            Self::GoldenGate(settings) => Some(&settings.preparations),
+            _ => self
+                .ligation_settings()
+                .map(|settings| settings.preparations.as_slice()),
+        }
+    }
+    pub fn preparations_mut(&mut self) -> Option<&mut Vec<preparation::ComponentPreparation>> {
+        match self {
+            Self::Overlap(settings) => Some(&mut settings.preparations),
+            Self::GoldenGate(settings) => Some(&mut settings.preparations),
+            Self::RestrictionLigation(settings)
+            | Self::BluntLigation(settings)
+            | Self::TaCloning(settings) => Some(&mut settings.preparations),
+            _ => None,
+        }
+    }
     pub fn ligation_settings(&self) -> Option<&ligation::Settings> {
         match self {
             Self::RestrictionLigation(settings)
@@ -95,6 +127,25 @@ impl BuilderMethod {
     /// The recipes remain ordinary editable declaration data after insertion.
     pub fn prepare_components(&mut self, components: &[String]) {
         use crate::cloning::ligation::tailing::TailingBase;
+        if matches!(self, Self::Overlap(_) | Self::GoldenGate(_)) {
+            let preparations = self.preparations_mut().unwrap();
+            for component in components {
+                if !preparations
+                    .iter()
+                    .any(|entry| entry.component == *component)
+                {
+                    preparations.push(preparation::ComponentPreparation {
+                        component: component.clone(),
+                        preparation: preparation::Preparation::Pcr {
+                            tail: None,
+                            phosphorylate: false,
+                            primers: None,
+                        },
+                    });
+                }
+            }
+            return;
+        }
         let kind = match self {
             Self::RestrictionLigation(_) => 0,
             Self::BluntLigation(_) => 1,
@@ -111,7 +162,8 @@ impl BuilderMethod {
                 continue;
             }
             let preparation = if kind == 0 {
-                ligation::Preparation::Digest {
+                preparation::Preparation::Digest {
+                    generation: None,
                     enzymes: vec!["ecori".into()],
                     fragment_index: 0,
                     conditions: None,
@@ -122,7 +174,7 @@ impl BuilderMethod {
                     end_treatment: None,
                 }
             } else {
-                ligation::Preparation::Pcr {
+                preparation::Preparation::Pcr {
                     tail: if kind == 2 {
                         Some(if index == 0 {
                             TailingBase::T
@@ -133,24 +185,28 @@ impl BuilderMethod {
                         None
                     },
                     phosphorylate: true,
+                    primers: None,
                 }
             };
-            settings.preparations.push(ligation::ComponentPreparation {
-                component: component.clone(),
-                preparation,
-            });
+            settings
+                .preparations
+                .push(preparation::ComponentPreparation {
+                    component: component.clone(),
+                    preparation,
+                });
         }
     }
     pub fn uses_supporting_component(&self, id: &str) -> bool {
         match self {
             Self::Annealing(settings)=>settings.bottom==id,
+            Self::Topo(settings)=>settings.sources.iter().any(|binding|matches!(&binding.source, Source::Input(source) if source==id)),
             Self::Recombination(settings)=>settings.sources.iter().any(|source|source==id),
-            _=>self.ligation_settings().is_some_and(|settings|settings.preparations.iter().any(|entry|matches!(&entry.preparation,ligation::Preparation::Anneal {bottom,..} if bottom==id))),
+            _=>self.ligation_settings().is_some_and(|settings|settings.preparations.iter().any(|entry|matches!(&entry.preparation,preparation::Preparation::Anneal {bottom,..} if bottom==id))),
         }
     }
     pub fn validate(&self) -> Result<(), String> {
         match self {
-            Self::PcrOverlap { overlap, .. } => overlap::validate(*overlap),
+            Self::Overlap(settings) => settings.validate(),
             Self::GoldenGate(settings) => settings.validate(),
             Self::Mutagenesis(settings) => settings.validate(),
             Self::RestrictionLigation(settings)
@@ -158,6 +214,7 @@ impl BuilderMethod {
             | Self::TaCloning(settings) => settings.validate(),
             Self::Recombination(settings) => settings.validate(),
             Self::Annealing(settings) => settings.validate(),
+            Self::Topo(settings) => settings.validate(),
         }
     }
 }
@@ -174,6 +231,12 @@ pub struct Builder {
 #[serde(deny_unknown_fields)]
 pub struct Workflow {
     pub name: String,
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    pub source_context: Option<crate::documents::workspace::Workspace>,
+    #[serde(
+        deserialize_with = "collagene_model::decode::bounded_vec::<_, topo::PreparationDeclaration, 256>"
+    )]
+    pub topo_preparations: Vec<topo::PreparationDeclaration>,
     #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Component, 32>")]
     pub components: Vec<Component>,
     pub builder: Option<Builder>,
@@ -198,6 +261,8 @@ impl Workflow {
                 steps: vec![],
             },
             name,
+            source_context: None,
+            topo_preparations: Vec::new(),
             components: vec![],
             builder: Some(Builder {
                 enabled: true,
@@ -218,15 +283,18 @@ impl Workflow {
         }
         if builder.method.is_none() {
             self.plan.steps.clear();
+            self.prune_topo_preparations()?;
             return Ok(());
         }
         match self.generate() {
             Ok(steps) => {
                 self.plan.steps = steps;
+                self.prune_topo_preparations()?;
                 Ok(())
             }
             Err(error) => {
                 self.plan.steps.clear();
+                self.prune_topo_preparations()?;
                 Err(error)
             }
         }
@@ -242,6 +310,7 @@ impl Workflow {
         if let Some(builder) = &mut next.builder {
             builder.enabled = false;
         }
+        next.prune_topo_preparations()?;
         next.validate()?;
         *self = next;
         Ok(())
@@ -288,12 +357,15 @@ impl Workflow {
         let label = format!("{} · {}–{}", source.name, start + 1, end);
         self.components.push(Component {
             id: id.clone(),
+            parent_input: None,
             label,
             document,
             event,
             start,
             end,
             reverse,
+            digest_capture: None,
+            material_origin: None,
         });
         self.plan.inputs.push(PlanInput {
             id,
@@ -307,6 +379,40 @@ impl Workflow {
             .iter()
             .find(|c| c.id == id)
             .ok_or_else(|| "Component is unavailable.".into())
+    }
+    /// Follow explicit source edges. Model equality checks the claimed edge;
+    /// equality never discovers ancestry or establishes physical material.
+    pub fn source_input(&self, input: &str) -> Result<&str, String> {
+        let mut current = self
+            .plan
+            .inputs
+            .iter()
+            .find(|source| source.id == input)
+            .ok_or("Captured input is unavailable.")?;
+        let mut seen = std::collections::BTreeSet::new();
+        loop {
+            if !seen.insert(current.id.as_str()) {
+                return Err("Source-derived component edges must be acyclic.".into());
+            }
+            let Some(parent) = self
+                .components
+                .iter()
+                .find(|component| component.id == current.id)
+                .and_then(|component| component.parent_input.as_ref())
+            else {
+                return Ok(&current.id);
+            };
+            let original = self
+                .plan
+                .inputs
+                .iter()
+                .find(|source| source.id == *parent)
+                .ok_or("The component's parent source is unavailable.")?;
+            if original.revision != current.revision {
+                return Err("A source-derived component changed its frozen source model.".into());
+            }
+            current = original;
+        }
     }
     pub fn piece(&self, id: &str, reverse: bool) -> Result<String, String> {
         let c = self.component(id)?;
@@ -327,7 +433,7 @@ impl Workflow {
         }
     }
 
-    pub fn intended_flanks(&self, component: &str) -> Option<&ligation::PrimerTails> {
+    pub fn intended_flanks(&self, component: &str) -> Option<&preparation::PrimerTails> {
         let settings = self
             .builder
             .as_ref()?
@@ -340,7 +446,7 @@ impl Workflow {
             .find(|entry| entry.component == component)?
             .preparation
         {
-            ligation::Preparation::Digest { product_flanks, .. } => product_flanks.as_ref(),
+            preparation::Preparation::Digest { product_flanks, .. } => product_flanks.as_ref(),
             _ => None,
         }
     }
@@ -360,9 +466,11 @@ impl Workflow {
             .find(|entry| entry.component == component)?
             .preparation
         {
-            ligation::Preparation::Digest { tail, .. }
-            | ligation::Preparation::Pcr { tail, .. } => *tail,
-            ligation::Preparation::Anneal { .. } => None,
+            preparation::Preparation::Digest { tail, .. }
+            | preparation::Preparation::Pcr { tail, .. } => *tail,
+            preparation::Preparation::Anneal { .. } | preparation::Preparation::Supplied { .. } => {
+                None
+            }
         }
     }
     #[cfg(not(target_arch = "wasm32"))]
@@ -485,19 +593,64 @@ impl Workflow {
             component: component.id,
             reverse: component.reverse,
         });
+        self.ensure_preparations();
+        Ok(())
+    }
+    /// Seed placed components from their frozen digest capture before applying
+    /// method defaults. Existing recipes are deliberate builder state.
+    pub fn ensure_preparations(&mut self) {
+        let Some(builder) = self.builder.as_mut() else {
+            return;
+        };
         let components = builder
             .arrangement
             .iter()
             .filter_map(|placement| match placement {
                 Placement::Component { component, .. } => Some(component.clone()),
-                _ => None,
+                Placement::Spacer { .. } => None,
             })
             .collect::<Vec<_>>();
-        if let Some(method) = &mut builder.method {
-            method.prepare_components(&components);
+        let Some(method) = builder.method.as_mut() else {
+            return;
+        };
+        if let Some(preparations) = method.preparations_mut() {
+            for id in &components {
+                if preparations.iter().any(|entry| entry.component == *id) {
+                    continue;
+                }
+                let Some(capture) = self
+                    .components
+                    .iter()
+                    .find(|component| component.id == *id)
+                    .and_then(|component| component.digest_capture.as_ref())
+                else {
+                    continue;
+                };
+                preparations.push(preparation::ComponentPreparation {
+                    component: id.clone(),
+                    preparation: preparation::Preparation::Digest {
+                        generation: None,
+                        enzymes: capture
+                            .recipe
+                            .selection
+                            .enzymes
+                            .iter()
+                            .map(|enzyme| enzyme.id.clone())
+                            .collect(),
+                        fragment_index: capture.fragment_index,
+                        conditions: capture.recipe.conditions.clone(),
+                        pcr: None,
+                        product_flanks: None,
+                        repair: None,
+                        tail: None,
+                        end_treatment: None,
+                    },
+                });
+            }
         }
-        Ok(())
+        method.prepare_components(&components);
     }
+
     pub fn add_spacer(&mut self, bases: &str) -> Result<(), String> {
         let bases = Sequence::dna(bases).map_err(|e| e.to_string())?;
         if bases.is_empty() || bases.len() > 1000 {
@@ -514,23 +667,37 @@ impl Workflow {
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn generate(&self) -> Result<Vec<Operation>, String> {
+        let sources = native_sources::NativeSources::frozen(self);
+        self.generate_with_sources(&sources)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn generate_with_sources(
+        &self,
+        sources: &native_sources::NativeSources<'_>,
+    ) -> Result<Vec<Operation>, String> {
         self.target()?;
         let builder = self.builder.as_ref().ok_or("No builder attached.")?;
         match builder.method.as_ref().ok_or("Choose a cloning method.")? {
-            BuilderMethod::PcrOverlap { method, overlap } => {
-                overlap::compile(self, *method, *overlap)
-            }
-            BuilderMethod::GoldenGate(settings) => settings.compile(self),
-            BuilderMethod::Mutagenesis(settings) => settings.compile(self),
+            BuilderMethod::Overlap(settings) => settings.compile_with_sources(self, sources),
+            BuilderMethod::GoldenGate(settings) => settings.compile_with_sources(self, sources),
+            BuilderMethod::Mutagenesis(settings) => settings.compile_with_sources(self, sources),
             BuilderMethod::RestrictionLigation(settings)
             | BuilderMethod::BluntLigation(settings)
-            | BuilderMethod::TaCloning(settings) => settings.compile(self),
-            BuilderMethod::Recombination(settings) => settings.compile(self),
+            | BuilderMethod::TaCloning(settings) => settings.compile_with_sources(self, sources),
+            BuilderMethod::Recombination(settings) => settings.compile_with_sources(self, sources),
             BuilderMethod::Annealing(settings) => settings.compile(self),
+            BuilderMethod::Topo(settings) => settings.compile_with_sources(self, sources),
         }
     }
 
     pub fn remove_component(&mut self, id: &str) -> Result<(), String> {
+        if self
+            .components
+            .iter()
+            .any(|component| component.parent_input.as_deref() == Some(id))
+        {
+            return Err("Remove the source-derived pieces before removing their source.".into());
+        }
         if !self.builder_enabled()
             && self.plan.steps.iter().any(|op| {
                 op.sources()
@@ -561,6 +728,69 @@ impl Workflow {
         }
         Ok(())
     }
+    /// Checked TOPO acceptance consumes an independently declared target. A
+    /// workflow-only calculation must never substitute its comparison placeholder.
+    pub fn validate_manual_target(&self) -> Result<(), String> {
+        if !self.builder_enabled()
+            && self
+                .plan
+                .steps
+                .iter()
+                .any(|operation| matches!(operation, Operation::CheckedTopo { .. }))
+        {
+            return Err("Convert checked TOPO to a TOPO projection before editing stages.".into());
+        }
+        Ok(())
+    }
+    /// Explicitly withdraw target acceptance while retaining the exact physical
+    /// preparation, selected component and seed. Projection grants no downstream
+    /// duplex authority; native processing remains a separate operation.
+    pub fn convert_topo_projection(&mut self, index: usize) -> Result<(), String> {
+        let preparation = if self.builder_enabled() {
+            self.builder
+                .as_ref()
+                .and_then(|b| b.method.as_ref())
+                .and_then(|method| match method {
+                    BuilderMethod::Topo(settings) => settings.preparation.clone(),
+                    _ => None,
+                })
+        } else {
+            None
+        };
+        let operation = match self
+            .plan
+            .steps
+            .get(index)
+            .cloned()
+            .ok_or("Step unavailable.")?
+        {
+            Operation::CheckedTopo {
+                sources,
+                request,
+                selection,
+                ..
+            } => Operation::Topo {
+                sources,
+                request,
+                selection,
+            },
+            _ => return Err("Choose a checked TOPO step.".into()),
+        };
+        let mut next = self.clone();
+        if let (Some(preparation), Operation::Topo { request, .. }) = (preparation, &operation) {
+            next.remember_topo_preparation(preparation, request)?;
+        }
+        next.plan = next
+            .plan
+            .replaced(index, operation)
+            .map_err(|error| error.to_string())?;
+        if let Some(builder) = &mut next.builder {
+            builder.enabled = false;
+        }
+        next.validate_structure()?;
+        *self = next;
+        Ok(())
+    }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn request(&self) -> Result<(DesignPlan, Molecule), String> {
         self.validate()?;
@@ -568,6 +798,7 @@ impl Workflow {
     }
     #[cfg(not(target_arch = "wasm32"))]
     fn request_context(&self) -> Result<(DesignPlan, Molecule), String> {
+        self.validate_manual_target()?;
         if self.plan.steps.is_empty() {
             return Err("Add experimental steps first.".into());
         }
@@ -632,6 +863,11 @@ impl Workflow {
         }
     }
     pub fn validate_structure(&self) -> Result<(), String> {
+        self.validate_topo_preparations()?;
+        if let Some(context) = &self.source_context {
+            crate::material::workflow_sources::validate_context(context)
+                .map_err(|error| error.to_string())?;
+        }
         if self.name.trim().is_empty()
             || self.name.len() > 256
             || self.components.len() > 32
@@ -663,11 +899,79 @@ impl Workflow {
                 || c.document.len() > 512
                 || c.event.len() > 512
                 || !ids.insert(&c.id)
+                || c.parent_input
+                    .as_ref()
+                    .is_some_and(|id| id.is_empty() || id.len() > 256)
                 || c.start >= c.end
             {
                 return Err("Invalid captured component.".into());
             }
             self.piece(&c.id, c.reverse)?;
+            if c.parent_input.is_some() {
+                let root = self.source_input(&c.id)?;
+                if let Some(claimed) = &c.material_origin {
+                    let actual = self
+                        .source_material_origin(root)
+                        .ok_or("A source-derived piece cannot introduce a material origin.")?;
+                    if crate::encoding::bounded_json::hash(claimed).map_err(|e| e.to_string())?
+                        != crate::encoding::bounded_json::hash(actual).map_err(|e| e.to_string())?
+                    {
+                        return Err("A source-derived piece changed its material origin.".into());
+                    }
+                }
+
+                if let Some(claimed) = &c.digest_capture {
+                    let actual = self
+                        .components
+                        .iter()
+                        .find(|component| component.id == root)
+                        .and_then(|component| component.digest_capture.as_ref())
+                        .ok_or("A source-derived piece cannot introduce a digest origin.")?;
+                    if crate::encoding::bounded_json::hash(claimed).map_err(|e| e.to_string())?
+                        != crate::encoding::bounded_json::hash(actual).map_err(|e| e.to_string())?
+                    {
+                        return Err("A source-derived piece changed its digest origin.".into());
+                    }
+                }
+                let parent = self
+                    .components
+                    .iter()
+                    .find(|parent| Some(&parent.id) == c.parent_input.as_ref());
+                if parent
+                    .is_some_and(|parent| parent.document != c.document || parent.event != c.event)
+                    || parent.is_none() && (!c.document.is_empty() || !c.event.is_empty())
+                {
+                    return Err(
+                        "A source-derived component cannot claim another document or event.".into(),
+                    );
+                }
+            }
+
+            if let Some(origin) = &c.material_origin {
+                origin
+                    .validate_documentary()
+                    .map_err(|error| error.to_string())?;
+                let source = self
+                    .plan
+                    .inputs
+                    .iter()
+                    .find(|input| input.id == c.id)
+                    .ok_or("Captured source is unavailable.")?;
+                if origin.event().revision != source.revision {
+                    return Err("Saved material origin differs from the frozen source.".into());
+                }
+            }
+            if let Some(capture) = &c.digest_capture {
+                let source = self
+                    .plan
+                    .inputs
+                    .iter()
+                    .find(|input| input.id == c.id)
+                    .ok_or("Captured source is unavailable.")?;
+                capture.validate_source(&source.molecule)?;
+                #[cfg(not(target_arch = "wasm32"))]
+                capture.validate_native(&source.molecule)?;
+            }
         }
         if let Some(builder) = &self.builder {
             if let Some(method) = &builder.method {
@@ -779,7 +1083,7 @@ pub fn reverse_complement(s: &str) -> Result<String, String> {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum BuilderChoices {
-    Ligation(
+    Preparations(
         #[serde(
             deserialize_with = "collagene_model::decode::bounded_vec::<_, ligation::ComponentChoices, 32>"
         )]
@@ -788,6 +1092,12 @@ pub enum BuilderChoices {
     Recombination {
         #[serde(deserialize_with = "crate::encoding::required_option")]
         choices: Option<recombination::Choices>,
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        error: Option<String>,
+    },
+    Topo {
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        choices: Option<topo::Choices>,
         #[serde(deserialize_with = "crate::encoding::required_option")]
         error: Option<String>,
     },
@@ -812,7 +1122,7 @@ impl BuilderChoices {
                 .is_some_and(|message| !message.is_empty() && message.len() <= 4096)
         };
         match (self, method) {
-            (Self::Ligation(rows), method) if method.ligation_settings().is_some() => {
+            (Self::Preparations(rows), method) if method.preparations().is_some() => {
                 if rows.len() > 32 {
                     return Err("Too many fragment previews.".into());
                 }
@@ -838,32 +1148,67 @@ impl BuilderChoices {
                     _ => return Err("Invalid annealing choices.".into()),
                 }
             }
+            (Self::Topo { choices, error }, BuilderMethod::Topo(settings)) => {
+                match (choices, error) {
+                    (Some(choices), None) => choices.validate_receipt(workflow, settings)?,
+                    (None, _) if error_ok(error) => (),
+                    _ => return Err("Invalid TOPO choices.".into()),
+                }
+            }
             _ => return Err("Preparation choices belong to another method.".into()),
         }
         Ok(())
     }
     #[cfg(not(target_arch = "wasm32"))]
     fn calculate(workflow: &Workflow) -> Option<Self> {
+        let sources = native_sources::NativeSources::frozen(workflow);
+        Self::calculate_with_sources(workflow, &sources)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn calculate_with_sources(
+        workflow: &Workflow,
+        sources: &native_sources::NativeSources<'_>,
+    ) -> Option<Self> {
         let method = workflow
             .builder
             .as_ref()
             .filter(|builder| builder.enabled)?
             .method
             .as_ref()?;
-        if let Some(settings) = method.ligation_settings() {
-            return Some(Self::Ligation(settings.choices(workflow)));
+        if let Some(preparations) = method.preparations() {
+            let settings = ligation::Settings {
+                preparations: preparations.to_vec(),
+                ..Default::default()
+            };
+            return Some(Self::Preparations(
+                settings.choices_with_sources(workflow, sources),
+            ));
         }
         match method {
-            BuilderMethod::Recombination(settings) => Some(match settings.choices(workflow) {
-                Ok(choices) => Self::Recombination {
-                    choices: Some(choices),
-                    error: None,
-                },
-                Err(error) => Self::Recombination {
-                    choices: None,
-                    error: Some(error),
-                },
-            }),
+            BuilderMethod::Topo(settings) => {
+                Some(match settings.choices_with_sources(workflow, sources) {
+                    Ok(choices) => Self::Topo {
+                        choices: Some(choices),
+                        error: None,
+                    },
+                    Err(error) => Self::Topo {
+                        choices: None,
+                        error: Some(error),
+                    },
+                })
+            }
+            BuilderMethod::Recombination(settings) => {
+                Some(match settings.choices_with_sources(workflow, sources) {
+                    Ok(choices) => Self::Recombination {
+                        choices: Some(choices),
+                        error: None,
+                    },
+                    Err(error) => Self::Recombination {
+                        choices: None,
+                        error: Some(error),
+                    },
+                })
+            }
             BuilderMethod::Annealing(settings) => Some(match settings.choices(workflow) {
                 Ok(choices) => Self::Annealing {
                     choices: Some(choices),
@@ -900,10 +1245,12 @@ impl ResolvedWorkflow {
             .filter(|builder| builder.enabled)
             .and_then(|builder| builder.method.as_ref())
             .is_some_and(|method| {
-                method.ligation_settings().is_some()
+                method.preparations().is_some()
                     || matches!(
                         method,
-                        BuilderMethod::Recombination(_) | BuilderMethod::Annealing(_)
+                        BuilderMethod::Recombination(_)
+                            | BuilderMethod::Annealing(_)
+                            | BuilderMethod::Topo(_)
                     )
             });
         if needs_choices != self.choices.is_some() {

@@ -413,16 +413,22 @@ impl Report {
         {
             return Err(bad("reaction plan/preparation receipt changed"));
         }
-        for product in self
-            .verification
-            .steps
-            .iter()
-            .filter_map(|step| step.product.as_ref())
-        {
+        let producers = plan.producer_revisions()?;
+        for (index, product) in self.verification.steps.iter().filter_map(|step| {
+            step.product
+                .as_ref()
+                .map(|product| (step.step_index, product))
+        }) {
             collagene_model::bounds::model_preflight(&[product])?;
             product.validate()?;
-            if product.metadata.get("plan_revision") != Some(&self.verification.plan_revision) {
-                return Err(bad("preparation product belongs to another plan"));
+            let producer = producers
+                .get(index)
+                .and_then(Option::as_ref)
+                .ok_or_else(|| bad("preparation product has an invalid step index"))?;
+            if product.metadata.get("producer_revision") != Some(producer)
+                || product.metadata.get("engine_version") != Some(&self.verification.engine_version)
+            {
+                return Err(bad("preparation product belongs to another producer"));
             }
         }
         if let Some(pool) = &self.pool {

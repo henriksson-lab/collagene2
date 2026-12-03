@@ -207,6 +207,7 @@ fn stale_bindings_wrong_target_and_empty_oligo_collection_are_atomic_errors() {
     assert!(finalize_revision(&w, &p, binding(&w, 1), vec![], &Options::default()).is_err());
     let (w, mut no_primers) = fixture();
     no_primers.steps = vec![Operation::DeclareSourceTermini {
+        generation: None,
         template: Source::Input("source".into()),
         left: collagene_core::chemistry::Terminus::CLEAVED,
         right: collagene_core::chemistry::Terminus::CLEAVED,

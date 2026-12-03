@@ -129,6 +129,8 @@ impl Request {
             AnalysisJob::ResolveCombinatorialPool { workspace, .. }
             | AnalysisJob::CaptureDigestSetup { workspace, .. }
             | AnalysisJob::CaptureDocumentaryOrigins { workspace, .. } => Some(workspace.as_ref()),
+            AnalysisJob::WorkflowCapture { request } => Some(&request.workspace),
+            AnalysisJob::WorkflowProducts { request } => Some(&request.workspace),
             _ => None,
         };
         if let Some(workspace) = workspace {
@@ -250,10 +252,47 @@ impl Request {
                     return Err(Error::Format("Sequence export source changed".into()));
                 }
             }
-            AnalysisJob::ResolveWorkflow { workflow } | AnalysisJob::SaveWorkflow { workflow } => {
+            AnalysisJob::ResolveWorkflow { workflow }
+            | AnalysisJob::SaveWorkflow { workflow }
+            | AnalysisJob::ExportWorkflowProtocol { workflow, .. } => {
                 workflow.validate_structure().map_err(Error::Format)?;
                 if workflow.fingerprint().map_err(Error::Format)? != self.revision {
                     return Err(Error::Format("Workflow request source changed".into()));
+                }
+            }
+            AnalysisJob::WorkflowPrimers { request } => {
+                if request.revision().map_err(Error::Format)? != self.revision {
+                    return Err(Error::Format("Workflow primer source changed".into()));
+                }
+            }
+            AnalysisJob::WorkflowMethodStage { request } => {
+                if request.revision().map_err(Error::Format)? != self.revision {
+                    return Err(Error::Format("Workflow stage source changed".into()));
+                }
+            }
+            AnalysisJob::WorkflowCatalogDigest { request } => {
+                if request.revision().map_err(Error::Format)? != self.revision {
+                    return Err(Error::Format("Workflow digest source changed".into()));
+                }
+            }
+            AnalysisJob::WorkflowEnzymes { request } => {
+                if request.fingerprint().map_err(Error::Format)? != self.revision {
+                    return Err(Error::Format("Workflow enzyme source changed".into()));
+                }
+            }
+            AnalysisJob::WorkflowAuthoring { request } => {
+                if request.revision().map_err(Error::Format)? != self.revision {
+                    return Err(Error::Format("Workflow graph changed".into()));
+                }
+            }
+            AnalysisJob::WorkflowCapture { request } => {
+                if request.revision()? != self.revision {
+                    return Err(Error::Format("Workflow capture source changed".into()));
+                }
+            }
+            AnalysisJob::WorkflowProducts { request } => {
+                if request.revision()? != self.revision {
+                    return Err(Error::Format("Workflow product source changed".into()));
                 }
             }
             AnalysisJob::LoadWorkflow { bytes } => {
@@ -1388,6 +1427,14 @@ impl Request {
                 | AnalysisJob::OligoFile { .. }
                 | AnalysisJob::ImportSequenceFile { .. }
                 | AnalysisJob::ExportSequenceFile { .. }
+                | AnalysisJob::ExportWorkflowProtocol { .. }
+                | AnalysisJob::WorkflowCatalogDigest { .. }
+                | AnalysisJob::WorkflowMethodStage { .. }
+                | AnalysisJob::WorkflowPrimers { .. }
+                | AnalysisJob::WorkflowEnzymes { .. }
+                | AnalysisJob::WorkflowAuthoring { .. }
+                | AnalysisJob::WorkflowCapture { .. }
+                | AnalysisJob::WorkflowProducts { .. }
                 | AnalysisJob::ResolveWorkflow { .. }
                 | AnalysisJob::LoadWorkflow { .. }
                 | AnalysisJob::SaveWorkflow { .. }

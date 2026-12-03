@@ -10,3 +10,5 @@ pub mod raster;
 pub mod svg;
 
 pub(crate) mod standard_review;
+
+pub mod workflow_protocol;

@@ -20,6 +20,7 @@ fn payload(payload: store::Payload) -> HostResult<wire::Payload> {
         kind: match payload.kind {
             store::PayloadKind::NativeDocument => wire::PayloadKind::NativeDocument,
             store::PayloadKind::WorkspaceArchive => wire::PayloadKind::WorkspaceArchive,
+            store::PayloadKind::CloningWorkflow => wire::PayloadKind::CloningWorkflow,
         },
         bytes: wire::Blob::new(payload.bytes).map_err(|_| HostError::Unavailable)?,
         archive_hash: wire::Digest::new(payload.archive_hash.as_str())

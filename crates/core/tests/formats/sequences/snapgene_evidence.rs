@@ -134,7 +134,7 @@ fn observed_compressed_snapshots_match_the_separate_standard_sequences_without_n
     );
     assert_eq!(result.history[0].circular, Some(true));
     assert!(result.authority.contains("not native verified runs"));
-    assert!(!molecule.metadata.contains_key("plan_revision"));
+    assert!(!molecule.metadata.contains_key("producer_revision"));
     assert_eq!(snapgene::original_snapgene_bytes(molecule).unwrap(), bytes);
 }
 #[test]
@@ -308,7 +308,7 @@ fn source_inspection_worker_binds_document_exports_plain_oligos_and_keeps_snapsh
     assert!(
         !reference.molecules[0]
             .metadata
-            .contains_key("plan_revision")
+            .contains_key("producer_revision")
     );
     assert!(
         report

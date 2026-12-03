@@ -1,4 +1,4 @@
-//! Additive cloning-workflow prototype; native operations remain owned by core.
+//! Cloning workflow documents; scientific operations remain native.
 #[cfg(target_arch = "wasm32")]
 mod design_view;
 #[cfg(any(target_arch = "wasm32", test))]
@@ -22,3 +22,16 @@ mod method_view;
 mod mutagenesis_view;
 #[cfg(target_arch = "wasm32")]
 mod recombination_view;
+
+#[cfg(target_arch = "wasm32")]
+mod enzyme_view;
+
+#[cfg(target_arch = "wasm32")]
+mod primer_controls;
+#[cfg(target_arch = "wasm32")]
+mod stage_editor;
+#[cfg(target_arch = "wasm32")]
+mod topo_controls;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod products;

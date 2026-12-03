@@ -1,41 +1,37 @@
 # Collagene 2 implementation status
 
-The Workflow builder now supports PCR + HiFi/Gibson/In-Fusion, restriction and
-ligation, Golden Gate, Gateway BP/LR, TA/blunt cloning, oligo annealing and PCR
-mutagenesis. It generates the existing typed native workflow from selected
-sources, primers, fragment choices and declared edits. Builder/workflow consistency
-is checked automatically; workflow-only authoring remains available. Component and
-result maps retain orientation, annotations and optional relative scaling.
+The Workflow builder supports PCR + HiFi/Gibson/In-Fusion, restriction/ligation,
+Golden Gate, Gateway BP/LR, TA/blunt cloning, oligo annealing, PCR mutagenesis and
+TOPO. Compatible methods accept mixed PCR, actual restriction fragments, supplied
+linear DNA and designed synthetic substrates. Primer/tail and junction settings
+remain part of the enabled builder declaration; native algorithms check its
+single typed workflow against the independently intended construct.
 
-The Protocol tab shows ordered instructions and offers HTML/PDF downloads from
-the same native protocol owner. Intended paths and alternative products remain
-available. Protocol previews and exports are bound to the current workflow;
-changed sources or settings invalidate earlier results. Browser HTML previews are
-sandboxed. In-Fusion retains its explicit downstream rescue step; Golden Gate
-builder generation currently targets circular constructs.
+Workflow documents share sequence tabs, autosave and library folders. They retain
+selected source history, preserve dirty local branches during synchronization and
+use the same native engine offline in Tauri. Native publication creates annotated
+sequence documents with material/provenance status that can be reused in later
+workflows. Typed intermediate dependencies and temporary later-stage builders
+support multi-stage designs without a second saved plan. Direct authoring remains
+available; a full graph editor and workflow-tab MCP integration are deferred.
 
-Scientific execution, file parsing and generated exports run in the native
-HTTP/Tauri host. The browser keeps rendering, editing, compact catalog metadata
-and lightweight receipt checks. Native admission retains full source validation.
-Tauri uses the same engine offline. The scientific WASM worker is removed.
-The current internal workflow encoding is4 and calculation schema161; unsupported
-older internal versions are rejected directly. Native, WASM and desktop checks and82 distinct focused native cases pass. The
-frontend staging/payload gates pass. An isolated desktop-browser check exercised
-member connection, native import, HiFi workflow generation, protocol preview,
-HTML/PDF downloads and refresh after editing, with no console errors. The matching
-frontend/backend is deployed at http://beagle:8082. The normal development WASM
-is80.47 MB raw and22.67 MB as actually served with gzip; no scientific worker
-is downloaded. [Integration record](audits/common-workflows-current.md).
+The Protocol tab and native HTML/PDF exports retain intended paths and supported
+alternatives. Source or setting changes invalidate current results; reopening saved
+results never establishes fresh verification. Browser HTML previews are sandboxed.
+In-Fusion retains its downstream rescue step; Golden Gate builder generation
+currently targets circular constructs.
 
-The current browser-session follow-up adds application-level sign-in before the
-workspace opens, keeps authentication independent of sidebar visibility, and
-retains the mounted workspace during reauthentication. Tauri still opens its
-local database offline. Add all components is shown when a construct has no
-component placements. The final WASM check, layout audit, staging and isolated browser check pass.
-Rejected keys remain gated; sidebar hiding retains the session; signing back in
-preserves the workflow and refreshes its protocol. HTML/PDF downloads pass with no
-console errors. The follow-up is deployed on8082. Mixed PCR/restriction preparation
-for overlap assembly and component-map enzyme selection are queued in the plan.
+Scientific generation, parsing and export run in the native HTTP/Tauri host.
+The browser keeps rendering, editing, compact catalog metadata and lightweight
+receipt checks. Current internal versions are workflow 6, worker 164, candidate 47,
+plan 45 and science 51; unsupported internal versions are rejected directly.
+
+Workflow priorities 1–6 are implemented and deployed at http://beagle:8082 with
+development authentication disabled. Native/server/offline-host compilation, the
+WASM check,133 distinct focused cases, static staging/payload gates and scoped
+HTTP asset delivery checks pass. [Current integration record](audits/workflow-documents-current.md).
+The user's inspection remains primary graphical acceptance. Earlier common-method
+and account checks are recorded in their respective audit documents.
 
 Catalog startup is fixed for alternate listener hostnames. Public catalog downloads
 have the same reachability as GUI assets; authenticated lab APIs retain their

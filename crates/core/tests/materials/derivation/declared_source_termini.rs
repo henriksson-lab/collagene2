@@ -24,6 +24,7 @@ fn terminus(five_prime: FivePrime, three_prime: ThreePrime) -> Terminus {
 }
 fn declaration(id: &str, t: Terminus) -> Operation {
     Operation::DeclareSourceTermini {
+        generation: None,
         template: Source::Input(id.into()),
         left: t,
         right: t,
@@ -156,6 +157,7 @@ fn descendants_circles_and_restrictive_markers_cannot_be_promoted_by_declaration
             treatment: chemistry::EndTreatment::Phosphorylate,
         },
         Operation::DeclareSourceTermini {
+            generation: None,
             template: Source::Step(0),
             left: known,
             right: known,

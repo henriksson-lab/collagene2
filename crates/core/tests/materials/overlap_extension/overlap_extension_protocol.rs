@@ -417,11 +417,13 @@ fn competing_terminal_pairings_remain_incomplete_after_outer_pcr() {
         ],
         steps: vec![
             Operation::DeclareSourceTermini {
+                generation: None,
                 template: Source::Input("left".into()),
                 left: collagene_core::chemistry::Terminus::PCR,
                 right: collagene_core::chemistry::Terminus::PCR,
             },
             Operation::DeclareSourceTermini {
+                generation: None,
                 template: Source::Input("right".into()),
                 left: collagene_core::chemistry::Terminus::PCR,
                 right: collagene_core::chemistry::Terminus::PCR,

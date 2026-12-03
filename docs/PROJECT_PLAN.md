@@ -1,6 +1,8 @@
 # Collagene 2 product and architecture plan
 
-Current implementation priorities updated: 2 December 2026.
+Current implementation priorities updated: 3 December 2026.
+
+Current internal formats: workflow 6, worker 164, candidate 47, plan 45; scientific engine 51. Unsupported internal versions are rejected.
 
 Related research: [Open source molecular cloning software comparison](OPEN_SOURCE_LANDSCAPE.md). The survey is retained for context; its projects are not implementation foundations.
 
@@ -33,9 +35,9 @@ configuration; enable/disable controls are hidden. Workflow-only documents open
 Workflow directly. Component/result maps show captured annotations and respond to
 Reverse. Relative scale beside Circular product gives component/result maps a
 shared base-pair scale. Workflow files are explicitly versioned; unsupported
-internal versions are rejected without compatibility adapters. A graph editor and database/MCP integration of these tabs remain deferred.
+internal versions are rejected without compatibility adapters. A full graph editor and MCP integration of these tabs remain deferred; workflow document persistence is in the active goal.
 
-## Current goal — common Workflow builder methods and protocol viewer
+## Completed batch — common Workflow builder methods and protocol viewer
 
 Authorized 2 December 2026, after fixing catalog startup. Public catalog downloads
 now behave like public GUI assets on alternate listener hostnames, without CORS
@@ -170,10 +172,64 @@ with authentication disabled. Public account-configuration checks confirm that
 mode. A live institutional provider remains operator configuration, not a tested
 connection. [Integration record](audits/accounts-current.md).
 
-## Workflow completion gaps — current priority order
+## Completed goal — workflow priorities 1–6
 
-The common-method scientific generators and protocol preview/export are integrated;
-the complete workflow document experience still needs the following work:
+Authorized 2 December 2026. Implement priorities 1–6 below as one integrated
+workflow-document batch. Priorities 7–8 remain outside this goal except for
+strict dependencies. Development authentication stays disabled on this workstation
+until explicitly requested otherwise.
+
+Parallel ownership covers common native component preparation and guided primer
+overrides, source-bound enzyme selection and digest handoff, workflow persistence
+and shared-library synchronization, and manual dependency-graph authoring/TOPO.
+Integration adds native product capture, the web controls and current transport
+callers. Keep one typed concrete DesignPlan and independent builder declarations;
+unsupported internal encodings are rejected, without compatibility adapters.
+
+Acceptance requires mixed preparations with actual strand geometry; source-bound
+digest reuse and whole-source unique-cutter filtering; opening annotated products
+with retained historical provenance and reusing them; primer/tail/junction edits
+that keep an enabled builder consistent; dependency-safe multi-stage edits and
+branches; and workflow autosave/library/offline round trips with dirty local work
+preserved. Saved receipts never become fresh verification merely by reopening.
+Use focused native cases plus native/WASM compilation for the integrated batch,
+then deliver the development preview. The user's product inspection is the primary
+graphical acceptance; a full graph editor is not required.
+
+Integration source now includes common component preparations, source-bound enzyme
+shortlists and digest capture, guided primer overrides, native product publication,
+dependency-safe manual authoring/TOPO, and workflow autosave/library/offline
+document handling. Portable workflows carry only the selected source-history
+closure; native consumers attest and replay material recipes. The current workflow
+encoding is 6, calculation schema 164, candidate schema 47 and plan schema 45.
+Native/server/offline-host compilation, the WASM interface check and 133 distinct
+focused cases pass. The frontend integrity/native-payload gates and scoped static
+HTTP delivery checks pass. The batch is deployed at http://beagle:8082 with the
+existing database/safe folder and development authentication disabled. The user
+reviews graphical behavior; no browser, CDP or screenshot checks were run.
+[Integration record](audits/workflow-documents-current.md).
+
+The source batch now includes explicit target-free TOPO conversion, catalog-backed
+manual digests and operation-specific settings, existing method builders for later
+stages, final-branch selection and reference-only output labels. TOPO preparation
+declarations retain alternative-orientation information for native protocol output.
+These additions pass the focused integration checks and are included in the
+delivered preview; graphical acceptance remains with the user.
+
+Later-stage configuration reuses the existing Workflow builder declaration in a
+temporary editor. Native preparation binds its components to actual parent inputs
+or prior steps and reconstructs the prefix afresh. Preview and append use an
+explicit ephemeral native source context so known strand chemistry is preserved;
+frozen preview DNA never becomes physical authority. Appending maps typed sources
+and producer indices into the parent's single DesignPlan, preserves branches and
+disables the global builder as a manual edit. Existing material cannot be
+redeclared with different modifications or termini. TOPO projection conversion is
+explicit. The temporary editor creates no database document or second saved plan.
+
+## Workflow completion priorities
+
+Priorities 1–6 are implemented and delivered. Priorities 7–8 remain the next
+workflow-document work:
 
 1. Per-component mixed preparation: PCR, actual restriction fragments, supplied
    linear DNA and designed synthetic fragments in the same assembly.
@@ -189,7 +245,7 @@ the complete workflow document experience still needs the following work:
    overlap controls. Bring remaining existing cloning owners, such as TOPO, into
    the same workflow interface rather than parallel disconnected wizards.
 6. Include workflows in workspace autosave and shared database folders/offline
-   sync, with source-update choices and proper reopen. Remove the12-document
+   sync, with source-update choices and proper reopen. Remove the 12-document
    prototype limit through a real document lifecycle, not another storage format.
 7. Bind MCP/WebMCP operations to the actual workflow documents, including builder
    and workflow-only authoring; underlying scientific tools alone do not provide
@@ -198,9 +254,8 @@ the complete workflow document experience still needs the following work:
    sequence exports so protocols can contain the user's actual setup. Never
    invent missing concentrations, amounts or reaction programs.
 
-Prioritize1–3, then persistence and guided primer editing. Multi-stage dependency
-inspection is necessary; a full graph editor is a later presentation decision and
-need not block the functional work. User review remains the primary GUI acceptance.
+The first six priorities are complete. A full graph editor remains a later
+presentation decision. User review is the primary GUI acceptance.
 
 ## Next workflow extension — mixed fragment preparation
 

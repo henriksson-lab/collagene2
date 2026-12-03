@@ -176,7 +176,7 @@ fn saved_pcr_treatment_restart_exports_one_checked_protocol_with_exact_quantity_
             check_xref(&e.bytes);
             let text = normalized_pdf(&e.bytes);
             for expected in [
-                "Declaredreactionquantities",
+                "Reactionquantities",
                 "Phosphorylate",
                 "AGTCC",
                 "TACGT",

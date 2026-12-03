@@ -389,6 +389,41 @@ pub fn finalize(
     Ok(commit)
 }
 impl Commit {
+    /// Hide auxiliary independent references without altering products or ancestry.
+    pub fn hide_reference_documents(&mut self, documents: &[String]) -> Result<(), Error> {
+        let mut hidden = load_hidden(&self.workspace)?;
+        for id in documents {
+            if id == &self.receipt.construct.document_id
+                || self
+                    .receipt
+                    .run
+                    .products
+                    .iter()
+                    .any(|product| &product.document_id == id)
+                || !self
+                    .workspace
+                    .documents
+                    .iter()
+                    .any(|document| &document.id == id)
+            {
+                return Err(bad("invalid auxiliary reference visibility"));
+            }
+            hidden.insert(id.clone());
+        }
+        self.workspace
+            .attachments
+            .retain(|_, attachment| attachment.kind != VISIBILITY_KIND);
+        attach(
+            &mut self.workspace,
+            VISIBILITY_KIND,
+            "Assembly document visibility".into(),
+            encoded(&Visibility {
+                version: 1,
+                hidden: hidden.into_iter().collect(),
+            })?,
+        )?;
+        self.validate_binding(&self.receipt.context_revision)
+    }
     /// Readonly structure and historical identity check, never a fresh biological verdict.
     pub fn validate_binding(&self, expected: &str) -> Result<(), Error> {
         let r = &self.receipt;

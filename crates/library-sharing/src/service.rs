@@ -11,9 +11,20 @@ use serde::{Deserialize, Serialize};
 pub const MAX_FRAME_BYTES: usize = 128 * 1024 * 1024;
 const MAX_ARCHIVE_BYTES: usize = 64 * 1024 * 1024;
 const HEADER: usize = 42;
-const VERSION: u16 = 1;
+const VERSION: u16 = 2;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Request {
+    CaptureWorkflow {
+        workspace: Workspace,
+        workflow: collagene_core::planning::workflow::Workflow,
+    },
+    DecodeWorkflow {
+        #[serde(
+            serialize_with = "collagene_model::decode::serialize_bytes",
+            deserialize_with = "collagene_model::decode::bounded_bytes::<_, {collagene_core::planning::workflow::MAX_FILE_BYTES}>"
+        )]
+        bytes: Vec<u8>,
+    },
     CapturePublic {
         workspace: Workspace,
         selection: Selection,
@@ -51,6 +62,15 @@ pub enum Request {
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Outcome {
+    WorkflowCaptured {
+        workflow: collagene_core::planning::workflow::Workflow,
+        #[serde(
+            serialize_with = "collagene_model::decode::serialize_bytes",
+            deserialize_with = "collagene_model::decode::bounded_bytes::<_, {collagene_core::planning::workflow::MAX_FILE_BYTES}>"
+        )]
+        bytes: Vec<u8>,
+    },
+    WorkflowDecoded(collagene_core::planning::workflow::Workflow),
     Captured {
         #[serde(
             serialize_with = "collagene_model::decode::serialize_bytes",
@@ -135,6 +155,31 @@ impl Request {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn execute(self) -> Result<Outcome, String> {
         match self {
+            Self::CaptureWorkflow {
+                workspace,
+                mut workflow,
+            } => {
+                workspace.validate().map_err(error)?;
+                workflow.source_context =
+                    crate::workflow_sources::project_workflow_sources(&workspace, &workflow)
+                        .map_err(error)?;
+                if let Some(context) = &workflow.source_context {
+                    crate::workflow_sources::validate_workflow_sources(context, &workflow)
+                        .map_err(error)?;
+                }
+                Ok(Outcome::WorkflowCaptured {
+                    bytes: workflow.encode()?,
+                    workflow,
+                })
+            }
+            Self::DecodeWorkflow { bytes } => {
+                let workflow = collagene_core::planning::workflow::Workflow::decode(&bytes)?;
+                if let Some(context) = &workflow.source_context {
+                    crate::workflow_sources::validate_workflow_sources(context, &workflow)
+                        .map_err(error)?;
+                }
+                Ok(Outcome::WorkflowDecoded(workflow))
+            }
             Self::CapturePublic {
                 workspace,
                 selection,
@@ -266,6 +311,17 @@ impl Request {
 impl Outcome {
     fn validate_receipt(&self) -> Result<(), String> {
         match self {
+            Self::WorkflowCaptured { bytes, workflow } => {
+                if workflow.fingerprint()? != blake3::hash(bytes).to_hex().as_str() {
+                    return Err("Workflow archive changed.".into());
+                }
+                if bytes.is_empty()
+                    || bytes.len() > collagene_core::planning::workflow::MAX_FILE_BYTES
+                {
+                    return Err("Workflow exceeds its size limit.".into());
+                }
+            }
+            Self::WorkflowDecoded(workflow) => workflow.validate_structure()?,
             Self::Captured { archive, selection } => {
                 if archive.len() > MAX_ARCHIVE_BYTES {
                     return Err("Library archive exceeds its limit.".into());

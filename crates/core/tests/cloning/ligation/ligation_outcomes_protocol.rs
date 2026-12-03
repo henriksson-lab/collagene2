@@ -32,6 +32,7 @@ fn fixture() -> (DesignPlan, Molecule) {
     let mut steps = ["a", "b"]
         .into_iter()
         .map(|id| Operation::DeclareSourceTermini {
+            generation: None,
             template: Source::Input(id.into()),
             left: Terminus::CLEAVED,
             right: Terminus::CLEAVED,

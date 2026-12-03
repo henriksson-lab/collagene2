@@ -178,9 +178,38 @@ pub async fn replace_workspace_cancellable(
     previous: &[u8],
     pending: Rc<RefCell<Option<Transaction>>>,
 ) -> Result<(), String> {
+    replace_slots(db, current, previous, pending, false).await
+}
+/// Preserve the exact stored original, including unsupported native versions.
+/// Both slots change atomically only if that original is still current.
+pub async fn recover_workspace_cancellable(
+    db: &Database,
+    current: &[u8],
+    original: &[u8],
+    pending: Rc<RefCell<Option<Transaction>>>,
+) -> Result<(), String> {
+    replace_slots(db, current, original, pending, true).await
+}
+async fn replace_slots(
+    db: &Database,
+    current: &[u8],
+    previous: &[u8],
+    pending: Rc<RefCell<Option<Transaction>>>,
+    retain_current: bool,
+) -> Result<(), String> {
+    if current.is_empty()
+        || current.len() > wire::MAX_ARCHIVE_BYTES
+        || previous.len() > wire::MAX_ARCHIVE_BYTES
+    {
+        return Err("Workspace archive exceeds its storage bound.".into());
+    }
     match db {
         Database::Browser(db) => {
-            browser::replace_workspace_cancellable(db, current, previous, pending).await
+            if retain_current {
+                browser::recover_workspace_cancellable(db, current, previous, pending).await
+            } else {
+                browser::replace_workspace_cancellable(db, current, previous, pending).await
+            }
         }
         Database::Native { state, .. } => {
             let mut request = desktop_rpc::request(wire::Command::ReplaceWorking {
@@ -194,6 +223,31 @@ pub async fn replace_workspace_cancellable(
                 cancelled: cancelled.clone(),
             });
             let mut state = state.lock().await;
+            if retain_current {
+                let original = desktop_rpc::call(wire::Command::ReadWorking {
+                    slot: wire::WorkingSlot::Current,
+                    expected_version: state.working.clone(),
+                })
+                .await;
+                let original = match original {
+                    Ok(original) => original,
+                    Err(error) => {
+                        pending.borrow_mut().take();
+                        return Err(error);
+                    }
+                };
+                match original {
+                    wire::Success::WorkingArchive { archive, .. }
+                        if archive.as_slice() == previous =>
+                    {
+                        ()
+                    }
+                    _ => {
+                        pending.borrow_mut().take();
+                        return Err("Stored workspace changed; reopen recovery.".into());
+                    }
+                }
+            }
             if cancelled.get() {
                 pending.borrow_mut().take();
                 return Err("Workspace replacement cancelled".into());

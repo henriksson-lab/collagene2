@@ -4,6 +4,7 @@ use leptos::prelude::*;
 #[derive(Clone, Copy)]
 pub(crate) struct DocumentTabs {
     session: WorkspaceSession,
+    restored_epoch: StoredValue<Option<u64>>,
     pub(crate) open_tabs: RwSignal<crate::workspace::document_tabs_model::Tabs>,
     pub(crate) has_open_document: Memo<bool>,
 }
@@ -27,6 +28,7 @@ impl DocumentTabs {
             workspace_epoch,
             ..
         } = session;
+        let restored_epoch = StoredValue::new(None::<u64>);
         let tab_epoch = StoredValue::new(None::<u64>);
         let tab_document = StoredValue::new(None::<String>);
         let retained_document_ids = Memo::new(move |_| {
@@ -50,7 +52,10 @@ impl DocumentTabs {
             let id = documents.with_untracked(|docs| docs.get(index).map(|doc| doc.id.clone()));
             let current = open_tabs.get_untracked();
             let mut next = current.clone();
-            if tab_epoch.get_value() != Some(epoch) {
+            if restored_epoch.get_value() == Some(epoch) {
+                restored_epoch.set_value(None);
+                next.reconcile(&retained_document_ids.get_untracked());
+            } else if tab_epoch.get_value() != Some(epoch) {
                 // A finalized assembly also replaces the workspace frame. Keep
                 // working source tabs whose IDs remain in that frame; a different
                 // workspace naturally removes IDs it does not retain.
@@ -91,9 +96,14 @@ impl DocumentTabs {
         });
         Self {
             session,
+            restored_epoch,
             open_tabs,
             has_open_document,
         }
+    }
+    pub(crate) fn restored_navigation(&self) {
+        self.restored_epoch
+            .set_value(Some(self.session.workspace_epoch.get_untracked()));
     }
     pub(crate) fn items(
         &self,

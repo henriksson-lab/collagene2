@@ -916,17 +916,28 @@ pub(crate) fn step_text(
             format!("Use saved material {}.", source_name(template, plan))
         }
         Operation::DeclareSourceTermini {
+            generation,
             template,
             left,
             right,
-        } => format!(
-            "Starting end chemistry for {}: left 5′ {:?} / 3′ {:?}; right 5′ {:?} / 3′ {:?}.",
-            source_name(template, plan),
-            left.five_prime,
-            left.three_prime,
-            right.five_prime,
-            right.three_prime
-        ),
+        } => {
+            format!(
+                "Starting end chemistry for {}: left 5′ {:?} / 3′ {:?}; right 5′ {:?} / 3′ {:?}.",
+                source_name(template, plan),
+                left.five_prime,
+                left.three_prime,
+                right.five_prime,
+                right.three_prime
+            ) + &generation
+                .as_ref()
+                .map(|assumptions| {
+                    format!(
+                        " · Dam {:?}, Dcm {:?}, CpG {:?}",
+                        assumptions.dam, assumptions.dcm, assumptions.cpg
+                    )
+                })
+                .unwrap_or_default()
+        }
         Operation::Topo {
             sources,
             request,
@@ -2485,7 +2496,7 @@ fn export_protocol_pdf_checked_inner(
         }
     }
     if let Some(appendix) = checked.appendix() {
-        layout.heading("Declared reaction quantities")?;
+        layout.heading(&appendix.heading)?;
         for line in &appendix.paragraphs {
             layout.paragraph(line)?;
         }

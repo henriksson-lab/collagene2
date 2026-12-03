@@ -866,3 +866,97 @@ fn native_internal_checkpoint_rejects_intervening_writer_without_changing_displa
     .unwrap();
     assert_eq!(repo.outbox_metadata().unwrap().len(), 1);
 }
+
+#[test]
+fn workflow_offline_revisions_push_clone_and_checkout_preserve_private_branch() {
+    fn payload(name: &str) -> store::Payload {
+        let workflow = collagene_core::planning::workflow::Workflow::new(name.into());
+        let bytes = workflow.encode().unwrap();
+        store::Payload {
+            kind: store::PayloadKind::CloningWorkflow,
+            archive_hash: store::Digest::parse(wire::Digest::of(&bytes).as_str()).unwrap(),
+            bytes,
+            selection: None,
+            sharing: None,
+        }
+    }
+    let a_disk = Disk::new();
+    let b_disk = Disk::new();
+    let mut a = Repository::open(&a_disk.0).unwrap();
+    let mut b = Repository::open(&b_disk.0).unwrap();
+    let mut remote = NativeRemote::new();
+    let ca = remote.config(&mut a);
+    let cb = remote.config(&mut b);
+    let durable::Applied::Imported(first) = a
+        .mutate_local(durable::MutationOperation::ImportDocument {
+            folder: None,
+            name: "Assembly".into(),
+            payload: payload("Unfinished initial builder"),
+        })
+        .unwrap()
+    else {
+        panic!("expected import");
+    };
+    let job = a.queue_push(&first.id, &ca.id).unwrap();
+    a.resume_push(&job, &mut remote).unwrap();
+    let remote_id = a
+        .document_binding(&first.id, &ca.id)
+        .unwrap()
+        .remote
+        .id
+        .clone();
+    let other = b.clone_from(&cb.id, remote_id, None, &mut remote).unwrap();
+    assert_eq!(other.head.kind, store::PayloadKind::CloningWorkflow);
+    let durable::Applied::Saved {
+        document: changed, ..
+    } = b
+        .mutate_local(durable::MutationOperation::SaveRevision {
+            id: other.id,
+            base_revision: other.head.id,
+            payload: payload("Shared change"),
+        })
+        .unwrap()
+    else {
+        panic!("expected revision");
+    };
+    let job = b.queue_push(&changed.id, &cb.id).unwrap();
+    b.resume_push(&job, &mut remote).unwrap();
+    let durable::Applied::Saved {
+        document: private, ..
+    } = a
+        .mutate_local(durable::MutationOperation::SaveRevision {
+            id: first.id.clone(),
+            base_revision: first.head.id.clone(),
+            payload: payload("Private changes"),
+        })
+        .unwrap()
+    else {
+        panic!("expected private revision");
+    };
+    assert!(
+        a.pull_snapshot(&first.id, &ca.id, &first.head.id, &mut remote)
+            .is_err()
+    );
+    a.pull_snapshot(&first.id, &ca.id, &private.head.id, &mut remote)
+        .unwrap();
+    drop(a);
+    let a = Repository::open(&a_disk.0).unwrap();
+    let head = a.open_document(&first.id, None).unwrap();
+    assert_eq!(
+        collagene_core::planning::workflow::Workflow::decode(&head.bytes)
+            .unwrap()
+            .name,
+        "Shared change"
+    );
+    let kept = a.open_document(&first.id, Some(&private.head.id)).unwrap();
+    assert_eq!(
+        collagene_core::planning::workflow::Workflow::decode(&kept.bytes)
+            .unwrap()
+            .name,
+        "Private changes"
+    );
+    assert_eq!(
+        a.snapshot_bookmarks().last().unwrap().revision,
+        private.head.id
+    );
+}

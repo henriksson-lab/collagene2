@@ -37,6 +37,7 @@ fn fixture() -> (DesignPlan, Molecule) {
             molecule: source,
         }],
         steps: vec![Operation::DeclareSourceTermini {
+            generation: None,
             template: Source::Input("s".into()),
             left: Terminus::CLEAVED,
             right: Terminus::CLEAVED,

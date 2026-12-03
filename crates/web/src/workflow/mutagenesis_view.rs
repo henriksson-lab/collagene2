@@ -157,8 +157,36 @@ pub(super) fn MutagenesisControls(handle: Handle) -> impl IntoView {
             Ok(())
         });
     };
+    let primer_length = move |forward: bool, value: String| {
+        handle.builder_apply(|workflow| {
+            let length = value
+                .parse::<usize>()
+                .map_err(|_| "Enter a primer length.")?;
+            let Some(BuilderMethod::Mutagenesis(settings)) = workflow
+                .builder
+                .as_mut()
+                .and_then(|builder| builder.method.as_mut())
+            else {
+                return Err("Choose mutagenesis.".into());
+            };
+            if forward {
+                settings.options.forward_length = length;
+            } else {
+                settings.options.reverse_length = length;
+            }
+            settings.validate()
+        })
+    };
     view! {
         <section class="wf-method-settings">
+            <div class="wf-controls">
+                <label>"Forward annealing "<input type="number" min="8" max="80" aria-label="Mutagenesis forward annealing length"
+                    prop:value=move ||settings().map(|settings|settings.options.forward_length).unwrap_or(20)
+                    on:change=move |event|primer_length(true,event_target_value(&event))/></label>
+                <label>"Reverse annealing "<input type="number" min="8" max="80" aria-label="Mutagenesis reverse annealing length"
+                    prop:value=move ||settings().map(|settings|settings.options.reverse_length).unwrap_or(20)
+                    on:change=move |event|primer_length(false,event_target_value(&event))/></label>
+            </div>
             <div class="wf-controls">
                 <label>"Template "
                     <select aria-label="Mutagenesis template" on:change=source

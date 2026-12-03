@@ -1,4 +1,4 @@
-//! Per-part preparation and native fragment choices for ligation workflows.
+//! Shared per-part preparation and native fragment choices.
 use super::view::Handle;
 use collagene_core::{
     chemistry::{EndRepairMethod, EndTreatment},
@@ -10,8 +10,9 @@ use collagene_core::{
         },
     },
     planning::workflow::{
-        BuilderChoices, Placement,
-        ligation::{ComponentChoices, Preparation, PrimerTails},
+        BuilderChoices, BuilderMethod, Placement,
+        ligation::ComponentChoices,
+        preparation::{Acquisition, ComponentPreparation, Preparation, PrimerTails},
     },
 };
 use leptos::prelude::*;
@@ -29,10 +30,9 @@ impl PartForm {
                 .find(|entry| entry.id == self.handle.id)
                 .and_then(|entry| entry.data.builder.as_ref())
                 .and_then(|builder| builder.method.as_ref())
-                .and_then(|method| method.ligation_settings())
-                .and_then(|settings| {
-                    settings
-                        .preparations
+                .and_then(|method| method.preparations())
+                .and_then(|preparations| {
+                    preparations
                         .iter()
                         .find(|entry| entry.component == self.component.get_value())
                 })
@@ -45,10 +45,22 @@ impl PartForm {
                 .builder
                 .as_mut()
                 .and_then(|builder| builder.method.as_mut())
-                .and_then(|method| method.ligation_settings_mut())
-                .ok_or("Choose a ligation method.")?;
+                .and_then(|method| method.preparations_mut())
+                .ok_or("Choose a cloning method.")?;
+            if !settings
+                .iter()
+                .any(|entry| entry.component == self.component.get_value())
+            {
+                settings.push(ComponentPreparation {
+                    component: self.component.get_value(),
+                    preparation: Preparation::Pcr {
+                        tail: None,
+                        phosphorylate: false,
+                        primers: None,
+                    },
+                });
+            }
             let entry = settings
-                .preparations
                 .iter_mut()
                 .find(|entry| entry.component == self.component.get_value())
                 .ok_or("Choose a component preparation.")?;
@@ -63,7 +75,7 @@ impl PartForm {
                 .find(|entry| entry.id == self.handle.id)
                 .and_then(|entry| entry.choices.as_ref())
                 .and_then(|choices| match choices {
-                    BuilderChoices::Ligation(rows) => rows
+                    BuilderChoices::Preparations(rows) => rows
                         .iter()
                         .find(|row| row.component == self.component.get_value())
                         .cloned(),
@@ -89,8 +101,13 @@ impl PartForm {
             .and_then(|row| {
                 row.choices.into_iter().find(|choice| {
                     choice.fragment_index == fragment_index
-                        && choice.start == component.start
-                        && choice.end == component.end
+                        && (matches!(
+                            workflow
+                                .builder
+                                .as_ref()
+                                .and_then(|builder| builder.method.as_ref()),
+                            Some(BuilderMethod::Overlap(_))
+                        ) || choice.start == component.start && choice.end == component.end)
                         && (pcr.is_none()
                             || product_flanks.as_ref().is_some_and(|flanks| {
                                 flanks.prefix == choice.prefix && flanks.suffix == choice.suffix
@@ -109,7 +126,7 @@ impl PartForm {
 }
 
 #[component]
-pub(super) fn LigationControls(handle: Handle) -> impl IntoView {
+pub(super) fn PreparationControls(handle: Handle) -> impl IntoView {
     view! {
         <section class="wf-method-settings">
             <For each=move ||handle.data().builder.map(|builder|builder.arrangement.into_iter().filter_map(|placement|match placement {
@@ -139,14 +156,31 @@ fn PartPreparation(handle: Handle, id: String) -> impl IntoView {
         }) => "ttail",
         Some(Preparation::Pcr { .. }) => "pcr",
         Some(Preparation::Anneal { .. }) => "anneal",
+        Some(Preparation::Supplied {
+            acquisition: Acquisition::DesignedSynthesis { .. },
+            ..
+        }) => "synthesis",
+        Some(Preparation::Supplied { .. }) => "supplied",
         None => "",
     };
     let change_kind = move |event| {
         let kind = event_target_value(&event);
+        if kind == "synthesis" {
+            form.handle.builder_apply(|workflow| {
+                workflow.declare_synthesis(
+                    &form.component.get_value(),
+                    None,
+                    collagene_core::chemistry::Terminus::UNKNOWN,
+                    collagene_core::chemistry::Terminus::UNKNOWN,
+                )
+            });
+            return;
+        }
         form.change(|preparation| {
             *preparation = match kind.as_str() {
                 "digest" => Preparation::Digest {
                     enzymes: vec!["ecori".into()],
+                    generation: None,
                     fragment_index: 0,
                     conditions: None,
                     pcr: None,
@@ -157,15 +191,25 @@ fn PartPreparation(handle: Handle, id: String) -> impl IntoView {
                 },
                 "pcr" => Preparation::Pcr {
                     tail: None,
-                    phosphorylate: true,
+                    phosphorylate: false,
+                    primers: None,
                 },
                 "atail" => Preparation::Pcr {
                     tail: Some(TailingBase::A),
-                    phosphorylate: true,
+                    phosphorylate: false,
+                    primers: None,
                 },
                 "ttail" => Preparation::Pcr {
                     tail: Some(TailingBase::T),
-                    phosphorylate: true,
+                    phosphorylate: false,
+                    primers: None,
+                },
+                "supplied" => Preparation::Supplied {
+                    input: form.component.get_value(),
+                    acquisition: Acquisition::Supplied,
+                    generation: None,
+                    left: collagene_core::chemistry::Terminus::UNKNOWN,
+                    right: collagene_core::chemistry::Terminus::UNKNOWN,
                 },
                 "anneal" => Preparation::Anneal {
                     bottom: String::new(),
@@ -187,6 +231,7 @@ fn PartPreparation(handle: Handle, id: String) -> impl IntoView {
                 Preparation::Digest { end_treatment, .. } => {
                     *end_treatment = checked.then_some(EndTreatment::Phosphorylate)
                 }
+                Preparation::Supplied { .. } => (),
             }
             Ok(())
         });
@@ -199,7 +244,9 @@ fn PartPreparation(handle: Handle, id: String) -> impl IntoView {
                     <select aria-label="Component preparation" prop:value=kind on:change=change_kind>
                         <option value="">"Choose preparation…"</option>
                         <option value="digest">"Restriction digest"</option>
-                        <option value="pcr">"Blunt PCR"</option>
+                        <option value="pcr">"PCR"</option>
+                        <option value="supplied">"Use supplied fragment"</option>
+                        <Show when=move ||matches!(handle.data().builder.and_then(|builder|builder.method),Some(BuilderMethod::Overlap(_)|BuilderMethod::GoldenGate(_)))><option value="synthesis">"Design for synthesis"</option></Show>
                         <option value="atail">"PCR + A-tail"</option>
                         <option value="ttail">"PCR + T-tail"</option>
                         <option value="anneal">"Anneal oligos"</option>
@@ -214,6 +261,8 @@ fn PartPreparation(handle: Handle, id: String) -> impl IntoView {
             </div>
             <Show when=move ||kind()=="digest"><DigestControls form/></Show>
             <Show when=move ||kind()=="anneal"><OligoInsertControls form/></Show>
+            <Show when=move ||matches!(form.current(),Some(Preparation::Supplied{..}))><SuppliedControls form/></Show>
+            <Show when=move ||matches!(form.current(),Some(Preparation::Digest{..}|Preparation::Supplied{..}))><PreparationMethylation form/></Show>
         </article>
     }
 }
@@ -277,14 +326,20 @@ fn DigestControls(form: PartForm) -> impl IntoView {
         });
         form.handle.builder_apply(|workflow| {
             let choice = choice.ok_or("Choose a calculated digest fragment.")?;
+            let preserve_core = matches!(
+                workflow
+                    .builder
+                    .as_ref()
+                    .and_then(|builder| builder.method.as_ref()),
+                Some(BuilderMethod::Overlap(_))
+            );
             let settings = workflow
                 .builder
                 .as_mut()
                 .and_then(|builder| builder.method.as_mut())
-                .and_then(|method| method.ligation_settings_mut())
-                .ok_or("Choose a ligation method.")?;
+                .and_then(|method| method.preparations_mut())
+                .ok_or("Choose a cloning method.")?;
             if let Some(entry) = settings
-                .preparations
                 .iter_mut()
                 .find(|entry| entry.component == form.component.get_value())
             {
@@ -307,8 +362,12 @@ fn DigestControls(form: PartForm) -> impl IntoView {
                 .iter_mut()
                 .find(|component| component.id == form.component.get_value())
                 .ok_or("Component is unavailable.")?;
-            component.start = choice.start;
-            component.end = choice.end;
+            if !preserve_core {
+                component.start = choice.start;
+                component.end = choice.end;
+                component.digest_capture = None;
+            }
+
             Ok(())
         });
     };
@@ -604,4 +663,124 @@ fn FormulationControl(form: PartForm, id: String) -> impl IntoView {
             }).collect_view())}
         </select>
     </label>}
+}
+
+#[component]
+fn SuppliedControls(form: PartForm) -> impl IntoView {
+    let source = move |event| {
+        let input = event_target_value(&event);
+        form.change(|recipe| {
+            if let Preparation::Supplied { input: current, .. } = recipe {
+                *current = input;
+            }
+            Ok(())
+        });
+    };
+    let termini = move |event| {
+        let value = event_target_value(&event);
+        form.change(|recipe| {
+            if let Preparation::Supplied { left, right, .. } = recipe {
+                use collagene_core::chemistry::Terminus;
+                let selected = match value.as_str() {
+                    "oh" => Terminus::PCR,
+                    "p" => Terminus::CLEAVED,
+                    "unknown" => Terminus::UNKNOWN,
+                    _ => return Err("Choose terminal groups.".into()),
+                };
+                *left = selected;
+                *right = selected;
+            }
+            Ok(())
+        });
+    };
+    view! {<div class="wf-controls">
+        <label>"Fragment "<select aria-label="Complete supplied fragment" on:change=source prop:value=move ||match form.current(){Some(Preparation::Supplied{input,..})=>input,_=>String::new()}>
+            {move ||form.handle.data().plan.inputs.into_iter().filter(|input|input.molecule.topology==collagene_model::Topology::Linear).map(|input|view!{<option value=input.id>{input.molecule.name}</option>}).collect_view()}
+        </select></label>
+        <label>"Ends "<select aria-label="Fragment terminal groups" on:change=termini prop:value=move ||match form.current(){Some(Preparation::Supplied{left,right,..})if left==right=>match(left.five_prime,left.three_prime){(collagene_core::chemistry::FivePrime::Hydroxyl,collagene_core::chemistry::ThreePrime::Hydroxyl)=>"oh",(collagene_core::chemistry::FivePrime::Phosphate,collagene_core::chemistry::ThreePrime::Hydroxyl)=>"p",_=>"unknown"},_=>"unknown"}>
+            <option value="unknown">"Unknown"</option><option value="oh">"5′ OH / 3′ OH"</option><option value="p">"5′ phosphate / 3′ OH"</option>
+        </select></label>
+        <Show when=move ||matches!(form.current(),Some(Preparation::Supplied{acquisition:Acquisition::DesignedSynthesis{..},..}))>
+            <button class="button secondary" on:click=move |_|form.handle.builder_apply(|workflow|{
+                let (left,right)=match form.current(){Some(Preparation::Supplied{left,right,..})=>(left,right),_=>return Err("Choose a synthesis fragment.".into())};
+                workflow.declare_synthesis(&form.component.get_value(),None,left,right)
+            })>"Update synthesis design"</button>
+            <details><summary>"Synthesis sequence"</summary><pre>{move ||match form.current(){Some(Preparation::Supplied{input,..})=>form.handle.data().plan.inputs.into_iter().find(|source|source.id==input).map(|source|source.molecule.sequence.as_str().to_string()).unwrap_or_default(),_=>String::new()}}</pre></details>
+        </Show>
+    </div>}
+}
+
+#[component]
+fn PreparationMethylation(form: PartForm) -> impl IntoView {
+    use collagene_core::chemistry::{
+        methylation::MethylationState, tracked_duplex::GenerationAssumptions,
+    };
+    let profile = move || {
+        let generation = match form.current() {
+            Some(
+                Preparation::Supplied { generation, .. } | Preparation::Digest { generation, .. },
+            ) => generation,
+            _ => None,
+        };
+        match generation {
+            Some(g)
+                if g.host.is_none()
+                    && g.dam == MethylationState::Unmodified
+                    && g.dcm == MethylationState::Unmodified
+                    && g.cpg == MethylationState::Unmodified =>
+            {
+                "unmodified"
+            }
+            Some(g)
+                if g.host.is_none()
+                    && g.dam == MethylationState::FullyModified
+                    && g.dcm == MethylationState::FullyModified
+                    && g.cpg == MethylationState::Unmodified =>
+            {
+                "damdcm"
+            }
+            Some(_) => "custom",
+            None => "unknown",
+        }
+    };
+    let change = move |event| {
+        let value = event_target_value(&event);
+        form.change(|recipe| {
+            if let Preparation::Supplied { generation, .. }
+            | Preparation::Digest { generation, .. } = recipe
+            {
+                *generation = match value.as_str() {
+                    "unknown" => None,
+                    "unmodified" => Some(GenerationAssumptions {
+                        host: None,
+                        dam: MethylationState::Unmodified,
+                        dcm: MethylationState::Unmodified,
+                        cpg: MethylationState::Unmodified,
+                    }),
+                    "damdcm" => Some(GenerationAssumptions {
+                        host: None,
+                        dam: MethylationState::FullyModified,
+                        dcm: MethylationState::FullyModified,
+                        cpg: MethylationState::Unmodified,
+                    }),
+                    "custom" => Some(GenerationAssumptions::default()),
+                    _ => return Err("Choose DNA methylation.".into()),
+                };
+            }
+            Ok(())
+        });
+    };
+    view! {<details><summary>"DNA methylation"</summary>
+        <select aria-label="Component DNA methylation" prop:value=profile on:change=change>
+            <option value="unknown">"Unknown"</option><option value="unmodified">"Unmethylated"</option>
+            <option value="damdcm">"Dam+ / Dcm+"</option><option value="custom">"Custom"</option>
+        </select>
+        <Show when=move ||profile()=="custom">
+            {["Dam","Dcm","CpG"].into_iter().map(move |kind| view! {<label>{kind}<select
+                prop:value=move ||match form.current(){Some(Preparation::Supplied {generation:Some(g),..}|Preparation::Digest{generation:Some(g),..})=>match match kind{"Dam"=>g.dam,"Dcm"=>g.dcm,_=>g.cpg}{MethylationState::Unmodified=>"unmodified",MethylationState::FullyModified=>"modified",_=>"unknown"},_=>"unknown"}
+                on:change=move |event|{let value=match event_target_value(&event).as_str(){"unmodified"=>MethylationState::Unmodified,"modified"=>MethylationState::FullyModified,_=>MethylationState::Unknown};form.change(|recipe|{if let Preparation::Supplied {generation:Some(g),..}|Preparation::Digest{generation:Some(g),..}=recipe{match kind{"Dam"=>g.dam=value,"Dcm"=>g.dcm=value,_=>g.cpg=value}}Ok(())});}>
+                <option value="unknown">"Unknown"</option><option value="unmodified">"Unmodified"</option><option value="modified">"Modified"</option>
+            </select></label>}).collect_view()}
+        </Show>
+    </details>}
 }

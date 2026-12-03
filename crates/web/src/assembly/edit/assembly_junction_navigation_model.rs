@@ -68,6 +68,14 @@ pub(crate) fn capture(snapshot: &Snapshot, options: Options) -> Result<Capture, 
             "The original plan or independent target changed; reconstruct the current plan.".into(),
         );
     }
+    let producers = snapshot
+        .plan
+        .producer_revisions()
+        .map_err(|error| error.to_string())?;
+    let producer = producers
+        .last()
+        .and_then(Option::as_ref)
+        .ok_or("The plan has no final producer.")?;
     let product = snapshot.product_at(snapshot.plan.steps.len() - 1)?;
     // Recheck borrowed bounds before hashing the full current molecule. Snapshot
     // validation is a construction receipt, not permission to trust later edits.
@@ -78,7 +86,7 @@ pub(crate) fn capture(snapshot: &Snapshot, options: Options) -> Result<Capture, 
     }
     let product_revision = product.revision();
     if snapshot.product_revision.as_ref() != Some(&product_revision)
-        || product.metadata.get("plan_revision") != Some(&plan_revision)
+        || product.metadata.get("producer_revision") != Some(producer)
         || product.metadata.get("engine_version").map(String::as_str)
             != Some(verification::ENGINE_VERSION)
     {
@@ -326,6 +334,7 @@ mod tests {
                 // geometry or chemistry. Declare this original intact blunt
                 // duplex and its 5′-OH/3′-OH ends as an explicit hypothesis.
                 Operation::DeclareSourceTermini {
+                    generation: None,
                     template: Source::Input("original".into()),
                     left: Terminus::PCR,
                     right: Terminus::PCR,

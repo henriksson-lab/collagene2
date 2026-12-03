@@ -2,8 +2,8 @@
 use crate::sequence::analysis::{CutSite, Enzyme, Match};
 use collagene_model::{Alphabet, Molecule};
 use serde::{Deserialize, Serialize};
-pub const WORKER_SCHEMA_VERSION: u16 = 161;
-pub const CANDIDATE_SCHEMA_VERSION: u16 = 46;
+pub const WORKER_SCHEMA_VERSION: u16 = 164;
+pub const CANDIDATE_SCHEMA_VERSION: u16 = 47;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AnalysisJob {
@@ -1272,6 +1272,31 @@ pub enum AnalysisJob {
         design: crate::planning::combinatorial::Design,
         construct: crate::planning::combinatorial::SelectedConstruct,
     },
+    WorkflowEnzymes {
+        request: crate::planning::workflow::enzyme_selection::Request,
+    },
+    WorkflowAuthoring {
+        request: crate::planning::workflow::authoring::Request,
+    },
+    WorkflowCapture {
+        request: crate::material::workflow_outputs::Capture,
+    },
+    WorkflowProducts {
+        request: crate::material::workflow_outputs::Request,
+    },
+    WorkflowCatalogDigest {
+        request: crate::planning::workflow::authoring_catalog::Request,
+    },
+    ExportWorkflowProtocol {
+        workflow: crate::planning::workflow::Workflow,
+        format: crate::output::workflow_protocol::Format,
+    },
+    WorkflowMethodStage {
+        request: crate::planning::workflow::method_stage::Request,
+    },
+    WorkflowPrimers {
+        request: crate::planning::workflow::primer_analysis::Request,
+    },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AnalysisResult {
@@ -1548,6 +1573,13 @@ pub enum AnalysisResult {
     SbolFile(crate::formats::sequence::sbol_service::Receipt),
     DocumentaryOrigins(crate::material::capsule::DocumentaryOrigins),
     CombinatorialPoolResolved(crate::planning::combinatorial::pool_resolution::PoolResolution),
+    WorkflowEnzymes(crate::planning::workflow::enzyme_selection::Report),
+    WorkflowAuthoring(crate::planning::workflow::authoring::Report),
+    WorkflowCaptured(crate::material::workflow_outputs::Captured),
+    WorkflowProducts(crate::material::workflow_outputs::Commit),
+    WorkflowCatalogDigest(crate::planning::workflow::authoring_catalog::Report),
+    WorkflowMethodStage(crate::planning::workflow::method_stage::Report),
+    WorkflowPrimers(crate::planning::workflow::primer_analysis::Report),
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnnotationExportReport {

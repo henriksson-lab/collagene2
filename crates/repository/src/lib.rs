@@ -97,6 +97,7 @@ impl RemoteConfig {
 pub enum NativePin {
     Document { revision: String },
     Workspace(Selection),
+    Workflow { revision: String },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -230,6 +231,17 @@ fn selected(payload: &store::Payload) -> Result<NativePin> {
                 revision: molecule.revision(),
             })
         }
+        store::PayloadKind::CloningWorkflow => {
+            let workflow = collagene_core::planning::workflow::Workflow::decode(&payload.bytes)
+                .map_err(|_| Error::Native)?;
+            if let Some(context) = &workflow.source_context {
+                sharing::workflow_sources::validate_workflow_sources(context, &workflow)
+                    .map_err(|_| Error::Native)?;
+            }
+            Ok(NativePin::Workflow {
+                revision: workflow.fingerprint().map_err(|_| Error::Native)?,
+            })
+        }
         store::PayloadKind::WorkspaceArchive => {
             let frame = workspace::load_workspace(&payload.bytes).map_err(|_| Error::Native)?;
             let pin = payload.selection.as_ref().ok_or(Error::Native)?;
@@ -272,6 +284,7 @@ fn wire_payload(payload: store::Payload) -> Result<wire::Payload> {
         kind: match payload.kind {
             store::PayloadKind::NativeDocument => wire::PayloadKind::NativeDocument,
             store::PayloadKind::WorkspaceArchive => wire::PayloadKind::WorkspaceArchive,
+            store::PayloadKind::CloningWorkflow => wire::PayloadKind::CloningWorkflow,
         },
         bytes: wire::Blob::new(payload.bytes).map_err(|_| Error::Native)?,
         archive_hash: wire::Digest::new(payload.archive_hash.as_str())
@@ -285,6 +298,7 @@ fn stored_payload(payload: wire::Payload) -> Result<store::Payload> {
         kind: match payload.kind {
             wire::PayloadKind::NativeDocument => store::PayloadKind::NativeDocument,
             wire::PayloadKind::WorkspaceArchive => store::PayloadKind::WorkspaceArchive,
+            wire::PayloadKind::CloningWorkflow => store::PayloadKind::CloningWorkflow,
         },
         bytes: payload.bytes.into_vec(),
         archive_hash: store::Digest::parse(payload.archive_hash.as_str())?,
@@ -301,7 +315,9 @@ fn publication_error(error: sharing::Error) -> Error {
 fn publish(payload: store::Payload) -> Result<(wire::Payload, NativePin)> {
     let pin = selected(&payload)?;
     match &pin {
-        NativePin::Document { .. } => Ok((wire_payload(payload)?, pin)),
+        NativePin::Document { .. } | NativePin::Workflow { .. } => {
+            Ok((wire_payload(payload)?, pin))
+        }
         NativePin::Workspace(selection) => {
             let frame = workspace::load_workspace(&payload.bytes).map_err(|_| Error::Native)?;
             let closure =

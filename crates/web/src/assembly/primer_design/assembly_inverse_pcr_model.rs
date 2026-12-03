@@ -869,7 +869,7 @@ mod tests {
             .as_mut()
             .expect("selected step must reconstruct")
             .metadata
-            .insert("plan_revision".into(), "0".repeat(64));
+            .insert("producer_revision".into(), "0".repeat(64));
         assert!(
             from_design(
                 &draft,
@@ -1226,6 +1226,7 @@ mod tests {
             }],
             steps: vec![
                 Operation::DeclareSourceTermini {
+                    generation: None,
                     template: Source::Input("stock".into()),
                     left: Terminus::CLEAVED,
                     right: Terminus::CLEAVED,

@@ -11,6 +11,8 @@ mod sbol_source;
 pub mod sbol_subset;
 pub const SBOL_SOURCE_ATTACHMENT_KIND: &str = "sbol-design-exchange-v1";
 pub mod service;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod workflow_sources;
 
 use collagene_core::{
     documents::workspace::{self, Workspace, WorkspaceDocument},
@@ -92,6 +94,7 @@ fn workspace_only(kind: &str) -> bool {
     collagene_core::protein::structure::source_format(kind).is_some()
         || kind == collagene_core::cloning::assembly::library_history::ACTIVE_DRAFT_KIND
         || kind == collagene_core::cloning::golden_gate::domestication::preparation::REVIEW_EVIDENCE_KIND
+        || kind == collagene_core::documents::workflow_session::ATTACHMENT_KIND
         || kind == collagene_core::output::layout::KIND
         || kind == collagene_core::output::quantities::KIND
         || kind == collagene_core::planning::combinatorial::batch::KIND
@@ -435,45 +438,7 @@ impl<'a> Graph<'a> {
                 // Following owner plans avoids independently interpreting opaque
                 // serialized candidate packages or inventing material state.
                 for op in &run.plan.steps {
-                    let preparation = match op {
-                        Operation::Topo { request, .. }
-                        | Operation::CheckedTopo { request, .. } => Some(request),
-                        Operation::TopoActions { request, .. } => Some(&request.preparation),
-                        _ => None,
-                    };
-                    if let Some(preparation) = preparation {
-                        for material in &preparation.recipe.materials {
-                            if let collagene_core::cloning::topo::MaterialRecipe::SavedGraph {
-                                origin,
-                                ..
-                            } = material
-                            {
-                                collagene_core::cloning::topo::graph_history::validate_capsule_for_workspace(
-                                    self.source,
-                                    origin,
-                                )?;
-                                self.topo_graph(&origin.selection)?;
-                            }
-                        }
-                    }
-                    if let Operation::ReconstructMaterial { origin, .. } = op {
-                        material.follow_capsule(self, origin)?;
-                    }
-                    if let Operation::ReconstructRunProduct { origin, .. } = op {
-                        self.run(&origin.selection.run_id)?;
-                        self.binding(&origin.selection.event)?;
-                        self.binding(&origin.target_event)?;
-                        for b in &origin.inputs {
-                            self.binding(&b.event)?;
-                        }
-                        for p in &origin.products {
-                            self.binding(&EventBinding {
-                                document_id: p.document_id.clone(),
-                                event_id: p.event_id.clone(),
-                                revision: p.revision.clone(),
-                            })?;
-                        }
-                    }
+                    self.operation(op, &material)?;
                 }
             }
             while let Some(selection) = self.pending_graphs.pop_front() {
@@ -499,6 +464,53 @@ impl<'a> Graph<'a> {
                 {
                     self.topo_graph(&graph)?;
                 }
+            }
+        }
+        Ok(())
+    }
+    /// Follow the same typed operation dependencies for run and workflow roots.
+    fn operation(
+        &mut self,
+        op: &Operation,
+        material: &material_derivation_closure::Index<'a>,
+    ) -> Result<(), Error> {
+        let preparation = match op {
+            Operation::Topo { request, .. } | Operation::CheckedTopo { request, .. } => {
+                Some(request)
+            }
+            Operation::TopoActions { request, .. } => Some(&request.preparation),
+            _ => None,
+        };
+        if let Some(preparation) = preparation {
+            for material in &preparation.recipe.materials {
+                if let collagene_core::cloning::topo::MaterialRecipe::SavedGraph {
+                    origin, ..
+                } = material
+                {
+                    collagene_core::cloning::topo::graph_history::validate_capsule_for_workspace(
+                        self.source,
+                        origin,
+                    )?;
+                    self.topo_graph(&origin.selection)?;
+                }
+            }
+        }
+        if let Operation::ReconstructMaterial { origin, .. } = op {
+            material.follow_capsule(self, origin)?;
+        }
+        if let Operation::ReconstructRunProduct { origin, .. } = op {
+            self.run(&origin.selection.run_id)?;
+            self.binding(&origin.selection.event)?;
+            self.binding(&origin.target_event)?;
+            for b in &origin.inputs {
+                self.binding(&b.event)?;
+            }
+            for p in &origin.products {
+                self.binding(&EventBinding {
+                    document_id: p.document_id.clone(),
+                    event_id: p.event_id.clone(),
+                    revision: p.revision.clone(),
+                })?;
             }
         }
         Ok(())

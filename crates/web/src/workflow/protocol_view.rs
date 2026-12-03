@@ -82,7 +82,7 @@ fn guard(
                             .assessment
                             .as_ref()
                             .and_then(|assessment| assessment.protocol_target.as_ref())
-                            .is_some_and(|target| target.revision() == source.plan.target_revision)
+                            .is_some_and(|target| target.revision() == source.target.revision())
                         && source.matches(&entry.data)
                 })
         })
@@ -149,14 +149,14 @@ pub(super) fn ProtocolView(handle: Handle) -> impl IntoView {
                 let prepared = prepare_artifact_cancellable(
                     Request {
                         id: 0,
-                        revision: source.target.revision(),
+                        revision: source.fingerprint.clone(),
                         job: source.html_job(),
                     },
                     alive.clone(),
                 )
                 .await?;
                 current()?;
-                if prepared.metadata().source_revision.as_str() != source.target.revision() {
+                if prepared.metadata().source_revision.as_str() != source.fingerprint {
                     return Err("Protocol belongs to another product.".into());
                 }
                 preview_task.update_value(|task| task.artifact = Some(prepared.clone()));
@@ -225,7 +225,7 @@ pub(super) fn ProtocolView(handle: Handle) -> impl IntoView {
                         prepare_artifact_cancellable(
                             Request {
                                 id: 0,
-                                revision: source.target.revision(),
+                                revision: source.fingerprint.clone(),
                                 job: if pdf {
                                     source.pdf_job()
                                 } else {
@@ -238,7 +238,7 @@ pub(super) fn ProtocolView(handle: Handle) -> impl IntoView {
                     }
                 };
                 current()?;
-                if prepared.metadata().source_revision.as_str() != source.target.revision() {
+                if prepared.metadata().source_revision.as_str() != source.fingerprint {
                     return Err("Protocol belongs to another product.".into());
                 }
                 export_task.update_value(|task| task.artifact = Some(prepared.clone()));

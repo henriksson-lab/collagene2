@@ -4,7 +4,12 @@ use crate::workspace::session::{
     RestoredWorkspace, WorkspaceSession, assembly_draft_kind, decode_workspace, encode_workspace,
 };
 use crate::workspace::shell_state::ShellState;
+use futures_util::future::{AbortHandle, Abortable};
 use leptos::prelude::*;
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 use wasm_bindgen_futures::spawn_local;
 #[derive(Clone, Copy)]
 pub(crate) struct WorkspaceAutosave {
@@ -13,6 +18,7 @@ pub(crate) struct WorkspaceAutosave {
     pub(crate) db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     pub(crate) native_library_context: RwSignal<Option<collagene_library_protocol::LabContext>>,
     pub(crate) loaded: RwSignal<bool>,
+    pub(crate) recovery: RwSignal<bool>,
     pub(crate) save_status: RwSignal<String>,
     pub(crate) save_generation: RwSignal<u64>,
 }
@@ -29,18 +35,36 @@ impl WorkspaceAutosave {
             db,
             native_library_context,
             loaded,
+            recovery: RwSignal::new(false),
             save_status,
             save_generation,
         }
     }
     pub(crate) fn observe(
         &self,
+        workflow_session: Signal<collagene_core::documents::workflow_session::Session>,
         assembly_draft: RwSignal<crate::assembly::draft::model::Draft>,
         pair_draft: RwSignal<crate::primers::primer_pair_model::PairDraft>,
         stored_candidates: RwSignal<Vec<collagene_core::documents::transfer::Candidate>>,
         candidate: RwSignal<Option<collagene_core::documents::transfer::Candidate>>,
         apply_restored: Callback<RestoredWorkspace>,
     ) {
+        let alive = Arc::new(AtomicBool::new(true));
+        let pending_save = Arc::new(Mutex::new(None::<AbortHandle>));
+        let (load_cancel, load_registration) = AbortHandle::new_pair();
+        let cleanup_alive = alive.clone();
+        let cleanup_save = pending_save.clone();
+        on_cleanup(move || {
+            cleanup_alive.store(false, Ordering::Relaxed);
+            load_cancel.abort();
+            if let Some(cancel) = cleanup_save
+                .lock()
+                .ok()
+                .and_then(|mut pending| pending.take())
+            {
+                cancel.abort();
+            }
+        });
         let WorkspaceSession {
             documents,
             active,
@@ -54,10 +78,36 @@ impl WorkspaceAutosave {
             db,
             native_library_context,
             loaded,
+            recovery,
             save_status,
             save_generation,
             ..
         } = *self;
+        Effect::new(move |_| {
+            let workflow_state = workflow_session.get();
+            if workspace_restoring.get() {
+                return;
+            }
+            let bytes = match workflow_state.encode() {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    message.set(error);
+                    return;
+                }
+            };
+            let hash = blake3::hash(&bytes).to_hex().to_string();
+            if attachments.with_untracked(|assets| {
+                assets.get(&hash).is_some_and(|a| {
+                    a.kind == collagene_core::documents::workflow_session::ATTACHMENT_KIND
+                })
+            }) {
+                return;
+            }
+            let result = attachments.try_update(|assets| workflow_state.store(assets));
+            if let Some(Err(error)) = result {
+                message.set(error);
+            }
+        });
         Effect::new(move |_| {
             let draft = assembly_draft.get();
             if workspace_restoring.get() {
@@ -135,44 +185,61 @@ impl WorkspaceAutosave {
                 Err(error) => message.set(format!("Primer pair draft could not be saved: {error}")),
             }
         });
+        let load_alive = alive.clone();
         spawn_local(async move {
-            match storage::open().await {
-                Ok(database) => {
-                    native_library_context.set(database.native_context());
-                    db.set_value(Some(database.clone()));
-                    match storage::load(&database).await {
-                        Ok(Some(bytes)) => {
-                            let frame = decode_workspace(bytes, 0).await;
-                            match frame.and_then(|frame| RestoredWorkspace::from_frame(&frame)) {
-                                Ok(state) => apply_restored.run(state),
-                                Err(error) => {
-                                    message.set(format!("Autosave could not be read. The stored record has been left intact; open a saved workspace to recover. {error}"));
-                                    save_status.set("Recovery needed".into());
-                                    loaded.set(false);
-                                    workspace_restoring.set(false);
-                                    return;
-                                }
-                            }
-                        }
-                        Ok(None) => {}
-                        Err(error) => {
-                            message.set(error);
-                            save_status.set("Autosave unavailable".into());
-                            workspace_restoring.set(false);
+            let load = async move {
+                let opened = storage::open().await;
+                if !load_alive.load(Ordering::Relaxed) {
+                    return;
+                }
+                match opened {
+                    Ok(database) => {
+                        native_library_context.set(database.native_context());
+                        db.set_value(Some(database.clone()));
+                        let restored = storage::load(&database).await;
+                        if !load_alive.load(Ordering::Relaxed) {
                             return;
                         }
+                        match restored {
+                            Ok(Some(bytes)) => {
+                                let frame = decode_workspace(bytes, 0).await;
+                                if !load_alive.load(Ordering::Relaxed) {
+                                    return;
+                                }
+                                match frame.and_then(|frame| RestoredWorkspace::from_frame(&frame))
+                                {
+                                    Ok(state) => apply_restored.run(state),
+                                    Err(_) => {
+                                        message.set("Stored workspace could not be opened. The original is unchanged.".into());
+                                        save_status.set("Recovery needed".into());
+                                        loaded.set(false);
+                                        recovery.set(true);
+                                        workspace_restoring.set(false);
+                                        return;
+                                    }
+                                }
+                            }
+                            Ok(None) => {}
+                            Err(error) => {
+                                message.set(error);
+                                save_status.set("Autosave unavailable".into());
+                                workspace_restoring.set(false);
+                                return;
+                            }
+                        }
+                        loaded.set(true);
+                        workspace_restoring.set(false);
                     }
-                    loaded.set(true);
-                    workspace_restoring.set(false);
+                    Err(error) => {
+                        message.set(format!(
+                            "{error}. Export a workspace file to keep your work."
+                        ));
+                        save_status.set("Autosave unavailable".into());
+                        workspace_restoring.set(false);
+                    }
                 }
-                Err(error) => {
-                    message.set(format!(
-                        "{error}. Export a workspace file to keep your work."
-                    ));
-                    save_status.set("Autosave unavailable".into());
-                    workspace_restoring.set(false);
-                }
-            }
+            };
+            let _ = Abortable::new(load, load_registration).await;
         });
         Effect::new(move |_| {
             if !loaded.get() || workspace_restoring.get() {
@@ -208,49 +275,71 @@ impl WorkspaceAutosave {
                 }
             };
             if let Some(database) = db.get_value() {
+                if let Some(cancel) = pending_save
+                    .lock()
+                    .ok()
+                    .and_then(|mut pending| pending.take())
+                {
+                    cancel.abort();
+                }
+                let (cancel, registration) = AbortHandle::new_pair();
+                if let Ok(mut pending) = pending_save.lock() {
+                    *pending = Some(cancel);
+                }
+                let alive = alive.clone();
                 spawn_local(async move {
-                    let result = encode_workspace(frame, generation as u32).await;
-                    // Work can finish out of order. Only the current generation may start a
-                    // write transaction, including after native admission waits.
-                    if generation != save_generation.get_untracked()
-                        || workspace_restoring.get_untracked()
-                    {
-                        return;
-                    }
-                    let result = match result {
-                        Ok(bytes) => {
-                            storage::save(&database, &bytes, move || {
-                                if generation != save_generation.get_untracked()
-                                    || workspace_restoring.get_untracked()
-                                {
-                                    Err("Autosave superseded".into())
-                                } else {
-                                    Ok(())
-                                }
-                            })
-                            .await
-                        }
-                        Err(error) => Err(error),
-                    };
-                    if generation != save_generation.get_untracked()
-                        || workspace_restoring.get_untracked()
-                    {
-                        return;
-                    }
-                    match result {
-                        Ok(()) => save_status.set(
-                            if crate::platform::desktop_rpc::is_desktop() {
-                                "Saved locally"
-                            } else {
-                                "Saved in this browser"
+                    let _ = Abortable::new(
+                        async move {
+                            let result = encode_workspace(frame, generation as u32).await;
+                            // Work can finish out of order. Only the current generation may start a
+                            // write transaction, including after native admission waits.
+                            if !alive.load(Ordering::Relaxed)
+                                || generation != save_generation.get_untracked()
+                                || workspace_restoring.get_untracked()
+                            {
+                                return;
                             }
-                            .into(),
-                        ),
-                        Err(error) => {
-                            save_status.set("Autosave failed".into());
-                            message.set(error);
-                        }
-                    }
+                            let result = match result {
+                                Ok(bytes) => {
+                                    let storage_alive = alive.clone();
+                                    storage::save(&database, &bytes, move || {
+                                        if !storage_alive.load(Ordering::Relaxed)
+                                            || generation != save_generation.get_untracked()
+                                            || workspace_restoring.get_untracked()
+                                        {
+                                            Err("Autosave superseded".into())
+                                        } else {
+                                            Ok(())
+                                        }
+                                    })
+                                    .await
+                                }
+                                Err(error) => Err(error),
+                            };
+                            if !alive.load(Ordering::Relaxed)
+                                || generation != save_generation.get_untracked()
+                                || workspace_restoring.get_untracked()
+                            {
+                                return;
+                            }
+                            match result {
+                                Ok(()) => save_status.set(
+                                    if crate::platform::desktop_rpc::is_desktop() {
+                                        "Saved locally"
+                                    } else {
+                                        "Saved in this browser"
+                                    }
+                                    .into(),
+                                ),
+                                Err(error) => {
+                                    save_status.set("Autosave failed".into());
+                                    message.set(error);
+                                }
+                            }
+                        },
+                        registration,
+                    )
+                    .await;
                 });
             }
         });

@@ -9,5 +9,7 @@ pub mod physical_evidence;
 pub mod reference_evidence;
 pub mod review;
 pub mod run;
+pub mod workflow_outputs;
+pub mod workflow_sources;
 
 pub mod route;

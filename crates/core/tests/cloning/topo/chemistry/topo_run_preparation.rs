@@ -929,11 +929,13 @@ fn actual_reusable_but_search_incomplete_origin_stays_conditional_through_new_to
         ],
         steps: vec![
             Operation::DeclareSourceTermini {
+                generation: None,
                 template: Source::Input("a".into()),
                 left: Terminus::PCR,
                 right: Terminus::PCR,
             },
             Operation::DeclareSourceTermini {
+                generation: None,
                 template: Source::Input("b".into()),
                 left: Terminus::PCR,
                 right: Terminus::PCR,

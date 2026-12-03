@@ -17,7 +17,7 @@ pub struct Response {
 const LARGE_REPLY_SELECTORS: &[u32] = &[
     20, 21, 24, 40, 41, 62, 65, 92, 95, 98, 120, 124, 125, 157, 158, 159, 160, 161, 162, 163, 165,
     166, 168, 169, 171, 174, 176, 178, 179, 180, 182, 187, 188, 204, 205, 207, 208, 209, 210, 233,
-    238, 239, 240, 241, 242, 243, 244, 245, 246, 247,
+    238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254,
 ];
 /// Bounded serialization of only the id/revision/selector prefix. Bulk fields
 /// are never serialized into a temporary full-size buffer to choose a budget.
@@ -95,6 +95,54 @@ impl Response {
             }
             AnalysisResult::SequenceFileExported(value) => {
                 value.validate_binding(&self.revision)?
+            }
+            AnalysisResult::WorkflowEnzymes(value) => {
+                if value.request_fingerprint != self.revision || value.sites.len() > 512 {
+                    return Err(Error::Format(
+                        "Workflow enzyme response source changed".into(),
+                    ));
+                }
+            }
+            AnalysisResult::WorkflowPrimers(value) => value
+                .validate_receipt(&self.revision)
+                .map_err(Error::Format)?,
+            AnalysisResult::WorkflowMethodStage(value) => value
+                .validate_receipt(&self.revision)
+                .map_err(Error::Format)?,
+            AnalysisResult::WorkflowCatalogDigest(value) => {
+                if value.request_fingerprint != self.revision || value.fragments.len() > 10_000 {
+                    return Err(Error::Format(
+                        "Workflow digest response source changed".into(),
+                    ));
+                }
+            }
+            AnalysisResult::WorkflowAuthoring(value) => {
+                value.workflow.validate_structure().map_err(Error::Format)?;
+                if value.request_fingerprint != self.revision
+                    || value.steps.len() != value.workflow.plan.steps.len()
+                {
+                    return Err(Error::Format(
+                        "Workflow graph response source changed".into(),
+                    ));
+                }
+            }
+            AnalysisResult::WorkflowCaptured(value) => {
+                value.workflow.validate_structure().map_err(Error::Format)?;
+                if value.context_revision != self.revision {
+                    return Err(Error::Format(
+                        "Workflow capture response source changed".into(),
+                    ));
+                }
+            }
+            AnalysisResult::WorkflowProducts(value) => {
+                if value.context_revision != self.revision {
+                    return Err(Error::Format(
+                        "Workflow product response source changed".into(),
+                    ));
+                }
+                value
+                    .output
+                    .validate_binding(&value.output.receipt.context_revision)?;
             }
             AnalysisResult::WorkflowLoaded(value) => value.validate().map_err(Error::Format)?,
             AnalysisResult::WorkflowResolved(value) => {
@@ -192,6 +240,55 @@ impl Response {
             }
             AnalysisResult::SequenceFileExported(value) => {
                 value.validate_binding(&response.revision)?
+            }
+            AnalysisResult::WorkflowEnzymes(value) => {
+                if value.request_fingerprint != response.revision || value.sites.len() > 512 {
+                    return Err(Error::Format(
+                        "Workflow enzyme response source changed".into(),
+                    ));
+                }
+            }
+            AnalysisResult::WorkflowPrimers(value) => value
+                .validate_receipt(&response.revision)
+                .map_err(Error::Format)?,
+            AnalysisResult::WorkflowMethodStage(value) => value
+                .validate_receipt(&response.revision)
+                .map_err(Error::Format)?,
+            AnalysisResult::WorkflowCatalogDigest(value) => {
+                if value.request_fingerprint != response.revision || value.fragments.len() > 10_000
+                {
+                    return Err(Error::Format(
+                        "Workflow digest response source changed".into(),
+                    ));
+                }
+            }
+            AnalysisResult::WorkflowAuthoring(value) => {
+                value.workflow.validate_structure().map_err(Error::Format)?;
+                if value.request_fingerprint != response.revision
+                    || value.steps.len() != value.workflow.plan.steps.len()
+                {
+                    return Err(Error::Format(
+                        "Workflow graph response source changed".into(),
+                    ));
+                }
+            }
+            AnalysisResult::WorkflowCaptured(value) => {
+                value.workflow.validate_structure().map_err(Error::Format)?;
+                if value.context_revision != response.revision {
+                    return Err(Error::Format(
+                        "Workflow capture response source changed".into(),
+                    ));
+                }
+            }
+            AnalysisResult::WorkflowProducts(value) => {
+                if value.context_revision != response.revision {
+                    return Err(Error::Format(
+                        "Workflow product response source changed".into(),
+                    ));
+                }
+                value
+                    .output
+                    .validate_binding(&value.output.receipt.context_revision)?;
             }
             AnalysisResult::WorkflowLoaded(value) => {
                 value.validate_structure().map_err(Error::Format)?

@@ -1208,6 +1208,7 @@ fn appendix(p: &Preview, h: &str) -> Result<verification::output::ProtocolAppend
         });
     }
     let appendix = verification::output::ProtocolAppendix {
+        heading: "Reaction quantities".into(),
         paragraphs: paragraph_lines(p, h)?,
         tables,
     };

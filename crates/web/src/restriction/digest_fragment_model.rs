@@ -28,6 +28,42 @@ pub struct AssemblyFragment {
     pub material_domain: Option<collagene_core::cloning::assembly::intent::MaterialDomain>,
 }
 
+impl AssemblyFragment {
+    /// Retain the exact source recipe; cropped fragment DNA is never an input authority.
+    pub fn workflow_capture(
+        &self,
+    ) -> Result<collagene_core::planning::workflow::enzyme_selection::DigestCapture, String> {
+        use collagene_core::{
+            cloning::restriction::setups::{CleavageMode, Recipe},
+            material::derivation::SourceOrigin,
+            planning::workflow::enzyme_selection::DigestCapture,
+        };
+        let capture = DigestCapture {
+            recipe: Recipe {
+                source: self.source.binding.clone(),
+                origin: self
+                    .origin
+                    .as_ref()
+                    .map_or(SourceOrigin::OriginalReference, |origin| {
+                        SourceOrigin::Saved(origin.as_ref().clone())
+                    }),
+                selection: self.selection.clone(),
+                options: self.options.clone(),
+                cleavage_mode: CleavageMode::AssumedCompleteMethylationUnassessed,
+                conditions: self.conditions.clone(),
+            },
+            context_revision: self.batch_revision.clone(),
+            fragment_index: self.fragment_index,
+            top_start: self.top_start,
+            top_length: self.top_length,
+            bottom_start: self.bottom_start,
+            bottom_length: self.bottom_length,
+        };
+        capture.validate_source(&self.molecule)?;
+        Ok(capture)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

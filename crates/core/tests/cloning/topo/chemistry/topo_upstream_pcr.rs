@@ -383,6 +383,7 @@ fn prepared_correspondence_unused_roles_and_nicked_or_staggered_templates_cannot
     );
     let mut nicked = plan.clone();
     nicked.steps[0] = Operation::DeclareSourceTermini {
+        generation: None,
         template: Source::Input("template".into()),
         left: collagene_core::chemistry::Terminus::CLEAVED,
         right: collagene_core::chemistry::Terminus::PCR,

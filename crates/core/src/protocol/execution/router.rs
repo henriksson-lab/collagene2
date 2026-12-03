@@ -125,6 +125,69 @@ pub(super) fn dispatch(
             }
             request.execute().map(AnalysisResult::SequenceFileExported)
         }
+        AnalysisJob::WorkflowEnzymes { request } => {
+            if request.fingerprint().map_err(Error::Format)? != *context.revision {
+                return Err(Error::Format("Workflow enzyme source changed".into()));
+            }
+            let report = request.execute().map_err(Error::Format)?;
+            report
+                .validate_receipt_for(&request)
+                .map_err(Error::Format)?;
+            Ok(AnalysisResult::WorkflowEnzymes(report))
+        }
+        AnalysisJob::WorkflowAuthoring { request } => {
+            if request.revision().map_err(Error::Format)? != *context.revision {
+                return Err(Error::Format("Workflow graph changed".into()));
+            }
+            let report =
+                crate::planning::workflow::authoring::execute(&request).map_err(Error::Format)?;
+            report.validate_for(&request).map_err(Error::Format)?;
+            Ok(AnalysisResult::WorkflowAuthoring(report))
+        }
+        AnalysisJob::WorkflowCapture { request } => {
+            if request.revision()? != *context.revision {
+                return Err(Error::Format("Workflow capture source changed".into()));
+            }
+            let result = request.execute()?;
+            result.validate_for(&request)?;
+            Ok(AnalysisResult::WorkflowCaptured(result))
+        }
+        AnalysisJob::ExportWorkflowProtocol { workflow, format } => {
+            crate::output::workflow_protocol::export(&workflow, format, context.revision)
+                .map(AnalysisResult::SequenceFileExported)
+        }
+        AnalysisJob::WorkflowPrimers { request } => {
+            if request.revision().map_err(Error::Format)? != *context.revision {
+                return Err(Error::Format("Workflow primer source changed".into()));
+            }
+            let report = request.execute().map_err(Error::Format)?;
+            report.validate_for(&request).map_err(Error::Format)?;
+            Ok(AnalysisResult::WorkflowPrimers(report))
+        }
+        AnalysisJob::WorkflowMethodStage { request } => {
+            if request.revision().map_err(Error::Format)? != *context.revision {
+                return Err(Error::Format("Workflow stage source changed".into()));
+            }
+            let report = request.execute().map_err(Error::Format)?;
+            report.validate_for(&request).map_err(Error::Format)?;
+            Ok(AnalysisResult::WorkflowMethodStage(report))
+        }
+        AnalysisJob::WorkflowCatalogDigest { request } => {
+            if request.revision().map_err(Error::Format)? != *context.revision {
+                return Err(Error::Format("Workflow digest source changed".into()));
+            }
+            let report = request.execute().map_err(Error::Format)?;
+            report.validate_for(&request).map_err(Error::Format)?;
+            Ok(AnalysisResult::WorkflowCatalogDigest(report))
+        }
+        AnalysisJob::WorkflowProducts { request } => {
+            if request.revision()? != *context.revision {
+                return Err(Error::Format("Workflow product source changed".into()));
+            }
+            let result = request.execute()?;
+            result.validate_for(&request)?;
+            Ok(AnalysisResult::WorkflowProducts(result))
+        }
         AnalysisJob::ResolveWorkflow { workflow } => {
             workflow.validate_structure().map_err(Error::Format)?;
             if workflow.fingerprint().map_err(Error::Format)? != *context.revision {

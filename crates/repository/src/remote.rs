@@ -775,7 +775,11 @@ impl Repository {
             return Err(Error::Stale);
         }
         let local = self.db.payload(&self.access, id, &current.head.id)?;
-        if !matches!(selected(&local)?, NativePin::Document { .. }) {
+        let local_pin = selected(&local)?;
+        if !matches!(
+            local_pin,
+            NativePin::Document { .. } | NativePin::Workflow { .. }
+        ) {
             return Err(Error::Invalid(
                 "use graph-preserving pull for workspace archives",
             ));
@@ -788,7 +792,11 @@ impl Repository {
         let (remote_doc, incoming) = self.remote_document(&remote, binding.remote.id, transport)?;
         let incoming = stored_payload(incoming)?;
         let native = selected(&incoming)?;
-        if !matches!(native, NativePin::Document { .. }) {
+        if !matches!(
+            (&local_pin, &native),
+            (NativePin::Document { .. }, NativePin::Document { .. })
+                | (NativePin::Workflow { .. }, NativePin::Workflow { .. })
+        ) {
             return Err(Error::NativeRootChanged);
         }
         let bookmark = SnapshotBookmark {

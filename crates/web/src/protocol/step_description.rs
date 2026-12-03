@@ -351,15 +351,26 @@ pub(crate) fn describe_step(step: &Operation, inputs: &[PlanInput]) -> String {
             conditions_description(conditions.as_ref()),
         ),
         Operation::DeclareSourceTermini {
+            generation,
             template,
             left,
             right,
-        } => format!(
-            "Original intact linear duplex: {}\nDeclared left terminus: {:?}\nDeclared right terminus: {:?}",
-            source(template),
-            left,
-            right
-        ),
+        } => {
+            format!(
+                "Original intact linear duplex: {}\nDeclared left terminus: {:?}\nDeclared right terminus: {:?}",
+                source(template),
+                left,
+                right
+            ) + &generation
+                .as_ref()
+                .map(|assumptions| {
+                    format!(
+                        " · Dam {:?}, Dcm {:?}, CpG {:?}",
+                        assumptions.dam, assumptions.dcm, assumptions.cpg
+                    )
+                })
+                .unwrap_or_default()
+        }
         Operation::TopoActions { sources, request } => format!(
             "TOPO cleavage and nick processing\n{}\n{}\nSelected component {} · reference seed {}",
             sources

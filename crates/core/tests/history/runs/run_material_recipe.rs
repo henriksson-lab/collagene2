@@ -90,6 +90,7 @@ fn circle_saved() -> (Molecule, Capsule) {
         Molecule::dna("Independent12bp circle", "GGAATTCTTACG", Topology::Circular).unwrap(),
         vec![
             Operation::DeclareSourceTermini {
+                generation: None,
                 template: Source::Input("original".into()),
                 left: Terminus::CLEAVED,
                 right: Terminus::CLEAVED,

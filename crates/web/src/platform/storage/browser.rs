@@ -75,10 +75,20 @@ async fn load_key(db: &IdbDatabase, key: &str) -> Result<Option<Vec<u8>>, String
         .get(&JsValue::from_str(key))
         .map_err(|_| "Cannot read autosave record")?;
     let value = request(&pending).await?;
+    archive_bytes(value)
+}
+fn archive_bytes(value: JsValue) -> Result<Option<Vec<u8>>, String> {
     if value.is_undefined() {
         return Ok(None);
     }
-    Ok(Some(js_sys::Uint8Array::new(&value).to_vec()))
+    if !value.is_instance_of::<js_sys::Uint8Array>() {
+        return Err("Stored workspace is not binary data.".into());
+    }
+    let value = value.unchecked_into::<js_sys::Uint8Array>();
+    if value.length() as usize > collagene_desktop_protocol::MAX_ARCHIVE_BYTES {
+        return Err("Stored workspace exceeds 64 MiB.".into());
+    }
+    Ok(Some(value.to_vec()))
 }
 async fn committed(tx: &IdbTransaction) -> Result<(), String> {
     let (sender, receiver) = futures_channel::oneshot::channel();
@@ -237,4 +247,67 @@ pub async fn save_view_preferences(db: &IdbDatabase, bytes: &[u8]) -> Result<(),
     committed(&tx)
         .await
         .map_err(|_| "Workspace view preference save did not complete".into())
+}
+
+/// Compare the raw original and queue both writes in the same IndexedDB request
+/// callback/transaction. No asynchronous gap can overwrite another tab's work.
+pub async fn recover_workspace_cancellable(
+    db: &IdbDatabase,
+    current: &[u8],
+    original: &[u8],
+    pending: Rc<RefCell<Option<super::Transaction>>>,
+) -> Result<(), String> {
+    let tx = db
+        .transaction_with_str_and_mode("workspace", IdbTransactionMode::Readwrite)
+        .map_err(|_| "Cannot start workspace recovery")?;
+    let store = tx
+        .object_store("workspace")
+        .map_err(|_| "Cannot access workspace recovery")?;
+    let get = store
+        .get(&JsValue::from_str("current"))
+        .map_err(|_| "Cannot inspect stored workspace")?;
+    *pending.borrow_mut() = Some(super::Transaction::Browser(tx.clone()));
+    let failure = Rc::new(RefCell::new(None::<String>));
+    let success = {
+        let get = get.clone();
+        let tx = tx.clone();
+        let failure = failure.clone();
+        let original = original.to_vec();
+        let current = js_sys::Uint8Array::from(current);
+        Closure::<dyn FnMut(Event)>::new(move |_| {
+            let queued = (|| {
+                let stored = archive_bytes(
+                    get.result()
+                        .map_err(|_| "Cannot inspect stored workspace")?,
+                )?;
+                if stored.as_deref() != Some(original.as_slice()) {
+                    return Err("Stored workspace changed; reopen recovery.".to_string());
+                }
+                store
+                    .put_with_key(
+                        &js_sys::Uint8Array::from(original.as_slice()),
+                        &JsValue::from_str("previous"),
+                    )
+                    .map_err(|_| "Cannot retain original workspace")?;
+                store
+                    .put_with_key(&current, &JsValue::from_str("current"))
+                    .map_err(|_| "Cannot write recovered workspace")?;
+                Ok::<_, String>(())
+            })();
+            if let Err(error) = queued {
+                *failure.borrow_mut() = Some(error);
+                let _ = tx.abort();
+            }
+        })
+    };
+    get.set_onsuccess(Some(success.as_ref().unchecked_ref()));
+    let result = committed(&tx).await;
+    get.set_onsuccess(None);
+    pending.borrow_mut().take();
+    let error = failure.borrow_mut().take();
+    if let Some(error) = error {
+        Err(error)
+    } else {
+        result
+    }
 }

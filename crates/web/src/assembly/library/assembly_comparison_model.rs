@@ -40,10 +40,18 @@ pub(crate) fn capture(snapshot: &Snapshot, options: Options) -> Result<Capture, 
             "The reconstruction plan or independent target changed; obtain a new snapshot.".into(),
         );
     }
+    let producers = snapshot
+        .plan
+        .producer_revisions()
+        .map_err(|error| error.to_string())?;
+    let producer = producers
+        .last()
+        .and_then(Option::as_ref)
+        .ok_or("The plan has no final producer.")?;
     let product = snapshot.product_at(snapshot.plan.steps.len() - 1)?;
     let product_revision = product.revision();
     if snapshot.product_revision.as_ref() != Some(&product_revision)
-        || product.metadata.get("plan_revision") != Some(&plan_revision)
+        || product.metadata.get("producer_revision") != Some(producer)
         || product.metadata.get("engine_version").map(String::as_str)
             != Some(verification::ENGINE_VERSION)
     {

@@ -71,7 +71,7 @@ editor is not required. Development authentication remains disabled by instructi
 
 ## Delivery
 
-The matching backend and browser bundle are deployed at http://beagle:8082.
+The matching backend and browser bundle are deployed at http://beagle.henlab.org:8082.
 The lab database, restricted MCP safe folder and development authentication setting
 are preserved. The previous executable/assets remain available for rollback.
 Only the served static index and WASM headers were checked over HTTP; graphical
@@ -81,3 +81,8 @@ The normal development WASM is 83,053,853 bytes uncompressed
 and 23,489,646 bytes as served with fast gzip. No additional
 release-optimization build was run. Native source-binding fixes reuse this bundle
 without changing browser controls, wire declarations or protocol versions.
+
+The development listener uses canonical origin `http://beagle.henlab.org:8082`
+with `--development-no-auth`. Public account configuration and session bootstrap
+return HTTP 200 on that exact hostname; the session response confirms development
+access. Requests from an unrelated browser origin remain rejected with HTTP 403.

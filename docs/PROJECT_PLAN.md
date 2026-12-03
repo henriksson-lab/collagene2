@@ -204,7 +204,7 @@ closure; native consumers attest and replay material recipes. The current workfl
 encoding is 6, calculation schema 164, candidate schema 47 and plan schema 45.
 Native/server/offline-host compilation, the WASM interface check and 133 distinct
 focused cases pass. The frontend integrity/native-payload gates and scoped static
-HTTP delivery checks pass. The batch is deployed at http://beagle:8082 with the
+HTTP delivery checks pass. The batch is deployed at http://beagle.henlab.org:8082 with the
 existing database/safe folder and development authentication disabled. The user
 reviews graphical behavior; no browser, CDP or screenshot checks were run.
 [Integration record](audits/workflow-documents-current.md).

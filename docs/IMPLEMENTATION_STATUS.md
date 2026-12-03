@@ -26,7 +26,7 @@ The browser keeps rendering, editing, compact catalog metadata and lightweight
 receipt checks. Current internal versions are workflow 6, worker 164, candidate 47,
 plan 45 and science 51; unsupported internal versions are rejected directly.
 
-Workflow priorities 1–6 are implemented and deployed at http://beagle:8082 with
+Workflow priorities 1–6 are implemented and deployed at http://beagle.henlab.org:8082 with
 development authentication disabled. Native/server/offline-host compilation, the
 WASM check,133 distinct focused cases, static staging/payload gates and scoped
 HTTP asset delivery checks pass. [Current integration record](audits/workflow-documents-current.md).
@@ -45,7 +45,7 @@ user asks otherwise. The existing lab database remains connected in both modes.
 Password and SSO login use one account authority. Native/MCP clients use per-account
 API keys. Independent reviews, native/WASM compilation,59 focused native cases,
 layout/staging and an isolated browser account/protocol check pass. The matching
-build is deployed at http://beagle:8082 with authentication disabled, confirmed by
+build is deployed at http://beagle.henlab.org:8082 with authentication disabled, confirmed by
 its public configuration. No live institutional identity provider is configured;
 SSO links and native verification are ready for operator setup.
 [Account design](design/ACCOUNT_AUTHENTICATION.md) · [Integration record](audits/accounts-current.md).

@@ -126,10 +126,12 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
                 <GoldenGateControls handle/>
             </Show>
         </div>
-        <Show when=move ||handle.data().builder.as_ref().and_then(|b|b.method.as_ref()).is_some_and(|method|method.preparations().is_some())>
-            <super::ligation_view::PreparationControls handle/>
-        </Show>
-        <super::primer_controls::PrimerControls handle/>
+    }
+}
+
+#[component]
+pub(super) fn MethodDetails(handle: Handle) -> impl IntoView {
+    view! {
         <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Topo(_)))>
             <super::topo_controls::TopoControls handle/>
         </Show>
@@ -142,6 +144,7 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
         <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Annealing(_)))>
             <super::annealing_view::AnnealingControls handle/>
         </Show>
+        <super::primer_controls::PrimerControls handle/>
     }
 }
 

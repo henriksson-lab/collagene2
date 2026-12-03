@@ -1,7 +1,7 @@
 //! Shared per-part preparation and native fragment choices.
 use super::view::Handle;
 use collagene_core::{
-    chemistry::{EndRepairMethod, EndTreatment},
+    chemistry::EndRepairMethod,
     cloning::{
         ligation::tailing::TailingBase,
         restriction::{
@@ -10,7 +10,7 @@ use collagene_core::{
         },
     },
     planning::workflow::{
-        BuilderChoices, BuilderMethod, Placement,
+        BuilderChoices, BuilderMethod,
         ligation::ComponentChoices,
         preparation::{Acquisition, ComponentPreparation, Preparation, PrimerTails},
     },
@@ -126,20 +126,7 @@ impl PartForm {
 }
 
 #[component]
-pub(super) fn PreparationControls(handle: Handle) -> impl IntoView {
-    view! {
-        <section class="wf-method-settings">
-            <For each=move ||handle.data().builder.map(|builder|builder.arrangement.into_iter().filter_map(|placement|match placement {
-                Placement::Component {component,..}=>Some(component),_=>None,
-            }).collect::<Vec<_>>()).unwrap_or_default()
-                key=|id|id.clone()
-                children=move |id|view! {<PartPreparation handle id/>}/>
-        </section>
-    }
-}
-
-#[component]
-fn PartPreparation(handle: Handle, id: String) -> impl IntoView {
+pub(super) fn PartPreparation(handle: Handle, id: String) -> impl IntoView {
     let form = PartForm {
         handle,
         component: StoredValue::new(id),
@@ -179,7 +166,7 @@ fn PartPreparation(handle: Handle, id: String) -> impl IntoView {
         form.change(|preparation| {
             *preparation = match kind.as_str() {
                 "digest" => Preparation::Digest {
-                    enzymes: vec!["ecori".into()],
+                    enzymes: Vec::new(),
                     generation: None,
                     fragment_index: 0,
                     conditions: None,
@@ -222,48 +209,50 @@ fn PartPreparation(handle: Handle, id: String) -> impl IntoView {
             Ok(())
         });
     };
-    let phosphorylate = move |event| {
-        let checked = event_target_checked(&event);
-        form.change(|preparation| {
-            match preparation {
-                Preparation::Pcr { phosphorylate, .. }
-                | Preparation::Anneal { phosphorylate, .. } => *phosphorylate = checked,
-                Preparation::Digest { end_treatment, .. } => {
-                    *end_treatment = checked.then_some(EndTreatment::Phosphorylate)
-                }
-                Preparation::Supplied { .. } => (),
-            }
-            Ok(())
-        });
+    view! {
+        <label class="wf-preparation-choice">"Preparation "
+            <select aria-label="Component preparation" prop:value=kind on:change=change_kind>
+                <option value="">"Choose preparation…"</option>
+                <option value="digest">"Restriction digest"</option>
+                <option value="pcr">"PCR"</option>
+                <option value="supplied">"Supplied fragment"</option>
+                <Show when=move ||kind()=="synthesis" || matches!(handle.data().builder.and_then(|builder|builder.method),Some(BuilderMethod::Overlap(_)|BuilderMethod::GoldenGate(_)))>
+                    <option value="synthesis">"Design synthesis"</option>
+                </Show>
+                <Show when=move ||matches!(kind(),"atail"|"ttail") || matches!(handle.data().builder.and_then(|builder|builder.method),Some(BuilderMethod::TaCloning(_)))>
+                    <option value="atail">"PCR + A-tail"</option>
+                    <option value="ttail">"PCR + T-tail"</option>
+                </Show>
+                <option value="anneal">"Anneal oligos"</option>
+            </select>
+        </label>
+    }
+}
+
+#[component]
+pub(super) fn PartDetails(handle: Handle, id: String) -> impl IntoView {
+    let form = PartForm {
+        handle,
+        component: StoredValue::new(id),
     };
     view! {
-        <article class="wf-preparation">
-            <strong>{move ||handle.data().component(&form.component.get_value()).map(|component|component.label.clone()).unwrap_or_default()}</strong>
-            <div class="wf-controls">
-                <label>"Prepare "
-                    <select aria-label="Component preparation" prop:value=kind on:change=change_kind>
-                        <option value="">"Choose preparation…"</option>
-                        <option value="digest">"Restriction digest"</option>
-                        <option value="pcr">"PCR"</option>
-                        <option value="supplied">"Use supplied fragment"</option>
-                        <Show when=move ||matches!(handle.data().builder.and_then(|builder|builder.method),Some(BuilderMethod::Overlap(_)|BuilderMethod::GoldenGate(_)))><option value="synthesis">"Design for synthesis"</option></Show>
-                        <option value="atail">"PCR + A-tail"</option>
-                        <option value="ttail">"PCR + T-tail"</option>
-                        <option value="anneal">"Anneal oligos"</option>
-                    </select>
-                </label>
-                <label><input type="checkbox" on:change=phosphorylate
-                    prop:checked=move ||match form.current(){
-                        Some(Preparation::Pcr {phosphorylate,..})|Some(Preparation::Anneal {phosphorylate,..})=>phosphorylate,
-                        Some(Preparation::Digest {end_treatment,..})=>end_treatment==Some(EndTreatment::Phosphorylate),
-                        _=>false,
-                    }/>"Phosphorylate"</label>
-            </div>
-            <Show when=move ||kind()=="digest"><DigestControls form/></Show>
-            <Show when=move ||kind()=="anneal"><OligoInsertControls form/></Show>
-            <Show when=move ||matches!(form.current(),Some(Preparation::Supplied{..}))><SuppliedControls form/></Show>
-            <Show when=move ||matches!(form.current(),Some(Preparation::Digest{..}|Preparation::Supplied{..}))><PreparationMethylation form/></Show>
-        </article>
+        <section class="wf-preparation-details">
+            <Show when=move ||matches!(form.current(),Some(Preparation::Digest{..}))>
+                <DigestControls form/>
+            </Show>
+            <Show when=move ||matches!(form.current(),Some(Preparation::Anneal{..}))>
+                <OligoInsertControls form/>
+            </Show>
+            <Show when=move ||matches!(form.current(),Some(Preparation::Supplied{..}))>
+                <SuppliedControls form/>
+            </Show>
+            <Show when=move ||matches!(form.current(),Some(Preparation::Pcr{..}))>
+                <super::primer_controls::ComponentPrimers handle id=form.component.get_value()/>
+            </Show>
+            <Show when=move ||matches!(form.current(),Some(Preparation::Digest{..}|Preparation::Supplied{..}))>
+                <PreparationMethylation form/>
+            </Show>
+        </section>
     }
 }
 
@@ -412,11 +401,13 @@ fn DigestControls(form: PartForm) -> impl IntoView {
     };
     view! {
         <div class="wf-controls">
-            <label>"Enzymes "<input type="text" placeholder="EcoRI, BamHI" aria-label="Digest enzymes" on:change=enzymes
-                prop:value=move ||match form.current(){Some(Preparation::Digest {enzymes,..})=>{
-                    let catalog=BrowsingCatalog::builtin().ok();
-                    enzymes.iter().map(|id|catalog.as_ref().and_then(|catalog|catalog.edition().enzymes.iter().find(|enzyme|&enzyme.id==id)).map(|enzyme|enzyme.name.clone()).unwrap_or_else(||id.clone())).collect::<Vec<_>>().join(", ")
-                },_=>String::new()}/></label>
+            <Show when=move ||matches!(form.current(),Some(Preparation::Digest {pcr:Some(_),..}))>
+                <label>"PCR digest enzymes "<input type="text" aria-label="PCR digest enzymes" on:change=enzymes
+                    prop:value=move ||match form.current(){Some(Preparation::Digest {enzymes,..})=>{
+                        let catalog=BrowsingCatalog::builtin().ok();
+                        enzymes.iter().map(|id|catalog.as_ref().and_then(|catalog|catalog.edition().enzymes.iter().find(|enzyme|&enzyme.id==id)).map(|enzyme|enzyme.name.clone()).unwrap_or_else(||id.clone())).collect::<Vec<_>>().join(", ")
+                    },_=>String::new()}/></label>
+            </Show>
             <label>"Repair "<select aria-label="Digest end repair" on:change=repair
                 prop:value=move ||match form.current(){Some(Preparation::Digest {repair,..})=>match repair {
                     None=>"",Some(EndRepairMethod::FillFivePrimeOverhangs)=>"fill",Some(EndRepairMethod::RemoveThreePrimeOverhangs)=>"trim",Some(EndRepairMethod::Blunt)=>"blunt",
@@ -427,8 +418,8 @@ fn DigestControls(form: PartForm) -> impl IntoView {
             <label><input type="checkbox" on:change=pcr
                 prop:checked=move ||matches!(form.current(),Some(Preparation::Digest {pcr:Some(_),..}))/>"PCR first"</label>
         </div>
-        <Show when=move ||matches!(form.current(),Some(Preparation::Digest {..}))>
-            <label>"Fragment "<select aria-label="Digest fragment" on:change=fragment
+        <Show when=move ||matches!(form.current(),Some(Preparation::Digest {pcr:Some(_),..}))>
+            <label>"PCR digest fragment "<select aria-label="Digest fragment" on:change=fragment
                 prop:value=move ||form.selected_fragment()>
                 <option value="">"Choose fragment…"</option>
                 {move ||form.choices().map(|row|row.choices.into_iter().map(|choice|view! {

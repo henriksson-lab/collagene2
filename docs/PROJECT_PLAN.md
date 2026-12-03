@@ -2,7 +2,7 @@
 
 Current implementation priorities updated: 3 December 2026.
 
-Current internal formats: workflow 6, worker 164, candidate 47, plan 45; scientific engine 51. Unsupported internal versions are rejected.
+Current internal formats: workflow 7, workflow session 2, worker 165, candidate 47, plan 45; scientific engine 52. Unsupported internal versions are rejected.
 
 Related research: [Open source molecular cloning software comparison](OPEN_SOURCE_LANDSCAPE.md). The survey is retained for context; its projects are not implementation foundations.
 
@@ -13,6 +13,38 @@ Collagene 2 will be a Rust molecular cloning and sequence design application, de
 The foundation comprises shared `collagene-model` document/location types, a native Rust scientific engine, a WebGL2 sequence renderer, lightweight browser view caches and typed binary application messages. Existing libraries supply parsing, alignment primitives, UI infrastructure, and serialization. The molecule model, cloning chemistry, annotation transformations, design verification, and interactive sequence layout require substantial application code.
 
 This is a target specification and implementation proposal. Priority controls delivery order within the agreed scope. Library candidates below need dependency, license, target-build, and correctness checks before adoption.
+
+## Current cloning GUI redesign proposal
+
+The current proposal is maintained in [Cloning workspace GUI redesign](design/CLONING_WORKSPACE_REDESIGN.md).
+It contains the shared layout, three worked wireframes, method-specific disclosure
+and the limited implementation/acceptance plan. The wizard targets common sensible
+routes; advanced procedures use custom protocol editing or direct AI authoring.
+Wizard undo and a general constraint/provenance framework are outside this redesign.
+The numbered Components → Assembly → Review navigation below is superseded by
+that proposal. Implementation is authorized; the user will evaluate the working GUI.
+
+## Continuous workspace implementation — current batch
+
+The shared-workspace batch replaces numbered navigation with method/topology,
+component maps and inline preparations, one selected-item inspector and one
+construct/result with creation and protocol actions. Ordinary restriction inputs
+use automatically populated 5′/3′ actual-cut selectors capped at 5 kb. Native
+pair resolution, pending-choice invalidation and fresh material reconstruction
+protect product creation. Routine phosphorylation is generated where appropriate;
+unresolved digests contain no arbitrary enzyme choice. Existing method-specific
+capabilities remain accessible; unusual edits use custom experimental steps.
+
+The source batch and native/frontend compilation are complete. Ninety-one distinct
+focused cases pass, covering common workflow generation, actual cut selection,
+circular/reversed geometry, pending-choice publication guards, session round-trips
+and protocol output. Fourteen assets passed static integrity/native-payload staging;
+the matching frontend/server are live at http://beagle.henlab.org:8082/. Scoped
+asset delivery and development account bootstrap checks pass.
+Graphical acceptance belongs to the user; no browser/CDP or screenshot checks
+were run. The database, safe directory and disabled development
+authentication are retained. Internal formats advance explicitly; unsupported
+older development workflow/session versions are rejected without adapters.
 
 ## Workflow documents — current GUI
 
@@ -27,17 +59,22 @@ the GUI. Sending a selection activates its destination workflow tab. Spacer inpu
 accept normalized IUPAC DNA (including degenerate bases) up to1,000 bases, reject
 invalid edits/pastes without truncation, and preserve the input caret.
 
-New workflows start in Components. Collect components, set order/orientation,
-add spacers and choose a method. The method families below derive the native
+New workflows open one continuous workspace. Collect components, set order/orientation,
+add spacers and choose a method beside their maps. Component preparations are inline;
+a selected component or junction opens one inspector. The construct preview and
+creation/protocol actions share one result area. The method families below derive the native
 workflow and keep it consistent after builder edits. Incomplete drafts clear
 stale steps. Manual workflow edits disable the builder while preserving its
 configuration; enable/disable controls are hidden. Workflow-only documents open
-Assembly directly. Component/result maps show captured annotations and respond to
+custom experimental editing directly. Component/result maps show captured annotations and respond to
 Reverse. Relative scale beside Circular product gives component/result maps a
 shared base-pair scale. Workflow files are explicitly versioned; unsupported
 internal versions are rejected without compatibility adapters. A full graph editor and MCP integration of these tabs remain deferred; workflow document persistence is in the active goal.
 
-## Completed follow-up — workflow navigation and server configuration
+## Deployed navigation attempt and retained server configuration
+
+The numbered GUI below is superseded by the linked cloning-workspace proposal. Its server configuration work remains current. This records the deployed
+implementation, not a second active GUI plan.
 
 Authorized 3 December 2026. Workflow documents use Components → Assembly → Review.
 Components contains collection, ordering and topology; Assembly exposes method and

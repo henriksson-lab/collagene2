@@ -113,18 +113,51 @@ pub struct Site {
     /// False for ambiguous recognition, unsupported mechanisms or partial scans.
     pub unique_count_complete: bool,
 }
+/// A physical cut identity in the original source, independent of shortlist order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum EndChoice {
+    SourceStart,
+    SourceEnd,
+    Cut {
+        enzyme_id: String,
+        recognition_start: usize,
+        reverse: bool,
+        cut_index: usize,
+    },
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EndSelection {
+    pub five: EndChoice,
+    pub three: EndChoice,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResolvedFragment {
+    pub enzymes: Vec<String>,
+    pub fragment_index: usize,
+    /// Original-source span of the placed strand; circular end may be unwrapped.
+    pub start: usize,
+    pub end: usize,
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Report {
     pub request_fingerprint: String,
     pub component: String,
     pub source_revision: String,
+    pub source_length: usize,
     pub start: usize,
     pub end: usize,
     pub reverse: bool,
     #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Site, 512>")]
     pub sites: Vec<Site>,
     pub truncated: bool,
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    pub selected_fragment: Option<ResolvedFragment>,
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    pub selection_error: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -137,6 +170,8 @@ pub struct Request {
     pub end: usize,
     pub reverse: bool,
     pub settings: Settings,
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    pub selected_ends: Option<EndSelection>,
 }
 impl Request {
     pub fn from_workflow(
@@ -166,6 +201,7 @@ impl Request {
             end: part.end,
             reverse,
             settings,
+            selected_ends: None,
         };
         request.validate()?;
         Ok(request)
@@ -194,6 +230,30 @@ impl Request {
         {
             return Err("Enzyme shortlist source, range or limits are invalid.".into());
         }
+        if let Some(selected) = &self.selected_ends {
+            for choice in [&selected.five, &selected.three] {
+                match choice {
+                    EndChoice::Cut {
+                        enzyme_id,
+                        recognition_start,
+                        cut_index,
+                        ..
+                    } if enzyme_id.is_empty()
+                        || enzyme_id.len() > 96
+                        || *recognition_start >= n
+                        || *cut_index >= 8 =>
+                    {
+                        return Err("Selected cut is outside this source.".into());
+                    }
+                    EndChoice::SourceStart | EndChoice::SourceEnd
+                        if self.source.topology != Topology::Linear =>
+                    {
+                        return Err("A circular source has no free end.".into());
+                    }
+                    _ => (),
+                }
+            }
+        }
         crate::cloning::restriction::history::source_role(&self.binding)
             .map_err(|e| e.to_string())?;
         Ok(())
@@ -201,33 +261,100 @@ impl Request {
     pub fn fingerprint(&self) -> Result<String, String> {
         self.validate()?;
         crate::encoding::bounded_json::hash(&(
-            "workflow-enzyme-selection-1",
+            "workflow-enzyme-selection-2",
             &self.component,
             &self.binding,
             self.start,
             self.end,
             self.reverse,
             &self.settings,
+            &self.selected_ends,
         ))
         .map_err(|e| e.to_string())
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn execute(&self) -> Result<Report, String> {
-        scan(self)
+        if self.selected_ends.is_none() {
+            return scan(self);
+        }
+        // Resolving a pair must not rescan and recount the whole enzyme catalog.
+        self.validate()?;
+        let mut report = Report::empty(self)?;
+        match resolve_ends(self) {
+            Ok(fragment) => report.selected_fragment = Some(fragment),
+            Err(error) => report.selection_error = Some(error),
+        }
+        report.validate_receipt_for(self)?;
+        Ok(report)
     }
 }
 impl Report {
+    fn empty(request: &Request) -> Result<Self, String> {
+        Ok(Self {
+            request_fingerprint: request.fingerprint()?,
+            component: request.component.clone(),
+            source_revision: request.source.revision(),
+            source_length: request.source.sequence.len(),
+            start: request.start,
+            end: request.end,
+            reverse: request.reverse,
+            sites: vec![],
+            truncated: false,
+            selected_fragment: None,
+            selection_error: None,
+        })
+    }
+
     /// Cheap response binding; authoritative scanning occurs only in the native owner.
     pub fn validate_receipt_for(&self, request: &Request) -> Result<(), String> {
         if self.request_fingerprint != request.fingerprint()?
             || self.component != request.component
             || self.source_revision != request.binding.revision
+            || self.source_length != request.source.sequence.len()
             || self.start != request.start
             || self.end != request.end
             || self.reverse != request.reverse
             || self.sites.len() > request.settings.max_sites
         {
             return Err("Enzyme shortlist no longer matches this component.".into());
+        }
+        if request.selected_ends.is_some()
+            && self.selected_fragment.is_some() == self.selection_error.is_some()
+            || self.selected_fragment.is_some() && self.selection_error.is_some()
+            || request.selected_ends.is_none()
+                && (self.selected_fragment.is_some() || self.selection_error.is_some())
+            || self
+                .selection_error
+                .as_ref()
+                .is_some_and(|error| error.is_empty() || error.len() > 512)
+        {
+            return Err("Invalid cut-selection response.".into());
+        }
+        if let Some(fragment) = &self.selected_fragment {
+            let n = request.source.sequence.len();
+            let mut selected_ids = request
+                .selected_ends
+                .as_ref()
+                .into_iter()
+                .flat_map(|ends| [&ends.five, &ends.three])
+                .filter_map(|end| match end {
+                    EndChoice::Cut { enzyme_id, .. } => Some(enzyme_id.clone()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            selected_ids.sort();
+            selected_ids.dedup();
+            if fragment.enzymes != selected_ids
+                || fragment.enzymes.is_empty()
+                || fragment.enzymes.len() > 2
+                || fragment.fragment_index >= 128
+                || fragment.start >= n
+                || fragment.start >= fragment.end
+                || fragment.end - fragment.start > n
+                || request.source.topology == Topology::Linear && fragment.end > n
+            {
+                return Err("Invalid selected fragment geometry.".into());
+            }
         }
         let halo = request.source.sequence.len() as i64 * 2
             + i64::from(collagene_model::restriction::MAX_RELATIVE_BOUNDARY)
@@ -259,6 +386,27 @@ impl Report {
             }
         }
         Ok(())
+    }
+}
+
+/// Signed displacement to an individual displayed end. Circular ends independently
+/// use their nearest image, so one cut can serve both ends of a full-circle input.
+pub fn endpoint_distance(
+    position: i64,
+    endpoint: i64,
+    source_length: usize,
+    circular: bool,
+) -> i64 {
+    let distance = position - endpoint;
+    if !circular || source_length == 0 {
+        return distance;
+    }
+    let length = source_length as i64;
+    let remainder = distance.rem_euclid(length);
+    if remainder > length / 2 {
+        remainder - length
+    } else {
+        remainder
     }
 }
 
@@ -373,16 +521,7 @@ fn scan(request: &Request) -> Result<Report, String> {
     if ids.iter().collect::<BTreeSet<_>>().len() != ids.len() {
         return Err("Select distinct enzymes.".into());
     }
-    let mut result = Report {
-        request_fingerprint: request.fingerprint()?,
-        component: request.component.clone(),
-        source_revision: source.revision(),
-        start: request.start,
-        end: request.end,
-        reverse: request.reverse,
-        sites: vec![],
-        truncated: false,
-    };
+    let mut result = Report::empty(request)?;
     let windows = candidate_windows(request);
     let mut remaining = 100_000_000u64;
     // First discover *all* nearby candidates. Catalog order must never silently
@@ -442,10 +581,27 @@ fn scan(request: &Request) -> Result<Report, String> {
                     }
                 })
                 .collect::<Vec<_>>();
-            let distance_5 = projected_cuts.iter().map(|p| p.top).min_by_key(|p| p.abs());
+            let distance_5 = projected_cuts
+                .iter()
+                .map(|p| {
+                    endpoint_distance(
+                        p.top,
+                        0,
+                        source.sequence.len(),
+                        source.topology == Topology::Circular,
+                    )
+                })
+                .min_by_key(|p| p.abs());
             let distance_3 = projected_cuts
                 .iter()
-                .map(|p| p.top - length)
+                .map(|p| {
+                    endpoint_distance(
+                        p.top,
+                        length,
+                        source.sequence.len(),
+                        source.topology == Topology::Circular,
+                    )
+                })
                 .min_by_key(|p| p.abs());
             if distance_5
                 .into_iter()
@@ -549,6 +705,162 @@ fn scan(request: &Request) -> Result<Report, String> {
     Ok(result)
 }
 
+/// Resolve the two explicit endpoints through the existing native digest owner.
+/// This proposes a source recipe; workflow reconstruction remains the authority for
+/// inherited material and final assembly chemistry.
+#[cfg(not(target_arch = "wasm32"))]
+fn resolve_ends(request: &Request) -> Result<ResolvedFragment, String> {
+    use crate::cloning::restriction::cut_selection::{self, Boundary, Choice};
+    let selected = request.selected_ends.as_ref().ok_or("Choose both cuts.")?;
+    let mut ids = [&selected.five, &selected.three]
+        .into_iter()
+        .filter_map(|end| {
+            if let EndChoice::Cut { enzyme_id, .. } = end {
+                Some(enzyme_id.clone())
+            } else {
+                None
+            }
+        })
+        .collect::<Vec<_>>();
+    ids.sort();
+    ids.dedup();
+    if ids.is_empty() {
+        return Err("Choose at least one restriction cut.".into());
+    }
+    let catalog = catalog::builtin_catalog().map_err(|error| error.to_string())?;
+    let selection = catalog::select(&catalog, &ids).map_err(|error| error.to_string())?;
+    let enzymes = selection
+        .assumed_cleavage_enzymes(&catalog)
+        .map_err(|error| error.to_string())?;
+    let options = inspection::InspectionOptions {
+        max_fragments: 128,
+        ..Default::default()
+    };
+    let report = inspection::inspect(&request.component, &request.source, &enzymes, &options)
+        .map_err(|_| "These cuts could not be calculated.".to_owned())?;
+    let boundary = |choice: &EndChoice, five: bool| -> Result<Boundary, String> {
+        match choice {
+            EndChoice::SourceStart => Ok(Boundary::SourceStart),
+            EndChoice::SourceEnd => Ok(Boundary::SourceEnd),
+            EndChoice::Cut {
+                enzyme_id,
+                recognition_start,
+                reverse,
+                cut_index,
+            } => {
+                let enzyme_index = selection
+                    .enzymes
+                    .iter()
+                    .position(|enzyme| &enzyme.id == enzyme_id)
+                    .ok_or("Selected enzyme is unavailable.")?;
+                let site = report
+                    .sites
+                    .iter()
+                    .find(|site| {
+                        site.enzyme_index == enzyme_index
+                            && site.recognition_start == *recognition_start
+                            && site.reverse == *reverse
+                    })
+                    .ok_or("Selected site is no longer available.")?;
+                let cut = site
+                    .cuts
+                    .get(*cut_index)
+                    .ok_or("Selected cut is unavailable.")?;
+                let (_, placed) = cut
+                    .require_pair()
+                    .map_err(|_| "This site has no determined paired cut.")?;
+                let anchor = if request.reverse {
+                    placed.bottom
+                } else {
+                    placed.top
+                };
+                let position = oriented(
+                    i64::from(anchor),
+                    request.start,
+                    request.end,
+                    request.source.sequence.len(),
+                    request.source.topology == Topology::Circular,
+                    request.reverse,
+                );
+                let distance = endpoint_distance(
+                    position,
+                    if five {
+                        0
+                    } else {
+                        (request.end - request.start) as i64
+                    },
+                    request.source.sequence.len(),
+                    request.source.topology == Topology::Circular,
+                );
+                if distance.unsigned_abs() > 5000 {
+                    return Err("Selected cut is more than 5 kb from this end.".into());
+                }
+                Ok(Boundary::Cut {
+                    site_index: site.index,
+                    cut_index: *cut_index,
+                })
+            }
+        }
+    };
+    let choice = Choice {
+        first: boundary(&selected.five, true)?,
+        second: boundary(&selected.three, false)?,
+        complement: request.reverse && request.source.topology == Topology::Circular,
+    };
+    if request.source.topology == Topology::Linear {
+        let anchor = |boundary: &Boundary| -> Result<i64, String> {
+            match boundary {
+                Boundary::SourceStart => Ok(0),
+                Boundary::SourceEnd => Ok(request.source.sequence.len() as i64),
+                Boundary::Cut {
+                    site_index,
+                    cut_index,
+                } => {
+                    let (_, placed) = report.sites[*site_index].cuts[*cut_index]
+                        .require_pair()
+                        .map_err(|error| error.to_string())?;
+                    Ok(i64::from(if request.reverse {
+                        placed.bottom
+                    } else {
+                        placed.top
+                    }))
+                }
+            }
+        };
+        let five = anchor(&choice.first)?;
+        let three = anchor(&choice.second)?;
+        if if request.reverse {
+            five <= three
+        } else {
+            five >= three
+        } {
+            return Err("The 5′ cut must precede the 3′ cut in this orientation.".into());
+        }
+    }
+    let substrate = crate::chemistry::Duplex::from_molecule(&request.source)
+        .map_err(|error| error.to_string())?;
+    let summary = substrate.summary().map_err(|error| error.to_string())?;
+    let fragment = cut_selection::selected_fragment_raw_with_source(&report, &choice, &summary)
+        .map_err(|_| "These cuts do not produce one intact fragment.".to_owned())?;
+    let (start, length) = if request.reverse {
+        (fragment.bottom_start, fragment.duplex.bottom_length)
+    } else {
+        (fragment.top_start as i64, fragment.duplex.top_length)
+    };
+    let n = request.source.sequence.len();
+    let start = if request.source.topology == Topology::Circular {
+        start.rem_euclid(n as i64) as usize
+    } else {
+        usize::try_from(start).map_err(|_| "Selected fragment extends outside the source.")?
+    };
+    Ok(ResolvedFragment {
+        enzymes: ids,
+        fragment_index: fragment.index,
+        start,
+        end: start.checked_add(length).ok_or("Fragment is too large.")?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -569,6 +881,153 @@ mod tests {
             )
             .unwrap();
         workflow
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn eco_site(start: usize) -> EndChoice {
+        EndChoice::Cut {
+            enzyme_id: "ecori".into(),
+            recognition_start: start,
+            reverse: false,
+            cut_index: 0,
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn selected_pair_resolves_actual_fragment_and_reverse_bottom_span() {
+        let source =
+            Molecule::dna("Two cuts", "AAAAGAATTCAAAAAGAATTCAAAA", Topology::Linear).unwrap();
+        let workflow = captured_source(&source, (3, 22));
+        let mut forward =
+            Request::from_workflow(&workflow, "component-1", false, Settings::default()).unwrap();
+        forward.selected_ends = Some(EndSelection {
+            five: eco_site(4),
+            three: eco_site(15),
+        });
+        let report = forward.execute().unwrap();
+        report.validate_receipt_for(&forward).unwrap();
+        let fragment = report.selected_fragment.unwrap();
+        assert_eq!((fragment.start, fragment.end), (5, 16));
+        assert_eq!(fragment.enzymes, vec!["ecori"]);
+        let mut wrong_order = forward.clone();
+        wrong_order.selected_ends = Some(EndSelection {
+            five: eco_site(15),
+            three: eco_site(4),
+        });
+        assert!(
+            wrong_order
+                .execute()
+                .unwrap()
+                .selection_error
+                .unwrap()
+                .contains("5′ cut")
+        );
+        let mut reverse = forward.clone();
+        reverse.reverse = true;
+        reverse.selected_ends = Some(EndSelection {
+            five: eco_site(15),
+            three: eco_site(4),
+        });
+        let reversed = reverse.execute().unwrap().selected_fragment.unwrap();
+        assert_eq!((reversed.start, reversed.end), (9, 20));
+        assert_eq!(reversed.fragment_index, fragment.fragment_index);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn internal_selected_enzyme_cut_rejects_pair_instead_of_joining_fragments() {
+        let source = Molecule::dna(
+            "Three cuts",
+            "AAAAGAATTCAAAAAGAATTCAAAAAGAATTCAAAA",
+            Topology::Linear,
+        )
+        .unwrap();
+        let workflow = captured_source(&source, (3, 32));
+        let mut request =
+            Request::from_workflow(&workflow, "component-1", false, Settings::default()).unwrap();
+        request.selected_ends = Some(EndSelection {
+            five: eco_site(4),
+            three: eco_site(26),
+        });
+        let report = request.execute().unwrap();
+        assert!(report.selected_fragment.is_none());
+        assert!(
+            report
+                .selection_error
+                .unwrap()
+                .contains("one intact fragment")
+        );
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn same_cut_pair_opens_circle_and_end_limit_is_enforced() {
+        let source = Molecule::dna("One cut", "AAAAGAATTCAAAA", Topology::Circular).unwrap();
+        let workflow = captured_source(&source, (0, source.sequence.len()));
+        let mut request =
+            Request::from_workflow(&workflow, "component-1", false, Settings::default()).unwrap();
+        request.selected_ends = Some(EndSelection {
+            five: eco_site(4),
+            three: eco_site(4),
+        });
+        let report = request.execute().unwrap();
+        let fragment = report.selected_fragment.unwrap();
+        assert_eq!(fragment.end - fragment.start, source.sequence.len());
+        let source = Molecule::dna(
+            "Distant cut",
+            &format!("AAAAGAATTC{}", "A".repeat(7000)),
+            Topology::Linear,
+        )
+        .unwrap();
+        let workflow = captured_source(&source, (6000, 6010));
+        let mut request =
+            Request::from_workflow(&workflow, "component-1", false, Settings::default()).unwrap();
+        request.selected_ends = Some(EndSelection {
+            five: eco_site(4),
+            three: EndChoice::SourceEnd,
+        });
+        let report = request.execute().unwrap();
+        assert!(report.selected_fragment.is_none());
+        assert!(report.selection_error.unwrap().contains("5 kb"));
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn long_circle_exposes_one_cut_at_both_nearest_end_images() {
+        let source = Molecule::dna(
+            "Long circle",
+            &format!("AAAAGAATTC{}", "A".repeat(14000)),
+            Topology::Circular,
+        )
+        .unwrap();
+        let workflow = captured_source(&source, (0, source.sequence.len()));
+        let mut request = Request::from_workflow(
+            &workflow,
+            "component-1",
+            false,
+            Settings {
+                enzyme_ids: vec!["ecori".into()],
+                max_distance: 5000,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let sites = request.execute().unwrap();
+        assert_eq!(sites.sites.len(), 1);
+        assert_eq!(sites.sites[0].distance_5, Some(5));
+        assert_eq!(sites.sites[0].distance_3, Some(5));
+        request.selected_ends = Some(EndSelection {
+            five: eco_site(4),
+            three: eco_site(4),
+        });
+        let report = request.execute().unwrap();
+        let fragment = report.selected_fragment.as_ref().unwrap();
+        assert_eq!(fragment.end - fragment.start, source.sequence.len());
+        let mut invalid = report.clone();
+        invalid.selected_fragment = None;
+        assert!(invalid.validate_receipt_for(&request).is_err());
+        let mut invalid = report.clone();
+        invalid.selected_fragment.as_mut().unwrap().enzymes = vec!["bamhi".into()];
+        assert!(invalid.validate_receipt_for(&request).is_err());
+        request.reverse = true;
+        let fragment = request.execute().unwrap().selected_fragment.unwrap();
+        assert_eq!(fragment.end - fragment.start, source.sequence.len());
     }
     #[test]
     fn signed_wrapped_boundary_distances_reverse_with_the_component() {

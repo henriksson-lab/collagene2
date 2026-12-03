@@ -6,11 +6,11 @@ use crate::planning::workflow::Workflow;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const ATTACHMENT_KIND: &str = "cloning-workflow-session-v1";
+pub const ATTACHMENT_KIND: &str = "cloning-workflow-session-v2";
 pub const MEDIA_TYPE: &str = "application/vnd.collagene.workflow-session+postcard";
 pub const MAX_DOCUMENTS: usize = 1000;
 pub const MAX_SESSION_BYTES: usize = super::workspace::MAX_ENTRY_BYTES;
-const MAGIC: &[u8] = b"CG2WORKFLOWSESSION\x01";
+const MAGIC: &[u8] = b"CG2WORKFLOWSESSION\x02";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

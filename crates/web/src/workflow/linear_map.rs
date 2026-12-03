@@ -23,6 +23,8 @@ pub(super) struct LinearMap {
     marks: Vec<Mark>,
     segments: Vec<Segment>,
     enzyme_sites: Vec<EnzymeSite>,
+    junctions: Vec<(usize, usize)>,
+    retained: Option<(usize, usize)>,
     source_frame: Option<(String, String, usize, usize, bool)>,
     restriction_offset: usize,
 }
@@ -72,6 +74,8 @@ impl LinearMap {
             marks: vec![],
             segments: vec![],
             enzyme_sites: vec![],
+            junctions: vec![],
+            retained: None,
             source_frame: None,
             restriction_offset: 0,
         }
@@ -87,6 +91,57 @@ impl LinearMap {
             .map(|p| p.prefix.len())
             .unwrap_or(0);
         Some(map.layout())
+    }
+    /// Display physical digest flanks without changing the requested construct.
+    pub fn prepared_component(
+        workflow: &Workflow,
+        id: &str,
+        reverse: bool,
+        report: &EnzymeChoices,
+    ) -> Option<Self> {
+        let original = Self::component(workflow, id, reverse)?;
+        let fragment = report.selected_fragment.as_ref()?;
+        let part = workflow.component(id).ok()?;
+        let source = &workflow
+            .plan
+            .inputs
+            .iter()
+            .find(|input| input.id == id)?
+            .molecule;
+        if report.component != id
+            || report.source_revision != source.revision()
+            || report.start != part.start
+            || report.end != part.end
+            || report.reverse != reverse
+        {
+            return None;
+        }
+        let mut core_start = part.start;
+        if core_start < fragment.start && source.topology == collagene_model::Topology::Circular {
+            core_start = core_start.checked_add(source.sequence.len())?;
+        }
+        let core_end = core_start.checked_add(part.end - part.start)?;
+        if core_start < fragment.start || core_end > fragment.end {
+            return Some(original);
+        }
+        let offset = if reverse {
+            fragment.end - core_end
+        } else {
+            core_start - fragment.start
+        };
+        let mut display = workflow.clone();
+        let piece = display
+            .components
+            .iter_mut()
+            .find(|component| component.id == id)?;
+        piece.start = fragment.start;
+        piece.end = fragment.end;
+        let mut map = Self::new();
+        map.append_component(&display, id, reverse)?;
+        map.source_frame = original.source_frame;
+        map.restriction_offset = offset;
+        map.retained = Some((offset, offset + part.end - part.start));
+        Some(map.layout().with_enzyme_sites(report))
     }
     pub fn with_enzyme_sites(mut self, choices: &EnzymeChoices) -> Self {
         if self
@@ -106,15 +161,37 @@ impl LinearMap {
     }
     pub fn combined(workflow: &Workflow) -> Option<Self> {
         let mut map = Self::new();
-        for placement in &workflow.builder.as_ref()?.arrangement {
+        let builder = workflow.builder.as_ref()?;
+        let count = builder.arrangement.len();
+        for (index, placement) in builder.arrangement.iter().enumerate() {
             match placement {
                 Placement::Component { component, reverse } => {
                     map.append_intended_component(workflow, component, *reverse)?
                 }
                 Placement::Spacer { bases } => map.append_spacer(bases, "Spacer")?,
             }
+            if builder
+                .method
+                .as_ref()
+                .is_some_and(|method| method.preparations().is_some())
+            {
+                if index + 1 < count {
+                    map.junctions.push((index, map.length));
+                } else if builder.circular && count > 1 {
+                    map.junctions.push((index, 0));
+                }
+            }
         }
         (map.length > 0).then(|| map.layout())
+    }
+    pub fn length(&self) -> usize {
+        self.length
+    }
+    pub fn with_junctions(mut self, workflow: &Workflow) -> Self {
+        if let Some(intended) = Self::combined(workflow).filter(|map| map.length == self.length) {
+            self.junctions = intended.junctions;
+        }
+        self
     }
     fn append_intended_component(
         &mut self,
@@ -246,15 +323,20 @@ pub(super) fn MapView(
     label: String,
     #[prop(default=Signal::derive(||None))] scale_length: Signal<Option<usize>>,
     #[prop(optional)] on_enzyme: Option<Callback<EnzymeSite>>,
+    #[prop(optional)] on_junction: Option<Callback<usize>>,
 ) -> impl IntoView {
     let map_length = map.length;
     let length = map_length.max(1) as f64;
     let restriction_offset = map.restriction_offset as i64;
     let has_sites = !map.enzyme_sites.is_empty();
+    let interactive = has_sites || on_junction.is_some() && !map.junctions.is_empty();
     view! {
-        <div class="wf-linear-map" style:height=has_sites.then_some("90px") role=if has_sites {"group"} else {"img"} aria-label=format!("{label}, {} bp",map_length)>
+        <div class="wf-linear-map" style:height=has_sites.then_some("90px") role=if interactive {"group"} else {"img"} aria-label=format!("{label}, {} bp",map_length)>
             <div class="wf-map-canvas" style:width=move ||scale_length.get().map(|reference|format!("calc((100cqi - 48px) * {})",map_length as f64/reference.max(map_length).max(1) as f64)).unwrap_or_else(||"100%".into())>
             <div class="wf-map-backbone"></div>
+            {map.retained.map(|(start,end)|view! {
+                <div class="wf-map-retained" title="Required construct sequence" style=format!("left:{}%;width:{}%",start as f64/length*100.,(end-start) as f64/length*100.)></div>
+            })}
             {map.segments.into_iter().enumerate().map(|(index,segment)|view! {
                 <div class="wf-map-segment" class:alternate=index%2==1
                     title=format!("{} · {}–{}",segment.label,segment.start+1,segment.end)
@@ -299,7 +381,12 @@ pub(super) fn MapView(
                         on:click=move |_| { if let Some(callback) = on_enzyme { callback.run(picked.clone()); } }>{label}</button>
                 })
             }).collect_view()}
-            <span class="wf-map-length">{format!("{} bp",map_length)}</span>
+            {map.junctions.into_iter().filter_map(|(index,position)|on_junction.map(|callback|view! {
+                <button class="wf-map-junction" aria-label=format!("Inspect junction {}",index+1)
+                    title=format!("Junction {}",index+1)
+                    style:left=format!("{}%",position as f64/length*100.)
+                    on:click=move |_|callback.run(index)>"●"</button>
+            })).collect_view()}
             </div>
         </div>
     }

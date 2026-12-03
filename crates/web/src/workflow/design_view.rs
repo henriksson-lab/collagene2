@@ -1,13 +1,13 @@
 use super::method_view::MethodControls;
 use super::{
     linear_map::{LinearMap, MapView},
-    view::Handle,
+    view::{Focus, Handle},
 };
-use collagene_core::planning::workflow::{BuilderMethod, Placement};
+use collagene_core::planning::workflow::Placement;
 use leptos::prelude::*;
 
 #[component]
-pub fn DesignView(handle: Handle, #[prop(default = true)] show_method: bool) -> impl IntoView {
+pub fn DesignView(handle: Handle, #[prop(optional)] children: Option<Children>) -> impl IntoView {
     let relative_scale = RwSignal::new(true);
     let scale_length = Signal::derive(move || {
         relative_scale.get().then(|| {
@@ -24,70 +24,156 @@ pub fn DesignView(handle: Handle, #[prop(default = true)] show_method: bool) -> 
             declared.max(calculated)
         })
     });
+    let focus = Memo::new(move |_| handle.selected());
+    let family_details = move || {
+        handle
+            .data()
+            .builder
+            .as_ref()
+            .and_then(|builder| builder.method.as_ref())
+            .is_some_and(|method| method.preparations().is_none())
+    };
     let change_topology = move |event| {
         let circular = event_target_checked(&event);
-        handle.builder_apply(|w| {
-            w.builder.as_mut().ok_or("No builder")?.circular = circular;
+        handle.builder_apply(|workflow| {
+            workflow.builder.as_mut().ok_or("No builder")?.circular = circular;
             Ok(())
         });
     };
     view! {
         <div class="wf-design-view">
-        <Show when=move || !handle.data().available_components().is_empty()>
-            <section class="wf-components">
-                <h2>"Components"</h2>
-                <Show when=move || handle.data().builder_enabled()>
-                    <button class="button primary" on:click=move |_|handle.builder_apply(|workflow| {
-                        let ids = workflow.available_components().into_iter().map(|component| component.id.clone()).collect::<Vec<_>>();
-                        for id in ids { workflow.place_component(&id)?; }
-                        Ok(())
-                    })>"Add all components"</button>
-                </Show>
-                <For
-                    each={move || handle.data().available_components().into_iter().map(|c|c.id.clone()).collect::<Vec<_>>()}
-                    key=|id|id.clone()
-                    children=move |id|view! {<ComponentCard handle id scale_length/>}
-                />
-            </section>
-        </Show>
-        <section class="wf-builder">
-            <h2>"Construct"</h2>
-            <Show when=move || handle.data().builder_enabled()>
-                <div class="wf-controls">
-                    <label>
-                        <input type="checkbox"
-                            prop:checked=move || handle.data().builder.as_ref().is_some_and(|i| i.circular)
-                            on:change=change_topology
-                        />
-                        "Circular product"
-                    </label>
-                    <label><input type="checkbox" prop:checked=move ||relative_scale.get()
-                        on:change=move |event|relative_scale.set(event_target_checked(&event))/>
-                        "Relative scale"
-                    </label>
-
+            <div class="wf-method-row" id=format!("workflow-{}-method",handle.id)>
+                <MethodControls handle/>
+                <label><input type="checkbox" prop:checked=move ||handle.data().builder.as_ref().is_some_and(|builder|builder.circular)
+                    on:change=change_topology/>"Circular product"</label>
+                <label><input type="checkbox" prop:checked=move ||relative_scale.get()
+                    on:change=move |event|relative_scale.set(event_target_checked(&event))/>"Relative scale"</label>
+            </div>
+            <div class="wf-workspace">
+                <section class="wf-builder" id=format!("workflow-{}-components",handle.id)>
+                    <Show when=move ||!handle.data().available_components().is_empty()>
+                        <details class="wf-collected" open=move ||handle.data().builder.as_ref().is_none_or(|builder|builder.arrangement.is_empty())>
+                            <summary>"Collected components"</summary>
+                            <Show when=move ||handle.data().builder.as_ref().is_some_and(|builder|builder.arrangement.is_empty())>
+                                <button class="button primary" on:click=move |_|handle.builder_apply(|workflow| {
+                                    let ids=workflow.available_components().into_iter().map(|component|component.id.clone()).collect::<Vec<_>>();
+                                    for id in ids {workflow.place_component(&id)?;}
+                                    Ok(())
+                                })>"Add all components"</button>
+                            </Show>
+                            <For each={move ||handle.data().available_components().into_iter().map(|component|component.id.clone()).collect::<Vec<_>>()}
+                                key=|id|id.clone() children=move |id|view! {<ComponentCard handle id scale_length/>}/>
+                        </details>
+                    </Show>
+                    <ol class="wf-arrangement">
+                        <For each=move ||0..handle.data().builder.as_ref().map(|builder|builder.arrangement.len()).unwrap_or(0)
+                            key=|index|*index children=move |index|view! {<PlacementRow handle index scale_length/>}/>
+                    </ol>
                     <SpacerInput handle/>
+                </section>
+                <aside class="wf-inspector" aria-label="Selected component or junction">
+                    <Show when=family_details><super::method_view::MethodDetails handle/></Show>
+                    <Show when=move ||!family_details()>
+                        <For each=move ||match focus.get() {Some(Focus::Component(id))=>vec![id],_=>vec![]}
+                            key=|id|id.clone() children=move |id| {
+                                let selected=StoredValue::new(id);
+                                view! {
+                                    <h3>{move ||handle.data().component(&selected.get_value()).map(|component|component.label.clone()).unwrap_or_default()}</h3>
+                                    <super::ligation_view::PartDetails handle id=selected.get_value()/>
+                                }
+                            }/>
+                        <For each=move ||match focus.get() {Some(Focus::Junction(index))=>vec![index],_=>vec![]}
+                            key=|index|*index children=move |index|view! {<JunctionDetails handle index/>}/>
+                    </Show>
+                </aside>
+            </div>
+            <section class="wf-result" id=format!("workflow-{}-result",handle.id)>
+                <div class="wf-map-summary">
+                    <strong>"Construct"</strong>
+                    {move || {
+                        let workflow=handle.data();
+                        let calculated=handle.controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id)
+                            .and_then(|entry|entry.assessment.as_ref()).and_then(|assessment|assessment.product.as_ref()).cloned());
+                        let map=calculated.map(|molecule|LinearMap::from_molecule(&molecule).with_junctions(&workflow))
+                            .or_else(||LinearMap::combined(&workflow));
+                        map.map(|map|{
+                            let length=map.length();
+                            view! {<span class="wf-product-size">{format!("{length} bp")}</span>
+                                <MapView map label="Construct".into() scale_length
+                                    on_junction=Callback::new(move |index|handle.focus(Focus::Junction(index)))/>
+                            }
+                        })
+                    }}
                 </div>
-                <ol class="wf-arrangement">
-                    <For
-                        each=move || 0..handle.data().builder.as_ref().map(|i| i.arrangement.len()).unwrap_or(0)
-                        key=|i| *i
-                        children=move |index| view! { <PlacementRow handle index scale_length/> }
-                    />
-                </ol>
-                {move || {
-                    let workflow=handle.data();
-                    let map=if matches!(workflow.builder.as_ref().and_then(|b|b.method.as_ref()),Some(BuilderMethod::Mutagenesis(_))) {
-                        handle.controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).and_then(|entry|entry.assessment.as_ref()).and_then(|assessment|assessment.protocol_target.as_ref()).map(LinearMap::from_molecule))
-                    }else{LinearMap::combined(&workflow)};
-                    map.map(|map|view! {
-                    <div class="wf-map-summary"><strong>"Result"</strong><MapView map label="Combined construct".into() scale_length/></div>
-                })}}
-                <Show when=move ||show_method><MethodControls handle/></Show>
-
-            </Show>
-        </section>
+                {children.map(|children|children())}
+            </section>
         </div>
+    }
+}
+
+/// Intended sequence context only; native generation owns physical junction checks.
+#[component]
+fn JunctionDetails(handle: Handle, index: usize) -> impl IntoView {
+    let sides = move || {
+        let workflow = handle.data();
+        let builder = workflow.builder.as_ref()?;
+        let count = builder.arrangement.len();
+        if count == 0 || index >= count || index + 1 == count && !builder.circular {
+            return None;
+        }
+        let placements = [
+            &builder.arrangement[index],
+            &builder.arrangement[(index + 1) % count],
+        ];
+        let mut sides = Vec::new();
+        for placement in placements {
+            let (label, bases, component) = match placement {
+                Placement::Component { component, reverse } => {
+                    let core = workflow.piece(component, *reverse).ok()?;
+                    let flanks = workflow.intended_flanks(component);
+                    let prefix = flanks.map(|flanks| flanks.prefix.as_str()).unwrap_or("");
+                    let suffix = flanks.map(|flanks| flanks.suffix.as_str()).unwrap_or("");
+                    (
+                        workflow.component(component).ok()?.label.clone(),
+                        format!("{prefix}{core}{suffix}"),
+                        Some(component.clone()),
+                    )
+                }
+                Placement::Spacer { bases } => ("Spacer".into(), bases.clone(), None),
+            };
+            sides.push((label, bases, component));
+        }
+        Some(sides)
+    };
+    view! {
+        <h3>"Junction"</h3>
+        {move ||sides().map(|sides| {
+            let left=&sides[0]; let right=&sides[1];
+            let sequence=format!("{} | {}",&left.1[left.1.len().saturating_sub(24)..],&right.1[..right.1.len().min(24)]);
+            let workflow=handle.data();
+            let overlap=workflow.builder.as_ref().and_then(|builder|builder.method.as_ref()).and_then(|method| {
+                let collagene_core::planning::workflow::BuilderMethod::Overlap(settings)=method else {return None;};
+                let extensions=sides.iter().enumerate().filter_map(|(side,(label,_,component))| {
+                    let (_,prefix,suffix)=settings.component_flanks(&workflow,component.as_ref()?).ok()?;
+                    let bases=if side==0 {suffix}else{prefix};
+                    (!bases.is_empty()).then(||(format!("{label} {} extension",if side==0 {"3′"}else{"5′"}),bases))
+                }).collect::<Vec<_>>();
+                Some((settings.overlap,extensions))
+            });
+            view! {
+                <strong>{format!("{} → {}",left.0,right.0)}</strong>
+                <label>"Construct sequence"<code class="wf-junction-sequence">{sequence}</code></label>
+                {overlap.map(|(length,extensions)|view! {
+                    <p>{format!("Overlap: {length} bp")}</p>
+                    {extensions.into_iter().map(|(label,bases)|view! {
+                        <label>{label}<code class="wf-junction-sequence">{bases}</code></label>
+                    }).collect_view()}
+                })}
+                {sides.into_iter().filter_map(|(label,_,component)|component.map(|id|view! {
+                    <button class="text-tool" on:click=move |_|handle.focus(Focus::Component(id.clone()))>{format!("{label} preparation")}</button>
+                })).collect_view()}
+            }
+        })}
     }
 }
 
@@ -331,13 +417,16 @@ fn PlacementRow(
         })
     };
     view! {
-        <li>
+        <li class="wf-placement" class:selected=move ||matches!((handle.selected(),placement()),(Some(Focus::Component(id)),Some(Placement::Component {component,..})) if id==component)>
             <Show when=move ||matches!(placement(),Some(Placement::Component {..}))>
                 <strong>{move || {
                     let w=handle.data();
                     match placement(){Some(Placement::Component {component,..})=>w.component(&component).map(|c|c.label.clone()).unwrap_or_default(),_=>String::new()}
                 }}</strong>
-                <label><input type="checkbox" prop:checked=move ||matches!(placement(),Some(Placement::Component {reverse:true,..})) on:change=reverse/>"Reverse"</label>
+                <span class="wf-component-size">{move ||match placement(){Some(Placement::Component {component,..})=>handle.data().component(&component).map(|component|format!("{} bp",component.end-component.start)).unwrap_or_default(),_=>String::new()}}</span>
+                <Show when=move ||handle.data().builder.as_ref().and_then(|builder|builder.method.as_ref()).is_none_or(|method|method.preparations().is_some())>
+                    <label><input type="checkbox" prop:checked=move ||matches!(placement(),Some(Placement::Component {reverse:true,..})) on:change=reverse/>"Reverse"</label>
+                </Show>
             </Show>
             <Show when=move ||matches!(placement(),Some(Placement::Spacer {..}))>
                 <label>"Spacer"<input class="wf-spacer-bases" aria-label="Spacer sequence" spellcheck="false" prop:value=move ||spacer_bases.get()
@@ -347,12 +436,29 @@ fn PlacementRow(
                     on:change=spacer
                     on:blur=move |_|{spacer_focused.set(false);spacer_bases.set(match placement(){Some(Placement::Spacer {bases})=>bases,_=>String::new()});}/></label>
             </Show>
+            <Show when=move ||handle.data().builder.as_ref().and_then(|builder|builder.method.as_ref()).is_none_or(|method|method.preparations().is_some())>
             <button class="text-tool" aria-label="Move component earlier" disabled=index==0 on:click=move |_|shift(-1)>"↑"</button>
             <button class="text-tool" aria-label="Move component later" disabled=move ||handle.data().builder.as_ref().is_none_or(|i|index+1>=i.arrangement.len()) on:click=move |_|shift(1)>"↓"</button>
+            </Show>
             <button class="icon-button wf-remove" title="Remove component" aria-label="Remove component" on:click=remove><TrashIcon/></button>
+            <For each=move ||match placement(){Some(Placement::Component {component,..})=>vec![component],_=>vec![]}
+                key=|id|id.clone() children=move |id| {
+                    let picked=StoredValue::new(id.clone());
+                    view! {
+                        <Show when=move ||handle.data().builder.as_ref().and_then(|builder|builder.method.as_ref()).is_some_and(|method|method.preparations().is_some())>
+                            <super::ligation_view::PartPreparation handle id=id.clone()/>
+                        </Show>
+                        <button class="text-tool wf-inspect" on:click=move |_|handle.focus(Focus::Component(picked.get_value()))>"Details"</button>
+                    }
+                }/>
             <For each=move ||match placement() {Some(Placement::Component {component,reverse})=>vec![(component,reverse)],_=>vec![]}
                 key=|(id,reverse)|(id.clone(),*reverse)
-                children=move |(id,reverse)|view! {<super::enzyme_view::ComponentMap handle id reverse scale_length/>}/>
+                children=move |(id,reverse)| {
+                    let picked=StoredValue::new(id.clone());
+                    view! {<div class="wf-component-map" on:click=move |_|handle.focus(Focus::Component(picked.get_value()))>
+                        <super::enzyme_view::ComponentMap handle id reverse scale_length/>
+                    </div>}
+                }/>
         </li>
     }
 }

@@ -168,8 +168,10 @@ impl Preparation {
                     );
                 }
             }
-            if enzymes.is_empty() || enzymes.len() > 64 || *fragment_index > 100_000 {
-                return Err("Choose 1–64 enzymes and an actual digest fragment.".into());
+            // An empty selection is an unresolved draft, not an arbitrary first
+            // enzyme/fragment. Native generation requires an actual selection.
+            if enzymes.len() > 64 || *fragment_index > 100_000 {
+                return Err("Choose at most 64 enzymes and an actual digest fragment.".into());
             }
             let mut ids = std::collections::BTreeSet::new();
             for id in enzymes {

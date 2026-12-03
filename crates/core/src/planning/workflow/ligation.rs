@@ -47,6 +47,10 @@ pub struct Settings {
     )]
     pub preparations: Vec<ComponentPreparation>,
     pub allow_nicked: bool,
+    /// Plan kinase for known hydroxyl ends when a fully sealed ligation needs
+    /// it. Explicit component treatment and nicked-product choices take priority.
+    /// This is a generation policy, never a declaration about incoming stock.
+    pub automatic_phosphorylation: bool,
     pub outcomes: outcomes::Options,
 }
 impl Default for Settings {
@@ -54,6 +58,7 @@ impl Default for Settings {
         Self {
             preparations: vec![],
             allow_nicked: false,
+            automatic_phosphorylation: true,
             outcomes: Default::default(),
         }
     }
@@ -177,6 +182,9 @@ impl Settings {
         else {
             return Ok(None);
         };
+        if enzymes.is_empty() {
+            return Ok(None);
+        }
         let catalog = crate::cloning::restriction::catalog::builtin_catalog()
             .map_err(|error| error.to_string())?;
         let selection = crate::cloning::restriction::catalog::select(&catalog, enzymes)
@@ -285,6 +293,12 @@ impl Settings {
                     })
             })
             .unwrap_or(workflow.component(component)?.reverse);
+        if enzymes.is_empty() {
+            return Err(format!(
+                "Choose restriction cuts for {}.",
+                workflow.component(component)?.label
+            ));
+        }
         let catalog = crate::cloning::restriction::catalog::builtin_catalog()
             .map_err(|error| error.to_string())?;
         let selection = crate::cloning::restriction::catalog::select(&catalog, enzymes)
@@ -453,7 +467,7 @@ impl Settings {
                             .unwrap_or(component)
                     )
                 })?;
-            let (source, material) = self.prepare(
+            let (mut source, mut material) = self.prepare(
                 workflow,
                 sources,
                 component,
@@ -462,6 +476,18 @@ impl Settings {
                 None,
                 &mut steps,
             )?;
+            if self.needs_phosphorylation(&config.preparation, &material) {
+                material = material
+                    .treat(EndTreatment::Phosphorylate)
+                    .map_err(|error| error.to_string())?;
+                source = emit(
+                    &mut steps,
+                    Operation::TreatEnds {
+                        template: source,
+                        treatment: EndTreatment::Phosphorylate,
+                    },
+                )?;
+            }
             let (left, right) = material.ends().map_err(|error| error.to_string())?;
             match builder.method.as_ref() {
                 Some(super::BuilderMethod::BluntLigation(_))
@@ -509,6 +535,38 @@ impl Settings {
             },
         )?;
         Ok(steps)
+    }
+
+    /// Only known accessible termini get an automatic treatment. In particular,
+    /// do not turn an unknown supplied group into a positive material claim, or
+    /// silently reverse an explicit dephosphorylation/background-reduction step.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn needs_phosphorylation(
+        &self,
+        preparation: &Preparation,
+        material: &crate::chemistry::Duplex,
+    ) -> bool {
+        use crate::chemistry::{FivePrime, ThreePrime};
+        if !self.automatic_phosphorylation
+            || self.allow_nicked
+            || material.topology != collagene_model::Topology::Linear
+            || !material.nicks.is_empty()
+            || matches!(
+                preparation,
+                Preparation::Digest {
+                    end_treatment: Some(_),
+                    ..
+                }
+            )
+        {
+            return false;
+        }
+        let termini = [material.left, material.right];
+        termini.iter().all(|end| {
+            end.three_prime == ThreePrime::Hydroxyl && end.five_prime != FivePrime::Unknown
+        }) && termini
+            .iter()
+            .any(|end| end.five_prime == FivePrime::Hydroxyl)
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -608,6 +666,12 @@ impl Settings {
                 tail,
                 end_treatment,
             } => {
+                if enzymes.is_empty() {
+                    return Err(format!(
+                        "Choose restriction cuts for {}.",
+                        workflow.component(component)?.label
+                    ));
+                }
                 let catalog = crate::cloning::restriction::catalog::builtin_catalog()
                     .map_err(|error| error.to_string())?;
                 let selection = crate::cloning::restriction::catalog::select(&catalog, enzymes)
@@ -1087,6 +1151,120 @@ mod tests {
             end_treatment: None,
         }
     }
+    #[test]
+    fn automatic_phosphorylation_is_an_operation_not_a_stock_claim() {
+        let mut workflow = Workflow::new("PCR ligation".into());
+        let mut settings = Settings::default();
+        for seed in [731, 879] {
+            let sequence = bases(seed);
+            let component = capture(&mut workflow, &sequence, 0, sequence.len(), false);
+            settings.preparations.push(ComponentPreparation {
+                component,
+                preparation: Preparation::Pcr {
+                    tail: None,
+                    phosphorylate: false,
+                    primers: None,
+                },
+            });
+        }
+        let steps = settings.compile(&workflow).unwrap();
+        assert_eq!(
+            steps
+                .iter()
+                .filter(|step| matches!(
+                    step,
+                    Operation::TreatEnds {
+                        treatment: EndTreatment::Phosphorylate,
+                        ..
+                    }
+                ))
+                .count(),
+            2
+        );
+        assert!(settings.preparations.iter().all(|entry| matches!(
+            entry.preparation,
+            Preparation::Pcr {
+                phosphorylate: false,
+                ..
+            }
+        )));
+        checked(&workflow, &settings);
+
+        // The explicit experimental route can suppress the policy; the native
+        // ligation then refuses unsealed termini rather than inventing kinase.
+        settings.automatic_phosphorylation = false;
+        assert!(
+            settings
+                .compile(&workflow)
+                .unwrap_err()
+                .contains("cannot be ligated")
+        );
+    }
+
+    #[test]
+    fn automatic_policy_preserves_cleaved_ends_and_explicit_dephosphorylation() {
+        let mut workflow = Workflow::new("Restriction ligation".into());
+        let mut settings = Settings::default();
+        for seed in [731, 879] {
+            let sequence = format!("CCCGAATTC{}GAATTCTTT", bases(seed));
+            let component = capture(&mut workflow, &sequence, 4, 90, false);
+            settings.preparations.push(ComponentPreparation {
+                component,
+                preparation: digest(None),
+            });
+        }
+        let steps = settings.compile(&workflow).unwrap();
+        assert!(
+            !steps
+                .iter()
+                .any(|step| matches!(step, Operation::TreatEnds { .. }))
+        );
+        let Preparation::Digest { end_treatment, .. } = &mut settings.preparations[0].preparation
+        else {
+            unreachable!()
+        };
+        *end_treatment = Some(EndTreatment::Dephosphorylate);
+        assert!(
+            settings
+                .compile(&workflow)
+                .unwrap_err()
+                .contains("cannot be ligated")
+        );
+    }
+
+    #[test]
+    fn pending_restriction_choice_saves_without_inventing_an_enzyme() {
+        let mut workflow = Workflow::new("Unresolved digest".into());
+        let sequence = bases(731);
+        let component = capture(&mut workflow, &sequence, 0, sequence.len(), false);
+        workflow.builder.as_mut().unwrap().method = Some(
+            super::super::BuilderMethod::RestrictionLigation(Settings::default()),
+        );
+        workflow.ensure_preparations();
+        workflow.validate_structure().unwrap();
+        let settings = workflow
+            .builder
+            .as_ref()
+            .unwrap()
+            .method
+            .as_ref()
+            .unwrap()
+            .ligation_settings()
+            .unwrap();
+        assert!(matches!(
+            &settings.preparations[0].preparation,
+            Preparation::Digest { enzymes, .. } if enzymes.is_empty()
+        ));
+        let expected = format!(
+            "Choose restriction cuts for {}.",
+            workflow.component(&component).unwrap().label
+        );
+        assert_eq!(settings.compile(&workflow).unwrap_err(), expected);
+        let choices = settings.choices(&workflow);
+        assert_eq!(choices[0].error.as_deref(), Some(expected.as_str()));
+        assert!(choices[0].suggested_pcr.is_none());
+    }
+
     #[test]
     fn catalog_ligation_uses_actual_forward_and_reverse_strand_boundaries() {
         for reverse in [false, true] {
@@ -1607,7 +1785,7 @@ mod tests {
         workflow.validate().unwrap();
         checked(&workflow, &settings);
         let encoded = workflow.encode().unwrap();
-        assert!(encoded.starts_with(b"CG2WORKFLOW\x06"));
+        assert!(encoded.starts_with(b"CG2WORKFLOW\x07"));
         let restored = Workflow::decode(&encoded).unwrap();
         assert_eq!(restored.target().unwrap().sequence.as_str(), expected);
         assert_eq!(restored.encode().unwrap(), encoded);

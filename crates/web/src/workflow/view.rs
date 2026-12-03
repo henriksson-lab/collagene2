@@ -25,6 +25,11 @@ pub struct CreatedProduct {
     pub workflow_fingerprint: String,
     pub event: collagene_core::material::lineage::EventBinding,
 }
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Focus {
+    Component(String),
+    Junction(usize),
+}
 #[derive(Clone)]
 pub struct Entry {
     pub id: u64,
@@ -37,7 +42,8 @@ pub struct Entry {
     pub ticket: u64,
     pub revision: u64,
     pub active_run: Option<Arc<AtomicBool>>,
-    pub mode: &'static str,
+    pub show_protocol: bool,
+    pub(super) focus: Option<Focus>,
 }
 #[derive(Clone, Copy)]
 pub struct Controller {
@@ -108,16 +114,16 @@ impl Controller {
         let context = self
             .context
             .get_value()
-            .ok_or("Created plasmid is unavailable.")?;
+            .ok_or("Created product is unavailable.")?;
         let frame = context.snapshot.run(())?;
         if !frame.history.iter().any(|retained| {
             retained.id == event.event_id
                 && retained.document_id == event.document_id
                 && retained.revision == event.revision
         }) {
-            return Err("Created plasmid is unavailable.".into());
+            return Err("Created product is unavailable.".into());
         }
-        let mut result = Err("Workflow changed after creating the plasmid.".to_string());
+        let mut result = Err("Workflow changed after creating the product.".to_string());
         self.entries.update(|entries| {
             if let Some(entry) = entries.iter_mut().find(|entry| entry.id == id) {
                 if entry.data.fingerprint().ok().as_deref() == Some(workflow_fingerprint.as_str()) {
@@ -125,7 +131,7 @@ impl Controller {
                         workflow_fingerprint,
                         event,
                     });
-                    entry.mode = "review";
+                    entry.show_protocol = false;
                     result = Ok(());
                 }
             }
@@ -167,11 +173,6 @@ impl Controller {
     }
     pub fn insert(self, data: Workflow) -> Result<u64, String> {
         data.validate_structure()?;
-        let mode = if data.builder_enabled() {
-            "components"
-        } else {
-            "assembly"
-        };
         let mut state = self.snapshot();
         let proposed = self.next_id.get_value();
         state
@@ -200,7 +201,8 @@ impl Controller {
                 ticket: 0,
                 revision: 0,
                 active_run: None,
-                mode,
+                show_protocol: false,
+                focus: None,
             })
         });
         self.tabs.update(|tabs| tabs.open(&Self::document_id(id)));
@@ -271,11 +273,8 @@ impl Controller {
                 .into_iter()
                 .map(|d| Entry {
                     id: d.id,
-                    mode: if d.workflow.builder_enabled() {
-                        "components"
-                    } else {
-                        "assembly"
-                    },
+                    show_protocol: false,
+                    focus: None,
                     data: d.workflow,
                     assessment: None,
                     choices: None,
@@ -428,19 +427,64 @@ pub struct Handle {
     pub id: u64,
 }
 impl Handle {
-    pub fn navigate(self, mode: &'static str) {
+    pub fn show_protocol(self, show: bool) {
         self.controller.entries.update(|entries| {
             if let Some(entry) = entries.iter_mut().find(|entry| entry.id == self.id) {
-                entry.mode = mode;
+                entry.show_protocol = show;
             }
         });
+    }
+    pub(super) fn selected(self) -> Option<Focus> {
+        self.controller.entries.with(|entries| {
+            let entry = entries.iter().find(|entry| entry.id == self.id)?;
+            entry
+                .focus
+                .clone()
+                .filter(|focus| match focus {
+                    Focus::Component(id) => entry.data.component(id).is_ok(),
+                    Focus::Junction(index) => entry
+                        .data
+                        .builder
+                        .as_ref()
+                        .is_some_and(|builder| *index < builder.arrangement.len()),
+                })
+                .or_else(|| {
+                    entry
+                        .data
+                        .builder
+                        .as_ref()?
+                        .arrangement
+                        .iter()
+                        .find_map(|placement| match placement {
+                            collagene_core::planning::workflow::Placement::Component {
+                                component,
+                                ..
+                            } => Some(Focus::Component(component.clone())),
+                            _ => None,
+                        })
+                })
+        })
+    }
+    pub(super) fn focus(self, focus: Focus) {
+        self.controller.entries.update(|entries| {
+            if let Some(entry) = entries.iter_mut().find(|entry| entry.id == self.id) {
+                entry.focus = Some(focus);
+            }
+        });
+    }
+    pub(super) fn scroll_to(self, section: &str) {
         if let Some(element) = web_sys::window()
             .and_then(|window| window.document())
             .and_then(|document| {
-                document.get_element_by_id(&format!("workflow-document-{}", self.id))
+                document.get_element_by_id(&format!("workflow-{}-{section}", self.id))
             })
         {
-            element.set_scroll_top(0);
+            element.scroll_into_view();
+            if let Ok(Some(control)) = element.query_selector("select, input, button") {
+                if let Some(control) = control.dyn_ref::<web_sys::HtmlElement>() {
+                    let _ = control.focus();
+                }
+            }
         }
     }
     pub fn data(self) -> Workflow {
@@ -894,14 +938,13 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
             }
         });
     });
-    let mode = move || {
-        let selected = controller.entries.with(|es| {
-            es.iter()
-                .find(|e| e.id == handle.id)
-                .map(|e| e.mode)
-                .unwrap_or("components")
-        });
-        selected
+    let protocol_open = move || {
+        controller.entries.with(|entries| {
+            entries
+                .iter()
+                .find(|entry| entry.id == handle.id)
+                .is_some_and(|entry| entry.show_protocol)
+        })
     };
     let rename = move |event| {
         let name = event_target_value(&event);
@@ -1001,38 +1044,38 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
                     controller.tabs.update(|tabs|tabs.close(&Controller::document_id(handle.id)));
                     if controller.destination.get_untracked()==Some(handle.id) { controller.destination.set(None); }
                 }>"×"</button>
-            <nav class="wf-views" aria-label="Cloning workflow stages">
-                {[("components","1 · Components"),("assembly","2 · Assembly"),("review","3 · Review")].into_iter().map(move |(name,label)| {
-                    view!{<button class:active=move ||mode()==name||name=="review"&&mode()=="protocol" on:click=move |_|handle.navigate(name)>{label}</button>}
-                }).collect_view()}
-            </nav>
             </header>
-            <div hidden=move ||mode()!="components">
-                <Show when=move ||handle.data().builder_enabled()><super::design_view::DesignView handle show_method=false/></Show>
-                <Show when=move ||!handle.data().builder_enabled()>
-                    <h2>"Components"</h2>
-                    {move ||{
-                        let workflow=handle.data();
-                        workflow.components.iter().filter_map(|component|super::linear_map::LinearMap::component(&workflow,&component.id,component.reverse).map(|map|view!{
-                            <div class="wf-source-card"><strong>{component.label.clone()}</strong><super::linear_map::MapView map label=component.label.clone()/></div>
-                        })).collect_view()
-                    }}
-                </Show>
-                <button class="button primary" on:click=move |_|handle.navigate("assembly")>"Continue to Assembly"</button>
-            </div>
-            <div hidden=move ||mode()!="assembly" class="wf-assembly-settings">
-                <div class="wf-next-action" role="status">{move ||controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).map(|entry|super::readiness::Readiness::current(&entry.data,entry.running,&entry.error,entry.assessment.as_ref()).message)).unwrap_or_default()}</div>
+            <div hidden=protocol_open>
                 <Show when=move ||handle.data().builder_enabled()>
-                    <h2>"Assembly"</h2>
-                    <super::method_view::MethodControls handle/>
-                    <details class="wf-manual-settings"><summary>"Experimental steps"</summary><super::steps_view::StepsView handle/></details>
+                    <super::design_view::DesignView handle>
+                        <super::review_view::ReviewView handle on_product allow_incomplete/>
+                    </super::design_view::DesignView>
                 </Show>
-                <Show when=move ||!handle.data().builder_enabled()><super::steps_view::StepsView handle/></Show>
-                <button class="button primary" on:click=move |_|handle.navigate("review")>"Review plasmid"</button>
+                <Show when=move ||!handle.data().builder_enabled()>
+                    <div class="wf-custom-heading"><strong>"Custom workflow"</strong>
+                        <button class="text-tool" on:click=move |_|handle.show_protocol(true)>"View protocol"</button>
+                    </div>
+                    <details class="wf-custom-sources"><summary>"Sources"</summary>
+                        {move ||{
+                            let workflow=handle.data();
+                            workflow.components.iter().filter_map(|component|super::linear_map::LinearMap::component(&workflow,&component.id,component.reverse).map(|map|view!{
+                                <div class="wf-source-card"><strong>{component.label.clone()}</strong><super::linear_map::MapView map label=component.label.clone()/></div>
+                            })).collect_view()
+                        }}
+                    </details>
+                    <super::steps_view::StepsView handle/>
+                    <super::review_view::ReviewView handle on_product allow_incomplete/>
+                </Show>
             </div>
-            <div hidden=move ||mode()!="review"><super::review_view::ReviewView handle on_product allow_incomplete/></div>
-            <Show when=move ||mode()=="protocol"&&controller.active_id()==Some(handle.id)>
-                <div class="wf-controls"><button class="text-tool" on:click=move |_|handle.navigate("review")>"← Review plasmid"</button></div>
+            <Show when=move ||protocol_open()&&controller.active_id()==Some(handle.id)>
+                <div class="wf-controls"><button class="text-tool" on:click=move |_|handle.show_protocol(false)>"← Design"</button>
+                    <Show when=move ||handle.data().builder_enabled()>
+                        <button class="text-tool" on:click=move |_|{
+                            handle.manual_apply(|workflow| { if let Some(builder)=workflow.builder.as_mut(){builder.enabled=false;} Ok(()) });
+                            handle.show_protocol(false);
+                        }>"Edit experimental steps"</button>
+                    </Show>
+                </div>
                 <super::protocol_view::ProtocolView handle/>
             </Show>
         </section>
@@ -1050,7 +1093,7 @@ pub fn WorkflowStatus(controller: Controller) -> impl IntoView {
     view! {
         <Show when=move ||controller.active_id().is_some()>
             <span class="wf-auto-status" role="status">{move ||entry().map(|entry|{
-                if entry.created.as_ref().is_some_and(|created|entry.data.fingerprint().ok().as_deref()==Some(created.workflow_fingerprint.as_str())){"Plasmid created".into()}
+                if entry.created.as_ref().is_some_and(|created|entry.data.fingerprint().ok().as_deref()==Some(created.workflow_fingerprint.as_str())){"Product created".into()}
                 else{super::readiness::Readiness::current(&entry.data,entry.running,&entry.error,entry.assessment.as_ref()).message}
             }).unwrap_or_default()}</span>
         </Show>

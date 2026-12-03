@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 
 pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BASES: usize = 500_000;
-const MAGIC: &[u8] = b"CG2WORKFLOW\x06";
+const MAGIC: &[u8] = b"CG2WORKFLOW\x07";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -123,8 +123,8 @@ impl BuilderMethod {
             _ => None,
         }
     }
-    /// A chosen method supplies explicit initial recipes for newly placed parts.
-    /// The recipes remain ordinary editable declaration data after insertion.
+    /// Seed conventional preparations without inventing a restriction-site choice.
+    /// Existing recipes and their explicit primer/treatment settings are retained.
     pub fn prepare_components(&mut self, components: &[String]) {
         use crate::cloning::ligation::tailing::TailingBase;
         if matches!(self, Self::Overlap(_) | Self::GoldenGate(_)) {
@@ -164,7 +164,7 @@ impl BuilderMethod {
             let preparation = if kind == 0 {
                 preparation::Preparation::Digest {
                     generation: None,
-                    enzymes: vec!["ecori".into()],
+                    enzymes: Vec::new(),
                     fragment_index: 0,
                     conditions: None,
                     pcr: None,
@@ -596,8 +596,8 @@ impl Workflow {
         self.ensure_preparations();
         Ok(())
     }
-    /// Seed placed components from their frozen digest capture before applying
-    /// method defaults. Existing recipes are deliberate builder state.
+    /// Preserve frozen digest captures and complete reconstructed linear material
+    /// before applying method defaults. Existing recipes remain explicit state.
     pub fn ensure_preparations(&mut self) {
         let Some(builder) = self.builder.as_mut() else {
             return;
@@ -618,17 +618,12 @@ impl Workflow {
                 if preparations.iter().any(|entry| entry.component == *id) {
                     continue;
                 }
-                let Some(capture) = self
-                    .components
-                    .iter()
-                    .find(|component| component.id == *id)
-                    .and_then(|component| component.digest_capture.as_ref())
+                let Some(component) = self.components.iter().find(|component| component.id == *id)
                 else {
                     continue;
                 };
-                preparations.push(preparation::ComponentPreparation {
-                    component: id.clone(),
-                    preparation: preparation::Preparation::Digest {
+                let preparation = if let Some(capture) = &component.digest_capture {
+                    preparation::Preparation::Digest {
                         generation: None,
                         enzymes: capture
                             .recipe
@@ -644,7 +639,30 @@ impl Workflow {
                         repair: None,
                         tail: None,
                         end_treatment: None,
-                    },
+                    }
+                } else if component.material_origin.is_some()
+                    && self.plan.inputs.iter().any(|input| {
+                        input.id == *id
+                            && input.molecule.topology == Topology::Linear
+                            && component.start == 0
+                            && component.end == input.molecule.sequence.len()
+                    })
+                {
+                    // Full reconstructed products remain supplied material.
+                    // Unknown declarations preserve their native terminal state.
+                    preparation::Preparation::Supplied {
+                        input: id.clone(),
+                        generation: None,
+                        acquisition: preparation::Acquisition::Supplied,
+                        left: crate::chemistry::Terminus::UNKNOWN,
+                        right: crate::chemistry::Terminus::UNKNOWN,
+                    }
+                } else {
+                    continue;
+                };
+                preparations.push(preparation::ComponentPreparation {
+                    component: id.clone(),
+                    preparation,
                 });
             }
         }

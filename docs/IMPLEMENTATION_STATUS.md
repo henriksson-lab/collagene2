@@ -15,15 +15,20 @@ workflows. Typed intermediate dependencies and temporary later-stage builders
 support multi-stage designs without a second saved plan. Direct authoring remains
 available; a full graph editor and workflow-tab MCP integration are deferred.
 
-Workflow navigation now uses Components → Assembly → Review. Review places
-Create plasmid beside the product map and offers Open plasmid and View protocol
-after creation. Missing settings and native failures have actionable messages.
-Relative scale is enabled by default. Server startup uses `serve --config
-server.json`; development authentication bypass remains command-line only.
-Six focused follow-up cases, native compilation, frontend build/staging and
-scoped delivery/account-bootstrap checks pass; the preview is updated.
+Workflow documents now use one continuous workspace: shared component preparations
+and maps, one inspector, one construct preview and direct creation/protocol actions.
+Automatic 5′/3′ restriction-site selectors replace the workflow search table.
+Selections identify actual cuts and resolve into native digest fragments. Pending
+or invalid choices cannot publish the previous result. Routine phosphorylation is
+generated natively; unresolved digests contain no arbitrary enzyme choice.
+Ninety-one distinct focused cases and native/server/frontend compilation pass.
+Fourteen assets passed static integrity/native-payload staging. The matching
+frontend/server are live at http://beagle.henlab.org:8082/; scoped asset delivery
+and development account bootstrap checks pass. No browser/CDP or screenshot checks
+were run; graphical acceptance remains with the user. Server startup uses `serve --config server.json`; development
+authentication stays disabled through its separate command-line flag.
 
-The Protocol tab and native HTML/PDF exports retain intended paths and supported
+The protocol viewer and native HTML/PDF exports retain intended paths and supported
 alternatives. Source or setting changes invalidate current results; reopening saved
 results never establishes fresh verification. Browser HTML previews are sandboxed.
 In-Fusion retains its downstream rescue step; Golden Gate builder generation
@@ -31,13 +36,13 @@ currently targets circular constructs.
 
 Scientific generation, parsing and export run in the native HTTP/Tauri host.
 The browser keeps rendering, editing, compact catalog metadata and lightweight
-receipt checks. Current internal versions are workflow 6, worker 164, candidate 47,
-plan 45 and science 51; unsupported internal versions are rejected directly.
+receipt checks. Current internal versions are workflow 7, workflow session 2, worker 165,
+candidate 47, plan 45 and science 52; unsupported internal versions are rejected directly.
 
-Workflow priorities 1–6 are implemented and deployed at http://beagle.henlab.org:8082 with
-development authentication disabled. Native/server/offline-host compilation, the
-WASM check,133 distinct focused cases, static staging/payload gates and scoped
-HTTP asset delivery checks pass. [Current integration record](audits/workflow-documents-current.md).
+The earlier workflow priorities 1–6 batch established the underlying features.
+Its validation included native/server/offline-host compilation, a WASM check,
+133 distinct focused cases, static staging/payload gates and scoped HTTP asset
+delivery checks. Current shared-workspace validation is recorded above. [Current integration record](audits/workflow-documents-current.md).
 The user's inspection remains primary graphical acceptance. Earlier common-method
 and account checks are recorded in their respective audit documents.
 

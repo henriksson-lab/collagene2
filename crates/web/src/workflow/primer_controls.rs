@@ -145,6 +145,33 @@ pub(super) fn PrimerControls(handle: Handle) -> impl IntoView {
     </Show>}
 }
 #[component]
+pub(super) fn ComponentPrimers(handle: Handle, id: String) -> impl IntoView {
+    let id = StoredValue::new(id);
+    let editable = move || {
+        pairs(&handle.data())
+            .iter()
+            .any(|(component, _)| component == &id.get_value())
+    };
+    let generated = move || {
+        let workflow = handle.data();
+        let component = id.get_value();
+        generated_pairs(&workflow)
+            .into_iter()
+            .filter(|(index, source, _)| {
+                original_input(&workflow, source, *index).as_deref() == Some(component.as_str())
+            })
+            .map(|(index, _, _)| index)
+            .collect::<Vec<_>>()
+    };
+    view! {
+        <Show when=move ||editable() || !generated().is_empty()>
+            <Show when=editable><PairControls handle id=id.get_value()/></Show>
+            <For each=generated key=|index|*index children=move |index|view! {<GeneratedPair handle index/>}/>
+        </Show>
+    }
+}
+
+#[component]
 fn PairControls(handle: Handle, id: String) -> impl IntoView {
     let id = StoredValue::new(id);
     let current = move || {

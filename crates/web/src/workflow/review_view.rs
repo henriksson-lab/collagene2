@@ -70,43 +70,41 @@ pub(super) fn ReviewView(
     };
     view! {
         <section class="wf-review">
-            <div class="wf-review-heading"><h2>"Review plasmid"</h2><button class="text-tool" on:click=move |_|handle.navigate("assembly")>"Edit assembly"</button></div>
             <div class="wf-product-card">
-                <div class="wf-product-preview">
+                <Show when=move ||!handle.data().builder_enabled()><div class="wf-product-preview">
                     {move ||product.get().map(|product|{
                         let description=format!("{} bp · {}",product.sequence.len(),if product.topology==collagene_model::Topology::Circular{"circular"}else{"linear"});
                         view!{
                             <strong>{product.name.clone()}</strong><span class="wf-product-size">{description}</span>
-                            <MapView map=LinearMap::from_molecule(&product) label="Plasmid preview".into()/>
+                            <MapView map=LinearMap::from_molecule(&product) label="Product preview".into()/>
                         }
                     })}
-                    <Show when=move ||product.get().is_none()><div class="wf-product-empty">"Plasmid preview"</div></Show>
-                </div>
+                    <Show when=move ||product.get().is_none()><div class="wf-product-empty">"Product preview"</div></Show>
+                </div></Show>
                 <div class="wf-product-actions">
                     {move ||created.get().map(|created|view!{
-                        <strong class="wf-complete">"Plasmid created"</strong>
-                        <button class="button primary" on:click=move |_|open(created.clone())>"Open plasmid"</button>
-                        <button class="button secondary" on:click=move |_|handle.navigate("protocol")>"View protocol"</button>
+                        <strong class="wf-complete">"Product created"</strong>
+                        <button class="button primary" on:click=move |_|open(created.clone())>"Open product"</button>
+                        <button class="button secondary" on:click=move |_|handle.show_protocol(true)>"View protocol"</button>
                     })}
                     <Show when=move ||created.get().is_none()>
-                        <p class="wf-readiness" role="status">{move ||readiness.get().message}</p>
-                        <Show when=move ||!readiness.get().ready>
-                            <button class="text-tool" on:click=move |_|handle.navigate(readiness.get_untracked().destination.mode())>{move ||readiness.get().action}</button>
+                        <Show when=move ||!readiness.get().ready&&!handle.data().plan.inputs.is_empty()>
+                            <button class="text-tool" on:click=move |_|handle.scroll_to(readiness.get_untracked().destination.section())>{move ||readiness.get().message}</button>
                         </Show>
                         <Show when=move ||readiness.get().unresolved>
                             <label><input type="checkbox" prop:checked=move ||allow_incomplete.get() on:change=move |event|allow_incomplete.set(event_target_checked(&event))/>"Create with unresolved checks"</label>
                         </Show>
                         <button class="button primary wf-create-plasmid" on:click=create disabled=move ||!readiness.get().ready||handle.controller.workspace_busy()||readiness.get().unresolved&&!allow_incomplete.get()>
-                            {move ||if handle.controller.workspace_busy(){"Creating plasmid…"}else{"Create plasmid"}}
+                            {move ||if handle.controller.workspace_busy(){"Creating product…"}else{"Create product"}}
                         </button>
-                        <button class="text-tool" disabled=move ||!readiness.get().ready on:click=move |_|handle.navigate("protocol")>"View protocol"</button>
+                        <button class="text-tool" disabled=move ||handle.controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).is_none_or(|entry|entry.running||entry.data.plan.steps.is_empty()||entry.assessment.as_ref().is_none_or(|assessment|assessment.protocol_target.is_none()))) on:click=move |_|handle.show_protocol(true)>"View protocol"</button>
                         <Show when=move ||!handle.data().builder_enabled()&&!readiness.get().unresolved>
                             <details><summary>"Output options"</summary><label><input type="checkbox" prop:checked=move ||allow_incomplete.get() on:change=move |event|allow_incomplete.set(event_target_checked(&event))/>"Allow unresolved checks"</label></details>
                         </Show>
                     </Show>
                 </div>
             </div>
-            <Show when=move ||product.get().is_some()>
+            <Show when=move ||!handle.data().builder_enabled()&&product.get().is_some()>
                 <details class="wf-calculated-product"><summary>"Sequence"</summary><pre class="wf-sequence">{move ||product.get().map(|product|product.sequence.as_str().to_owned()).unwrap_or_default()}</pre></details>
             </Show>
         </section>

@@ -134,7 +134,6 @@ async fn declared_regions_build_frozen_unverified_target_before_actual_primer_de
     // were already fixed solely by the declared source selections.
     let mut options = PrimerSearchSettings::default();
 
-
     options.min_length = 8;
     options.max_length = 8;
     options.criteria.max_tm_difference_c = 100.;

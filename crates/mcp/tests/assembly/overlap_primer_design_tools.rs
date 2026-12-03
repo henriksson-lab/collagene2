@@ -81,7 +81,6 @@ async fn source_derived_ordered_oligos_are_advisory_until_actual_pcr_overlap_and
     let inputs = json!([{"id":"l","document":named(&imported,"left_template")},{"id":"r","document":named(&imported,"right_template")}]);
     let mut options = PrimerSearchSettings::default();
 
-
     options.min_length = 8;
     options.max_length = 8;
     options.criteria.max_tm_difference_c = 100.;

@@ -71,7 +71,9 @@ impl MissingKind {
             Self::ComplementaryClosingFlanks => "Loop closure parameters unavailable",
             Self::BulgeATCounting => "A/T bulge closure parameters unavailable",
             Self::SharedSingleLoopBase => "Shared loop nucleotide parameters unavailable",
-            Self::InternalCanonicalIsland => "Paired island in an internal loop is outside this model",
+            Self::InternalCanonicalIsland => {
+                "Paired island in an internal loop is outside this model"
+            }
         }
     }
 }

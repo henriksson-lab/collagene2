@@ -84,8 +84,11 @@ fn every_single_mismatch_step_has_one_physical_parameter_class() {
                         bottom: [bottom, b],
                     },
                 ] {
-                    assert!(parameter(step).is_some(), "{}", step.key());
-                    assert_eq!(parameter(step), parameter(step.rotated()));
+                    assert!(step.enthalpy_entropy_tenths().is_some(), "{}", step.key());
+                    assert_eq!(
+                        step.enthalpy_entropy_tenths(),
+                        step.rotated().enthalpy_entropy_tenths()
+                    );
                     physical.insert(step.key().min(step.rotated().key()));
                     oriented += 1;
                 }
@@ -103,10 +106,10 @@ fn every_single_mismatch_step_has_one_physical_parameter_class() {
             .len(),
         48
     );
-    assert_eq!(parameter(stack("AA/TC")), Some((23, 46)));
-    assert_eq!(parameter(stack("GC/CC")), Some((36, 89)));
-    assert_eq!(parameter(stack("CG/GG")), Some((-49, -153)));
-    assert_eq!(parameter(stack("GG/TT")), None); // tandem GT explicitly excluded
+    assert_eq!(stack("AA/TC").enthalpy_entropy_tenths(), Some((23, 46)));
+    assert_eq!(stack("GC/CC").enthalpy_entropy_tenths(), Some((36, 89)));
+    assert_eq!(stack("CG/GG").enthalpy_entropy_tenths(), Some((-49, -153)));
+    assert_eq!(stack("GG/TT").enthalpy_entropy_tenths(), None); // tandem GT explicitly excluded
 }
 
 #[test]

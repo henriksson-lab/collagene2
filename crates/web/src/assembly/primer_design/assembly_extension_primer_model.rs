@@ -678,7 +678,10 @@ mod tests {
         options.primer_options.criteria.min_gc_fraction = 0.;
         options.primer_options.criteria.max_gc_fraction = 1.;
         options.primer_options.criteria.max_homopolymer = 200;
-        options.primer_options.criteria.max_three_prime_complementarity = 200;
+        options
+            .primer_options
+            .criteria
+            .max_three_prime_complementarity = 200;
         options.homology_flank = 4;
         options.min_paired_bases = 8;
         let tails = current_outer_tails(draft, draft.active_slot).unwrap();

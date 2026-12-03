@@ -66,18 +66,18 @@ fn named(imported: &Value, name: &str) -> Value {
 }
 fn options() -> PrimerSearchSettings {
     PrimerSearchSettings {
-min_length: 8,
-max_length: 8,
-criteria: Criteria {
-min_gc_fraction: 0.,
-max_gc_fraction: 1.,
-max_tm_difference_c: 100.,
-max_homopolymer: 200,
-max_three_prime_complementarity: 200,
-max_pairs: 1,
-..Default::default()
-},
-}
+        min_length: 8,
+        max_length: 8,
+        criteria: Criteria {
+            min_gc_fraction: 0.,
+            max_gc_fraction: 1.,
+            max_tm_difference_c: 100.,
+            max_homopolymer: 200,
+            max_three_prime_complementarity: 200,
+            max_pairs: 1,
+            ..Default::default()
+        },
+    }
 }
 fn base(reverse: bool, circular: bool) -> Value {
     json!({"name":"Explicit edited assembly","fragments":[{"role":"left","input_id":"l","selector":{"ReferenceRange":{"start":0,"end":20,"reverse":false}}},{"role":"right","input_id":"r","selector":{"ReferenceRange":{"start":0,"end":20,"reverse":reverse}}}],"circular":circular,"material_bindings":[]})

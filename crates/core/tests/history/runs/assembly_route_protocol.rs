@@ -163,7 +163,12 @@ fn changed_route_context_workspace_selection_and_evidence_cannot_pass_current_bi
     let baseline = request(&workspace, &query);
     let mut stale = baseline.clone();
     stale.revision = "0".repeat(64);
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(process_request(&wire(b"CGQ\0", WORKER_SCHEMA_VERSION, &stale)).is_err());
     let mut stale = baseline.clone();
     let AnalysisJob::ProjectAssemblyRoute {
@@ -174,7 +179,12 @@ fn changed_route_context_workspace_selection_and_evidence_cannot_pass_current_bi
         panic!()
     };
     changed_workspace.name = "Changed actual workspace fingerprint".into();
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(process_request(&wire(b"CGQ\0", WORKER_SCHEMA_VERSION, &stale)).is_err());
     let mut bad = baseline.clone();
     let AnalysisJob::ProjectAssemblyRoute {
@@ -185,7 +195,11 @@ fn changed_route_context_workspace_selection_and_evidence_cannot_pass_current_bi
         panic!()
     };
     changed_request.limits.max_nodes = 0;
-    assert!(bad.encode().is_err());
+    assert!(
+        bad.encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(process_request(&wire(b"CGQ\0", WORKER_SCHEMA_VERSION, &bad)).is_err());
     // An actual original event with identical DNA is not the chosen saved product.
     let mut unrelated = query.clone();

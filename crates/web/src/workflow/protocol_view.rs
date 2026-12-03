@@ -48,7 +48,7 @@ fn capture(handle: Handle) -> Result<(u64, ProtocolSource), String> {
             .find(|entry| entry.id == handle.id)
             .ok_or("Workflow is unavailable.")?;
         if entry.running {
-            return Err("Checking workflow…".into());
+            return Err("Updating protocol…".into());
         }
         ProtocolSource::capture(&entry.data, entry.assessment.as_ref())
             .map(|source| (entry.revision, source))

@@ -157,7 +157,12 @@ fn ivt_raw_worker_boundaries_refuse_stale_context_profile_report_and_unsupported
     };
     let mut stale = request.clone();
     stale.revision = "0".repeat(64);
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(
         protocol::execution::process_request(&raw(b"CGQ\0", WORKER_SCHEMA_VERSION, &stale))
             .is_err()
@@ -171,7 +176,12 @@ fn ivt_raw_worker_boundaries_refuse_stale_context_profile_report_and_unsupported
         unreachable!()
     };
     declaration.profile.identity = "0".repeat(64);
-    assert!(forged.encode().is_err());
+    assert!(
+        forged
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(
         protocol::execution::process_request(&raw(b"CGQ\0", WORKER_SCHEMA_VERSION, &forged))
             .is_err()
@@ -196,7 +206,12 @@ fn ivt_raw_worker_boundaries_refuse_stale_context_profile_report_and_unsupported
         revision: "0".repeat(64),
         job: AnalysisJob::ListIvtProfiles,
     };
-    assert!(discovery.encode().is_err());
+    assert!(
+        discovery
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(
         protocol::execution::process_request(&raw(b"CGQ\0", WORKER_SCHEMA_VERSION, &discovery))
             .is_err()

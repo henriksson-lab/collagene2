@@ -159,8 +159,11 @@ fn unmodified_checked_cut_and_self_ligation_reconstruct_literal_independent_targ
             })
     );
     let html = export_protocol_html(&p, &source);
-    assert!(html.contains("Checked positional-modification digest"));
-    assert!(html.contains("closed Dam/Dcm/CpG source generation"));
+    assert!(html.contains("Digest "));
+    assert!(
+        html.contains("Source methylation")
+            && html.contains("Dam Unmodified, Dcm Unmodified, CpG Unmodified")
+    );
     let wrong = Molecule::dna(
         "wrong independent target",
         "AAAAAAAAAAAAAA",

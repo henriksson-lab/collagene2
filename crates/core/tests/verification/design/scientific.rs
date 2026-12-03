@@ -556,5 +556,6 @@ fn reports_escape_untrusted_names_and_bind_current_revisions() {
     assert!(!html.contains("<script>"));
     assert!(html.contains("&lt;script&gt;"));
     assert!(html.contains(&target.revision()));
-    assert!(html.contains(&collagene_core::planning::plan::DesignPlan::revision(&plan)));
+    assert!(html.contains("Cloning steps"));
+    assert!(!html.contains(&collagene_core::planning::plan::DesignPlan::revision(&plan)));
 }

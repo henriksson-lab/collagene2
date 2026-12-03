@@ -247,7 +247,18 @@ fn malformed_projection_and_source_context_fail_even_with_rewritten_packet_check
         wire.extend((body.len() as u32).to_le_bytes());
         wire.extend(blake3::hash(&body).as_bytes());
         wire.extend(body);
-        assert!(protocol::response::Response::decode(&wire).is_err());
+        // Browser decoding checks bounded shape/pins; untrusted scientific tracks
+        // must additionally pass the native admission owner before being accepted.
+        let refused = match protocol::response::Response::decode(&wire) {
+            Err(_) => true,
+            Ok(response) => {
+                let AnalysisResult::AlignmentAntibody(report) = response.result else {
+                    panic!("wrong reply kind")
+                };
+                report.validate_binding(&response.revision).is_err()
+            }
+        };
+        assert!(refused);
     };
     let mut bad = r.clone();
     bad.residue_columns[1] = bad.residue_columns[0];

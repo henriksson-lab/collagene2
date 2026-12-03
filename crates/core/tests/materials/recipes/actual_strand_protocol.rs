@@ -70,7 +70,11 @@ fn native_bottom_window_current_binary_and_session_reply_keep_independent_litera
     if let AnalysisJob::BuildAssemblyIntent { workspace, .. } = &mut no_workspace.job {
         *workspace = None;
     }
-    assert!(protocol::request::Request::encode(&no_workspace).is_err());
+    assert!(
+        protocol::request::Request::encode(&no_workspace)
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     let mut stale = request;
     if let AnalysisJob::BuildAssemblyIntent { request, .. } = &mut stale.job {
         let Selector::MaterialStrandRange { end, .. } = &mut request.fragments[0].selector else {

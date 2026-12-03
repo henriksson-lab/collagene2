@@ -269,7 +269,12 @@ fn pool_binary_stateless_and_session_dispatch_bind_literal_selectors_and_sources
     }
     let mut forged = request;
     forged.revision = "0".repeat(64);
-    assert!(forged.encode().is_err());
+    assert!(
+        forged
+            .encode()
+            .and_then(|bytes| crate::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
 }
 
 fn short_energy_pool() -> (Workspace, Request) {

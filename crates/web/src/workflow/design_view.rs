@@ -92,10 +92,12 @@ pub fn DesignView(handle: Handle, #[prop(optional)] children: Option<Children>) 
                     <strong>"Construct"</strong>
                     {move || {
                         let workflow=handle.data();
-                        let calculated=handle.controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id)
-                            .and_then(|entry|entry.assessment.as_ref()).and_then(|assessment|assessment.product.as_ref()).cloned());
-                        let map=calculated.map(|molecule|LinearMap::from_molecule(&molecule).with_junctions(&workflow))
-                            .or_else(||LinearMap::combined(&workflow));
+                        let map=if matches!(workflow.builder.as_ref().and_then(|builder|builder.method.as_ref()),Some(collagene_core::planning::workflow::BuilderMethod::Mutagenesis(_))) {
+                            handle.controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id)
+                                .and_then(|entry|entry.assessment.as_ref()).and_then(|assessment|assessment.protocol_target.as_ref()).map(LinearMap::from_molecule))
+                        }else{
+                            LinearMap::combined(&workflow)
+                        };
                         map.map(|map|{
                             let length=map.length();
                             view! {<span class="wf-product-size">{format!("{length} bp")}</span>

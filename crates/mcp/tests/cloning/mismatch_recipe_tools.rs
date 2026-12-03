@@ -132,10 +132,10 @@ async fn explicit_mismatch_recipe_keeps_policy_oligos_independent_target_and_imm
     );
     let protocol = call(&client, "export_protocol", reference.clone()).await;
     let html = text(&client, &protocol["artifact_id"]).await;
-    assert!(html.contains("Intentional-mismatch PCR"));
+    assert!(html.contains("Mutagenic PCR"));
     assert!(html.contains("AGACCGAT"));
     assert!(html.contains("TCCAGGTC"));
-    assert!(html.contains("min_three_prime_exact"));
+    assert!(html.contains("exact bases required at each 3′ end"));
     let oligos = call(
         &client,
         "export_plan_oligos",

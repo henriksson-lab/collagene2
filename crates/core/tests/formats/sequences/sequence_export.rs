@@ -132,7 +132,7 @@ fn gcg_omission_warnings_stay_acknowledged_and_explicit_options_bind_the_context
             options: Default::default(),
         },
     ] {
-        assert!(export::revision(&m, &format).is_err())
+        assert!(export::review(&m, &format).is_err())
     }
 }
 #[test]
@@ -146,7 +146,6 @@ fn physical_and_modified_protein_guards_are_never_overridden_by_acknowledgement(
         let mut m = molecule();
         m.metadata.insert(key.into(), "true".into());
         for format in [Format::SnapGene, Format::Xdna, gcg("id", "26-NOV-2026")] {
-            assert!(export::revision(&m, &format).is_err(), "{key}");
             assert!(export::review(&m, &format).is_err());
             assert!(export::prepare(&m, &format, &"0".repeat(64), true).is_err())
         }

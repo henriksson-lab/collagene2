@@ -286,8 +286,8 @@ fn saved_pcr_can_seed_new_pcr_after_binary_roundtrip_and_outer_run_finalization(
         &decoded.plan,
         w.head(&target.document_id).unwrap(),
     );
-    assert!(html.contains("Use saved material"));
-    assert!(html.contains(&original.receipt.run.run_id));
+    assert!(html.contains("from step 1 of the saved"));
+    assert!(html.contains("Independent second PCR"));
     let pdf = collagene_core::output::pdf::export_protocol_pdf(
         &decoded.plan,
         w.head(&target.document_id).unwrap(),
@@ -297,7 +297,8 @@ fn saved_pcr_can_seed_new_pcr_after_binary_roundtrip_and_outer_run_finalization(
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    assert!(printed.contains("Reconstruct already-prepared saved material"));
+    assert!(printed.contains("from step 1 of the saved"));
+    assert!(printed.contains("Independent second PCR"));
     let oligos = collagene_core::planning::oligos::build(
         &decoded.plan,
         w.head(&target.document_id).unwrap(),

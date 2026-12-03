@@ -20,6 +20,7 @@ use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
 };
+use wasm_bindgen::{JsCast, closure::Closure};
 use wasm_bindgen_futures::spawn_local;
 
 fn original_input(workflow: &Workflow, source: &Source, before: usize) -> Option<String> {
@@ -180,8 +181,12 @@ fn PairControls(handle: Handle, id: String) -> impl IntoView {
             .find(|(component, _)| component == &id.get_value())
             .map(|(_, pair)| pair)
     };
-    let update = move |forward: bool, field: &'static str, text: String| {
+    let edit_error = RwSignal::new(String::new());
+    let update = move |forward: bool, field: &'static str, input: web_sys::HtmlInputElement| {
         let Some(mut pair) = current() else { return };
+        let original = pair.clone();
+        let text = input.value();
+        let caret = input.selection_start().ok().flatten();
         let primer = if forward {
             &pair.forward
         } else {
@@ -202,6 +207,11 @@ fn PairControls(handle: Handle, id: String) -> impl IntoView {
         } else {
             primer.tail.clone()
         };
+        let previous = match field {
+            "name" => primer.name.clone(),
+            "annealing" => primer.annealing.as_str().to_owned(),
+            _ => primer.tail.clone(),
+        };
         let result = Primer::new(name, &annealing, &tail)
             .map_err(|error| error.to_string())
             .and_then(|next| {
@@ -211,6 +221,19 @@ fn PairControls(handle: Handle, id: String) -> impl IntoView {
                     pair.reverse = next;
                 }
                 pair.validate()?;
+                let selected = if forward {
+                    &pair.forward
+                } else {
+                    &pair.reverse
+                };
+                let accepted = match field {
+                    "name" => selected.name.clone(),
+                    "annealing" => selected.annealing.as_str().to_owned(),
+                    _ => selected.tail.clone(),
+                };
+                if pair.forward == original.forward && pair.reverse == original.reverse {
+                    return Ok(accepted);
+                }
                 handle.builder_edit(|workflow| {
                     let entries = workflow
                         .builder
@@ -227,13 +250,31 @@ fn PairControls(handle: Handle, id: String) -> impl IntoView {
                     };
                     *primers = Some(pair);
                     Ok(())
-                })
+                })?;
+                Ok(accepted)
             });
-        if let Err(error) = result {
-            handle.error(error);
+        let accepted = match result {
+            Ok(value) => {
+                edit_error.set(String::new());
+                value
+            }
+            Err(error) => {
+                edit_error.set(error);
+                previous
+            }
+        };
+        // Rejected or normalized input must never remain visibly different from
+        // the primer whose current workflow/product and analysis are displayed.
+        if input.value() != accepted {
+            input.set_value(&accepted);
+            if let Some(caret) = caret {
+                let caret = caret.min(accepted.len() as u32);
+                let _ = input.set_selection_range(caret, caret);
+            }
         }
     };
     let reset = move |_| {
+        edit_error.set(String::new());
         handle.builder_apply(|workflow| {
             let entries = workflow
                 .builder
@@ -257,15 +298,16 @@ fn PairControls(handle: Handle, id: String) -> impl IntoView {
         {[true,false].into_iter().map(move |forward|view! {
             <div class="wf-controls"><span>{if forward {"Forward"} else {"Reverse"}}</span>
                 <input aria-label="Primer name" maxlength="256" prop:value=move ||current().map(|pair|if forward {pair.forward.name} else {pair.reverse.name}).unwrap_or_default()
-                    on:change=move |event|update(forward,"name",event_target_value(&event))/>
+                    on:input=move |event|update(forward,"name",event_target::<web_sys::HtmlInputElement>(&event))/>
                 <label>"Annealing "<input aria-label="Primer annealing sequence" maxlength="200" spellcheck="false"
                     prop:value=move ||current().map(|pair|if forward {pair.forward.annealing} else {pair.reverse.annealing}).map(|sequence|sequence.as_str().to_owned()).unwrap_or_default()
-                    on:change=move |event|update(forward,"annealing",event_target_value(&event))/></label>
+                    on:input=move |event|update(forward,"annealing",event_target::<web_sys::HtmlInputElement>(&event))/></label>
                 <label>"Tail "<input aria-label="Primer tail" maxlength="100" spellcheck="false"
                     prop:value=move ||current().map(|pair|if forward {pair.forward.tail} else {pair.reverse.tail}).unwrap_or_default()
-                    on:change=move |event|update(forward,"tail",event_target_value(&event))/></label>
+                    on:input=move |event|update(forward,"tail",event_target::<web_sys::HtmlInputElement>(&event))/></label>
             </div>
         }).collect_view()}
+        <Show when=move ||!edit_error.get().is_empty()><p class="error">{edit_error}</p></Show>
         <PrimerAnalysis handle selection=Signal::derive(move ||current().map(|pair|(Source::Input(id.get_value()),pair)))/>
     </section>}
 }
@@ -285,93 +327,166 @@ fn GeneratedPair(handle: Handle, index: usize) -> impl IntoView {
     </section>}
 }
 
+#[derive(Clone, PartialEq, Eq)]
+struct PrimerAnalysisIdentity {
+    connection: (u64, bool),
+    workflow_revision: Option<u64>,
+    // Native fingerprint includes source, both primers, complete workflow and
+    // analysis options. Revision/session additionally prevent edit/login ABA.
+    request: Option<Result<String, String>>,
+}
+
+#[derive(Default)]
+struct PrimerAnalysisTask {
+    timer: Option<(i32, Closure<dyn FnMut()>)>,
+    alive: Option<Arc<AtomicBool>>,
+}
+impl PrimerAnalysisTask {
+    fn cancel(&mut self) {
+        if let Some(alive) = self.alive.take() {
+            alive.store(false, Ordering::Relaxed);
+        }
+        if let Some((timer, _callback)) = self.timer.take() {
+            if let Some(window) = web_sys::window() {
+                window.clear_timeout_with_handle(timer);
+            }
+        }
+    }
+}
+
 #[component]
 fn PrimerAnalysis(
     handle: Handle,
     selection: Signal<Option<(Source, PrimerPair)>>,
 ) -> impl IntoView {
-    let evidence = RwSignal::new(None::<primer_analysis::Report>);
-    let error = RwSignal::new(String::new());
-    let busy = RwSignal::new(false);
-    let task = StoredValue::new(None::<Arc<AtomicBool>>);
-    let identity = Memo::new(move |_| {
-        (
-            handle.data().fingerprint(),
-            crate::library::library_client::analysis_connection(),
-        )
-    });
-    Effect::new(move |_| {
-        let _ = identity.get();
-        if let Some(alive) = task.get_value() {
-            alive.store(false, Ordering::Relaxed);
-        }
-        evidence.set(None);
-        busy.set(false);
-        error.set(String::new());
-    });
-    on_cleanup(move || {
-        if let Some(alive) = task.get_value() {
-            alive.store(false, Ordering::Relaxed);
-        }
-    });
-    let analyze = move |_| {
-        let Some((source, pair)) = selection.get_untracked() else {
-            return;
-        };
-        let request = primer_analysis::Request {
-            workflow: handle.data(),
+    let evidence = RwSignal::new(None::<(PrimerAnalysisIdentity, primer_analysis::Report)>);
+    let error = RwSignal::new(None::<(PrimerAnalysisIdentity, String)>);
+    let busy = RwSignal::new(None::<PrimerAnalysisIdentity>);
+    let task = StoredValue::new_local(PrimerAnalysisTask::default());
+    let request = move || {
+        let workflow = handle
+            .controller
+            .entries
+            .try_with(|entries| {
+                entries
+                    .iter()
+                    .find(|entry| entry.id == handle.id)
+                    .map(|entry| entry.data.clone())
+            })
+            .flatten()?;
+        let (source, pair) = selection.try_get().flatten()?;
+        Some(primer_analysis::Request {
+            workflow,
             source,
             forward: pair.forward,
             reverse: pair.reverse,
             conditions: Default::default(),
             binding_options: Default::default(),
-        };
-        let revision = match request.revision() {
-            Ok(value) => value,
-            Err(message) => {
-                error.set(message);
-                return;
-            }
-        };
-        let expected = identity.get_untracked();
-        let alive = Arc::new(AtomicBool::new(true));
-        if let Some(old) = task.get_value() {
-            old.store(false, Ordering::Relaxed);
-        }
-        task.set_value(Some(alive.clone()));
-        busy.set(true);
-        error.set(String::new());
-        spawn_local(async move {
-            let response = crate::platform::analysis::analyze_cancellable(
-                Request {
-                    id: 0,
-                    revision,
-                    job: AnalysisJob::WorkflowPrimers {
-                        request: request.clone(),
-                    },
-                },
-                alive.clone(),
-            )
-            .await;
-            if !alive.load(Ordering::Relaxed) || identity.try_get_untracked() != Some(expected) {
-                return;
-            }
-            busy.set(false);
-            let result = response.and_then(|response| match response.result {
-                AnalysisResult::WorkflowPrimers(report) => {
-                    report.validate_for(&request).map(|()| report)
-                }
-                AnalysisResult::Error(error) => Err(error),
-                _ => Err("Unexpected primer result.".into()),
-            });
-            match result {
-                Ok(report) => evidence.set(Some(report)),
-                Err(message) => error.set(message),
-            }
-        });
+        })
     };
-    view! {<button class="button secondary" disabled=move ||busy.get() on:click=analyze>{move ||if busy.get(){"Analyzing…"}else{"Analyze primers"}}</button>
-        {move ||evidence.get().map(|report|view! {
+    let identity = Memo::new(move |_| PrimerAnalysisIdentity {
+        connection: crate::library::library_client::analysis_connection(),
+        workflow_revision: handle
+            .controller
+            .entries
+            .try_with(|entries| {
+                entries
+                    .iter()
+                    .find(|entry| entry.id == handle.id)
+                    .map(|entry| entry.revision)
+            })
+            .flatten(),
+        request: request().map(|request| request.revision()),
+    });
+    Effect::new(move |_| {
+        let expected = identity.get();
+        task.update_value(PrimerAnalysisTask::cancel);
+        evidence.set(None);
+        error.set(None);
+        busy.set(None);
+        if !expected.connection.1 || expected.workflow_revision.is_none() {
+            return;
+        }
+        let revision = match expected.request.as_ref() {
+            Some(Ok(revision)) => revision.clone(),
+            Some(Err(message)) => {
+                error.set(Some((expected.clone(), message.clone())));
+                return;
+            }
+            None => return,
+        };
+        let Some(request) = untrack(request) else {
+            return;
+        };
+        if request.revision().ok().as_ref() != Some(&revision) {
+            return;
+        }
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+        let alive = Arc::new(AtomicBool::new(true));
+        task.update_value(|task| task.alive = Some(alive.clone()));
+        busy.set(Some(expected.clone()));
+        let callback = Closure::<dyn FnMut()>::new(move || {
+            if !alive.load(Ordering::Relaxed)
+                || identity.try_get_untracked() != Some(expected.clone())
+            {
+                return;
+            }
+            let request = request.clone();
+            let revision = revision.clone();
+            let expected = expected.clone();
+            let alive = alive.clone();
+            spawn_local(async move {
+                let response = crate::platform::analysis::analyze_cancellable(
+                    Request {
+                        id: 0,
+                        revision,
+                        job: AnalysisJob::WorkflowPrimers {
+                            request: request.clone(),
+                        },
+                    },
+                    alive.clone(),
+                )
+                .await;
+                if !alive.load(Ordering::Relaxed)
+                    || identity.try_get_untracked() != Some(expected.clone())
+                {
+                    return;
+                }
+                busy.set(None);
+                let result = response.and_then(|response| match response.result {
+                    AnalysisResult::WorkflowPrimers(report) => {
+                        report.validate_for(&request).map(|()| report)
+                    }
+                    AnalysisResult::Error(error) => Err(error),
+                    _ => Err("Unexpected primer result.".into()),
+                });
+                match result {
+                    Ok(report) => evidence.set(Some((expected, report))),
+                    Err(message) => error.set(Some((expected, message))),
+                }
+            });
+        });
+        match window.set_timeout_with_callback_and_timeout_and_arguments_0(
+            callback.as_ref().unchecked_ref(),
+            300,
+        ) {
+            Ok(timer) => task.update_value(|task| task.timer = Some((timer, callback))),
+            Err(_) => {
+                task.update_value(PrimerAnalysisTask::cancel);
+                busy.set(None);
+                error.set(Some((
+                    identity.get_untracked(),
+                    "Could not update primer analysis.".into(),
+                )));
+            }
+        }
+    });
+    on_cleanup(move || task.update_value(PrimerAnalysisTask::cancel));
+    view! {
+        <Show when=move ||busy.get().as_ref()==Some(&identity.get())><span class="wf-analysis-pending" role="status">"Updating primers…"</span></Show>
+        {move ||evidence.get().filter(|(key,_)|key==&identity.get()).map(|(_,report)|view! {
             <table><thead><tr><th>"Primer"</th><th>"Tm"</th><th>"GC"</th><th>"Reference hits"</th><th>"Hairpin"</th><th>"Self-dimer"</th><th>"Homopolymer"</th></tr></thead>
                 <tbody>{report.primers.into_iter().map(|row|view! {<tr>
                     <td>{row.analysis.name}</td>
@@ -383,6 +498,6 @@ fn PrimerAnalysis(
             </table>
             <p>{format!("Primer dimer: {} bp ({} at 3′)",report.heterodimer.max_run,report.heterodimer.max_three_prime_run)}</p>
         })}
-        <Show when=move ||!error.get().is_empty()><p class="error">{error}</p></Show>
+        {move ||error.get().filter(|(key,_)|key==&identity.get()).map(|(_,message)|view! {<p class="error">{message}</p>})}
     }
 }

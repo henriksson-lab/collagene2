@@ -261,7 +261,7 @@ async fn native_release_and_zip_keep_exact_events_utf8_historical_labels_and_saf
         if name.ends_with(".html") {
             let html = std::str::from_utf8(&data).unwrap();
             assert!(html.contains("Cloning Ω good"));
-            assert!(html.contains("ConsistentUnderAssumptions"));
+            assert!(html.contains("Consistent with declared assumptions"));
         }
         if name == "manifest.json" {
             let value: Value = serde_json::from_slice(&data).unwrap();

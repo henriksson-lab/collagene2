@@ -187,12 +187,6 @@ impl LinearMap {
     pub fn length(&self) -> usize {
         self.length
     }
-    pub fn with_junctions(mut self, workflow: &Workflow) -> Self {
-        if let Some(intended) = Self::combined(workflow).filter(|map| map.length == self.length) {
-            self.junctions = intended.junctions;
-        }
-        self
-    }
     fn append_intended_component(
         &mut self,
         workflow: &Workflow,

@@ -252,7 +252,12 @@ fn binary_private_collection_assessment_and_export_preserve_exact_binding() {
     exported.validate_binding(&output.revision).unwrap();
     let mut stale = wire;
     stale.revision = "0".repeat(64);
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| crate::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
 }
 #[test]
 fn occurrence_cap_retains_exact_omission_count_and_never_claims_completeness() {

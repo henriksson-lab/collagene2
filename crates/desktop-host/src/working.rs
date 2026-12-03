@@ -340,11 +340,24 @@ mod recovery_tests {
     struct File(PathBuf);
     impl File {
         fn new() -> Self {
-            Self(std::env::temp_dir().join(format!(
-                "collagene-working-recovery-{}-{}.sqlite",
+            let directory = std::env::temp_dir().join(format!(
+                "collagene-working-recovery-{}-{}",
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
-            )))
+            ));
+            let mut builder = std::fs::DirBuilder::new();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                builder.mode(0o700);
+            }
+            // Own a newly created directory rather than sharing a predictable
+            // database filename directly in the system temporary directory.
+            builder.create(&directory).unwrap();
+            // Match DesktopHost startup: SQLite NOFOLLOW also rejects symlinked
+            // parent components (macOS temporary paths commonly use /var aliases).
+            let root = crate::permissions::root(&directory).unwrap();
+            Self(crate::permissions::database(&root, "working.sqlite").unwrap())
         }
     }
     impl Drop for File {
@@ -355,6 +368,9 @@ mod recovery_tests {
                 PathBuf::from(format!("{}-shm", self.0.display())),
             ] {
                 let _ = std::fs::remove_file(path);
+            }
+            if let Some(directory) = self.0.parent() {
+                let _ = std::fs::remove_dir(directory);
             }
         }
     }

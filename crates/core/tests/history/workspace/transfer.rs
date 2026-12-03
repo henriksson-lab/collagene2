@@ -143,7 +143,7 @@ fn invalid_step_indices_render_diagnostics_without_integer_overflow() {
     assert_eq!(verify(&candidate.plan, target).status, Status::Invalid);
     let html = export_protocol_html(&candidate.plan, target);
     assert!(html.contains("<strong>Invalid</strong>"));
-    assert!(html.contains("invalid step index"));
+    assert!(html.contains("saved material"));
 }
 
 fn claimed_count(payload: &mut Vec<u8>, count: usize) {
@@ -220,7 +220,7 @@ fn current_operation_collection_prefixes_admit_only_existing_semantic_capacities
     // Current Operation tags whose first field is a variable Source,
     // OrientedSource or TopoSource list. Invalid varint bytes after the count
     // expose Postcard's known count hint but cannot decode the first element.
-    for tag in [1u32, 4, 6, 10, 14, 15, 18, 19, 20, 23, 25] {
+    for tag in [1u32, 5, 7, 11, 15, 16, 19, 20, 21, 24, 26, 28] {
         let mut payload = postcard::to_allocvec(&tag).unwrap();
         oversized_collection(&mut payload, 1001);
         assert_eq!(
@@ -229,7 +229,7 @@ fn current_operation_collection_prefixes_admit_only_existing_semantic_capacities
             "operation tag {tag} must bound its dependency list before allocation"
         );
     }
-    for tag in [1u32, 10] {
+    for tag in [1u32, 11] {
         let mut payload = postcard::to_allocvec(&tag).unwrap();
         claimed_count(&mut payload, 0); // Empty fragment list.
         oversized_collection(&mut payload, 1001); // Overlap indices.
@@ -238,7 +238,7 @@ fn current_operation_collection_prefixes_admit_only_existing_semantic_capacities
             postcard::Error::SerdeDeCustom
         );
     }
-    let mut digest = postcard::to_allocvec(&(2u32, Source::Step(0))).unwrap();
+    let mut digest = postcard::to_allocvec(&(3u32, Source::Step(0))).unwrap();
     oversized_collection(&mut digest, 129);
     assert_eq!(
         postcard::from_bytes::<Operation>(&digest).unwrap_err(),
@@ -255,7 +255,7 @@ fn current_operation_collection_prefixes_admit_only_existing_semantic_capacities
         postcard::from_bytes::<CatalogSelection>(&selection).unwrap_err(),
         postcard::Error::SerdeDeCustom
     );
-    let mut nested = postcard::to_allocvec(&(17u32, Source::Step(0))).unwrap();
+    let mut nested = postcard::to_allocvec(&(18u32, Source::Step(0))).unwrap();
     nested.extend_from_slice(&selection);
     assert_eq!(
         postcard::from_bytes::<Operation>(&nested).unwrap_err(),

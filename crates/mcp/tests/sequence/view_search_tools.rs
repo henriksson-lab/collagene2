@@ -148,8 +148,11 @@ async fn track_tool_exposes_the_same_real_cut_coordinates_and_rejects_invalid_wi
     assert_eq!(result["complete"], true);
     assert_eq!(result["item_count"], 1);
     let full = artifact(&client, &result["artifact_id"]).await;
-    assert_eq!(full["items"][0]["cuts"]["top"], 5);
-    assert_eq!(full["items"][0]["cuts"]["bottom"], 9);
+    assert_eq!(full["items"][0]["cuts"][0]["bounded"]["Paired"]["top"], 5);
+    assert_eq!(
+        full["items"][0]["cuts"][0]["bounded"]["Paired"]["bottom"],
+        9
+    );
     assert_eq!(full["items"][0]["parts"][0]["start"], 4);
     reject(
         &client,

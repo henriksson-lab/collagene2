@@ -233,7 +233,12 @@ fn every_new_job_rejects_a_stale_source_before_analysis() {
             job,
         };
         let bytes = if matches!(&stale.job, AnalysisJob::Align { .. }) {
-            assert!(stale.encode().is_err());
+            assert!(
+                stale
+                    .encode()
+                    .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+                    .is_err()
+            );
             // Independently construct an inbound current frame so the native
             // context guard is exercised despite early outbound rejection.
             let body = postcard::to_allocvec(&stale).unwrap();

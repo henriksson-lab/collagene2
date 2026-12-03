@@ -121,8 +121,8 @@ async fn ta_gc_roundtrip_preserves_originals_target_and_explicit_nicks() {
     );
     let html = call(&client, "export_protocol", reference.clone()).await;
     let text = artifact(&client, &html["artifact_id"]).await;
-    assert!(text.contains("Append one T nucleotide"));
-    assert!(text.contains("Append one A nucleotide"));
+    assert!(text.contains("Add one T nucleotide"));
+    assert!(text.contains("Add one A nucleotide"));
     assert!(text.contains("PCR"));
     let pdf = call(&client, "export_protocol_pdf", reference).await;
     assert_eq!(pdf["mime_type"], "application/pdf");

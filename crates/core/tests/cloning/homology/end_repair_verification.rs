@@ -231,7 +231,7 @@ fn declared_oligos_need_explicit_phosphorylation_before_they_can_be_covalently_c
         Status::Incomplete
     );
     let html = verification::output::export_protocol_html(&plan, &target);
-    assert!(html.contains("Anneal declared"));
+    assert!(html.contains("Top oligo 5′→3′:"));
     assert!(html.contains("ACGTCG"));
     assert!(html.contains("CGACGT"));
     assert!(html.contains("(5′ Hydroxyl; 3′ Hydroxyl)"));

@@ -247,9 +247,9 @@ fn all_formats_preserve_literal_dna_oligos_utf8_and_exact_lineage_under_hashed_p
         if summary.path.ends_with(".html") {
             let html = std::str::from_utf8(bytes).unwrap();
             assert!(html.contains("Cloning Ω construct"));
-            assert!(html.contains("ConsistentUnderAssumptions"));
+            assert!(html.contains("Consistent with declared assumptions"));
             assert!(html.contains("TTGCAATC"));
-            assert!(html.contains("Assumptions and limits"));
+            assert!(html.contains("Cloning steps") && html.contains("Reconstructed products"));
         }
         if summary.path.ends_with(".pdf") {
             assert!(bytes.starts_with(b"%PDF-"));

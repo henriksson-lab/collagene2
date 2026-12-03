@@ -352,8 +352,8 @@ async fn frozen_literal_intent_then_independent_inverse_pcr_and_wrong_target_che
         assert!(next > offset);
         offset = next;
     }
-    assert!(html.contains("Template absence: NotEstablished"));
-    assert!(html.contains(&parent_review.binding.plan_revision));
+    assert!(html.contains("Template removal: not assessed"));
+    assert!(html.contains("DpnI treatment after PCR step"));
     let pdf = call(
         &c,
         "export_protocol_pdf",

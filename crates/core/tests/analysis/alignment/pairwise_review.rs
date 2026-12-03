@@ -214,7 +214,11 @@ fn new_binary_selectors_bind_sources_and_reject_old_prefixes() {
     ));
     let mut stale = request;
     stale.revision = "0".repeat(64);
-    assert!(protocol::request::Request::encode(&stale).is_err());
+    assert!(
+        protocol::request::Request::encode(&stale)
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     // Also exercise the inbound guard independently of the admitted outbound
     // encoder: this is a well-framed current request with a stale context.
     let body = postcard::to_allocvec(&stale).unwrap();

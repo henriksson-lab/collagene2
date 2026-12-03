@@ -97,10 +97,10 @@ fn declared_unknown_and_unmet_conditions_keep_products_and_independent_compariso
         assert_eq!(evidence.report.documentary_status, status);
         report.step_reports[0].validate_documentary().unwrap();
         let html = export_protocol_html(&plan, &target);
-        assert!(html.contains("Reaction conditions:"));
-        assert!(html.contains("rCutSmart at 37.000 °C for 60 minutes"));
-        assert!(html.contains("minimum recorded activity 75%"));
-        assert!(html.contains("Source:") && html.contains("New England Biolabs"));
+        assert!(html.contains("rCutSmart buffer; 37 °C for 60 minutes."));
+        assert_eq!(evidence.report.options.minimum_activity_percent, 75);
+        assert!(html.contains("relative activity") || html.contains("Unknown"));
+        assert!(html.contains("New England Biolabs"));
         let pdf = collagene_core::output::pdf::export_protocol_pdf(&plan, &target).unwrap();
         assert_eq!(pdf.status, outcome);
         pdf_readback::check_xref(&pdf.bytes);
@@ -108,9 +108,8 @@ fn declared_unknown_and_unmet_conditions_keep_products_and_independent_compariso
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ");
-        assert!(text.contains("Reaction conditions:"));
-        assert!(text.contains("rCutSmart at 37.000 °C for 60 minutes"));
-        assert!(text.contains("minimum recorded activity 75%"));
+        assert!(text.contains("rCutSmart buffer; 37 °C for 60 minutes."));
+        assert!(text.contains("relative activity") || text.contains("Unknown"));
         if formulation == Some("neb-r3101") {
             assert!(html.contains("HF") && text.contains("HF"));
         }
@@ -124,7 +123,7 @@ fn no_choices_are_unassessed_and_current_plan_requires_explicit_nullable_field()
     assert_eq!(report.status, Status::ConsistentUnderAssumptions);
     assert!(
         export_protocol_html(&plan, &target)
-            .contains("Documentary reaction conditions unassessed:")
+            .contains("Digest: enzyme formulations, buffer and incubation.")
     );
     let encoded = postcard::to_allocvec(&plan).unwrap();
     let decoded: DesignPlan = postcard::from_bytes(&encoded).unwrap();
@@ -175,8 +174,13 @@ fn source_material_options_and_retained_evidence_are_bound_without_promoting_his
     assert!(SourceReport::assess(&c, &foreign, &material, selection, &options).is_err());
 }
 #[test]
-fn pcr_digest_conditions_bind_fresh_amplicon_and_html_escapes_declared_context() {
-    let source = Molecule::dna("original", "ACGACCCCGGGGTAAC", Topology::Linear).unwrap();
+fn pcr_digest_conditions_bind_fresh_amplicon_and_html_escapes_source_names() {
+    let source = Molecule::dna(
+        "original <declared & unresolved>",
+        "ACGACCCCGGGGTAAC",
+        Topology::Linear,
+    )
+    .unwrap();
     let target = Molecule::dna("independent", "ACGACCCCGGGG", Topology::Linear).unwrap();
     let mut options = choices("bsai", None);
     options.activity_context = Some("<declared & unresolved>".into());

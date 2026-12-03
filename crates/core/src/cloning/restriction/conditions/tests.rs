@@ -267,6 +267,11 @@ fn exact_membership_bounds_and_fresh_validation_reject_tampered_reports() {
     wrong.buffer = "x".repeat(MAX_OPTIONS_BYTES + 1);
     assert!(matches!(wrong.validate(&s), Err(Error::TooLarge)));
     let c = modified(|e| {
+        // Isolate report expansion from the independent whole-edition byte cap.
+        // The installed catalogue is large; this test needs only one assay.
+        e.enzymes.retain(|enzyme| enzyme.id == "ecori");
+        e.formulations
+            .retain(|formulation| formulation.id == "neb-r3101");
         let f = e
             .formulations
             .iter_mut()

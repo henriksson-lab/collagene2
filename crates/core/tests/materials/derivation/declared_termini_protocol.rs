@@ -55,8 +55,7 @@ fn wire(magic: &[u8; 4], version: u16, value: &impl serde::Serialize) -> Vec<u8>
     b
 }
 #[test]
-fn new_operation_requires_candidate_ten_and_worker_thirty_four_while_old_candidates_remain_readable()
- {
+fn current_candidate_and_worker_preserve_source_termini_and_reject_unsupported_versions() {
     let (plan, target) = fixture();
     let candidate = Candidate::new(plan.clone());
     let encoded = transfer::save_candidate(&candidate).unwrap();
@@ -108,7 +107,16 @@ fn new_operation_requires_candidate_ten_and_worker_thirty_four_while_old_candida
         ))
         .is_err()
     );
-    assert_eq!(postcard::to_allocvec(&plan.steps[0]).unwrap()[0], 16);
+    let operation: Operation =
+        postcard::from_bytes(&postcard::to_allocvec(&plan.steps[0]).unwrap()).unwrap();
+    assert!(matches!(
+        operation,
+        Operation::DeclareSourceTermini {
+            left: Terminus::CLEAVED,
+            right: Terminus::CLEAVED,
+            ..
+        }
+    ));
 }
 #[test]
 fn inline_and_binary_archives_reject_new_semantics_in_an_old_worker_envelope() {

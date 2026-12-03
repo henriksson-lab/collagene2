@@ -129,9 +129,9 @@ async fn pinned_backbone_and_two_actual_oligos_ligate_and_export_without_source_
     );
     let html = call(&client, "export_protocol", reference.clone()).await;
     let text = artifact(&client, &html["artifact_id"]).await;
-    assert!(text.contains("Anneal declared"));
-    assert!(text.contains("Top ordered oligo"));
-    assert!(text.contains("Bottom ordered oligo"));
+    assert!(text.contains("Anneal "));
+    assert!(text.contains("Top oligo 5′→3′"));
+    assert!(text.contains("Bottom oligo 5′→3′"));
     assert!(text.contains("AATTCCGATGCA"));
     assert!(text.contains("AATTTGCATCGG"));
     let pdf = call(&client, "export_protocol_pdf", reference).await;

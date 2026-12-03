@@ -177,7 +177,11 @@ fn stale_context_foreign_event_and_forged_reply_are_refused_before_material_inst
             preparation: prep.clone(),
         },
     };
-    assert!(protocol::request::Request::encode(&q).is_err());
+    assert!(
+        protocol::request::Request::encode(&q)
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     let preview =
         native::overlap_extension::preview_overlap_extension(&w, &event, &origin, &prep).unwrap();
     let mut response = Response {

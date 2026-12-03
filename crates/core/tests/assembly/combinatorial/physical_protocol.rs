@@ -82,7 +82,12 @@ fn geometry_job219_result209_bind_actual_sources_and_refuse_stale_current_frames
     assert_eq!(report.geometry_revision(), discovered.selection_revision);
     let mut stale = request.clone();
     stale.revision = "0".repeat(64);
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(process_request(&wire(b"CGQ\0", WORKER_SCHEMA_VERSION, &stale)).is_err());
     let mut tampered = response;
     tampered.revision = "0".repeat(64);
@@ -133,5 +138,10 @@ fn compile_job220_result210_retains_native_source_prefix_and_independent_target(
         panic!()
     };
     construct.name = "Changed exact construct intent after request capture".into();
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
 }

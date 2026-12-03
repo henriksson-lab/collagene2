@@ -382,14 +382,25 @@ fn source_bound_sbol_export_crosses_stateless_and_session_binary_routes() {
     }
     let mut stale = request.clone();
     stale.revision = "0".repeat(64);
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| crate::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(process_request(&raw_worker(&stale)).is_err());
     let mut wrong = request;
     let AnalysisJob::ExportSbolSelectedLibrary { matrix, .. } = &mut wrong.job else {
         panic!()
     };
     matrix.design.bins[0].choices[0].source.revision = "0".repeat(64);
-    assert!(wrong.encode().is_err() || process_request(&raw_worker(&wrong)).is_err());
+    assert!(
+        wrong
+            .encode()
+            .and_then(|bytes| crate::protocol::execution::process_request(&bytes))
+            .is_err()
+            || process_request(&raw_worker(&wrong)).is_err()
+    );
     let AnalysisJob::ExportSbolSelectedLibrary {
         workspace,
         matrix,

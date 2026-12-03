@@ -361,8 +361,22 @@ pub fn compile_declaration(
     template: Option<&BoundTemplate>,
     task: &Task,
 ) -> Result<DesignPlan, Error> {
-    if inputs.is_empty() || inputs.len() > 32 {
+    if inputs.len() > 32 {
         return Err(Error::TooLarge);
+    }
+    if inputs.is_empty()
+        && (template.is_some()
+            || task.preparation().recipe.materials.is_empty()
+            || task
+                .preparation()
+                .recipe
+                .materials
+                .iter()
+                .any(|material| !matches!(material, topo::MaterialRecipe::SavedGraph { .. })))
+    {
+        return Err(bad(
+            "empty original inputs require a saved native graph source",
+        ));
     }
     let mut roles = std::collections::BTreeSet::new();
     for input in inputs {

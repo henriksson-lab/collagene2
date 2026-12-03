@@ -887,16 +887,29 @@ mod tests {
         explicit.methods.rows[0].preparation = OverlapPreparation::ExactPcr;
         explicit.methods.rows[0].forward_tail = "A".into();
         explicit.sync_rows();
-        assert!(
-            request(
+        let explicit_intent = intent(&explicit, &frame);
+        // Tail compatibility depends on the generated design, rather than cheap
+        // browser request framing. Refuse it before any proposal can be accepted.
+        let incompatible = request(
+            &explicit,
+            &explicit_intent,
+            &p.capture.sources,
+            &options,
+            Some(&frame),
+        )
+        .and_then(|(_, inputs, native_request)| {
+            let report = native::design(&inputs, &native_request, Some(&frame))
+                .map_err(|error| error.to_string())?;
+            from_design(
                 &explicit,
-                &intent(&explicit, &frame),
+                &explicit_intent,
                 &p.capture.sources,
                 &options,
-                Some(&frame)
+                report,
+                Some(&frame),
             )
-            .is_err()
-        );
+        });
+        assert!(incompatible.is_err());
         explicit.methods.rows[0].forward_tail.clear();
         explicit.methods.rows[0].reverse_tail = p.tails()[0]
             .reverse_tail

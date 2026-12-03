@@ -111,6 +111,7 @@ fn qc_worker_retains_declared_annotation_scope_and_independent_rule_results() {
             }
         }
         .encode()
+        .and_then(|bytes| process_request(&bytes))
         .is_err()
     );
 }

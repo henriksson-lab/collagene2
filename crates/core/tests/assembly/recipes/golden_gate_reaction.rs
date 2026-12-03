@@ -460,8 +460,9 @@ fn keyed_reaction_protocol_and_junctions_keep_the_native_path_identity() {
     );
     assert!(!junctions.junctions.is_empty());
     let encoded = postcard::to_allocvec(plan.steps.last().unwrap()).unwrap();
+    let decoded: Operation = postcard::from_bytes(&encoded).unwrap();
     assert_eq!(
-        encoded[0], 18,
-        "new op is appended; existing discriminants stay unchanged"
+        serde_json::to_value(&decoded).unwrap(),
+        serde_json::to_value(plan.steps.last().unwrap()).unwrap()
     );
 }

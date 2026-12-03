@@ -194,7 +194,11 @@ fn export_responses_reject_unsafe_metadata_and_keep_the_ordinary_32mib_budget() 
     if let AnalysisJob::ExportPairwiseComparison { reference_name, .. } = &mut malformed.job {
         *reference_name = "x".repeat(65_537);
     }
-    assert!(protocol::request::Request::encode(&malformed).is_err());
+    assert!(
+        protocol::request::Request::encode(&malformed)
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
 
     let maximum = collagene_core::formats::sequence::MAX_IMPORT_BYTES;
     let mut wire = vec![0; 42 + maximum + 1];

@@ -177,8 +177,8 @@ fn map179_reply169_keeps_safe_xml_and_exact_supplied_cut_coordinates() {
     assert!(svg.contains("A&lt;&amp;&gt;"));
     assert!(svg.contains("data-restriction-total=\"1\""));
     assert!(svg.contains("data-recognition-start=\"2\""));
-    assert!(svg.contains("data-top-boundary=\"3\""));
-    assert!(svg.contains("data-bottom-boundary=\"7\""));
+    assert!(svg.contains("data-restriction-cut=\"top\" data-position=\"3\""));
+    assert!(svg.contains("data-restriction-cut=\"bottom\" data-position=\"7\""));
     assert!(!svg.contains("<script"));
     assert!(!map.warnings.is_empty());
     let mut stale = request;

@@ -127,7 +127,12 @@ fn raw_worker_rejects_stale_context_old_schema_and_invalid_native_options() {
         unreachable!()
     };
     options.incubation_minutes += 1;
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(protocol::execution::process_request(&wire(b"CGQ\0", version, &stale)).is_err());
     let req = request();
     assert!(protocol::execution::process_request(&wire(b"CGQ\0", 128, &req)).is_err());
@@ -152,14 +157,24 @@ fn raw_worker_rejects_stale_context_old_schema_and_invalid_native_options() {
         unreachable!()
     };
     options.formulations = vec![options.formulations[0].clone(); 65];
-    assert!(large.encode().is_err());
+    assert!(
+        large
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(protocol::execution::process_request(&wire(b"CGQ\0", version, &large)).is_err());
     let mut oversized = request();
     let AnalysisJob::AssessRestrictionConditions { options, .. } = &mut oversized.job else {
         unreachable!()
     };
     options.buffer = "X".repeat(conditions::MAX_OPTIONS_BYTES + 1);
-    assert!(oversized.encode().is_err());
+    assert!(
+        oversized
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(protocol::execution::process_request(&wire(b"CGQ\0", version, &oversized)).is_err());
 }
 

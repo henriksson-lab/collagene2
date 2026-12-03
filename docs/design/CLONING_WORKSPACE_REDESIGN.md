@@ -262,8 +262,19 @@ identifiable and do not invent product probabilities.
 
 ## Protocol output and custom procedures
 
-Calculate automatically when enough choices are available. View protocol opens the
-generated steps without requiring a saved sequence product. Create product saves
+The wizard automatically generates the protocol whenever its settings are sufficient.
+Editing those settings automatically replaces the generated protocol; this is the
+normal way to try another approach. There is no separate protocol creation, undo
+or regeneration action in the wizard path. The protocol is inline and foldable,
+so its output can be inspected while the wizard remains accessible. View protocol
+only opens that section; generation never depends on pressing it.
+
+Primer analysis also updates automatically after edits, with cancellation and
+current-request guards. Invalid edits cannot leave different visible values over
+an old valid analysis. The builder map consistently shows the intended construct;
+a calculated result must not silently replace that preview.
+
+Saving a sequence document is separate from generating a protocol. Create product saves
 the current calculated sequence as a document; Open product opens that saved
 document. Keep these action meanings and locations stable. An older preview may
 remain while updating, but must be visibly stale and unavailable for publication
@@ -388,3 +399,9 @@ Fourteen assets passed static integrity/native-payload staging; the matching pre
 is live at http://beagle.henlab.org:8082/ with development authentication disabled.
 Scoped delivery/bootstrap checks pass. No browser/CDP or screenshot checks were
 run; graphical acceptance belongs to the user.
+
+The state-consistency follow-up makes protocol output inline and automatic, removes
+manual primer-analysis actions, and preserves one intended-construct preview before
+and after saving a product. Ordinary method/settings edits replace generated steps
+automatically. Custom experimental editing can explicitly return to retained design
+data; saved sequence documents remain independent.

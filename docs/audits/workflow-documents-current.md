@@ -1,5 +1,33 @@
 # Workflow documents priorities 1–6 — 3 December 2026
 
+## Automatic-protocol follow-up
+
+The wizard now generates its protocol automatically once its settings suffice.
+Editing settings replaces that protocol beside the builder. Creating a product
+only saves a separate sequence document. Primer analysis updates automatically,
+and the intended construct map no longer changes after native analysis arrives.
+
+The current native batch passes3,407 cases across22 affected harnesses. Six
+initial failures were corrected and rerun individually; unchanged passing cases
+were reused. Two changed desktop recovery fixtures and the enzyme-catalogue
+doctest also pass. The frontend/server build, full formatting check and layout
+inventory pass (1,896 Rust files,348 directories, no warnings or violations).
+Fourteen immutable assets pass staging. Current JavaScript delivery and the
+development account/session endpoints pass scoped HTTP checks on8082; there
+were no browser/CDP or screenshot checks. The lab database and restricted roots
+are preserved. The uncompressed development WASM is83,532,052 bytes.
+
+CI repair keeps framing/bounds checks lightweight in WASM and exercises semantic
+rejection at the native boundary. Protocol tests retain actual enzyme conditions,
+oligos, repair limitations and alternative products rather than internal debug
+text. Native corrections restore material-installation preflight, admit saved
+TOPO capsule sources without redundant original inputs, and keep retained primers
+independent of unused design-search constraints. Recovery fixtures use private,
+canonicalized temporary roots so SQLite NOFOLLOW remains enabled on macOS.
+
+Current formats are workflow7, workflow session2, worker165, candidate47, plan45
+and science52. The evidence below records the earlier priorities1–6 checkpoint.
+
 ## Scope and implementation
 
 This batch extends the existing workflow document rather than adding a second

@@ -955,7 +955,11 @@ mod tests {
             .get_mut(&capture.summary.record.original.hash)
             .unwrap()
             .media_type = "image/png".into();
-        assert!(ImageEvidence::new(&invalid).is_err());
+        assert!(
+            ImageEvidence::new(&invalid)
+                .and_then(|owner| owner.list())
+                .is_err()
+        );
         let mut invalid = capture.workspace;
         invalid
             .attachments
@@ -1008,7 +1012,11 @@ mod tests {
             },
         );
         assert!(validate_workspace_records(&forged).is_err());
-        assert!(ImageEvidence::new(&forged).is_err());
+        assert!(
+            ImageEvidence::new(&forged)
+                .and_then(|owner| owner.list())
+                .is_err()
+        );
     }
     #[test]
     fn current_worker_transport_pins_source_and_reopens_exact_archived_pixels() {
@@ -1106,7 +1114,12 @@ mod tests {
         if let AnalysisJob::PrepareImageEvidence { original, .. } = &mut request.job {
             *original.last_mut().unwrap() ^= 1;
         }
-        assert!(request.encode().is_err());
+        assert!(
+            request
+                .encode()
+                .and_then(|bytes| crate::protocol::execution::process_request(&bytes))
+                .is_err()
+        );
         let mut preview = prepared.preview().unwrap();
         preview.png[0] ^= 1;
         assert!(preview.validate_binding(&summary).is_err());

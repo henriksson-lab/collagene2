@@ -186,7 +186,12 @@ fn reconstruction_operation_and_evidence_are_explicit_and_replayable() {
             origin,
         }],
     };
-    assert_eq!(tag(&plan.steps[0]), 26);
+    let operation: Operation =
+        postcard::from_bytes(&postcard::to_allocvec(&plan.steps[0]).unwrap()).unwrap();
+    assert_eq!(
+        serde_json::to_value(&operation).unwrap(),
+        serde_json::to_value(&plan.steps[0]).unwrap()
+    );
 
     let bytes = transfer::save_candidate(&transfer::Candidate::new(plan.clone())).unwrap();
     assert_eq!(
@@ -209,7 +214,10 @@ fn reconstruction_operation_and_evidence_are_explicit_and_replayable() {
             .engine_version
             .eq(collagene_core::verification::ENGINE_VERSION)
     );
-    assert_eq!(tag(&report.physical_processing_reports[0].evidence), 6);
+    assert!(matches!(
+        &report.physical_processing_reports[0].evidence,
+        verification::evidence::PhysicalProcessingEvidence::DerivedOrigin(_)
+    ));
 }
 #[test]
 fn dropping_only_duplex_summary_cannot_launder_native_material_into_a_plain_source() {

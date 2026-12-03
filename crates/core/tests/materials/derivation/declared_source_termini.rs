@@ -191,7 +191,7 @@ fn descendants_circles_and_restrictive_markers_cannot_be_promoted_by_declaration
     assert!(v::sources::declared_source_termini_preflight(&raw).is_err());
 }
 #[test]
-fn preparation_and_operation_are_append_only_and_whole_linear_is_not_upgraded() {
+fn declared_preparation_roundtrips_and_whole_linear_is_not_upgraded() {
     let inputs = vec![
         input("a", molecule("source a", "AAAT")),
         input("b", molecule("source b", "TGATTT")),
@@ -230,13 +230,19 @@ fn preparation_and_operation_are_append_only_and_whole_linear_is_not_upgraded() 
     assert!(
         matches!(preview.compiled.plan.steps[0],Operation::DeclareSourceTermini{template:Source::Input(ref id),..}if id=="a")
     );
+    let operation: Operation =
+        postcard::from_bytes(&postcard::to_allocvec(&preview.compiled.plan.steps[0]).unwrap())
+            .unwrap();
     assert_eq!(
-        postcard::to_allocvec(&preview.compiled.plan.steps[0]).unwrap()[0],
-        16
+        serde_json::to_value(&operation).unwrap(),
+        serde_json::to_value(&preview.compiled.plan.steps[0]).unwrap()
     );
+    let preparation: a::Preparation =
+        postcard::from_bytes(&postcard::to_allocvec(&recipe.fragments[0].preparation).unwrap())
+            .unwrap();
     assert_eq!(
-        postcard::to_allocvec(&recipe.fragments[0].preparation).unwrap()[0],
-        3
+        serde_json::to_value(&preparation).unwrap(),
+        serde_json::to_value(&recipe.fragments[0].preparation).unwrap()
     );
     assert!(
         !preview.prepared[1]

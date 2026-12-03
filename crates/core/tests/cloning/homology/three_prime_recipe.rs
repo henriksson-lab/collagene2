@@ -601,9 +601,9 @@ fn printable_protocols_describe_explicit_cuts_gaps_and_unsealed_joining_bonds() 
     let target = Molecule::dna("Independent circle40", CIRCLE, Topology::Circular).unwrap();
     let p = recipe::compile_annealing(&inputs, &target, &request, &policy).unwrap();
     let html = verification::output::export_protocol_html(&p.plan, &target);
-    assert!(html.contains("exposed5′tail annealing"));
-    assert!(html.contains("unfilled gaps"));
-    assert!(html.contains("no host repair"));
+    assert!(html.contains("In-Fusion assembly: anneal"));
+    assert!(html.contains("joining strands remain unsealed"));
+    assert!(html.contains("Cellular repair is not simulated"));
     let pdf = collagene_core::output::pdf::export_protocol_pdf(&p.plan, &target).unwrap();
     assert!(pdf.bytes.starts_with(b"%PDF-"));
     assert_eq!(pdf.status, Status::Incomplete);
@@ -630,7 +630,7 @@ fn infusion_rescue_is_explicit_documentary_and_cannot_change_physical_completion
     assert_eq!(annealed(&preview).reference, annealed(&no_rescue).reference);
     assert_eq!(annealed(&preview).segments, annealed(&no_rescue).segments);
     let html = verification::output::export_protocol_html(&preview.compiled.plan, &target);
-    assert!(html.contains("Planned next step"));
+    assert!(html.contains("Next: transform E. coli for repair"));
     assert!(html.contains("not simulated"));
 }
 
@@ -803,7 +803,7 @@ fn infusion_native_ecori_vector_reverse_insert_and_linker_keep_bottom_extension_
     assert_eq!(evidence.preparations[0].product.top.len(), 28);
     assert_eq!(evidence.preparations[0].product.bottom.len(), 28);
     let html = verification::output::export_protocol_html(&preview.compiled.plan, &target);
-    assert!(html.contains("Planned next step"));
+    assert!(html.contains("Next: transform E. coli for repair"));
     assert!(
         collagene_core::output::pdf::export_protocol_pdf(&preview.compiled.plan, &target)
             .unwrap()

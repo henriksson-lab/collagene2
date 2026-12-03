@@ -252,7 +252,10 @@ fn branched_extension_preparation_roundtrips_current_plan_and_independent_target
         .result;
         match result {
             AnalysisResult::ProtocolHtml(html) => {
-                assert!(html.contains("Reciprocal extension") || html.contains("reanneal"))
+                assert!(
+                    html.contains("Overlap-extension PCR")
+                        && html.contains("extend the paired 3′ ends")
+                )
             }
             AnalysisResult::ProtocolPdf(pdf) => assert!(pdf.bytes.starts_with(b"%PDF-")),
             other => panic!("unexpected protocol result {other:?}"),

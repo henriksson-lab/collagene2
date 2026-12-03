@@ -344,9 +344,7 @@ fn typed_plan_reconstructs_duplex_graph_and_retains_intermediates_on_failure() {
             .any(|f| f.message.contains("0 retained nicks"))
     );
     let html = export_protocol_html(&plan, &target);
-    assert!(
-        html.contains("Complete restriction digest") && html.contains("Intended ordered ligation")
-    );
+    assert!(html.contains("Digest ") && html.contains("Ligate "));
     plan.steps[2] = Operation::Ligate {
         fragments: vec![
             OrientedSource {

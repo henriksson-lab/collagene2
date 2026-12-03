@@ -179,7 +179,10 @@ fn selected_apply_rejects_tampered_report_and_old_reference_without_partial_edit
         },
     };
     assert!(
-        stale.encode().is_err(),
+        stale
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err(),
         "stale source pins refuse outbound publication"
     );
     assert!(changed.features.is_empty());
@@ -332,7 +335,12 @@ fn annotation_jobs_keep_current_selectors_and_reject_unsupported_versions() {
             &stale.job,
             AnalysisJob::PreviewAnnotationMerge { .. } | AnalysisJob::ApplyAnnotationMerge { .. }
         ) {
-            assert!(stale.encode().is_err());
+            assert!(
+                stale
+                    .encode()
+                    .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+                    .is_err()
+            );
         } else {
             assert!(protocol::execution::process_request(&stale.encode().unwrap()).is_err());
         }
@@ -463,7 +471,12 @@ fn merge_context_replies_and_large_prefixes_keep_exact_current_binary_associatio
         );
         let mut stale = current;
         stale.revision = "0".repeat(64);
-        assert!(stale.encode().is_err());
+        assert!(
+            stale
+                .encode()
+                .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+                .is_err()
+        );
         assert!(
             protocol::execution::process_request(&frame(
                 b"CGQ\0",

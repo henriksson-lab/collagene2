@@ -277,7 +277,7 @@ fn pcr_five_prime_oh_fragments_form_a_native_circle_then_closed_origin_supplies_
         &preview.compiled.plan,
         &w.revisions[&target_pin.revision],
     );
-    assert!(html.contains("Physical homology assembly"));
+    assert!(html.contains("assembly: join"));
     assert!(html.contains("5′"));
     let pdf = collagene_core::output::pdf::export_protocol_pdf(
         &preview.compiled.plan,

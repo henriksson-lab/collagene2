@@ -394,7 +394,7 @@ fn derived_origin_owns_its_exact_event_and_inherits_limits_without_a_target_verd
     foreign
         .attachments
         .retain(|_, a| a.kind != d::WORKSPACE_ATTACHMENT_KIND);
-    assert!(inspect::source_preflight(source, Some(&origin), &request(), Some(&foreign)).is_err());
+    assert!(inspect::inspect(source, Some(&origin), &request(), Some(&foreign)).is_err());
     // The old source was never renamed, rewritten, or adopted as the derived event.
     assert_ne!(source.revision(), self::source().revision());
 }

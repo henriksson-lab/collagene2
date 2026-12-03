@@ -205,6 +205,7 @@ fn changed_action_source_and_documentary_hash_refuse_without_any_installation() 
                 action: action.clone()
             }
         })
+        .and_then(|bytes| protocol::execution::process_request(&bytes))
         .is_err()
     );
     let preview =

@@ -21,11 +21,11 @@ let enzyme = match catalog.lookup_enzyme("ecori") {
     Lookup::Unique(enzyme) => enzyme,
     _ => return Err("missing or ambiguous enzyme".into()),
 };
-assert_eq!(enzyme.geometry.recognition, "GAATTC");
+assert_eq!(enzyme.recognition, "GAATTC");
 let condition = Condition::BufferActivity {
     buffer: "rCutSmart".into(), temperature_milli_c: 37_000,
 };
-let evidence = catalog.resolve("R3101", &condition, None)?;
+let evidence = catalog.resolve("neb-r3101", &condition, None)?;
 assert!(matches!(evidence, Resolution::Known { .. }));
 let pinned_content = catalog.content_hash();
 # Ok::<(), Box<dyn std::error::Error>>(())

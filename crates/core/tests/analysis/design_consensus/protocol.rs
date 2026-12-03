@@ -120,7 +120,12 @@ fn current_frames_refuse_stale_context_wrong_event_and_obsolete_schema() {
     let request = request(workspace, declaration);
     let mut stale = request.clone();
     stale.revision = "0".repeat(64);
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(protocol::execution::process_request(&raw(b"CGQ\0", &stale)).is_err());
     let mut wrong_source = request.clone();
     let AnalysisJob::AssessDesignConsensus {
@@ -131,7 +136,12 @@ fn current_frames_refuse_stale_context_wrong_event_and_obsolete_schema() {
         unreachable!()
     };
     declaration.consensus.document_id = declaration.design.document_id.clone();
-    assert!(wrong_source.encode().is_err());
+    assert!(
+        wrong_source
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(protocol::execution::process_request(&raw(b"CGQ\0", &wrong_source)).is_err());
     let wire = request.encode().unwrap();
     let response = protocol::execution::process_request(&wire).unwrap();

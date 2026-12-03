@@ -321,8 +321,16 @@ fn current_worker_operations_reconstruct_literal_material_and_bind_outputs() {
 fn current_material_origin_encoding_preserves_operation_and_exact_evidence() {
     let (mut w, cap, pin) = digest_fixture();
     let (plan, target) = prepared_plan(&mut w, &cap, &pin);
-    assert_eq!(tag(&plan.steps[0]), 26);
+    assert!(matches!(
+        &plan.steps[0],
+        Operation::ReconstructMaterial { .. }
+    ));
     let candidate = transfer::save_candidate(&transfer::Candidate::new(plan.clone())).unwrap();
+    let restored = transfer::load_candidate(&candidate).unwrap();
+    assert_eq!(
+        serde_json::to_value(&restored.plan).unwrap(),
+        serde_json::to_value(&plan).unwrap()
+    );
     assert_eq!(
         u16::from_le_bytes([candidate[4], candidate[5]]),
         protocol::schema::CANDIDATE_SCHEMA_VERSION
@@ -343,7 +351,10 @@ fn current_material_origin_encoding_preserves_operation_and_exact_evidence() {
             .engine_version
             .eq(collagene_core::verification::ENGINE_VERSION)
     );
-    assert_eq!(tag(&report.physical_processing_reports[0].evidence), 6);
+    assert!(matches!(
+        &report.physical_processing_reports[0].evidence,
+        verification::evidence::PhysicalProcessingEvidence::DerivedOrigin(_)
+    ));
     let request = protocol::request::Request {
         id: 27,
         revision: target.revision.clone(),

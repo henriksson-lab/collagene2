@@ -49,6 +49,35 @@ fn checked(w: &Workspace, request: &t::Request) -> (DesignPlan, Molecule) {
     (native::compile(&[], &target, None, &task).unwrap(), target)
 }
 #[test]
+fn empty_original_inputs_cannot_compile_a_source_less_topo_declaration() {
+    let target = Molecule::dna("Target", "ACGT", Topology::Circular).unwrap();
+    let request = t::Request {
+        recipe: t::GenerationRecipe {
+            schema_version: 1,
+            materials: vec![],
+        },
+        steps: vec![],
+        engine_limits: Default::default(),
+        projection_options: Default::default(),
+    };
+    let task = native::Task::Check {
+        request,
+        selection: t::Selection {
+            batch_revision: "0".repeat(64),
+            component: 0,
+            reference_seed: p::Call {
+                strand: 0,
+                index: 0,
+            },
+        },
+        target: target.clone(),
+        policy: Default::default(),
+    };
+    assert!(native::compile_declaration(&[], &target, None, &task).is_err());
+    assert!(native::compile(&[], &target, None, &task).is_err());
+}
+
+#[test]
 fn saved_source_events_survive_both_head_advances_and_reopen_without_ordinary_duplex_authority() {
     let (original, r) = literal::fixture();
     let before_docs = serde_json::to_vec(&original.documents).unwrap();

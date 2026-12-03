@@ -327,7 +327,8 @@ async fn saved_pcr_tails_and_phosphates_reopen_into_ordinary_ligation_with_extra
     .await;
     let (text, encoding) = artifact(&c, &html["artifact_id"]).await;
     assert_eq!(encoding, "utf-8");
-    assert!(text.contains("Full extractable outcome FASTA"));
+    assert!(text.contains("Intended ligation and alternative products"));
+    assert!(text.contains("Product sequences (FASTA)"));
     assert!(text.contains("Alternative"));
     let plan: DesignPlan = serde_json::from_value(evidence["compiled"]["plan"].clone()).unwrap();
     assert_eq!(

@@ -362,7 +362,12 @@ fn worker_codon_library_and_export_keep_exact_counts_and_reject_wrong_context() 
             request: request.clone(),
         },
     };
-    assert!(altered.encode().is_err());
+    assert!(
+        altered
+            .encode()
+            .and_then(|bytes| crate::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     altered.revision = context;
     assert!(altered.encode().is_ok());
     let message = WorkerRequest {

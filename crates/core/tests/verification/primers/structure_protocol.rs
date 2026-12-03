@@ -94,5 +94,10 @@ fn structure_batch_keeps_primary_energy_source_coordinates_and_one_budget_across
         revision: "0".repeat(64),
         job: AnalysisJob::AnalyzeOligoStructures { request },
     };
-    assert!(wrong_context.encode().is_err());
+    assert!(
+        wrong_context
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
 }

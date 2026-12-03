@@ -290,7 +290,12 @@ fn actual_worker_roundtrip_binds_current_frame_and_literal_selectors() {
         revision: "0".repeat(64),
         ..wire
     };
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| crate::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     let raw = crate::protocol::envelope::encode(b"CGQ\0", &stale).unwrap();
     assert!(crate::protocol::execution::process_request(&raw).is_err());
     let export_revision = export_revision(&workspace, &request, Format::CodonsTsv).unwrap();

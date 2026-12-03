@@ -207,5 +207,9 @@ fn derived_insert_template_crosses_current_binary_worker_and_preserves_explicit_
         unreachable!()
     };
     template.as_mut().unwrap().role = "vt".into();
-    assert!(protocol::request::Request::encode(&wrong).is_err());
+    assert!(
+        protocol::request::Request::encode(&wrong)
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
 }

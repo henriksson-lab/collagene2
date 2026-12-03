@@ -363,7 +363,12 @@ fn current_control_worker_selectors_reconstruct_and_refuse_raw_stale_requests() 
     ));
     let mut stale = packet;
     stale.revision = "0".repeat(64);
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| crate::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     let body = postcard::to_allocvec(&stale).unwrap();
     let mut wire = b"CGQ\0".to_vec();
     wire.extend_from_slice(&WORKER_SCHEMA_VERSION.to_le_bytes());

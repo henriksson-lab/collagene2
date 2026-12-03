@@ -95,10 +95,20 @@ fn base_editor_worker_refuses_foreign_source_context_and_altered_retained_states
         unreachable!()
     };
     molecule.name = "Another exact source, identical DNA letters".into();
-    assert!(foreign.encode().is_err());
+    assert!(
+        foreign
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     let mut wrong_context = request.clone();
     wrong_context.revision = "0".repeat(64);
-    assert!(wrong_context.encode().is_err());
+    assert!(
+        wrong_context
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     let mut response = Response::decode(
         &protocol::execution::process_request(&request.encode().unwrap()).unwrap(),
     )

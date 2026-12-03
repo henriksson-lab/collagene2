@@ -376,7 +376,7 @@ fn explicit_formulation_conditions_never_auto_select_hf_or_turn_geometry_into_su
 }
 
 #[test]
-fn entire_installed_catalogue_is_admitted_and_shared_limits_do_not_declare_unsearched_absence() {
+fn installed_catalogue_is_covered_in_bounded_batches_without_claiming_unsearched_absence() {
     let molecule = source("CCCGGG", true);
     let catalog = catalog::builtin_catalog().unwrap();
     let ids: Vec<_> = catalog
@@ -385,17 +385,22 @@ fn entire_installed_catalogue_is_admitted_and_shared_limits_do_not_declare_unsea
         .iter()
         .map(|e| e.id.clone())
         .collect();
-    assert!(ids.len() <= MAX_ENZYMES);
     let mut q = request(&molecule, "smai", 17, 7, false);
-    q.selection = catalog::select(&catalog, &ids).unwrap();
-    let all = assess(&molecule, &q).unwrap();
-    assert_eq!(
-        all.candidates
-            .iter()
-            .map(|c| c.enzyme_id.clone())
-            .collect::<Vec<_>>(),
-        ids
-    );
+    let mut covered = Vec::new();
+    // CatalogSelection bounds one request to 64 alternatives. Catalogue growth
+    // must not turn this test into a request for an unbounded enzyme cocktail.
+    for batch in ids.chunks(MAX_ENZYMES) {
+        q.selection = catalog::select(&catalog, batch).unwrap();
+        let report = assess(&molecule, &q).unwrap();
+        assert_eq!(report.candidates.len(), batch.len());
+        covered.extend(
+            report
+                .candidates
+                .into_iter()
+                .map(|candidate| candidate.enzyme_id),
+        );
+    }
+    assert_eq!(covered, ids);
     q.selection = catalog::select(&catalog, &["smai".into(), "ecori".into()]).unwrap();
     q.limits.max_comparisons = 1;
     let limited = assess(&molecule, &q).unwrap();

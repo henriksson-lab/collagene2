@@ -1317,6 +1317,7 @@ fn fresh_template(
 }
 #[cfg(not(target_arch = "wasm32"))]
 pub fn prepare_install(w: &Workspace, request: &Request) -> Result<PreparedInstallation, Error> {
+    preflight(w, request)?;
     let context_revision = revision(w, request)?;
     let fingerprint = run_lineage::workspace_receipt_fingerprint(w)?;
     let snapshots = workspace_snapshots(w, request)?;

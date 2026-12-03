@@ -196,5 +196,6 @@ fn order_sheet_and_html_are_exported_from_the_bound_plan_and_target() {
         panic!("expected HTML steps")
     };
     assert!(html.contains("CGAACCGGTT"));
-    assert!(html.contains(&collagene_core::planning::plan::DesignPlan::revision(&plan)));
+    assert!(html.contains("Cloning steps"));
+    assert!(!html.contains(&collagene_core::planning::plan::DesignPlan::revision(&plan)));
 }

@@ -98,7 +98,11 @@ fn binary_and_session_analysis_keep_exact_source_and_declared_chemistry() {
         unreachable!()
     };
     declaration.sites[0].nucleoside = rna::Nucleoside::Canonical;
-    assert!(protocol::request::Request::encode(&invalid).is_err());
+    assert!(
+        protocol::request::Request::encode(&invalid)
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
 }
 #[test]
 fn checksummed_worker_reports_reject_changed_binding_quantities_and_review_evidence() {

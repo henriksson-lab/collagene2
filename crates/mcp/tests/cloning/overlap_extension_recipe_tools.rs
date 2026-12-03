@@ -203,7 +203,7 @@ async fn ordinary_recipe_sdk_retains_both_branches_independent_target_diagnostic
     assert!(
         text(&client, &html["artifact_id"])
             .await
-            .contains("reanneal")
+            .contains("Overlap-extension PCR")
     );
     let pdf = call(&client, "export_protocol_pdf", reference).await;
     assert_eq!(pdf["mime_type"], "application/pdf");

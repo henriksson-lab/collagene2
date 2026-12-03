@@ -308,7 +308,12 @@ fn raw_worker_alignment_binds_both_sources_options_true_lengths_and_search_recei
         unreachable!()
     };
     options.max_cells += 1;
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     let mut changed = response.clone();
     let AnalysisResult::Alignment(report) = &mut changed.result else {
         unreachable!()

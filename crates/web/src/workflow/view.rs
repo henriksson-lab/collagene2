@@ -42,7 +42,6 @@ pub struct Entry {
     pub ticket: u64,
     pub revision: u64,
     pub active_run: Option<Arc<AtomicBool>>,
-    pub show_protocol: bool,
     pub(super) focus: Option<Focus>,
 }
 #[derive(Clone, Copy)]
@@ -131,7 +130,6 @@ impl Controller {
                         workflow_fingerprint,
                         event,
                     });
-                    entry.show_protocol = false;
                     result = Ok(());
                 }
             }
@@ -201,7 +199,6 @@ impl Controller {
                 ticket: 0,
                 revision: 0,
                 active_run: None,
-                show_protocol: false,
                 focus: None,
             })
         });
@@ -273,7 +270,6 @@ impl Controller {
                 .into_iter()
                 .map(|d| Entry {
                     id: d.id,
-                    show_protocol: false,
                     focus: None,
                     data: d.workflow,
                     assessment: None,
@@ -427,13 +423,45 @@ pub struct Handle {
     pub id: u64,
 }
 impl Handle {
-    pub fn show_protocol(self, show: bool) {
-        self.controller.entries.update(|entries| {
-            if let Some(entry) = entries.iter_mut().find(|entry| entry.id == self.id) {
-                entry.show_protocol = show;
+    pub fn open_protocol(self) {
+        if let Some(element) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| {
+                document.get_element_by_id(&format!("workflow-{}-protocol", self.id))
+            })
+        {
+            let _ = element.set_attribute("open", "");
+            element.scroll_into_view();
+        }
+    }
+    /// Resume the retained design, replacing generated/custom operations rather
+    /// than attempting to derive intent from a previously calculated product.
+    /// Saved sequence documents remain independent workspace documents.
+    pub(super) fn return_to_builder(self) {
+        let result = self.builder_edit(|workflow| {
+            workflow
+                .builder
+                .as_mut()
+                .ok_or("This workflow has no saved builder design.")?
+                .enabled = true;
+            Ok(())
+        });
+        if result.is_err() {
+            return;
+        }
+        // A custom workflow's builder controls mount after the state change.
+        // Focus the existing method selector once those controls are available.
+        let alive = self.controller.alive.get_value();
+        let callback = wasm_bindgen::closure::Closure::once_into_js(move || {
+            if alive.load(Ordering::Relaxed) && self.controller.active_id() == Some(self.id) {
+                self.scroll_to("method");
             }
         });
+        if let Some(window) = web_sys::window() {
+            let _ = window.request_animation_frame(callback.unchecked_ref());
+        }
     }
+
     pub(super) fn selected(self) -> Option<Focus> {
         self.controller.entries.with(|entries| {
             let entry = entries.iter().find(|entry| entry.id == self.id)?;
@@ -938,12 +966,18 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
             }
         });
     });
-    let protocol_open = move || {
+    let protocol_ready = move || {
         controller.entries.with(|entries| {
             entries
                 .iter()
                 .find(|entry| entry.id == handle.id)
-                .is_some_and(|entry| entry.show_protocol)
+                .is_some_and(|entry| {
+                    !entry.running
+                        && super::protocol_model::ProtocolSource::is_ready(
+                            &entry.data,
+                            entry.assessment.as_ref(),
+                        )
+                })
         })
     };
     let rename = move |event| {
@@ -1045,7 +1079,7 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
                     if controller.destination.get_untracked()==Some(handle.id) { controller.destination.set(None); }
                 }>"×"</button>
             </header>
-            <div hidden=protocol_open>
+            <div class="wf-working-surface">
                 <Show when=move ||handle.data().builder_enabled()>
                     <super::design_view::DesignView handle>
                         <super::review_view::ReviewView handle on_product allow_incomplete/>
@@ -1053,7 +1087,10 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
                 </Show>
                 <Show when=move ||!handle.data().builder_enabled()>
                     <div class="wf-custom-heading"><strong>"Custom workflow"</strong>
-                        <button class="text-tool" on:click=move |_|handle.show_protocol(true)>"View protocol"</button>
+                        <button class="text-tool" on:click=move |_|handle.open_protocol()>"View protocol"</button>
+                        <Show when=move ||handle.data().builder.is_some()>
+                            <button class="text-tool" title="Replace experimental steps using the saved design" on:click=move |_|handle.return_to_builder()>"Rebuild from design"</button>
+                        </Show>
                     </div>
                     <details class="wf-custom-sources"><summary>"Sources"</summary>
                         {move ||{
@@ -1067,17 +1104,25 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
                     <super::review_view::ReviewView handle on_product allow_incomplete/>
                 </Show>
             </div>
-            <Show when=move ||protocol_open()&&controller.active_id()==Some(handle.id)>
-                <div class="wf-controls"><button class="text-tool" on:click=move |_|handle.show_protocol(false)>"← Design"</button>
+            <details class="wf-inline-protocol" id=format!("workflow-{}-protocol",handle.id)>
+                <summary>"Protocol"</summary>
+                <Show when=move ||protocol_ready()&&controller.active_id()==Some(handle.id)>
                     <Show when=move ||handle.data().builder_enabled()>
-                        <button class="text-tool" on:click=move |_|{
-                            handle.manual_apply(|workflow| { if let Some(builder)=workflow.builder.as_mut(){builder.enabled=false;} Ok(()) });
-                            handle.show_protocol(false);
-                        }>"Edit experimental steps"</button>
+                        <div class="wf-controls"><button class="text-tool" on:click=move |_|{
+                            handle.manual_apply(|_| Ok(()));
+                            handle.scroll_to("method");
+                        }>"Edit experimental steps"</button></div>
                     </Show>
-                </div>
-                <super::protocol_view::ProtocolView handle/>
-            </Show>
+                    <super::protocol_view::ProtocolView handle/>
+                </Show>
+                <Show when=move ||!protocol_ready()>
+                    <span class="wf-local-issue">{move ||controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).map(|entry| {
+                        super::readiness::Readiness::current(
+                            &entry.data,entry.running,&entry.error,entry.assessment.as_ref()
+                        ).message
+                    })).unwrap_or_default()}</span>
+                </Show>
+            </details>
         </section>
     }
 }

@@ -133,9 +133,9 @@ async fn candidate_verification_and_artifact_workflow() {
     assert_eq!(html["done"], true);
     let text = html["text"].as_str().unwrap();
     assert!(
-        text.contains("ConsistentUnderAssumptions")
-            && text.contains("laboratory conditions")
-            && text.contains(candidate["plan_revision"].as_str().unwrap())
+        text.contains("Consistent with declared assumptions")
+            && text.contains("Cloning steps")
+            && text.contains("12 bases")
     );
     // Byte pagination cannot split a Unicode scalar or loop without making progress.
     let unicode_start = text.find('·').unwrap();
@@ -459,7 +459,18 @@ async fn restriction_ligation_tools_keep_nicks_and_strand_geometry_explicit() {
         "read_artifact",
         json!({"artifact_id":artifact["artifact_id"],"start":0,"max_bytes":16384})
     );
-    assert!(html["text"].as_str().unwrap().contains("2 retained nicks"));
+    let text = html["text"].as_str().unwrap();
+    assert!(text.contains("Retained nicks:"));
+    for nick in report["steps"][3]["product"]["duplex"]["nicks"]
+        .as_array()
+        .unwrap()
+    {
+        let strand = nick["strand"].as_str().unwrap();
+        assert!(
+            text.contains(&format!("{strand} strand")),
+            "Retained nick strand missing from protocol"
+        );
+    }
     let mut forbidden = proposal.clone();
     forbidden["steps"][3]["Ligate"]["allow_nicked"] = json!(false);
     let forbidden = call!("propose_plan", forbidden);

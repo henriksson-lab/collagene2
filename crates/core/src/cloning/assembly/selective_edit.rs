@@ -124,8 +124,16 @@ fn shape(r: &Request) -> Result<(), Error> {
     }
     r.profile_options.validate()?;
     let o = &r.primer_options;
-    o.validate()?;
-    o.validate()?;
+    if r.rows
+        .iter()
+        .any(|row| matches!(row, Row::DesignPcr { .. }))
+    {
+        o.validate()?;
+    } else {
+        // Retained primer declarations do not run a new length search. Keep the
+        // numeric/resource criteria bounded without imposing unused search ranges.
+        o.criteria.validate()?;
+    }
     if [
         o.criteria.target_tm_c,
         o.criteria.max_tm_difference_c,

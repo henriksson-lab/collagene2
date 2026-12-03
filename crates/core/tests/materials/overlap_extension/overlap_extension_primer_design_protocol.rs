@@ -202,7 +202,11 @@ fn outer_context_and_report_binding_include_source_metadata_edit_literals_and_se
     let mut oversized = invalid;
     oversized.edits[0].expected = "GGAC".into();
     oversized.options.max_candidates = usize::MAX;
-    assert!(protocol::request::Request::encode(&message(source, oversized, context)).is_err());
+    assert!(
+        protocol::request::Request::encode(&message(source, oversized, context))
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
 }
 #[test]
 fn multiple_edits_and_reverse_original_stock_remain_explicit_in_binary_proposals() {

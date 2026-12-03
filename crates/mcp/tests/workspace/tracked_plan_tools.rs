@@ -100,12 +100,7 @@ async fn checked_digest_plans_pin_catalogs_rebuild_physical_state_and_export_wit
         json!({"artifact_id":html["artifact_id"],"start":0,"max_bytes":16384}),
     )
     .await;
-    assert!(
-        html["text"]
-            .as_str()
-            .unwrap()
-            .contains(collagene_core::verification::ENGINE_VERSION)
-    );
+    assert!(html["text"].as_str().unwrap().contains("Cloning steps"));
     let pdf = call(&c, "export_protocol_pdf", plan.clone()).await;
     let pdf = call(
         &c,

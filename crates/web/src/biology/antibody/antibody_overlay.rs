@@ -230,7 +230,7 @@ mod tests {
         assert!(!o.matches(&o.identity(), &c.source.revision, c.source_length + 1));
         assert!(Overlay::new(&c, &r, usize::MAX).is_err());
         let mut forged = r;
-        forged.tracks[0].residues[0].assignment = None;
+        forged.tracks[0].residues[0].source_index += 1;
         assert!(Overlay::new(&c, &forged, 0).is_err());
     }
     #[test]

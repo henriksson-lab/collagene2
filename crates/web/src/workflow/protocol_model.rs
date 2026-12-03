@@ -39,7 +39,7 @@ impl ProtocolSource {
         if !Self::is_ready(workflow, assessment) {
             return Err("Complete the workflow to view its protocol.".into());
         }
-        let assessment = assessment.ok_or("Check the workflow first.")?;
+        let assessment = assessment.ok_or("Protocol is updating.")?;
         let target = assessment
             .protocol_target
             .as_ref()

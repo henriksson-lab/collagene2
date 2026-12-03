@@ -410,7 +410,12 @@ fn protein_handoff_binary_jobs_bind_full_source_context_and_export_selection() {
     assert_eq!(report.target.sequence.as_str(), "MKWGSKW");
     let mut stale = job.clone();
     stale.revision = "0".repeat(64);
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| crate::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     let mut previous = encoded;
     previous[4..6].copy_from_slice(&(WORKER_SCHEMA_VERSION - 1).to_le_bytes());
     assert!(process_request(&previous).is_err());

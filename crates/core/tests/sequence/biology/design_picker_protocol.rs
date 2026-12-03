@@ -133,14 +133,24 @@ fn vector_discovery_and_empty_declared_graph_roundtrip_without_invented_role_evi
     }
     let mut stale = request.clone();
     stale.revision = "0".repeat(64);
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(protocol::execution::process_request(&raw(b"CGQ\0", &stale)).is_err());
     let mut profile = request;
     let AnalysisJob::AssessVectorClass { request, .. } = &mut profile.job else {
         unreachable!()
     };
     request.profile.identity = "0".repeat(64);
-    assert!(profile.encode().is_err());
+    assert!(
+        profile
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(protocol::execution::process_request(&raw(b"CGQ\0", &profile)).is_err());
     let mut forged = Response {
         id: 11,
@@ -205,14 +215,24 @@ fn ivt_picker_binary_keeps_every_limited_alternative_and_refuses_stale_or_forged
     }
     let mut stale = request.clone();
     stale.revision = "0".repeat(64);
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(protocol::execution::process_request(&raw(b"CGQ\0", &stale)).is_err());
     let mut stale_catalog = request.clone();
     let AnalysisJob::AssessIvtLinearization { request, .. } = &mut stale_catalog.job else {
         unreachable!()
     };
     request.selection.catalog_content_hash = "0".repeat(64);
-    assert!(stale_catalog.encode().is_err());
+    assert!(
+        stale_catalog
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(protocol::execution::process_request(&raw(b"CGQ\0", &stale_catalog)).is_err());
     let mut previous = encoded;
     previous[4..6].copy_from_slice(&(WORKER_SCHEMA_VERSION - 1).to_le_bytes());

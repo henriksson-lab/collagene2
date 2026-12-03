@@ -250,7 +250,7 @@ async fn paired_library_public_sdk_keeps_selected_bottom_event_and_fresh_protoco
             let text = std::str::from_utf8(&data).unwrap();
             assert!(text.contains("Independent bottom"));
             assert!(text.contains("GGTT"));
-            assert!(text.contains(&bindings[1].input_id));
+            assert!(text.contains("Bottom oligo 5′→3′"));
             html = true;
         } else if path.ends_with(".pdf") {
             pdf_readback::check_xref(&data);
@@ -259,7 +259,7 @@ async fn paired_library_public_sdk_keeps_selected_bottom_event_and_fresh_protoco
                 .collect::<Vec<_>>()
                 .join(" ");
             assert!(text.contains("Independent bottom"));
-            assert!(text.contains("Bottom ordered oligo"));
+            assert!(text.contains("Bottom oligo"));
             assert!(text.contains("GGTT"));
             pdf = true;
         }

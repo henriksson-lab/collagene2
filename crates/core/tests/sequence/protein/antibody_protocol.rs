@@ -115,7 +115,18 @@ fn rewritten_packet_checksums_cannot_hide_inconsistent_tracks_or_context() {
         wire.extend_from_slice(&(body.len() as u32).to_le_bytes());
         wire.extend_from_slice(blake3::hash(&body).as_bytes());
         wire.extend_from_slice(&body);
-        assert!(protocol::response::Response::decode(&wire).is_err());
+        // Browser decoding checks bounded shape/pins; untrusted scientific tracks
+        // must additionally pass the native admission owner before being accepted.
+        let refused = match protocol::response::Response::decode(&wire) {
+            Err(_) => true,
+            Ok(response) => {
+                let AnalysisResult::Antibody(report) = response.result else {
+                    panic!("wrong reply kind")
+                };
+                report.validate_binding(&response.revision).is_err()
+            }
+        };
+        assert!(refused);
     };
     let mut bad = r.clone();
     bad.tracks[0].residues[0].assignment = None;

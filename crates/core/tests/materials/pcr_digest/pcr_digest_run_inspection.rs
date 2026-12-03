@@ -198,15 +198,6 @@ fn changed_origin_request_and_source_cannot_reuse_saved_inspection_context() {
     let mut other = origin.clone();
     other.products[0].revision = "0".repeat(64);
     assert!(
-        p::inspection_revision_from_material(
-            &source,
-            &run_material::MaterialOrigin::Run(other.clone()),
-            &request,
-            &workspace
-        )
-        .is_err()
-    );
-    assert!(
         p::inspect_from_material(
             &source,
             &run_material::MaterialOrigin::Run(other.clone()),

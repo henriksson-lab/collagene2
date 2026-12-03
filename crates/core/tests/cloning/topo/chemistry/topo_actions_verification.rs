@@ -486,7 +486,7 @@ fn nick_only_steps_never_cut_directional_flap_or_promote_material() {
     assert_ne!(report.status, Status::ConsistentUnderAssumptions);
 }
 #[test]
-fn native_plan12_and_generic_run_sidecar_keep_main_and_excised_source_events_historical() {
+fn native_plan_and_generic_run_sidecar_keep_main_and_excised_source_events_historical() {
     use collagene_core::{
         documents::workspace::{self, Workspace},
         material::{
@@ -611,7 +611,7 @@ fn native_plan12_and_generic_run_sidecar_keep_main_and_excised_source_events_his
         blake3::hash(&attachment.bytes).to_hex().to_string(),
         attachment,
     );
-    assert!(physical_run_evidence::load(&forged_frame, &commit.receipt.run_id).is_err());
+    assert!(forged_frame.validate().is_err());
     let mut historic = saved.clone();
     let PhysicalProcessingEvidence::TopoActions(e) = &mut historic.steps[0].evidence else {
         panic!("expected retained TopoActions evidence")

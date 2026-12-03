@@ -155,6 +155,9 @@ impl Readiness {
                 return Self::blocked(clean_message(workflow, detail), "Review settings", Method);
             }
         }
+        if assessment.is_none() {
+            return Self::blocked("Updating design…", "Design", Result);
+        }
         Self::blocked(
             "Review fragment preparation and junctions.",
             "Review assembly",
@@ -228,6 +231,27 @@ mod tests {
             readiness.message,
             format!("Choose cuts for {}.", workflow.components[0].label)
         );
+    }
+
+    #[test]
+    fn an_edited_design_waits_for_automatic_calculation() {
+        let molecule = Molecule::dna("Insert", &"ACGT".repeat(20), Topology::Linear).unwrap();
+        let mut workflow = Workflow::new("Product".into());
+        workflow
+            .capture(&molecule, "source".into(), "original".into(), None, false)
+            .unwrap();
+        workflow.place_component("component-1").unwrap();
+        workflow.builder.as_mut().unwrap().method =
+            Some(BuilderMethod::Overlap(overlap::Settings::new(
+                collagene_core::cloning::overlap::profiles::OverlapMethod::Gibson,
+                20,
+            )));
+        let pending = Readiness::current(&workflow, false, "", None);
+        assert!(!pending.ready);
+        assert_eq!(pending.message, "Updating design…");
+        let failed = Readiness::current(&workflow, false, "Insert lacks an overlap.", None);
+        assert!(!failed.ready);
+        assert_eq!(failed.message, "Insert lacks an overlap.");
     }
 
     #[test]

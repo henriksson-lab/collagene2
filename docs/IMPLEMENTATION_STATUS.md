@@ -16,12 +16,20 @@ support multi-stage designs without a second saved plan. Direct authoring remain
 available; a full graph editor and workflow-tab MCP integration are deferred.
 
 Workflow documents now use one continuous workspace: shared component preparations
-and maps, one inspector, one construct preview and direct creation/protocol actions.
+and maps, one inspector and one construct preview. Sufficient wizard settings
+automatically generate the protocol alongside the builder; editing settings
+replaces it without a separate creation or regeneration action. Saving a product
+creates an independent sequence document. The intended construct map stays stable
+while native analysis completes. Primer analysis updates automatically and discards
+results from superseded settings or sessions.
 Automatic 5′/3′ restriction-site selectors replace the workflow search table.
 Selections identify actual cuts and resolve into native digest fragments. Pending
 or invalid choices cannot publish the previous result. Routine phosphorylation is
 generated natively; unresolved digests contain no arbitrary enzyme choice.
-Ninety-one distinct focused cases and native/server/frontend compilation pass.
+The current native batch passes 3,407 cases across 22 affected harnesses, two
+desktop recovery fixtures and the enzyme-catalogue doctest. Six corrected
+assertions were rerun individually; unchanged passing cases were reused.
+Native/server/frontend compilation and formatting/layout checks pass.
 Fourteen assets passed static integrity/native-payload staging. The matching
 frontend/server are live at http://beagle.henlab.org:8082/; scoped asset delivery
 and development account bootstrap checks pass. No browser/CDP or screenshot checks

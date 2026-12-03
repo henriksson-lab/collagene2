@@ -46,6 +46,26 @@ were run. The database, safe directory and disabled development
 authentication are retained. Internal formats advance explicitly; unsupported
 older development workflow/session versions are rejected without adapters.
 
+### Automatic protocol and primer updates — current follow-up
+
+Wizard settings automatically regenerate the protocol whenever sufficiently defined;
+there is no protocol creation/undo step. The inline protocol remains accessible
+beside the wizard, and View protocol only expands its output. Create product saves
+a separate sequence document. Primer edits trigger debounced native analysis with
+request/session guards, replacing the manual Analyze action. The intended-construct
+map remains stable instead of silently switching to a calculated-product map.
+Explicit custom experimental editing may return to retained builder data.
+
+Implemented and delivered on8082 with authentication disabled. Native validation
+passes3,407 cases across22 affected harnesses, two desktop recovery fixtures and
+the catalogue doctest; six corrected assertions were rerun individually. Frontend,
+server, formatting/layout and staged-asset gates pass. CI corrections exercise
+semantic rejection at the native boundary and current readable protocol exports;
+they do not restore heavy computation in browser encoders. Actual native fixes
+restore material-installation preflight, permit capsule-only saved TOPO sources
+and avoid applying unused primer-search constraints to retained manual primers.
+Graphical acceptance remains with the user.
+
 ## Workflow documents — current GUI
 
 The [initial prototype design](design/CLONING_WORKFLOW_PROTOTYPE.md) established the

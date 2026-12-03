@@ -275,7 +275,12 @@ fn source_inspection_worker_binds_document_exports_plain_oligos_and_keeps_snapsh
         revision: revision.clone(),
         job: AnalysisJob::InspectSnapGeneSource { molecule: changed },
     };
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     let mut tampered = report.clone();
     tampered.evidence.primers[0].sequence = "AAAA".into();
     assert!(

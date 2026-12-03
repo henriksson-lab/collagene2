@@ -69,7 +69,7 @@ fn unknown_quantity_extension_kind_is_not_silently_omitted_as_a_generic_prefix()
     let (w, r) = fixture::fixture();
     let c = q::capture(&w, &r).unwrap();
     let mut w = c.workspace;
-    w.attachments.get_mut(&c.attachment_hash).unwrap().kind = "protocol-quantities-v3".into();
+    w.attachments.get_mut(&c.attachment_hash).unwrap().kind = format!("{}-unsupported", q::KIND);
     let d = &w.documents[0];
     let selected = Selection {
         document_id: d.id.clone(),

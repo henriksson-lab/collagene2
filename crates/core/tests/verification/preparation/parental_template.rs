@@ -126,8 +126,8 @@ fn native_parent_product_binding_survives_current_candidate_worker_and_protocols
     let html = verification::output::export_protocol_html(&plan, &target);
     assert!(
         html.contains("Parental-template treatment")
-            && html.contains("absence")
-            && html.contains("unmodified")
+            && html.contains("Template removal: not assessed")
+            && html.contains("PCR product: 0 of")
     );
     let pdf = collagene_core::output::pdf::export_protocol_pdf(&plan, &target).unwrap();
     assert!(pdf.bytes.starts_with(b"%PDF"));

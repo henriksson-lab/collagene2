@@ -181,7 +181,12 @@ async fn native_history_pairs_roundtrip_full_artifacts_and_keep_preview_gaps_exp
     );
     let mut stale = wire.clone();
     stale.revision = "0".repeat(64);
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     let mut obsolete = bytes.clone();
     obsolete[4..6].copy_from_slice(&(WORKER_SCHEMA_VERSION - 1).to_le_bytes());
     assert!(protocol::execution::process_request(&obsolete).is_err());

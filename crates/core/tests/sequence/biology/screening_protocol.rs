@@ -127,7 +127,12 @@ fn screening_transport_refuses_stale_sources_policy_and_obsolete_internal_schema
     let request = request(declaration());
     let mut stale = request.clone();
     stale.revision = "0".repeat(64);
-    assert!(stale.encode().is_err());
+    assert!(
+        stale
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(protocol::execution::process_request(&raw(b"CGQ\0", &stale)).is_err());
     let mut stale_source = request.clone();
     let AnalysisJob::AssessScreeningStrategy {
@@ -137,7 +142,12 @@ fn screening_transport_refuses_stale_sources_policy_and_obsolete_internal_schema
         unreachable!()
     };
     declaration.components[0].revision = "0".repeat(64);
-    assert!(stale_source.encode().is_err());
+    assert!(
+        stale_source
+            .encode()
+            .and_then(|bytes| collagene_core::protocol::execution::process_request(&bytes))
+            .is_err()
+    );
     assert!(protocol::execution::process_request(&raw(b"CGQ\0", &stale_source)).is_err());
     let mut old = request.encode().unwrap();
     old[4..6].copy_from_slice(&(WORKER_SCHEMA_VERSION - 1).to_le_bytes());

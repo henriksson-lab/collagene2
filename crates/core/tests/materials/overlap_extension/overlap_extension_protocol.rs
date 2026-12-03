@@ -233,8 +233,11 @@ fn real_binary_pcr_extension_outer_pcr_matches_independent_target_and_exports() 
 fn extension_candidates_reject_unsupported_internal_versions() {
     let (plan, target) = fixture();
     let encoded = postcard::to_allocvec(&plan.steps[2]).unwrap();
-    let (tag, _) = postcard::take_from_bytes::<u32>(&encoded).unwrap();
-    assert_eq!(tag, 22);
+    let operation: Operation = postcard::from_bytes(&encoded).unwrap();
+    assert_eq!(
+        serde_json::to_value(&operation).unwrap(),
+        serde_json::to_value(&plan.steps[2]).unwrap()
+    );
     let candidate = Candidate::new(plan.clone());
     let bytes = transfer::save_candidate(&candidate).unwrap();
     assert_eq!(

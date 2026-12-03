@@ -107,6 +107,10 @@ pub(crate) fn callback(
                     {
                         return Err("Workspace changed while creating the product".into());
                     }
+                    let created = commit.output.receipt.construct.clone();
+                    let resolved_fingerprint = commit.resolved.workflow.fingerprint()?;
+                    let assessment = commit.resolved.assessment.clone();
+                    let choices = commit.resolved.choices.clone();
                     let mut next = commit.output.workspace;
                     let product = next.active_document.clone();
                     let mut workflow_state = workflows.snapshot();
@@ -117,10 +121,21 @@ pub(crate) fn callback(
                     if !workflow_state.open_tabs.contains(&product) {
                         workflow_state.open_tabs.push(product.clone());
                     }
-                    workflow_state.active_tab = Some(product);
+                    workflow_state.active_tab = Some(Controller::document_id(id));
                     workflow_state.store(&mut next.attachments)?;
                     let restored = RestoredWorkspace::from_frame(&next)?;
                     apply_restored.run(restored);
+                    workflows.record_created(id, resolved_fingerprint.clone(), created)?;
+                    workflows.entries.update(|entries| {
+                        if let Some(entry) = entries.iter_mut().find(|entry| {
+                            entry.id == id
+                                && entry.data.fingerprint().ok().as_ref()
+                                    == Some(&resolved_fingerprint)
+                        }) {
+                            entry.assessment = Some(assessment);
+                            entry.choices = choices;
+                        }
+                    });
                     Ok::<_, String>(())
                 }
                 .await;

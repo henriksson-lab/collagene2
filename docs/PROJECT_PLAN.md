@@ -27,15 +27,42 @@ the GUI. Sending a selection activates its destination workflow tab. Spacer inpu
 accept normalized IUPAC DNA (including degenerate bases) up to1,000 bases, reject
 invalid edits/pastes without truncation, and preserve the input caret.
 
-New workflows start in Workflow builder. Collect components, set order/orientation,
+New workflows start in Components. Collect components, set order/orientation,
 add spacers and choose a method. The method families below derive the native
 workflow and keep it consistent after builder edits. Incomplete drafts clear
 stale steps. Manual workflow edits disable the builder while preserving its
 configuration; enable/disable controls are hidden. Workflow-only documents open
-Workflow directly. Component/result maps show captured annotations and respond to
+Assembly directly. Component/result maps show captured annotations and respond to
 Reverse. Relative scale beside Circular product gives component/result maps a
 shared base-pair scale. Workflow files are explicitly versioned; unsupported
 internal versions are rejected without compatibility adapters. A full graph editor and MCP integration of these tabs remain deferred; workflow document persistence is in the active goal.
+
+## Completed follow-up — workflow navigation and server configuration
+
+Authorized 3 December 2026. Workflow documents use Components → Assembly → Review.
+Components contains collection, ordering and topology; Assembly exposes method and
+required preparation choices; Review puts Create plasmid beside the product map.
+Missing settings have concrete messages and links to their stage. Creation stays
+on Review with Open plasmid and View protocol, bound to the actual recorded output.
+Manual experimental steps and later-stage configuration remain under Assembly.
+Relative scale is enabled by default.
+
+Server startup reads one typed JSON file with `serve --config server.json`.
+Bind/public origin, storage, lab, assets, limits, MCP safe root and optional OIDC
+settings belong there. Relative paths resolve from that file. Authentication can
+only be disabled with the separate `--development-no-auth` command-line flag;
+unknown JSON fields are rejected. Maintenance/init/admin commands keep their own
+explicit arguments. The local development `server.json` is ignored by Git, with
+`server.example.json` documenting the current settings format.
+
+Native compilation and six focused readiness/configuration/diagnostic cases pass.
+The normal frontend build, static integrity/native-payload staging gates and
+scoped delivery/account-bootstrap checks pass. The updated GUI is deployed at
+http://beagle.henlab.org:8082, with server settings in the local `server.json` and
+authentication disabled through the separate command-line flag. The final native
+failure-detail improvement changes no browser code or wire declarations, so the
+completed frontend bundle is reused. Graphical acceptance remains with the user;
+no browser, CDP or screenshot checks were run.
 
 ## Completed batch — common Workflow builder methods and protocol viewer
 

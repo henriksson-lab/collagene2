@@ -15,6 +15,14 @@ workflows. Typed intermediate dependencies and temporary later-stage builders
 support multi-stage designs without a second saved plan. Direct authoring remains
 available; a full graph editor and workflow-tab MCP integration are deferred.
 
+Workflow navigation now uses Components → Assembly → Review. Review places
+Create plasmid beside the product map and offers Open plasmid and View protocol
+after creation. Missing settings and native failures have actionable messages.
+Relative scale is enabled by default. Server startup uses `serve --config
+server.json`; development authentication bypass remains command-line only.
+Six focused follow-up cases, native compilation, frontend build/staging and
+scoped delivery/account-bootstrap checks pass; the preview is updated.
+
 The Protocol tab and native HTML/PDF exports retain intended paths and supported
 alternatives. Source or setting changes invalidate current results; reopening saved
 results never establishes fresh verification. Browser HTML previews are sandboxed.

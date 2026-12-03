@@ -20,12 +20,18 @@ pub struct Capture {
     pub event: String,
     pub range: Option<(usize, usize)>,
 }
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CreatedProduct {
+    pub workflow_fingerprint: String,
+    pub event: collagene_core::material::lineage::EventBinding,
+}
 #[derive(Clone)]
 pub struct Entry {
     pub id: u64,
     pub data: Workflow,
     pub assessment: Option<Assessment>,
     pub choices: Option<BuilderChoices>,
+    pub created: Option<CreatedProduct>,
     pub error: String,
     pub running: bool,
     pub ticket: u64,
@@ -93,6 +99,39 @@ impl Controller {
         self.stage
             .set_value(Some(StageContext { parent, bindings }));
     }
+    pub fn record_created(
+        self,
+        id: u64,
+        workflow_fingerprint: String,
+        event: collagene_core::material::lineage::EventBinding,
+    ) -> Result<(), String> {
+        let context = self
+            .context
+            .get_value()
+            .ok_or("Created plasmid is unavailable.")?;
+        let frame = context.snapshot.run(())?;
+        if !frame.history.iter().any(|retained| {
+            retained.id == event.event_id
+                && retained.document_id == event.document_id
+                && retained.revision == event.revision
+        }) {
+            return Err("Created plasmid is unavailable.".into());
+        }
+        let mut result = Err("Workflow changed after creating the plasmid.".to_string());
+        self.entries.update(|entries| {
+            if let Some(entry) = entries.iter_mut().find(|entry| entry.id == id) {
+                if entry.data.fingerprint().ok().as_deref() == Some(workflow_fingerprint.as_str()) {
+                    entry.created = Some(CreatedProduct {
+                        workflow_fingerprint,
+                        event,
+                    });
+                    entry.mode = "review";
+                    result = Ok(());
+                }
+            }
+        });
+        result
+    }
     pub fn workspace_epoch(self) -> Option<u64> {
         self.context.get_value().map(|context| context.epoch.get())
     }
@@ -129,9 +168,9 @@ impl Controller {
     pub fn insert(self, data: Workflow) -> Result<u64, String> {
         data.validate_structure()?;
         let mode = if data.builder_enabled() {
-            "design"
+            "components"
         } else {
-            "steps"
+            "assembly"
         };
         let mut state = self.snapshot();
         let proposed = self.next_id.get_value();
@@ -155,6 +194,7 @@ impl Controller {
                 data,
                 assessment: None,
                 choices: None,
+                created: None,
                 error: String::new(),
                 running: false,
                 ticket: 0,
@@ -232,13 +272,14 @@ impl Controller {
                 .map(|d| Entry {
                     id: d.id,
                     mode: if d.workflow.builder_enabled() {
-                        "design"
+                        "components"
                     } else {
-                        "steps"
+                        "assembly"
                     },
                     data: d.workflow,
                     assessment: None,
                     choices: None,
+                    created: None,
                     error: String::new(),
                     running: false,
                     ticket: 0,
@@ -387,6 +428,21 @@ pub struct Handle {
     pub id: u64,
 }
 impl Handle {
+    pub fn navigate(self, mode: &'static str) {
+        self.controller.entries.update(|entries| {
+            if let Some(entry) = entries.iter_mut().find(|entry| entry.id == self.id) {
+                entry.mode = mode;
+            }
+        });
+        if let Some(element) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| {
+                document.get_element_by_id(&format!("workflow-document-{}", self.id))
+            })
+        {
+            element.set_scroll_top(0);
+        }
+    }
     pub fn data(self) -> Workflow {
         self.controller.entries.with(|entries| {
             entries
@@ -436,6 +492,7 @@ impl Handle {
                     entry.data = next;
                     entry.assessment = None;
                     entry.choices = None;
+                    entry.created = None;
                     entry.ticket = entry.ticket.wrapping_add(1);
                     entry.revision = entry.revision.wrapping_add(1);
                     if let Some(run) = entry.active_run.take() {
@@ -800,8 +857,15 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
             let current = controller
                 .entries
                 .with_untracked(|es| es.iter().find(|e| e.id == handle.id).map(|e| e.revision));
+            let needs_check = controller.entries.with_untracked(|entries| {
+                entries
+                    .iter()
+                    .find(|entry| entry.id == handle.id)
+                    .is_some_and(|entry| entry.assessment.is_none() && !entry.running)
+            });
             if controller.active_id() == Some(handle.id)
                 && current == revision
+                && needs_check
                 && untrack(crate::library::library_client::analysis_connection) == connection
             {
                 handle.check();
@@ -835,13 +899,9 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
             es.iter()
                 .find(|e| e.id == handle.id)
                 .map(|e| e.mode)
-                .unwrap_or("design")
+                .unwrap_or("components")
         });
-        if selected == "design" && !handle.data().builder_enabled() {
-            "steps"
-        } else {
-            selected
-        }
+        selected
     };
     let rename = move |event| {
         let name = event_target_value(&event);
@@ -936,28 +996,45 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
                     "Current destination"
                 } else { "Collect here" }}</button>
                 <button class="button secondary" on:click=save>"Save workflow…"</button>
-                <button class="button secondary" on:click=move |_| on_product.run((handle.data(), allow_incomplete.get_untracked()))
-                    disabled=move ||controller.entries.with(|entries|entries.iter().find(|e|e.id==handle.id).is_none_or(|e|e.running||e.assessment.as_ref().and_then(|a|a.protocol_target.as_ref()).is_none()))>"Create product"</button>
-                <label><input type="checkbox" prop:checked=move ||allow_incomplete.get() on:change=move |e|allow_incomplete.set(event_target_checked(&e))/>"Keep unresolved steps"</label>
                 <button class="text-tool" title="Delete workflow" aria-label="Delete workflow" on:click=move |_| {
                     controller.entries.update(|entries| { entries.retain(|entry| { if entry.id == handle.id { if let Some(run)=&entry.active_run {run.store(false,Ordering::Relaxed);} false }else{true} }); });
                     controller.tabs.update(|tabs|tabs.close(&Controller::document_id(handle.id)));
                     if controller.destination.get_untracked()==Some(handle.id) { controller.destination.set(None); }
                 }>"×"</button>
-            <nav class="wf-views" aria-label="Workflow view">
-                {["design","steps","protocol"].into_iter().map(move |name| {
-                    let activate = move |_| controller.entries.update(|es| {
-                        if let Some(e) = es.iter_mut().find(|e| e.id == handle.id) { e.mode = name; }
-                    });
-                    view! { <button hidden=move ||name=="design"&&!handle.data().builder_enabled() class:active=move || mode() == name on:click=activate>
-                        {match name { "design" => "Workflow builder", "steps" => "Workflow", _ => "Protocol" }}
-                    </button> }
+            <nav class="wf-views" aria-label="Cloning workflow stages">
+                {[("components","1 · Components"),("assembly","2 · Assembly"),("review","3 · Review")].into_iter().map(move |(name,label)| {
+                    view!{<button class:active=move ||mode()==name||name=="review"&&mode()=="protocol" on:click=move |_|handle.navigate(name)>{label}</button>}
                 }).collect_view()}
             </nav>
             </header>
-            <div hidden=move || mode() != "design"><super::design_view::DesignView handle/></div>
-            <div hidden=move || mode() != "steps"><super::steps_view::StepsView handle/><CalculatedProduct handle/></div>
-            <Show when=move ||mode()=="protocol"&&controller.active_id()==Some(handle.id)><super::protocol_view::ProtocolView handle/></Show>
+            <div hidden=move ||mode()!="components">
+                <Show when=move ||handle.data().builder_enabled()><super::design_view::DesignView handle show_method=false/></Show>
+                <Show when=move ||!handle.data().builder_enabled()>
+                    <h2>"Components"</h2>
+                    {move ||{
+                        let workflow=handle.data();
+                        workflow.components.iter().filter_map(|component|super::linear_map::LinearMap::component(&workflow,&component.id,component.reverse).map(|map|view!{
+                            <div class="wf-source-card"><strong>{component.label.clone()}</strong><super::linear_map::MapView map label=component.label.clone()/></div>
+                        })).collect_view()
+                    }}
+                </Show>
+                <button class="button primary" on:click=move |_|handle.navigate("assembly")>"Continue to Assembly"</button>
+            </div>
+            <div hidden=move ||mode()!="assembly" class="wf-assembly-settings">
+                <div class="wf-next-action" role="status">{move ||controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).map(|entry|super::readiness::Readiness::current(&entry.data,entry.running,&entry.error,entry.assessment.as_ref()).message)).unwrap_or_default()}</div>
+                <Show when=move ||handle.data().builder_enabled()>
+                    <h2>"Assembly"</h2>
+                    <super::method_view::MethodControls handle/>
+                    <details class="wf-manual-settings"><summary>"Experimental steps"</summary><super::steps_view::StepsView handle/></details>
+                </Show>
+                <Show when=move ||!handle.data().builder_enabled()><super::steps_view::StepsView handle/></Show>
+                <button class="button primary" on:click=move |_|handle.navigate("review")>"Review plasmid"</button>
+            </div>
+            <div hidden=move ||mode()!="review"><super::review_view::ReviewView handle on_product allow_incomplete/></div>
+            <Show when=move ||mode()=="protocol"&&controller.active_id()==Some(handle.id)>
+                <div class="wf-controls"><button class="text-tool" on:click=move |_|handle.navigate("review")>"← Review plasmid"</button></div>
+                <super::protocol_view::ProtocolView handle/>
+            </Show>
         </section>
     }
 }
@@ -972,20 +1049,10 @@ pub fn WorkflowStatus(controller: Controller) -> impl IntoView {
     };
     view! {
         <Show when=move ||controller.active_id().is_some()>
-            <span class="wf-auto-status" role="status" title=move ||entry().map(|e|if !e.error.is_empty(){e.error}else{e.assessment.map(|a|a.detail).unwrap_or_default()}).unwrap_or_default()>
-                {move ||entry().map(|e|if e.running {"Checking…".into()}else if !e.error.is_empty(){"Cannot yet check".into()}else{e.assessment.as_ref().map(|a|a.label.clone()).unwrap_or_else(||"Not checked".into())}).unwrap_or_else(||"Not checked".into())}
-            </span>
+            <span class="wf-auto-status" role="status">{move ||entry().map(|entry|{
+                if entry.created.as_ref().is_some_and(|created|entry.data.fingerprint().ok().as_deref()==Some(created.workflow_fingerprint.as_str())){"Plasmid created".into()}
+                else{super::readiness::Readiness::current(&entry.data,entry.running,&entry.error,entry.assessment.as_ref()).message}
+            }).unwrap_or_default()}</span>
         </Show>
-    }
-}
-#[component]
-fn CalculatedProduct(handle: Handle) -> impl IntoView {
-    view! {
-        {move ||handle.controller.entries.with(|es|es.iter().find(|e|e.id==handle.id).and_then(|e|e.assessment.as_ref().and_then(|a|a.product.clone()))).map(|product|view! {
-            <details class="wf-calculated-product">
-                <summary>{format!("Calculated product · {} bp",product.sequence.len())}</summary>
-                <pre class="wf-sequence">{product.sequence.as_str().to_owned()}</pre>
-            </details>
-        })}
     }
 }

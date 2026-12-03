@@ -195,7 +195,7 @@ pub(super) fn TopoControls(handle: Handle) -> impl IntoView {
                     <option value=slot.to_string()>{format!("Path {} · component {} · {} bp · strand {}{}",choice.orientation+1,choice.component+1,choice.paired_bases,seed.strand+1,if choice.applied{""}else{" · transfers incomplete"})}</option>
                 }).collect_view())}
             </select></label>
-            <details><summary>"Product acceptance"</summary>
+            <details open><summary>"Product options"</summary>
                 <For each=||0..6 key=|slot|*slot children=move|slot|view!{
                     <label><input type="checkbox" prop:checked=move||settings(handle).is_some_and(|settings|match slot{0=>settings.policy.allow_nicks,1=>settings.policy.allow_unknown_terminal_chemistry,2=>settings.policy.allow_unapplied_steps,3=>settings.policy.allow_other_components,4=>settings.policy.allow_circular_rotation,_=>settings.policy.allow_reverse_complement})
                         on:change=move|e|{let value=event_target_checked(&e);handle.builder_apply(|workflow|{let Some(BuilderMethod::Topo(settings))=workflow.builder.as_mut().and_then(|b|b.method.as_mut())else{return Err("Choose TOPO first.".into());};match slot{0=>settings.policy.allow_nicks=value,1=>settings.policy.allow_unknown_terminal_chemistry=value,2=>settings.policy.allow_unapplied_steps=value,3=>settings.policy.allow_other_components=value,4=>settings.policy.allow_circular_rotation=value,_=>settings.policy.allow_reverse_complement=value}Ok(())});}/>

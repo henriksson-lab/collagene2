@@ -1,8 +1,9 @@
+mod config;
+
 use collagene_lab_library::{LabId, Library, StorageOptions, backup};
 use collagene_server::{AccessControl, AssetSnapshot, Error, Limits, Result, ServerState};
 use std::{
     collections::BTreeMap,
-    net::SocketAddr,
     path::{Path, PathBuf},
 };
 
@@ -25,12 +26,7 @@ async fn run() -> Result<()> {
         if !flag.starts_with("--") {
             return Err(Error::Configuration(USAGE));
         }
-        if command == "serve"
-            && matches!(
-                flag.as_str(),
-                "--development-no-auth" | "--oidc-allow-loopback-http"
-            )
-        {
+        if command == "serve" && flag == "--development-no-auth" {
             if options.insert(flag, String::new()).is_some() {
                 return Err(Error::Configuration("duplicate option"));
             }
@@ -86,55 +82,25 @@ async fn run() -> Result<()> {
             backup_command(&command, &options)?;
         }
         "serve" => {
-            allowed(
-                &options,
-                &[
-                    "--storage-root",
-                    "--lab-id",
-                    "--development-no-auth",
-                    "--assets",
-                    "--bind",
-                    "--origin",
-                    "--max-concurrent",
-                    "--max-lab-bytes",
-                    "--mcp-storage-root",
-                    "--oidc-issuer",
-                    "--oidc-client-id",
-                    "--oidc-client-secret-file",
-                    "--oidc-label",
-                    "--oidc-allow-loopback-http",
-                ],
-            )?;
-            let bind: SocketAddr = options
-                .get("--bind")
-                .map(String::as_str)
-                .unwrap_or("127.0.0.1:8084")
-                .parse()
-                .map_err(|_| Error::Configuration("bind address must be IP:port"))?;
-            if !bind.ip().is_loopback() && !options.contains_key("--origin") {
-                return Err(Error::Configuration(
-                    "non-loopback bind requires explicit --origin",
-                ));
-            }
-            if bind.port() == 0 {
-                return Err(Error::Configuration("serve requires a fixed port"));
-            }
-            let origin = options
-                .get("--origin")
-                .cloned()
-                .unwrap_or_else(|| format!("http://{bind}"));
-            let root = storage_root(Path::new(required(&options, "--storage-root")?), false)?;
-            let assets_path = Path::new(required(&options, "--assets")?);
-            if std::fs::symlink_metadata(assets_path)?
+            allowed(&options, &["--config", "--development-no-auth"])?;
+            let config_path = Path::new(required(&options, "--config")?).canonicalize()?;
+            let config = config::ServerConfig::load(&config_path)?;
+            let root = storage_root(&config.storage_root, false)?;
+            if std::fs::symlink_metadata(&config.assets)?
                 .file_type()
                 .is_symlink()
             {
                 return Err(Error::Configuration("asset root symlink"));
             }
-            let assets_root = assets_path.canonicalize()?;
+            let assets_root = config.assets.canonicalize()?;
             if root.starts_with(&assets_root) || assets_root.starts_with(&root) {
                 return Err(Error::Configuration(
                     "storage and asset roots must be separate",
+                ));
+            }
+            if config_path.starts_with(&assets_root) {
+                return Err(Error::Configuration(
+                    "server configuration must be outside static assets",
                 ));
             }
             let development = options.contains_key("--development-no-auth");
@@ -146,26 +112,25 @@ async fn run() -> Result<()> {
             };
             let assets = AssetSnapshot::load(&assets_root)?;
             let file_count = assets.file_count();
-            let database = Library::open_with_options(
-                database_path(&root, true)?,
-                storage_options(&options)?,
-            )?;
-            let lab_id = LabId::parse(required(&options, "--lab-id")?)?;
+            let mut storage = StorageOptions::default();
+            if let Some(maximum) = config.max_lab_bytes {
+                storage.max_lab_archive_bytes = maximum;
+            }
+            let database = Library::open_with_options(database_path(&root, true)?, storage)?;
+            let lab_id = LabId::parse(&config.lab_id)?;
             let access = database.trusted_host_access(&lab_id)?;
             let mut limits = Limits::default();
-            if let Some(value) = options.get("--max-concurrent") {
-                limits.max_concurrent_library_requests = value
-                    .parse()
-                    .map_err(|_| Error::Configuration("max concurrent"))?;
+            if let Some(maximum) = config.max_concurrent {
+                limits.max_concurrent_library_requests = maximum;
             }
-            let mut state = ServerState::new(database, access, members, &origin, assets, limits)?;
-            if let Some(path) = options.get("--mcp-storage-root") {
+            let mut state =
+                ServerState::new(database, access, members, &config.origin, assets, limits)?;
+            if let Some(path) = &config.mcp_storage_root {
                 let mcp_root = collagene_local_storage::StorageRoot::existing(path)?;
                 state = state.with_hosted_mcp(mcp_root, Default::default())?;
             }
-            if let Some(issuer) = options.get("--oidc-issuer") {
-                let client_secret = if let Some(path) = options.get("--oidc-client-secret-file") {
-                    let path = Path::new(path);
+            if let Some(oidc) = config.oidc {
+                let client_secret = if let Some(path) = &oidc.client_secret_file {
                     if path.canonicalize()?.starts_with(&assets_root) {
                         return Err(Error::Configuration(
                             "identity-provider secret must be outside static assets",
@@ -175,36 +140,32 @@ async fn run() -> Result<()> {
                 } else {
                     None
                 };
-                let configuration = collagene_accounts::oidc::Config {
-                    issuer: issuer.clone(),
-                    client_id: required(&options, "--oidc-client-id")?.to_owned(),
-                    client_secret,
-                    redirect_url: format!("{}/auth/oidc/callback", origin.trim_end_matches('/')),
-                    allow_loopback_http: options.contains_key("--oidc-allow-loopback-http"),
-                };
                 state = state
                     .with_identity_provider(
-                        configuration,
-                        options
-                            .get("--oidc-label")
-                            .cloned()
-                            .unwrap_or_else(|| "Single sign-on".into()),
+                        collagene_accounts::oidc::Config {
+                            issuer: oidc.issuer,
+                            client_id: oidc.client_id,
+                            client_secret,
+                            redirect_url: format!(
+                                "{}/auth/oidc/callback",
+                                config.origin.trim_end_matches('/')
+                            ),
+                            allow_loopback_http: oidc.allow_loopback_http,
+                        },
+                        oidc.label.unwrap_or_else(|| "Single sign-on".into()),
                     )
                     .await?;
-            } else if options.keys().any(|key| key.starts_with("--oidc-")) {
-                return Err(Error::Configuration(
-                    "identity-provider options require --oidc-issuer",
-                ));
             }
             let shutdown = state.clone();
-            let listener = tokio::net::TcpListener::bind(bind).await?;
+            let listener = tokio::net::TcpListener::bind(config.bind).await?;
             let authentication = if development {
                 "DEVELOPMENT: authentication disabled; requests use the Development actor."
             } else {
                 "Registered account sessions or account-owned API keys are required for API requests."
             };
             println!(
-                "Shared-library server on {bind}; {file_count} immutable static assets; lab {lab_id}. {authentication}"
+                "Shared-library server on {}; {file_count} immutable static assets; lab {lab_id}. {authentication}",
+                config.bind
             );
             axum::serve(listener, collagene_server::router(state))
                 .with_graceful_shutdown(async move {
@@ -432,7 +393,7 @@ fn database_path(root: &Path, must_exist: bool) -> Result<PathBuf> {
     }
     Ok(path)
 }
-const USAGE: &str = "Usage:\n  collagene-server init --storage-root DIRECTORY --lab-name NAME [--max-lab-bytes N]\n  collagene-server create-admin --storage-root DIRECTORY --username NAME --password-file PATH [--display-name NAME]\n  collagene-server backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N] [--max-lab-bytes N]\n  collagene-server verify-backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N]\n  collagene-server restore-new --storage-root DIRECTORY --lab-id ID --backup-id NAME --destination-root NEW_DIRECTORY [--max-backup-bytes N]\n  collagene-server serve --storage-root DIRECTORY --lab-id ID --assets DIRECTORY [--development-no-auth] [--bind 127.0.0.1:8084] [--origin https://your-host] [--max-concurrent N] [--max-lab-bytes N] [--mcp-storage-root DIRECTORY] [--oidc-issuer URL --oidc-client-id ID [--oidc-client-secret-file PATH] [--oidc-label NAME] [--oidc-allow-loopback-http]]";
+const USAGE: &str = "Usage:\n  collagene-server init --storage-root DIRECTORY --lab-name NAME [--max-lab-bytes N]\n  collagene-server create-admin --storage-root DIRECTORY --username NAME --password-file PATH [--display-name NAME]\n  collagene-server backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N] [--max-lab-bytes N]\n  collagene-server verify-backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N]\n  collagene-server restore-new --storage-root DIRECTORY --lab-id ID --backup-id NAME --destination-root NEW_DIRECTORY [--max-backup-bytes N]\n  collagene-server serve --config FILE [--development-no-auth]";
 
 #[cfg(test)]
 mod backup_cli_tests {

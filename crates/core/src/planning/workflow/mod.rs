@@ -824,11 +824,38 @@ impl Workflow {
         let product = report.final_product().cloned();
         let reconstructed =
             !plan.steps.is_empty() && report.reconstructed_count() == plan.steps.len();
+        use crate::verification::{
+            checks::{CheckScope, CheckVerdict},
+            evidence::StepState,
+        };
+        let reconstruction_failure = || {
+            let failed = |finding: &&crate::verification::checks::CheckFinding| {
+                matches!(
+                    finding.verdict,
+                    CheckVerdict::Fail | CheckVerdict::Indeterminate
+                ) && !finding.message.trim().is_empty()
+            };
+            report
+                .findings
+                .iter()
+                .filter(failed)
+                .find(|finding| match finding.scope {
+                    CheckScope::Step { step_index } | CheckScope::Target { step_index } => report
+                        .steps
+                        .get(step_index)
+                        .is_some_and(|step| step.state != StepState::Reconstructed),
+                    _ => false,
+                })
+                .or_else(|| {
+                    report.findings.iter().filter(failed).find(|finding| {
+                        matches!(finding.scope, CheckScope::Plan | CheckScope::Input { .. })
+                    })
+                })
+                .map(|finding| finding.message.as_str())
+                .unwrap_or("One or more steps could not be reconstructed.")
+        };
         let (label, detail) = if !reconstructed || product.is_none() {
-            (
-                "Cannot yet check",
-                "One or more steps could not be reconstructed.",
-            )
+            ("Cannot yet check", reconstruction_failure())
         } else if !self.builder_enabled() {
             ("Product calculated", "No builder attached.")
         } else if !plan_target_matches(plan, product.as_ref().unwrap(), target) {
@@ -847,6 +874,11 @@ impl Workflow {
                 "Some preparation or product checks remain unresolved.",
             )
         };
+        let mut detail_end = detail.len().min(4096);
+        while !detail.is_char_boundary(detail_end) {
+            detail_end -= 1;
+        }
+        let detail = &detail[..detail_end];
         Assessment {
             label: label.into(),
             detail: detail.into(),

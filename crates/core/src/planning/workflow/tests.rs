@@ -605,3 +605,38 @@ fn digest_capture_seeds_preparation_after_placement_without_changing_source_geom
         Preparation::Pcr { .. }
     ));
 }
+
+#[test]
+fn failed_native_pcr_explains_the_actual_binding_failure() {
+    let source = source(731);
+    let binding = crate::documents::history::DocumentHistory::new("template", source.clone())
+        .unwrap()
+        .binding();
+    let mut workflow = Workflow::new("Nonbinding PCR".into());
+    workflow
+        .capture(&source, binding.document_id, binding.event_id, None, false)
+        .unwrap();
+    workflow.builder = None;
+    workflow.plan.steps.push(Operation::Pcr {
+        template: Source::Input(workflow.components[0].id.clone()),
+        forward: crate::sequence::analysis::Primer::new("Forward", &"A".repeat(20), "").unwrap(),
+        reverse: crate::sequence::analysis::Primer::new("Reverse", &"T".repeat(20), "").unwrap(),
+        template_strand: crate::chemistry::Strand::Top,
+        parental_template_treatment: None,
+    });
+    let (plan, target) = workflow.request().unwrap();
+    let report = verify(&plan, &target);
+    let assessment = workflow.assess(&plan, &target, &report);
+    assert_eq!(assessment.label, "Cannot yet check");
+    assert!(
+        assessment.detail.contains("no PCR product"),
+        "{}",
+        assessment.detail
+    );
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|finding| finding.message == assessment.detail)
+    );
+}

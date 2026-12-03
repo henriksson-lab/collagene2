@@ -1,6 +1,6 @@
 # Application guide
 
-The implementation goal is active. This repository contains an initial working foundation, not complete Benchling/SnapGene parity. See [implementation status](IMPLEMENTATION_STATUS.md) and the [product plan](PROJECT_PLAN.md).
+The application is under active development. See [implementation status](IMPLEMENTATION_STATUS.md) and the [product plan](PROJECT_PLAN.md).
 
 The interface targets desktop use first. Mobile scope and controls will be decided after the finished desktop product has been reviewed and edited; mobile acceptance testing is deferred.
 
@@ -18,8 +18,8 @@ revision storage, binary requests and authenticated access. The Leptos source
 includes browsing, search, history, and guarded share/push/import controls.
 [Server setup and deployment boundaries](SERVER_LIBRARY.md) ·
 [Storage](LAB_LIBRARY_STORAGE.md) · [History-preserving sharing](LAB_LIBRARY_SHARING.md).
-Tauri's full offline local library and synchronization to chosen remotes remain
-active work; this server does not replace those requirements.
+The native shell provides offline local storage and synchronization to selected
+remotes; installed-platform graphical acceptance remains pending.
 
 The native shell now provides an offline local library, explicit database sync
 and embedded stdio MCP. Its export controls save exact files under the configured
@@ -28,7 +28,7 @@ Use `--storage-root DIRECTORY` to choose that area. See [desktop setup](TAURI_DE
 [native exports](DESKTOP_EXPORTS.md) and [unsigned installer builds](DESKTOP_PACKAGING.md).
 Installation and graphical offline acceptance remain unfinished.
 
-The immediate desktop MVP focuses on the sequence/plasmid viewer, GenBank import and virtual restriction digest. Features and Digest are primary; More tools retains the advanced modules. The shared [molecular model](../crates/model/README.md), format adapters, worker API and renderer remain foundations for the full product. [MVP model and acceptance](MVP_DESKTOP.md).
+Sequence viewing/editing, imports and virtual digest remain available beside the cloning workflows. The shared [molecular model](../crates/model/README.md), format adapters, typed native APIs and renderer provide the common foundation.
 
 **Tools → Structures** imports PDB/mmCIF coordinates into a separate WebGL view
 and retains original files in the workspace. Drag to rotate, Shift-drag to pan,
@@ -49,17 +49,29 @@ hierarchy retained. See [protein formats](PROTEIN_FORMATS.md),
 
 ## Run the web application
 
-Install Rust with the `wasm32-unknown-unknown` target and [Trunk](https://github.com/trunk-rs/trunk), then run from this directory:
+Follow [Install and start](../README.md#install-and-start) to build the browser
+assets and native server, initialize a lab and create `server.json`.
 
 ```sh
-rustup target add wasm32-unknown-unknown
-cargo install trunk --locked
-trunk serve
+collagene-server serve --config server.json
 ```
 
-Open `http://127.0.0.1:8080`. If your environment sets `NO_COLOR=1` and Trunk rejects it, unset that variable for the Trunk command. Build static assets with `trunk build --release`; the output is `dist/`. The Rust post-build packager places the worker loader, JavaScript glue and WASM together under one content-hashed directory and pins that URL in the HTML. For deployment, serve `index.html` with `Cache-Control: no-cache`; content-hashed assets may use immutable caching. Retain older hashed bundles during rolling updates so already-open tabs can finish their work.
+The JSON file sets the database, assets, bind address and public origin. Development
+instances add `--development-no-auth` on the command line. The browser connects
+to this server for its shared database and native calculations.
+[Server configuration](SERVER_LIBRARY.md#operator-configuration).
 
-For a review preview on a public port, run `python3 scripts/serve_preview.py --root dist --bind 0.0.0.0 --port 8082`. This development server snapshots only regular assets inside the explicit root, blocks symlinks/hidden paths/directory listings and accepts no uploads or writes. Requests never open host paths. It exposes no native filesystem or MCP API; selected documents and browser storage remain with each visitor. Restart the preview to load a different build. Stage a fresh current bundle with `python3 scripts/stage_preview.py --build dist --output /path/to/new-preview` before restarting. Staging always validates static assets and requires exactly one current worker bundle. Existing tabs may need reload; retain the previous snapshot separately for manual rollback. See [preview publication](PREVIEW_PUBLICATION.md).
+## Cloning workflows
+
+A workflow tab has **Components**, **Assembly** and **Review** stages. Arrange the
+components, choose the method and preparation settings, then review the product.
+Relative scale is enabled by default. Missing settings are shown with a link back
+to the relevant stage.
+
+**Create plasmid** sits beside the product preview in Review. Creation keeps the
+workflow open and adds the actual sequence document to the tabs. **Open plasmid**
+opens that document; **View protocol** shows its cloning instructions and HTML/PDF
+exports. Manual experimental steps remain available under Assembly.
 
 Open GenBank, EMBL, GenPept, UniProt, FASTA, supported SnapGene `.dna`/`.prot`, reviewed GCG single-sequence records, ABIF/SCF traces, plain DNA or a saved `.cg2` file, or paste a sequence. The initial plasmid is a labeled synthetic demonstration. Documents and revision history autosave in this browser's IndexedDB. Use **Workspace → Save workspace file** for a portable `.cg2workspace` archive with all documents, branches, undo/redo, candidates and original evidence; `.cg2` remains a single-document copy. **Restore previous workspace** recovers the workspace retained before the last explicit replacement. Browser storage can be cleared by the browser and is not a backup.
 
@@ -67,7 +79,7 @@ The **Documents** explorer searches names, source labels, molecule types and doc
 
 **Sequence tracks** controls scientific overlays and the maximum annotation/primer rows. The viewer packs whole-source annotations into stable rows, collapses empty space and identifies additional annotations available in Features. Joined annotations keep one row across their parts. Display reflow preserves the visible reference position while source data and history stay intact. [Layout and validation](MVP_DESKTOP.md#annotation-display-layout).
 
-In the Sequence pane, select bases or shift-click to select an exact range, and edit with undo/redo. Map feature and restriction-site clicks navigate their annotated coordinates. **Clipboard** copies biological feature sequences or selected reference bases, reverse-complements copies, cuts, inserts or replaces from clipboard text. Ctrl/Cmd+C/X/V work with keyboard focus on the sequence canvas; form controls keep normal browser behavior. Clipboard operations require browser permission on HTTPS/localhost, and changed document identities, revisions or selections cancel pending edits. Drag the right-hand circular map to rotate its display and use its zoom controls; rotation preserves the sequence origin and exact selected range. Search, digest predictions, PCR and assembly verification run in Rust workers. **Inspect both strands** shows restriction overhangs/terminal chemistry; the Plan panel also supports ordered restriction/ligation with orientation, terminal treatment and explicit nick acceptance. SVG reference maps download directly and are embedded in HTML protocols.
+In the Sequence pane, select bases or shift-click to select an exact range, and edit with undo/redo. Map feature and restriction-site clicks navigate their annotated coordinates. **Clipboard** copies biological feature sequences or selected reference bases, reverse-complements copies, cuts, inserts or replaces from clipboard text. Ctrl/Cmd+C/X/V work with keyboard focus on the sequence canvas; form controls keep normal browser behavior. Clipboard operations require browser permission on HTTPS/localhost, and changed document identities, revisions or selections cancel pending edits. Drag the right-hand circular map to rotate its display and use its zoom controls; rotation preserves the sequence origin and exact selected range. Search, digest predictions, PCR and assembly verification run in the native Rust engine. **Inspect both strands** shows restriction overhangs/terminal chemistry; the Plan panel also supports ordered restriction/ligation with orientation, terminal treatment and explicit nick acceptance. SVG reference maps download directly and are embedded in HTML protocols.
 
 **Find** searches the sequence, annotations/qualifiers, saved primer annotations and starter-catalog enzyme sites, with bounded results, source options and pages. Compound/origin-crossing hits highlight every part without fabricating an editable interval. **Sequence tracks** configures features, primers, recognition/cut positions, six-frame translations, reviewed CDS and provisional ORFs. A retained binary worker caches the source once; viewport reports disclose codon mappings and limits. See [search](SEARCH.md), [tracks](VIEW_TRACKS.md) and [worker protocol](WORKER_PROTOCOL.md).
 
@@ -87,7 +99,7 @@ In **Plan**, choose checked restriction to declare per-source Dam/Dcm/CpG assump
 
 The independent [physical TOPO crate](../crates/topo/README.md) underlies the connected preparation, ordered transfer/flap/sealing, saved whole-graph continuation and explicit physical projection workflows in the web UI and MCP. Every source call, activation, nick and excised component remains evidence. [Streaming SAM/BAM exchange](../crates/read-alignments/README.md) retains original records and reported coordinate evidence; further BAM/BAI work is deferred until the cloning product is complete. Broader chemistry and installed/graphical acceptance remain open.
 
-For an assembly example, open [overlap-demo.fasta](../fixtures/overlap-demo.fasta), select `target`, open **Plan**, choose `left` and `right`, set the overlap to **4**, and reconstruct. Changing the overlap to **3** must fail. Export HTML or use **Export PDF protocol** for a standalone paginated vector PDF generated in a Rust/WASM worker. Both exports re-verify the exact plan; invalid/incomplete drafts remain marked. [PDF details and font notice](PDF_EXPORT.md).
+For an assembly example, open [overlap-demo.fasta](../fixtures/overlap-demo.fasta), select `target`, open **Plan**, choose `left` and `right`, set the overlap to **4**, and reconstruct. Changing the overlap to **3** must fail. Export HTML or use **Export PDF protocol** for a standalone paginated vector PDF generated by the native Rust engine. Both exports re-verify the exact plan; invalid/incomplete drafts remain marked. [PDF details and font notice](PDF_EXPORT.md).
 
 ## Formats, traces and sequence URLs
 

@@ -44,9 +44,26 @@ in a private file rather than a command-line argument:
 collagene-server init --storage-root /private/lab/database --lab-name "Example lab"
 collagene-server create-admin --storage-root /private/lab/database \
   --username alice --display-name "Alice" --password-file /private/lab/password
-collagene-server serve --storage-root /private/lab/database \
-  --lab-id lab-ID-PRINTED-BY-INIT --assets /srv/collagene/static-snapshot
+collagene-server serve --config /private/lab/server.json
 ```
+
+Put the server settings in `/private/lab/server.json`:
+
+```json
+{
+  "storage_root": "./database",
+  "lab_id": "lab-ID-PRINTED-BY-INIT",
+  "assets": "/srv/collagene/static-snapshot",
+  "bind": "127.0.0.1:8084",
+  "origin": "http://127.0.0.1:8084",
+  "max_concurrent": 2
+}
+```
+
+Paths are relative to the JSON file's directory. Keep the configuration outside
+static assets. `storage_root`, `lab_id`, `assets`, `bind` and `origin` are required;
+optional settings are `max_concurrent`, `max_lab_bytes`, `mcp_storage_root` and
+`oidc`. Unknown or duplicate fields are rejected. [Example configuration](../server.example.json).
 
 `create-admin` works only for an empty account store. After that, administrators
 create and manage users, change roles, reset passwords, link SSO identities and
@@ -55,7 +72,9 @@ hashed; opaque session/API secrets are random and stored only as digests.
 Browser login uses username/password or a configured identity provider. Account
 administration rechecks the current administrator inside the write transaction.
 
-For development, add the valueless `--development-no-auth` flag. The browser
+For development, run `collagene-server serve --config server.json --development-no-auth`.
+The valueless `--development-no-auth` flag is command-line only; JSON cannot disable
+authentication. The browser
 opens the configured lab directly, and actions use the explicit Development
 administrator principal. Authentication remains enabled by default. This option
 is trusted startup configuration, never a request parameter. It preserves
@@ -67,18 +86,20 @@ port, using the configured scheme. Other DNS names, cross-origin requests and
 wildcard CORS remain disallowed; authenticated deployments retain the exact
 configured canonical origin.
 
-To configure OIDC SSO, add:
+For OIDC SSO, add an `oidc` object to the JSON file:
 
-```sh
---oidc-issuer https://identity.example \
---oidc-client-id collagene \
---oidc-client-secret-file /private/lab/oidc-secret \
---oidc-label "Lab sign-in"
+```json
+"oidc": {
+  "issuer": "https://identity.example",
+  "client_id": "collagene",
+  "client_secret_file": "./oidc-secret",
+  "label": "Lab sign-in"
+}
 ```
 
 The callback is the configured canonical origin plus `/auth/oidc/callback`.
 Register that exact URL with the provider. Public clients can omit the secret
-file. HTTPS is required; `--oidc-allow-loopback-http` is an explicit exception for
+file. HTTPS is required; `oidc.allow_loopback_http: true` is an explicit exception for
 local loopback provider development. SSO uses state, nonce, PKCE and a private
 browser-binding cookie. Only an already registered exact issuer/subject identity
 can sign in; there is no auto-provisioning or email matching. A popup flow leaves
@@ -95,10 +116,9 @@ The database filename is fixed to `library.sqlite` under that root. Root and
 SQLite sidecar symlinks/non-regular files are rejected. There is no endpoint for
 choosing paths, listing directories, or uploading arbitrary filesystem files.
 
-The default listener is `127.0.0.1:8084`, with origin
-`http://127.0.0.1:8084`. A different explicit origin may be needed if the browser
-uses a hostname instead of the bind address. Non-loopback binding requires both
-an explicit `--bind IP:PORT` and `--origin SCHEME://HOST[:PORT]`. For example, behind
+Set `bind` to the listening IP and port, and `origin` to the exact public browser
+address, including its scheme and port. The example uses `127.0.0.1:8084` with
+origin `http://127.0.0.1:8084`. For example, behind
 a TLS reverse proxy the operator would configure the public HTTPS origin and have
 the proxy forward the original `Host` header. Forwarded identity/origin headers
 are ignored. No deployment, firewall change or access-key publication happens

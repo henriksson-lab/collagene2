@@ -1,0 +1,8 @@
+{
+  "storage_root": "./lab-data",
+  "lab_id": "lab-ID-PRINTED-BY-INIT",
+  "assets": "./dist",
+  "bind": "127.0.0.1:8082",
+  "origin": "http://localhost:8082",
+  "max_concurrent": 2
+}

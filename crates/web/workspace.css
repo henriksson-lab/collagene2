@@ -694,3 +694,29 @@
 .account-editor li>span { flex:1;min-width:0; }
 .account-error { color:#a52a2a;margin:0; }
 .account-issued-key input { font-family:monospace;width:100%;box-sizing:border-box; }
+
+/* A visible path from collected parts to the saved plasmid. */
+.wf-document .wf-views { width:100%; margin:4px 0 8px; border-bottom:1px solid #dce3e8; }
+.wf-document .wf-views button { font-weight:600; padding:10px 18px; }
+.wf-assembly-settings { padding:8px 0; }
+.wf-next-action { margin:8px 0 16px; color:#46566b; font-size:14px; }
+.wf-manual-settings { margin:18px 0; }
+.wf-manual-settings>summary { cursor:pointer; font-weight:600; padding:8px 0; }
+.wf-review-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.wf-product-card { display:grid; grid-template-columns:minmax(0,1fr) minmax(230px,300px); border:1px solid #cdd7e1; border-radius:8px; overflow:hidden; background:#fff; }
+.wf-product-preview { padding:24px; min-width:0; }
+.wf-product-preview>strong { display:block; font-size:18px; }
+.wf-product-size { display:block; margin-top:5px; font-size:13px; color:#64748b; }
+.wf-product-preview .wf-linear-map { margin-top:26px; }
+.wf-product-empty { display:grid; place-items:center; min-height:130px; color:#8090a3; }
+.wf-product-actions { display:flex; flex-direction:column; align-items:stretch; justify-content:center; gap:12px; padding:24px; background:#f4f7fb; border-left:1px solid #dce3e8; }
+.wf-product-actions .button { width:100%; justify-content:center; }
+.wf-create-plasmid { min-height:44px; font-size:16px; font-weight:600; }
+.wf-readiness { margin:0; line-height:1.5; }
+.wf-product-actions .text-tool { align-self:flex-start; text-align:left; }
+.wf-complete { color:#1e6b45; font-size:16px; }
+.wf-source-card { border:1px solid #dce3e8; border-radius:5px; padding:12px; margin:10px 0; }
+@media (max-width:760px) {
+  .wf-product-card { grid-template-columns:1fr; }
+  .wf-product-actions { border-left:0; border-top:1px solid #dce3e8; }
+}

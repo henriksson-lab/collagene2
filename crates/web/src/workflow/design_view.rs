@@ -7,8 +7,8 @@ use collagene_core::planning::workflow::{BuilderMethod, Placement};
 use leptos::prelude::*;
 
 #[component]
-pub fn DesignView(handle: Handle) -> impl IntoView {
-    let relative_scale = RwSignal::new(false);
+pub fn DesignView(handle: Handle, #[prop(default = true)] show_method: bool) -> impl IntoView {
+    let relative_scale = RwSignal::new(true);
     let scale_length = Signal::derive(move || {
         relative_scale.get().then(|| {
             let declared = LinearMap::reference_length(&handle.data());
@@ -35,13 +35,9 @@ pub fn DesignView(handle: Handle) -> impl IntoView {
         <div class="wf-design-view">
         <Show when=move || !handle.data().available_components().is_empty()>
             <section class="wf-components">
-                <h2>"Collected components"</h2>
-                <Show when=move || {
-                    let workflow = handle.data();
-                    workflow.builder_enabled() && workflow.builder.as_ref().is_some_and(|builder|
-                        !builder.arrangement.iter().any(|placement| matches!(placement, Placement::Component {..})))
-                }>
-                    <button class="button secondary" on:click=move |_|handle.builder_apply(|workflow| {
+                <h2>"Components"</h2>
+                <Show when=move || handle.data().builder_enabled()>
+                    <button class="button primary" on:click=move |_|handle.builder_apply(|workflow| {
                         let ids = workflow.available_components().into_iter().map(|component| component.id.clone()).collect::<Vec<_>>();
                         for id in ids { workflow.place_component(&id)?; }
                         Ok(())
@@ -55,7 +51,7 @@ pub fn DesignView(handle: Handle) -> impl IntoView {
             </section>
         </Show>
         <section class="wf-builder">
-            <h2>"Workflow builder"</h2>
+            <h2>"Construct"</h2>
             <Show when=move || handle.data().builder_enabled()>
                 <div class="wf-controls">
                     <label>
@@ -87,7 +83,7 @@ pub fn DesignView(handle: Handle) -> impl IntoView {
                     map.map(|map|view! {
                     <div class="wf-map-summary"><strong>"Result"</strong><MapView map label="Combined construct".into() scale_length/></div>
                 })}}
-                <MethodControls handle/>
+                <Show when=move ||show_method><MethodControls handle/></Show>
 
             </Show>
         </section>

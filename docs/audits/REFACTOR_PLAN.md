@@ -1,10 +1,10 @@
 # Current code organization plan
 
-28 November 2026. Three parallel reviewers refreshed this queue against the
-current working tree: web/worker, scientific core/model, and native/MCP/repository.
-This is the single current refactor queue. Earlier audit records document
-completed changes; they are not additional unfinished plans. This audit changes
-organization priorities, not production behavior.
+Refreshed 4 December 2026 against `b527617` by parallel feature, architecture and
+security reviewers. This is the current code-organization queue, subordinate to
+the [project execution queue](../PROJECT_PLAN.md#current-audit-queue-4-december-2026).
+[Source findings](feature-debt-current.md) distinguish behavior defects from
+ownership debt. Earlier audit records are evidence, not additional active plans.
 
 ## Rules and evidence
 
@@ -15,36 +15,34 @@ type and its meaningful implementations together. Prefer inherent methods for
 operations that own or query its invariants. Split by genuine domain or
 lifecycle boundaries, never arbitrary chunks or a desire to hit a line count.
 
-The [current full inventory](refactor-layout-current.json) covers **1,273 connected Rust
-files / 223 directories** with **zero violations and zero size warnings**.
-The largest directory has **17** direct Rust files; the largest file is
-`web/src/app/mod.rs`, **2,454 lines**. The unregistered codon-host foundation
-is excluded from this published inventory. The working-tree layout gate also
-passes with that separate source.
-The existing `/home/mahogny/github/claude/rust_refactor` release binary's read-only
-`module-size-check --include-generated` previously reported **667 compliant
-production files** at the earlier audit checkpoint. It excludes non-production files and supplements the
-repository-wide gate. No helper build, automatic rewrite, compiler run or
-semantic scatter analysis was performed for this audit. Ownership findings are source review,
-not exhaustive semantic proof or scientific verification.
+The current repository gate covers **1,917 Rust files / 353 directories**, with
+**zero violations and zero 3,000-line warnings**. App is the largest source owner
+at **2,891 lines**; PDF layout is 2,708 and native operation verification is 2,705.
+`core/tests/formats/sequences` and `mcp/tests/analysis` each have **20** direct Rust
+files. Web workspace has 18. Group cohesive domains before adding more siblings.
 
-The refreshed [core audit](refactor-core-current.md), [web audit](refactor-web-current.md)
-and [native audit](refactor-native-current.md) record concrete source findings and
-justified domain/lifecycle splits. They feed this queue, not separate plans.
+This review used source inspection and `scripts/check_rust_layout.py`. The
+`rust_refactor` README was consulted; no semantic workspace scan, tool build,
+automatic rewrite, compiler or browser run was launched. Large WASM size/build
+cost alone does not establish a dependency or symbol-level cause.
 
 ## Ordered implementation batches
 
-| Priority | Concrete change and evidence | Required boundaries |
+| Priority | Concrete change | Required boundaries |
 | --- | --- | --- |
-| 2 | **Contig evidence methods.** In `web/src/reads/contigs.rs`, make `current_contig` and `needs_ack` methods of `BoundAssembly`; let `EvidenceState` own construction, reset and selection instead of callback duplication. | Preserve evidence freshness and uncertainty acknowledgment. Keep complete owners together; no physical file split is required. |
-| 3 | **TreeJob encoding, with its next persistence edit.** Move `repository/src/folders.rs`'s `encoded(job)` to private `TreeJob::encode` in the same owner file. | Preserve exact encoding, validation and CAS. Keep Repository transaction methods with Repository; no schema bump for a receiver-only change. |
-| 1 | **Contig identity methods, with the next contig change.** Move `options_revision:223` and `report_revision:1902` in `core/src/review/contigs/mod.rs` to `ContigOptions` and `ContigReport`. | Preserve exact hash inputs/bytes and freshness. Keep multi-input batch identity free; no generic identity abstraction. This does not advance deferred BAM/BAI work. |
-| 2 | **Group growing domains before adding more siblings.** Start with the 17-file core sequence-format suite; review the 16-file core read, material-derivation, annotation and protein suites, MCP analysis/cloning and sharing tests, and web workspace/preparation/method directories with their next relevant addition. | Group actual shared concepts into registered children, preserving complete owners. No speculative empty tree. Update Cargo/module registration and compare executable test names/counts before and after moves. The ceiling is not a target. |
+| 1 | **Controller capture lifecycle (A1).** Bounded per-workflow capture admission; coordinate automatic resolve and authored revisions. | Preserve source/workspace/connection guards; do not weaken fingerprint CAS. |
+| 2 | **Active workflow view lifecycle (A8).** Keep durable Entries but mount/gate active working surfaces and analyses. | Preserve drafts, cancellation and result freshness across tab switches. |
+| 2 | **Narrow edit/render access (A9).** Replace repeated full-workflow getters and whole-session per-input admission with local ownership and aggregate accounting. | Keep scientific/resource validation at appropriate persistence/publication boundaries. Measure real hot paths before a broader refactor. |
+| 3 | **Document capture owner (A12), before App grows further.** Keep immutable source binding and capture invariants with the existing workspace/document owner. | App retains wiring. No arbitrary file split, adapter or generic helper layer. |
+| With next addition | **Near-cap test directories (A12).** Group cohesive format/analysis test domains before adding siblings. | Preserve Cargo registration and compare discovered test inventory. |
 
-Independent web and core ownership batches can proceed in parallel. One integrator owns shared
-callers, registration and verification. Narrow broad parent imports during
-substantive edits when the dependency boundary becomes clearer; do not create
-an isolated cosmetic batch for imports.
+Controller lifecycle/admission edits share one owner rather than competing parallel
+patches. Native recipe, server-auth, AI and format work can proceed separately with
+one shared integration batch.
+
+Existing small `TreeJob::encode`, contig identity and `BoundAssembly`/`EvidenceState`
+method cleanups remain next-edit opportunities in their owning domains, not current
+cloning priorities. They do not reopen deferred BAM/BAI work.
 
 ## Completed work and justified owners
 

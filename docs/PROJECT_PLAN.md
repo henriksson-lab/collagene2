@@ -1,8 +1,8 @@
 # Collagene 2 product and architecture plan
 
-Current implementation priorities updated: 3 December 2026.
+Current implementation priorities updated: 4 December 2026.
 
-Current internal formats: workflow 8, workflow session 3, worker 166, candidate 47, plan 45; scientific engine 53. Unsupported internal versions are rejected.
+Current internal formats: workflow 11, workflow session 6, worker 169, candidate 47, plan 45; scientific engine 53. Unsupported internal versions are rejected.
 
 Related research: [Open source molecular cloning software comparison](OPEN_SOURCE_LANDSCAPE.md). The survey is retained for context; its projects are not implementation foundations.
 
@@ -13,6 +13,37 @@ Collagene 2 will be a Rust molecular cloning and sequence design application, de
 The foundation comprises shared `collagene-model` document/location types, a native Rust scientific engine, a WebGL2 sequence renderer, lightweight browser view caches and typed binary application messages. Existing libraries supply parsing, alignment primitives, UI infrastructure, and serialization. The molecule model, cloning chemistry, annotation transformations, design verification, and interactive sequence layout require substantial application code.
 
 This is a target specification and implementation proposal. Priority controls delivery order within the agreed scope. Library candidates below need dependency, license, target-build, and correctness checks before adoption.
+
+## Current audit queue (4 December 2026)
+
+The [parallel feature/debt audit](audits/feature-debt-current.md) is based on source
+checkpoint `b527617`. Its findings remain open except the documentation corrections.
+This queue governs the next implementation work; older dated checkpoints and
+capability specifications below are reference material, not competing current queues.
+Other agreed capabilities below remain in scope, with their current status checked
+against source before scheduling.
+The audit does not authorize or require a general GUI/graph redesign.
+
+| Order | Workstream | Concrete scope | Findings |
+| --- | --- | --- | --- |
+| First | Reliable component collection | Serialize bounded per-workflow capture, coordinate automatic resolution, preserve source/session/CAS guards. | A1 |
+| First, parallel native owner | Practical protocol correctness and common recipes | Consistent laboratory numbering and source references; meaningful backbone role for mixture amounts; complete common In-Fusion/TOPO/Gateway and single-fragment Gibson/HiFi recipes. | A3–A5 |
+| Production-auth gate, parallel server owner | Login availability | Separate session/config polling from expensive login admission; bounded attempt throttling and timing. Keep development no-auth as configured. | A2 |
+| Next, parallel AI owner | Current Workflow document integration | Connect thin WebMCP/current-tab actions and saved native workflow tools through the existing representation and revision guards. No graph editor prerequisite. | A6 |
+| Next, coordinated workflow owner | Connected primer analysis and responsiveness | Persist/reuse existing chemistry settings in builder/PDF; gate hidden analysis; narrow synchronous clone/admission paths. Share ownership of Controller changes with capture work. | A7–A9 |
+| Parallel format owner | Measured migration expansion | Authentic-version SnapGene compressed primary/RNA profiles, broader Geneious containers and folder/dependency mapping through existing adapters. | A10 |
+| With relevant edits | Small cleanup and ownership headroom | Remove standalone oligo annealing from wizard, retain native operation; consolidate document capture invariants; group near-cap test directories before adding siblings. | A11–A12 |
+
+Current builtin catalogue: edition `2026-12-04.1`, **250 enzyme identities / 287
+product formulations**. Existing mixed-ion thermodynamics, bounded energy-based
+structures and constrained primer placement are implemented; connect/extend their
+owners rather than implement replacements. Counts alone do not prove full vendor
+roster or per-product condition coverage. [Format scope](FORMAT_DELIVERY_MATRIX.md)
+remains profile-specific.
+
+Batch shared schema/caller changes and focused native/WASM checks after coherent
+source edits. The user's product review remains primary GUI acceptance. Existing
+scope exclusions and the BAM/BAI deferral remain in force.
 
 ## Current cloning GUI redesign proposal
 
@@ -654,10 +685,15 @@ permitted final application checks; no intermediate browser checks.
 
 ### B. Richer primer analysis and constrained design
 
-Existing capabilities include annealing-domain/5′-tail separation, sodium-only
-SantaLucia nearest-neighbor Tm, contiguous hairpin/homo-/heterodimer screens,
-endpoint-anchored pair ranking, bounded collection binding and one admitted
-internal-mismatch parameter family. Extend these owners rather than redo them.
+Current code already contains the mixed-ion model, bounded energy-based structure
+search and constrained placement described below. This table is the capability
+specification, not a missing-feature checklist; the current connected workflow
+chemistry gap is A7 in the audit above.
+
+Existing owners provide full-oligo/template binding, sodium and admitted mixed-ion
+Tm, bounded energy-based structure search and constrained placement. Their admitted
+parameter/geometry limits remain explicit. Extend these owners and connect their
+settings rather than redo the kernels.
 
 | Deliverable | Required behavior |
 | --- | --- |
@@ -740,8 +776,12 @@ Primary references: [Clone Manager](https://scied.com/downloads/CM12_Help.pdf),
 
 ### D. Full NEB catalogue and multi-enzyme digests
 
-Working edition `2026-11-29.4` contains **41 identities / 47 exact formulations**.
-This is a subset, not complete NEB coverage.
+The builtin edition `2026-12-04.1` contains **250 identities / 287 product
+formulations**, including admitted Thermo Fisher products. These counts do not
+by themselves establish complete current NEB roster or condition coverage.
+The following is the capability specification; the source-traced audit queue
+above governs remaining work rather than treating historical mechanism notes
+as evidence that an implementation is absent.
 
 - Establish a dated roster of **every currently supplied NEB restriction enzyme**
   and exact ordinary/HF/v2/HFv2 formulation. Pack sizes may share identity;
@@ -773,24 +813,13 @@ This is a subset, not complete NEB coverage.
   conflicted and unsupported remain separate.
 
 Extend `enzyme-catalog`, setup data and existing restriction/methylation/material
-owners, not another reaction executor. Separate recognition occurrences, resolved
-strand-break events and unresolved mechanism findings. Deliver deterministic
-both-sided cuts first, then nickases with actual nick-end chemistry, then admitted
-positive-modification/coupled/variable rules. Current nick records do not retain
-both exposed groups and existing digest rejects nicks; catalogue-only nickases
-cannot be described as simulated products. Update catalogue/selection/setup,
-material recipes, plan/worker/science versions and standard-profile pins as one
-coherent representation change, explicitly rejecting superseded internal versions.
-Golden Gate and other fixed-duplex consumers require suitable mechanisms rather
-than taking the first two events. Keep shared chemical primitives under one owner.
-The first stage-recommendation report does not complete native multistage
-application. Complete that through the existing plan/material owners, including
-per-formulation assay contexts where products have different observations;
-replace global-context assumptions directly rather than inventing a shared assay
-or keeping an adapter. A physically suitable buffer recommendation does not
-require every enzyme's nominal optimum temperature to be identical when measured
-activity at the proposed temperature exists. Preserve source context and timing
-limitations when applying stages.
+owners. Keep recognition occurrences, paired-break events, nicks and unresolved
+mechanism findings distinct across catalogue, setup, material and transport.
+Validate admitted nick-end, positive-modification, coupled and variable mechanisms
+through their existing owners and bounded native fixtures. Check the actual
+capability matrix before scheduling mechanism work; catalogue visibility alone
+does not establish simulated products. Stage application retains exact products,
+per-formulation contexts and explicit transitions through the same plan.
 Curate/publish atomic dated editions with
 field citations, hashes, reviewed changes and a reconciled coverage report.
 Measure larger catalogue resources while keeping explicit bounds.

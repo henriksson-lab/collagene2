@@ -5,14 +5,13 @@ This crate has no dependency on Collagene's core, browser, native process APIs,
 or matching algorithms. It performs no network requests, digestion simulation,
 site matching, methylation propagation, or reaction validation.
 
-The independently curated `2026-11-29.3` edition contains **41 enzyme identities**
-(including the original twelve starter geometries) and **47 explicitly scoped
-NEB formulations**, with 376 documentary condition observations and eight
-product-scoped documentary source-host presets. Additional
+The builtin `2026-12-04.1` edition contains **250 enzyme identities** and
+**287 explicitly scoped product formulations**, with formulation-specific
+condition observations and eight documentary source-host presets. Additional
 geometries do not imply that vendor conditions have been curated for them.
 Product formulations are separate records referencing an enzyme identity;
 EcoRI-HF is a formulation of the EcoRI recognition/cut geometry, not another
-biochemical identity counted toward the forty-one.
+biochemical identity.
 
 ```rust
 use collagene_enzyme_catalog::{Catalog, Condition, Lookup, Resolution};

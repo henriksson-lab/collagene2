@@ -74,7 +74,7 @@ currently targets circular constructs.
 
 Scientific generation, parsing and export run in the native HTTP/Tauri host.
 The browser keeps rendering, editing, compact catalog metadata and lightweight
-receipt checks. Current internal versions are workflow 8, workflow session 3, worker 166,
+receipt checks. Current internal versions are workflow 11, workflow session 6, worker 169,
 candidate 47, plan 45 and science 53; unsupported internal versions are rejected directly.
 
 The earlier workflow priorities 1–6 batch established the underlying features.
@@ -306,23 +306,23 @@ acceptance from that historical preview record.
 
 ## Remaining feature work
 
-The [next implementation phase](PROJECT_PLAN.md#next-implementation-phase--primers-migration-and-restriction-enzymes)
-and [delivery queue](DELIVERY_AUDIT.md#current-implementation-queue) are authoritative.
+The [4 December current audit queue](PROJECT_PLAN.md#current-audit-queue-4-december-2026)
+is authoritative. The [source review](audits/feature-debt-current.md) separates
+confirmed defects, incomplete connected features and intentional deferrals.
 
-- First: backend-only downloads throughout remote retrieval and product-facing
-  cleanup, including discoverable Virtual digest/enzyme selection, clear analysis
-  navigation, no raw JSON/event IDs and removal of developer export actions.
-- In parallel: richer primer chemistry/structures/pools/constrained design;
-  bounded migration and native vendor formats; full NEB catalogue with
-  methylation, buffer compatibility and simultaneous/sequential digest planning.
-- Then: protein-to-DNA feature projection, additional codon hosts, intent-generated
-  new control constructs, partial-homology annotation transfer and further
-  explicitly supported antibody profiles. Delivered finite AHo/species/linked
-  detail profiles are not missing features.
-- Retain documented advanced contig-layout/corpus gaps without reopening BAM/BAI.
-  Graphical/performance/platform review follows source completion and is primarily
-  the user's product review. Latest source layout inventory:1,735 Rust files in318
-  directories, zero violations and zero3,000-line warnings.
+- First: reliable rapid component capture, correct laboratory stage numbering and
+  backbone roles, and complete common kit recipes. Production sign-in admission
+  needs hardening before authenticated deployment.
+- Next: connect current Workflow tabs to AI tools and existing primer chemistry;
+  avoid hidden-editor analysis and whole-session work during ordinary edits.
+- In parallel: measured external-format profiles and folder/dependency migration.
+- With relevant edits: remove standalone oligo annealing from the wizard and move
+  repeated source-capture invariants out of App. Group cohesive test domains before
+  adding siblings to the two directories already at 20 direct Rust files.
+
+The current layout gate covers 1,917 Rust files in 353 directories, with zero
+violations and zero 3,000-line warnings. App is the largest owner at 2,891 lines.
+No runtime code, compiler/browser checks or deployments changed in this audit.
 
 ELN/inventory/freezers/stocks/barcodes, instrument/automation interfaces,
 scheduling/reporting, OpenGel comparison/formats, external Primer3/MSA engine

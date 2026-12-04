@@ -31,3 +31,6 @@ pub(crate) mod workspace_layout;
 pub(crate) mod workspace_preferences;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod workspace_view;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod component_transfer;

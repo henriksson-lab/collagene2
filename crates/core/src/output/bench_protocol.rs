@@ -124,6 +124,32 @@ pub(crate) fn program_rows(program: &[lab_protocol::Cycle]) -> Vec<Vec<String>> 
         .collect()
 }
 
+/// Keep actual thermal cycling in one table; simple incubations are bench steps.
+pub(crate) fn has_cycling(program: &[lab_protocol::Cycle]) -> bool {
+    program.iter().any(|cycle| cycle.repeat > 1)
+}
+
+pub(crate) fn stage_instructions(stage: &lab_protocol::Stage) -> Vec<String> {
+    let mut instructions = Vec::new();
+    if !has_cycling(&stage.program) {
+        instructions.extend(stage.program.iter().flat_map(|cycle| {
+            cycle.steps.iter().map(|step| {
+                if step.seconds_min == 0 && step.seconds_max == 0 {
+                    format!("Hold at {}.", step.temperature)
+                } else {
+                    format!(
+                        "Incubate at {} for {}.",
+                        step.temperature,
+                        duration(step.seconds_min, step.seconds_max)
+                    )
+                }
+            })
+        }));
+    }
+    instructions.extend(stage.instructions.iter().cloned());
+    instructions
+}
+
 fn fasta_record(output: &mut String, name: &str, sequence: &str) -> Result<(), Error> {
     let charge = sequence
         .len()
@@ -439,7 +465,8 @@ impl<'a, 'p> BenchProtocol<'a, 'p> {
                     .map_err(|_| Error::TooLarge)?;
             }
             for instruction in &stage.setup {
-                write!(body, "<p>{}</p>", e(instruction)).map_err(|_| Error::TooLarge)?;
+                write!(body, "<p class=\"setup\">{}</p>", e(instruction))
+                    .map_err(|_| Error::TooLarge)?;
             }
             if let Some(reaction) = &stage.reaction {
                 html_table(
@@ -448,16 +475,17 @@ impl<'a, 'p> BenchProtocol<'a, 'p> {
                     &reaction_rows(reaction),
                 );
             }
-            if !stage.program.is_empty() {
+            if has_cycling(&stage.program) {
                 html_table(
                     &mut body,
                     &["Cycles", "Temperature", "Time"],
                     &program_rows(&stage.program),
                 );
             }
-            if !stage.instructions.is_empty() {
+            let instructions = stage_instructions(stage);
+            if !instructions.is_empty() {
                 body.push_str("<ol>");
-                for instruction in &stage.instructions {
+                for instruction in &instructions {
                     write!(body, "<li>{}</li>", e(instruction)).map_err(|_| Error::TooLarge)?;
                 }
                 body.push_str("</ol>");
@@ -506,7 +534,7 @@ impl<'a, 'p> BenchProtocol<'a, 'p> {
             return Err(Error::TooLarge);
         }
         Ok(format!(
-            "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{}</title><style>body{{font:14px/1.45 system-ui;color:#172c31;max-width:900px;margin:32px auto;padding:0 24px}}h1{{font-size:24px}}h2{{font-size:18px;margin-top:24px}}table{{border-collapse:collapse;width:100%;margin:8px 0 16px}}th,td{{border:1px solid #bdc9d2;padding:7px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}}th{{background:#edf2f7}}pre{{white-space:pre-wrap;overflow-wrap:anywhere}}.primers td:nth-child(2){{font-family:monospace;width:62%;word-break:break-all}}aside,.required{{border-left:3px solid #b65b31;padding-left:12px}}section{{margin-top:24px}}a{{color:#245d85}}@media print{{body{{margin:0;max-width:none}}h2{{break-after:avoid}}tr{{break-inside:avoid}}}}</style>{body}</html>",
+            "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{}</title><style>body{{font:14px/1.45 system-ui;color:#172c31;max-width:900px;margin:32px auto;padding:0 24px}}h1{{font-size:24px}}h2{{font-size:18px;margin-top:24px}}table{{border-collapse:collapse;width:100%;margin:8px 0 16px}}th,td{{border:1px solid #bdc9d2;padding:7px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}}th{{background:#edf2f7}}pre{{white-space:pre-wrap;overflow-wrap:anywhere}}.primers td:nth-child(2){{font-family:monospace;width:62%;word-break:break-all}}aside,.required{{border-left:3px solid #b65b31;padding-left:12px}}section{{margin-top:24px}}.setup{{margin:0}}a{{color:#245d85}}@media print{{body{{margin:0;max-width:none}}h2{{break-after:avoid}}tr{{break-inside:avoid}}}}</style>{body}</html>",
             e(&self.checked.plan().name)
         ))
     }

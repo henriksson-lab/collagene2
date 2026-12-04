@@ -822,3 +822,13 @@
 .wf-pcr-temperature { display:flex; align-items:center; gap:8px; margin:4px 0; font-size:12px; }
 .wf-pcr-temperature label { display:flex; align-items:center; gap:5px; }
 .wf-pcr-temperature input { width:64px; }
+
+.component-context { max-height: min(60vh, 360px); overflow-y: auto; }
+.component-context > strong { display: block; padding: 5px 8px; }
+.component-context > button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 7px 8px; cursor: pointer; }
+.component-context > button:hover { background: #eaf2fa; }
+
+.wf-builder.component-drop-target { outline: 2px dashed #3c88bd; outline-offset: 4px; background: #eaf5fc; }
+
+.wf-builder.component-drag-active { min-height: 100px; outline: 1px dashed #9ab8cd; outline-offset: 4px; }
+.wf-builder.component-drop-target { outline-width: 2px; outline-color: #3c88bd; }

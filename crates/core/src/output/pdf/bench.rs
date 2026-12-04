@@ -1,6 +1,8 @@
 //! PDF rendering of the same native laboratory instructions used by HTML.
 use super::{DocumentaryKind, Error, GREEN, INK, Layout, PdfReport, preflight};
-use crate::output::bench_protocol::{BenchProtocol, program_rows, reaction_rows, topology};
+use crate::output::bench_protocol::{
+    BenchProtocol, has_cycling, program_rows, reaction_rows, stage_instructions, topology,
+};
 
 pub(crate) fn export(document: &BenchProtocol<'_, '_>) -> Result<PdfReport, Error> {
     let checked = document.checked;
@@ -10,7 +12,7 @@ pub(crate) fn export(document: &BenchProtocol<'_, '_>) -> Result<PdfReport, Erro
     preflight(plan, target)?;
     let mut layout = Layout::with_document_label(
         report.status,
-        Some("Laboratory protocol".into()),
+        None,
         Some(DocumentaryKind::LaboratoryProtocol),
     )?;
     layout.paragraph_size(&plan.name, 21.0, GREEN)?;
@@ -51,7 +53,7 @@ pub(crate) fn export(document: &BenchProtocol<'_, '_>) -> Result<PdfReport, Erro
             layout.paragraph(reason)?;
         }
         for instruction in &stage.setup {
-            layout.paragraph(instruction)?;
+            layout.paragraph_compact(instruction)?;
         }
         if let Some(reaction) = &stage.reaction {
             layout.table(
@@ -60,14 +62,14 @@ pub(crate) fn export(document: &BenchProtocol<'_, '_>) -> Result<PdfReport, Erro
                 &[0.44, 0.24, 0.32],
             )?;
         }
-        if !stage.program.is_empty() {
+        if has_cycling(&stage.program) {
             layout.table(
                 &["Cycles", "Temperature", "Time"],
                 &program_rows(&stage.program),
                 &[0.15, 0.50, 0.35],
             )?;
         }
-        for (index, instruction) in stage.instructions.iter().enumerate() {
+        for (index, instruction) in stage_instructions(stage).iter().enumerate() {
             layout.paragraph(&format!("{}. {instruction}", index + 1))?;
         }
     }

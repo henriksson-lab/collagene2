@@ -199,6 +199,42 @@ pub fn App() -> impl IntoView {
     session.bind_workflow_count(Signal::derive(move || workflows.entries.with(Vec::len)));
     let workflow_items = workflows.items();
     let selection_menu = crate::workspace::selection_menu::Menu::new();
+    let component_transfer = crate::workspace::component_transfer::Transfer::new();
+    provide_context(component_transfer);
+    let component_source = Callback::new(move |id: String| {
+        if workspace_restoring.get_untracked() {
+            return None;
+        }
+        let epoch = workspace_epoch.get_untracked();
+        documents.with_untracked(|docs| {
+            let doc = docs.iter().find(|doc| doc.id == id)?;
+            if doc.molecule.sequence.alphabet() != Alphabet::Dna {
+                return None;
+            }
+            let capture = crate::workflow::view::Capture {
+                molecule: doc.molecule.clone(),
+                document: doc.id.clone(),
+                event: doc.head_event().to_string(),
+                range: None,
+            };
+            Some(crate::workspace::component_transfer::SendComponent::new(
+                move |destination| {
+                    if workspace_epoch.get_untracked() == epoch
+                        && !workspace_restoring.get_untracked()
+                    {
+                        workflows.send(destination, capture.clone());
+                    }
+                },
+            ))
+        })
+    });
+    let send_document_component = Callback::new(move |(destination, id): (Option<u64>, String)| {
+        if let Some(source) = component_source.run(id) {
+            source.run(destination);
+        } else {
+            workflows.message.set("Choose a DNA document.".into());
+        }
+    });
     let tabs = DocumentTabs::new(session, open_tabs, workflow_items);
     let has_open_document = tabs.has_open_document;
     let molecule = Memo::new(move |_| {
@@ -2105,6 +2141,11 @@ pub fn App() -> impl IntoView {
         let _ = open_tabs.with(|tabs| tabs.active().map(str::to_owned));
         selection_menu.close();
     });
+    Effect::new(move |_| {
+        let _ = workspace_epoch.get();
+        component_transfer.close();
+        component_transfer.end_drag();
+    });
     let export_read_file = Callback::new(move |profile| {
         let captured = documents.with_untracked(|docs| {
             docs.get(active.get_untracked())
@@ -2174,7 +2215,7 @@ pub fn App() -> impl IntoView {
     };
     view! {
                                     <Show when=move||workspace_restoring.get()&&!matches!(modal.get(),"assembly_finalize"|"read_check_capture"|"read_review_commit")><div role="status" aria-live="polite" style="position:fixed;inset:0;z-index:10000;background:#f5f8f4ed;display:grid;place-items:center;pointer-events:all"><p>"Updating workspace…"</p></div></Show>
-                                    <div class="application workspace-shell" on:click=dismiss_viewer_menus on:keydown=move |event:web_sys::KeyboardEvent|if event.key()=="Escape"{selection_menu.close();}><div class="workspace-contents" inert=move||workspace_restoring.get()>
+                                    <div class="application workspace-shell" on:click=dismiss_viewer_menus on:keydown=move |event:web_sys::KeyboardEvent|if event.key()=="Escape"{selection_menu.close();component_transfer.close();}><div class="workspace-contents" inert=move||workspace_restoring.get()>
                                             <input node_ref=file_input type="file" multiple accept=".gb,.gbk,.gbff,.genbank,.gp,.gpt,.genpept,.gcg,.seq,.pep,.uniprot,.swiss,.swissprot,.sbol,.jsonld,.json,.ape,.fa,.fasta,.fna,.faa,.frn,.txt,.cg2,.cg2design,.cg2plan,.dna,.prot,.geneious,.embl,.emb,.ab1,.abi,.scf,.fastq,.fq,.csv,.tsv,.gff3,.gff,.gtf,.bed,.xml,.collagene,.seqfile,.xdna,.xdgn,.xprt,.aln,.clustal,.sto,.stockholm,.afa,.afasta,.cg2aln,.phy,.phylip,.msf,.nex,.nexus,.pir,.nbrf,.gde,.slx,.selex,.sel,.sam,.bam,.vcf,.bcf,.gz" style="display:none" on:change=open_file/>
 
                                                 <crate::workspace::document_explorer::DocumentTabs documents=tab_items active_document=explorer_active locked=explorer_locked on_activate=explorer_activate on_close=close_document_tab documents_visible=Memo::new(move |_|show_library.get()) on_toggle_documents=Callback::new(move |()|{if layout.ready.get_untracked(){show_library.update(|v|*v=!*v);}})>
@@ -2187,9 +2228,10 @@ pub fn App() -> impl IntoView {
                                                 </crate::workspace::document_explorer::DocumentTabs>
                                         <div class="body-layout" class:library-hidden=move||!show_library.get()>
 
-                                            <div class="explorer-frame" id="document-explorer-pane"><Show when=crate::library::library_view::enabled><crate::library::library_view::LibraryPane client=crate::library::library_client::browser() current=library_current bindings=library_bindings capture=library_capture on_open=library_open on_binding=library_record_binding locked=native_catalog_locked refresh=native_catalog_refresh on_folder=native_folder_changed/></Show><Show when=crate::platform::desktop_rpc::is_desktop><crate::library::catalog_backup_view::CatalogBackupControls client=Callback::new(|command|->crate::library::catalog_backup_view::LocalResult<collagene_desktop_protocol::CatalogBackupSuccess>{Box::pin(async move{match crate::platform::desktop_rpc::call(collagene_desktop_protocol::Command::CatalogBackup(command)).await?{collagene_desktop_protocol::Success::CatalogBackup(value)=>Ok(value),_=>Err("Unexpected native catalog backup reply.".into())}})}) context=Memo::new(move|_|native_library_context.get()) locked=explorer_locked on_catalog_pending=catalog_pending_changed/><crate::library::remote_library_view::RemoteLibraryPane client=crate::platform::desktop_rpc::sync_client() native=true saved=native_saved destination=native_destination_memo locked=native_catalog_locked on_local_change=native_catalog_changed/></Show><crate::workspace::document_explorer::DocumentExplorer documents=explorer_documents active_document=explorer_active locked=explorer_locked on_activate=explorer_activate/><Show when=move||!hidden_products.with(|ids|ids.is_empty())><label class="preparation-visibility"><input type="checkbox" prop:checked=move||show_prepared_history.get() on:change=move|e|show_prepared_history.set(event_target::<HtmlInputElement>(&e).checked())/>{move||format!("Show preparation history ({})",hidden_products.with(|ids|ids.len()))}</label></Show><crate::workspace::workspace_layout::PaneResize layout=layout pane=crate::workspace::workspace_layout::Pane::Documents/></div>
+                                            <div class="explorer-frame" id="document-explorer-pane"><Show when=crate::library::library_view::enabled><crate::library::library_view::LibraryPane client=crate::library::library_client::browser() current=library_current bindings=library_bindings capture=library_capture on_open=library_open on_component=send_document_component on_binding=library_record_binding locked=native_catalog_locked refresh=native_catalog_refresh on_folder=native_folder_changed/></Show><Show when=crate::platform::desktop_rpc::is_desktop><crate::library::catalog_backup_view::CatalogBackupControls client=Callback::new(|command|->crate::library::catalog_backup_view::LocalResult<collagene_desktop_protocol::CatalogBackupSuccess>{Box::pin(async move{match crate::platform::desktop_rpc::call(collagene_desktop_protocol::Command::CatalogBackup(command)).await?{collagene_desktop_protocol::Success::CatalogBackup(value)=>Ok(value),_=>Err("Unexpected native catalog backup reply.".into())}})}) context=Memo::new(move|_|native_library_context.get()) locked=explorer_locked on_catalog_pending=catalog_pending_changed/><crate::library::remote_library_view::RemoteLibraryPane client=crate::platform::desktop_rpc::sync_client() native=true saved=native_saved destination=native_destination_memo locked=native_catalog_locked on_local_change=native_catalog_changed/></Show><crate::workspace::document_explorer::DocumentExplorer component_source=component_source documents=explorer_documents active_document=explorer_active locked=explorer_locked on_activate=explorer_activate/><Show when=move||!hidden_products.with(|ids|ids.is_empty())><label class="preparation-visibility"><input type="checkbox" prop:checked=move||show_prepared_history.get() on:change=move|e|show_prepared_history.set(event_target::<HtmlInputElement>(&e).checked())/>{move||format!("Show preparation history ({})",hidden_products.with(|ids|ids.len()))}</label></Show><crate::workspace::workspace_layout::PaneResize layout=layout pane=crate::workspace::workspace_layout::Pane::Documents/></div>
                                             <main>
 
+                                                <crate::workspace::component_transfer::ComponentMenu transfer=component_transfer workflows=workflows/>
                                                 <crate::workspace::selection_menu::SelectionMenu menu=selection_menu workflows=workflows
                                                     on_annotation=Callback::new(move |()|{feature_for_editor.set(None);modal.set("feature");})
                                                     on_pcr=Callback::new(move |()|panel.set("pcr"))

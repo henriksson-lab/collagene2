@@ -296,11 +296,8 @@ fn cleanup(stage: &mut Stage, length: usize) {
         );
         return;
     }
-    stage.sources.push(Reference::new("T1130","Monarch Spin PCR & DNA Cleanup","https://www.neb.com/en-us/protocols/standard-cleanup-protocol-using-the-monarch-spin-pcr-and-dna-cleanup-kit-and-centrifugation"));
     stage.instructions.extend([
-        "Purify the DNA with a Monarch Spin PCR & DNA Cleanup column: add five sample volumes of prepared Buffer BZ, load and centrifuge for 1 minute.".into(),
-        "Wash twice with 200 µl prepared Buffer WZ, centrifuging for 1 minute each time. Transfer the column to a clean tube.".into(),
-        if length>=15_000 {"Add 20 µl Buffer EY or nuclease-free water, wait 5 minutes, then centrifuge for 1 minute.".into()}else{"Add 20 µl Buffer EY or nuclease-free water, wait 1 minute, then centrifuge for 1 minute.".into()},
+        "Purify the DNA using the lab’s cleanup method.".into(),
         "Measure the recovered DNA concentration before setting up the next reaction.".into(),
     ]);
 }

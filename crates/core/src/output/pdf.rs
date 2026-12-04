@@ -1420,7 +1420,7 @@ pub(crate) enum DocumentaryKind {
 impl DocumentaryKind {
     fn header(self) -> &'static str {
         match self {
-            Self::LaboratoryProtocol => "COLLAGENE 2 / LABORATORY PROTOCOL",
+            Self::LaboratoryProtocol => "COLLAGENE 2",
             Self::ControlConstructs => "COLLAGENE 2 / REQUESTED CONTROL REFERENCES",
             Self::EditingSequence => "COLLAGENE 2 / EDITING SEQUENCE DESIGN",
             Self::SequenceComparison => "COLLAGENE 2 / SEQUENCE COMPARISON",
@@ -1461,7 +1461,10 @@ impl Layout {
         document_label: Option<String>,
         document_kind: Option<DocumentaryKind>,
     ) -> Result<Self, Error> {
-        if document_label.is_some() != document_kind.is_some() {
+        if !matches!(
+            (document_label.as_ref(), document_kind),
+            (None, None) | (Some(_), Some(_)) | (None, Some(DocumentaryKind::LaboratoryProtocol))
+        ) {
             return Err(Error::Format("documentary PDF kind/label missing".into()));
         }
         let mut layout = Self {
@@ -1585,17 +1588,14 @@ impl Layout {
         Ok(())
     }
     fn header(&mut self) -> Result<(), Error> {
-        if let Some(label) = self.document_label.clone() {
-            self.text_at(MARGIN, 790.0, &label, 10.0, INK)?;
-            self.text_at(
-                MARGIN,
-                822.0,
-                self.document_kind
-                    .ok_or_else(|| Error::Format("documentary PDF kind missing".into()))?
-                    .header(),
-                9.0,
-                GREEN,
-            )?;
+        if let Some(kind) = self.document_kind {
+            if let Some(label) = self.document_label.clone() {
+                self.text_at(MARGIN, 790.0, &label, 10.0, INK)?;
+            }
+            self.text_at(MARGIN, 822.0, kind.header(), 9.0, GREEN)?;
+            if self.document_label.is_none() {
+                self.y = TOP + 30.0;
+            }
             return Ok(());
         }
         let draft = self.status != Status::ConsistentUnderAssumptions;
@@ -1695,6 +1695,9 @@ impl Layout {
     }
     fn paragraph(&mut self, text: &str) -> Result<(), Error> {
         self.paragraph_size(text, 10.5, INK)
+    }
+    fn paragraph_compact(&mut self, text: &str) -> Result<(), Error> {
+        self.paragraph_spaced(text, 10.5, INK, 0.0)
     }
     fn table_lines(&mut self, text: &str, width: f32, size: f32) -> Result<Vec<String>, Error> {
         let text = self.normalize(text)?;
@@ -1825,6 +1828,15 @@ impl Layout {
         Ok(())
     }
     fn paragraph_size(&mut self, text: &str, size: f32, color: [f32; 3]) -> Result<(), Error> {
+        self.paragraph_spaced(text, size, color, 6.0)
+    }
+    fn paragraph_spaced(
+        &mut self,
+        text: &str,
+        size: f32,
+        color: [f32; 3],
+        after: f32,
+    ) -> Result<(), Error> {
         let text = self.normalize(text)?;
         let line_height = size * 1.4;
         for paragraph in text.split('\n') {
@@ -1862,7 +1874,7 @@ impl Layout {
             self.text_at(MARGIN, y, &line, size, color)?;
             self.y -= line_height;
         }
-        self.y -= 6.0;
+        self.y -= after;
         Ok(())
     }
     fn heading(&mut self, text: &str) -> Result<(), Error> {

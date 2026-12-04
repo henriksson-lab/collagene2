@@ -8,6 +8,8 @@ use leptos::prelude::*;
 
 #[component]
 pub fn DesignView(handle: Handle, #[prop(optional)] children: Option<Children>) -> impl IntoView {
+    let transfer = expect_context::<crate::workspace::component_transfer::Transfer>();
+    let drop_hover = RwSignal::new(false);
     let relative_scale = RwSignal::new(true);
     let scale_length = Signal::derive(move || {
         relative_scale.get().then(|| {
@@ -59,7 +61,10 @@ pub fn DesignView(handle: Handle, #[prop(optional)] children: Option<Children>) 
             </Show>
             <Show when=move ||!mutation()>
             <div class="wf-workspace">
-                <section class="wf-builder" id=format!("workflow-{}-components",handle.id)>
+                <section class="wf-builder" class:component-drag-active=move ||transfer.dragging() class:component-drop-target=move ||drop_hover.get() && transfer.dragging()
+                    on:dragover=move |event|{drop_hover.set(transfer.accepts(&event));transfer.over(event);}
+                    on:dragleave=move |_|drop_hover.set(false)
+                    on:drop=move |event|{drop_hover.set(false);transfer.drop_on(event,handle.id);} id=format!("workflow-{}-components",handle.id)>
                     <Show when=move ||!handle.data().available_components().is_empty()>
                         <details class="wf-collected" open=move ||handle.data().builder.as_ref().is_none_or(|builder|builder.arrangement.is_empty())>
                             <summary>"Collected components"</summary>

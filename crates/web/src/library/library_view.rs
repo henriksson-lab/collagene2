@@ -93,6 +93,7 @@ enum Command {
     Browse(Navigation),
     Request(wire::Request, String),
     Open(wire::Document, Option<wire::RevisionId>),
+    Component(wire::Document, Option<u64>),
     Publish(crate::library::library_documents::CaptureRequest),
 }
 #[derive(Clone)]
@@ -144,11 +145,13 @@ pub fn LibraryPane(
         LocalResult<crate::library::library_documents::CaptureOutcome>,
     >,
     on_open: Callback<Opened, LocalResult<LocalDocument>>,
+    on_component: Callback<(Option<u64>, String)>,
     on_binding: Callback<(u64, Binding), Result<(), String>>,
     locked: Memo<bool>,
     #[prop(optional)] refresh: Option<RwSignal<u64>>,
     #[prop(optional)] on_folder: Option<Callback<Option<wire::FolderId>>>,
 ) -> impl IntoView {
+    let transfer = expect_context::<crate::workspace::component_transfer::Transfer>();
     let local = client.is_local();
     let account_context = use_context::<crate::accounts::session::AccountContext>();
     let sign_out = crate::accounts::session::sign_out_action();
@@ -271,7 +274,7 @@ pub fn LibraryPane(
         status.set(
             match &command {
                 Command::Publish(_) => "Preparing document…",
-                Command::Open(..) => "Opening library revision…",
+                Command::Open(..) | Command::Component(..) => "Opening library revision…",
                 _ => "Loading library…",
             }
             .into(),
@@ -286,6 +289,10 @@ pub fn LibraryPane(
                     Command::Open(document, revision) => wire::Request::OpenDocument {
                         id: document.id.clone(),
                         revision: revision.clone(),
+                    },
+                    Command::Component(document, _) => wire::Request::OpenDocument {
+                        id: document.id.clone(),
+                        revision: Some(document.head.id.clone()),
                     },
                     Command::Publish(request) => {
                         let outcome = capture.run(request.clone()).await?;
@@ -418,6 +425,7 @@ pub fn LibraryPane(
                             return Err("Library session changed.".into());
                         }
                         let remote = remote.get_untracked().ok_or("Library session changed.")?;
+                        let component_id = local.id.clone();
                         on_binding.run((
                             local.workspace_epoch,
                             Binding {
@@ -429,7 +437,12 @@ pub fn LibraryPane(
                                 remote_revision,
                             },
                         ))?;
-                        status.set(format!("Opened {}.", local.name));
+                        if let Command::Component(_, destination) = command {
+                            on_component.run((destination, component_id));
+                            status.set(String::new());
+                        } else {
+                            status.set(format!("Opened {}.", local.name));
+                        }
                     }
                     wire::Success::Imported(document) | wire::Success::Saved { document, .. } => {
                         let local =
@@ -704,8 +717,32 @@ pub fn LibraryPane(
                 {move||moving.get().map(|entry|view!{<div class="library-move"><p>{format!("Choose a destination for {}.",entry.name())}</p><button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|{let parent=navigation.get_untracked().parent();let request=match entry.clone(){wire::Entry::Folder(folder)=>wire::Request::MoveFolder{id:folder.id,expected_generation:folder.generation,parent},wire::Entry::Document(document)=>wire::Request::MoveDocument{id:document.id,expected_generation:document.generation,folder:parent}};send.run(Command::Request(request,"Item moved.".into()));}>"Move here"</button><button class="text-tool" on:click=move|_|moving.set(None)>"Cancel move"</button></div>})}
                 <ul class="lab-library-entries" aria-label={if local { "Local documents and folders" } else { "Shared documents and folders" }}>{move||entries.get().into_iter().map(|entry|{
                     let open=entry.clone();let rename=entry.clone();let move_entry=entry.clone();let history_entry=entry.clone();let mcp_entry=entry.clone();let delete=entry.clone();let is_folder=matches!(entry,wire::Entry::Folder(_));let label=entry.name().to_owned(); let is_workflow=matches!(&entry,wire::Entry::Document(document) if document.head.kind==wire::PayloadKind::CloningWorkflow);
-                    view!{<li class:library-folder=is_folder><button class="library-entry-name" disabled=move||busy.get()||locked.get() on:click=move|_|match &open{wire::Entry::Folder(folder)=>{let mut path=if navigation.with_untracked(|nav|nav.query.is_empty()){navigation.get_untracked().path}else{vec![]};path.push(folder.clone());search.set(String::new());send.run(Command::Browse(Navigation{path,..Default::default()}));},wire::Entry::Document(document)=>send.run(Command::Open(document.clone(),None))}><span aria-hidden="true">{if is_folder{"▸"}else if is_workflow{"⇢"}else{"○"}}</span>{label}</button>
+                    let component_entry = entry.clone();
+                    let component_context = session.with_value(|client|client.context());
+                    let component_epoch = session.with_value(|client|client.publication_epoch());
+                    let source = std::sync::Arc::new(move || {
+                        if busy.get_untracked() || locked.get_untracked() { return None; }
+                        let wire::Entry::Document(document) = &component_entry else { return None; };
+                        if document.head.kind == wire::PayloadKind::CloningWorkflow { return None; }
+                        let document = document.clone();
+                        let component_context = component_context.clone();
+                        Some(crate::workspace::component_transfer::SendComponent::new(move |destination| {
+                            if !busy.get_untracked() && !locked.get_untracked()
+                                && session.with_value(|client|client.context() == component_context
+                                    && client.publication_epoch() == component_epoch) {
+                                send.run(Command::Component(document.clone(), destination));
+                            }
+                        }))
+                    });
+                    let context_source = source.clone();
+                    let drag_source = source.clone();
+                    view!{<li class:library-folder=is_folder><button class="library-entry-name"
+                        draggable=move ||(!is_folder&&!is_workflow&&!busy.get()&&!locked.get()).to_string()
+                        on:contextmenu=move |event|{if let Some(source)=context_source(){transfer.open(event,source);}}
+                        on:dragstart=move |event:web_sys::DragEvent|{if let Some(source)=drag_source(){transfer.start_drag(event,source);}else{event.prevent_default();}}
+                        on:dragend=move |_|transfer.end_drag() disabled=move||busy.get()||locked.get() on:click=move|_|match &open{wire::Entry::Folder(folder)=>{let mut path=if navigation.with_untracked(|nav|nav.query.is_empty()){navigation.get_untracked().path}else{vec![]};path.push(folder.clone());search.set(String::new());send.run(Command::Browse(Navigation{path,..Default::default()}));},wire::Entry::Document(document)=>send.run(Command::Open(document.clone(),None))}><span aria-hidden="true">{if is_folder{"▸"}else if is_workflow{"⇢"}else{"○"}}</span>{label}</button>
                         <details class="library-entry-menu" data-transient-menu=""><summary aria-label="Item actions">"⋯"</summary><div>
+                            {(!is_folder&&!is_workflow).then(||view!{<button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move |event|if let Some(source)=source(){transfer.open(event,source);}>"Send to workflow…"</button>})}
                             <button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|{name.set(rename.name().to_owned());editor.set(Some(NameEditor::Rename(rename.clone())));}>"Rename"</button>
                             <button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|moving.set(Some(move_entry.clone()))>"Move…"</button>
                             {(!is_folder).then(||view!{<button class="text-tool" disabled=move||busy.get() on:click=move|_|if let wire::Entry::Document(document)=&history_entry{send.run(Command::Request(wire::Request::ListRevisions{id:document.id.clone(),page:Default::default()},String::new()));}>"Revision history"</button>})}

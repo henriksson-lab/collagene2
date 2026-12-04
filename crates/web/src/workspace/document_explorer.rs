@@ -73,12 +73,14 @@ fn show_tab(id: &str, focus: bool) {
 
 #[component]
 pub fn DocumentExplorer(
+    component_source: Callback<String, Option<super::component_transfer::SendComponent>>,
     documents: Memo<Vec<DocumentItem>>,
     active_document: Memo<String>,
     locked: Memo<bool>,
     on_activate: Callback<String>,
 ) -> impl IntoView {
     let indexed = index(documents);
+    let transfer = expect_context::<super::component_transfer::Transfer>();
     let query = RwSignal::new(String::new());
     let sort = RwSignal::new("workspace".to_string());
     let page = RwSignal::new(0usize);
@@ -150,8 +152,14 @@ pub fn DocumentExplorer(
             <div class="explorer-document-list" aria-label="Workspace documents">
                 <For each=move||visible.get() key=|item|item.id.clone() children=move|item:DocumentItem|{
                     let selected=item.id.clone();let aria=item.id.clone();let target=item.id.clone();let row_id=item.id.clone();
+                    let source_id=item.id.clone();
+                    let source=Callback::new(move |()|component_source.run(source_id.clone()));
                     let row=Memo::new(move|_|indexed.with(|items|items.get(&row_id).cloned()));
-                    view!{<button class="document-entry" data-document-id=item.id.clone() data-document-name=move||row.with(|r|r.as_ref().map(|d|d.name.clone()).unwrap_or_default()) data-document-length=move||row.with(|r|r.as_ref().map(|d|d.length().map(|n|n.to_string()).unwrap_or_default()).unwrap_or_default()) class:active=move||active_document.with(|id|id==&selected) aria-current=move||active_document.with(|id|if id==&aria{Some("page")}else{None}) title=move||row.with(|r|r.as_ref().map(DocumentItem::title).unwrap_or_default()) disabled=move||locked.get() on:click=move|_|activate(target.clone(),active_document,locked,on_activate)>{move||row.get().map(|d|icon(d.kind))}<span class="explorer-document-text"><strong>{move||row.with(|r|r.as_ref().map(|d|d.name.clone()).unwrap_or_default())}</strong><small>{move||row.with(|r|r.as_ref().map(DocumentItem::metadata).unwrap_or_default())}</small></span></button>}
+                    view!{<button class="document-entry"
+                        draggable=move || (!locked.get() && row.with(|r|matches!(r.as_ref().map(|d|d.kind),Some(DocumentKind::Sequence{alphabet:Alphabet::Dna,..})))).to_string()
+                        on:contextmenu=move |event|{if !locked.get_untracked(){if let Some(source)=source.run(()){transfer.open(event,source);}}}
+                        on:dragstart=move |event:web_sys::DragEvent|{if !locked.get_untracked(){if let Some(source)=source.run(()){transfer.start_drag(event,source);return;}}event.prevent_default();}
+                        on:dragend=move |_|transfer.end_drag() data-document-id=item.id.clone() data-document-name=move||row.with(|r|r.as_ref().map(|d|d.name.clone()).unwrap_or_default()) data-document-length=move||row.with(|r|r.as_ref().map(|d|d.length().map(|n|n.to_string()).unwrap_or_default()).unwrap_or_default()) class:active=move||active_document.with(|id|id==&selected) aria-current=move||active_document.with(|id|if id==&aria{Some("page")}else{None}) title=move||row.with(|r|r.as_ref().map(DocumentItem::title).unwrap_or_default()) disabled=move||locked.get() on:click=move|_|activate(target.clone(),active_document,locked,on_activate)>{move||row.get().map(|d|icon(d.kind))}<span class="explorer-document-text"><strong>{move||row.with(|r|r.as_ref().map(|d|d.name.clone()).unwrap_or_default())}</strong><small>{move||row.with(|r|r.as_ref().map(DocumentItem::metadata).unwrap_or_default())}</small></span></button>}
                 }/>
                 <Show when=move||filtered.with(Vec::is_empty)><p class="explorer-empty">{move||if documents.with(Vec::is_empty){"Use + to add a document."}else{"No matching documents."}}</p></Show>
             </div>

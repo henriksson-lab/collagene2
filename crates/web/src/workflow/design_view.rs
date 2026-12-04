@@ -203,6 +203,7 @@ fn JunctionDetails(handle: Handle, index: usize) -> impl IntoView {
             <h3>"Junction"</h3>
             {move ||sides().map(|sides| {
                 let left=&sides[0]; let right=&sides[1];
+                let heading=format!("{} → {}",left.0,right.0);
                 let sequence=format!("{} | {}",&left.1[left.1.len().saturating_sub(24)..],&right.1[..right.1.len().min(24)]);
                 handle.with(|workflow| {
                 let overlap=workflow.builder.as_ref().and_then(|builder|builder.method.as_ref()).and_then(|method| {
@@ -215,7 +216,7 @@ fn JunctionDetails(handle: Handle, index: usize) -> impl IntoView {
                     Some((settings.overlap,extensions))
                 });
                 view! {
-                    <strong>{format!("{} → {}",left.0,right.0)}</strong>
+                    <strong>{heading}</strong>
                     <label>"Construct sequence"<code class="wf-junction-sequence">{sequence}</code></label>
                     {overlap.map(|(length,extensions)|view! {
                         <p>{format!("Overlap: {length} bp")}</p>

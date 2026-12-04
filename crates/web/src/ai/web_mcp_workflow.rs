@@ -234,7 +234,7 @@ mod browser {
     }
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Update {
+    struct UpdateRequest {
         expected: Pin,
         change: Change,
     }
@@ -553,7 +553,7 @@ mod browser {
                     value
                 }
                 "collagene_workflow_update" => {
-                    let request: Update = arguments(text)?;
+                    let request: UpdateRequest = arguments(text)?;
                     let handle = self.guard(&request.expected)?;
                     if self.workflows.collecting(handle.id) {
                         return Err("Wait for component collection to finish before editing workflow settings.".into());

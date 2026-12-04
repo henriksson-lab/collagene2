@@ -383,7 +383,7 @@ fn StageDraftView(
     };
     view! {<section class="wf-stage-draft">
         <h3>"Configure stage"</h3>
-        <For each={move ||handle.with(|workflow|workflow.components.into_iter().map(|component|component.id).collect::<Vec<_>>())} key=|id|id.clone() children=move |id|view! {<StageRange handle id/>}/>
+        <For each={move ||handle.with(|workflow|workflow.components.iter().map(|component|component.id.clone()).collect::<Vec<_>>())} key=|id|id.clone() children=move |id|view! {<StageRange handle id/>}/>
         <DesignView handle/>
         <Show when=move ||matches!(handle.with(|workflow|workflow.builder.clone()).and_then(|builder|builder.method),Some(BuilderMethod::Topo(_)))>
             <label><input type="checkbox" prop:checked=move ||projection.get() on:change=move |event|projection.set(event_target_checked(&event))/>

@@ -178,7 +178,7 @@ pub(super) fn ProtocolView(handle: Handle) -> impl IntoView {
                     }));
                     notice.set(String::new());
                 }
-                Err(error) => notice.set(error),
+                Err(error) => notice.set(format!("Could not prepare protocol: {error}")),
             }
             preview_task.update_value(ProtocolTask::cancel);
         });
@@ -250,7 +250,12 @@ pub(super) fn ProtocolView(handle: Handle) -> impl IntoView {
             }
             export_busy.set(false);
             let failed = result.is_err();
-            notice.set(result.err().unwrap_or_default());
+            notice.set(
+                result
+                    .err()
+                    .map(|error| format!("Could not download protocol: {error}"))
+                    .unwrap_or_default(),
+            );
             if !failed || export_task.with_value(|task| task.artifact.is_none()) {
                 export_task.update_value(ProtocolTask::cancel);
                 export_key.set_value(None);

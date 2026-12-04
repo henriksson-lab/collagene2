@@ -97,7 +97,7 @@ impl Readiness {
                 }
                 BuilderMethod::Topo(settings) if settings.preparation.is_none() => {
                     return Self::blocked(
-                        "Set the TOPO vector preparation and insert primers.",
+                        "Choose the prepared vector and insert primers.",
                         "TOPO preparation",
                         Method,
                     );

@@ -430,8 +430,17 @@ impl Handle {
                 document.get_element_by_id(&format!("workflow-{}-protocol", self.id))
             })
         {
-            let _ = element.set_attribute("open", "");
+            if element.set_attribute("open", "").is_err() {
+                self.controller
+                    .message
+                    .set("Could not open the protocol. Reopen this workflow tab.".into());
+                return;
+            }
             element.scroll_into_view();
+        } else {
+            self.controller
+                .message
+                .set("Protocol view is unavailable. Reopen this workflow tab.".into());
         }
     }
     /// Resume the retained design, replacing generated/custom operations rather
@@ -1138,7 +1147,7 @@ pub fn WorkflowStatus(controller: Controller) -> impl IntoView {
     view! {
         <Show when=move ||controller.active_id().is_some()>
             <span class="wf-auto-status" role="status">{move ||entry().map(|entry|{
-                if entry.created.as_ref().is_some_and(|created|entry.data.fingerprint().ok().as_deref()==Some(created.workflow_fingerprint.as_str())){"Product created".into()}
+                if entry.created.as_ref().is_some_and(|created|entry.data.fingerprint().ok().as_deref()==Some(created.workflow_fingerprint.as_str())){String::new()}
                 else{super::readiness::Readiness::current(&entry.data,entry.running,&entry.error,entry.assessment.as_ref()).message}
             }).unwrap_or_default()}</span>
         </Show>

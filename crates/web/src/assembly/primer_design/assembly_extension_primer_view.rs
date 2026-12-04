@@ -327,7 +327,7 @@ pub fn ExtensionPrimerProposalView(
             let saved=StoredValue::new(saved);
             view!{<section class="assembly-extension-primer-proposal"><p>{outcome}</p>
                 <ol><li>"Left PCR from the pinned original source"</li><li>"Right PCR from the same original source"</li><li>"Reciprocal extension of the actual PCR strands"</li><li>"Outer-primer PCR"</li></ol>
-                <table><thead><tr><th>"Pair"</th><th>"Primer"</th><th>"Ordered sequence · 5′→3′"</th></tr></thead><tbody>
+                <table class="primer-analysis-table"><thead><tr><th scope="col">"Pair"</th><th scope="col">"Primer"</th><th scope="col">"Ordered sequence · 5′→3′"</th></tr></thead><tbody>
                     {saved.with_value(|p|[(&p.preparation.left,"Left source PCR"),(&p.preparation.right,"Right source PCR"),(&p.preparation.outer,"Outer PCR")].into_iter().flat_map(|(pair,label)|[(&pair.forward,"Forward"),(&pair.reverse,"Reverse")].into_iter().map(move|(primer,direction)|view!{<tr><td>{label}</td><td>{format!("{direction} · {}",primer.name)}</td><td><pre>{primer.ordered_sequence()}</pre></td></tr>})).collect_view())}
                 </tbody></table>
                 {saved.with_value(|p|p.warnings.iter().take(20).map(|warning|view!{<p class="helper">{warning.clone()}</p>}).collect_view())}

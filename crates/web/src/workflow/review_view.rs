@@ -83,7 +83,6 @@ pub(super) fn ReviewView(
                 </div></Show>
                 <div class="wf-product-actions">
                     {move ||created.get().map(|created|view!{
-                        <strong class="wf-complete">"Product created"</strong>
                         <button class="button primary" on:click=move |_|open(created.clone())>"Open product"</button>
                         <button class="button secondary" on:click=move |_|handle.open_protocol()>"View protocol"</button>
                     })}
@@ -97,7 +96,7 @@ pub(super) fn ReviewView(
                         <button class="button primary wf-create-plasmid" on:click=create disabled=move ||!readiness.get().ready||handle.controller.workspace_busy()||readiness.get().unresolved&&!allow_incomplete.get()>
                             {move ||if handle.controller.workspace_busy(){"Creating product…"}else{"Create product"}}
                         </button>
-                        <button class="text-tool" disabled=move ||handle.controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).is_none_or(|entry|entry.running||entry.data.plan.steps.is_empty()||entry.assessment.as_ref().is_none_or(|assessment|assessment.protocol_target.is_none()))) on:click=move |_|handle.open_protocol()>"View protocol"</button>
+                        <button class="text-tool" aria-controls=format!("workflow-{}-protocol",handle.id) on:click=move |_|handle.open_protocol()>"View protocol"</button>
                         <Show when=move ||!handle.data().builder_enabled()&&!readiness.get().unresolved>
                             <details><summary>"Output options"</summary><label><input type="checkbox" prop:checked=move ||allow_incomplete.get() on:change=move |event|allow_incomplete.set(event_target_checked(&event))/>"Allow unresolved checks"</label></details>
                         </Show>

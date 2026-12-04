@@ -198,7 +198,7 @@ pub(crate) fn DonorAnnotations(
                     <button class="text-tool" disabled=current==0
                         on:click=move |_| feature_page.set(current.saturating_sub(1))>"Previous donor annotations"</button>
                     <span>{format!("Page {} of {pages}", current+1)}</span>
-                    <button class="text-tool" disabled=current+1>=pages
+                    <button class="text-tool" disabled={current+1>=pages}
                         on:click=move |_| feature_page.set((current+1).min(pages-1))>"Next donor annotations"</button>
                 }.into_any()
             }))}

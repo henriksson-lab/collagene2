@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 
 pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BASES: usize = 500_000;
-const MAGIC: &[u8] = b"CG2WORKFLOW\x07";
+const MAGIC: &[u8] = b"CG2WORKFLOW\x08";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

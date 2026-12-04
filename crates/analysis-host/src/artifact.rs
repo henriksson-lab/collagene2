@@ -349,10 +349,142 @@ fn portable_name(name: &str) -> String {
 #[cfg(test)]
 mod workflow_protocol_tests {
     use super::*;
+    use collagene_analysis_transport::{Command, Outcome, SessionId};
     use collagene_core::{
-        formats::sequence::file_service, output::workflow_protocol::Format,
-        planning::workflow::Workflow,
+        cloning::overlap::profiles::OverlapMethod,
+        formats::sequence::file_service,
+        output::workflow_protocol::Format,
+        planning::workflow::{self, Builder, BuilderMethod, Placement, Workflow, overlap},
     };
+    use collagene_library_protocol::Blob;
+    use collagene_model::{Molecule, Topology};
+
+    fn prepare(
+        host: &crate::Host,
+        workflow: Workflow,
+        format: Format,
+        session: SessionId,
+    ) -> Outcome {
+        let frame = Request {
+            id: 8,
+            revision: workflow.fingerprint().unwrap(),
+            job: AnalysisJob::ExportWorkflowProtocol { workflow, format },
+        }
+        .encode()
+        .unwrap();
+        host.execute(
+            "lab/member",
+            &collagene_analysis_transport::Request {
+                request_id: 1,
+                session,
+                command: Command::PrepareArtifact {
+                    frame: Blob::new(frame).unwrap(),
+                },
+            },
+        )
+        .outcome
+    }
+
+    #[test]
+    fn gibson_protocol_html_and_pdf_prepare_and_fetch_through_the_native_host() {
+        let mut workflow = Workflow::new("Gibson construct".into());
+        for seed in [731u64, 879] {
+            let mut state = seed;
+            let bases = (0..180)
+                .map(|_| {
+                    state ^= state << 13;
+                    state ^= state >> 7;
+                    state ^= state << 17;
+                    b"ACGT"[(state & 3) as usize] as char
+                })
+                .collect::<String>();
+            workflow
+                .capture(
+                    &Molecule::dna(format!("Part {seed}"), &bases, Topology::Linear).unwrap(),
+                    format!("doc{seed}"),
+                    "event1".into(),
+                    Some((25, 135)),
+                    false,
+                )
+                .unwrap();
+        }
+        workflow.builder = Some(Builder {
+            enabled: true,
+            method: Some(BuilderMethod::Overlap(overlap::Settings::new(
+                OverlapMethod::Gibson,
+                20,
+            ))),
+            arrangement: workflow
+                .components
+                .iter()
+                .enumerate()
+                .map(|(index, component)| Placement::Component {
+                    component: component.id.clone(),
+                    reverse: index == 1,
+                })
+                .collect(),
+            circular: true,
+        });
+        let resolved = workflow::resolve(workflow).unwrap();
+        assert_eq!(resolved.assessment.label, "Matches builder");
+        let workflow = resolved.workflow;
+        for (index, format) in [Format::Html, Format::Pdf].into_iter().enumerate() {
+            let host = crate::Host::default();
+            let session = SessionId::new([index as u8 + 1; 16]).unwrap();
+            let Outcome::Prepared(metadata) = prepare(&host, workflow.clone(), format, session)
+            else {
+                panic!("Gibson protocol must prepare through native artifact validation")
+            };
+            let (extension, mime) = if format == Format::Html {
+                (".html", "text/html")
+            } else {
+                (".pdf", "application/pdf")
+            };
+            assert!(metadata.filename.as_str().ends_with(extension));
+            assert_eq!(metadata.mime.as_str(), mime);
+            assert_eq!(
+                metadata.source_revision.as_str(),
+                workflow.fingerprint().unwrap()
+            );
+            let fetched = host.execute(
+                "lab/member",
+                &collagene_analysis_transport::Request {
+                    request_id: 2,
+                    session,
+                    command: Command::FetchArtifact {
+                        artifact: metadata.id.clone(),
+                    },
+                },
+            );
+            let Outcome::ArtifactBytes { artifact, bytes } = fetched.outcome else {
+                panic!("Prepared protocol must download")
+            };
+            assert_eq!(artifact, metadata.id);
+            assert_eq!(Digest::of(bytes.as_slice()), metadata.content_hash);
+            assert_eq!(bytes.len() as u64, metadata.bytes);
+            assert!(if format == Format::Html {
+                std::str::from_utf8(bytes.as_slice())
+                    .unwrap()
+                    .contains("Gibson construct")
+            } else {
+                bytes.as_slice().starts_with(b"%PDF-")
+            });
+        }
+    }
+
+    #[test]
+    fn unfinished_protocol_reports_the_missing_design_instead_of_an_invalid_request_code() {
+        let host = crate::Host::default();
+        let Outcome::Rejected { message, .. } = prepare(
+            &host,
+            Workflow::new("New workflow".into()),
+            Format::Html,
+            SessionId::new([9; 16]).unwrap(),
+        ) else {
+            panic!("An unfinished design must return its actionable export error")
+        };
+        assert!(message.as_str().contains("Complete the workflow"));
+    }
 
     #[test]
     fn workflow_protocol_extraction_rejects_a_foreign_format_or_source() {

@@ -5,6 +5,7 @@ use crate::assembly::review::assembly_product_model::Snapshot;
 use crate::assembly::review::assembly_product_model::operation_label;
 use crate::viewer::map::renderer::MapRenderer;
 use crate::viewer::sequence::sequence_view::SequenceView;
+use collagene_core::cloning::pcr::primer_mapping::ALIGNMENT_QUALIFIER;
 use collagene_core::{
     planning::plan::DesignPlan,
     verification::{
@@ -604,7 +605,7 @@ pub(crate) fn ReferenceCanvas(
             <button class="text-tool" disabled=move||feature_page.get()==0 on:click=move|_|feature_page.update(|page|*page=page.saturating_sub(1))>"Previous annotations"</button>
             <button class="text-tool" disabled=move||source.with_value(|source|(feature_page.get()+1)*50>=source.features.len()) on:click=move|_|feature_page.update(|page|*page+=1)>"Next annotations"</button>
             <ul>{move||source.with_value(|source|source.features.iter().enumerate().skip(feature_page.get()*50).take(50).map(|(index,feature)|view!{<li><button class="text-tool" aria-pressed=move||(selected_feature.get()==Some(index)).to_string() on:click=move|_|show_feature.run(index)>{format!("{} · {}{}",clip(feature.label(),160),clip(&feature.kind,48),if feature.needs_review{" · review required"}else{""})}</button></li>}).collect_view())}</ul>
-            {move||selected_feature.get().and_then(|index|source.with_value(|source|source.features.get(index).map(|feature|view!{<article class="annotation-details"><h4>{clip(feature.label(),256)}</h4><p>{format!("Reference feature index {} · {} · review {}",index,clip(&feature.kind,80),feature.needs_review)}</p><dl>{feature.qualifiers.iter().take(30).map(|(key,value)|view!{<dt>{clip(key,80)}</dt><dd>{value.as_deref().map(|value|clip(value,512)).unwrap_or_else(||"present".into())}</dd>}).collect_view()}</dl><p class="helper">"Bounded qualifier preview; the opened native reference retains complete annotations and source evidence. Partial/fuzzy/ordered drawing bounds do not establish a complete feature sequence; unresolved locations are not placed."</p></article>})))}
+            {move||selected_feature.get().and_then(|index|source.with_value(|source|source.features.get(index).map(|feature|view!{<article class="annotation-details"><h4>{clip(feature.label(),256)}</h4><p>{format!("Reference feature index {} · {} · review {}",index,clip(&feature.kind,80),feature.needs_review)}</p><dl>{feature.qualifiers.iter().filter(|(key,_)|key!=ALIGNMENT_QUALIFIER).take(30).map(|(key,value)|view!{<dt>{clip(key,80)}</dt><dd>{value.as_deref().map(|value|clip(value,512)).unwrap_or_else(||"present".into())}</dd>}).collect_view()}</dl><p class="helper">"Bounded qualifier preview; the opened native reference retains complete annotations and source evidence. Partial/fuzzy/ordered drawing bounds do not establish a complete feature sequence; unresolved locations are not placed."</p></article>})))}
         </section></Show>
     </div>}.into_any()
 }

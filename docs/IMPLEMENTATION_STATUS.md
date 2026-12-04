@@ -3,9 +3,22 @@
 The Workflow builder supports PCR + HiFi/Gibson/In-Fusion, restriction/ligation,
 Golden Gate, Gateway BP/LR, TA/blunt cloning, oligo annealing, PCR mutagenesis and
 TOPO. Compatible methods accept mixed PCR, actual restriction fragments, supplied
-linear DNA and designed synthetic substrates. Primer/tail and junction settings
+linear DNA and designed synthetic substrates. Full primer sequences and junction settings
 remain part of the enabled builder declaration; native algorithms check its
 single typed workflow against the independently intended construct.
+
+The current source batch replaces editable annealing/tail partitions with a named
+full oligo and native template-derived Tm. Each primer has compact metrics under
+its sequence; authored names survive regeneration. TOPO preparation updates
+automatically from a vector-type choice and native primer inference. Protocol
+HTML/PDF filenames now use valid extensions, and failed generation retains its
+specific message. Twelve malformed Leptos attributes that leaked Rust source
+text are corrected. Sequence-first PCR mutagenesis edits an independent target,
+publishes linked primers and a workflow, and renders mismatches and indels in
+sequence/map tracks. The focused native batch passes 110 cases: 85 core workflow,
+session and primer-mapping cases, three actual protocol-artifact prepare/fetch
+cases, and 22 web model cases. Formatting and layout checks pass with 1,902 Rust
+files in351 directories and no violations or size warnings.
 
 Workflow documents share sequence tabs, autosave and library folders. They retain
 selected source history, preserve dirty local branches during synchronization and
@@ -26,15 +39,12 @@ Automatic 5′/3′ restriction-site selectors replace the workflow search table
 Selections identify actual cuts and resolve into native digest fragments. Pending
 or invalid choices cannot publish the previous result. Routine phosphorylation is
 generated natively; unresolved digests contain no arbitrary enzyme choice.
-The current native batch passes 3,407 cases across 22 affected harnesses, two
-desktop recovery fixtures and the enzyme-catalogue doctest. Six corrected
-assertions were rerun individually; unchanged passing cases were reused.
-Native/server/frontend compilation and formatting/layout checks pass.
-Fourteen assets passed static integrity/native-payload staging. The matching
-frontend/server are live at http://beagle.henlab.org:8082/; scoped asset delivery
-and development account bootstrap checks pass. No browser/CDP or screenshot checks
-were run; graphical acceptance remains with the user. Server startup uses `serve --config server.json`; development
-authentication stays disabled through its separate command-line flag.
+The development preview is http://beagle.henlab.org:8082/. Updates pair the native
+server with its matching immutable frontend bundle and preserve the lab database
+and restricted folders. Graphical acceptance remains with the user. Server
+startup uses `serve --config server.json`; development authentication stays
+disabled through its separate command-line flag. Earlier broad CI and deployment
+evidence is retained in the integration record below.
 
 The protocol viewer and native HTML/PDF exports retain intended paths and supported
 alternatives. Source or setting changes invalidate current results; reopening saved
@@ -44,8 +54,8 @@ currently targets circular constructs.
 
 Scientific generation, parsing and export run in the native HTTP/Tauri host.
 The browser keeps rendering, editing, compact catalog metadata and lightweight
-receipt checks. Current internal versions are workflow 7, workflow session 2, worker 165,
-candidate 47, plan 45 and science 52; unsupported internal versions are rejected directly.
+receipt checks. Current internal versions are workflow 8, workflow session 3, worker 166,
+candidate 47, plan 45 and science 53; unsupported internal versions are rejected directly.
 
 The earlier workflow priorities 1–6 batch established the underlying features.
 Its validation included native/server/offline-host compilation, a WASM check,

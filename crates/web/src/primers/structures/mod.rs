@@ -40,8 +40,8 @@ pub(crate) fn report_view(report: &energy::Report) -> AnyView {
                 <summary>{format!("Structure {} · {}", index + 1, total)}</summary>
                 {drawing}
 
-                <div class="oligo-structure-table"><table>
-                    <thead><tr><th>"Contribution"</th><th>"Bases"</th><th>"Motif"</th><th>"kcal/mol"</th><th>"Reference"</th></tr></thead>
+                <div class="oligo-structure-table"><table class="primer-analysis-table">
+                    <thead><tr><th scope="col">"Contribution"</th><th scope="col">"Bases"</th><th scope="col">"Motif"</th><th scope="col">"kcal/mol"</th><th scope="col">"Reference"</th></tr></thead>
                     <tbody>{terms}</tbody>
                 </table></div>
             </details>

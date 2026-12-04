@@ -726,7 +726,6 @@
 .wf-review { margin:0 !important; }
 .wf-create-plasmid { min-height:36px; font-size:14px; font-weight:600; }
 .wf-readiness { margin:0; }
-.wf-complete { color:#1e6b45; font-size:14px; }
 .wf-product-card { border:1px solid #dce3e8; border-radius:5px; }
 .wf-product-preview { padding:12px; min-width:0; }
 .wf-product-size { font-size:12px; color:#64748b; }
@@ -750,3 +749,59 @@
 .wf-inline-protocol>summary { cursor:pointer; padding:6px 0; font-size:14px; font-weight:600; }
 .wf-inline-protocol .wf-protocol-frame { height:60vh; min-height:300px; }
 .wf-analysis-pending { font-size:12px; color:#64748b; }
+
+/* Compact, full-oligo workflow editors; metrics stay with their primer. */
+.wf-primer-pair { min-width:0; }
+.wf-primer-tools { display:flex; justify-content:flex-end; }
+.wf-primer-card { display:flex; flex-direction:column; gap:5px; min-width:0; margin:7px 0; }
+.wf-document .wf-primer-name { width:100%; min-width:0; box-sizing:border-box; font-weight:600; }
+.wf-document .wf-primer-sequence { display:block; width:100%; min-width:0; box-sizing:border-box; padding:6px 7px; border:1px solid #cdd7e1; border-radius:4px; background:#fff; font:12px/1.5 monospace; overflow-wrap:anywhere; white-space:pre-wrap; resize:vertical; }
+.wf-primer-metrics { display:flex; flex-wrap:wrap; gap:3px 12px; font-size:11px; line-height:1.5; color:#53677b; }
+.wf-primer-metrics>span { white-space:nowrap; }
+.wf-pair-metrics { margin-top:5px; }
+.primer-analysis-table,
+.primer-review-table,
+.oligo-table-wrap table {
+    width:100%;
+    border-collapse:collapse;
+    border:1px solid #cdd7e3;
+    font-size:12px;
+    line-height:1.4;
+}
+.primer-analysis-table :is(th,td),
+.primer-review-table :is(th,td),
+.oligo-table-wrap table :is(th,td) {
+    border:1px solid #cdd7e3;
+    padding:7px 9px;
+    text-align:left;
+    vertical-align:top;
+    overflow-wrap:anywhere;
+}
+.primer-analysis-table thead th,
+.primer-review-table thead th,
+.oligo-table-wrap table thead th {
+    background:#edf2f8;
+    color:#263e58;
+    font-weight:600;
+}
+.primer-analysis-table :is(pre,code),
+.primer-review-table :is(pre,code),
+.oligo-table-wrap table :is(pre,code) {
+    max-width:100%;
+    white-space:pre-wrap;
+    overflow-wrap:anywhere;
+}
+
+/* Sequence-first PCR mutagenesis uses the normal editable sequence canvas. */
+.mutation-editor-shade { position:fixed; inset:0; z-index:1800; display:grid; place-items:center; padding:24px; background:#14223580; }
+.mutation-editor { width:min(1280px,100%); height:min(860px,calc(100dvh - 48px)); display:flex; flex-direction:column; min-width:0; border-radius:8px; background:#fff; box-shadow:0 12px 50px #10213955; overflow:hidden; }
+.mutation-editor>header,.mutation-editor-toolbar { display:flex; align-items:center; gap:10px; padding:10px 16px; border-bottom:1px solid #dce3e8; flex-wrap:wrap; }
+.mutation-editor>header h2 { margin:0; font-size:17px; }
+.mutation-editor>header span { flex:1; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mutation-editor-toolbar input { flex:1; min-width:160px; padding:7px; border:1px solid #cdd7e1; border-radius:4px; }
+.mutation-editor-sequence { flex:1; min-height:180px; overflow:hidden; }
+.mutation-editor-sequence>.sequence-scroll { height:100%; max-height:none; }
+.mutation-editor>footer { flex:none; padding:10px 16px; border-top:1px solid #dce3e8; font-size:13px; }
+.mutation-editor-primers { display:flex; gap:10px 24px; flex-wrap:wrap; margin-top:5px; }
+.mutation-editor-primers>div { flex:1; min-width:200px; }
+.mutation-editor-primers code { display:block; white-space:pre-wrap; overflow-wrap:anywhere; margin-top:3px; }

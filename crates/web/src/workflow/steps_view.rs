@@ -140,7 +140,7 @@ pub fn StepsView(handle: Handle) -> impl IntoView {
                 </section>
             })}
             <super::stage_editor::StageEditor handle/>
-            <super::primer_controls::PrimerControls handle/>
+            <super::primers::view::PrimerControls handle/>
             <StageInspection handle/>
             <For each=move || 0..handle.data().plan.steps.len() key=|i| *i
                 children=move |index| view! { <StepEditor handle index/> }
@@ -154,7 +154,7 @@ fn StepEditor(handle: Handle, index: usize) -> impl IntoView {
         <article class="wf-step">
             <div class="wf-controls"><h3>{move || format!("{}. {}", index+1, step(handle,index).map(|op| op.label()).unwrap_or("Step"))}</h3>
                 <button class="text-tool" title="Move earlier" disabled=move || index == 0 || matches!(step(handle,index),Some(Operation::CheckedTopo{..})) on:click=move |_| move_step(handle,index,index.saturating_sub(1))>"↑"</button>
-                <button class="text-tool" title="Move later" disabled=move || index + 1 >= handle.data().plan.steps.len() || matches!(step(handle,index+1),Some(Operation::CheckedTopo{..})) on:click=move |_| move_step(handle,index,index+1)>"↓"</button>
+                <button class="text-tool" title="Move later" disabled={move || index + 1 >= handle.data().plan.steps.len() || matches!(step(handle,index+1),Some(Operation::CheckedTopo{..}))} on:click=move |_| move_step(handle,index,index+1)>"↓"</button>
                 <button class="text-tool" disabled=move || checked_topo(handle) on:click=move |_| handle.manual_apply(|w| {
                     let op = w.plan.steps.get(index).cloned().ok_or("Step unavailable")?;
                     w.plan = w.plan.clone().inserted(index+1,op).map_err(|e| e.to_string())?;

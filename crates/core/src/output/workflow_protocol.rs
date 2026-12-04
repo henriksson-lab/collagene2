@@ -231,10 +231,15 @@ pub fn export(
         None => checked,
     };
     let (extension, mime, bytes, warnings) = match format {
-        Format::Html => ("html", "text/html", checked.html().into_bytes(), Vec::new()),
+        Format::Html => (
+            ".html",
+            "text/html",
+            checked.html().into_bytes(),
+            Vec::new(),
+        ),
         Format::Pdf => {
             let report = super::pdf::export_protocol_pdf_checked(&checked)?;
-            ("pdf", "application/pdf", report.bytes, report.warnings)
+            (".pdf", "application/pdf", report.bytes, report.warnings)
         }
     };
     crate::formats::sequence::file_service::Artifact::new(
@@ -873,6 +878,11 @@ mod tests {
             let artifact = export(&workflow, format, &revision).unwrap();
             artifact.validate_binding(&revision).unwrap();
             assert_eq!(artifact.source_revision, revision);
+            assert!(artifact.filename.ends_with(if format == Format::Html {
+                ".html"
+            } else {
+                ".pdf"
+            }));
             assert_eq!(
                 artifact.mime,
                 if format == Format::Html {

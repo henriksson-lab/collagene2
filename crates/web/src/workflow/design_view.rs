@@ -25,6 +25,12 @@ pub fn DesignView(handle: Handle, #[prop(optional)] children: Option<Children>) 
         })
     });
     let focus = Memo::new(move |_| handle.selected());
+    let mutation = move || {
+        matches!(
+            handle.data().builder.and_then(|builder| builder.method),
+            Some(collagene_core::planning::workflow::BuilderMethod::Mutagenesis(_))
+        )
+    };
     let family_details = move || {
         handle
             .data()
@@ -44,11 +50,23 @@ pub fn DesignView(handle: Handle, #[prop(optional)] children: Option<Children>) 
         <div class="wf-design-view">
             <div class="wf-method-row" id=format!("workflow-{}-method",handle.id)>
                 <MethodControls handle/>
+                <Show when=move ||!mutation()>
                 <label><input type="checkbox" prop:checked=move ||handle.data().builder.as_ref().is_some_and(|builder|builder.circular)
                     on:change=change_topology/>"Circular product"</label>
                 <label><input type="checkbox" prop:checked=move ||relative_scale.get()
                     on:change=move |event|relative_scale.set(event_target_checked(&event))/>"Relative scale"</label>
+                </Show>
             </div>
+            <Show when=mutation>
+                <section class="wf-mutation-source">
+                    {move ||handle.data().plan.inputs.first().map(|input|view! {
+                        <strong>{input.molecule.name.clone()}</strong>
+                        <MapView map=LinearMap::from_molecule(&input.molecule) label="Template".into() scale_length/>
+                    })}
+                    <super::method_view::MethodDetails handle/>
+                </section>
+            </Show>
+            <Show when=move ||!mutation()>
             <div class="wf-workspace">
                 <section class="wf-builder" id=format!("workflow-{}-components",handle.id)>
                     <Show when=move ||!handle.data().available_components().is_empty()>
@@ -87,6 +105,7 @@ pub fn DesignView(handle: Handle, #[prop(optional)] children: Option<Children>) 
                     </Show>
                 </aside>
             </div>
+            </Show>
             <section class="wf-result" id=format!("workflow-{}-result",handle.id)>
                 <div class="wf-map-summary">
                     <strong>"Construct"</strong>

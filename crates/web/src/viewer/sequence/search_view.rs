@@ -171,7 +171,7 @@ pub fn SearchTools(
                             <div class="search-pages">
                                 <button disabled=move ||page.get()==0 on:click=move |_|page.update(|p|*p=p.saturating_sub(1))>"Previous"</button>
                                 <span>{move ||format!("{} / {}",page.get()+1,count.div_ceil(50))}</span>
-                                <button disabled=move ||(page.get()+1)*50>=count on:click=move |_|page.update(|p|*p+=1)>"Next"</button>
+                                <button disabled={move ||(page.get()+1)*50>=count} on:click=move |_|page.update(|p|*p+=1)>"Next"</button>
                             </div>
                         </Show>
                         {(!warnings.is_empty()).then(||view!{<details><summary>"Warnings"</summary>{warnings.into_iter().map(|s|view!{<p>{s}</p>}).collect_view()}</details>})}

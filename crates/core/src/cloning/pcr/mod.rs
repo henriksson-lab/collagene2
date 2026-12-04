@@ -7,6 +7,7 @@ pub mod mismatch_outputs;
 pub mod mutagenesis;
 pub mod mutation_intent;
 pub mod outputs;
+pub mod primer_mapping;
 pub mod primers;
 pub mod reuse;
 pub(crate) mod source;

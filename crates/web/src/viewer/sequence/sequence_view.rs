@@ -239,11 +239,11 @@ fn lanes(o: &TrackOptions, layout: Option<&AnnotationLayout>) -> [usize; 6] {
         if o.orfs { 2 } else { 0 },
     ]
 }
-fn offsets(counts: [usize; 6]) -> [usize; 6] {
-    let mut total = 0;
+fn offsets(counts: [usize; 6], primer_height: f64) -> [f64; 6] {
+    let mut total = 0.;
     std::array::from_fn(|i| {
         let at = total;
-        total += counts[i];
+        total += counts[i] as f64 * if i == 1 { primer_height } else { 20. };
         at
     })
 }
@@ -346,6 +346,16 @@ pub fn SequenceView(
     let feature_rows = RwSignal::new(3usize);
     let primer_rows = RwSignal::new(2usize);
     let hidden = Memo::new(move |_| hidden_features.map(|h| h.get()).unwrap_or_default());
+    let primer_annotations = Memo::new(move |_| {
+        Arc::new(molecule.with(crate::viewer::primer_annotations::Cache::prepare))
+    });
+    let primer_lane_height = Memo::new(move |_| {
+        if primer_annotations.get().has_visible(&hidden.get()) {
+            crate::viewer::primer_annotations::LANE_HEIGHT
+        } else {
+            20.
+        }
+    });
     let annotation_layout = Memo::new(move |_| {
         Arc::new(molecule.with(|m| {
             let hidden = hidden.get();
@@ -577,7 +587,19 @@ pub fn SequenceView(
     let restriction_header = Memo::new(move |_| restriction_labels.with(|labels| labels.height()));
     let row_height = Memo::new(move |_| {
         70. + restriction_header.get()
-            + lane_counts.get().iter().sum::<usize>() as f64 * 20.
+            + lane_counts
+                .get()
+                .iter()
+                .enumerate()
+                .map(|(group, count)| {
+                    *count as f64
+                        * if group == 1 {
+                            primer_lane_height.get()
+                        } else {
+                            20.
+                        }
+                })
+                .sum::<f64>()
             + if pcr.get().is_some() { 40. } else { 0. }
     });
     let drag_alive = alive.clone();
@@ -1519,7 +1541,9 @@ pub fn SequenceView(
             let start_x = 64.;
             let cell = 8.5;
             let counts = lane_counts.get();
-            let offset = offsets(counts);
+            let primer_step = primer_lane_height.get();
+            let primer_cache = primer_annotations.get();
+            let offset = offsets(counts, primer_step);
             let shared_items = shared_restriction_tracks.get();
             let re_labels = restriction_labels.get();
             let hovered = hovered_restriction.get();
@@ -1800,8 +1824,15 @@ pub fn SequenceView(
                         let Some(item_slot) = slot(item, ordinal, counts, layout) else {
                             continue;
                         };
-                        let lane_y =
-                            y + 35. + pcr_height + (offset[group] + item_slot) as f64 * 20.;
+                        let mapped_primer = item
+                            .source_feature
+                            .is_some_and(|index| primer_cache.contains(index));
+                        let lane_y = y
+                            + 35.
+                            + pcr_height
+                            + offset[group]
+                            + item_slot as f64 * if group == 1 { primer_step } else { 20. }
+                            + if mapped_primer { 14. } else { 0. };
                         let color = track_color(item, mol);
                         for part in &item.parts {
                             let Some(mut piece) = sequence_geometry::feature_piece(
@@ -1876,7 +1907,7 @@ pub fn SequenceView(
                                     }
                                 }
                             }
-                            if item.residues.is_empty() && size > 32. {
+                            if item.residues.is_empty() && size > 32. && !mapped_primer {
                                 ctx.set_font("12px system-ui");
                                 ctx.set_fill_style_str("#263f37");
                                 let text = format!(
@@ -1921,6 +1952,23 @@ pub fn SequenceView(
                                 item: item.clone(),
                             });
                             painted += 1;
+                        }
+                        if mapped_primer {
+                            if let Some(index) = item.source_feature {
+                                primer_cache.draw_sequence(
+                                    &ctx,
+                                    index,
+                                    &item.label,
+                                    crate::viewer::primer_annotations::Row {
+                                        start,
+                                        end,
+                                        x: start_x,
+                                        cell,
+                                        y: lane_y,
+                                        width: cols as f64 * cell,
+                                    },
+                                );
+                            }
                         }
                         ctx.set_font("12px monospace");
                         for residue in &item.residues {

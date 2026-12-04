@@ -140,7 +140,7 @@ pub(crate) fn DesignConsensusEvidenceView(
                                 "Previous CDS summaries"
                             </button>
                             <span>{format!("Page {} of {pages}", current + 1)}</span>
-                            <button class="text-tool" disabled=current + 1 >= pages
+                            <button class="text-tool" disabled={current + 1 >= pages}
                                 on:click=move |_| cds_page.set((current + 1).min(pages - 1))>
                                 "Next CDS summaries"
                             </button>
@@ -218,7 +218,7 @@ fn CodingRow(
                             "Previous register segments"
                         </button>
                         <span>{format!("Page {} of {pages}", current + 1)}</span>
-                        <button class="text-tool" disabled=current + 1 >= pages
+                        <button class="text-tool" disabled={current + 1 >= pages}
                             on:click=move |_| segment_page.set((current + 1).min(pages - 1))>
                             "Next register segments"
                         </button>
@@ -261,7 +261,7 @@ fn CodingRow(
                             "Previous consequences"
                         </button>
                         <span>{format!("Page {} of {pages}", current + 1)}</span>
-                        <button class="text-tool" disabled=current + 1 >= pages
+                        <button class="text-tool" disabled={current + 1 >= pages}
                             on:click=move |_| page.set((current + 1).min(pages - 1))>
                             "Next consequences"
                         </button>

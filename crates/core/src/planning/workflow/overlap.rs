@@ -9,7 +9,6 @@ use crate::{
         resection,
     },
     planning::plan::{Operation, OrientedSource, Source},
-    sequence::analysis::Primer,
 };
 use collagene_model::Topology;
 use serde::{Deserialize, Serialize};
@@ -49,13 +48,6 @@ impl Settings {
             }
             entry.preparation.validate()?;
             match &entry.preparation {
-                Preparation::Pcr {
-                    primers: Some(pair),
-                    ..
-                } => {
-                    validate_primer(&pair.forward)?;
-                    validate_primer(&pair.reverse)?;
-                }
                 recipe @ Preparation::Digest { .. } => recipe.validate()?,
                 Preparation::Supplied {
                     input, acquisition, ..
@@ -78,22 +70,6 @@ impl Settings {
         Ok(())
     }
 }
-fn validate_primer(primer: &Primer) -> Result<(), String> {
-    if primer.name.len() > 256
-        || !(8..=200).contains(&primer.annealing.len())
-        || primer.tail.len() > 100
-        || primer.annealing.alphabet() != collagene_model::Alphabet::Dna
-        || (!primer.tail.is_empty()
-            && collagene_model::Sequence::dna(&primer.tail)
-                .map_err(|error| error.to_string())?
-                .as_str()
-                != primer.tail)
-    {
-        return Err("Use 8–200 annealing bases and at most 100 tail bases per primer.".into());
-    }
-    Ok(())
-}
-
 fn validate_overlap(overlap: usize) -> Result<(), String> {
     if !(12..=80).contains(&overlap) {
         return Err("Choose an overlap of 12–80 bases.".into());
@@ -414,18 +390,32 @@ impl Settings {
                 if let Operation::Pcr { template, .. } = &mut operation {
                     *template = sources.template(component, steps)?;
                 }
-                if let Some(Preparation::Pcr {
-                    primers: Some(pair),
+                let input = workflow
+                    .plan
+                    .inputs
+                    .iter()
+                    .find(|input| input.id == component)
+                    .ok_or("Captured source is unavailable.")?;
+                if let Operation::Pcr {
+                    forward,
+                    reverse: reverse_primer,
                     ..
-                }) = recipe
+                } = &mut operation
                 {
-                    if let Operation::Pcr {
-                        forward, reverse, ..
-                    } = &mut operation
-                    {
-                        *forward = pair.forward.clone();
-                        *reverse = pair.reverse.clone();
-                    }
+                    let generated = super::preparation::PrimerPair {
+                        forward: super::preparation::OrderedPrimer::from_primer(forward)?,
+                        reverse: super::preparation::OrderedPrimer::from_primer(reverse_primer)?,
+                    };
+                    let pair = match recipe {
+                        Some(Preparation::Pcr {
+                            primers: Some(pair),
+                            ..
+                        }) => pair,
+                        _ => &generated,
+                    };
+                    let captured = workflow.component(component)?;
+                    (*forward, *reverse_primer) =
+                        pair.resolve(&input.molecule, captured.start, captured.end)?;
                 }
                 let Operation::Pcr {
                     forward,
@@ -435,12 +425,6 @@ impl Settings {
                 else {
                     unreachable!()
                 };
-                let input = workflow
-                    .plan
-                    .inputs
-                    .iter()
-                    .find(|input| input.id == component)
-                    .ok_or("Captured source is unavailable.")?;
                 let products = crate::sequence::analysis::simulate_pcr(
                     &input.molecule,
                     forward,
@@ -494,13 +478,21 @@ impl Settings {
                         *template = source;
                     }
                 }
-                if let Operation::Pcr {
-                    forward, reverse, ..
-                } = &mut operation
-                {
-                    let label = &workflow.component(component)?.label;
-                    forward.name = format!("{label} forward");
-                    reverse.name = format!("{label} reverse");
+                if !matches!(
+                    recipe,
+                    Some(Preparation::Pcr {
+                        primers: Some(_),
+                        ..
+                    })
+                ) {
+                    if let Operation::Pcr {
+                        forward, reverse, ..
+                    } = &mut operation
+                    {
+                        let label = &workflow.component(component)?.label;
+                        forward.name = format!("{label} forward");
+                        reverse.name = format!("{label} reverse");
+                    }
                 }
                 let mut source = Source::Step(steps.len());
                 steps.push(operation);
@@ -807,8 +799,16 @@ mod tests {
                 tail: None,
                 phosphorylate: false,
                 primers: Some(PrimerPair {
-                    forward: Primer::new("Bad forward", "ACGTACGTACGT", "").unwrap(),
-                    reverse: Primer::new("Bad reverse", "ACGTACGTACGT", "").unwrap(),
+                    forward: super::super::preparation::OrderedPrimer::new(
+                        "Bad forward",
+                        "ACGTACGTACGT",
+                    )
+                    .unwrap(),
+                    reverse: super::super::preparation::OrderedPrimer::new(
+                        "Bad reverse",
+                        "ACGTACGTACGT",
+                    )
+                    .unwrap(),
                 }),
             },
         });
@@ -822,5 +822,57 @@ mod tests {
         synthesis.molecule.sequence = collagene_model::Sequence::dna(&dna(874)).unwrap();
         synthesis.revision = synthesis.molecule.revision();
         assert!(workflow.generate().is_err());
+    }
+    #[test]
+    fn regenerated_gibson_preserves_authored_primer_names_and_full_oligos() {
+        let mut workflow = Workflow::new("Named primers".into());
+        workflow.builder.as_mut().unwrap().circular = false;
+        let id = add(
+            &mut workflow,
+            Molecule::dna("Insert", &dna(987), Topology::Linear).unwrap(),
+            None,
+            false,
+        );
+        workflow.builder.as_mut().unwrap().method = Some(BuilderMethod::Overlap(Settings::new(
+            OverlapMethod::Gibson,
+            20,
+        )));
+        let generated = assert_product(&mut workflow);
+        let Operation::Pcr {
+            forward, reverse, ..
+        } = &generated[0]
+        else {
+            panic!("PCR preparation")
+        };
+        let mut pair = PrimerPair {
+            forward: super::super::preparation::OrderedPrimer::from_primer(forward).unwrap(),
+            reverse: super::super::preparation::OrderedPrimer::from_primer(reverse).unwrap(),
+        };
+        pair.forward.name = "User_fwd_12".into();
+        pair.reverse.name = "User_rev_23".into();
+        let Some(BuilderMethod::Overlap(settings)) =
+            workflow.builder.as_mut().unwrap().method.as_mut()
+        else {
+            unreachable!()
+        };
+        settings.preparations.push(ComponentPreparation {
+            component: id,
+            preparation: Preparation::Pcr {
+                tail: None,
+                phosphorylate: false,
+                primers: Some(pair.clone()),
+            },
+        });
+        let regenerated = assert_product(&mut workflow);
+        let Operation::Pcr {
+            forward, reverse, ..
+        } = &regenerated[0]
+        else {
+            panic!("PCR preparation")
+        };
+        assert_eq!(forward.name, pair.forward.name);
+        assert_eq!(reverse.name, pair.reverse.name);
+        assert_eq!(forward.ordered_sequence(), pair.forward.sequence.as_str());
+        assert_eq!(reverse.ordered_sequence(), pair.reverse.sequence.as_str());
     }
 }

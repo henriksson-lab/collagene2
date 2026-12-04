@@ -1,11 +1,10 @@
 //! Explicit primer pairs analyzed against one current input or reconstructed step.
 //! Reference binding and Tm never establish physical material or PCR success.
-use super::Workflow;
+use super::{Workflow, preparation::OrderedPrimer};
 use crate::{
     cloning::pcr::primers::{self, BindingOptions, ComplementarityReport, ThermoConditions},
     planning::plan::Source,
     protocol::schema::PrimerEvidence,
-    sequence::analysis::Primer,
 };
 use serde::{Deserialize, Serialize};
 
@@ -14,8 +13,8 @@ use serde::{Deserialize, Serialize};
 pub struct Request {
     pub workflow: Workflow,
     pub source: Source,
-    pub forward: Primer,
-    pub reverse: Primer,
+    pub forward: OrderedPrimer,
+    pub reverse: OrderedPrimer,
     pub conditions: ThermoConditions,
     pub binding_options: BindingOptions,
 }
@@ -28,23 +27,12 @@ pub struct Report {
     pub primers: Vec<PrimerEvidence>,
     pub heterodimer: ComplementarityReport,
 }
-fn primer_valid(primer: &Primer) -> Result<(), String> {
-    if primer.name.len() > 1024 || primer.annealing.len() + primer.tail.len() > primers::MAX_OLIGO {
-        return Err("The primer exceeds the analysis limits.".into());
-    }
-    let normalized = Primer::new(primer.name.clone(), primer.annealing.as_str(), &primer.tail)
-        .map_err(|e| e.to_string())?;
-    if normalized != *primer {
-        return Err("Use normalized DNA primer domains.".into());
-    }
-    Ok(())
-}
 impl Request {
     pub fn revision(&self) -> Result<String, String> {
         self.workflow.validate_structure()?;
         self.conditions.validate().map_err(|e| e.to_string())?;
         for primer in [&self.forward, &self.reverse] {
-            primer_valid(primer)?;
+            primer.validate()?;
         }
         match &self.source {
             Source::Input(id)
@@ -65,18 +53,60 @@ impl Request {
             || options.max_hits > 10_000
             || options.max_work == 0
             || options.max_work > 200_000_000
+            || options.max_mismatches > primers::MAX_OLIGO
+            || options.min_three_prime_exact > primers::MAX_OLIGO
             || [&self.forward, &self.reverse].iter().any(|primer| {
-                options.max_mismatches > primer.annealing.len()
-                    || options.min_three_prime_exact > primer.annealing.len()
+                primer.sequence.len() >= 8
+                    && (options.max_mismatches > primer.sequence.len()
+                        || options.min_three_prime_exact > primer.sequence.len())
             })
         {
             return Err("Invalid primer binding limits.".into());
         }
         crate::encoding::bounded_json::preflight(self, 16 << 20)
             .and_then(|()| {
-                crate::encoding::bounded_json::hash(&("workflow-primer-analysis-1", self))
+                crate::encoding::bounded_json::hash(&("workflow-primer-analysis-2", self))
             })
             .map_err(|e| e.to_string())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn bound_primers(
+        &self,
+        template: &collagene_model::Molecule,
+    ) -> Result<[(crate::sequence::analysis::Primer, bool); 2], String> {
+        let component = match &self.source {
+            Source::Input(id)
+                if self.binding_options.max_mismatches == 0
+                    && self
+                        .workflow
+                        .builder
+                        .as_ref()
+                        .filter(|builder| builder.enabled)
+                        .and_then(|builder| builder.method.as_ref())
+                        .and_then(|method| method.preparations())
+                        .is_some() =>
+            {
+                self.workflow
+                    .components
+                    .iter()
+                    .find(|component| &component.id == id)
+            }
+            _ => None,
+        };
+        if let Some(component) = component {
+            Ok([
+                (
+                    self.forward.bind_at(template, component.start, false)?,
+                    false,
+                ),
+                (self.reverse.bind_at(template, component.end, true)?, false),
+            ])
+        } else {
+            Ok([
+                self.forward.bind(template, false, &self.binding_options)?,
+                self.reverse.bind(template, true, &self.binding_options)?,
+            ])
+        }
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn execute(&self) -> Result<Report, String> {
@@ -87,20 +117,27 @@ impl Request {
         };
         let prefix = super::native_sources::PrefixReplay::new(&self.workflow, end)?;
         let template = prefix.reference(&self.source)?;
+        let inferred = self.bound_primers(template)?;
         let mut evidence = Vec::with_capacity(2);
-        for primer in [&self.forward, &self.reverse] {
+        for (primer, mismatched) in &inferred {
+            let mut analysis = primers::analyze_primer(primer, &self.conditions)
+                .map_err(|error| error.to_string())?;
+            if *mismatched {
+                analysis.tm = None;
+                analysis.tm_unavailable =
+                    Some("The template alignment contains mismatches or ambiguous pairing.".into());
+            }
             evidence.push(PrimerEvidence {
-                analysis: primers::analyze_primer(primer, &self.conditions)
-                    .map_err(|e| e.to_string())?,
+                analysis,
                 bindings: primers::find_binding_sites(template, primer, &self.binding_options)
-                    .map_err(|e| e.to_string())?,
+                    .map_err(|error| error.to_string())?,
             });
         }
         let report = Report {
             request_fingerprint,
             source_revision: template.revision(),
             primers: evidence,
-            heterodimer: primers::heterodimer(&self.forward, &self.reverse)
+            heterodimer: primers::heterodimer(&inferred[0].0, &inferred[1].0)
                 .map_err(|e| e.to_string())?,
         };
         report.validate_for(self)?;
@@ -276,8 +313,7 @@ impl Report {
             .zip([&request.forward, &request.reverse])
         {
             if evidence.analysis.name != primer.name
-                || evidence.analysis.annealing != primer.annealing.as_str()
-                || evidence.analysis.tail != primer.tail
+                || evidence.analysis.ordered_sequence != primer.sequence.as_str()
                 || evidence.bindings.options != request.binding_options
             {
                 return Err("Primer domains or binding settings changed.".into());
@@ -338,8 +374,8 @@ mod tests {
         Request {
             workflow,
             source: Source::Step(0),
-            forward: Primer::new("Junction", "CCCCGGGGTTTTACGT", "").unwrap(),
-            reverse: Primer::new("Reverse", "TGCTACGT", "").unwrap(),
+            forward: OrderedPrimer::new("Junction", "CCCCGGGGTTTTACGT").unwrap(),
+            reverse: OrderedPrimer::new("Reverse", "TGCTACGT").unwrap(),
             conditions: Default::default(),
             binding_options: Default::default(),
         }
@@ -351,7 +387,12 @@ mod tests {
             assert!(
                 primers::find_binding_sites(
                     &input.molecule,
-                    &request.forward,
+                    &crate::sequence::analysis::Primer::new(
+                        request.forward.name.clone(),
+                        request.forward.sequence.as_str(),
+                        ""
+                    )
+                    .unwrap(),
                     &request.binding_options
                 )
                 .unwrap()
@@ -381,11 +422,47 @@ mod tests {
     fn pair_heterodimer_uses_two_distinct_ordered_oligos() {
         let mut request = composite();
         request.source = Source::Input("component-1".into());
-        request.forward = Primer::new("F", "AAAAAAAAAAAA", "").unwrap();
-        request.reverse = Primer::new("R", "TTTTTTTTTTTT", "").unwrap();
+        let input = &mut request.workflow.plan.inputs[0];
+        input.molecule =
+            Molecule::dna("Pair template", "AAAAAAAAAAAACCCC", Topology::Linear).unwrap();
+        input.revision = input.molecule.revision();
+        request.forward = OrderedPrimer::new("F", "AAAAAAAAAAAA").unwrap();
+        request.reverse = OrderedPrimer::new("R", "TTTTTTTTTTTT").unwrap();
         let report = request.execute().unwrap();
         assert_eq!(report.heterodimer.max_run, 12);
         assert_eq!(report.primers[0].analysis.homodimer.max_run, 0);
         assert_eq!(report.primers[1].analysis.homodimer.max_run, 0);
+    }
+    #[test]
+    fn mismatched_template_alignment_does_not_report_perfect_duplex_tm() {
+        let mut request = composite();
+        request.source = Source::Input("component-1".into());
+        let dna = "GCTAGACCTGATCGTACGATCCTAGGATCGTTCAGACGTAT";
+        let input = &mut request.workflow.plan.inputs[0];
+        input.molecule = Molecule::dna("Mismatch template", dna, Topology::Linear).unwrap();
+        input.revision = input.molecule.revision();
+        let mut forward = dna[..20].as_bytes().to_vec();
+        forward[5] = if forward[5] == b'A' { b'C' } else { b'A' };
+        request.forward =
+            OrderedPrimer::new("Mutagenic_fwd", std::str::from_utf8(&forward).unwrap()).unwrap();
+        let reverse = collagene_model::Sequence::dna(&dna[20..40])
+            .unwrap()
+            .reverse_complement()
+            .unwrap();
+        request.reverse = OrderedPrimer::new("Mutagenic_rev", reverse.as_str()).unwrap();
+        request.binding_options.max_mismatches = 1;
+        request.binding_options.min_three_prime_exact = 4;
+        let report = request.execute().unwrap();
+        assert_eq!(report.primers[0].analysis.annealing.len(), 20);
+        assert!(report.primers[0].analysis.tm.is_none());
+        assert!(
+            report.primers[0]
+                .analysis
+                .tm_unavailable
+                .as_ref()
+                .unwrap()
+                .contains("mismatches")
+        );
+        assert!(report.primers[1].analysis.tm.is_some());
     }
 }

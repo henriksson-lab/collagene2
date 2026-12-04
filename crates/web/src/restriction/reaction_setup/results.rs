@@ -52,7 +52,7 @@ pub(crate) fn SetupEvidence(report: Arc<ConditionsReport>) -> impl IntoView {
                             {rows}
                             <button class="text-tool" disabled=current==0 on:click=move |_|page.set(current.saturating_sub(1))>"Previous unknowns"</button>
                             <span>{format!("Page {} of {pages}",current+1)}</span>
-                            <button class="text-tool" disabled=current+1>=pages on:click=move |_|page.set((current+1).min(pages-1))>"Next unknowns"</button>
+                            <button class="text-tool" disabled={current+1>=pages} on:click=move |_|page.set((current+1).min(pages-1))>"Next unknowns"</button>
                         }
                     }))}
                     <p>{format!("Context {} · report {} · component list complete {}",

@@ -271,14 +271,19 @@ impl Settings {
                 .iter()
                 .find(|entry| entry.component == row.input_id)
                 .map(|entry| &entry.preparation);
-            if let Some(super::preparation::Preparation::Pcr {
-                primers: Some(pair),
-                ..
-            }) = recipe
-            {
-                forward = pair.forward.clone();
-                reverse = pair.reverse.clone();
-            }
+            let generated = super::preparation::PrimerPair {
+                forward: super::preparation::OrderedPrimer::from_primer(&forward)?,
+                reverse: super::preparation::OrderedPrimer::from_primer(&reverse)?,
+            };
+            let pair = match recipe {
+                Some(super::preparation::Preparation::Pcr {
+                    primers: Some(pair),
+                    ..
+                }) => pair,
+                _ => &generated,
+            };
+            let captured = workflow.component(&row.input_id)?;
+            (forward, reverse) = pair.resolve(&input.molecule, captured.start, captured.end)?;
             let products = analysis::simulate_pcr_geometry(&input.molecule, &forward, &reverse)
                 .map_err(|error| error.to_string())?;
             let [product] = products.as_slice() else {

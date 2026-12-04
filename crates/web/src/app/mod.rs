@@ -2,6 +2,7 @@ use crate::reads::controller::{ReadReviewActions, ReadReviewState};
 use crate::viewer::sequence::editing::SequenceEditor;
 use crate::workspace::autosave::WorkspaceAutosave;
 use crate::workspace::tabs::{DocumentItems, DocumentTabs};
+use collagene_core::cloning::pcr::primer_mapping::ALIGNMENT_QUALIFIER;
 use collagene_core::documents::history::transition::{AnalysisOrigin, AnalysisProducer};
 use collagene_core::documents::reference_edit::Operation as ReferenceEdit;
 #[cfg(target_arch = "wasm32")]
@@ -1665,6 +1666,9 @@ pub fn App() -> impl IntoView {
             })
         })
     });
+    let mutation_editor =
+        crate::cloning::mutation_edit::view::Controller::new(session, workflows, contig_snapshot);
+    provide_context(mutation_editor);
     let commit_annotation_merge = Callback::new(
         move |(expected, actions): (
             collagene_core::material::lineage::EventBinding,
@@ -2189,10 +2193,16 @@ pub fn App() -> impl IntoView {
                                                 <crate::workspace::selection_menu::SelectionMenu menu=selection_menu workflows=workflows
                                                     on_annotation=Callback::new(move |()|{feature_for_editor.set(None);modal.set("feature");})
                                                     on_pcr=Callback::new(move |()|panel.set("pcr"))
+                                                    on_mutagenesis=Callback::new(move |capture| {
+                                                        if let Err(error) = mutation_editor.open(capture) {
+                                                            message.set(error);
+                                                        }
+                                                    })
                                                     on_assembly=Callback::new(move |()|assembly_visible.set(true))>
                                                     <crate::workspace::clipboard::ClipboardActions source=Memo::new(move|_|documents.with(|docs|recombination_source_info(&docs[active.get()]))) internal_clipboard source_selection=reference_copy_selection on_preview=preview_reference_paste molecule=molecule selection=selection selected_feature=selected_feature highlighted_spans locked=workspace_restoring epoch=workspace_epoch identity=Memo::new(move|_|documents.with(|docs|docs.get(active.get()).map(|doc|doc.id.clone()).unwrap_or_default())) on_commit=commit_annotations message=message/>
                                                 </crate::workspace::selection_menu::SelectionMenu>
                                                 <crate::workflow::view::WorkflowDocuments controller=workflows on_product=create_workflow_product/>
+                                                <crate::cloning::mutation_edit::view::MutationEditor controller=mutation_editor/>
                                                 <Show when=move||!has_open_document.get()&&workflows.active_id().is_none()><section class="empty-document-view" id="no-open-documents" tabindex="-1" aria-label="No open documents"><h2>"No documents open"</h2><p>"Use + above to add or import a document."</p></section></Show>
                                                 <div class="active-document" hidden=move||!has_open_document.get()||workflows.active_id().is_some() on:contextmenu=move |event|selection_menu.open(event,capture_workflow_component.run(())) id="active-sequence-document" role="tabpanel" aria-label="Active sequence document" tabindex="0">
                                                 <crate::restriction::digest::DigestProvenance molecule=molecule/>
@@ -2231,7 +2241,11 @@ pub fn App() -> impl IntoView {
                                                         let location=molecule.with_untracked(|m|selected_feature.get_untracked().and_then(|i|m.features.get(i).map(|f|f.location.clone()))).or_else(||{let parts=highlighted_spans.get_untracked();if parts.is_empty()||parts.len()>4096{return None;}Some(if parts.len()==1{Location::range(parts[0].0,parts[0].1)}else{Location::Join(parts.into_iter().map(|(a,b)|Location::range(a,b)).collect())})});
                                                         if let Some(location)=location{feature_for_editor.set(None);feature_initial_location.set(Some(location));modal_error.set(String::new());modal.set("feature");}
                                                     })
-                                                    on_mutation=Callback::new(move|()|match mutation_selection.run(()){Ok(seed)=>{mutation_seed.set(Some(seed));panel.set("mutagenesis");},Err(error)=>message.set(error)})
+                                                    on_mutation=Callback::new(move |()| {
+                                                        if let Err(error) = capture_workflow_component.run(()).and_then(|capture|mutation_editor.open(capture)) {
+                                                            message.set(error);
+                                                        }
+                                                    })
                                                     on_domestication=Callback::new(move|()|panel.set("domestication"))
                                                     on_primer=Callback::new(move|reverse:bool|{match pair_selection.run(()).and_then(|selection|selection.oligo(if reverse{"Reverse"}else{"Forward"},reverse,"")){Ok(oligo)=>{match oligo.primer(){Ok(primer)=>{pair_draft.update(|draft|if reverse{draft.reverse=oligo}else{draft.forward=oligo});primer_seed.set(Some(primer));panel.set("primers");},Err(error)=>message.set(error)}},Err(error)=>message.set(error)}})
                                                     on_edit=Callback::new(move|()|{if let Some((a,b))=selection.get_untracked(){edit_text.set(molecule.with_untracked(|m|m.sequence.as_str().get(a..b).unwrap_or_default().to_owned()));modal_error.set(String::new());modal.set("edit");}})
@@ -2335,7 +2349,7 @@ pub fn App() -> impl IntoView {
                     None => "Sequence exceeds this inspector's 10,000-symbol display limit; use a region/sequence export.".into(),
                 };
                 let selected_label = format!("Selected annotation · {} · {}", feature.label(), feature.kind);
-                let qualifier_count = feature.qualifiers.len();
+                let qualifier_count = feature.qualifiers.iter().filter(|(key,_)|key!=ALIGNMENT_QUALIFIER).count();
                 view! {
                     <details class="annotation-details" open>
                         <summary style="overflow-wrap:anywhere">{selected_label}</summary>
@@ -2361,7 +2375,7 @@ pub fn App() -> impl IntoView {
                         <details>
                             <summary>{format!("Annotation qualifiers · {qualifier_count}")}</summary>
                             {(qualifier_count > 200).then(|| view! { <p class="helper">"Showing the first 200 qualifiers."</p> })}
-                            <dl>{feature.qualifiers.into_iter().take(200).map(|(key, value)| view! {
+                            <dl>{feature.qualifiers.into_iter().filter(|(key,_)|key!=ALIGNMENT_QUALIFIER).take(200).map(|(key, value)| view! {
                                 <dt>{key}</dt><dd>{value.unwrap_or_else(|| "flag".into())}</dd>
                             }).collect_view()}</dl>
                         </details>

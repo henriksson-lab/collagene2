@@ -883,15 +883,25 @@ fn amplify(
     if let Operation::Pcr { template, .. } = &mut operation {
         *template = sources.template(component, steps)?;
     }
-    if let Some(primers) = primers {
-        primers.validate()?;
-        if let Operation::Pcr {
-            forward, reverse, ..
-        } = &mut operation
-        {
-            *forward = primers.forward.clone();
-            *reverse = primers.reverse.clone();
-        }
+    let input = workflow
+        .plan
+        .inputs
+        .iter()
+        .find(|input| input.id == component)
+        .ok_or("Captured source is unavailable.")?;
+    if let Operation::Pcr {
+        forward, reverse, ..
+    } = &mut operation
+    {
+        let generated = super::preparation::PrimerPair {
+            forward: super::preparation::OrderedPrimer::from_primer(forward)?,
+            reverse: super::preparation::OrderedPrimer::from_primer(reverse)?,
+        };
+        let captured = workflow.component(component)?;
+        (*forward, *reverse) =
+            primers
+                .unwrap_or(&generated)
+                .resolve(&input.molecule, captured.start, captured.end)?;
     }
     let Operation::Pcr {
         forward, reverse, ..
@@ -899,12 +909,6 @@ fn amplify(
     else {
         unreachable!("default PCR owner returns PCR")
     };
-    let input = workflow
-        .plan
-        .inputs
-        .iter()
-        .find(|input| input.id == component)
-        .ok_or("Captured source is unavailable.")?;
     let products = analysis::simulate_pcr(&input.molecule, forward, reverse)
         .map_err(|error| error.to_string())?;
     let expected = format!(
@@ -1785,7 +1789,7 @@ mod tests {
         workflow.validate().unwrap();
         checked(&workflow, &settings);
         let encoded = workflow.encode().unwrap();
-        assert!(encoded.starts_with(b"CG2WORKFLOW\x07"));
+        assert!(encoded.starts_with(b"CG2WORKFLOW\x08"));
         let restored = Workflow::decode(&encoded).unwrap();
         assert_eq!(restored.target().unwrap().sequence.as_str(), expected);
         assert_eq!(restored.encode().unwrap(), encoded);

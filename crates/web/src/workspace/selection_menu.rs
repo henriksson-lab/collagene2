@@ -69,6 +69,7 @@ pub fn SelectionMenu(
     workflows: Controller,
     on_annotation: Callback<()>,
     on_pcr: Callback<()>,
+    on_mutagenesis: Callback<Capture>,
     on_assembly: Callback<()>,
     children: Children,
 ) -> impl IntoView {
@@ -116,6 +117,10 @@ pub fn SelectionMenu(
                     <div class="context-submenu-actions">
                         <button role="menuitem" on:click=move |_|on_annotation.run(())>"Annotation…"</button>
                         <button role="menuitem" on:click=move |_|on_pcr.run(())>"PCR product…"</button>
+                        <button role="menuitem"
+                            disabled=move ||menu.state.with(|state|state.as_ref().and_then(|state|state.capture.as_ref()).is_none_or(|capture|capture.molecule.topology!=collagene_model::Topology::Circular))
+                            on:click=move |_|{if let Some(capture)=menu.state.get_untracked().and_then(|state|state.capture){on_mutagenesis.run(capture);}}
+                        >"PCR mutagenesis…"</button>
                         <button role="menuitem" on:click=move |_|on_assembly.run(())>"Assembly…"</button>
                     </div>
                 </details>

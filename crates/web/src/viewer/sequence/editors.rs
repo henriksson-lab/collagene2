@@ -1,4 +1,5 @@
 //! Document and feature editors commit against an explicit base revision.
+use collagene_core::cloning::pcr::primer_mapping::ALIGNMENT_QUALIFIER;
 use collagene_core::documents::reference_edit::Operation;
 use collagene_model::{Alphabet, Error, Feature, Location, Molecule, Topology};
 use leptos::prelude::*;
@@ -73,13 +74,21 @@ pub fn FeatureEditor(
             .iter()
             .position(|(key, value)| key == "label" && value.is_some())
     });
+    let visible_label_index = label_index.map(|index| {
+        original.as_ref().map_or(0, |feature| {
+            feature.qualifiers[..index]
+                .iter()
+                .filter(|(key, _)| key != ALIGNMENT_QUALIFIER)
+                .count()
+        })
+    });
     let initial: Vec<_> = original
         .as_ref()
         .map(|f| f.qualifiers.clone())
         .unwrap_or_default()
         .into_iter()
         .enumerate()
-        .filter(|(i, _)| Some(*i) != label_index)
+        .filter(|(i, (key, _))| Some(*i) != label_index && key != ALIGNMENT_QUALIFIER)
         .map(|(id, (key, value))| QualifierRow::new(id, key, value))
         .collect();
     let next = RwSignal::new(original.as_ref().map_or(0, |f| f.qualifiers.len()));
@@ -116,9 +125,10 @@ pub fn FeatureEditor(
                     },
                 )
             })
+            .filter(|(key, _)| key != ALIGNMENT_QUALIFIER)
             .collect();
         let new_label = label.get_untracked();
-        if let Some(i) = label_index {
+        if let Some(i) = visible_label_index {
             qualifiers.insert(i.min(qualifiers.len()), ("label".into(), Some(new_label)));
         } else if !new_label.trim().is_empty() && (index.is_none() || new_label != old_label) {
             qualifiers.insert(0, ("label".into(), Some(new_label)));
@@ -129,6 +139,23 @@ pub fn FeatureEditor(
             qualifiers,
             needs_review: review.get_untracked(),
         };
+        // Display alignment is derived data, not an editable qualifier. Retain
+        // its exact payload for primer edits; stale coordinates remain invalid
+        // in the renderer rather than being silently reinterpreted.
+        if feature.kind.eq_ignore_ascii_case("primer_bind") {
+            if let Some(original) = &original {
+                for (index, qualifier) in original
+                    .qualifiers
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, (key, _))| key == ALIGNMENT_QUALIFIER)
+                {
+                    feature
+                        .qualifiers
+                        .insert(index.min(feature.qualifiers.len()), qualifier.clone());
+                }
+            }
+        }
         if original
             .as_ref()
             .is_some_and(|f| f.location != feature.location)

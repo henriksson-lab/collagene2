@@ -316,7 +316,7 @@ pub(super) fn VariantGuideBatch(
                         view! { <details><summary>{format!("{:?}: {} / {} · {} hits · complete {}", screening.domain, screening.context_id, screening.guide_id, screening.report.hits.len(), screening.report.complete)}</summary><ul>{hits}</ul></details> }
                     }).collect_view()}
                     <button class="text-tool" disabled=start==0 on:click=move |_| page.set(start.saturating_sub(8))>"Previous contexts"</button>
-                    <button class="text-tool" disabled=start+8>=value.contexts.len() on:click=move |_| page.set(start+8)>"Next contexts"</button>
+                    <button class="text-tool" disabled={start+8>=value.contexts.len()} on:click=move |_| page.set(start+8)>"Next contexts"</button>
 
                 }
             })}

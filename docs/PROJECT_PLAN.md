@@ -2,7 +2,7 @@
 
 Current implementation priorities updated: 3 December 2026.
 
-Current internal formats: workflow 7, workflow session 2, worker 165, candidate 47, plan 45; scientific engine 52. Unsupported internal versions are rejected.
+Current internal formats: workflow 8, workflow session 3, worker 166, candidate 47, plan 45; scientific engine 53. Unsupported internal versions are rejected.
 
 Related research: [Open source molecular cloning software comparison](OPEN_SOURCE_LANDSCAPE.md). The survey is retained for context; its projects are not implementation foundations.
 
@@ -48,6 +48,29 @@ older development workflow/session versions are rejected without adapters.
 
 ### Automatic protocol and primer updates — current follow-up
 
+PCR mutagenesis enters from the sequence/map context menu into an independent
+edited-reference view. Native inverse-PCR design updates automatically; accepting
+the design adds its mapped primers to the source plasmid and opens a cloning
+workflow. Reopening its edit view changes the declared target without introducing
+another wizard or saved draft format. The original source event remains pinned.
+
+Standalone oligo annealing should leave the cloning wizard in the next focused
+workflow cleanup. Keep oligo annealing as a supported protocol operation; do not
+remove that capability during the current primer/protocol integration batch.
+
+Current edit batch: a primer is authored as one named full oligo. Native analysis
+infers actual template pairing for Tm, while the selected component defines the
+PCR synthesis interval. The editor keeps each primer's compact metrics beneath
+its sequence, removes duplicate direction/component labels and preserves edited
+names during generation. TOPO preparation updates from settings and native
+primer inference rather than a manual apply action. Protocol viewing must reveal
+the output or its specific missing settings; HTML/PDF artifacts use validated
+file extensions and retain useful generation errors. The source implementation
+passes110 focused native cases (85 core, three artifact-host,22 web model cases),
+including empty/short primer drafts, rotation-aware target admission and partial
+primer mappings. Formatting/layout checks pass. Graphical acceptance belongs to
+the user; matching frontend/server builds and staging precede preview updates.
+
 Wizard settings automatically regenerate the protocol whenever sufficiently defined;
 there is no protocol creation/undo step. The inline protocol remains accessible
 beside the wizard, and View protocol only expands its output. Create product saves
@@ -56,7 +79,7 @@ request/session guards, replacing the manual Analyze action. The intended-constr
 map remains stable instead of silently switching to a calculated-product map.
 Explicit custom experimental editing may return to retained builder data.
 
-Implemented and delivered on8082 with authentication disabled. Native validation
+The prior shared-workspace checkpoint was delivered on8082 with authentication disabled. Its native validation
 passes3,407 cases across22 affected harnesses, two desktop recovery fixtures and
 the catalogue doctest; six corrected assertions were rerun individually. Frontend,
 server, formatting/layout and staged-asset gates pass. CI corrections exercise

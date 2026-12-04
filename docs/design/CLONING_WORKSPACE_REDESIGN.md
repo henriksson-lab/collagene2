@@ -305,7 +305,7 @@ supported routes; direct protocol editing handles more unusual procedures.
 | Oligo annealing/insertion | One intended duplex with two oligo preparation inputs and a paired-strand preview; no fictitious consecutive construct pieces |
 | Golden Gate | Type IIS enzyme in header; fusion bases at junctions; relevant internal sites on component maps |
 | Gateway BP/LR | Whole-parent roles and attachment sites on components; retained product and reciprocal products in result area |
-| TOPO | One prepared-vector component and insert; material details only when needed; sequence alone does not establish activation |
+| TOPO | Choose the activated TA/directional vector type and actual vector-strand sources, then the insert template and complete primers. Native template alignment computes binding lengths; preparation updates automatically and invalidates the old product path when edited. Sequence alone does not establish activation. |
 | Overlap-extension PCR | Linear result, overlap junctions and outer amplification boundaries; native support bounds must be respected |
 | Standalone PCR/digest | Source/preparation/result with no invented assembly junction; additional builder authoring is a later integration task |
 | Domestication | Requested sequence changes plus real preparation of that component; preserve intentionally required sites |

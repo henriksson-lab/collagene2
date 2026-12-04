@@ -160,7 +160,10 @@ pub(super) fn dispatch(
             if request.revision().map_err(Error::Format)? != *context.revision {
                 return Err(Error::Format("Workflow primer source changed".into()));
             }
-            let report = request.execute().map_err(Error::Format)?;
+            let report = match request.execute() {
+                Ok(report) => report,
+                Err(error) => return Ok(AnalysisResult::Error(error)),
+            };
             report.validate_for(&request).map_err(Error::Format)?;
             Ok(AnalysisResult::WorkflowPrimers(report))
         }

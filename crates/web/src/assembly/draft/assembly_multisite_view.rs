@@ -459,7 +459,7 @@ pub fn MultisiteReview(
                         <button class="text-tool" disabled=page.get()==0
                             on:click=move |_|page.update(|page|*page=page.saturating_sub(1))>"Previous components"</button>
                         <span>{format!("Page {} of {pages}",page.get()+1)}</span>
-                        <button class="text-tool" disabled=page.get()+1>=pages
+                        <button class="text-tool" disabled={page.get()+1>=pages}
                             on:click=move |_|page.update(|page|*page=(*page+1).min(pages-1))>"Next components"</button>
                     </div>
                 }

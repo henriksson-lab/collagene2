@@ -42,9 +42,6 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
                         collagene_core::cloning::recombination::reference::Reaction::BP,
                     ),
                 )),
-                "mutagenesis" => Some(BuilderMethod::Mutagenesis(
-                    collagene_core::planning::workflow::mutagenesis::Settings::suggested(workflow),
-                )),
                 "annealing" => Some(BuilderMethod::Annealing(
                     collagene_core::planning::workflow::annealing::Settings::suggested(workflow)?,
                 )),
@@ -90,6 +87,10 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
     };
     view! {
         <div class="wf-controls">
+            <Show when=move ||matches!(handle.data().builder.and_then(|builder|builder.method),Some(BuilderMethod::Mutagenesis(_)))>
+                <strong>"PCR mutagenesis"</strong>
+            </Show>
+            <Show when=move ||!matches!(handle.data().builder.and_then(|builder|builder.method),Some(BuilderMethod::Mutagenesis(_)))>
             <label>"Method "<select aria-label="Cloning method" on:change=changed
                 prop:value=move ||match handle.data().builder.and_then(|b|b.method) {
                     None => "",
@@ -115,9 +116,9 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
                 <option value="ta">"TA cloning"</option>
                 <option value="topo">"TOPO"</option>
                 <option value="gateway">"Gateway"</option>
-                <option value="mutagenesis">"PCR mutagenesis"</option>
                 <option value="annealing">"Oligo annealing"</option>
             </select></label>
+            </Show>
             <Show when=move ||handle.data().builder.as_ref().is_some_and(|b|matches!(b.method,Some(BuilderMethod::Overlap(_))))>
                 <label>"Overlap "<input type="number" min="12" max="80" aria-label="Overlap length" on:change=change_overlap
                     prop:value=move ||handle.data().builder.and_then(|b|b.method).and_then(|method|match method {BuilderMethod::Overlap(settings)=>Some(settings.overlap), _=>None}).unwrap_or(20)/>" bp"</label>
@@ -131,12 +132,18 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
 
 #[component]
 pub(super) fn MethodDetails(handle: Handle) -> impl IntoView {
+    let mutation_editor = use_context::<crate::cloning::mutation_edit::view::Controller>();
     view! {
         <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Topo(_)))>
-            <super::topo_controls::TopoControls handle/>
+            <super::topo::view::TopoControls handle/>
         </Show>
         <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Mutagenesis(_)))>
-            <super::mutagenesis_view::MutagenesisControls handle/>
+            <button class="text-tool" disabled=move ||handle.controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).is_none_or(|entry|entry.running||entry.assessment.as_ref().is_none_or(|assessment|assessment.protocol_target.is_none())))
+                on:click=move |_|{
+                    if let Some(editor)=mutation_editor {
+                        if let Err(message)=editor.edit(handle){handle.error(message);}
+                    } else {handle.error("The mutation editor is unavailable.".into());}
+                }>"Edit mutation…"</button>
         </Show>
         <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Recombination(_)))>
             <super::recombination_view::RecombinationControls handle/>
@@ -144,7 +151,7 @@ pub(super) fn MethodDetails(handle: Handle) -> impl IntoView {
         <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Annealing(_)))>
             <super::annealing_view::AnnealingControls handle/>
         </Show>
-        <super::primer_controls::PrimerControls handle/>
+        <super::primers::view::PrimerControls handle/>
     }
 }
 

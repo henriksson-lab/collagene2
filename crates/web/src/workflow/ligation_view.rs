@@ -247,7 +247,7 @@ pub(super) fn PartDetails(handle: Handle, id: String) -> impl IntoView {
                 <SuppliedControls form/>
             </Show>
             <Show when=move ||matches!(form.current(),Some(Preparation::Pcr{..}))>
-                <super::primer_controls::ComponentPrimers handle id=form.component.get_value()/>
+                <super::primers::view::ComponentPrimers handle id=form.component.get_value()/>
             </Show>
             <Show when=move ||matches!(form.current(),Some(Preparation::Digest{..}|Preparation::Supplied{..}))>
                 <PreparationMethylation form/>

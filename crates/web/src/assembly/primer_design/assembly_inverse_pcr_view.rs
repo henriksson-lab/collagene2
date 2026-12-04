@@ -357,7 +357,7 @@ pub fn InversePcrPreparationView(
             view!{<section class="assembly-inverse-pcr-proposal"><p>{text}</p>
                 <ol><li>"PCR from the circular source"</li><li>"Phosphorylate both amplicon 5′ ends"</li><li>"Ligate the amplicon into a circle"</li></ol>
                 {saved.with_value(|proposal| crate::cloning::preparation::template_treatment::view::evidence(&proposal.verification))}
-                <table><thead><tr><th>"Primer"</th><th>"Primer sequence"</th></tr></thead><tbody>
+                <table class="primer-analysis-table"><thead><tr><th scope="col">"Primer"</th><th scope="col">"Primer sequence"</th></tr></thead><tbody>
                     <tr><td>"Forward"</td><td><pre>{saved.with_value(|p|p.preparation.forward.ordered_sequence())}</pre></td></tr>
                     <tr><td>"Reverse"</td><td><pre>{saved.with_value(|p|p.preparation.reverse.ordered_sequence())}</pre></td></tr>
                 </tbody></table>

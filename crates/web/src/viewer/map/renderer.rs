@@ -192,6 +192,7 @@ struct State {
     revision: String,
     interaction_context: String,
     geometry: PreparedGeometry,
+    primer_annotations: crate::viewer::primer_annotations::Cache,
     feature_lanes: Vec<usize>,
     lane_overflow: usize,
     hidden_features: BTreeSet<usize>,
@@ -520,6 +521,20 @@ impl State {
                 }
             }
         }
+        for (ordinal, feature) in self.geometry.located.iter().enumerate() {
+            self.primer_annotations.draw_map(
+                ctx,
+                feature.index,
+                self.feature_lanes[ordinal],
+                view,
+                self.molecule.sequence.len(),
+                feature
+                    .spans
+                    .first()
+                    .map(|(start, _, _)| *start)
+                    .unwrap_or(0),
+            );
+        }
         self.pcr_hits = self
             .pcr_overlay
             .as_ref()
@@ -733,6 +748,7 @@ impl MapRenderer {
         let (geometry, feature_lanes, lane_overflow) = prepared.unwrap_or_default();
         let terminals = prepare_terminals(&molecule, &geometry);
         let annotation_total = molecule.features.len();
+        let primer_annotations = crate::viewer::primer_annotations::Cache::prepare(&molecule);
         // A failed borrowed geometry guard must not be followed by a rich-model hash.
         let revision = if geometry_valid {
             molecule.revision()
@@ -791,6 +807,7 @@ impl MapRenderer {
             interaction_context: String::new(),
             molecule,
             geometry,
+            primer_annotations,
             feature_lanes,
             lane_overflow,
             hidden_features: BTreeSet::new(),
@@ -858,6 +875,8 @@ impl MapRenderer {
                 state.feature_lanes = lanes;
                 state.lane_overflow = overflow;
                 state.terminals = prepare_terminals(molecule, &state.geometry);
+                state.primer_annotations =
+                    crate::viewer::primer_annotations::Cache::prepare(molecule);
                 state.annotation_source_total = molecule.features.len();
                 state.annotation_total = molecule
                     .features

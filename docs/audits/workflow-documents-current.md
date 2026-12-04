@@ -1,5 +1,55 @@
 # Workflow documents priorities 1–6 — 3 December 2026
 
+## Full-oligo and sequence-first mutagenesis batch — 4 December 2026
+
+Primer authoring now stores one name and full DNA oligo. Native preparation
+derives its synthesis interval from the captured component; thermodynamic
+analysis additionally includes any template-matching 5′ bases. The distinction
+preserves the exact-PCR simulator's existing overlap/multiturn limits without
+trusting a user-edited partition. Native ambiguity and mismatch rules remain
+explicit. The Gibson name-overwrite defect is corrected.
+
+Workflow primer cards replace the wide table. Remaining shared primer tables
+have headers, cell borders and wrapping oligos. TOPO uses the same native primer
+inference lifecycle and automatically replaces its preparation after edits.
+Its prepared vector-type selector is a user declaration, not inferred activation
+evidence from an ordinary imported sequence.
+
+The sequence/map context menu opens an independent target editor for PCR
+mutagenesis. Existing native mutation-intent/inverse-PCR owners generate the
+design. Publication stages source primer annotations and workflow admission
+before installing either; source DNA remains unchanged. Persisted bounded primer
+alignments distinguish identical bases, substitutions, insertions and deletions.
+Sequence/map renderers cache checked glyphs rather than aligning during scrolling.
+The older standalone mutagenesis wizard view is deleted. Standalone oligo
+annealing leaves the wizard in a later cleanup; its protocol operation remains.
+
+Current formats are workflow8/session3/worker166/science53; candidate47 and plan45
+are unchanged. Earlier workflow/session encodings are rejected, without migration
+or deleting their saved bytes. The preview database must be preserved.
+
+Focused native verification passes110 distinct cases:85 core workflow/session,
+protocol and mapping cases, three real HTML/PDF artifact prepare/fetch cases,
+and22 web model cases. Empty and short authoring drafts remain editable while
+native inference requires eight bases; rotated circular products are admitted
+only through the native independent-target comparison. The new primer and TOPO
+models are registered in the native harness rather than hidden in WASM-only view
+modules. Full formatting and layout checks pass (1,902 Rust files,351 directories,
+zero violations/warnings). Deployment requires the complete matching browser
+bundle and native host, with static payload/leaked-token staging checks; the
+user supplies graphical acceptance.
+
+## Primer/protocol display correction — 4 December 2026
+
+The literal `= ...` code beside a PCR step came from an unbraced `>=`
+comparison in a Leptos attribute. The parser treated `>` as the tag boundary
+and rendered the remaining Rust tokens as text. The exact string was confirmed
+in the deployed WASM without browser or HTTP checks. Twelve affected attributes
+across nine workflow, search, annotation, restriction and alignment view files
+now use explicit braces; the scientific identities are unchanged. The redundant
+workflow-status “Product created” message is removed. Final batch compilation
+and delivery remain part of the current integration work.
+
 ## Automatic-protocol follow-up
 
 The wizard now generates its protocol automatically once its settings suffice.

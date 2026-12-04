@@ -283,15 +283,25 @@ impl Host {
         // session while this lease retains its quota until execution completes.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             if session.closed.load(Ordering::Acquire) {
-                return Err(());
+                return Err(String::new());
             }
             match task {
-                Task::Library => collagene_library_sharing::service::process(bytes).map_err(|_| ()),
+                Task::Library => {
+                    collagene_library_sharing::service::process(bytes).map_err(|_| String::new())
+                }
                 Task::Science | Task::PrepareArtifact => session
                     .engine
                     .lock()
-                    .map_err(|_| ())
-                    .and_then(|mut engine| engine.process_request(bytes).map_err(|_| ())),
+                    .map_err(|_| String::new())
+                    .and_then(|mut engine| {
+                        engine.process_request(bytes).map_err(|error| {
+                            if matches!(task, Task::PrepareArtifact) {
+                                error.to_string()
+                            } else {
+                                String::new()
+                            }
+                        })
+                    }),
             }
         }));
         let prepared = match (&result, admission) {
@@ -302,6 +312,9 @@ impl Host {
                         Err(artifact::Rejection::Code(ErrorCode::Unavailable))
                     }),
             ),
+            (Ok(Err(message)), Some(_)) if !message.is_empty() => {
+                Some(Err(artifact::Rejection::Message(message.clone())))
+            }
             (_, Some(_)) => Some(Err(artifact::Rejection::Code(ErrorCode::Invalid))),
             _ => None,
         };

@@ -1,4 +1,5 @@
 //! Source-bound batch annotation editing and separate local visibility controls.
+use collagene_core::cloning::pcr::primer_mapping::ALIGNMENT_QUALIFIER;
 use collagene_core::sequence::annotations::batch::{ColorEdit, Request};
 use collagene_model::Molecule;
 use leptos::prelude::*;
@@ -86,7 +87,11 @@ pub fn AnnotationTable(
                     location: collagene_model::annotations::insdc::location_text(&feature.location)
                         .unwrap_or_else(|e| format!("Unresolved location: {e}")),
                     review: feature.needs_review,
-                    qualifiers: feature.qualifiers.len(),
+                    qualifiers: feature
+                        .qualifiers
+                        .iter()
+                        .filter(|(key, _)| key != ALIGNMENT_QUALIFIER)
+                        .count(),
                 })
                 .collect::<Vec<_>>()
         })

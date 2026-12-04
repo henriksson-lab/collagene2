@@ -307,7 +307,7 @@ pub(crate) fn MergeReview(
                     {rows}
                     <button class="text-tool" disabled=current == 0 on:click=move |_| page.set(current.saturating_sub(1))>"Previous proposals"</button>
                     <span>{format!("Page {} of {pages}", current + 1)}</span>
-                    <button class="text-tool" disabled=current + 1 >= pages on:click=move |_| page.set((current + 1).min(pages - 1))>"Next proposals"</button>
+                    <button class="text-tool" disabled={current + 1 >= pages} on:click=move |_| page.set((current + 1).min(pages - 1))>"Next proposals"</button>
                     <p class="helper">"Choose a decision for each proposal, then apply the merge."</p>
                     <details><summary>"What these choices mean"</summary>
                         <p>"Append creates an annotation requiring review. Skip changes nothing.
@@ -375,7 +375,7 @@ fn MergeCandidate(
                         {rows}
                         <button class="text-tool" disabled=current == 0 on:click=move |_| page.set(current.saturating_sub(1))>"Previous relationships"</button>
                         <span>{format!("Page {} of {pages}", current + 1)}</span>
-                        <button class="text-tool" disabled=current + 1 >= pages on:click=move |_| page.set((current + 1).min(pages - 1))>"Next relationships"</button>
+                        <button class="text-tool" disabled={current + 1 >= pages} on:click=move |_| page.set((current + 1).min(pages - 1))>"Next relationships"</button>
                     }
                 })}
             </details>

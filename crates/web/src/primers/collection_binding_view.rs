@@ -440,12 +440,12 @@ fn CollectionResults(
     };
     view! {
         <div class="primer-collection-results">
-            <table>
+            <table class="primer-analysis-table">
                 <thead>
                     <tr>
-                        <th>"Oligo"</th>
-                        <th>"Completion"</th>
-                        <th>"Endpoints examined"</th>
+                        <th scope="col">"Oligo"</th>
+                        <th scope="col">"Completion"</th>
+                        <th scope="col">"Endpoints examined"</th>
                     </tr>
                 </thead>
                 <tbody>{progress}</tbody>

@@ -19,19 +19,17 @@ mod ligation_view;
 #[cfg(target_arch = "wasm32")]
 mod method_view;
 #[cfg(target_arch = "wasm32")]
-mod mutagenesis_view;
-#[cfg(target_arch = "wasm32")]
 mod recombination_view;
 
 #[cfg(target_arch = "wasm32")]
 mod enzyme_view;
 
-#[cfg(target_arch = "wasm32")]
-mod primer_controls;
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod primers;
 #[cfg(target_arch = "wasm32")]
 mod stage_editor;
-#[cfg(target_arch = "wasm32")]
-mod topo_controls;
+#[cfg(any(target_arch = "wasm32", test))]
+mod topo;
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod products;

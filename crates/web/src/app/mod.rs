@@ -206,34 +206,19 @@ pub fn App() -> impl IntoView {
             return None;
         }
         let epoch = workspace_epoch.get_untracked();
-        documents.with_untracked(|docs| {
-            let doc = docs.iter().find(|doc| doc.id == id)?;
-            if doc.molecule.sequence.alphabet() != Alphabet::Dna {
-                return None;
-            }
-            let capture = crate::workflow::view::Capture {
-                molecule: doc.molecule.clone(),
-                document: doc.id.clone(),
-                event: doc.head_event().to_string(),
-                range: None,
-            };
-            Some(crate::workspace::component_transfer::SendComponent::new(
-                move |destination| {
-                    if workspace_epoch.get_untracked() == epoch
-                        && !workspace_restoring.get_untracked()
-                    {
-                        workflows.send(destination, capture.clone());
-                    }
-                },
-            ))
-        })
+        let capture = session.workflow_capture_document(&id, None).ok()?;
+        Some(crate::workspace::component_transfer::SendComponent::new(
+            move |destination| {
+                if workspace_epoch.get_untracked() == epoch && !workspace_restoring.get_untracked()
+                {
+                    workflows.send(destination, capture.clone());
+                }
+            },
+        ))
     });
-    let send_document_component = Callback::new(move |(destination, id): (Option<u64>, String)| {
-        if let Some(source) = component_source.run(id) {
-            source.run(destination);
-        } else {
-            workflows.message.set("Choose a DNA document.".into());
-        }
+    let send_document_component = Callback::new(move |(destination,id):(Option<u64>,String)| -> crate::library::library_view::LocalResult<()> {
+        let capture=session.workflow_capture_document(&id,None);
+        Box::pin(async move {workflows.send_capture_wait(destination,capture?).await})
     });
     let tabs = DocumentTabs::new(session, open_tabs, workflow_items);
     let has_open_document = tabs.has_open_document;
@@ -676,9 +661,13 @@ pub fn App() -> impl IntoView {
     );
     // Optional browser tools reuse the same exact-event navigation command as
     // the editor. No document/capsule copy or scientific job runs at registration.
+    let workflow_tools = crate::ai::web_mcp_workflow::Bridge::new(workflows, session);
     crate::ai::web_mcp::install(Callback::new(move |(tool, arguments): (String, String)| {
         if workspace_restoring.get_untracked() {
             return Err("The workspace is still loading.".into());
+        }
+        if tool.starts_with("collagene_workflow_") {
+            return workflow_tools.execute(&tool, &arguments);
         }
         use crate::ai::web_mcp_assembly as assembly;
         use crate::ai::web_mcp_assembly::bridge::Command;
@@ -2118,20 +2107,8 @@ pub fn App() -> impl IntoView {
         {
             return Err("Choose one continuous sequence range.".into());
         }
-        documents.with_untracked(|docs| {
-            let doc = docs
-                .get(active.get_untracked())
-                .ok_or("No active document")?;
-            if doc.molecule.sequence.alphabet() != Alphabet::Dna {
-                return Err("Choose a DNA document.".into());
-            }
-            Ok(crate::workflow::view::Capture {
-                molecule: doc.molecule.clone(),
-                document: doc.id.clone(),
-                event: doc.head_event().to_string(),
-                range: selection.get_untracked().filter(|(a, b)| a < b),
-            })
-        })
+        session
+            .workflow_capture_active(selection.get_untracked().filter(|(start, end)| start < end))
     });
     Effect::new(move |_| {
         let _ = selection.get();
@@ -2772,7 +2749,7 @@ pub fn App() -> impl IntoView {
                                                     let epoch=workspace_epoch.get_untracked();
                                                     let apply=move|deferred:bool|{if workspace_epoch.try_get_untracked()!=Some(epoch)||workspace_restoring.try_get_untracked().unwrap_or(true){return;}if !documents.with_untracked(|docs|docs.get(active.get_untracked()).is_some_and(|doc|doc.id==id&&doc.head_event()==event)){return;}if deferred&&(selection.get_untracked().is_some()||selected_feature.get_untracked().is_some()||search_regions.get_untracked().is_some()){return;}batch(||{selected_feature.set(None);selection.set(if parts.len()==1{parts.first().copied()}else{None});search_regions.set(Some((revision,parts)));});};
                                                     modal.set("");if active.get_untracked()==index&&has_open_document.get_untracked(){apply(false);}else{active.set(index);let frame=wasm_bindgen::closure::Closure::once_into_js(move||apply(true));if let Some(window)=web_sys::window(){let _=window.request_animation_frame(frame.unchecked_ref());}}})/>
-                                            })}</Show><Show when=move||modal.get()=="import"><p>"Paste GenBank, GenPept, UniProt, EMBL, FASTA, or plain DNA. No project setup needed."</p><button class="button secondary" disabled=move||workspace_restoring.get() on:click=move|_|{let text=import_text.get_untracked();if !text.trim_start_matches('\u{feff}').trim_start().starts_with('>'){modal_error.set("Paste FASTA records beginning with > before choosing their alphabet.".into());return;}pending_compat_import.set(Some((std::sync::Arc::new(text.into_bytes()),"Pasted FASTA".into(),collagene_core::formats::sequence::file_service::ImportReview::Fasta(None))));modal_error.set(String::new());modal.set("compat_import");}>"Choose FASTA alphabet"</button><textarea aria-label="Sequence input" rows="12" prop:value=move||import_text.get() on:input=move|e|import_text.set(event_target_value(&e)) placeholder=">my_sequence\nACGT…"></textarea><button class="button primary" on:click=move|_|{let text=import_text.get_untracked();if text.starts_with("##fileformat=VCF"){if text.len()>16*1024*1024{modal_error.set("Variant source exceeds the 16 MiB browser profile.".into());return;}pending_variants.set(Some((std::sync::Arc::new(text.into_bytes()),collagene_core::review::variants::session::FileFormat::Vcf,"pasted.vcf".into())));modal_error.set(String::new());modal.set("variants");return;}if [b"@HD\t".as_slice(),b"@SQ\t".as_slice(),b"@RG\t".as_slice(),b"@PG\t".as_slice(),b"@CO\t".as_slice()].iter().any(|prefix|text.as_bytes().starts_with(prefix)){if text.len()>collagene_core::review::reads::session::MAX_SOURCE_BYTES{modal_error.set("This browser read-alignment profile accepts sources up to 16 MiB.".into());return;}pending_read_alignment.set(Some((std::sync::Arc::new(text.into_bytes()),collagene_core::review::reads::session::FileFormat::Sam,"pasted.sam".into())));modal_error.set(String::new());modal.set("read_alignments");return;}if text.as_bytes().first()==Some(&b'@'){pending_fastq.set(Some(std::sync::Arc::new(text.into_bytes())));fastq_encoding.set(None);modal.set("fastq");return;}let epoch=workspace_epoch.get_untracked();let expected=text.clone();spawn_local(async move {let result=crate::io::native_files::import_text(text).await;if workspace_epoch.get_untracked()!=epoch||workspace_restoring.get_untracked()||modal.get_untracked()!="import"||import_text.get_untracked()!=expected{return;}match result {Ok(report)=>{if let Err(error)=session.add_documents(report.molecules){modal_error.set(error);return;}message.set(report.warnings.join(" "));modal.set("");import_text.set(String::new());},Err(error)=>modal_error.set(error)}});}>"Open sequence"</button></Show><Show when=move||modal.get()=="migration"><crate::io::migration::MigrationImport snapshot=contig_snapshot validate=validate_workspace_frame on_restore=apply_imported_workspace epoch=workspace_epoch locked=Signal::derive(move||workspace_restoring.get())/></Show><Show when=move||modal.get()=="url"><crate::io::source_import::SourceImport on_import={let epoch=workspace_epoch.get_untracked();Callback::new(move |report:formats::ImportReport|{if epoch!=workspace_epoch.get_untracked(){return Err("The workspace changed during retrieval. Import the source again in this workspace.".into());}session.add_documents(report.molecules)?;message.set(report.warnings.join(" "));modal.set("");Ok(())})}/></Show><Show when=move||modal.get()=="feature"><crate::viewer::sequence::editors::FeatureEditor molecule=molecule.get_untracked() index=feature_for_editor.get_untracked() selection=selection.get_untracked() initial_location=feature_initial_location.get_untracked() on_commit=Callback::new(move|(base,actions):(String,Vec<ReferenceEdit>)|{session.commit_document(&base,actions)?;modal.set("");Ok(())})/></Show><Show when=move||matches!(modal.get(),"protein_genpept"|"protein_uniprot")>{move||{let profile=if modal.get()=="protein_genpept"{collagene_core::formats::protein::Profile::GenPept}else{collagene_core::formats::protein::Profile::UniProt};let guard=session.export_context_guard();view!{<crate::biology::protein_export::ProteinExportDialog source=molecule.get_untracked() profile guard on_saved=Callback::new(move|notice:String|{if message.try_get_untracked().is_some(){message.set(notice);}})/>}}}</Show>
+                                            })}</Show><Show when=move||modal.get()=="import"><p>"Paste GenBank, GenPept, UniProt, EMBL, FASTA, or plain DNA. No project setup needed."</p><button class="button secondary" disabled=move||workspace_restoring.get() on:click=move|_|{let text=import_text.get_untracked();if !text.trim_start_matches('\u{feff}').trim_start().starts_with('>'){modal_error.set("Paste FASTA records beginning with > before choosing their alphabet.".into());return;}pending_compat_import.set(Some((std::sync::Arc::new(text.into_bytes()),"Pasted FASTA".into(),collagene_core::formats::sequence::file_service::ImportReview::Fasta(None))));modal_error.set(String::new());modal.set("compat_import");}>"Choose FASTA alphabet"</button><textarea aria-label="Sequence input" rows="12" prop:value=move||import_text.get() on:input=move|e|import_text.set(event_target_value(&e)) placeholder=">my_sequence\nACGT…"></textarea><button class="button primary" on:click=move|_|{let text=import_text.get_untracked();if text.starts_with("##fileformat=VCF"){if text.len()>16*1024*1024{modal_error.set("Variant source exceeds the 16 MiB browser profile.".into());return;}pending_variants.set(Some((std::sync::Arc::new(text.into_bytes()),collagene_core::review::variants::session::FileFormat::Vcf,"pasted.vcf".into())));modal_error.set(String::new());modal.set("variants");return;}if [b"@HD\t".as_slice(),b"@SQ\t".as_slice(),b"@RG\t".as_slice(),b"@PG\t".as_slice(),b"@CO\t".as_slice()].iter().any(|prefix|text.as_bytes().starts_with(prefix)){if text.len()>collagene_core::review::reads::session::MAX_SOURCE_BYTES{modal_error.set("This browser read-alignment profile accepts sources up to 16 MiB.".into());return;}pending_read_alignment.set(Some((std::sync::Arc::new(text.into_bytes()),collagene_core::review::reads::session::FileFormat::Sam,"pasted.sam".into())));modal_error.set(String::new());modal.set("read_alignments");return;}if text.as_bytes().first()==Some(&b'@'){pending_fastq.set(Some(std::sync::Arc::new(text.into_bytes())));fastq_encoding.set(None);modal.set("fastq");return;}let epoch=workspace_epoch.get_untracked();let expected=text.clone();spawn_local(async move {let result=crate::io::native_files::import_text(text).await;if workspace_epoch.get_untracked()!=epoch||workspace_restoring.get_untracked()||modal.get_untracked()!="import"||import_text.get_untracked()!=expected{return;}match result {Ok(report)=>{if let Err(error)=session.add_documents(report.molecules){modal_error.set(error);return;}message.set(report.warnings.join(" "));modal.set("");import_text.set(String::new());},Err(error)=>modal_error.set(error)}});}>"Open sequence"</button></Show><Show when=move||modal.get()=="migration"><crate::io::migration::MigrationImport destination=Signal::derive(move||native_destination.get()) snapshot=contig_snapshot validate=validate_workspace_frame on_restore=apply_imported_workspace epoch=workspace_epoch locked=Signal::derive(move||workspace_restoring.get())/></Show><Show when=move||modal.get()=="url"><crate::io::source_import::SourceImport on_import={let epoch=workspace_epoch.get_untracked();Callback::new(move |report:formats::ImportReport|{if epoch!=workspace_epoch.get_untracked(){return Err("The workspace changed during retrieval. Import the source again in this workspace.".into());}session.add_documents(report.molecules)?;message.set(report.warnings.join(" "));modal.set("");Ok(())})}/></Show><Show when=move||modal.get()=="feature"><crate::viewer::sequence::editors::FeatureEditor molecule=molecule.get_untracked() index=feature_for_editor.get_untracked() selection=selection.get_untracked() initial_location=feature_initial_location.get_untracked() on_commit=Callback::new(move|(base,actions):(String,Vec<ReferenceEdit>)|{session.commit_document(&base,actions)?;modal.set("");Ok(())})/></Show><Show when=move||matches!(modal.get(),"protein_genpept"|"protein_uniprot")>{move||{let profile=if modal.get()=="protein_genpept"{collagene_core::formats::protein::Profile::GenPept}else{collagene_core::formats::protein::Profile::UniProt};let guard=session.export_context_guard();view!{<crate::biology::protein_export::ProteinExportDialog source=molecule.get_untracked() profile guard on_saved=Callback::new(move|notice:String|{if message.try_get_untracked().is_some(){message.set(notice);}})/>}}}</Show>
                     <Show when=move||modal.get()=="compat_import">{move||pending_compat_import.get().map(|(source,name,profile)|{
                         let selected=source.clone();let context=session.export_context_guard();
                         let guard=Callback::new(move|()|{context.run(())?;if modal.get_untracked()!="compat_import"{return Err("The import review closed.".into());}if !pending_compat_import.with_untracked(|p|p.as_ref().is_some_and(|(current,_,_)|std::sync::Arc::ptr_eq(current,&selected))){return Err("The selected import source changed; reopen its review.".into());}Ok(())});

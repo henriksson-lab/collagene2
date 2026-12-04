@@ -187,15 +187,23 @@ fn candidate_equal(a: &Candidate, b: &Candidate) -> Result<bool, ImportError> {
     Ok(serde_json::to_writer(&mut other, b).is_ok() && other.offset == first.0.len())
 }
 #[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Copy)]
+enum ClosurePolicy {
+    Publication,
+    Read,
+    Private,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn exact_closure(
     fetched: &Workspace,
     selected: &Selection,
-    private_local: bool,
+    policy: ClosurePolicy,
 ) -> Result<(), ImportError> {
-    let inventory = if private_local {
-        crate::inspect_private_document_closure(fetched, selected)
-    } else {
-        inspect_document_closure(fetched, selected)
+    let inventory = match policy {
+        ClosurePolicy::Private => crate::inspect_private_document_closure(fetched, selected),
+        ClosurePolicy::Publication => inspect_document_closure(fetched, selected),
+        ClosurePolicy::Read => crate::inspect_document_closure_for_read(fetched, selected),
     }
     .map_err(|_| ImportError::InvalidClosure)?;
     if fetched.active_document != selected.document_id
@@ -267,7 +275,24 @@ pub fn merge_document_closure(
     selected: &Selection,
     options: &ImportOptions,
 ) -> Result<ImportReport, ImportError> {
-    merge_inner(local, fetched, selected, options, false)
+    merge_inner(
+        local,
+        fetched,
+        selected,
+        options,
+        ClosurePolicy::Publication,
+    )
+}
+/// Read an already received remote closure. Native/SBOL ownership remains
+/// exact; reading foreign originals never grants re-publication authority.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn merge_document_closure_for_read(
+    local: &Workspace,
+    fetched: &Workspace,
+    selected: &Selection,
+    options: &ImportOptions,
+) -> Result<ImportReport, ImportError> {
+    merge_inner(local, fetched, selected, options, ClosurePolicy::Read)
 }
 /// Trusted native-local counterpart. Scope validation allows exact private SBOL
 /// originals, but every immutable collision, head CAS and bookmark check is the
@@ -279,7 +304,7 @@ pub fn merge_private_document_closure(
     selected: &Selection,
     options: &ImportOptions,
 ) -> Result<ImportReport, ImportError> {
-    merge_inner(local, fetched, selected, options, true)
+    merge_inner(local, fetched, selected, options, ClosurePolicy::Private)
 }
 #[cfg(not(target_arch = "wasm32"))]
 fn merge_inner(
@@ -287,13 +312,13 @@ fn merge_inner(
     fetched: &Workspace,
     selected: &Selection,
     options: &ImportOptions,
-    private_local: bool,
+    policy: ClosurePolicy,
 ) -> Result<ImportReport, ImportError> {
     local.validate().map_err(|_| ImportError::InvalidLocal)?;
     fetched
         .validate()
         .map_err(|_| ImportError::InvalidFetched)?;
-    exact_closure(fetched, selected, private_local)?;
+    exact_closure(fetched, selected, policy)?;
     let incoming = fetched
         .documents
         .iter()

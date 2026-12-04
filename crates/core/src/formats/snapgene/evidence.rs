@@ -508,7 +508,17 @@ impl Evidence {
     /// molecule do not turn these source records into current binding evidence.
     pub fn from_original(molecule: &collagene_model::Molecule) -> Result<Self, Error> {
         let bytes = super::original_snapgene_bytes(molecule)?;
-        let imported = super::import_snapgene(&bytes)?;
+        let declared = match molecule
+            .metadata
+            .get("source:snapgene:import_topology")
+            .map(String::as_str)
+        {
+            Some("linear") => Some(Topology::Linear),
+            Some("circular") => Some(Topology::Circular),
+            None => None,
+            _ => return Err(malformed("invalid SnapGene import topology declaration")),
+        };
+        let imported = super::import_with_topology(&bytes, declared)?;
         let text = imported.molecules[0]
             .metadata
             .get(METADATA_KEY)

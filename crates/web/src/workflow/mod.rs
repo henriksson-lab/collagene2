@@ -40,3 +40,9 @@ mod readiness;
 mod reagents;
 #[cfg(target_arch = "wasm32")]
 mod review_view;
+
+#[cfg(any(target_arch = "wasm32", test))]
+mod admission;
+
+#[cfg(any(target_arch = "wasm32", test))]
+mod collection;

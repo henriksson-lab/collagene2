@@ -6,6 +6,7 @@ use crate::cloning::recombination::reference::{self, Reaction};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
     pub reaction: Reaction,
@@ -292,6 +293,7 @@ impl Settings {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct SourceChoice {
     pub component: String,
@@ -303,6 +305,7 @@ pub struct SourceChoice {
     pub suffix: String,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ProductChoice {
     pub component_id: usize,
@@ -321,6 +324,7 @@ pub struct ProductChoice {
     pub proposed: Vec<ProposedPiece>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub enum ProposedPiece {
     Source {
@@ -334,6 +338,7 @@ pub enum ProposedPiece {
     },
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct CandidateChoice {
     pub id: usize,
@@ -343,6 +348,7 @@ pub struct CandidateChoice {
     pub products: Vec<ProductChoice>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Choices {
     pub geometry_revision: String,

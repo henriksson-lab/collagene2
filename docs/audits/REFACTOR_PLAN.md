@@ -15,18 +15,17 @@ type and its meaningful implementations together. Prefer inherent methods for
 operations that own or query its invariants. Split by genuine domain or
 lifecycle boundaries, never arbitrary chunks or a desire to hit a line count.
 
-The current repository gate covers **1,917 Rust files / 353 directories**, with
-**zero violations and zero 3,000-line warnings**. App is the largest source owner
-at **2,891 lines**; PDF layout is 2,708 and native operation verification is 2,705.
-`core/tests/formats/sequences` and `mcp/tests/analysis` each have **20** direct Rust
-files. Web workspace has 18. Group cohesive domains before adding more siblings.
+The audit baseline gate covered **1,917 Rust files / 353 directories**. The current
+fix batch has **1,927 Rust files / 355 directories**, zero violations and zero
+3,000-line warnings. App now retains wiring while WorkspaceSession owns capture
+bindings; cohesive SnapGene and comparison suites have directory headroom.
 
 This review used source inspection and `scripts/check_rust_layout.py`. The
 `rust_refactor` README was consulted; no semantic workspace scan, tool build,
 automatic rewrite, compiler or browser run was launched. Large WASM size/build
 cost alone does not establish a dependency or symbol-level cause.
 
-## Ordered implementation batches
+## Audit fixes under shared integration
 
 | Priority | Concrete change | Required boundaries |
 | --- | --- | --- |
@@ -36,9 +35,13 @@ cost alone does not establish a dependency or symbol-level cause.
 | 3 | **Document capture owner (A12), before App grows further.** Keep immutable source binding and capture invariants with the existing workspace/document owner. | App retains wiring. No arbitrary file split, adapter or generic helper layer. |
 | With next addition | **Near-cap test directories (A12).** Group cohesive format/analysis test domains before adding siblings. | Preserve Cargo registration and compare discovered test inventory. |
 
-Controller lifecycle/admission edits share one owner rather than competing parallel
-patches. Native recipe, server-auth, AI and format work can proceed separately with
-one shared integration batch.
+The rows above are implemented in source and undergoing shared native/WASM and
+delivery checks. Controller now serializes bounded capture, keeps exact incremental
+session accounting and mounts only the active editor while retaining durable
+drafts. Borrowed selectors replace routine whole-workflow render clones.
+WorkspaceSession owns exact source capture. Test moves retain explicit Cargo
+registration; executable inventories are compared during integration. Production
+login rate limiting and fair admission are excluded by the user.
 
 Existing small `TreeJob::encode`, contig identity and `BoundAssembly`/`EvidenceState`
 method cleanups remain next-edit opportunities in their owning domains, not current

@@ -4,7 +4,7 @@
 pub use collagene_library_protocol as library;
 use library::{Blob, Digest, LabContext, Text};
 use serde::{Deserialize, Serialize};
-pub const SCHEMA_VERSION: u16 = 5;
+pub const SCHEMA_VERSION: u16 = 6;
 mod catalog_backup;
 pub use catalog_backup::*;
 pub const HEADER_BYTES: usize = 42;

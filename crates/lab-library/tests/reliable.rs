@@ -573,3 +573,96 @@ fn concurrent_distinct_save_nonces_preserve_one_winner_and_replayable_loser() {
         b"original"
     );
 }
+
+#[test]
+fn tree_import_is_atomic_cas_bound_and_reliable_replays_do_not_duplicate_documents() {
+    let (mut db, access, other) = fixture();
+    let entries = vec![
+        TreeDocument {
+            path: vec!["Library".into(), "Promoters".into()],
+            name: "one".into(),
+            payload: payload("one"),
+        },
+        TreeDocument {
+            path: vec!["Library".into(), "Products".into()],
+            name: "two".into(),
+            payload: payload("two"),
+        },
+    ];
+    let first = db.import_tree(&access, None, 0, &entries).unwrap();
+    assert_eq!(first.documents.len(), 2);
+    assert_eq!(first.folders.len(), 3);
+    assert_eq!(db.lab(&other).unwrap().catalog_generation, 0);
+    assert!(matches!(
+        db.import_tree(&access, None, 0, &entries),
+        Err(collagene_lab_library::Error::CatalogConflict { .. })
+    ));
+    let invalid = vec![
+        TreeDocument {
+            path: vec!["Must rollback".into()],
+            name: "new".into(),
+            payload: payload("new"),
+        },
+        entries[0].clone(),
+    ];
+    assert!(matches!(
+        db.import_tree(&access, None, first.catalog_generation, &invalid),
+        Err(collagene_lab_library::Error::AlreadyExists)
+    ));
+    assert_eq!(
+        db.lab(&access).unwrap().catalog_generation,
+        first.catalog_generation
+    );
+    assert!(
+        db.browse(&access, None, 0, 100, None)
+            .unwrap()
+            .entries
+            .iter()
+            .all(|entry| match entry {
+                Entry::Folder(folder) => folder.name != "Must rollback",
+                _ => true,
+            })
+    );
+    let operation = mutation(
+        &db,
+        MutationOperation::ImportTree {
+            folder: None,
+            expected_catalog_generation: first.catalog_generation,
+            documents: vec![TreeDocument {
+                path: vec!["Fresh".into()],
+                name: "three".into(),
+                payload: payload("three"),
+            }],
+        },
+    );
+    let done = db.apply_reliable(&access, &operation).unwrap();
+    let MutationOutcome::Applied(Applied::ImportedTree(tree)) = &done.receipt.outcome else {
+        panic!("tree receipt")
+    };
+    assert_eq!(tree.documents.len(), 1);
+    let again = db.apply_reliable(&access, &operation).unwrap();
+    assert!(again.replayed);
+    assert_eq!(again.receipt, done.receipt);
+    let aborted = mutation(
+        &db,
+        MutationOperation::ImportTree {
+            folder: None,
+            expected_catalog_generation: tree.catalog_generation,
+            documents: vec![TreeDocument {
+                path: vec!["Aborted".into()],
+                name: "four".into(),
+                payload: payload("four"),
+            }],
+        },
+    );
+    assert!(
+        db.apply_reliable_with(&access, &aborted, |_| Err(MutationError::Aborted(
+            "test cancellation".into()
+        )))
+        .is_err()
+    );
+    assert_eq!(
+        db.lab(&access).unwrap().catalog_generation,
+        tree.catalog_generation
+    );
+}

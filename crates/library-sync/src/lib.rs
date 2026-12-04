@@ -1,4 +1,4 @@
-//! A separate reliable-mutation namespace; the ordinary v1 library API is intact.
+//! A separate reliable-mutation namespace over the current library model.
 //! No actor, lab authority, native checkpoint, filesystem path or SQL is on wire.
 #[cfg(not(target_arch = "wasm32"))]
 pub mod native;
@@ -8,10 +8,10 @@ use library::{
     PayloadKind, RevisionId, RevisionSummary, Text, WorkspaceSharing,
 };
 use serde::{Deserialize, Serialize};
-pub const SCHEMA_VERSION: u16 = 1;
+pub const SCHEMA_VERSION: u16 = 2;
 pub const HEADER_BYTES: usize = 42;
 pub const MAX_MESSAGE_BYTES: usize = library::MAX_MESSAGE_BYTES;
-pub const MAX_RESPONSE_BYTES: usize = 256 << 10;
+pub const MAX_RESPONSE_BYTES: usize = 2 << 20;
 pub const MEDIA_TYPE: &str = "application/vnd.collagene.library-sync+postcard";
 /// Separate host route; no reinterpretation of ordinary /api/library v1 bytes.
 pub const ENDPOINT: &str = "/api/library/sync";
@@ -286,7 +286,7 @@ impl Mutation {
 }
 dto! {pub enum Applied{
     CreatedFolder(Folder),RenamedFolder(Folder),MovedFolder(Folder),DeletedEmptyFolder(FolderId),
-    Imported(Document),Saved{document:Document,revision:RevisionSummary},RenamedDocument(Document),MovedDocument(Document),
+    Imported(Document),ImportedTree(library::ImportedTree),Saved{document:Document,revision:RevisionSummary},RenamedDocument(Document),MovedDocument(Document),
 }}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RejectionCode {
@@ -297,7 +297,7 @@ pub enum RejectionCode {
     TooLarge,
     Conflict,
 }
-dto! {pub enum MutationConflict{Folder{current:Folder},Document{current:Document}}}
+dto! {pub enum MutationConflict{Catalog{actual_generation:u64},Folder{current:Folder},Document{current:Document}}}
 dto! {pub struct Rejection{pub code:RejectionCode,pub message:Text<1024>,pub conflict:Option<MutationConflict>}}
 dto! {pub enum MutationOutcome{Applied(Applied),Rejected(Rejection)}}
 dto! {pub struct Receipt{pub id:MutationId,pub intent:Digest,pub catalog_generation:u64,pub outcome:MutationOutcome}}
@@ -317,6 +317,7 @@ impl Applied {
                     return Err(Error::Invalid("saved head"));
                 }
             }
+            Self::ImportedTree(tree) => tree.validate()?,
             Self::DeletedEmptyFolder(_) => {}
         }
         Ok(())
@@ -334,6 +335,7 @@ impl Rejection {
             return Err(Error::Invalid("durable rejection"));
         }
         match &self.conflict {
+            Some(MutationConflict::Catalog { .. }) => {}
             Some(MutationConflict::Folder { current }) => current.validate()?,
             Some(MutationConflict::Document { current }) => current.validate()?,
             None => {}

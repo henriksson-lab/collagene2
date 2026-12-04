@@ -39,7 +39,7 @@ fn change_step(
     });
 }
 fn step(handle: Handle, index: usize) -> Option<Operation> {
-    handle.data().plan.steps.get(index).cloned()
+    handle.with(|workflow| workflow.plan.steps.get(index).cloned())
 }
 
 #[component]
@@ -56,18 +56,16 @@ fn SourceSelect(
     view! {
         <select aria-label="Step input" prop:value=move || value.get() on:change=changed>
             {move || {
-                let workflow = handle.data();
-                workflow.plan.inputs.into_iter().map(|input| {
-                    let label = workflow.components.iter().find(|c| c.id == input.id)
-                        .map(|c| c.label.clone()).unwrap_or(input.molecule.name);
+                handle.with(|workflow|workflow.plan.inputs.iter().map(|input| {
+                    let label = workflow.components.iter().find(|component| component.id == input.id)
+                        .map(|component| component.label.clone()).unwrap_or_else(||input.molecule.name.clone());
                     view! { <option value=format!("input:{}", input.id)>{label}</option> }
-                }).collect_view()
+                }).collect_view())
             }}
             {move || {
-                let workflow=handle.data();
-                (0..before).map(|index| view! {
+                handle.with(|workflow|(0..before).map(|index| view! {
                     <option value=format!("step:{index}")>{source_step_label(workflow.plan.steps.get(index),index)}</option>
-                }).collect_view()
+                }).collect_view())
             }}
         </select>
     }
@@ -95,7 +93,7 @@ pub fn StepsView(handle: Handle) -> impl IntoView {
     let digest_index = RwSignal::new(None::<usize>);
     let add_operation = move |_| {
         if kind.get_untracked() == "digest" {
-            digest_index.set(Some(handle.data().plan.steps.len()));
+            digest_index.set(Some(handle.with(|workflow| workflow.plan.steps.len())));
             return;
         }
         handle.manual_apply(|workflow| {
@@ -115,8 +113,8 @@ pub fn StepsView(handle: Handle) -> impl IntoView {
                 <label>"PCR component"
                     <select prop:value=move || component.get() on:change=move |e| component.set(event_target_value(&e))>
                         <option value="">"Choose component"</option>
-                        {move || handle.data().components.into_iter().map(|c| view! {
-                            <option value=c.id>{c.label}</option>
+                        {move || handle.component_labels().into_iter().map(|(id,label)| view! {
+                            <option value=id>{label}</option>
                         }).collect_view()}
                     </select>
                 </label>
@@ -142,7 +140,7 @@ pub fn StepsView(handle: Handle) -> impl IntoView {
             <super::stage_editor::StageEditor handle/>
             <super::primers::view::PrimerControls handle/>
             <StageInspection handle/>
-            <For each=move || 0..handle.data().plan.steps.len() key=|i| *i
+            <For each=move || 0..handle.with(|workflow|workflow.plan.steps.len()) key=|i| *i
                 children=move |index| view! { <StepEditor handle index/> }
             />
         </section>
@@ -151,52 +149,53 @@ pub fn StepsView(handle: Handle) -> impl IntoView {
 #[component]
 fn StepEditor(handle: Handle, index: usize) -> impl IntoView {
     view! {
-        <article class="wf-step">
-            <div class="wf-controls"><h3>{move || format!("{}. {}", index+1, step(handle,index).map(|op| op.label()).unwrap_or("Step"))}</h3>
-                <button class="text-tool" title="Move earlier" disabled=move || index == 0 || matches!(step(handle,index),Some(Operation::CheckedTopo{..})) on:click=move |_| move_step(handle,index,index.saturating_sub(1))>"↑"</button>
-                <button class="text-tool" title="Move later" disabled={move || index + 1 >= handle.data().plan.steps.len() || matches!(step(handle,index+1),Some(Operation::CheckedTopo{..}))} on:click=move |_| move_step(handle,index,index+1)>"↓"</button>
-                <button class="text-tool" disabled=move || checked_topo(handle) on:click=move |_| handle.manual_apply(|w| {
-                    let op = w.plan.steps.get(index).cloned().ok_or("Step unavailable")?;
-                    w.plan = w.plan.clone().inserted(index+1,op).map_err(|e| e.to_string())?;
-                    Ok(())
-                })>"Duplicate branch"</button>
-                <button class="icon-button wf-remove" title="Remove step" aria-label="Remove step" on:click=move |_| handle.manual_apply(|w| {
-                    w.plan = w.plan.clone().removed(index).map_err(|e| e.to_string())?;
-                    Ok(())
-                })><super::design_view::TrashIcon/></button>
-            </div>
-            <Show when=move || matches!(step(handle,index),Some(Operation::CheckedTopo{..}))>
-                <button class="button secondary" on:click=move |_| handle.manual_apply(|workflow|workflow.convert_topo_projection(index))>"Convert to TOPO projection"</button>
-            </Show>
-            <Show when=move || leaf(handle,index) && index+1<handle.data().plan.steps.len()>
-                <button class="text-tool" disabled=move || checked_topo(handle) on:click=move |_| {
-                    let last=handle.data().plan.steps.len().saturating_sub(1);
-                    move_step(handle,index,last);
-                }>"Use as final product"</button>
-            </Show>
-            <Show when=move || !matches!(step(handle,index),Some(Operation::Digest{..}|Operation::CatalogDigest{..}))>
-                <DependencyEditor handle index/>
-            </Show>
-            <OperationOptions handle index/>
-            <small>{move || {
-                let workflow = handle.data();
-                let consumers = workflow.plan.steps.iter().enumerate().filter_map(|(i,operation)| operation.sources().iter().any(|source| **source == Source::Step(index)).then(|| format!("{}",i+1))).collect::<Vec<_>>();
-                if index + 1 == workflow.plan.steps.len() {"Final product".to_string()}
-                else if consumers.is_empty() {"Independent branch".to_string()}
-                else {format!("Used by step {}",consumers.join(", "))}
-            }}</small>
-            <Show when=move || matches!(step(handle,index), Some(Operation::Pcr { .. }))>
-                <PcrEditor handle index/>
-            </Show>
-            <Show when=move || matches!(step(handle,index), Some(Operation::PcrWithMismatches { .. }))>
-                <PrimerEditor handle index is_forward=true/>
-                <PrimerEditor handle index is_forward=false/>
-            </Show>
-            <Show when=move || matches!(step(handle,index), Some(Operation::ProfiledOverlap { .. }))>
-                <OverlapEditor handle index/>
-            </Show>
-        </article>
-    }
+            <article class="wf-step">
+                <div class="wf-controls"><h3>{move || format!("{}. {}", index+1, step(handle,index).map(|op| op.label()).unwrap_or("Step"))}</h3>
+                    <button class="text-tool" title="Move earlier" disabled=move || index == 0 || matches!(step(handle,index),Some(Operation::CheckedTopo{..})) on:click=move |_| move_step(handle,index,index.saturating_sub(1))>"↑"</button>
+                    <button class="text-tool" title="Move later" disabled={move || index + 1 >= handle.with(|workflow|workflow.plan.steps.len()) || matches!(step(handle,index+1),Some(Operation::CheckedTopo{..}))} on:click=move |_| move_step(handle,index,index+1)>"↓"</button>
+                    <button class="text-tool" disabled=move || checked_topo(handle) on:click=move |_| handle.manual_apply(|w| {
+                        let op = w.plan.steps.get(index).cloned().ok_or("Step unavailable")?;
+                        w.plan = w.plan.clone().inserted(index+1,op).map_err(|e| e.to_string())?;
+                        Ok(())
+                    })>"Duplicate branch"</button>
+                    <button class="icon-button wf-remove" title="Remove step" aria-label="Remove step" on:click=move |_| handle.manual_apply(|w| {
+                        w.plan = w.plan.clone().removed(index).map_err(|e| e.to_string())?;
+                        Ok(())
+                    })><super::design_view::TrashIcon/></button>
+                </div>
+                <Show when=move || matches!(step(handle,index),Some(Operation::CheckedTopo{..}))>
+                    <button class="button secondary" on:click=move |_| handle.manual_apply(|workflow|workflow.convert_topo_projection(index))>"Convert to TOPO projection"</button>
+                </Show>
+                <Show when=move || leaf(handle,index) && index+1<handle.with(|workflow|workflow.plan.steps.len())>
+                    <button class="text-tool" disabled=move || checked_topo(handle) on:click=move |_| {
+                        let last=handle.with(|workflow|workflow.plan.steps.len()).saturating_sub(1);
+                        move_step(handle,index,last);
+                    }>"Use as final product"</button>
+                </Show>
+                <Show when=move || !matches!(step(handle,index),Some(Operation::Digest{..}|Operation::CatalogDigest{..}))>
+                    <DependencyEditor handle index/>
+                </Show>
+                <OperationOptions handle index/>
+                <small>{move || {
+                    handle.with(|workflow| {
+                    let consumers = workflow.plan.steps.iter().enumerate().filter_map(|(i,operation)| operation.sources().iter().any(|source| **source == Source::Step(index)).then(|| format!("{}",i+1))).collect::<Vec<_>>();
+                    if index + 1 == workflow.plan.steps.len() {"Final product".to_string()}
+                    else if consumers.is_empty() {"Independent branch".to_string()}
+                    else {format!("Used by step {}",consumers.join(", "))}
+                })
+    }}</small>
+                <Show when=move || matches!(step(handle,index), Some(Operation::Pcr { .. }))>
+                    <PcrEditor handle index/>
+                </Show>
+                <Show when=move || matches!(step(handle,index), Some(Operation::PcrWithMismatches { .. }))>
+                    <PrimerEditor handle index is_forward=true/>
+                    <PrimerEditor handle index is_forward=false/>
+                </Show>
+                <Show when=move || matches!(step(handle,index), Some(Operation::ProfiledOverlap { .. }))>
+                    <OverlapEditor handle index/>
+                </Show>
+            </article>
+        }
 }
 #[component]
 fn PcrEditor(handle: Handle, index: usize) -> impl IntoView {
@@ -453,22 +452,24 @@ fn PrimerEditor(handle: Handle, index: usize, is_forward: bool) -> impl IntoView
 }
 
 fn checked_topo(handle: Handle) -> bool {
-    handle
-        .data()
-        .plan
-        .steps
-        .iter()
-        .any(|operation| matches!(operation, Operation::CheckedTopo { .. }))
+    handle.with(|workflow| {
+        workflow
+            .plan
+            .steps
+            .iter()
+            .any(|operation| matches!(operation, Operation::CheckedTopo { .. }))
+    })
 }
 fn leaf(handle: Handle, index: usize) -> bool {
-    let workflow = handle.data();
-    index < workflow.plan.steps.len()
-        && !workflow.plan.steps.iter().any(|operation| {
-            operation
-                .sources()
-                .iter()
-                .any(|source| **source == Source::Step(index))
-        })
+    handle.with(|workflow| {
+        index < workflow.plan.steps.len()
+            && !workflow.plan.steps.iter().any(|operation| {
+                operation
+                    .sources()
+                    .iter()
+                    .any(|source| **source == Source::Step(index))
+            })
+    })
 }
 fn source_step_label(operation: Option<&Operation>, index: usize) -> String {
     match operation {
@@ -1098,8 +1099,8 @@ fn StageInspection(handle: Handle) -> impl IntoView {
         });
     };
     view! {
-        <button class="text-tool" disabled=move||busy.get()||handle.data().plan.steps.is_empty() on:click=inspect>{move||if busy.get(){"Inspecting stages…"}else{"Inspect stages"}}</button>
-        {move||report.get().filter(|report|report.workflow.fingerprint().ok()==handle.data().fingerprint().ok()).map(|report|view!{
+        <button class="text-tool" disabled=move||busy.get()||handle.with(|workflow|workflow.plan.steps.is_empty()) on:click=inspect>{move||if busy.get(){"Inspecting stages…"}else{"Inspect stages"}}</button>
+        {move||report.get().filter(|report|report.workflow.fingerprint().ok()==handle.with(|workflow|workflow.fingerprint().ok())).map(|report|view!{
             <table class="wf-stage-summary"><thead><tr><th>"Step"</th><th>"Product"</th><th>"State"</th></tr></thead><tbody>
                 {report.steps.into_iter().map(|step|view!{<tr><td>{format!("{}. {}",step.index+1,step.label)}</td><td>{step.bases.map(|bases|format!("{bases} bp")).unwrap_or_else(||"—".into())}</td><td>{format!("{}{}",step.state,if step.physical_material{" · physical product"}else{""})}</td></tr>}).collect_view()}
             </tbody></table>
@@ -1509,8 +1510,7 @@ struct CatalogDraft {
 }
 impl CatalogDraft {
     fn current(handle: Handle, index: usize) -> Self {
-        let workflow = handle.data();
-        match workflow.plan.steps.get(index) {
+        handle.with(|workflow| match workflow.plan.steps.get(index) {
             Some(Operation::CatalogDigest {
                 template,
                 selection,
@@ -1570,7 +1570,7 @@ impl CatalogDraft {
                 fragment: 0,
                 conditions: None,
             },
-        }
+        })
     }
 }
 #[component]

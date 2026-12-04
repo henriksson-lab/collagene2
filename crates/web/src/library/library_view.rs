@@ -145,7 +145,7 @@ pub fn LibraryPane(
         LocalResult<crate::library::library_documents::CaptureOutcome>,
     >,
     on_open: Callback<Opened, LocalResult<LocalDocument>>,
-    on_component: Callback<(Option<u64>, String)>,
+    on_component: Callback<(Option<u64>, String), LocalResult<()>>,
     on_binding: Callback<(u64, Binding), Result<(), String>>,
     locked: Memo<bool>,
     #[prop(optional)] refresh: Option<RwSignal<u64>>,
@@ -438,7 +438,7 @@ pub fn LibraryPane(
                             },
                         ))?;
                         if let Command::Component(_, destination) = command {
-                            on_component.run((destination, component_id));
+                            on_component.run((destination, component_id)).await?;
                             status.set(String::new());
                         } else {
                             status.set(format!("Opened {}.", local.name));

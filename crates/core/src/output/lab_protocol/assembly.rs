@@ -5,38 +5,130 @@ use crate::{
     planning::plan::OrientedSource,
 };
 
+fn backbone_index(
+    plan: &DesignPlan,
+    index: usize,
+    fragments: &[OrientedSource],
+    lengths: &[usize],
+    workflow: &Workflow,
+) -> Result<usize, Error> {
+    if let Some(selected) = &workflow.lab_settings.overlap_backbone {
+        // A live overlap builder owns the exact component-to-fragment order.
+        // Use that identity mapping before traversing ancestry: two captured
+        // ranges may share one plasmid source without sharing their role.
+        if index + 1 == plan.steps.len() {
+            if let Some(builder) = workflow.builder.as_ref().filter(|builder| {
+                builder.enabled
+                    && matches!(
+                        builder.method.as_ref(),
+                        Some(crate::planning::workflow::BuilderMethod::Overlap(_))
+                    )
+            }) {
+                let components = builder
+                    .arrangement
+                    .iter()
+                    .filter_map(|placement| match placement {
+                        crate::planning::workflow::Placement::Component { component, .. } => {
+                            Some(component)
+                        }
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>();
+                if components.len() == fragments.len() {
+                    if let Some(position) = components
+                        .iter()
+                        .position(|component| *component == selected)
+                    {
+                        return Ok(position);
+                    }
+                }
+            }
+        }
+        let input = workflow
+            .components
+            .iter()
+            .find(|component| &component.id == selected)
+            .map(|component| component.parent_input.as_ref().unwrap_or(&component.id))
+            .unwrap_or(selected);
+        let matches = fragments
+            .iter()
+            .enumerate()
+            .filter_map(|(position, fragment)| {
+                let mut pending = vec![fragment.source.clone()];
+                let mut visited = std::collections::BTreeSet::new();
+                while let Some(source) = pending.pop() {
+                    match source {
+                        Source::Input(id) if &id == input => return Some(position),
+                        Source::Step(step) if step < index && visited.insert(step) => {
+                            if let Some(operation) = plan.steps.get(step) {
+                                pending.extend(operation.sources().into_iter().cloned());
+                            }
+                        }
+                        _ => (),
+                    }
+                }
+                None
+            })
+            .collect::<Vec<_>>();
+        return match matches.as_slice() {
+            [position] => Ok(*position),
+            [] => Err(bad("The selected backbone is not part of this assembly.")),
+            _ => Err(bad(
+                "The selected backbone contributes to several fragments; choose a distinct backbone component.",
+            )),
+        };
+    }
+    let maximum = lengths
+        .iter()
+        .copied()
+        .max()
+        .ok_or_else(|| bad("Arrange an assembly component."))?;
+    let candidates = lengths
+        .iter()
+        .enumerate()
+        .filter_map(|(index, length)| (*length == maximum).then_some(index))
+        .collect::<Vec<_>>();
+    match candidates.as_slice() {
+        [position] => Ok(*position),
+        _ => Err(bad(
+            "Choose the backbone for this assembly; the longest fragments have equal sizes.",
+        )),
+    }
+}
+
 pub(super) fn overlap(
     plan: &DesignPlan,
     report: &VerificationReport,
     index: usize,
     fragments: &[OrientedSource],
     method: OverlapMethod,
+    workflow: &Workflow,
 ) -> Result<Stage, Error> {
-    if method == OverlapMethod::InFusion {
-        return Ok(Stage::unsupported(
-            index,
-            "In-Fusion assembly",
-            "Add the reaction setup for the selected Takara In-Fusion kit.",
-        ));
-    }
-    let (title, catalog, url) = match method {
+    let (title, catalog, url, maximum) = match method {
         OverlapMethod::Gibson => (
             "Gibson assembly",
             "E2611",
-            "https://www.neb.com/en/protocols/gibson-assembly-master-mix-assembly",
+            "https://www.neb.com/protocols/gibson-assembly-master-mix-assembly",
+            6,
         ),
         OverlapMethod::HiFi => (
             "NEBuilder HiFi assembly",
             "E2621",
-            "https://www.neb.com/en/protocols/nebuilder-hifi-dna-assembly-reaction-protocol",
+            "https://www.neb.com/protocols/nebuilder-hifi-dna-assembly-reaction-protocol",
+            12,
         ),
-        OverlapMethod::InFusion => unreachable!(),
+        OverlapMethod::InFusion => (
+            "In-Fusion Snap assembly",
+            "638947",
+            "https://www.takarabio.com/resourcedocument/x111002",
+            6,
+        ),
     };
-    if !(2..=6).contains(&fragments.len()) {
+    if fragments.is_empty() || fragments.len() > maximum {
         return Ok(Stage::unsupported(
             index,
             title,
-            "Set up a kit-specific reaction for this fragment count; these defaults cover two to six fragments.",
+            "Use a staged assembly or a custom reaction for this fragment count.",
         ));
     }
     let mut stage = Stage::new(index, title);
@@ -52,51 +144,121 @@ pub(super) fn overlap(
             Some("Resolve every fragment before calculating assembly amounts.".into());
         return Ok(stage);
     };
-    let weights: Vec<u64> = lengths
+    if method == OverlapMethod::InFusion && lengths.iter().any(|length| *length < 50) {
+        stage.unsupported =
+            Some("Use fragments of at least 50 bp for this In-Fusion kit profile.".into());
+        return Ok(stage);
+    }
+    let needs_backbone = fragments.len() <= 3 || method == OverlapMethod::InFusion;
+    let backbone = if needs_backbone {
+        Some(backbone_index(plan, index, fragments, &lengths, workflow)?)
+    } else {
+        None
+    };
+    if let Some(backbone) = backbone {
+        stage.setup.push(format!(
+            "Backbone: {}.",
+            source_name(plan, report, &fragments[backbone].source, index)
+        ));
+    }
+    let weights = lengths
         .iter()
         .enumerate()
-        .map(|(i, length)| {
-            if fragments.len() >= 4 || i == 0 {
+        .map(|(position, length)| {
+            if Some(position) == backbone || !needs_backbone {
                 1
-            } else if *length < 200 {
+            } else if method == OverlapMethod::InFusion {
+                if *length > lengths[backbone.expect("backbone selected")] {
+                    1
+                } else if *length < 150 {
+                    10
+                } else if *length < 350 {
+                    3
+                } else {
+                    2
+                }
+            } else if *length <= 200 {
                 5
             } else {
                 2
             }
         })
-        .collect();
-    let total = if fragments.len() >= 4 {
-        Rational::new(fragments.len() as u64, 20).map_err(arithmetic)?
-    } else if method == OverlapMethod::Gibson {
-        Rational::new(3, 20).map_err(arithmetic)?
+        .collect::<Vec<u64>>();
+    let quantities = if method == OverlapMethod::InFusion {
+        let backbone = backbone.expect("In-Fusion backbone selected");
+        let base = Rational::new(
+            1000,
+            13u64
+                .checked_mul(lengths[backbone] as u64)
+                .ok_or(Error::TooLarge)?,
+        )
+        .map_err(arithmetic)?;
+        weights
+            .iter()
+            .map(|weight| {
+                base.checked_mul(Rational::integer(*weight))
+                    .map_err(arithmetic)
+            })
+            .collect::<Result<Vec<_>, _>>()?
+    } else if fragments.len() == 1 {
+        vec![Rational::new(1, 20).map_err(arithmetic)?]
     } else {
-        Rational::new(1, 10).map_err(arithmetic)?
+        let total = if method == OverlapMethod::HiFi && fragments.len() > 6 {
+            Rational::new(1, 2).map_err(arithmetic)?
+        } else if fragments.len() >= 4 {
+            Rational::new(fragments.len() as u64, 20).map_err(arithmetic)?
+        } else if method == OverlapMethod::Gibson {
+            Rational::new(3, 20).map_err(arithmetic)?
+        } else {
+            Rational::new(1, 10).map_err(arithmetic)?
+        };
+        let sum = weights.iter().sum::<u64>();
+        weights
+            .iter()
+            .map(|weight| {
+                total
+                    .checked_mul(Rational::new(*weight, sum).map_err(arithmetic)?)
+                    .map_err(arithmetic)
+            })
+            .collect::<Result<Vec<_>, _>>()?
     };
-    let sum = weights.iter().sum::<u64>();
+    let infusion = method == OverlapMethod::InFusion;
     let mut reagents = vec![Reagent::fixed(
-        format!("{title} 2× master mix"),
-        Rational::integer(10),
+        if infusion {
+            "In-Fusion Snap Assembly 5× master mix".to_string()
+        } else {
+            format!("{title} 2× master mix")
+        },
+        Rational::integer(if infusion { 2 } else { 10 }),
         "1×",
     )?];
-    for (i, fragment) in fragments.iter().enumerate() {
-        let amount = total
-            .checked_mul(Rational::new(weights[i], sum).map_err(arithmetic)?)
-            .map_err(arithmetic)?;
+    for (position, fragment) in fragments.iter().enumerate() {
         reagents.push(Reagent::variable(
             source_name(plan, report, &fragment.source, index),
-            dna_mass(lengths[i], amount)?,
+            dna_mass(lengths[position], quantities[position])?,
         ));
     }
-    stage.reaction = Some(Reaction::new(ul(20)?, reagents)?);
-    stage.setup.push("Thaw the master mix on ice, mix gently and briefly centrifuge before assembling the reaction.".into());
+    stage.reaction = Some(Reaction::new(
+        ul(if infusion { 10 } else { 20 })?,
+        reagents,
+    )?);
+    stage.setup.push("Assemble on ice.".into());
     stage.program.push(Cycle::once(
         "50 °C",
-        if fragments.len() <= 3 { 900 } else { 3600 },
-        if fragments.len() <= 3 { 900 } else { 3600 },
+        if infusion || fragments.len() <= 3 {
+            900
+        } else {
+            3600
+        },
+        if infusion || fragments.len() <= 3 {
+            900
+        } else {
+            3600
+        },
     ));
-    stage
-        .instructions
-        .push("Place on ice after incubation; use the assembly in the transformation step.".into());
+    stage.instructions.push(if infusion {
+        "Place on ice, then transform the annealed DNA into competent E. coli for repair and propagation.".into()
+    }else{"Place on ice; proceed to transformation.".into()});
     Ok(stage)
 }
 
@@ -107,49 +269,60 @@ pub(super) fn golden_gate(
     templates: &[Source],
     enzyme: GoldenGateEnzyme,
 ) -> Result<Stage, Error> {
-    let (catalog, title, temp, url) = match enzyme {
-        GoldenGateEnzyme::BsaI => (
-            "E1601",
-            "NEBridge Golden Gate assembly — BsaI-HFv2",
-            "37 °C",
-            "https://www.neb.com/en-us/protocols/golden-gate-assembly-protocol-for-using-neb-golden-gate-assembly-mix-e1601",
-        ),
-        GoldenGateEnzyme::BsmBI => (
-            "E1602",
-            "NEBridge Golden Gate assembly — BsmBI-v2",
-            "42 °C",
-            "https://www.neb.com/en-us/protocols/golden-gate-assembly-protocol-for-using-neb-golden-gate-assembly-kit-bsmbi-v2-neb-e1602",
-        ),
-        GoldenGateEnzyme::BbsI | GoldenGateEnzyme::SapI => {
-            return Ok(Stage::unsupported(
-                index,
-                "Golden Gate assembly",
-                "Choose a verified kit reaction for BbsI or SapI; the NEBridge BsaI/BsmBI recipes do not apply.",
-            ));
-        }
-    };
-    if templates.len() < 2 {
+    if !(2..=32).contains(&templates.len()) {
         return Ok(Stage::unsupported(
             index,
-            title,
-            "Specify the destination vector and at least one insert for this kit reaction.",
+            "Golden Gate assembly",
+            "Arrange two to 32 DNA fragments for this reaction.",
         ));
     }
-    let mut stage = Stage::new(index, title);
-    stage.sources.push(Reference::new(catalog, title, url));
-    let inserts = templates.len() - 1;
+    let high = templates.len() >= 7;
+    let (name, stock, volume, units, temperature) = match enzyme {
+        GoldenGateEnzyme::BsaI => ("BsaI-HFv2", "R3733", 1, 20, "37 °C"),
+        GoldenGateEnzyme::BsmBI => (
+            "BsmBI-v2",
+            "R0739",
+            if high { 6 } else { 3 },
+            if high { 60 } else { 30 },
+            "42 °C",
+        ),
+        GoldenGateEnzyme::BbsI => (
+            "BbsI-HF",
+            if high { "R3539M" } else { "R3539" },
+            1,
+            if high { 50 } else { 20 },
+            "37 °C",
+        ),
+        GoldenGateEnzyme::SapI => (
+            "SapI",
+            "R0569",
+            if high { 2 } else { 1 },
+            if high { 20 } else { 10 },
+            "37 °C",
+        ),
+    };
+    let mut stage = Stage::new(index, format!("Golden Gate assembly — {name}"));
+    stage.sources.push(Reference::new(
+        "M1100",
+        "NEBridge Ligase Master Mix",
+        "https://www.neb.com/protocols/protocol-for-nebridge-ligase-master-mix-neb-m1100",
+    ));
     let mut reagents = vec![
-        Reagent::fixed("10× T4 DNA Ligase Buffer", Rational::integer(2), "1×")?,
         Reagent::fixed(
-            format!("{title} mix"),
-            Rational::integer(if inserts <= 10 { 1 } else { 2 }),
-            "",
+            "NEBridge Ligase Master Mix (3×)",
+            Rational::integer(if high { 10 } else { 5 }),
+            "1×",
+        )?,
+        Reagent::fixed(
+            format!("NEB {name} ({stock})"),
+            Rational::integer(volume),
+            format!("{units} U"),
         )?,
     ];
     for template in templates {
         let Some(molecule) = source(plan, report, template, index) else {
             stage.unsupported =
-                Some("Resolve the assembly inputs before calculating their amounts.".into());
+                Some("Resolve every Golden Gate substrate before calculating amounts.".into());
             return Ok(stage);
         };
         reagents.push(Reagent::variable(
@@ -160,16 +333,25 @@ pub(super) fn golden_gate(
             )?,
         ));
     }
-    stage.reaction = Some(Reaction::new(ul(20)?, reagents)?);
-    stage.setup.push("Use purified DNA inputs and fresh, fully thawed T4 ligase buffer; mix the buffer well to dissolve any precipitate.".into());
-    if inserts == 1 {
-        stage.program.push(Cycle::once(temp, 300, 300));
+    stage.reaction = Some(Reaction::new(ul(if high { 30 } else { 15 })?, reagents)?);
+    stage.setup.push(
+        "Assemble on ice; mix gently after adding the master mix and restriction enzyme.".into(),
+    );
+    if templates.len() == 2 && enzyme != GoldenGateEnzyme::BsmBI {
+        stage.program.push(Cycle::once(temperature, 900, 900));
     } else {
-        let seconds = if inserts <= 10 { 60 } else { 300 };
+        let repeat = if templates.len() == 2 {
+            15
+        } else if templates.len() >= 14 {
+            60
+        } else {
+            30
+        };
+        let seconds = if high { 300 } else { 60 };
         stage.program.push(Cycle {
-            repeat: 30,
+            repeat,
             steps: vec![
-                Incubation::new(temp, seconds, seconds),
+                Incubation::new(temperature, seconds, seconds),
                 Incubation::new("16 °C", seconds, seconds),
             ],
         });

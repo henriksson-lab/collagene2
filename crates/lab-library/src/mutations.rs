@@ -7,10 +7,24 @@ pub const MAX_CHECKPOINT_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_CHECKPOINT_TOTAL_BYTES: u64 = 128 * 1024 * 1024;
 pub const MAX_CHECKPOINT_WRITES: usize = 8;
 pub const MAX_CHECKPOINTS_PER_LAB: u64 = 4096;
-pub const MAX_RECEIPT_BYTES: usize = 128 * 1024;
+pub const MAX_RECEIPT_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_RECEIPT_TOTAL_BYTES: u64 = 64 * 1024 * 1024;
 pub const MAX_RECEIPTS_PER_LAB: u64 = 100_000;
 const EXTENSION_VERSION: u32 = 1;
+
+struct ReceiptBytes(Vec<u8>);
+impl std::io::Write for ReceiptBytes {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        if bytes.len() > MAX_RECEIPT_BYTES.saturating_sub(self.0.len()) {
+            return Err(std::io::Error::other("mutation receipt limit"));
+        }
+        self.0.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
 
 pub type Result<T> = std::result::Result<T, MutationError>;
 #[derive(Debug, thiserror::Error)]
@@ -106,6 +120,11 @@ pub enum MutationOperation {
         name: String,
         payload: Payload,
     },
+    ImportTree {
+        folder: Option<FolderId>,
+        expected_catalog_generation: u64,
+        documents: Vec<TreeDocument>,
+    },
     SaveRevision {
         id: DocumentId,
         base_revision: RevisionId,
@@ -142,6 +161,12 @@ impl<'a> From<&'a Payload> for Descriptor<'a> {
     }
 }
 #[derive(Serialize)]
+struct TreeIntent<'a> {
+    path: &'a [String],
+    name: &'a str,
+    payload: Descriptor<'a>,
+}
+#[derive(Serialize)]
 enum IntentOperation<'a> {
     CreateFolder {
         parent: &'a Option<FolderId>,
@@ -166,6 +191,11 @@ enum IntentOperation<'a> {
         name: &'a str,
         payload: Descriptor<'a>,
     },
+    ImportTree {
+        folder: &'a Option<FolderId>,
+        expected_catalog_generation: u64,
+        documents: Vec<TreeIntent<'a>>,
+    },
     SaveRevision {
         id: &'a DocumentId,
         base_revision: &'a RevisionId,
@@ -186,6 +216,7 @@ impl Mutation {
     /// Canonical wire/native algorithm: domain bytes followed directly by JSON
     /// of the ordered externally tagged operation and bounded payload descriptor.
     pub fn intent_digest(&self) -> Result<Digest> {
+        preflight(&self.operation)?;
         use MutationOperation as O;
         let operation = match &self.operation {
             O::CreateFolder { parent, name } => IntentOperation::CreateFolder { parent, name },
@@ -223,6 +254,22 @@ impl Mutation {
                 name,
                 payload: payload.into(),
             },
+            O::ImportTree {
+                folder,
+                expected_catalog_generation,
+                documents,
+            } => IntentOperation::ImportTree {
+                folder,
+                expected_catalog_generation: *expected_catalog_generation,
+                documents: documents
+                    .iter()
+                    .map(|d| TreeIntent {
+                        path: &d.path,
+                        name: &d.name,
+                        payload: (&d.payload).into(),
+                    })
+                    .collect(),
+            },
             O::SaveRevision {
                 id,
                 base_revision,
@@ -251,11 +298,10 @@ impl Mutation {
                 folder,
             },
         };
-        preflight(&self.operation)?;
-        let json = serde_json::to_vec(&operation).map_err(|_| MutationError::Invalid("intent"))?;
         let mut hash = blake3::Hasher::new();
         hash.update(b"collagene-library-mutation-v1\0");
-        hash.update(&json);
+        serde_json::to_writer(&mut hash, &operation)
+            .map_err(|_| MutationError::Invalid("intent"))?;
         Ok(Digest::parse(hash.finalize().to_hex().to_string())?)
     }
 }
@@ -266,6 +312,7 @@ pub enum Applied {
     MovedFolder(Folder),
     DeletedEmptyFolder(FolderId),
     Imported(Document),
+    ImportedTree(ImportedTree),
     Saved {
         document: Document,
         revision: RevisionSummary,
@@ -284,6 +331,7 @@ pub enum RejectionCode {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MutationConflict {
+    Catalog { actual_generation: u64 },
     Folder { current: Folder },
     Document { current: Document },
 }
@@ -494,10 +542,13 @@ impl Library {
             catalog_generation: catalog_generation(&tx, &access.lab)?,
             outcome,
         };
-        let encoded =
-            serde_json::to_vec(&receipt).map_err(|_| MutationError::Corrupt("receipt encoding"))?;
-        if encoded.len() > MAX_RECEIPT_BYTES
-            || bytes + encoded.len() as u64 > MAX_RECEIPT_TOTAL_BYTES
+        let mut encoded = ReceiptBytes(Vec::new());
+        serde_json::to_writer(&mut encoded, &receipt)
+            .map_err(|_| MutationError::Limit("mutation receipts"))?;
+        let encoded = encoded.0;
+        if bytes
+            .checked_add(encoded.len() as u64)
+            .is_none_or(|total| total > MAX_RECEIPT_TOTAL_BYTES)
         {
             return Err(MutationError::Limit("mutation receipts"));
         }
@@ -586,6 +637,9 @@ impl Library {
 
 fn preflight(operation: &MutationOperation) -> Result<()> {
     use MutationOperation as O;
+    if let MutationOperation::ImportTree { documents, .. } = operation {
+        tree::validate_tree(documents)?;
+    }
     let (name, payload) = match operation {
         O::CreateFolder { name, .. }
         | O::RenameFolder { name, .. }
@@ -611,24 +665,9 @@ fn execute(
     use MutationOperation as O;
     Ok(match operation {
         O::CreateFolder { parent, name } => {
-            valid_name(name)?;
-            if parent_depth(tx, lab, parent.as_ref(), None)? + 1 > MAX_FOLDER_DEPTH {
-                return Err(Error::Limit("folder depth"));
-            }
-            entity_capacity(tx, lab)?;
-            unique_name(tx, lab, parent.as_ref(), name, None, None)?;
-            let id = FolderId::parse(random_id(tx, "fld-")?)?;
-            tx.execute(
-                "INSERT INTO folders(id,lab_id,parent_id,name) VALUES(?1,?2,?3,?4)",
-                params![
-                    id.as_str(),
-                    lab.as_str(),
-                    parent.as_ref().map(FolderId::as_str),
-                    name
-                ],
-            )?;
+            let folder = tree::insert_folder(tx, lab, parent.as_ref(), name)?;
             bump_catalog(tx, lab)?;
-            Applied::CreatedFolder(get_folder(tx, lab, &id)?)
+            Applied::CreatedFolder(folder)
         }
         O::RenameFolder {
             id,
@@ -692,18 +731,22 @@ fn execute(
             name,
             payload,
         } => {
-            valid_name(name)?;
-            parent_depth(tx, lab, folder.as_ref(), None)?;
-            entity_capacity(tx, lab)?;
-            unique_name(tx, lab, folder.as_ref(), name, None, None)?;
-            let id = DocumentId::parse(random_id(tx, "doc-")?)?;
-            charge_archive(tx, lab, payload.bytes.len(), quota)?;
-            let revision = revision_id(&id, None, payload)?;
-            tx.execute("INSERT INTO documents(id,lab_id,folder_id,name,head_revision) VALUES(?1,?2,?3,?4,?5)",params![id.as_str(),lab.as_str(),folder.as_ref().map(FolderId::as_str),name,revision.as_str()])?;
-            insert_revision(tx, &id, &revision, None, 1, payload)?;
+            let document = tree::insert_document(tx, lab, folder.as_ref(), name, payload, quota)?;
             bump_catalog(tx, lab)?;
-            Applied::Imported(get_document(tx, lab, &id)?)
+            Applied::Imported(document)
         }
+        O::ImportTree {
+            folder,
+            expected_catalog_generation,
+            documents,
+        } => Applied::ImportedTree(tree::import(
+            tx,
+            lab,
+            folder.as_ref(),
+            *expected_catalog_generation,
+            documents,
+            quota,
+        )?),
         O::SaveRevision {
             id,
             base_revision,
@@ -804,14 +847,19 @@ fn rejection(
             RejectionCode::TooLarge,
             "The operation exceeds the library's storage limits.",
         ),
-        Error::Conflict { .. } | Error::MetadataConflict { .. } => (
-            RejectionCode::Conflict,
-            "The item changed; retain your edits and review the recorded current state.",
-        ),
+        Error::CatalogConflict { .. } | Error::Conflict { .. } | Error::MetadataConflict { .. } => {
+            (
+                RejectionCode::Conflict,
+                "The item changed; retain your edits and review the recorded current state.",
+            )
+        }
         other => return Err(other.into()),
     };
     let conflict = if code == RejectionCode::Conflict {
         match operation {
+            O::ImportTree { .. } => Some(MutationConflict::Catalog {
+                actual_generation: catalog_generation(connection, lab)?,
+            }),
             O::RenameFolder { id, .. }
             | O::MoveFolder { id, .. }
             | O::DeleteEmptyFolder { id, .. } => Some(MutationConflict::Folder {

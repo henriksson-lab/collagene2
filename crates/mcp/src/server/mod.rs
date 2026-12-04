@@ -119,6 +119,7 @@ impl Default for CollageneServer {
                 + Self::snapgene_source_router()
                 + Self::annotation_merge_router()
                 + Self::workspace_router()
+                + Self::cloning_workflow_router()
                 + Self::image_evidence_router(),
             compute_gate: Arc::new(tokio::sync::Semaphore::new(1)),
             source_client: Arc::new(tokio::sync::OnceCell::new()),

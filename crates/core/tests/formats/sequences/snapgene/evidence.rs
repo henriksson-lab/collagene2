@@ -84,8 +84,8 @@ fn oligo_order_nonhybridized_components_and_mismatches_are_source_evidence_only(
 }
 #[test]
 fn observed_compressed_snapshots_match_the_separate_standard_sequences_without_native_history() {
-    let bytes = include_bytes!("../data/snapgene_documentary/gibson_assembly.dna");
-    let standard = include_str!("../data/snapgene_documentary/gibson_assembly.fasta");
+    let bytes = include_bytes!("../../data/snapgene_documentary/gibson_assembly.dna");
+    let standard = include_str!("../../data/snapgene_documentary/gibson_assembly.fasta");
     let records = standard
         .split('>')
         .skip(1)
@@ -144,7 +144,7 @@ fn xz_history_integrity_and_dictionary_admission_never_establish_native_replay()
         "ACGT",
         &[(
             7,
-            include_bytes!("../data/snapgene_documentary/authored_history.xz"),
+            include_bytes!("../../data/snapgene_documentary/authored_history.xz"),
         )],
     );
     let result = evidence(&bytes);
@@ -164,12 +164,13 @@ fn xz_history_integrity_and_dictionary_admission_never_establish_native_replay()
         "ACGT",
         &[(
             7,
-            include_bytes!("../data/snapgene_documentary/authored_large_dictionary.xz"),
+            include_bytes!("../../data/snapgene_documentary/authored_large_dictionary.xz"),
         )],
     ));
     assert!(limited.history.is_empty());
     assert!(limited.losses.iter().any(|s| s.contains("XZ decode")));
-    let mut trailing = include_bytes!("../data/snapgene_documentary/authored_history.xz").to_vec();
+    let mut trailing =
+        include_bytes!("../../data/snapgene_documentary/authored_history.xz").to_vec();
     trailing.push(0);
     assert!(snapgene::import_snapgene(&file(3, "ACGT", &[(7, &trailing)])).is_err());
     let duplicate = file(3, "ACGT", &[(7, b"opaque"), (7, b"opaque")]);
@@ -189,9 +190,10 @@ fn unsupported_compressed_patterns_are_explicit_and_hostile_nested_lengths_are_b
     let encoded = packet(1, &multi[4..]);
     let mut snapshot = 7u32.to_be_bytes().to_vec();
     snapshot.extend(encoded);
-    let result = evidence(&file(2, "ACGT", &[(11, &snapshot)]));
-    assert!(result.snapshots[0].dna.is_none());
-    assert!(result.snapshots[0].losses[0].contains("multi-section/IUPAC/N-run"));
+    assert!(
+        snapgene::import_snapgene(&file(2, "ACGT", &[(11, &snapshot)])).is_err(),
+        "a descriptor claiming a missing second section is malformed"
+    );
     let mut malformed = 7u32.to_be_bytes().to_vec();
     malformed.push(1);
     malformed.extend_from_slice(&u32::MAX.to_be_bytes());
@@ -230,7 +232,7 @@ fn source_inspection_worker_binds_document_exports_plain_oligos_and_keeps_snapsh
             schema::{AnalysisJob, AnalysisResult, WORKER_SCHEMA_VERSION},
         },
     };
-    let bytes = include_bytes!("../data/snapgene_documentary/gibson_assembly.dna");
+    let bytes = include_bytes!("../../data/snapgene_documentary/gibson_assembly.dna");
     let source = snapgene::import_snapgene(bytes)
         .unwrap()
         .molecules

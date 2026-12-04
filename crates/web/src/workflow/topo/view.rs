@@ -39,26 +39,30 @@ fn preparation_draft(handle: Handle, draft: &Draft) -> Result<Draft, String> {
     if !draft.activation_confirmed {
         return Err("Choose the prepared TOPO vector type.".into());
     }
-    let workflow = handle.data();
-    let length = |id: &str| {
-        workflow
-            .plan
-            .inputs
-            .iter()
-            .find(|input| input.id == id)
-            .map(|input| input.molecule.sequence.len())
-            .ok_or("Choose the vector strands and insert template.")
-    };
-    let mut draft = draft.clone();
-    draft.vector_top_length = length(&draft.vector_top)?;
-    draft.vector_bottom_length = length(&draft.vector_bottom)?;
-    length(&draft.insert_template)?;
-    topo_preparation::original_vector(&draft)?;
-    Ok(draft)
+    handle.with(|workflow| {
+        let length = |id: &str| {
+            workflow
+                .plan
+                .inputs
+                .iter()
+                .find(|input| input.id == id)
+                .map(|input| input.molecule.sequence.len())
+                .ok_or("Choose the vector strands and insert template.")
+        };
+        let mut draft = draft.clone();
+        draft.vector_top_length = length(&draft.vector_top)?;
+        draft.vector_bottom_length = length(&draft.vector_bottom)?;
+        length(&draft.insert_template)?;
+        topo_preparation::original_vector(&draft)?;
+        Ok(draft)
+    })
 }
 
 fn settings(handle: Handle) -> Option<Settings> {
-    match handle.data().builder.and_then(|builder| builder.method) {
+    match handle
+        .with(|workflow| workflow.builder.clone())
+        .and_then(|builder| builder.method)
+    {
         Some(BuilderMethod::Topo(settings)) => Some(settings),
         _ => None,
     }
@@ -113,9 +117,9 @@ pub(in crate::workflow) fn TopoControls(handle: Handle) -> impl IntoView {
             .is_some(); 2],
     );
     Effect::new(move |_| {
-        let workflow = handle.data();
         let template = draft.with(|draft| draft.insert_template.clone());
-        let Ok(generated) = workflow.generated_primer_names(&template) else {
+        let Ok(generated) = handle.with(|workflow| workflow.generated_primer_names(&template))
+        else {
             return;
         };
         let edited = names_edited.get();
@@ -339,7 +343,7 @@ pub(in crate::workflow) fn TopoControls(handle: Handle) -> impl IntoView {
                         <select prop:value=move||draft.with(|form|match slot{0=>form.vector_top.clone(),1=>form.vector_bottom.clone(),_=>form.insert_template.clone()})
                             on:change=move|event|{let value=event_target_value(&event);draft.update(|form|match slot{0=>form.vector_top=value,1=>form.vector_bottom=value,_=>form.insert_template=value});}>
                             <option value="">"Choose source"</option>
-                            {move||handle.data().components.into_iter().map(|component|view!{<option value=component.id>{component.label}</option>}).collect_view()}
+                            {move||handle.component_labels().into_iter().map(|(id,label)|view!{<option value=id>{label}</option>}).collect_view()}
                         </select>
                     </label>
                 }/>

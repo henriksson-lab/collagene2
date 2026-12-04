@@ -5,7 +5,7 @@ mod bounded;
 pub use bounded::{Blob, Rows, Text};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u16 = 1;
+pub const SCHEMA_VERSION: u16 = 2;
 /// Current native catalog format reported by backup/recovery metadata. This is
 /// independent of the library transport envelope version above.
 pub const DATABASE_SCHEMA_VERSION: u32 = 2;
@@ -275,6 +275,8 @@ impl PageRequest {
     }
 }
 dto! {pub enum SearchScope {AllFolders,Folder{folder:Option<FolderId>,recursive:bool}}}
+dto! {pub struct TreeDocument {pub path:Rows<Name,32>,pub name:Name,pub payload:Payload}}
+dto! {pub struct ImportedTree {pub documents:Rows<Document,1000>,pub folders:Rows<Folder,1000>,pub catalog_generation:u64}}
 dto! {pub enum Request {
     Browse{parent:Option<FolderId>,page:PageRequest},
     CreateFolder{parent:Option<FolderId>,name:Name},
@@ -282,6 +284,7 @@ dto! {pub enum Request {
     MoveFolder{id:FolderId,expected_generation:u64,parent:Option<FolderId>},
     DeleteEmptyFolder{id:FolderId,expected_generation:u64},
     ImportDocument{folder:Option<FolderId>,name:Name,payload:Payload},
+    ImportTree{folder:Option<FolderId>,expected_catalog_generation:u64,documents:Rows<TreeDocument,1000>},
     OpenDocument{id:DocumentId,revision:Option<RevisionId>},
     SaveRevision{id:DocumentId,base_revision:RevisionId,payload:Payload},
     RenameDocument{id:DocumentId,expected_generation:u64,name:Name},
@@ -289,6 +292,35 @@ dto! {pub enum Request {
     Search{query:Text<256>,scope:SearchScope,page:PageRequest},
     ListRevisions{id:DocumentId,page:PageRequest},
 }}
+pub fn validate_tree_documents(documents: &[TreeDocument]) -> Result<(), Error> {
+    if documents.is_empty() || documents.len() > 1000 {
+        return Err(Error::TooLarge);
+    }
+    let mut total = 0usize;
+    let mut names = std::collections::BTreeSet::new();
+    let mut paths = std::collections::BTreeSet::new();
+    for document in documents {
+        validate_name(&document.name)?;
+        document.payload.validate()?;
+        for part in document.path.iter() {
+            validate_name(part)?;
+        }
+        if !names.insert((document.path.as_slice(), &document.name)) {
+            return Err(Error::Invalid("duplicate import path"));
+        }
+        for end in 1..=document.path.len() {
+            paths.insert(&document.path[..end]);
+        }
+        if paths.len() > 1000 {
+            return Err(Error::TooLarge);
+        }
+        total = total
+            .checked_add(document.payload.bytes.len())
+            .filter(|n| *n <= MAX_ARCHIVE_BYTES)
+            .ok_or(Error::TooLarge)?;
+    }
+    Ok(())
+}
 impl Request {
     /// One exhaustive classification shared by clients and trusted member guards.
     pub fn is_mutation(&self) -> bool {
@@ -302,6 +334,7 @@ impl Request {
             | Self::MoveFolder { .. }
             | Self::DeleteEmptyFolder { .. }
             | Self::ImportDocument { .. }
+            | Self::ImportTree { .. }
             | Self::SaveRevision { .. }
             | Self::RenameDocument { .. }
             | Self::MoveDocument { .. } => true,
@@ -351,6 +384,7 @@ impl Request {
                 validate_name(name)?;
                 payload.validate()?;
             }
+            Self::ImportTree { documents, .. } => validate_tree_documents(documents)?,
             Self::SaveRevision { payload, .. } => payload.validate()?,
             Self::Search { query, page, .. } => {
                 if query.trim().is_empty() || query.chars().any(char::is_control) {
@@ -367,7 +401,7 @@ dto! {pub struct Page {pub catalog_generation:u64,pub entries:Rows<Entry,MAX_PAG
 dto! {pub struct RevisionPage {pub document:DocumentId,pub catalog_generation:u64,pub revisions:Rows<RevisionSummary,MAX_PAGE_ROWS>,pub next_offset:Option<u32>}}
 dto! {pub enum Success {
     Browsed(Page),CreatedFolder(Folder),RenamedFolder(Folder),MovedFolder(Folder),DeletedEmptyFolder(FolderId),
-    Imported(Document),Opened{document:Document,revision:RevisionSummary,payload:Payload},Saved{document:Document,revision:RevisionSummary},
+    Imported(Document),ImportedTree(ImportedTree),Opened{document:Document,revision:RevisionSummary,payload:Payload},Saved{document:Document,revision:RevisionSummary},
     RenamedDocument(Document),MovedDocument(Document),Searched(Page),Revisions(RevisionPage),
 }}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -416,12 +450,34 @@ impl Page {
         Ok(())
     }
 }
+impl ImportedTree {
+    pub fn validate(&self) -> Result<(), Error> {
+        if self.documents.is_empty() {
+            return Err(Error::Invalid("empty imported tree"));
+        }
+        let mut ids = std::collections::BTreeSet::new();
+        for folder in self.folders.iter() {
+            folder.validate()?;
+            if !ids.insert(folder.id.as_str()) {
+                return Err(Error::Invalid("duplicate imported identity"));
+            }
+        }
+        for document in self.documents.iter() {
+            document.validate()?;
+            if !ids.insert(document.id.as_str()) {
+                return Err(Error::Invalid("duplicate imported identity"));
+            }
+        }
+        Ok(())
+    }
+}
 impl Success {
     pub fn validate(&self) -> Result<(), Error> {
         match self {
             Self::Browsed(p) | Self::Searched(p) => p.validate(),
             Self::CreatedFolder(f) | Self::RenamedFolder(f) | Self::MovedFolder(f) => f.validate(),
             Self::Imported(d) | Self::RenamedDocument(d) | Self::MovedDocument(d) => d.validate(),
+            Self::ImportedTree(tree) => tree.validate(),
             Self::DeletedEmptyFolder(_) => Ok(()),
             Self::Opened {
                 document,
@@ -548,6 +604,13 @@ impl ResponseEnvelope {
                         .expected_catalog_generation
                         .is_some_and(|expected| expected != *actual_generation),
                     (
+                        Conflict::Catalog { actual_generation },
+                        Request::ImportTree {
+                            expected_catalog_generation,
+                            ..
+                        },
+                    ) => actual_generation != expected_catalog_generation,
+                    (
                         Conflict::Folder { current },
                         Request::RenameFolder {
                             id,
@@ -633,6 +696,40 @@ impl ResponseEnvelope {
                     && d.name == *name
                     && d.head.parent.is_none()
                     && revision_payload(&d.head, payload)
+            }
+            (
+                Request::ImportTree {
+                    folder,
+                    expected_catalog_generation,
+                    documents,
+                },
+                Success::ImportedTree(tree),
+            ) => {
+                tree.catalog_generation > *expected_catalog_generation
+                    && tree.documents.len() == documents.len()
+                    && documents
+                        .iter()
+                        .zip(tree.documents.iter())
+                        .all(|(source, d)| {
+                            let mut parent = folder.clone();
+                            for part in source.path.iter() {
+                                let mut matched = tree
+                                    .folders
+                                    .iter()
+                                    .filter(|f| f.parent == parent && f.name == *part);
+                                let Some(next) = matched.next() else {
+                                    return false;
+                                };
+                                if matched.next().is_some() {
+                                    return false;
+                                }
+                                parent = Some(next.id.clone());
+                            }
+                            d.folder == parent
+                                && d.name == source.name
+                                && d.head.parent.is_none()
+                                && revision_payload(&d.head, &source.payload)
+                        })
             }
             (
                 Request::OpenDocument {

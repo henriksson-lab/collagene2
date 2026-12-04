@@ -1,9 +1,9 @@
 # Binary worker protocol
 
 Browser and native adapters share Rust DTOs in `core::protocol`; scientific
-jobs execute in native hosts. Current schemas are worker **169**, candidate
+jobs execute in native hosts. Current schemas are worker **170**, candidate
 **47** and native workspace plan **45**; the verifier is **science-53**.
-Cloning workflows use version **11**, and saved workflow sessions use version **6**.
+Cloning workflows use version **12**, and saved workflow sessions use version **7**.
 Only current internal encodings are accepted. Unsupported development versions
 have no decoder, migration or capability ladder.
 

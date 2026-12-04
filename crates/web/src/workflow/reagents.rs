@@ -200,6 +200,16 @@ pub(super) fn WorkflowReagents(handle: Handle) -> impl IntoView {
     });
     view! {<div class="wf-reagents" role="group" aria-label="Workflow reagents">
         <For each={move ||used.get().fields()} key={|field|*field} children={move |field|view!{<ReagentChoice handle field/>}}/>
+        <Show when=move ||used.get().pcr><WorkflowPrimerConditions handle/></Show>
+        <Show when=move ||handle.with(|workflow|workflow.builder.as_ref().is_some_and(|builder| {
+            match &builder.method {
+                Some(BuilderMethod::Overlap(settings)) => builder.arrangement.len()>=2
+                    && (builder.arrangement.len()<=3 || settings.method==collagene_core::cloning::overlap::profiles::OverlapMethod::InFusion),
+                _ => false,
+            }
+        }))>
+            <BackboneChoice handle/>
+        </Show>
     </div>}
 }
 #[component]
@@ -215,6 +225,89 @@ fn ReagentChoice(handle: Handle, field: Field) -> impl IntoView {
     view! {<label class="wf-reagent-choice"><span>{field.label()}</span>
         <select aria-label=field.label() on:change=changed prop:value=move ||handle.controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).map(|entry|field.key(&entry.data.lab_settings)).unwrap_or(""))>
             {field.choices().into_iter().map(|(key,label)|view!{<option value=key>{label}</option>}).collect_view()}
+        </select>
+    </label>}
+}
+
+#[component]
+fn WorkflowPrimerConditions(handle: Handle) -> impl IntoView {
+    use crate::primers::conditions::{Draft, view::ConditionsEditor};
+    let conditions =
+        Memo::new(move |_| handle.with(|workflow| workflow.lab_settings.primer_conditions.clone()));
+    let initial = conditions.get_untracked();
+    let seen = StoredValue::new(initial.clone());
+    let cached = handle.controller.entries.with_untracked(|entries| {
+        entries
+            .iter()
+            .find(|entry| entry.id == handle.id)
+            .and_then(|entry| entry.primer_conditions_draft.clone())
+    });
+    let draft = RwSignal::new(cached.unwrap_or_else(|| Draft::from_conditions(&initial)));
+    Effect::new(move |_| {
+        let current = conditions.get();
+        if current != seen.get_value() {
+            seen.set_value(current.clone());
+            draft.set(Draft::from_conditions(&current));
+        }
+    });
+    let changed = Callback::new(move |next: Draft| {
+        handle.controller.entries.update(|entries| {
+            if let Some(entry) = entries.iter_mut().find(|entry| entry.id == handle.id) {
+                entry.primer_conditions_draft = Some(next.clone());
+            }
+        });
+        draft.set(next.clone());
+        match next.prepare() {
+            Ok(value) => handle.apply(|workflow| {
+                workflow.lab_settings.primer_conditions = value;
+                Ok(())
+            }),
+            Err(error) => handle.error(error),
+        }
+    });
+    view! {<details class="wf-primer-conditions"><summary>"Primer conditions"</summary>
+        <ConditionsEditor value=Memo::new(move |_|draft.get()) on_change=changed compact=true/>
+    </details>}
+}
+
+#[component]
+fn BackboneChoice(handle: Handle) -> impl IntoView {
+    let choices = Memo::new(move |_| {
+        handle.with(|workflow| {
+            workflow
+                .builder
+                .as_ref()
+                .map(|builder| {
+                    builder
+                        .arrangement
+                        .iter()
+                        .filter_map(|placement| {
+                            let collagene_core::planning::workflow::Placement::Component {
+                                component,
+                                ..
+                            } = placement
+                            else {
+                                return None;
+                            };
+                            workflow
+                                .component(component)
+                                .ok()
+                                .map(|value| (value.id.clone(), value.label.clone()))
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default()
+        })
+    });
+    view! {<label class="wf-reagent-choice"><span>"Backbone"</span>
+        <select aria-label="Assembly backbone"
+            prop:value=move ||handle.with(|workflow|workflow.lab_settings.overlap_backbone.clone().unwrap_or_default())
+            on:change=move |event| {
+                let selected=event_target_value(&event);
+                handle.apply(|workflow|{workflow.lab_settings.overlap_backbone=(!selected.is_empty()).then_some(selected);Ok(())});
+            }>
+            <option value="">"Automatic (longest fragment)"</option>
+            <For each=move ||choices.get() key=|item|item.0.clone() children=move |(id,label)|view!{<option value=id>{label}</option>}/>
         </select>
     </label>}
 }

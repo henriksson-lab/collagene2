@@ -390,7 +390,53 @@ fn parse_notes(
     Ok(())
 }
 
+/// Positive bounded probe for the one profile which needs a reference topology
+/// declaration. It does not interpret opaque descriptor bytes as properties.
+pub fn needs_topology_declaration(bytes: &[u8]) -> Result<bool, Error> {
+    if bytes.len() > MAX_IMPORT_BYTES {
+        return Err(Error::TooLarge);
+    }
+    if bytes.len() < 19
+        || bytes[..5] != [9, 0, 0, 0, 14]
+        || &bytes[5..13] != b"SnapGene"
+        || bytes[13..15] != [0, 1]
+        || bytes[15..17] != [0, 15]
+        || !matches!(&bytes[17..19], [0, 19] | [0, 20])
+    {
+        return Ok(false);
+    }
+    let mut at = 19usize;
+    let mut sequences = Vec::new();
+    let mut count = 0;
+    while at < bytes.len() {
+        count += 1;
+        if count > MAX_PACKETS {
+            return Err(Error::TooLarge);
+        }
+        let header = bytes
+            .get(at..at + 5)
+            .ok_or_else(|| malformed("truncated SnapGene packet header"))?;
+        let length = u32::from_be_bytes(header[1..5].try_into().unwrap()) as usize;
+        at = at
+            .checked_add(5)
+            .and_then(|n| n.checked_add(length))
+            .filter(|n| *n <= bytes.len())
+            .ok_or_else(|| malformed("SnapGene packet exceeds source"))?;
+        if matches!(header[0], 0 | 1 | 21 | 32) {
+            sequences.push(header[0]);
+        }
+    }
+    Ok(sequences == [1])
+}
 pub fn import_snapgene(bytes: &[u8]) -> Result<ImportReport, Error> {
+    import_with_topology(bytes, None)
+}
+/// Explicit reference topology for compact primary DNA, whose descriptor has no
+/// topology/strand flag. This is an import declaration, not material evidence.
+pub fn import_with_topology(
+    bytes: &[u8],
+    declared: Option<Topology>,
+) -> Result<ImportReport, Error> {
     if bytes.len() > MAX_IMPORT_BYTES {
         return Err(Error::TooLarge);
     }
@@ -398,12 +444,18 @@ pub fn import_snapgene(bytes: &[u8]) -> Result<ImportReport, Error> {
         return Err(malformed("not a supported SnapGene cookie"));
     }
     let sequence_type = u16::from_be_bytes([bytes[13], bytes[14]]);
-    if !matches!(sequence_type, 1 | 2) {
+    if !matches!(sequence_type, 1 | 2 | 7) {
         return Err(unsupported(format!(
-            "SnapGene sequence type {sequence_type}; this profile supports uncompressed DNA and linear protein only"
+            "SnapGene sequence type {sequence_type}; this profile supports DNA, RNA and linear protein only"
         )));
     }
     let protein = sequence_type == 2;
+    let rna = sequence_type == 7;
+    if declared.is_some() && sequence_type != 1 {
+        return Err(unsupported(
+            "DNA topology declaration does not match the SnapGene alphabet",
+        ));
+    }
     let export_version = u16::from_be_bytes([bytes[15], bytes[16]]);
     let import_version = u16::from_be_bytes([bytes[17], bytes[18]]);
     if (export_version > 15 || import_version > 15)
@@ -445,31 +497,58 @@ pub fn import_snapgene(bytes: &[u8]) -> Result<ImportReport, Error> {
         *packet_counts.entry(kind).or_default() += 1;
         offset = end;
     }
-    if seen.contains(&1) || seen.contains(&32) {
-        return Err(unsupported(
-            "compressed sequence or RNA packets are not supported by this SnapGene import profile",
-        ));
-    }
-    if protein && seen.contains(&0) || !protein && seen.contains(&21) {
-        return Err(malformed(
-            "SnapGene cookie alphabet conflicts with its sequence packet, or mixed DNA/protein packets are present",
-        ));
-    }
-    let sequence_tag = if protein { 21 } else { 0 };
-    let data = packets
+    let sequence_packets = packets
         .iter()
-        .find(|(kind, _)| *kind == sequence_tag)
-        .map(|(_, data)| *data)
-        .ok_or_else(|| {
-            malformed(if protein {
-                "SnapGene protein file has no uncompressed protein packet21"
-            } else {
-                "SnapGene file has no DNA packet"
-            })
-        })?;
-    let (&flags, bases) = data
-        .split_first()
-        .ok_or_else(|| malformed("empty SnapGene sequence packet"))?;
+        .filter(|(kind, _)| matches!(kind, 0 | 1 | 21 | 32))
+        .collect::<Vec<_>>();
+    if sequence_packets.len() != 1 {
+        return Err(malformed(
+            "expected one unmixed SnapGene primary sequence packet",
+        ));
+    }
+    let (sequence_tag, data) = sequence_packets[0];
+    if protein && *sequence_tag != 21
+        || rna && *sequence_tag != 32
+        || !protein && !rna && !matches!(*sequence_tag, 0 | 1)
+    {
+        return Err(malformed(
+            "SnapGene cookie alphabet conflicts with its sequence packet",
+        ));
+    }
+    let expanded;
+    let compressed = *sequence_tag == 1;
+    if (compressed || rna) && !(export_version == 15 && matches!(import_version, 19 | 20)) {
+        return Err(unsupported(
+            "unmeasured SnapGene compact/RNA cookie revision",
+        ));
+    }
+    let (flags, bases) = if compressed {
+        let declared=declared.ok_or_else(||unsupported("Choose linear or circular DNA in the file import review for this compressed sequence."))?;
+        let size = u32::from_be_bytes(
+            data.get(..4)
+                .ok_or_else(|| malformed("truncated compact primary length"))?
+                .try_into()
+                .unwrap(),
+        ) as usize;
+        if size != data.len() - 4 {
+            return Err(malformed("compact primary packet length mismatch"));
+        }
+        expanded = compression::dna(&data[4..], &mut compression::Budget::default())?;
+        (
+            if declared == Topology::Circular { 3 } else { 2 },
+            expanded.as_bytes(),
+        )
+    } else {
+        let (&flags, bases) = data
+            .split_first()
+            .ok_or_else(|| malformed("empty SnapGene sequence packet"))?;
+        if declared.is_some_and(|topology| (flags & 1 != 0) != (topology == Topology::Circular)) {
+            return Err(malformed(
+                "declared topology conflicts with the SnapGene source",
+            ));
+        }
+        (flags, bases)
+    };
     if protein {
         if flags & 1 != 0 {
             return Err(unsupported(
@@ -480,6 +559,10 @@ pub fn import_snapgene(bytes: &[u8]) -> Result<ImportReport, Error> {
             return Err(unsupported(
                 "nonzero/unknown protein property flags are outside the selected import profile",
             ));
+        }
+    } else if rna {
+        if flags != 0 {
+            return Err(unsupported("unmeasured SnapGene RNA property flags"));
         }
     } else {
         if flags & 2 == 0 {
@@ -496,9 +579,23 @@ pub fn import_snapgene(bytes: &[u8]) -> Result<ImportReport, Error> {
     }
     let bases = std::str::from_utf8(bases)
         .map_err(|_| malformed("SnapGene sequence is not ASCII/UTF-8"))?;
+    let rna_bases;
+    let mapped_bases = if rna {
+        if bases.bytes().any(|b| matches!(b, b'T' | b't'))
+            && bases.bytes().any(|b| matches!(b, b'U' | b'u'))
+        {
+            return Err(malformed("mixed T/U spelling in SnapGene RNA"));
+        }
+        rna_bases = bases.replace('T', "U").replace('t', "u");
+        rna_bases.as_str()
+    } else {
+        bases
+    };
     let mut molecule = Molecule {
         name: if protein {
             "SnapGene protein"
+        } else if rna {
+            "SnapGene RNA"
         } else {
             "SnapGene sequence"
         }
@@ -506,10 +603,12 @@ pub fn import_snapgene(bytes: &[u8]) -> Result<ImportReport, Error> {
         sequence: Sequence::new(
             if protein {
                 Alphabet::Protein
+            } else if rna {
+                Alphabet::Rna
             } else {
                 Alphabet::Dna
             },
-            bases,
+            mapped_bases,
         )?,
         topology: if !protein && flags & 1 != 0 {
             Topology::Circular
@@ -538,7 +637,27 @@ pub fn import_snapgene(bytes: &[u8]) -> Result<ImportReport, Error> {
             "Protein sequence and amino-acid coordinates are reference data only. No PTM, disulfide, terminal processing, folding or material state is inferred from source annotations.",
         );
     }
-    if flags & 0x1c != 0 || packet_counts.contains_key(&8) {
+    if compressed {
+        molecule.metadata.insert(
+            "source:snapgene:import_topology".into(),
+            if flags & 1 != 0 { "circular" } else { "linear" }.into(),
+        );
+        warn(
+            &mut warnings,
+            "Compressed DNA topology and double-stranded reference interpretation were declared at import; no strand chemistry was reconstructed.",
+        );
+    }
+    if rna && mapped_bases != bases {
+        molecule.metadata.insert(
+            "source:snapgene:rna_spelling".into(),
+            "DNA-style T normalized to RNA U".into(),
+        );
+        warn(
+            &mut warnings,
+            "SnapGene RNA T spelling was normalized to U; exact original spelling is retained.",
+        );
+    }
+    if compressed || flags & 0x1c != 0 || packet_counts.contains_key(&8) {
         molecule
             .metadata
             .insert("source:snapgene:chemistry_unmapped".into(), "true".into());
@@ -556,7 +675,7 @@ pub fn import_snapgene(bytes: &[u8]) -> Result<ImportReport, Error> {
     }
     for (kind, payload) in &packets {
         match kind {
-            0 | 21 => {}
+            0 | 1 | 21 | 32 => {}
             6 => parse_notes(payload, &mut molecule, &mut warnings)?,
             10 => parse_features(payload, &mut molecule, &mut warnings)?,
             _ => {}
@@ -581,7 +700,7 @@ pub fn import_snapgene(bytes: &[u8]) -> Result<ImportReport, Error> {
         serde_json::to_string(&documentary).map_err(|e| malformed(e.to_string()))?,
     );
     for (kind, count) in &packet_counts {
-        if !matches!(kind, 0 | 5 | 6 | 7 | 10 | 11 | 21) {
+        if !matches!(kind, 0 | 1 | 5 | 6 | 7 | 10 | 11 | 21 | 32) {
             let meaning = match kind {
                 5 => "primers and binding predictions",
                 7 | 11 | 29 | 30 => "cloning history",
@@ -602,6 +721,8 @@ pub fn import_snapgene(bytes: &[u8]) -> Result<ImportReport, Error> {
         "source_format".into(),
         if protein {
             "SnapGene protein (experimental import)"
+        } else if rna {
+            "SnapGene RNA (experimental import)"
         } else {
             "SnapGene DNA (experimental import)"
         }
@@ -618,6 +739,10 @@ pub fn import_snapgene(bytes: &[u8]) -> Result<ImportReport, Error> {
     molecule.metadata.insert(
         if protein {
             "source:snapgene:protein_flags"
+        } else if rna {
+            "source:snapgene:rna_flags"
+        } else if compressed {
+            "source:snapgene:declared_reference_flags"
         } else {
             "source:snapgene:dna_flags"
         }

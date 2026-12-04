@@ -324,6 +324,25 @@ pub(super) fn tail(
     base: TailingBase,
     settings: &LabSettings,
 ) -> Result<Stage, Error> {
+    let direct_pcr = matches!(template,Source::Step(previous) if matches!(plan.steps.get(*previous),Some(Operation::Pcr {..}|Operation::PcrWithMismatches {..})));
+    tail_prepared(
+        index,
+        source_name(plan, report, template, index),
+        length(plan, report, template, index),
+        base,
+        settings,
+        direct_pcr,
+    )
+}
+
+pub(super) fn tail_prepared(
+    index: usize,
+    label: String,
+    length: usize,
+    base: TailingBase,
+    settings: &LabSettings,
+    direct_pcr: bool,
+) -> Result<Stage, Error> {
     if base != TailingBase::A {
         return Ok(Stage::unsupported(
             index,
@@ -332,12 +351,11 @@ pub(super) fn tail(
         ));
     }
     let mut stage = Stage::new(index, "Add 3′ A tails");
-    let direct_pcr = matches!(template,Source::Step(previous) if matches!(plan.steps.get(*previous),Some(Operation::Pcr {..}|Operation::PcrWithMismatches {..})));
     if settings.pcr_polymerase.adds_a_overhang() && direct_pcr {
         stage.sources.push(Reference::new("K1071","Thermo Fisher DreamTaq PCR","https://documents.thermofisher.com/TFS-Assets/LSG/manuals/MAN0012702_DreamTaq_K1071_UG.pdf"));
         stage.setup.push(format!(
             "Continue with {} in the same PCR tube; add no further reagents.",
-            source_name(plan, report, template, index)
+            label
         ));
         stage
             .program
@@ -354,7 +372,7 @@ pub(super) fn tail(
         stage.reaction = Some(Reaction::new(
             ul(50)?,
             vec![
-                Reagent::variable(source_name(plan, report, template, index), "Purified DNA"),
+                Reagent::variable(label, "Purified DNA"),
                 Reagent::fixed("10× ThermoPol Reaction Buffer", Rational::integer(5), "1×")?,
                 Reagent::fixed("dATP (1 mM working stock)", Rational::integer(10), "200 µM")?,
                 Reagent::fixed("NEB Taq DNA polymerase", fraction(1, 5)?, "1 U")?,
@@ -369,10 +387,10 @@ pub(super) fn tail(
     {
         stage.instructions.push(format!(
             "Recover the {} bp band and measure the DNA concentration.",
-            length(plan, report, template, index)
+            length
         ));
     } else {
-        cleanup(&mut stage, length(plan, report, template, index));
+        cleanup(&mut stage, length);
     }
     Ok(stage)
 }

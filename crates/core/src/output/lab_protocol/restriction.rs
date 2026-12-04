@@ -208,7 +208,7 @@ pub(super) fn digest(
     settings: &LabSettings,
 ) -> Result<Stage, Error> {
     digest_inner(
-        plan, report, index, template, selection, conditions, settings, true,
+        plan, report, index, template, selection, conditions, settings, true, None,
     )
 }
 fn digest_inner(
@@ -220,6 +220,7 @@ fn digest_inner(
     conditions: Option<&ReactionConditions>,
     settings: &LabSettings,
     isolate_output: bool,
+    source_label: Option<String>,
 ) -> Result<Stage, Error> {
     let catalog = catalog::builtin_catalog()?;
     let Some((forms, buffer, temp)) = choose(
@@ -308,7 +309,7 @@ fn digest_inner(
                 "1×",
             )?,
             Reagent::variable(
-                source_name(plan, report, template, index),
+                source_label.unwrap_or_else(|| source_name(plan, report, template, index)),
                 if thermo && is_pcr(plan, template) {
                     "0.2 µg purified PCR product"
                 } else {
@@ -574,6 +575,13 @@ pub(super) fn parental_treatment(
         Some(&conditions),
         settings,
         false,
+        report.product(index).map(|product| {
+            format!(
+                "{} (step {})",
+                product.name,
+                laboratory_first_stage(plan, index)
+            )
+        }),
     )?;
     stage.step_index = index;
     let target = match plan.steps.get(index) {

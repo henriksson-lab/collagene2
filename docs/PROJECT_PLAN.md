@@ -2,7 +2,7 @@
 
 Current implementation priorities updated: 4 December 2026.
 
-Current internal formats: workflow 11, workflow session 6, worker 169, candidate 47, plan 45; scientific engine 53. Unsupported internal versions are rejected.
+Current internal formats: workflow 12, workflow session 7, worker 170, candidate 47, plan 45; scientific engine 53. Unsupported internal versions are rejected.
 
 Related research: [Open source molecular cloning software comparison](OPEN_SOURCE_LANDSCAPE.md). The survey is retained for context; its projects are not implementation foundations.
 
@@ -17,22 +17,32 @@ This is a target specification and implementation proposal. Priority controls de
 ## Current audit queue (4 December 2026)
 
 The [parallel feature/debt audit](audits/feature-debt-current.md) is based on source
-checkpoint `b527617`. Its findings remain open except the documentation corrections.
+checkpoint `b527617`. A1 and A3–A12 are implemented in the current shared integration batch; native compilation and 190 focused cases pass. Matching frontend/delivery
+checks remain in progress. A2 is excluded by the user.
 This queue governs the next implementation work; older dated checkpoints and
 capability specifications below are reference material, not competing current queues.
 Other agreed capabilities below remain in scope, with their current status checked
 against source before scheduling.
 The audit does not authorize or require a general GUI/graph redesign.
+Production login rate limiting and fair admission (A2) are excluded from this
+implementation batch by the user.
 
 | Order | Workstream | Concrete scope | Findings |
 | --- | --- | --- | --- |
 | First | Reliable component collection | Serialize bounded per-workflow capture, coordinate automatic resolution, preserve source/session/CAS guards. | A1 |
 | First, parallel native owner | Practical protocol correctness and common recipes | Consistent laboratory numbering and source references; meaningful backbone role for mixture amounts; complete common In-Fusion/TOPO/Gateway and single-fragment Gibson/HiFi recipes. | A3–A5 |
-| Production-auth gate, parallel server owner | Login availability | Separate session/config polling from expensive login admission; bounded attempt throttling and timing. Keep development no-auth as configured. | A2 |
 | Next, parallel AI owner | Current Workflow document integration | Connect thin WebMCP/current-tab actions and saved native workflow tools through the existing representation and revision guards. No graph editor prerequisite. | A6 |
 | Next, coordinated workflow owner | Connected primer analysis and responsiveness | Persist/reuse existing chemistry settings in builder/PDF; gate hidden analysis; narrow synchronous clone/admission paths. Share ownership of Controller changes with capture work. | A7–A9 |
 | Parallel format owner | Measured migration expansion | Authentic-version SnapGene compressed primary/RNA profiles, broader Geneious containers and folder/dependency mapping through existing adapters. | A10 |
 | With relevant edits | Small cleanup and ownership headroom | Remove standalone oligo annealing from wizard, retain native operation; consolidate document capture invariants; group near-cap test directories before adding siblings. | A11–A12 |
+
+Implementation follows the existing owners: bounded capture queues and durable
+UI drafts, active editor lifecycles and narrow admission/selectors; native kit
+recipes, role-aware quantities and laboratory references; guarded current-tab
+WebMCP and immutable-workspace native MCP; one workflow chemistry setting; and
+measured vendor profiles with atomic native/hosted folder publication. Foreign
+multi-record originals remain private unless a reviewed complete source roster
+is published. No migration or source receipt itself grants publication authority.
 
 Current builtin catalogue: edition `2026-12-04.1`, **250 enzyme identities / 287
 product formulations**. Existing mixed-ion thermodynamics, bounded energy-based
@@ -143,7 +153,7 @@ configuration; enable/disable controls are hidden. Workflow-only documents open
 custom experimental editing directly. Component/result maps show captured annotations and respond to
 Reverse. Relative scale beside Circular product gives component/result maps a
 shared base-pair scale. Workflow files are explicitly versioned; unsupported
-internal versions are rejected without compatibility adapters. A full graph editor and MCP integration of these tabs remain deferred; workflow document persistence is in the active goal.
+internal versions are rejected without compatibility adapters. Current workflow tabs expose guarded WebMCP actions; saved workspace workflows expose native MCP authoring/resolve/export actions. A full graph editor remains deferred.
 
 ## Deployed navigation attempt and retained server configuration
 

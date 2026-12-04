@@ -11,11 +11,11 @@ use serde::Serialize;
 #[cfg(not(target_arch = "wasm32"))]
 pub use session::Session;
 pub use session::preflight;
-pub const ENGINE: &str = "sequence-migration-1";
+pub const ENGINE: &str = "sequence-migration-2";
 pub const MAX_ENTRIES: usize = 1000;
 pub const MAX_JOB_BYTES: usize = 64 << 20;
 pub const MAX_REPORT_BYTES: usize = 4 << 20;
-pub const RECEIPT_KIND: &str = "sequence-migration-v1";
+pub const RECEIPT_KIND: &str = "sequence-migration-v2";
 fn bad(reason: &str) -> Error {
     Error::Format(format!("Sequence import: {reason}"))
 }

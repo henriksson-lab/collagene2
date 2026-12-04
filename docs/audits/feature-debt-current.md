@@ -3,13 +3,40 @@
 Source checkpoint: `b527617`. Three parallel source reviews covered cloning features,
 workflow/UI architecture, and native security/data integrity. This report is evidence
 for the [current project queue](../PROJECT_PLAN.md#current-audit-queue-4-december-2026),
-not a second implementation plan. Findings below remain open; this audit changes no
-application code.
+not a second implementation plan. The original finding evidence below describes that source checkpoint. A1 and
+A3–A12 now have source fixes in the shared integration batch; native compilation and 190 focused cases pass.
+Frontend and preview delivery are in progress. A2 is excluded by the user. Source changes retain the existing plan,
+workflow, material and storage owners.
 
 The review used source inspection, existing implementation records and direct parsing
 of the generated DpnI example HTML. No compiler, scientific test suite, browser, CDP,
 application HTTP or live-provider checks ran. The source layout gate passed: **1,917
 Rust files / 353 directories**, zero violations and zero 3,000-line warnings.
+
+## Implementation follow-up
+
+| Finding | Current implementation |
+| --- | --- |
+| A1 | Bounded serialized captures, derived-resolution coordination and awaited library collection. |
+| A2 | Excluded by the user. |
+| A3 | Sequential lab stages and consistent source/alternative references; internal causal indices preserved. |
+| A4 | Explicit backbone selection or visible unique-longest inference; tied choices require a role. |
+| A5 | Common In-Fusion, TOPO preparation/kit, physical Gateway BP/LR/MultiSite LR, single-fragment Gibson/HiFi and broader admitted Golden Gate recipes. |
+| A6 | Nine guarded current-tab WebMCP tools and native immutable-workspace workflow read/edit/resolve/export with native schema discovery. |
+| A7 | Persisted shared chemistry and chemistry-bound annealing overrides, reused in metrics/export. |
+| A8 | Active-only surfaces with bounded Entry-owned conditions/spacer/scale drafts and lifecycle cancellation. |
+| A9 | Borrowed render selectors and exact incremental per-entry/session admission. |
+| A10 | Measured compact/RNA and folder profiles; atomic hosted/offline imports, mapped identities/references and joint source-publication checks. |
+| A11 | Standalone oligo annealing removed from wizard choices; native operations retained. |
+| A12 | Capture invariants moved to WorkspaceSession; cohesive test grouping with explicit registration/inventory checks. |
+| A13 | Current queues/versions/counts refreshed. |
+
+An additional publication issue found during implementation is guarded in capture,
+host and repository owners: a selected document cannot accidentally transmit other
+records in an indivisible foreign original. Reviewed complete source batches are
+validated jointly; private originals stay byte-exact and read access grants no
+publication approval. Current validation status is recorded in
+[implementation status](../IMPLEMENTATION_STATUS.md).
 
 ## Findings
 
@@ -32,7 +59,9 @@ Preserve workspace/connection/source guards and cancellation. Do not remove the 
 
 ### A2 — Production sign-in admission can be monopolized
 
-**Priority: P1 before production authentication is exposed.** Two global account
+**Excluded from the current fix batch by the user (4 December 2026).**
+Production sign-in hardening is retained here as an audit observation, outside
+the authorized implementation scope. Two global account
 permits are acquired before request-body reading and held through expensive password
 verification and response delivery. Config, Session, Login and SSO completion share
 the pool. Slow unauthenticated requests or repeated password attempts can monopolize

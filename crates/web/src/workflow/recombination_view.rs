@@ -8,7 +8,7 @@ use collagene_core::planning::workflow::{
 use leptos::prelude::*;
 
 fn settings(handle: Handle) -> Option<Settings> {
-    match handle.data().builder?.method? {
+    match handle.with(|workflow| workflow.builder.clone())?.method? {
         BuilderMethod::Recombination(settings) => Some(settings),
         _ => None,
     }
@@ -62,7 +62,7 @@ fn selected(handle: Handle) -> Option<(Settings, Choices, CandidateChoice, Produ
             .find(|product| product.component_id == id)?
             .clone()
     } else {
-        let circular = handle.data().builder?.circular;
+        let circular = handle.with(|workflow| workflow.builder.clone())?.circular;
         let matching = candidate
             .products
             .iter()
@@ -83,8 +83,7 @@ fn describe_piece(handle: Handle, piece: &ProposedPiece) -> String {
             start,
             end,
             reverse,
-        } => {
-            let workflow = handle.data();
+        } => handle.with(|workflow| {
             let name = workflow
                 .plan
                 .inputs
@@ -108,7 +107,7 @@ fn describe_piece(handle: Handle, piece: &ProposedPiece) -> String {
                 "{name} · {range}{}",
                 if *reverse { " · reverse" } else { "" }
             )
-        }
+        }),
     }
 }
 
@@ -135,8 +134,8 @@ fn SourceSelect(handle: Handle, index: usize) -> impl IntoView {
                 on:change=changed
             >
                 <option value="">"Choose source"</option>
-                {move || handle.data().components.into_iter().map(|component| view! {
-                    <option value=component.id>{component.label}</option>
+                {move || handle.component_labels().into_iter().map(|(id,label)|view! {
+                    <option value=id>{label}</option>
                 }).collect_view()}
             </select>
         </label>
@@ -283,7 +282,7 @@ pub(super) fn RecombinationControls(handle: Handle) -> impl IntoView {
                 }
             })}
             {move || selected(handle).map(|(settings, choices, candidate, product)| {
-                let revision = handle.data().fingerprint().ok();
+                let revision = handle.with(|workflow|workflow.fingerprint().ok());
                 let rows = product.proposed.iter()
                     .map(|piece| describe_piece(handle, piece)).collect::<Vec<_>>();
                 let junctions = product.junctions.iter()
@@ -292,7 +291,7 @@ pub(super) fn RecombinationControls(handle: Handle) -> impl IntoView {
                 let candidate_id = candidate.id;
                 let component_id = product.component_id;
                 let apply = move |_| {
-                    if revision.is_none() || handle.data().fingerprint().ok() != revision {
+                    if revision.is_none() || handle.with(|workflow|workflow.fingerprint().ok()) != revision {
                         handle.error("Gateway choices changed. Choose the product again.".into());
                         return;
                     }

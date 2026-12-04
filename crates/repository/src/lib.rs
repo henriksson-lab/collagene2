@@ -30,6 +30,8 @@ pub enum Error {
     Transaction(#[from] durable::MutationError),
     #[error("invalid native archive or exact selection")]
     Native,
+    #[error("original source publication requires review: {0}")]
+    OriginalSource(&'static str),
     #[error("SBOL source evidence is outside the supported publication scope")]
     SbolSource,
     #[error("invalid repository state or field: {0}")]
@@ -309,13 +311,35 @@ fn stored_payload(payload: wire::Payload) -> Result<store::Payload> {
 fn publication_error(error: sharing::Error) -> Error {
     match error {
         sharing::Error::SbolSource(_) => Error::SbolSource,
+        sharing::Error::OriginalSource(reason) => Error::OriginalSource(reason),
         _ => Error::Native,
     }
 }
 fn publish(payload: store::Payload) -> Result<(wire::Payload, NativePin)> {
     let pin = selected(&payload)?;
     match &pin {
-        NativePin::Document { .. } | NativePin::Workflow { .. } => {
+        NativePin::Document { .. } => {
+            let molecule = protocol::load_document(&payload.bytes).map_err(|_| Error::Native)?;
+            sharing::original_sources::PublicationSources::from_molecules([&molecule])
+                .map_err(publication_error)?;
+            Ok((wire_payload(payload)?, pin))
+        }
+        NativePin::Workflow { .. } => {
+            let workflow = collagene_core::planning::workflow::Workflow::decode(&payload.bytes)
+                .map_err(|_| Error::Native)?;
+            let sources = workflow
+                .plan
+                .inputs
+                .iter()
+                .map(|input| &input.molecule)
+                .chain(
+                    workflow
+                        .source_context
+                        .iter()
+                        .flat_map(|context| context.revisions.values()),
+                );
+            sharing::original_sources::PublicationSources::from_molecules(sources)
+                .map_err(publication_error)?;
             Ok((wire_payload(payload)?, pin))
         }
         NativePin::Workspace(selection) => {
@@ -446,6 +470,12 @@ impl Repository {
             &mutation.operation
         {
             selected(payload)?;
+        }
+        if let O::ImportTree { documents, .. } = &mutation.operation {
+            for document in documents {
+                document.validate()?;
+                selected(&document.payload)?;
+            }
         }
         let mut next = self.state.clone();
         let expected = self.checkpoint.clone();
@@ -651,3 +681,55 @@ impl Repository {
 
 /// Persistent, snapshot-pinned recursive folder checkout jobs.
 pub mod folders;
+
+#[cfg(test)]
+mod source_publication_tests {
+    use super::*;
+    #[test]
+    fn original_source_guard_runs_before_document_or_workflow_payload_leaves_repository() {
+        let source = include_bytes!("../../../fixtures/geneious-publication-scope.geneious");
+        let molecule = collagene_core::formats::geneious::try_import(source)
+            .unwrap()
+            .unwrap()
+            .molecules
+            .remove(0);
+        let mut workflow =
+            collagene_core::planning::workflow::Workflow::new("Private draft".into());
+        workflow
+            .capture(
+                &molecule,
+                "local-doc".into(),
+                "local-event".into(),
+                None,
+                false,
+            )
+            .unwrap();
+        for (kind, bytes) in [
+            (
+                store::PayloadKind::NativeDocument,
+                protocol::save_document(&molecule).unwrap(),
+            ),
+            (
+                store::PayloadKind::CloningWorkflow,
+                workflow.encode().unwrap(),
+            ),
+        ] {
+            let payload = store::Payload {
+                kind,
+                archive_hash: store::Digest::parse(wire::Digest::of(&bytes).as_str()).unwrap(),
+                bytes,
+                selection: None,
+                sharing: None,
+            };
+            let before = payload.bytes.clone();
+            assert!(matches!(
+                publish(payload.clone()),
+                Err(Error::OriginalSource(_))
+            ));
+            assert_eq!(
+                payload.bytes, before,
+                "Private original data remains intact when publication is refused."
+            );
+        }
+    }
+}

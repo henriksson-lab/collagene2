@@ -192,20 +192,20 @@ pub(super) fn StageEditor(handle: Handle) -> impl IntoView {
     };
     view! {<details class="wf-stage-editor"><summary>"Add stage"</summary>
         <fieldset disabled=move ||busy.get()><legend>"Inputs"</legend>
-            <For each=move ||handle.data().plan.inputs key=|input|input.id.clone() children=move |input| {
-                let source=StoredValue::new(Source::Input(input.id));
+            <For each=move ||handle.with(|workflow|workflow.plan.inputs.iter().map(|input|(input.id.clone(),input.molecule.name.clone())).collect::<Vec<_>>()) key=|input|input.0.clone() children=move |(id,name)| {
+                let source=StoredValue::new(Source::Input(id));
                 view! {<label><input type="checkbox" prop:checked=move ||selected.with(|sources|sources.contains(&source.get_value()))
-                    on:change=move |event|toggle(source.get_value(),event_target_checked(&event))/>{input.molecule.name}</label>}
+                    on:change=move |event|toggle(source.get_value(),event_target_checked(&event))/>{name}</label>}
             }/>
-            <For each=move ||0..handle.data().plan.steps.len() key=|index|*index children=move |index|view! {
+            <For each=move ||0..handle.with(|workflow|workflow.plan.steps.len()) key=|index|*index children=move |index|view! {
                 <label><input type="checkbox" prop:checked=move ||selected.with(|sources|sources.contains(&Source::Step(index)))
                     on:change=move |event|toggle(Source::Step(index),event_target_checked(&event))/>
-                    {move ||handle.data().plan.steps.get(index).map(|operation|format!("Step {} · {}{}",index+1,operation.label(),if matches!(operation,Operation::Topo{..}|Operation::CheckedTopo{..}|Operation::Overlap{..}|Operation::ProfiledOverlap{..}|Operation::RecombineReference{..}){" · reference"}else{""})).unwrap_or_default()}
+                    {move ||handle.with(|workflow|workflow.plan.steps.get(index).map(|operation|format!("Step {} · {}{}",index+1,operation.label(),if matches!(operation,Operation::Topo{..}|Operation::CheckedTopo{..}|Operation::Overlap{..}|Operation::ProfiledOverlap{..}|Operation::RecombineReference{..}){" · reference"}else{""})).unwrap_or_default())}
                 </label>
             }/>
         </fieldset>
         <button class="button secondary" on:click=prepare disabled=move ||busy.get() || selected.get().is_empty() || handle.controller.workspace_busy()
-            ||handle.data().plan.steps.iter().any(|operation|matches!(operation,Operation::CheckedTopo{..}))>
+            ||handle.with(|workflow|workflow.plan.steps.iter().any(|operation|matches!(operation,Operation::CheckedTopo{..})))>
             {move ||if busy.get(){"Preparing…"}else{"Configure stage"}}
         </button>
         <Show when=move ||!error.get().is_empty()><p class="error">{error}</p></Show>
@@ -267,13 +267,13 @@ fn StageDraftView(
         if !connection.1 {
             return;
         }
-        if handle
-            .data()
-            .builder
-            .as_ref()
-            .and_then(|builder| builder.method.as_ref())
-            .is_none()
-        {
+        if handle.with(|workflow| {
+            workflow
+                .builder
+                .as_ref()
+                .and_then(|builder| builder.method.as_ref())
+                .is_none()
+        }) {
             return;
         }
         if let Some(window) = web_sys::window() {
@@ -345,7 +345,8 @@ fn StageDraftView(
             busy.set(false);
             if !context.pin.matches(parent_handle)
                 || untrack(crate::library::library_client::analysis_connection) != connection
-                || handle.data().fingerprint().ok().as_ref() != Some(&stage_fingerprint)
+                || handle.with(|workflow| workflow.fingerprint().ok()).as_ref()
+                    != Some(&stage_fingerprint)
             {
                 error.set("Workflow changed. Configure the stage again.".into());
                 return;
@@ -382,15 +383,15 @@ fn StageDraftView(
     };
     view! {<section class="wf-stage-draft">
         <h3>"Configure stage"</h3>
-        <For each={move ||handle.data().components.into_iter().map(|component|component.id).collect::<Vec<_>>()} key=|id|id.clone() children=move |id|view! {<StageRange handle id/>}/>
+        <For each={move ||handle.with(|workflow|workflow.components.into_iter().map(|component|component.id).collect::<Vec<_>>())} key=|id|id.clone() children=move |id|view! {<StageRange handle id/>}/>
         <DesignView handle/>
-        <Show when=move ||matches!(handle.data().builder.and_then(|builder|builder.method),Some(BuilderMethod::Topo(_)))>
+        <Show when=move ||matches!(handle.with(|workflow|workflow.builder.clone()).and_then(|builder|builder.method),Some(BuilderMethod::Topo(_)))>
             <label><input type="checkbox" prop:checked=move ||projection.get() on:change=move |event|projection.set(event_target_checked(&event))/>
                 "Append as TOPO projection"</label>
         </Show>
         <span>{move ||controller.entries.with(|entries|entries.iter().find(|entry|entry.id==id).map(|entry|if entry.running {"Checking stage…".into()} else {entry.assessment.as_ref().map(|assessment|assessment.label.clone()).unwrap_or_default()})).unwrap_or_default()}</span>
         <button class="button secondary" disabled=move ||busy.get()||controller.entries.with(|entries|entries.iter().find(|entry|entry.id==id).is_none_or(|entry|entry.running||!super::protocol_model::ProtocolSource::is_ready(&entry.data,entry.assessment.as_ref())))
-            ||matches!(handle.data().builder.and_then(|builder|builder.method),Some(BuilderMethod::Topo(_)))&&!projection.get()
+            ||matches!(handle.with(|workflow|workflow.builder.clone()).and_then(|builder|builder.method),Some(BuilderMethod::Topo(_)))&&!projection.get()
             on:click=append>{move ||if busy.get(){"Adding…"}else{"Add steps"}}</button>
         <button class="text-tool" disabled=move ||busy.get() on:click=move |_|on_done.run(())>"Cancel"</button>
         {move ||controller.entries.with(|entries|entries.iter().find(|entry|entry.id==id).map(|entry|entry.error.clone())).filter(|message|!message.is_empty()).map(|message|view! {<p class="error">{message}</p>})}
@@ -419,10 +420,10 @@ fn StageRange(handle: Handle, id: String) -> impl IntoView {
             Ok(())
         })
     };
-    view! {<div class="wf-controls"><strong>{move ||handle.data().component(&id.get_value()).map(|component|component.label.clone()).unwrap_or_default()}</strong>
-        <label>"From "<input type="number" min="1" prop:value=move ||handle.data().component(&id.get_value()).map(|component|component.start+1).unwrap_or(1)
+    view! {<div class="wf-controls"><strong>{move ||handle.with(|workflow|workflow.component(&id.get_value()).map(|component|component.label.clone()).unwrap_or_default())}</strong>
+        <label>"From "<input type="number" min="1" prop:value=move ||handle.with(|workflow|workflow.component(&id.get_value()).map(|component|component.start+1).unwrap_or(1))
             on:change=move |event|update(true,event_target_value(&event))/></label>
-        <label>"To "<input type="number" min="1" prop:value=move ||handle.data().component(&id.get_value()).map(|component|component.end).unwrap_or(1)
+        <label>"To "<input type="number" min="1" prop:value=move ||handle.with(|workflow|workflow.component(&id.get_value()).map(|component|component.end).unwrap_or(1))
             on:change=move |event|update(false,event_target_value(&event))/></label>
     </div>}
 }

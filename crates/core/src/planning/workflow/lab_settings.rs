@@ -50,12 +50,19 @@ choices! {Phosphatase {
     NebQuickCip => ("neb-quick-cip","NEB Quick CIP"),
     ThermoFastAp => ("thermo-fastap","Thermo Fisher FastAP")
 }}
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct LabSettings {
     pub pcr_polymerase: PcrPolymerase,
     pub pcr_cleanup: PcrCleanup,
+    pub primer_conditions: crate::cloning::pcr::primers::ThermoConditions,
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    #[cfg_attr(
+        feature = "json-schema",
+        schemars(schema_with = "crate::encoding::schema::required_nullable::<String>")
+    )]
+    pub overlap_backbone: Option<String>,
     pub ligase: Ligase,
     pub restriction_supplier: RestrictionSupplier,
     pub phosphatase: Phosphatase,
@@ -128,20 +135,39 @@ impl PcrPolymerase {
     }
 }
 impl LabSettings {
-    pub fn annealing_key(source_revision: &str, forward: &str, reverse: &str) -> String {
+    pub fn annealing_key(
+        source_revision: &str,
+        forward: &str,
+        reverse: &str,
+        conditions: &crate::cloning::pcr::primers::ThermoConditions,
+    ) -> Result<String, String> {
+        conditions.validate().map_err(|error| error.to_string())?;
         let pair = if forward <= reverse {
             [forward, reverse]
         } else {
             [reverse, forward]
         };
         let mut hash = blake3::Hasher::new();
-        for part in ["pcr-temperature-1", source_revision, pair[0], pair[1]] {
+        for part in ["pcr-temperature-2", source_revision, pair[0], pair[1]] {
             hash.update(&(part.len() as u64).to_le_bytes());
             hash.update(part.as_bytes());
         }
-        hash.finalize().to_hex().to_string()
+        let chemistry = postcard::to_allocvec(conditions).map_err(|error| error.to_string())?;
+        hash.update(&(chemistry.len() as u64).to_le_bytes());
+        hash.update(&chemistry);
+        Ok(hash.finalize().to_hex().to_string())
     }
     pub fn validate(&self) -> Result<(), String> {
+        self.primer_conditions
+            .validate()
+            .map_err(|error| error.to_string())?;
+        if self
+            .overlap_backbone
+            .as_ref()
+            .is_some_and(|id| id.is_empty() || id.len() > 256)
+        {
+            return Err("Choose an existing backbone component.".into());
+        }
         if self.pcr_annealing.len() > 256 {
             return Err("Too many PCR temperature settings.".into());
         }
@@ -222,6 +248,18 @@ impl LabSettings {
             return Ok(());
         }
         for (index, step) in steps.iter().enumerate() {
+            let preparation = match step {
+                Operation::Topo { request, .. } | Operation::CheckedTopo { request, .. } => {
+                    Some(&request.recipe)
+                }
+                Operation::TopoActions { request, .. } => Some(&request.preparation.recipe),
+                _ => None,
+            };
+            if preparation.is_some_and(|recipe| recipe.materials.iter().any(|material| {
+                matches!(material,crate::cloning::topo::MaterialRecipe::ExactPcr {tail,..} if *tail != Some(TailingBase::A))
+            })) {
+                return Err("DreamTaq adds A tails. Choose a proofreading polymerase for blunt TOPO PCR inserts.".into());
+            }
             if !matches!(
                 step,
                 Operation::Pcr { .. } | Operation::PcrWithMismatches { .. }
@@ -254,8 +292,14 @@ mod tests {
     #[test]
     fn annealing_overrides_are_bound_to_template_pair_and_polymerase() {
         let mut settings = LabSettings::default();
-        let key = LabSettings::annealing_key("source-a", "ACGT", "TGCA");
-        assert_eq!(key, LabSettings::annealing_key("source-a", "TGCA", "ACGT"));
+        let key =
+            LabSettings::annealing_key("source-a", "ACGT", "TGCA", &settings.primer_conditions)
+                .unwrap();
+        assert_eq!(
+            key,
+            LabSettings::annealing_key("source-a", "TGCA", "ACGT", &settings.primer_conditions)
+                .unwrap()
+        );
         let paired = [(Some(55.2), 24), (Some(58.1), 24)];
         assert_eq!(settings.pcr_temperature(&key, paired).unwrap().deci_c, 640);
         settings
@@ -271,7 +315,20 @@ mod tests {
                 .is_err()
         );
         assert_eq!(settings.pcr_temperature(&key, paired).unwrap().deci_c, 635);
-        let changed = LabSettings::annealing_key("source-b", "ACGT", "TGCA");
+        let mut other_conditions = settings.primer_conditions.clone();
+        other_conditions.total_strand_molar *= 2.0;
+        let chemistry_key =
+            LabSettings::annealing_key("source-a", "ACGT", "TGCA", &other_conditions).unwrap();
+        assert_ne!(chemistry_key, key);
+        assert!(
+            !settings
+                .pcr_temperature(&chemistry_key, paired)
+                .unwrap()
+                .overridden
+        );
+        let changed =
+            LabSettings::annealing_key("source-b", "ACGT", "TGCA", &settings.primer_conditions)
+                .unwrap();
         assert!(
             !settings
                 .pcr_temperature(&changed, paired)

@@ -7,6 +7,8 @@ pub mod import;
 #[cfg(not(target_arch = "wasm32"))]
 mod material_derivation_closure;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod original_sources;
+#[cfg(not(target_arch = "wasm32"))]
 mod sbol_source;
 pub mod sbol_subset;
 pub const SBOL_SOURCE_ATTACHMENT_KIND: &str = "sbol-design-exchange-v1";
@@ -32,6 +34,8 @@ pub enum Error {
     Selection,
     #[error("unsupported attachment reference contract: {0}")]
     UnsupportedAttachment(String),
+    #[error("selected original source cannot be safely published: {0}")]
+    OriginalSource(&'static str),
     #[error("selected SBOL source cannot be safely published: {0}")]
     SbolSource(&'static str),
     #[error("unresolved native publication dependency: {0}")]
@@ -606,7 +610,84 @@ pub fn inspect_document_closure(
     source: &Workspace,
     selection: &Selection,
 ) -> Result<Inventory, Error> {
+    let inventory = Graph::new(source)?.inventory(selection, true)?;
+    original_sources::PublicationSources::from_molecules(
+        inventory
+            .revisions
+            .iter()
+            .filter_map(|revision| source.revisions.get(revision)),
+    )?;
+    Ok(inventory)
+}
+
+/// Validate remote-read native/SBOL scope. Original foreign bytes already
+/// received do not authorize a new publication, which has its own source gate.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn inspect_document_closure_for_read(
+    source: &Workspace,
+    selection: &Selection,
+) -> Result<Inventory, Error> {
     Graph::new(source)?.inventory(selection, true)
+}
+#[cfg(not(target_arch = "wasm32"))]
+pub fn project_document_closure_for_read(
+    source: &Workspace,
+    selection: &Selection,
+) -> Result<Projection, Error> {
+    project_inventory(
+        source,
+        selection,
+        inspect_document_closure_for_read(source, selection)?,
+    )
+}
+
+/// A selected native closure within an independently decoded, complete public
+/// source batch. The caller must derive `sources` from its actual payloads.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn inspect_document_closure_in_batch(
+    source: &Workspace,
+    selection: &Selection,
+    sources: &original_sources::PublicationSources,
+) -> Result<Inventory, Error> {
+    let inventory = Graph::new(source)?.inventory(selection, true)?;
+    sources.validate(
+        inventory
+            .revisions
+            .iter()
+            .filter_map(|revision| source.revisions.get(revision)),
+    )?;
+    Ok(inventory)
+}
+
+/// Prepare one reviewed multi-record source import atomically. Every source
+/// record must occur in the union of the selected native closures; unrelated
+/// workspace records cannot satisfy this check and are never projected.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn project_document_closures(
+    source: &Workspace,
+    selections: &[Selection],
+) -> Result<Vec<Projection>, Error> {
+    if selections.is_empty() || selections.len() > 1000 {
+        return Err(Error::TooLarge);
+    }
+    let inventories = selections
+        .iter()
+        .map(|selection| Graph::new(source)?.inventory(selection, true))
+        .collect::<Result<Vec<_>, Error>>()?;
+    let revisions = inventories
+        .iter()
+        .flat_map(|inventory| inventory.revisions.iter())
+        .collect::<BTreeSet<_>>();
+    original_sources::PublicationSources::from_reviewed_source_batch(
+        revisions
+            .into_iter()
+            .filter_map(|revision| source.revisions.get(revision)),
+    )?;
+    selections
+        .iter()
+        .zip(inventories)
+        .map(|(selection, inventory)| project_inventory(source, selection, inventory))
+        .collect()
 }
 
 /// Export a fresh view; the caller's local library, history and unpublished
@@ -767,6 +848,12 @@ pub fn inspect_protocol_layout_closure(
         graph.run(run)?;
     }
     let inventory = graph.finish_inventory(&selection, true)?;
+    original_sources::PublicationSources::from_molecules(
+        inventory
+            .revisions
+            .iter()
+            .filter_map(|revision| source.revisions.get(revision)),
+    )?;
     Ok(ProtocolLayoutInventory{layout_hash:layout_hash.into(),inventory,notices:vec![
         "Explicit complete-layout publication includes all native references of retained indivisible batch/release records, including rows outside the assigned wells. Review document/event counts before publishing.".into(),
         "Ordinary selected-plasmid publication omits documentary plate layouts and does not imply this broader sharing scope.".into(),

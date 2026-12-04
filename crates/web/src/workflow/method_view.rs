@@ -42,9 +42,6 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
                         collagene_core::cloning::recombination::reference::Reaction::BP,
                     ),
                 )),
-                "annealing" => Some(BuilderMethod::Annealing(
-                    collagene_core::planning::workflow::annealing::Settings::suggested(workflow)?,
-                )),
                 _ => return Err("Choose a cloning method.".into()),
             };
             if let Some(current) = method.as_mut().and_then(BuilderMethod::preparations_mut) {
@@ -53,16 +50,6 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
                 }
             }
             let builder = workflow.builder.as_mut().unwrap();
-            if let Some(BuilderMethod::Annealing(settings)) = &method {
-                builder.circular = false;
-                if !settings.top.is_empty() {
-                    builder.arrangement =
-                        vec![collagene_core::planning::workflow::Placement::Component {
-                            component: settings.top.clone(),
-                            reverse: false,
-                        }];
-                }
-            }
             builder.method = method;
             workflow.ensure_preparations();
             Ok(())
@@ -87,12 +74,12 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
     };
     view! {
         <div class="wf-controls">
-            <Show when=move ||matches!(handle.data().builder.and_then(|builder|builder.method),Some(BuilderMethod::Mutagenesis(_)))>
+            <Show when=move ||matches!(handle.with(|workflow|workflow.builder.clone()).and_then(|builder|builder.method),Some(BuilderMethod::Mutagenesis(_)))>
                 <strong>"PCR mutagenesis"</strong>
             </Show>
-            <Show when=move ||!matches!(handle.data().builder.and_then(|builder|builder.method),Some(BuilderMethod::Mutagenesis(_)))>
+            <Show when=move ||!matches!(handle.with(|workflow|workflow.builder.clone()).and_then(|builder|builder.method),Some(BuilderMethod::Mutagenesis(_)))>
             <label>"Method "<select aria-label="Cloning method" on:change=changed
-                prop:value=move ||match handle.data().builder.and_then(|b|b.method) {
+                prop:value=move ||match handle.with(|workflow|workflow.builder.clone()).and_then(|b|b.method) {
                     None => "",
                     Some(BuilderMethod::Overlap(Settings {method:OverlapMethod::HiFi,..}))=>"hifi",
                     Some(BuilderMethod::Overlap(Settings {method:OverlapMethod::Gibson,..}))=>"gibson",
@@ -116,14 +103,13 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
                 <option value="ta">"TA cloning"</option>
                 <option value="topo">"TOPO"</option>
                 <option value="gateway">"Gateway"</option>
-                <option value="annealing">"Oligo annealing"</option>
             </select></label>
             </Show>
-            <Show when=move ||handle.data().builder.as_ref().is_some_and(|b|matches!(b.method,Some(BuilderMethod::Overlap(_))))>
+            <Show when=move ||handle.with(|workflow|workflow.builder.clone()).as_ref().is_some_and(|b|matches!(b.method,Some(BuilderMethod::Overlap(_))))>
                 <label>"Overlap "<input type="number" min="12" max="80" aria-label="Overlap length" on:change=change_overlap
-                    prop:value=move ||handle.data().builder.and_then(|b|b.method).and_then(|method|match method {BuilderMethod::Overlap(settings)=>Some(settings.overlap), _=>None}).unwrap_or(20)/>" bp"</label>
+                    prop:value=move ||handle.with(|workflow|workflow.builder.clone()).and_then(|b|b.method).and_then(|method|match method {BuilderMethod::Overlap(settings)=>Some(settings.overlap), _=>None}).unwrap_or(20)/>" bp"</label>
             </Show>
-            <Show when=move ||handle.data().builder.as_ref().is_some_and(|b|matches!(b.method,Some(BuilderMethod::GoldenGate(_))))>
+            <Show when=move ||handle.with(|workflow|workflow.builder.clone()).as_ref().is_some_and(|b|matches!(b.method,Some(BuilderMethod::GoldenGate(_))))>
                 <GoldenGateControls handle/>
             </Show>
         </div>
@@ -134,10 +120,10 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
 pub(super) fn MethodDetails(handle: Handle) -> impl IntoView {
     let mutation_editor = use_context::<crate::cloning::mutation_edit::view::Controller>();
     view! {
-        <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Topo(_)))>
+        <Show when=move ||matches!(handle.with(|workflow|workflow.builder.clone()).and_then(|b|b.method),Some(BuilderMethod::Topo(_)))>
             <super::topo::view::TopoControls handle/>
         </Show>
-        <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Mutagenesis(_)))>
+        <Show when=move ||matches!(handle.with(|workflow|workflow.builder.clone()).and_then(|b|b.method),Some(BuilderMethod::Mutagenesis(_)))>
             <button class="text-tool" disabled=move ||handle.controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).is_none_or(|entry|entry.running||entry.assessment.as_ref().is_none_or(|assessment|assessment.protocol_target.is_none())))
                 on:click=move |_|{
                     if let Some(editor)=mutation_editor {
@@ -145,10 +131,10 @@ pub(super) fn MethodDetails(handle: Handle) -> impl IntoView {
                     } else {handle.error("The mutation editor is unavailable.".into());}
                 }>"Edit mutation…"</button>
         </Show>
-        <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Recombination(_)))>
+        <Show when=move ||matches!(handle.with(|workflow|workflow.builder.clone()).and_then(|b|b.method),Some(BuilderMethod::Recombination(_)))>
             <super::recombination_view::RecombinationControls handle/>
         </Show>
-        <Show when=move ||matches!(handle.data().builder.and_then(|b|b.method),Some(BuilderMethod::Annealing(_)))>
+        <Show when=move ||matches!(handle.with(|workflow|workflow.builder.clone()).and_then(|b|b.method),Some(BuilderMethod::Annealing(_)))>
             <super::annealing_view::AnnealingControls handle/>
         </Show>
         <super::primers::view::PrimerControls handle/>
@@ -178,7 +164,7 @@ fn GoldenGateControls(handle: Handle) -> impl IntoView {
         });
     };
     view! {<label>"Enzyme "<select aria-label="Golden Gate enzyme" on:change=changed
-        prop:value=move ||handle.data().builder.and_then(|b|b.method).map(|method|match method {BuilderMethod::GoldenGate(s)=>format!("{:?}",s.enzyme), _=>String::new()}).unwrap_or_default()>
+        prop:value=move ||handle.with(|workflow|workflow.builder.clone()).and_then(|b|b.method).map(|method|match method {BuilderMethod::GoldenGate(s)=>format!("{:?}",s.enzyme), _=>String::new()}).unwrap_or_default()>
         <option value="BsaI">"BsaI"</option><option value="BsmBI">"BsmBI"</option>
         <option value="BbsI">"BbsI"</option><option value="SapI">"SapI"</option>
     </select></label>}

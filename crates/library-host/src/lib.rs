@@ -194,12 +194,30 @@ pub fn document_publication_scope(
     access: &store::LabAccess,
     payload: &wire::Payload,
 ) -> Result<Option<PublicationScope>, Error> {
+    document_publication_scope_in_batch(access, payload, None)
+}
+fn document_publication_scope_in_batch(
+    access: &store::LabAccess,
+    payload: &wire::Payload,
+    sources: Option<&collagene_library_sharing::original_sources::PublicationSources>,
+) -> Result<Option<PublicationScope>, Error> {
     payload.validate().map_err(|_| Error::Wire)?;
     if matches!(
         payload.kind,
         wire::PayloadKind::NativeDocument | wire::PayloadKind::CloningWorkflow
     ) {
         review_payload(payload)?;
+        let molecules = payload_molecules(payload)?;
+        if let Some(sources) = sources {
+            sources
+                .validate(molecules.iter())
+                .map_err(|_| Error::PublicationScope)?;
+        } else {
+            collagene_library_sharing::original_sources::PublicationSources::from_molecules(
+                molecules.iter(),
+            )
+            .map_err(|_| Error::PublicationScope)?;
+        }
         return Ok(None);
     }
     if payload.sharing != Some(wire::WorkspaceSharing::DocumentClosure) {
@@ -213,8 +231,12 @@ pub fn document_publication_scope(
         revision: selected.revision.as_str().into(),
         head_event: selected.head_event.as_ref().map(|id| id.as_str().into()),
     };
-    let derived = collagene_library_sharing::inspect_document_closure(&frame, &selection)
-        .map_err(|_| Error::PublicationScope)?;
+    let derived = if let Some(sources) = sources {
+        collagene_library_sharing::inspect_document_closure_in_batch(&frame, &selection, sources)
+    } else {
+        collagene_library_sharing::inspect_document_closure(&frame, &selection)
+    }
+    .map_err(|_| Error::PublicationScope)?;
     // IDs alone cannot bind dependency heads: a source document may now have an
     // unrelated unpublished head while a run needs an older exact source event.
     if frame.documents.len() != derived.document_heads.len()
@@ -243,12 +265,68 @@ pub fn document_publication_scope(
     PublicationScope::document_closure(access, &review, &permitted).map(Some)
 }
 
+fn payload_molecules(payload: &wire::Payload) -> Result<Vec<collagene_model::Molecule>, Error> {
+    Ok(match payload.kind {
+        wire::PayloadKind::NativeDocument => {
+            vec![protocol::load_document(payload.bytes.as_slice()).map_err(|_| Error::Native)?]
+        }
+        wire::PayloadKind::WorkspaceArchive => workspace::load_workspace(payload.bytes.as_slice())
+            .map_err(|_| Error::Native)?
+            .revisions
+            .into_values()
+            .collect(),
+        wire::PayloadKind::CloningWorkflow => {
+            let workflow =
+                collagene_core::planning::workflow::Workflow::decode(payload.bytes.as_slice())
+                    .map_err(|_| Error::Native)?;
+            let mut molecules = workflow
+                .plan
+                .inputs
+                .into_iter()
+                .map(|input| input.molecule)
+                .collect::<Vec<_>>();
+            if let Some(context) = workflow.source_context {
+                molecules.extend(context.revisions.into_values());
+            }
+            molecules
+        }
+    })
+}
+fn tree_sources(
+    documents: &[wire::TreeDocument],
+) -> Result<collagene_library_sharing::original_sources::PublicationSources, Error> {
+    let mut molecules = Vec::new();
+    let mut expanded = 0usize;
+    for document in documents {
+        for molecule in payload_molecules(&document.payload)? {
+            expanded = expanded
+                .checked_add(
+                    collagene_core::encoding::bounded_json::size(
+                        &molecule,
+                        wire::MAX_ARCHIVE_BYTES,
+                    )
+                    .map_err(|_| Error::Native)?,
+                )
+                .filter(|size| *size <= wire::MAX_ARCHIVE_BYTES)
+                .ok_or(Error::PublicationScope)?;
+            molecules.push(molecule);
+        }
+    }
+    collagene_library_sharing::original_sources::PublicationSources::from_reviewed_source_batch(
+        molecules.iter(),
+    )
+    .map_err(|_| Error::PublicationScope)
+}
+
 fn publication(
     access: &store::LabAccess,
     payload: &wire::Payload,
     scope: Option<&PublicationScope>,
 ) -> Result<(), Error> {
     let review = review_payload(payload)?;
+    if review.inventory.is_none() {
+        document_publication_scope(access, payload)?;
+    }
     if review.inventory.is_some() {
         scope
             .ok_or(Error::PublicationScope)?
@@ -493,6 +571,36 @@ fn execute(
                 destination.as_ref().map(folder).as_ref(),
                 name.as_str(),
                 &payload_to_store(payload)?,
+            )?)?)
+        }
+        R::ImportTree {
+            folder: destination,
+            expected_catalog_generation,
+            documents,
+        } => {
+            let sources = tree_sources(documents)?;
+            let mut prepared = Vec::with_capacity(documents.len());
+            for document in documents.iter() {
+                let batch_scope =
+                    document_publication_scope_in_batch(access, &document.payload, Some(&sources))?;
+                let review = review_payload(&document.payload)?;
+                if review.inventory.is_some() {
+                    batch_scope
+                        .as_ref()
+                        .ok_or(Error::PublicationScope)?
+                        .validate(access, &review)?;
+                }
+                prepared.push(store::TreeDocument {
+                    path: document.path.iter().map(|p| p.as_str().into()).collect(),
+                    name: document.name.as_str().into(),
+                    payload: payload_to_store(&document.payload)?,
+                });
+            }
+            S::ImportedTree(convert(&db.import_tree(
+                access,
+                destination.as_ref().map(folder).as_ref(),
+                *expected_catalog_generation,
+                &prepared,
             )?)?)
         }
         R::SaveRevision {

@@ -1,4 +1,7 @@
 //! Independently authored packets and XML, not outputs of another cloning program.
+mod evidence;
+mod export;
+mod protein;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use collagene_core::formats::snapgene::{
     ORIGINAL_BASE64_KEY, import_snapgene, original_snapgene_bytes,
@@ -297,4 +300,89 @@ fn packets_need_not_follow_dna_and_fidelity_warning_truncation_is_explicit() {
         original_snapgene_bytes(&report.molecules[0]).unwrap(),
         bytes
     );
+}
+
+#[test]
+fn compact_primary_requires_declared_topology_and_decodes_sections_without_flag_guessing() {
+    use collagene_core::formats::snapgene::{evidence::Evidence, import_with_topology};
+    let mut body = 9u32.to_be_bytes().to_vec();
+    body.push(0x71); // opaque writer stamp; deliberately not a DNA property byte
+    body.extend(3u32.to_be_bytes());
+    body.extend(1u32.to_be_bytes());
+    body.push(1);
+    body.extend(4u32.to_be_bytes());
+    body.push(0x1b); // GATC
+    body.push(3);
+    body.extend(2u32.to_be_bytes()); // NN
+    body.push(2);
+    body.extend(3u32.to_be_bytes());
+    body.extend([0xae, 0xb0]); // RYS
+    body.extend(0u32.to_be_bytes());
+    body.extend(1u32.to_be_bytes());
+    let mut compact = (body.len() as u32).to_be_bytes().to_vec();
+    compact.extend(body);
+    let mut bytes = packet(9, b"SnapGene\x00\x01\x00\x0f\x00\x13");
+    bytes.extend(packet(1, &compact));
+    assert!(matches!(
+        import_snapgene(&bytes),
+        Err(collagene_model::Error::Unsupported(_))
+    ));
+    let report = import_with_topology(&bytes, Some(Topology::Circular)).unwrap();
+    let molecule = &report.molecules[0];
+    assert_eq!(molecule.sequence.as_str(), "GATCNNRYS");
+    assert_eq!(molecule.topology, Topology::Circular);
+    assert_eq!(original_snapgene_bytes(molecule).unwrap(), bytes);
+    assert!(
+        molecule
+            .metadata
+            .contains_key("source:snapgene:import_topology")
+    );
+    assert!(!molecule.metadata.contains_key("source:snapgene:dna_flags"));
+    assert_eq!(
+        Evidence::from_original(molecule).unwrap().source_topology,
+        Topology::Circular
+    );
+    let mut corrupt = bytes.clone();
+    corrupt[24..28].copy_from_slice(&u32::MAX.to_be_bytes());
+    assert!(import_with_topology(&corrupt, Some(Topology::Linear)).is_err());
+}
+#[test]
+fn rna_cookie_preserves_rna_alphabet_and_observed_thymine_spelling() {
+    use collagene_model::Alphabet;
+    let mut bytes = packet(9, b"SnapGene\x00\x07\x00\x0f\x00\x13");
+    bytes.extend(packet(32, b"\x00aCgTnry"));
+    let report = import_snapgene(&bytes).unwrap();
+    let molecule = &report.molecules[0];
+    assert_eq!(molecule.sequence.alphabet(), Alphabet::Rna);
+    assert_eq!(molecule.sequence.as_str(), "ACGUNRY");
+    assert_eq!(original_snapgene_bytes(molecule).unwrap(), bytes);
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|message| message.contains("normalized to U"))
+    );
+    let mut mixed = packet(9, b"SnapGene\x00\x07\x00\x0f\x00\x13");
+    mixed.extend(packet(32, b"\x00ACTU"));
+    assert!(import_snapgene(&mixed).is_err());
+}
+
+#[test]
+fn pinned_source_rna_maps_literal_reference_and_retains_exact_original() {
+    use collagene_model::Alphabet;
+    let bytes = include_bytes!("../../data/snapgene_documentary/rna_source.rna");
+    let report = import_snapgene(bytes).unwrap();
+    let molecule = &report.molecules[0];
+    assert_eq!(molecule.sequence.alphabet(), Alphabet::Rna);
+    assert_eq!(molecule.sequence.len(), 154);
+    assert_eq!(
+        molecule
+            .sequence
+            .as_str()
+            .bytes()
+            .filter(|b| *b == b'U')
+            .count(),
+        18
+    );
+    assert_eq!(original_snapgene_bytes(molecule).unwrap(), bytes);
 }

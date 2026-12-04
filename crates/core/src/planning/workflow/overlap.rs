@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use super::preparation::{Acquisition, ComponentPreparation, Preparation};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
     pub method: OverlapMethod,

@@ -1,0 +1,392 @@
+{
+  "date": "2026-12-04",
+  "audit_source": "b527617b705a2e1a9997874bc21cb66e9745ac51",
+  "source_base": "33ba9851b4759acb1ec6b40854273324c6df237d",
+  "scope": "A1 and A3\u2013A13, plus indivisible foreign-source publication privacy",
+  "excluded": [
+    "Production login rate limiting and fair admission (A2)"
+  ],
+  "formats": {
+    "workflow": 12,
+    "workflow_session": 7,
+    "worker": 170,
+    "library": 2,
+    "library_sync": 2,
+    "desktop": 6,
+    "publication_service": 3,
+    "candidate": 47,
+    "plan": 45,
+    "science": 53
+  },
+  "native": {
+    "compiled": true,
+    "passing_cases": 190,
+    "groups": [
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "filter": "output::lab_protocol::",
+        "passed": 15,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "filter": "output::bench_protocol::",
+        "passed": 4,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "filter": "output::workflow_protocol::",
+        "passed": 6,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "filter": "planning::workflow::lab_settings::",
+        "passed": 2,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "filter": "planning::workflow::primer_analysis::",
+        "passed": 3,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "filter": "documents::workflow_session::",
+        "passed": 3,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "filter": "planning::workflow::topo::tests::nested_topo_pcr_checks_polymerase_terminal_chemistry",
+        "passed": 1,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "filter": "planning::workflow::method_stage::",
+        "passed": 6,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-core",
+        "target": "collagene_core",
+        "filter": "planning::workflow::tests::generated_pcr_cleanup",
+        "passed": 1,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-core",
+        "target": "formats",
+        "filter": "sequences::snapgene",
+        "passed": 30,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-core",
+        "target": "formats",
+        "filter": "sequences::geneious",
+        "passed": 9,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-core",
+        "target": "formats",
+        "filter": "sequences::migration",
+        "passed": 4,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-core",
+        "target": "formats",
+        "filter": "sequences::benchling",
+        "passed": 6,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "filter": "workflow::collection::",
+        "passed": 5,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "filter": "workflow::admission::",
+        "passed": 2,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "filter": "ai::web_mcp_workflow::",
+        "passed": 2,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "filter": "ai::web_mcp::",
+        "passed": 3,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "filter": "workflow::primers::",
+        "passed": 3,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-web",
+        "target": "collagene-web",
+        "filter": "primers::conditions::",
+        "passed": 1,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-mcp",
+        "target": "collagene_mcp",
+        "filter": "tools::workspace::cloning_workflows::tests::",
+        "passed": 1,
+        "exit_code": 0,
+        "ok": true
+      },
+      {
+        "package": "collagene-mcp",
+        "target": "analysis",
+        "filter": "comparisons::",
+        "passed": 11,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-mcp",
+        "target": "workspace",
+        "filter": "workflow::candidate_verification_and_artifact_workflow",
+        "passed": 1,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-analysis-host",
+        "target": "collagene_analysis_host",
+        "filter": "artifact::workflow_protocol_tests::",
+        "passed": 3,
+        "exit_code": 0,
+        "ok": true
+      },
+      {
+        "package": "collagene-library-sharing",
+        "target": "collagene_library_sharing",
+        "filter": "original_sources::tests::",
+        "passed": 4,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-library-sharing",
+        "target": "collagene_library_sharing",
+        "filter": "service::tests::",
+        "passed": 1,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-repository",
+        "target": "collagene_repository",
+        "filter": "source_publication_tests::",
+        "passed": 1,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-lab-library",
+        "target": "reliable",
+        "filter": "tree_import",
+        "passed": 1,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-library-sync",
+        "target": "reliable",
+        "filter": "",
+        "passed": 6,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-library-host",
+        "target": "boundary",
+        "filter": "",
+        "passed": 10,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-library-protocol",
+        "target": "wire",
+        "filter": "",
+        "passed": 6,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-desktop-protocol",
+        "target": "wire",
+        "filter": "",
+        "passed": 5,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-repository",
+        "target": "repository",
+        "filter": "",
+        "passed": 11,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-desktop-host",
+        "target": "private_catalog",
+        "filter": "",
+        "passed": 1,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-library-sharing",
+        "target": "private_open",
+        "filter": "",
+        "passed": 3,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-library-sharing",
+        "target": "import",
+        "filter": "",
+        "passed": 4,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-library-sharing",
+        "target": "publication",
+        "filter": "",
+        "passed": 4,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-library-sharing",
+        "target": "sbol_publication",
+        "filter": "",
+        "passed": 7,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      },
+      {
+        "package": "collagene-library-sharing",
+        "target": "sbol_subsets",
+        "filter": "",
+        "passed": 4,
+        "exit_code": 0,
+        "ok": true,
+        "reused_unchanged": true
+      }
+    ],
+    "inventory": {
+      "collagene-core/formats": {
+        "before": 210,
+        "after": 215,
+        "missing": [],
+        "added": 5
+      },
+      "collagene-mcp/analysis": {
+        "before": 74,
+        "after": 74,
+        "missing": [],
+        "added": 0
+      }
+    }
+  },
+  "layout": {
+    "rust_files": 1927,
+    "directories": 355,
+    "violations": 0,
+    "size_warnings": 0
+  },
+  "frontend": {
+    "state": "building"
+  },
+  "browser_checks": false,
+  "graphical_acceptance": "User review remains primary; not exercised by native checks."
+}

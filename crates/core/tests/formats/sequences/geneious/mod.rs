@@ -239,3 +239,110 @@ fn official_research_only_geneious_observations() {
         assert_eq!(geneious::original_geneious_bytes(m).unwrap(), bytes);
     }
 }
+
+fn folder_archive(members: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, bytes) in members {
+        writer
+            .start_file(
+                *name,
+                zip::write::SimpleFileOptions::default()
+                    .compression_method(zip::CompressionMethod::Deflated),
+            )
+            .unwrap();
+        writer.write_all(bytes).unwrap();
+    }
+    writer.finish().unwrap().into_inner()
+}
+#[test]
+fn folder_export_retains_members_and_resolves_foreign_identity_without_native_ancestry() {
+    use collagene_core::{
+        documents::workspace::Workspace,
+        formats::{geneious, migration::*},
+    };
+    use collagene_model::{Molecule, Topology};
+    let one = record(DEFAULT, "Template", "ACGTACGT", "linear", "")
+        .replace(
+            "<fields>",
+            "<fields><cache_urn type=\"urn\">urn:local:template</cache_urn>",
+        )
+        .replace(
+            "version=\"1.3-11\"",
+            "version=\"1.3-11\" revisionNumber=\"1\"",
+        );
+    let two=record(DEFAULT,"Product","AATTCCGG","linear","").replace("<fields>","<fields><cache_urn type=\"urn\">urn:local:product</cache_urn><referenced_documents>urn:local:template@1</referenced_documents>");
+    let bytes = folder_archive(&[
+        (
+            "promoters/template.geneious",
+            archive("template.geneious", &xml(&one), true, true),
+        ),
+        (
+            "products/product.geneious",
+            archive("product.geneious", &xml(&two), true, false),
+        ),
+    ]);
+    let imported = geneious::try_import(&bytes).unwrap().unwrap();
+    assert_eq!(imported.molecules.len(), 2);
+    assert_eq!(
+        imported.molecules[0].metadata["source:geneious:member_path"],
+        "promoters/template.geneious"
+    );
+    assert_eq!(
+        geneious::original_geneious_bytes(&imported.molecules[1]).unwrap(),
+        bytes
+    );
+    let workspace = Workspace::from_documents(
+        "Before",
+        vec![Molecule::dna("Existing", "ACGT", Topology::Linear).unwrap()],
+        0,
+    )
+    .unwrap();
+    let mut session = Session::begin(
+        &workspace,
+        vec![Entry {
+            id: "foreign".into(),
+            relative_name: "lab/export.zip".into(),
+            bytes,
+        }],
+        Limits::default(),
+    )
+    .unwrap();
+    let context = session.context_revision().to_owned();
+    session.advance(&context, 0, Profile::Detect).unwrap();
+    let inspection = session.inspect(&context, 0).unwrap();
+    assert_eq!(inspection.records[0].folder_path, vec!["lab", "promoters"]);
+    let applied = session
+        .apply(
+            &workspace,
+            &context,
+            &[Decision {
+                entry_id: inspection.row.id,
+                entry_revision: inspection.row.entry_revision,
+                action: Action::Import,
+            }],
+        )
+        .unwrap();
+    assert_eq!(
+        applied.receipt.imported[1].foreign_references[0].targets,
+        vec![applied.receipt.imported[0].document_id.clone()]
+    );
+    assert_eq!(
+        applied.workspace.history.len(),
+        3,
+        "foreign references do not become native history operations"
+    );
+}
+#[test]
+fn folder_archives_refuse_traversal_and_unrecognized_members() {
+    use collagene_core::formats::geneious;
+    let native = archive(
+        "a.geneious",
+        &xml(&record(DEFAULT, "A", "ACGT", "linear", "")),
+        false,
+        false,
+    );
+    let traversal = folder_archive(&[("../a.geneious", native.clone())]);
+    assert!(geneious::try_import(&traversal).is_err());
+    let wrong = folder_archive(&[("a.geneious", native), ("unexpected.txt", b"data".to_vec())]);
+    assert!(geneious::try_import(&wrong).is_err());
+}

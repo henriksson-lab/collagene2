@@ -48,8 +48,8 @@ pub(crate) fn export(document: &BenchProtocol<'_, '_>) -> Result<PdfReport, Erro
             &[0.28, 0.62, 0.10],
         )?;
     }
-    for stage in &document.lab.stages {
-        layout.heading(&format!("{}. {}", stage.step_index + 1, stage.title))?;
+    for (number, stage) in document.lab.stages.iter().enumerate() {
+        layout.heading(&format!("{}. {}", number + 1, stage.title))?;
         if let Some(reason) = &stage.unsupported {
             layout.paragraph(reason)?;
         }

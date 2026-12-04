@@ -1,12 +1,32 @@
-# Geneious sequence-container import
+# Geneious sequence and folder import profiles
 
-The importer is an independently written, bounded reader of the **observed Geneious 10.0.5** sequence-container profile. It imports DNA references, topology, names and annotations. Foreign operation records, references and hidden document links remain documentary source data. They do not become native operations, verified runs, physical ancestry, material, methylation, primer-annealing proof or completed preparation.
+The current importer admits bounded Geneious10.0.5 DNA sequence XML containers,
+multiple XML members, and nested `.geneious` files within folder ZIP exports.
+The official `Restriction_cloning.zip` tutorial is an independently observed
+example of the nested-document layout. ZIP members are never extracted to disk.
+Relative member paths preserve folder destinations in file/folder migration.
 
-The primary observations came from the [official restriction-cloning tutorial](https://www.geneious.com/tutorials/restriction-cloning) and its [static tutorial DATA](https://assets.geneious.com/tutorials/Restriction_cloning.zip), captured 2026-11-29. The outer tutorial ZIP is 12,454 bytes, SHA256 `fb5c5b6318c90eebf1f4b051634bc475f471f67e64d2d8da19bdb5aa34fa5b8b`. **The tutorial originals are not repository fixtures:** no redistribution grant was established. Repository fixtures contain independently authored synthetic sequences and field layouts, without vendor code or biological assets.
+The original archive remains exact. When it contains several sequence records,
+each mapped molecule's retained original includes the whole source archive; an
+original download is not a regenerated single-record Geneious export.
+
+Foreign object identity comes from the observed `fields/cache_urn` and revision
+from `revisionNumber`. Literal `referenced_documents` records remain source
+references. Migration receipts map exact URN/version matches to all imported
+occurrences, preserve unresolved references and keep duplicate occurrences
+separate. These links never become native history parents, verified operations
+or physical-material authority. Foreign operation/reference-only objects remain
+in the bounded source object inventory and original archive.
+
+Folder publication is an explicit choice in file/folder review. It sends selected
+document closures to one atomic library tree operation, rooted at the selected
+library folder. Exact directory names are reused; conflicting document names
+never overwrite existing records. Aggregate payload, member/depth, catalogue CAS
+and native scope checks apply to hosted and reliable offline writes.
 
 ## Admitted representation
 
-A `.geneious` file is a single-member ZIP containing XML with a positive `<geneious version="10.0.5">` marker. Document version `1.3-11`, producer `10.0.5` and `isReferenceOnly="false"` are required for these two observed sequence classes:
+The measured sequence XML has a positive `<geneious version="10.0.5">` marker. Document version `1.3-11`, producer `10.0.5` and `isReferenceOnly="false"` are required for these two observed sequence classes:
 
 - `com.biomatters.plugins.ncbi.documents.GenBankNucleotideSequence`
 - `com.biomatters.geneious.publicapi.implementations.sequence.DefaultNucleotideSequence`
@@ -25,7 +45,7 @@ The original compressed container and its BLAKE3 are retained on each imported r
 
 Input and normalized aggregate report: 32 MiB. Single expanded XML member: 16 MiB. At most 1,000 imported sequence documents, 100,000 XML nodes, 64 element levels, 10,000 annotations per sequence, 64 intervals and 128 source qualifiers per annotation. Names/types/qualifier keys are bounded to 4 KiB and other mapped scalar strings to 1 MiB. These are declared admission bounds, not assertions about all Geneious releases.
 
-Borrowed ZIP admission checks local/central agreement, member count/name, encryption/flags, expanded size, directory closure, data descriptor and exact compressed stream closure. CRC is checked after bounded decoding. No path is extracted or opened. ZIP64, extra members/fields, archive comments, hidden/trailing data and unsupported compression refuse. XML depth/elements and DTD/entity declarations are checked before constructing the bounded DOM. Aggregate repeated base64 attachment expansion and normalized JSON are admitted before encoding/cloning attachments; final native model/report bounds are checked again.
+Borrowed ZIP admission checks local/central agreement, member count/name, encryption/flags, expanded size, directory closure, data descriptor and exact compressed stream closure. CRC is checked after bounded decoding. No path is extracted or opened. ZIP64, unrecognized members/extra fields, archive comments, links, duplicate/traversing names, hidden/trailing data and unsupported compression refuse. Member count is capped at1000 across at most three nested levels; aggregate expanded member bytes are capped at32MiB, with16MiB per XML member. XML depth/elements and DTD/entity declarations are checked before constructing the bounded DOM. Aggregate repeated base64 attachment expansion and normalized JSON are admitted before encoding/cloning attachments; final native model/report bounds are checked again.
 
 An unrelated ZIP is not a Geneious profile and never falls back to a superseded native workspace decoder. A positively named but malformed or unsupported Geneious candidate fails explicitly.
 

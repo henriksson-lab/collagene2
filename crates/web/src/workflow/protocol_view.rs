@@ -47,6 +47,13 @@ fn capture(handle: Handle) -> Result<(u64, ProtocolSource), String> {
             .iter()
             .find(|entry| entry.id == handle.id)
             .ok_or("Workflow is unavailable.")?;
+        if let Some(error) = entry
+            .primer_conditions_draft
+            .as_ref()
+            .and_then(|draft| draft.prepare().err())
+        {
+            return Err(error);
+        }
         if entry.running {
             return Err("Updating protocol…".into());
         }
@@ -76,6 +83,10 @@ fn guard(
                 .find(|entry| entry.id == handle.id)
                 .is_some_and(|entry| {
                     entry.revision == revision
+                        && entry
+                            .primer_conditions_draft
+                            .as_ref()
+                            .is_none_or(|draft| draft.prepare().is_ok())
                         && !entry.running
                         && ProtocolSource::is_ready(&entry.data, entry.assessment.as_ref())
                         && entry

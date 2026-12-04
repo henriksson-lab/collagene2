@@ -6,6 +6,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct PrimerPair {
     pub forward: OrderedPrimer,
@@ -14,6 +15,7 @@ pub struct PrimerPair {
 /// A user-authored oligo. Template pairing is inferred natively, never declared
 /// by dividing this sequence into editable annealing and tail fields.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct OrderedPrimer {
     pub name: String,
@@ -243,12 +245,14 @@ impl OrderedPrimer {
 }
 /// Acquisition is documentary: a supplier name never establishes chemistry.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub enum Acquisition {
     Supplied,
     DesignedSynthesis { supplier: Option<String> },
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct PrimerTails {
     /// Both tails use the original top-reference orientation. The reverse primer
@@ -274,6 +278,7 @@ impl PrimerTails {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub enum Preparation {
     /// An actual catalog fragment, optionally obtained from a tail-bearing PCR.
@@ -432,6 +437,7 @@ impl Preparation {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ComponentPreparation {
     pub component: String,

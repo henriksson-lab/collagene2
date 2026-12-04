@@ -6,7 +6,7 @@ use crate::{
     },
     material::lineage,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 impl Session {
     /// Stage an entire reviewed roster. Failure never mutates the caller frame.
     pub fn apply(
@@ -127,6 +127,7 @@ impl Session {
             .map(|d| d.id.clone())
             .collect::<BTreeSet<_>>();
         let mut histories = Vec::new();
+        let mut report_bytes = bounded_json::size(&receipt, self.limits.max_report_bytes)?;
         for (index, decision) in decisions.iter().enumerate() {
             if decision.action == Action::Skip {
                 continue;
@@ -146,14 +147,84 @@ impl Session {
                     return Err(bad("this migration was already applied"));
                 }
                 let history = DocumentHistory::new(id.clone(), molecule.clone())?;
-                receipt.imported.push(ImportedRecord {
+                let imported = ImportedRecord {
+                    folder_path: model::folder_path(&row.relative_name, molecule)?,
+                    foreign_identity: molecule
+                        .metadata
+                        .get("source:geneious:object_identity")
+                        .cloned(),
+                    foreign_references: Vec::new(),
                     entry_id: row.id.clone(),
                     ordinal,
                     document_id: id,
                     event_id: history.head_event().to_string(),
                     revision: molecule.revision(),
-                });
+                };
+                report_bytes = report_bytes
+                    .checked_add(bounded_json::size(&imported, self.limits.max_report_bytes)?)
+                    .and_then(|n| n.checked_add(1))
+                    .filter(|n| *n <= self.limits.max_report_bytes)
+                    .ok_or(Error::TooLarge)?;
+                receipt.imported.push(imported);
                 histories.push(history);
+            }
+        }
+        // A foreign object can occur several times. Index all occurrences and
+        // retain version-qualified candidates, never a guessed native parent.
+        let mut objects = BTreeMap::<String, Vec<(Option<String>, String)>>::new();
+        for history in &histories {
+            if let Some(identity) = history
+                .molecule
+                .metadata
+                .get("source:geneious:object_identity")
+            {
+                objects.entry(identity.clone()).or_default().push((
+                    history
+                        .molecule
+                        .metadata
+                        .get("source:geneious:object_revision")
+                        .cloned(),
+                    history.id.clone(),
+                ));
+            }
+        }
+        for (index, imported) in receipt.imported.iter_mut().enumerate() {
+            let molecule = &histories[index].molecule;
+            if let Some(encoded) = molecule.metadata.get("source:geneious:references") {
+                for reference in model::source_references(encoded)? {
+                    report_bytes = report_bytes
+                        .checked_add(bounded_json::size(
+                            &reference,
+                            self.limits.max_report_bytes,
+                        )?)
+                        .and_then(|n| n.checked_add(128))
+                        .filter(|n| *n <= self.limits.max_report_bytes)
+                        .ok_or(Error::TooLarge)?;
+                    let (identity, revision) = reference
+                        .rsplit_once('@')
+                        .filter(|(_, version)| {
+                            !version.is_empty() && version.bytes().all(|b| b.is_ascii_digit())
+                        })
+                        .map(|(id, version)| (id, Some(version)))
+                        .unwrap_or((&reference, None));
+                    let mut targets = Vec::new();
+                    if let Some(candidates) = objects.get(identity) {
+                        for (version, id) in candidates {
+                            if revision.is_some_and(|wanted| version.as_deref() != Some(wanted)) {
+                                continue;
+                            }
+                            report_bytes = report_bytes
+                                .checked_add(id.len() + 4)
+                                .filter(|n| *n <= self.limits.max_report_bytes)
+                                .ok_or(Error::TooLarge)?;
+                            targets.push(id.clone());
+                        }
+                    }
+                    imported.foreign_references.push(ForeignReference {
+                        source_reference: reference,
+                        targets,
+                    });
+                }
             }
         }
         receipt.validate()?;

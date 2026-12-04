@@ -322,6 +322,60 @@ impl WorkspaceSession {
             workflow_count: StoredValue::new(None),
         }
     }
+    /// Freeze one retained DNA event for a workflow gesture. No active-tab
+    /// activation is required when the explorer names a different document.
+    pub(crate) fn workflow_capture_document(
+        &self,
+        id: &str,
+        range: Option<(usize, usize)>,
+    ) -> Result<crate::workflow::view::Capture, String> {
+        if self.workspace_restoring.get_untracked() {
+            return Err("Workspace is busy".into());
+        }
+        self.documents.with_untracked(|documents| {
+            let document = documents
+                .iter()
+                .find(|document| document.id == id)
+                .ok_or("Document is unavailable")?;
+            if document.molecule.sequence.alphabet() != collagene_model::Alphabet::Dna {
+                return Err("Choose a DNA document.".into());
+            }
+            let length = document.molecule.sequence.len();
+            if range.is_some_and(|(start, end)| {
+                start >= end
+                    || start >= length
+                    || end - start > length
+                    || end > length
+                        && document.molecule.topology != collagene_model::Topology::Circular
+            }) {
+                return Err("Choose one continuous sequence range.".into());
+            }
+            let binding = current_event_binding(document);
+            if document.molecule.revision() != binding.revision {
+                return Err("The document event changed; select its current revision.".into());
+            }
+            Ok(crate::workflow::view::Capture {
+                molecule: document.molecule.clone(),
+                document: binding.document_id,
+                event: binding.event_id,
+                range,
+            })
+        })
+    }
+    pub(crate) fn workflow_capture_active(
+        &self,
+        range: Option<(usize, usize)>,
+    ) -> Result<crate::workflow::view::Capture, String> {
+        let id = self
+            .documents
+            .with_untracked(|documents| {
+                documents
+                    .get(self.active.get_untracked())
+                    .map(|document| document.id.clone())
+            })
+            .ok_or("No active document")?;
+        self.workflow_capture_document(&id, range)
+    }
     pub(crate) fn bind_workflow_count(&self, count: Signal<usize>) {
         self.workflow_count.set_value(Some(count));
     }

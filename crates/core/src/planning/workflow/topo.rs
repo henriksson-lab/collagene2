@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 /// Original preparation data bound to one canonical request, independently of
 /// step numbers, moved producer references, selection and builder visibility.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct PreparationDeclaration {
     pub request_revision: String,
@@ -228,6 +229,7 @@ impl Workflow {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
     #[serde(deserialize_with = "crate::encoding::required_option")]
@@ -243,6 +245,7 @@ pub struct Settings {
     pub policy: native::AcceptancePolicy,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Choice {
     pub orientation: usize,
@@ -254,6 +257,7 @@ pub struct Choice {
     pub seeds: Vec<native::physical::Call>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Choices {
     pub context_revision: String,
@@ -622,6 +626,48 @@ mod tests {
         workflow.plan.inputs[0].molecule.name = "Other original".into();
         workflow.plan.inputs[0].revision = workflow.plan.inputs[0].molecule.revision();
         assert!(choices.validate_receipt(&workflow, &settings).is_err());
+    }
+    #[test]
+    fn nested_topo_pcr_checks_polymerase_terminal_chemistry() {
+        use crate::planning::workflow::lab_settings::{LabSettings, PcrPolymerase};
+        let (workflow, mut settings) = fixture();
+        let choice = settings.choices(&workflow).unwrap().choices.remove(0);
+        settings.orientation = Some(choice.orientation);
+        settings.component = Some(choice.component);
+        settings.seed = choice.seeds.first().copied();
+        let (inputs, inspection) = settings.inspection(&workflow).unwrap();
+        let request = inspection.candidate_requests[choice.orientation].clone();
+        let operations = vec![Operation::Topo {
+            sources: settings.sources.clone(),
+            selection: native::Selection {
+                batch_revision: native::batch_revision(&inputs, &request).unwrap(),
+                component: choice.component,
+                reference_seed: choice.seeds[0],
+            },
+            request,
+        }];
+        let dreamtaq = LabSettings {
+            pcr_polymerase: PcrPolymerase::ThermoDreamTaqMasterMix,
+            ..Default::default()
+        };
+        assert!(
+            dreamtaq.validate_for_steps(&operations).is_err(),
+            "A CACC/blunt insert cannot silently acquire DreamTaq A overhangs."
+        );
+        let mut operations = operations;
+        for operation in &mut operations {
+            let Operation::Topo { request, .. } = operation else {
+                continue;
+            };
+            for material in &mut request.recipe.materials {
+                if let native::MaterialRecipe::ExactPcr { tail, .. } = material {
+                    *tail = Some(crate::cloning::ligation::tailing::TailingBase::A);
+                }
+            }
+        }
+        // The chemistry guard accepts an explicitly A-tailed recipe; native
+        // TOPO geometry still separately decides whether its mode is coherent.
+        assert!(dreamtaq.validate_for_steps(&operations).is_ok());
     }
     #[test]
     fn unknown_or_uncharacterized_activation_is_never_an_accepted_builder_declaration() {

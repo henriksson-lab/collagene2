@@ -71,7 +71,7 @@ pub(super) fn ReviewView(
     view! {
         <section class="wf-review">
             <div class="wf-product-card">
-                <Show when=move ||!handle.data().builder_enabled()><div class="wf-product-preview">
+                <Show when=move ||!handle.with(|workflow|workflow.builder_enabled())><div class="wf-product-preview">
                     {move ||product.get().map(|product|{
                         let description=format!("{} bp · {}",product.sequence.len(),if product.topology==collagene_model::Topology::Circular{"circular"}else{"linear"});
                         view!{
@@ -87,7 +87,7 @@ pub(super) fn ReviewView(
                         <button class="button secondary" on:click=move |_|handle.open_protocol()>"View protocol"</button>
                     })}
                     <Show when=move ||created.get().is_none()>
-                        <Show when=move ||!readiness.get().ready&&!handle.data().plan.inputs.is_empty()>
+                        <Show when=move ||!readiness.get().ready&&!handle.with(|workflow|workflow.plan.inputs.is_empty())>
                             <button class="text-tool" on:click=move |_|handle.scroll_to(readiness.get_untracked().destination.section())>{move ||readiness.get().message}</button>
                         </Show>
                         <Show when=move ||readiness.get().unresolved>
@@ -97,13 +97,13 @@ pub(super) fn ReviewView(
                             {move ||if handle.controller.workspace_busy(){"Creating product…"}else{"Create product"}}
                         </button>
                         <button class="text-tool" aria-controls=format!("workflow-{}-protocol",handle.id) on:click=move |_|handle.open_protocol()>"View protocol"</button>
-                        <Show when=move ||!handle.data().builder_enabled()&&!readiness.get().unresolved>
+                        <Show when=move ||!handle.with(|workflow|workflow.builder_enabled())&&!readiness.get().unresolved>
                             <details><summary>"Output options"</summary><label><input type="checkbox" prop:checked=move ||allow_incomplete.get() on:change=move |event|allow_incomplete.set(event_target_checked(&event))/>"Allow unresolved checks"</label></details>
                         </Show>
                     </Show>
                 </div>
             </div>
-            <Show when=move ||!handle.data().builder_enabled()&&product.get().is_some()>
+            <Show when=move ||!handle.with(|workflow|workflow.builder_enabled())&&product.get().is_some()>
                 <details class="wf-calculated-product"><summary>"Sequence"</summary><pre class="wf-sequence">{move ||product.get().map(|product|product.sequence.as_str().to_owned()).unwrap_or_default()}</pre></details>
             </Show>
         </section>

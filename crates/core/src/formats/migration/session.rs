@@ -155,9 +155,10 @@ impl Session {
                     r.molecules
                         .iter()
                         .enumerate()
-                        .map(|(i, m)| model::record(i, m))
-                        .collect()
+                        .map(|(i, m)| model::record(i, m, &self.rows[index].relative_name))
+                        .collect::<Result<Vec<_>, Error>>()
                 })
+                .transpose()?
                 .unwrap_or_default(),
         };
         bounded_json::preflight(&value, self.limits.max_report_bytes)?;
@@ -292,7 +293,8 @@ fn parse(entry: &Entry, profile: &Profile) -> Result<Option<ImportReport>, Error
     let report = match profile {
         Profile::Detect => {
             let text = std::str::from_utf8(bytes).ok();
-            if sequence::gcg::is_gcg(bytes)
+            if crate::formats::snapgene::needs_topology_declaration(bytes)?
+                || sequence::gcg::is_gcg(bytes)
                 || text.is_some_and(|s| {
                     s.trim_start_matches('\u{feff}')
                         .trim_start()
@@ -308,6 +310,9 @@ fn parse(entry: &Entry, profile: &Profile) -> Result<Option<ImportReport>, Error
             } else {
                 sequence::import_bytes(bytes)?
             }
+        }
+        Profile::SnapGene { topology } => {
+            crate::formats::snapgene::import_with_topology(bytes, Some(*topology))?
         }
         Profile::BenchlingApiV2 => crate::formats::benchling::import_api_v2(bytes)?,
         Profile::Fasta { alphabet } => {

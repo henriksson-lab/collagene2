@@ -10,7 +10,7 @@ pub const ATTACHMENT_KIND: &str = "cloning-workflow-session-v4";
 pub const MEDIA_TYPE: &str = "application/vnd.collagene.workflow-session+postcard";
 pub const MAX_DOCUMENTS: usize = 1000;
 pub const MAX_SESSION_BYTES: usize = super::workspace::MAX_ENTRY_BYTES;
-const MAGIC: &[u8] = b"CG2WORKFLOWSESSION\x06";
+const MAGIC: &[u8] = b"CG2WORKFLOWSESSION\x07";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -31,6 +31,17 @@ pub struct Session {
     pub active_tab: Option<String>,
 }
 impl Session {
+    /// Fixed envelope and document-vector prefix for incremental UI admission.
+    /// Document bodies and the navigation tail are measured independently.
+    pub fn frame_prefix_bytes(document_count: usize) -> Result<usize, String> {
+        if document_count > MAX_DOCUMENTS {
+            return Err("Too many open cloning workflows.".into());
+        }
+        postcard::experimental::serialized_size(&document_count)
+            .map_err(|error| error.to_string())?
+            .checked_add(MAGIC.len())
+            .ok_or_else(|| "Workflow session size overflow".into())
+    }
     pub fn validate_receipt(&self) -> Result<(), String> {
         if self.documents.len() > MAX_DOCUMENTS {
             return Err("Too many open cloning workflows.".into());

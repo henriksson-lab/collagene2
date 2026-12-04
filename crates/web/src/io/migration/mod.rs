@@ -1,4 +1,5 @@
 //! Reviewed file/folder batches use one private persistent native worker session.
+mod library;
 use crate::platform::analysis::NativeAnalysisSession;
 use collagene_core::{
     documents::workspace::Workspace,
@@ -9,7 +10,7 @@ use collagene_core::{
         schema::{AnalysisJob, AnalysisResult},
     },
 };
-use collagene_model::Alphabet;
+use collagene_model::{Alphabet, Topology};
 use leptos::prelude::*;
 use std::{cell::Cell, rc::Rc};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
@@ -41,6 +42,12 @@ fn profile(key: &str) -> native::Profile {
         "gcg-protein" => native::Profile::Gcg {
             alphabet: Alphabet::Protein,
         },
+        "snapgene-linear" => native::Profile::SnapGene {
+            topology: Topology::Linear,
+        },
+        "snapgene-circular" => native::Profile::SnapGene {
+            topology: Topology::Circular,
+        },
         "benchling" => native::Profile::BenchlingApiV2,
         "xml" => native::Profile::CollageneXml {
             allow_lower_only: false,
@@ -58,7 +65,10 @@ pub fn MigrationImport(
     on_restore: Callback<Workspace, Result<(), String>>,
     epoch: RwSignal<u64>,
     locked: Signal<bool>,
+    destination: Signal<Option<collagene_library_protocol::FolderId>>,
 ) -> impl IntoView {
+    let publish_library = RwSignal::new(false);
+    let library_client = StoredValue::new_local(crate::library::library_client::browser());
     let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let alive = StoredValue::new_local(Rc::new(Cell::new(true)));
     let generation = RwSignal::new(0u32);
@@ -369,6 +379,10 @@ pub fn MigrationImport(
         // Successful publication may dispose this entire modal synchronously.
         // Keep the lifetime token outside the reactive owner for error handling.
         let apply_alive = alive.get_value();
+        let publish = publish_library.get_untracked();
+        let parent = destination.get_untracked();
+        let client = library_client.get_value();
+        let imported_epoch = epoch.get_untracked();
         busy.set(true);
         spawn_local(async move {
             let result = current
@@ -385,20 +399,39 @@ pub fn MigrationImport(
             if !apply_alive.get() || generation.get_untracked() != token {
                 return;
             }
-            busy.set(false);
-            let result = (|| {
+            let result = async {
                 guard.run(())?;
-                let AnalysisResult::SequenceMigrationApplied(applied) = result?.result else {
+                let AnalysisResult::SequenceMigrationApplied(mut applied)=result?.result else {
                     return Err("Unexpected import application response.".into());
                 };
-                applied
-                    .validate_receipt(&revision)
-                    .map_err(|e| e.to_string())?;
+                applied.validate_receipt(&revision).map_err(|e|e.to_string())?;
                 validate.run(applied.workspace.clone())?;
                 guard.run(())?;
-                on_restore.run(applied.workspace)?;
-                Ok::<_, String>(())
-            })();
+                if publish {
+                    let bindings=library::publish(&applied,client,parent.clone(),imported_epoch,
+                        Callback::new(move |()|{
+                            guard.run(())?;
+                            if destination.get_untracked()!=parent{return Err("The library destination changed. Review the import again.".into());}
+                            Ok(())
+                        }),apply_alive.clone()).await?;
+                    if !apply_alive.get(){return Ok(());}
+                    for binding in bindings {
+                        crate::library::library_documents::record_binding(&mut applied.workspace.attachments,binding)
+                            .map_err(|error|format!("Library import completed. The local link could not be saved: {error}"))?;
+                    }
+                    if let Err(error)=guard.run(()) {
+                        return Err(format!("Library import completed. The local workspace was not replaced: {error}"));
+                    }
+                }
+                on_restore.run(applied.workspace).map_err(|error|if publish {
+                    format!("Library import completed. The local workspace was not replaced: {error}")
+                }else{error})?;
+                Ok::<_,String>(())
+            }.await;
+            if !apply_alive.get() {
+                return;
+            }
+            busy.set(false);
             match result {
                 // Host publication owns navigation and may already have disposed
                 // the child. Its cleanup hook closes the private worker.
@@ -427,14 +460,15 @@ pub fn MigrationImport(
                 <Show when=move||many_records><p class="helper">"Showing the first 10 records. Selecting this file imports every record in it."</p></Show>
                 {row.inspection.row.warnings.into_iter().take(10).map(|w|view!{<p class="helper">{w}</p>}).collect_view()}
                 <label>"Import profile"<select disabled=move||busy.get()||locked.get() prop:value=row.profile on:change=move|e|{let value=event_target_value(&e);rows.update(|r|if let Some(row)=r.get_mut(index){row.profile=value;row.selected=false;row.needs_review=true;});}>
-                    <option value="detect">"Detect format"</option><option value="dna">"FASTA DNA"</option><option value="rna">"FASTA RNA"</option><option value="protein">"FASTA protein"</option><option value="gcg-dna">"GCG DNA"</option><option value="gcg-rna">"GCG RNA"</option><option value="gcg-protein">"GCG protein"</option><option value="benchling">"Benchling sequence response"</option><option value="xml">"Original Collagene upper strand"</option><option value="xml-lower">"Original Collagene: allow lower-only references"</option>
+                    <option value="detect">"Detect format"</option><option value="dna">"FASTA DNA"</option><option value="rna">"FASTA RNA"</option><option value="protein">"FASTA protein"</option><option value="gcg-dna">"GCG DNA"</option><option value="gcg-rna">"GCG RNA"</option><option value="gcg-protein">"GCG protein"</option><option value="snapgene-linear">"SnapGene: linear DNA"</option><option value="snapgene-circular">"SnapGene: circular DNA"</option><option value="benchling">"Benchling sequence response"</option><option value="xml">"Original Collagene upper strand"</option><option value="xml-lower">"Original Collagene: allow lower-only references"</option>
                 </select></label><button disabled=move||busy.get()||locked.get() on:click=move|_|reassess.run(index)>"Review with these options"</button>
                 <label><input type="checkbox" checked=row.selected disabled=move||busy.get()||locked.get()||!ready on:change=move|e|{let yes=event_target_checked(&e);rows.update(|r|if let Some(row)=r.get_mut(index){row.selected=yes;});}/>"Import these records"</label>
-                {row.inspection.records.into_iter().take(10).map(|r|view!{<p>{format!("{} · {} symbols",r.name,r.length)}</p>}).collect_view()}
+                {row.inspection.records.into_iter().take(10).map(|r|view!{<p>{format!("{}{} · {} symbols",if r.folder_path.is_empty(){String::new()}else{format!("{}/",r.folder_path.join("/"))},r.name,r.length)}</p>}).collect_view()}
             </article>}
         }).collect_view()}
         <button disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous files"</button>
         <button disabled=move|| { (page.get()+1)*10>=rows.with(Vec::len) } on:click=move|_|page.update(|p|*p+=1)>"Next files"</button>
+        <label><input type="checkbox" prop:checked=move||publish_library.get() disabled=move||busy.get()||locked.get() on:change=move|event|publish_library.set(event_target_checked(&event))/>"Import into the selected library folder"</label>
         <button disabled=move||busy.get()||locked.get()||rows.with(Vec::is_empty) on:click=apply>"Apply reviewed selection"</button>
         <button on:click=move|_|{cancel.run(());status.set("Import cancelled.".into());}>"Cancel"</button>
     </section>}

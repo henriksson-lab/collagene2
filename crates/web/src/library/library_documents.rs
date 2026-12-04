@@ -194,6 +194,78 @@ pub async fn capture_private_local(
         _ => Err("Unexpected private library preparation response.".into()),
     }
 }
+/// Prepare one reviewed source roster. Public closures are evaluated together;
+/// desktop-local archives retain the existing complete private snapshot policy.
+pub async fn capture_batch(
+    mut frame: Workspace,
+    epoch: u64,
+    documents: &[String],
+    private: bool,
+) -> Result<Vec<Captured>, String> {
+    if documents.is_empty() || documents.len() > 1000 {
+        return Err("Select at most 1000 documents to import.".into());
+    }
+    bindings(&frame.attachments)?;
+    let mut ids = std::collections::BTreeSet::new();
+    let mut locals = Vec::with_capacity(documents.len());
+    for id in documents {
+        if !ids.insert(id) {
+            return Err("The import contains a duplicate document selection.".into());
+        }
+        frame.active_document.clone_from(id);
+        locals.push(current(&frame, epoch)?);
+    }
+    let mut prepared = Vec::with_capacity(locals.len());
+    let mut bytes = 0usize;
+    if private {
+        for local in locals {
+            frame.active_document.clone_from(&local.id);
+            let response = native(service::Request::CapturePrivate {
+                workspace: frame.clone(),
+                selection: selection(&local),
+            })
+            .await?;
+            let Outcome::Captured { archive, selection } = response else {
+                return Err("Unexpected private library preparation response.".into());
+            };
+            bytes = bytes
+                .checked_add(archive.len())
+                .filter(|n| *n <= wire::MAX_ARCHIVE_BYTES)
+                .ok_or("The selected library import exceeds 64 MiB.")?;
+            let CaptureOutcome::Ready(value) = captured(local, archive, selection, true)? else {
+                return Err("Unexpected private library preparation response.".into());
+            };
+            prepared.push(value);
+        }
+    } else {
+        let selections = locals.iter().map(selection).collect();
+        let response = native(service::Request::CapturePublicBatch {
+            workspace: frame,
+            selections,
+        })
+        .await?;
+        let Outcome::CapturedBatch { publications } = response else {
+            return Err("The selected sources need individual publication review.".into());
+        };
+        if publications.len() != locals.len() {
+            return Err("Native library preparation omitted a selected document.".into());
+        }
+        for (local, publication) in locals.into_iter().zip(publications) {
+            bytes = bytes
+                .checked_add(publication.archive.len())
+                .filter(|n| *n <= wire::MAX_ARCHIVE_BYTES)
+                .ok_or("The selected library import exceeds 64 MiB.")?;
+            let CaptureOutcome::Ready(value) =
+                captured(local, publication.archive, publication.selection, false)?
+            else {
+                return Err("Unexpected publication preparation response.".into());
+            };
+            prepared.push(value);
+        }
+    }
+    Ok(prepared)
+}
+
 /// The native host evaluates source closure and any source-bound publication review.
 pub async fn capture(
     frame: Workspace,

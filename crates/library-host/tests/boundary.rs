@@ -735,3 +735,110 @@ fn cloning_workflows_are_distinct_shared_documents_with_native_validation_and_re
     };
     assert!(host::review_payload(&invalid).is_err());
 }
+
+#[test]
+fn reviewed_tree_publication_validates_every_payload_before_atomic_write() {
+    let (mut db, access) = setup();
+    let documents = wire::Rows::new(vec![
+        wire::TreeDocument {
+            path: wire::Rows::new(vec![wire::Name::new("Promoters").unwrap()]).unwrap(),
+            name: wire::Name::new("One").unwrap(),
+            payload: native("One", "ACGT"),
+        },
+        wire::TreeDocument {
+            path: wire::Rows::new(vec![wire::Name::new("Products").unwrap()]).unwrap(),
+            name: wire::Name::new("Two").unwrap(),
+            payload: native("Two", "TTAA"),
+        },
+    ])
+    .unwrap();
+    let request = wire::Request::ImportTree {
+        folder: None,
+        expected_catalog_generation: 0,
+        documents: documents.clone(),
+    };
+    let wire::Success::ImportedTree(tree) = success(call(&mut db, &access, request, None)) else {
+        panic!("tree")
+    };
+    assert_eq!(tree.documents.len(), 2);
+    assert_eq!(tree.folders.len(), 2);
+    let mut broken = documents.into_vec();
+    broken[0].name = wire::Name::new("Another").unwrap();
+    broken[1].payload.bytes = wire::Blob::new(b"not a native document".to_vec()).unwrap();
+    broken[1].payload.archive_hash = wire::Digest::of(&broken[1].payload.bytes);
+    let outcome = call(
+        &mut db,
+        &access,
+        wire::Request::ImportTree {
+            folder: None,
+            expected_catalog_generation: tree.catalog_generation,
+            documents: wire::Rows::new(broken).unwrap(),
+        },
+        None,
+    );
+    assert!(matches!(outcome, wire::Outcome::Failure(_)));
+    assert_eq!(
+        db.lab(&access).unwrap().catalog_generation,
+        tree.catalog_generation
+    );
+}
+
+#[test]
+fn indivisible_foreign_original_requires_complete_atomic_source_batch() {
+    let source = serde_json::json!({"dnaSequences":[
+        {"apiURL":"https://example.benchling.com/api/v2/dna-sequences/seq_one","id":"seq_one","name":"Chosen","bases":"ACGTACGT","length":8,"isCircular":false,"annotations":[]},
+        {"apiURL":"https://example.benchling.com/api/v2/dna-sequences/seq_two","id":"seq_two","name":"Private other","bases":"TTTTAAAA","length":8,"isCircular":false,"annotations":[]}
+    ]});
+    let molecules =
+        collagene_core::formats::benchling::import_api_v2(&serde_json::to_vec(&source).unwrap())
+            .unwrap()
+            .molecules;
+    let documents = molecules
+        .iter()
+        .map(|molecule| {
+            let bytes = protocol::save_document(molecule).unwrap();
+            wire::TreeDocument {
+                path: wire::Rows::new(vec![]).unwrap(),
+                name: wire::Name::new(&molecule.name).unwrap(),
+                payload: wire::Payload {
+                    kind: wire::PayloadKind::NativeDocument,
+                    archive_hash: wire::Digest::of(&bytes),
+                    bytes: wire::Blob::new(bytes).unwrap(),
+                    selection: None,
+                    sharing: None,
+                },
+            }
+        })
+        .collect::<Vec<_>>();
+    let (mut db, access) = setup();
+    assert!(matches!(
+        host::document_publication_scope(&access, &documents[0].payload),
+        Err(host::Error::PublicationScope)
+    ));
+    let partial = call(
+        &mut db,
+        &access,
+        wire::Request::ImportTree {
+            folder: None,
+            expected_catalog_generation: 0,
+            documents: wire::Rows::new(documents[..1].to_vec()).unwrap(),
+        },
+        None,
+    );
+    assert!(matches!(partial, wire::Outcome::Failure(_)));
+    assert_eq!(db.lab(&access).unwrap().catalog_generation, 0);
+    let complete = call(
+        &mut db,
+        &access,
+        wire::Request::ImportTree {
+            folder: None,
+            expected_catalog_generation: 0,
+            documents: wire::Rows::new(documents).unwrap(),
+        },
+        None,
+    );
+    let wire::Success::ImportedTree(imported) = success(complete) else {
+        panic!("expected complete source import")
+    };
+    assert_eq!(imported.documents.len(), 2);
+}

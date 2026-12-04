@@ -43,7 +43,7 @@ fn document(id: &DocumentId) -> Result<store::DocumentId, DispatchError> {
 fn revision(id: &RevisionId) -> Result<store::RevisionId, DispatchError> {
     store::RevisionId::parse(id.as_str()).map_err(|_| DispatchError::Wire)
 }
-fn payload(p: &Payload) -> Result<store::Payload, DispatchError> {
+pub fn to_storage_payload(p: &Payload) -> Result<store::Payload, DispatchError> {
     Ok(store::Payload {
         kind: convert(&p.kind)?,
         bytes: p.bytes.as_slice().to_vec(),
@@ -57,9 +57,18 @@ fn payload(p: &Payload) -> Result<store::Payload, DispatchError> {
 /// or native material authority. Dispatch performs native review before first use.
 pub fn to_storage_mutation(m: &Mutation) -> Result<durable::Mutation, DispatchError> {
     m.validate().map_err(|_| DispatchError::Wire)?;
+    Ok(durable::Mutation {
+        id: durable::MutationId::parse(m.id.as_str()).map_err(|_| DispatchError::Wire)?,
+        operation: to_storage_operation(&m.operation)?,
+    })
+}
+pub fn to_storage_operation(
+    operation: &MutationOperation,
+) -> Result<durable::MutationOperation, DispatchError> {
+    operation.validate().map_err(|_| DispatchError::Wire)?;
     use MutationOperation as W;
     use durable::MutationOperation as S;
-    let operation = match &m.operation {
+    let operation = match operation {
         W::CreateFolder { parent, name } => S::CreateFolder {
             parent: parent.as_ref().map(folder).transpose()?,
             name: name.to_string(),
@@ -96,7 +105,7 @@ pub fn to_storage_mutation(m: &Mutation) -> Result<durable::Mutation, DispatchEr
         } => S::ImportDocument {
             folder: destination.as_ref().map(folder).transpose()?,
             name: name.to_string(),
-            payload: payload(p)?,
+            payload: to_storage_payload(p)?,
         },
         W::SaveRevision {
             id,
@@ -105,7 +114,7 @@ pub fn to_storage_mutation(m: &Mutation) -> Result<durable::Mutation, DispatchEr
         } => S::SaveRevision {
             id: document(id)?,
             base_revision: revision(base_revision)?,
-            payload: payload(p)?,
+            payload: to_storage_payload(p)?,
         },
         W::RenameDocument {
             id,
@@ -126,11 +135,9 @@ pub fn to_storage_mutation(m: &Mutation) -> Result<durable::Mutation, DispatchEr
             folder: destination.as_ref().map(folder).transpose()?,
         },
     };
-    Ok(durable::Mutation {
-        id: durable::MutationId::parse(m.id.as_str()).map_err(|_| DispatchError::Wire)?,
-        operation,
-    })
+    Ok(operation)
 }
+
 fn failure(code: library::ErrorCode, text: &str) -> ResponseOutcome {
     ResponseOutcome::Failure(library::Failure {
         code,

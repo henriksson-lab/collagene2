@@ -10,7 +10,10 @@ use collagene_core::{
 use leptos::prelude::*;
 
 fn settings(handle: Handle) -> Option<Settings> {
-    match handle.data().builder.and_then(|builder| builder.method) {
+    match handle
+        .with(|workflow| workflow.builder.clone())
+        .and_then(|builder| builder.method)
+    {
         Some(BuilderMethod::Annealing(settings)) => Some(settings),
         _ => None,
     }
@@ -184,8 +187,8 @@ fn OligoSource(handle: Handle, top: bool) -> impl IntoView {
                 prop:value=move ||settings(handle).map(|settings|if top {settings.top}else{settings.bottom}).unwrap_or_default()
                 on:change=move |event|select_source(handle,top,event_target_value(&event))>
                 <option value="">"Choose oligo…"</option>
-                {move ||handle.data().components.into_iter().map(|component|view! {
-                    <option value=component.id>{component.label}</option>
+                {move ||handle.component_labels().into_iter().map(|(id,label)|view! {
+                    <option value=id>{label}</option>
                 }).collect_view()}
             </select>
         </label>

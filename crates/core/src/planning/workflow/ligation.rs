@@ -13,6 +13,7 @@ use super::preparation::{ComponentPreparation, Preparation, PrimerTails};
 /// reversed placement, the interval describes the actual bottom strand before
 /// any optional untemplated tail is added.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct FragmentChoice {
     pub fragment_index: usize,
@@ -25,6 +26,7 @@ pub struct FragmentChoice {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ComponentChoices {
     pub component: String,
@@ -40,6 +42,7 @@ pub struct ComponentChoices {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
     #[serde(
@@ -1789,7 +1792,7 @@ mod tests {
         workflow.validate().unwrap();
         checked(&workflow, &settings);
         let encoded = workflow.encode().unwrap();
-        assert!(encoded.starts_with(b"CG2WORKFLOW\x0b"));
+        assert!(encoded.starts_with(b"CG2WORKFLOW\x0c"));
         let restored = Workflow::decode(&encoded).unwrap();
         assert_eq!(restored.target().unwrap().sequence.as_str(), expected);
         assert_eq!(restored.encode().unwrap(), encoded);

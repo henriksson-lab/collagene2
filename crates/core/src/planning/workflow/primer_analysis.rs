@@ -23,6 +23,7 @@ pub struct Request {
 pub struct Report {
     pub request_fingerprint: String,
     pub source_revision: String,
+    pub conditions: ThermoConditions,
     #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, PrimerEvidence, 2>")]
     pub primers: Vec<PrimerEvidence>,
     pub heterodimer: ComplementarityReport,
@@ -32,11 +33,13 @@ impl Report {
         let [a, b] = self.primers.as_slice() else {
             return None;
         };
-        Some(super::lab_settings::LabSettings::annealing_key(
+        super::lab_settings::LabSettings::annealing_key(
             &self.source_revision,
             &format!("{}:{}", a.analysis.ordered_sequence, a.analysis.annealing),
             &format!("{}:{}", b.analysis.ordered_sequence, b.analysis.annealing),
-        ))
+            &self.conditions,
+        )
+        .ok()
     }
     pub fn annealing_temperature(
         &self,
@@ -169,6 +172,7 @@ impl Request {
         let report = Report {
             request_fingerprint,
             source_revision: template.revision(),
+            conditions: self.conditions.clone(),
             primers: evidence,
             heterodimer: primers::heterodimer(&inferred[0].0, &inferred[1].0)
                 .map_err(|e| e.to_string())?,
@@ -205,6 +209,9 @@ fn complementary_shape(report: &ComplementarityReport, a: usize, b: usize) -> Re
 }
 impl Report {
     pub fn validate_receipt(&self, revision: &str) -> Result<(), String> {
+        self.conditions
+            .validate()
+            .map_err(|error| error.to_string())?;
         if self.request_fingerprint != revision
             || revision.len() != 64
             || self.source_revision.len() != 64
@@ -252,7 +259,8 @@ impl Report {
                 return Err("Invalid primer analysis receipt.".into());
             }
             if let Some(tm) = &analysis.tm {
-                if tm.paired_length != analysis.annealing.len() {
+                if tm.paired_length != analysis.annealing.len() || tm.conditions != self.conditions
+                {
                     return Err("Primer Tm names another annealing domain.".into());
                 }
                 tm.conditions
@@ -339,6 +347,9 @@ impl Report {
         crate::encoding::bounded_json::preflight(self, 4 << 20).map_err(|e| e.to_string())
     }
     pub fn validate_for(&self, request: &Request) -> Result<(), String> {
+        if self.conditions != request.conditions {
+            return Err("Primer chemistry differs from the request.".into());
+        }
         self.validate_receipt(&request.revision()?)?;
         for (evidence, primer) in self
             .primers

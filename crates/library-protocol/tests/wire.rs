@@ -63,7 +63,7 @@ fn versioned_binary_envelope_rejects_corruption_trailing_payload_and_other_direc
     };
     let bytes = encode_request(&request).unwrap();
     assert_eq!(&bytes[..4], b"CLQ\0");
-    assert_eq!(&bytes[4..6], &1u16.to_le_bytes());
+    assert_eq!(&bytes[4..6], &2u16.to_le_bytes());
     assert_eq!(
         u32::from_le_bytes(bytes[6..10].try_into().unwrap()) as usize,
         bytes.len() - HEADER_BYTES
@@ -74,8 +74,8 @@ fn versioned_binary_envelope_rejects_corruption_trailing_payload_and_other_direc
     *corrupt.last_mut().unwrap() ^= 1;
     assert_eq!(decode_request(&corrupt), Err(Error::Integrity));
     let mut future = bytes.clone();
-    future[4..6].copy_from_slice(&2u16.to_le_bytes());
-    assert_eq!(decode_request(&future), Err(Error::Version(2)));
+    future[4..6].copy_from_slice(&3u16.to_le_bytes());
+    assert_eq!(decode_request(&future), Err(Error::Version(3)));
     let mut trailing = bytes;
     trailing.push(0);
     let size = (trailing.len() - HEADER_BYTES) as u32;
@@ -84,7 +84,7 @@ fn versioned_binary_envelope_rejects_corruption_trailing_payload_and_other_direc
     assert_eq!(decode_request(&trailing), Err(Error::Malformed));
     let mut oversized = vec![0; HEADER_BYTES];
     oversized[..4].copy_from_slice(b"CLQ\0");
-    oversized[4..6].copy_from_slice(&1u16.to_le_bytes());
+    oversized[4..6].copy_from_slice(&2u16.to_le_bytes());
     oversized[6..10].copy_from_slice(&((MAX_MESSAGE_BYTES + 1) as u32).to_le_bytes());
     assert_eq!(decode_request(&oversized), Err(Error::TooLarge));
 }

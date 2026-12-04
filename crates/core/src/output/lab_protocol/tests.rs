@@ -255,18 +255,40 @@ fn assembly_kit_amounts_are_length_derived_and_methods_are_not_substituted() {
             reverse: false,
         },
     ];
-    let hifi = assembly::overlap(&plan, &report, 0, &fragments, OverlapMethod::HiFi).unwrap();
+    let settings = LabSettings {
+        overlap_backbone: Some("dna".into()),
+        ..Default::default()
+    };
+    let workflow = workflow(&plan, &settings);
+    let hifi = assembly::overlap(
+        &plan,
+        &report,
+        0,
+        &fragments,
+        OverlapMethod::HiFi,
+        &workflow,
+    )
+    .unwrap();
     let reaction = hifi.reaction.unwrap();
     assert_eq!(reaction.water.available, ul(10).unwrap());
     assert_eq!(reaction.reagents[1].amount, "1/30 pmol (65/3 ng)");
     assert_eq!(reaction.reagents[2].amount, "1/15 pmol (260/3 ng)");
     assert_eq!(hifi.program[0].steps[0].seconds_min, 900);
-    assert!(
-        assembly::overlap(&plan, &report, 0, &fragments, OverlapMethod::InFusion)
-            .unwrap()
-            .unsupported
-            .is_some()
-    );
+    let infusion = assembly::overlap(
+        &plan,
+        &report,
+        0,
+        &fragments,
+        OverlapMethod::InFusion,
+        &workflow,
+    )
+    .unwrap();
+    assert!(infusion.unsupported.is_none());
+    let reaction = infusion.reaction.unwrap();
+    assert_eq!(reaction.total, ul(10).unwrap());
+    assert_eq!(reaction.reagents[0].volume, Some(ul(2).unwrap()));
+    assert_eq!(infusion.program[0].steps[0].seconds_min, 900);
+    assert!(infusion.instructions[0].contains("repair"));
     let gg = assembly::golden_gate(
         &plan,
         &report,
@@ -276,19 +298,18 @@ fn assembly_kit_amounts_are_length_derived_and_methods_are_not_substituted() {
     )
     .unwrap();
     assert_eq!(gg.program[0].steps[0].temperature, "42 °C");
-    assert!(gg.sources.iter().any(|source| source.catalog_id == "E1602"));
-    assert!(
-        assembly::golden_gate(
-            &plan,
-            &report,
-            0,
-            &[operand(), Source::Input("insert".into())],
-            GoldenGateEnzyme::SapI
-        )
-        .unwrap()
-        .unsupported
-        .is_some()
-    );
+    assert!(gg.sources.iter().any(|source| source.catalog_id == "M1100"));
+    let sapi = assembly::golden_gate(
+        &plan,
+        &report,
+        0,
+        &[operand(), Source::Input("insert".into())],
+        GoldenGateEnzyme::SapI,
+    )
+    .unwrap();
+    assert!(sapi.unsupported.is_none());
+    assert_eq!(sapi.program[0].steps[0].temperature, "37 °C");
+    assert!(sapi.reaction.unwrap().reagents[1].name.contains("R0569"));
 }
 #[test]
 fn fastdigest_uses_exact_product_timing_and_no_invented_heat_step() {
@@ -503,4 +524,302 @@ fn expected_digest_bands_keep_selected_identity_and_equal_size_ambiguity() {
             .iter()
             .any(|line| line.starts_with("Recover"))
     );
+}
+
+#[test]
+fn overlap_backbone_role_survives_fragment_rotation_and_ties_require_choice() {
+    let mut plan = plan(template(1000), vec![]);
+    let insert = template(2000);
+    plan.inputs.push(PlanInput {
+        id: "insert".into(),
+        revision: insert.revision(),
+        molecule: insert,
+    });
+    let report = report(&plan);
+    let fragments = vec![
+        OrientedSource {
+            source: operand(),
+            reverse: false,
+        },
+        OrientedSource {
+            source: Source::Input("insert".into()),
+            reverse: false,
+        },
+    ];
+    let explicit = workflow(
+        &plan,
+        &LabSettings {
+            overlap_backbone: Some("dna".into()),
+            ..Default::default()
+        },
+    );
+    let first = assembly::overlap(
+        &plan,
+        &report,
+        0,
+        &fragments,
+        OverlapMethod::HiFi,
+        &explicit,
+    )
+    .unwrap()
+    .reaction
+    .unwrap();
+    let mut rotated = fragments.clone();
+    rotated.rotate_left(1);
+    let second = assembly::overlap(&plan, &report, 0, &rotated, OverlapMethod::HiFi, &explicit)
+        .unwrap()
+        .reaction
+        .unwrap();
+    assert_eq!(first.reagents[1].amount, second.reagents[2].amount);
+    assert_eq!(first.reagents[2].amount, second.reagents[1].amount);
+    let automatic = workflow(&plan, &LabSettings::default());
+    let largest = assembly::overlap(
+        &plan,
+        &report,
+        0,
+        &fragments,
+        OverlapMethod::HiFi,
+        &automatic,
+    )
+    .unwrap();
+    assert!(largest.setup.iter().any(|text| text.contains("Backbone:")));
+    let tied = vec![fragments[0].clone(), fragments[0].clone()];
+    assert!(assembly::overlap(&plan, &report, 0, &tied, OverlapMethod::HiFi, &automatic).is_err());
+    for method in [OverlapMethod::Gibson, OverlapMethod::HiFi] {
+        let single =
+            assembly::overlap(&plan, &report, 0, &fragments[..1], method, &explicit).unwrap();
+        assert!(single.unsupported.is_none());
+        assert_eq!(
+            single.reaction.unwrap().reagents[1].amount,
+            "0.05 pmol (32.5 ng)"
+        );
+    }
+}
+#[test]
+fn golden_gate_scales_supported_enzyme_profiles_and_cycle_groups() {
+    let plan = plan(template(1000), vec![]);
+    let report = report(&plan);
+    for (count, cycles, seconds) in [(7, 30, 300), (14, 60, 300), (32, 60, 300)] {
+        let stage = assembly::golden_gate(
+            &plan,
+            &report,
+            0,
+            &vec![operand(); count],
+            GoldenGateEnzyme::BbsI,
+        )
+        .unwrap();
+        assert!(stage.unsupported.is_none());
+        let reaction = stage.reaction.unwrap();
+        assert_eq!(reaction.total, ul(30).unwrap());
+        assert_eq!(reaction.reagents[0].volume, Some(ul(10).unwrap()));
+        assert!(reaction.reagents[1].name.contains("R3539M"));
+        assert_eq!(reaction.reagents[1].amount, "50 U");
+        assert_eq!(stage.program[0].repeat, cycles);
+        assert_eq!(stage.program[0].steps[0].seconds_min, seconds);
+    }
+}
+#[test]
+fn laboratory_source_numbers_follow_expanded_pcr_stages() {
+    use crate::cloning::pcr::template_carryover::Treatment;
+    let molecule = template(800);
+    let mut operation = pcr(&molecule);
+    let Operation::Pcr {
+        parental_template_treatment,
+        ..
+    } = &mut operation
+    else {
+        unreachable!()
+    };
+    *parental_template_treatment = Some(Treatment {
+        profile: catalog::ProfileRef::dpni_current().unwrap(),
+        conditions: None,
+    });
+    let plan = plan(
+        molecule,
+        vec![
+            operation,
+            Operation::RepairEnds {
+                template: Source::Step(0),
+                method: EndRepairMethod::Blunt,
+            },
+        ],
+    );
+    let report = report(&plan);
+    let lab = build(&plan, &report, &workflow(&plan, &LabSettings::default())).unwrap();
+    assert_eq!(lab.stages.len(), 3);
+    assert_eq!(laboratory_first_stage(&plan, 0), 1);
+    assert_eq!(laboratory_product_stage(&plan, 0), 2);
+    assert_eq!(laboratory_first_stage(&plan, 1), 3);
+    assert!(
+        lab.stages[1]
+            .reaction
+            .as_ref()
+            .unwrap()
+            .reagents
+            .iter()
+            .any(|reagent| reagent.name.contains("(step 1)"))
+    );
+    assert!(
+        lab.stages[2]
+            .reaction
+            .as_ref()
+            .unwrap()
+            .reagents
+            .iter()
+            .any(|reagent| reagent.name.contains("(step 2)"))
+    );
+    assert_eq!(
+        lab.stages
+            .iter()
+            .map(|stage| stage.step_index)
+            .collect::<Vec<_>>(),
+        vec![0, 0, 1]
+    );
+}
+
+#[test]
+fn exact_builder_component_role_distinguishes_two_pieces_of_one_source() {
+    use crate::planning::workflow::{Builder, BuilderMethod, Placement, overlap};
+    let plan = plan(
+        template(1000),
+        vec![Operation::RepairEnds {
+            template: operand(),
+            method: EndRepairMethod::Blunt,
+        }],
+    );
+    let report = report(&plan);
+    let mut workflow = workflow(
+        &plan,
+        &LabSettings {
+            overlap_backbone: Some("piece-b".into()),
+            ..Default::default()
+        },
+    );
+    workflow.builder = Some(Builder {
+        enabled: true,
+        method: Some(BuilderMethod::Overlap(overlap::Settings::new(
+            OverlapMethod::HiFi,
+            20,
+        ))),
+        arrangement: vec![
+            Placement::Component {
+                component: "piece-a".into(),
+                reverse: false,
+            },
+            Placement::Spacer { bases: "NN".into() },
+            Placement::Component {
+                component: "piece-b".into(),
+                reverse: true,
+            },
+        ],
+        circular: true,
+    });
+    let fragments = vec![
+        OrientedSource {
+            source: operand(),
+            reverse: false,
+        },
+        OrientedSource {
+            source: operand(),
+            reverse: true,
+        },
+    ];
+    let stage = assembly::overlap(
+        &plan,
+        &report,
+        0,
+        &fragments,
+        OverlapMethod::HiFi,
+        &workflow,
+    )
+    .unwrap();
+    let reagents = stage.reaction.unwrap().reagents;
+    assert_eq!(reagents[1].amount, "1/15 pmol (130/3 ng)");
+    assert_eq!(reagents[2].amount, "1/30 pmol (65/3 ng)");
+}
+
+#[test]
+fn gateway_bp_kit_uses_selected_actual_donor_after_source_rotation() {
+    use crate::{
+        cloning::recombination::{self, physical, reference},
+        planning::plan::TopoSource,
+    };
+    let molecules = crate::formats::sequence::import_genbank(include_str!(
+        "../../../../../fixtures/recombination-bp-demo.gb"
+    ))
+    .unwrap()
+    .molecules;
+    // Put the donor first: its kit dose must follow its attP sites, not its index.
+    let inputs = vec![
+        reference::Input {
+            role: "donor".into(),
+            molecule: molecules[1].clone(),
+        },
+        reference::Input {
+            role: "insert".into(),
+            molecule: molecules[0].clone(),
+        },
+    ];
+    let exchange = physical::Exchange::TwoParent(recombination::Request::new(
+        recombination::ProfileSnapshot::manufacturer_context().unwrap(),
+        reference::Reaction::BP,
+    ));
+    let geometry = physical::discover(&inputs, &exchange).unwrap();
+    let selection = geometry
+        .selections()
+        .into_iter()
+        .find(|selection| {
+            geometry
+                .selected_document(selection)
+                .is_ok_and(|product| product.topology == Topology::Circular)
+        })
+        .unwrap();
+    let operation = Operation::PhysicalRecombine {
+        sources: inputs
+            .iter()
+            .map(|input| TopoSource {
+                role: input.role.clone(),
+                source: Source::Input(input.role.clone()),
+            })
+            .collect(),
+        request: physical::Request {
+            exchange,
+            selection,
+            hypothesis: physical::Hypothesis::completed("Declared active BP substrates").unwrap(),
+            capture_limits: Default::default(),
+        },
+    };
+    let target = &molecules[2];
+    let plan = DesignPlan {
+        standard: None,
+        name: "BP kit".into(),
+        target_revision: target.revision(),
+        inputs: inputs
+            .into_iter()
+            .map(|input| PlanInput {
+                id: input.role,
+                revision: input.molecule.revision(),
+                molecule: input.molecule,
+            })
+            .collect(),
+        steps: vec![operation],
+    };
+    let report = verify(&plan, target);
+    assert!(
+        report
+            .step_reports
+            .iter()
+            .any(|entry| entry.physical_recombination().is_some()),
+        "{:?}",
+        report.findings
+    );
+    let lab = build(&plan, &report, &workflow(&plan, &LabSettings::default())).unwrap();
+    let stage = &lab.stages[0];
+    assert!(stage.unsupported.is_none());
+    let reaction = stage.reaction.as_ref().unwrap();
+    assert_eq!(reaction.diluent, "TE buffer, pH 8.0");
+    assert_eq!(reaction.reagents[1].amount, "150 ng");
+    assert_eq!(reaction.reagents[2].amount, "20–50 fmol attB-flanked DNA");
+    assert_eq!(stage.program[0].steps[0].seconds_min, 3600);
+    assert!(stage.instructions[0].contains("Proteinase K"));
 }

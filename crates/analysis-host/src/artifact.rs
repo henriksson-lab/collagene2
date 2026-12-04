@@ -425,15 +425,19 @@ mod workflow_protocol_tests {
                 .collect(),
             circular: true,
         });
+        // Equal-length fragments need an explicit backbone for kit DNA ratios.
+        workflow.lab_settings.overlap_backbone = Some(workflow.components[0].id.clone());
         let resolved = workflow::resolve(workflow).unwrap();
         assert_eq!(resolved.assessment.label, "Matches builder");
         let workflow = resolved.workflow;
         for (index, format) in [Format::Html, Format::Pdf].into_iter().enumerate() {
             let host = crate::Host::default();
             let session = SessionId::new([index as u8 + 1; 16]).unwrap();
-            let Outcome::Prepared(metadata) = prepare(&host, workflow.clone(), format, session)
-            else {
-                panic!("Gibson protocol must prepare through native artifact validation")
+            let outcome = prepare(&host, workflow.clone(), format, session);
+            let Outcome::Prepared(metadata) = outcome else {
+                panic!(
+                    "Gibson protocol must prepare through native artifact validation: {outcome:?}"
+                )
             };
             let (extension, mime) = if format == Format::Html {
                 (".html", "text/html")

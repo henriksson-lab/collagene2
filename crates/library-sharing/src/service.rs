@@ -10,10 +10,14 @@ use serde::{Deserialize, Serialize};
 
 pub const MAX_FRAME_BYTES: usize = 128 * 1024 * 1024;
 const MAX_ARCHIVE_BYTES: usize = 64 * 1024 * 1024;
+const MAX_SCHEMA_BYTES: usize = 8 << 20;
 const HEADER: usize = 42;
-const VERSION: u16 = 2;
+const VERSION: u16 = 3;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Request {
+    WorkflowSchema {
+        subject: collagene_core::planning::workflow::authoring::SchemaSubject,
+    },
     CaptureWorkflow {
         workspace: Workspace,
         workflow: collagene_core::planning::workflow::Workflow,
@@ -24,6 +28,11 @@ pub enum Request {
             deserialize_with = "collagene_model::decode::bounded_bytes::<_, {collagene_core::planning::workflow::MAX_FILE_BYTES}>"
         )]
         bytes: Vec<u8>,
+    },
+    CapturePublicBatch {
+        workspace: Workspace,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Selection, 1000>")]
+        selections: Vec<Selection>,
     },
     CapturePublic {
         workspace: Workspace,
@@ -62,6 +71,16 @@ pub enum Request {
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Outcome {
+    CapturedBatch {
+        #[serde(
+            deserialize_with = "collagene_model::decode::bounded_vec::<_, CapturedPublication, 1000>"
+        )]
+        publications: Vec<CapturedPublication>,
+    },
+    WorkflowSchema {
+        #[serde(deserialize_with = "schema_json")]
+        json: String,
+    },
     WorkflowCaptured {
         workflow: collagene_core::planning::workflow::Workflow,
         #[serde(
@@ -88,9 +107,54 @@ pub enum Outcome {
     Merged(ImportReport),
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CapturedPublication {
+    #[serde(
+        serialize_with = "collagene_model::decode::serialize_bytes",
+        deserialize_with = "collagene_model::decode::bounded_bytes::<_, MAX_ARCHIVE_BYTES>"
+    )]
+    pub archive: Vec<u8>,
+    pub selection: Selection,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Response {
     request_revision: String,
     outcome: Result<Outcome, String>,
+}
+/// Admit the borrowed Postcard/JSON text before allocating an owned schema.
+fn schema_json<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    struct SchemaText;
+    impl<'de> serde::de::Visitor<'de> for SchemaText {
+        type Value = String;
+        fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+            write!(
+                formatter,
+                "at most {MAX_SCHEMA_BYTES} UTF-8 bytes of schema JSON"
+            )
+        }
+        fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<String, E> {
+            if text.len() > MAX_SCHEMA_BYTES {
+                return Err(collagene_model::decode::admission::<E>(
+                    collagene_model::Error::TooLarge,
+                ));
+            }
+            let mut owned = String::new();
+            owned.try_reserve_exact(text.len()).map_err(|_| {
+                collagene_model::decode::admission::<E>(collagene_model::Error::TooLarge)
+            })?;
+            owned.push_str(text);
+            Ok(owned)
+        }
+        fn visit_string<E: serde::de::Error>(self, text: String) -> Result<String, E> {
+            if text.len() > MAX_SCHEMA_BYTES {
+                return Err(collagene_model::decode::admission::<E>(
+                    collagene_model::Error::TooLarge,
+                ));
+            }
+            Ok(text)
+        }
+    }
+    deserializer.deserialize_str(SchemaText)
 }
 fn error(value: impl std::fmt::Display) -> String {
     value.to_string()
@@ -155,6 +219,9 @@ impl Request {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn execute(self) -> Result<Outcome, String> {
         match self {
+            Self::WorkflowSchema { subject } => Ok(Outcome::WorkflowSchema {
+                json: collagene_core::planning::workflow::authoring::schema_json(subject)?,
+            }),
             Self::CaptureWorkflow {
                 workspace,
                 mut workflow,
@@ -180,6 +247,37 @@ impl Request {
                 }
                 Ok(Outcome::WorkflowDecoded(workflow))
             }
+            Self::CapturePublicBatch {
+                workspace,
+                selections,
+            } => {
+                workspace.validate().map_err(error)?;
+                if selections.is_empty() || selections.len() > 1000 {
+                    return Err("Choose one to 1,000 records to publish.".into());
+                }
+                let mut ids = std::collections::BTreeSet::new();
+                for selection in &selections {
+                    validate_selection(selection)?;
+                    if !ids.insert(&selection.document_id) {
+                        return Err("A publication record was selected more than once.".into());
+                    }
+                }
+                let projections =
+                    crate::project_document_closures(&workspace, &selections).map_err(error)?;
+                let mut publications = Vec::with_capacity(selections.len());
+                let mut total = 0usize;
+                for (projection, selection) in projections.into_iter().zip(selections) {
+                    let archive =
+                        collagene_core::documents::workspace::save_workspace(&projection.workspace)
+                            .map_err(error)?;
+                    total = total
+                        .checked_add(archive.len())
+                        .filter(|bytes| *bytes <= MAX_ARCHIVE_BYTES)
+                        .ok_or("The selected publication archives exceed 64 MiB.")?;
+                    publications.push(CapturedPublication { archive, selection });
+                }
+                Ok(Outcome::CapturedBatch { publications })
+            }
             Self::CapturePublic {
                 workspace,
                 selection,
@@ -195,6 +293,7 @@ impl Request {
                 } else {
                     match crate::project_document_closure(&workspace, &selection) {
                         Ok(projection) => projection,
+                        Err(cause @ crate::Error::OriginalSource(_)) => return Err(error(cause)),
                         Err(_) => {
                             let requirements =
                                 crate::sbol_subset::choice_requirements(&workspace, &selection)
@@ -251,7 +350,7 @@ impl Request {
                 let projection = if private {
                     crate::project_private_document_closure(&source, &selection)
                 } else {
-                    crate::project_document_closure(&source, &selection)
+                    crate::project_document_closure_for_read(&source, &selection)
                 }
                 .map_err(error)?;
                 Ok(Outcome::Decoded {
@@ -300,7 +399,9 @@ impl Request {
                         &local, &fetched, &selection, &options,
                     )
                 } else {
-                    crate::import::merge_document_closure(&local, &fetched, &selection, &options)
+                    crate::import::merge_document_closure_for_read(
+                        &local, &fetched, &selection, &options,
+                    )
                 }
                 .map_err(error)?;
                 Ok(Outcome::Merged(merged))
@@ -311,6 +412,24 @@ impl Request {
 impl Outcome {
     fn validate_receipt(&self) -> Result<(), String> {
         match self {
+            Self::WorkflowSchema { json } => {
+                if json.is_empty() || json.len() > 8 << 20 {
+                    return Err("Workflow schema exceeds its limit.".into());
+                }
+            }
+            Self::CapturedBatch { publications } => {
+                if publications.is_empty() || publications.len() > 1000 {
+                    return Err("Invalid publication roster.".into());
+                }
+                let mut total = 0usize;
+                for item in publications {
+                    validate_selection(&item.selection)?;
+                    total = total
+                        .checked_add(item.archive.len())
+                        .filter(|bytes| *bytes <= MAX_ARCHIVE_BYTES)
+                        .ok_or("Publication archives exceed 64 MiB.")?;
+                }
+            }
             Self::WorkflowCaptured { bytes, workflow } => {
                 if workflow.fingerprint()? != blake3::hash(bytes).to_hex().as_str() {
                     return Err("Workflow archive changed.".into());

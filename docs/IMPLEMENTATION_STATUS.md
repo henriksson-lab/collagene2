@@ -1,8 +1,24 @@
 # Collagene 2 implementation status
 
+## Current audit-fix integration
+
+The 4 December audit fixes pass native compilation and 190 focused cases.
+The matching WASM/frontend and preview delivery are in progress. Production login rate limiting/fair admission is excluded.
+Current formats are workflow12/session7/worker170, library2/sync2/desktop6,
+publication-service3; plan45/candidate47/science53 are unchanged. The source layout
+gate passes with 1,927 Rust files in 355 directories and no violations/warnings.
+
+The batch covers reliable collection, preserved editor drafts and active-only
+analysis; coherent laboratory numbering/roles and common kit recipes; current
+workflow AI actions/schema discovery; shared primer chemistry; measured SnapGene
+compact/RNA and Geneious folder profiles; atomic folder publication and exact-source
+privacy checks. [Current integration evidence](audits/audit-fixes-current-integration.json) records
+scoped checks; graphical acceptance remains with the user.
+
+
 The Workflow builder supports PCR + HiFi/Gibson/In-Fusion, restriction/ligation,
-Golden Gate, Gateway BP/LR, TA/blunt cloning, oligo annealing, PCR mutagenesis and
-TOPO. Compatible methods accept mixed PCR, actual restriction fragments, supplied
+Golden Gate, Gateway BP/LR, TA/blunt cloning and TOPO. Oligo annealing remains a
+native protocol operation; PCR mutagenesis starts from sequence editing. Compatible methods accept mixed PCR, actual restriction fragments, supplied
 linear DNA and designed synthetic substrates. Full primer sequences and junction settings
 remain part of the enabled builder declaration; native algorithms check its
 single typed workflow against the independently intended construct.
@@ -27,12 +43,13 @@ Generated primer names fit 25 characters; the editable full oligo highlights its
 native-derived template-binding region. Method controls sit beside product actions.
 Twenty common Thermo Fisher FastDigest formulations join the shared catalog.
 
-Native compilation and 35 focused cleanup, protocol, workflow and transport checks pass.
-Formatting and layout checks pass with 1,917 Rust
-files in 353 directories and no violations or size warnings. Current workflow 11,
-session 6 and worker 169 reject superseded internal formats directly. In-Fusion,
-TOPO/Gateway kit recipes, BbsI/SapI Golden Gate recipes and larger overlap-kit
-reactions still require their specific setup; they are not relabeled as NEB kits.
+The current batch passes 190 focused native cases in 38 groups, retaining
+unchanged passing evidence and rerunning corrected failures. All prior cases in
+the reorganized format and comparison harnesses remain discoverable.
+Formatting and layout checks pass with 1,927 Rust
+files in 355 directories and no violations or size warnings. Current workflow12/session7/worker170 reject superseded internal formats directly.
+The current native batch adds method-specific common kit recipes and explicit
+admitted fragment-count bounds; unusual unsupported processing remains explicit.
 Stock-dependent DNA volumes remain variable. PCR annealing temperatures update
 from the template-binding domains, with per-pair overrides and optional NEB
 calculator links. The Q5/classic Phusion values are independent starting estimates.
@@ -46,7 +63,8 @@ use the same native engine offline in Tauri. Native publication creates annotate
 sequence documents with material/provenance status that can be reused in later
 workflows. Typed intermediate dependencies and temporary later-stage builders
 support multi-stage designs without a second saved plan. Direct authoring remains
-available; a full graph editor and workflow-tab MCP integration are deferred.
+available. Current workflow tabs now have guarded WebMCP access and saved workspace
+workflows have native MCP actions. A full graph editor remains deferred.
 
 Workflow documents now use one continuous workspace: shared component preparations
 and maps, one inspector and one construct preview. Sufficient wizard settings
@@ -74,7 +92,7 @@ currently targets circular constructs.
 
 Scientific generation, parsing and export run in the native HTTP/Tauri host.
 The browser keeps rendering, editing, compact catalog metadata and lightweight
-receipt checks. Current internal versions are workflow 11, workflow session 6, worker 169,
+receipt checks. Current internal versions are workflow 12, workflow session 7, worker 170,
 candidate 47, plan 45 and science 53; unsupported internal versions are rejected directly.
 
 The earlier workflow priorities 1–6 batch established the underlying features.

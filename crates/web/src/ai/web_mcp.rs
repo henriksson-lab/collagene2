@@ -1,4 +1,5 @@
-//! Optional current-browser WebMCP read/navigation tools. No scientific or storage authority.
+//! Optional current-browser WebMCP tools. Controller-owned edits and native
+//! scientific jobs retain the same validation as the ordinary application.
 #[cfg(test)]
 use collagene_core::documents::reference_edit::Operation as ReferenceEdit;
 use collagene_core::material::lineage::EventBinding;
@@ -38,10 +39,7 @@ pub(crate) fn arguments<T: serde::de::DeserializeOwned>(text: &str) -> Result<T,
 pub(crate) fn response(value: &serde_json::Value) -> Result<String, String> {
     let encoded = serde_json::to_string(value).map_err(|e| e.to_string())?;
     if encoded.len() > MAX_RESPONSE_BYTES {
-        return Err(
-            "WebMCP response exceeds 64 KiB. Use the assembly review controls for the full draft."
-                .into(),
-        );
+        return Err("WebMCP response exceeds 64 KiB. Read workflow data in bounded chunks.".into());
     }
     Ok(encoded)
 }
@@ -109,7 +107,7 @@ mod browser {
     // Current API only: registration lifetime is AbortSignal based. JS handles
     // browser integration; Rust owns command validation and all editor behavior.
     #[wasm_bindgen(inline_js = r#"
-export function installCollageneWebMcp(dispatch) {
+export function installCollageneWebMcp(dispatch, workflowDefinitions) {
     const context = document.modelContext;
     if (!context || typeof context.registerTool !== 'function') return null;
     const lifetime = new AbortController();
@@ -138,6 +136,7 @@ export function installCollageneWebMcp(dispatch) {
         ['collagene_read_range','Read reference sequence range','Read up to 10000 symbols from an exact pinned editor event. Coordinates are zero-based half-open. No implicit circular wrap or bottom-strand material reconstruction.',range,true],
         ['collagene_navigate_range','Select reference sequence range','Select and highlight up to 10000 symbols using the existing editor navigation command. Requires the exact current document/event/workspace pin. Changes only view selection; never sequence or saved data.',range,false]
     ];
+    definitions.push(...JSON.parse(workflowDefinitions));
     // Registration failure aborts the complete group, including any late success.
     Promise.all(definitions.map(([name,title,description,inputSchema,readOnlyHint]) =>
         Promise.resolve().then(() => {
@@ -148,12 +147,16 @@ export function installCollageneWebMcp(dispatch) {
                     if (lifetime.signal.aborted || options.signal.aborted) throw new DOMException('Tool cancelled','AbortError');
                     // Bounded schemas admit a small edit list; reject oversized or
                     // unexpected object trees before crossing the Wasm boundary.
+                    const workflowTool=name.startsWith('collagene_workflow_');
+                    const maxNodes=workflowTool?4096:256;
+                    const maxString=workflowTool?8192:512;
+                    const maxBytes=workflowTool?65536:16384;
                     let nodes=0;
                     const encoded=JSON.stringify(input,(_key,value)=> {
-                        if (++nodes>256 || (typeof value==='string' && value.length>512)) throw new Error('WebMCP input is too large');
+                        if (++nodes>maxNodes || (typeof value==='string' && value.length>maxString)) throw new Error('WebMCP input is too large');
                         return value;
                     });
-                    if (typeof encoded!=='string' || encoded.length>16384) throw new Error('WebMCP input is too large');
+                    if (typeof encoded!=='string' || encoded.length>maxBytes) throw new Error('WebMCP input is too large');
                     return JSON.parse(dispatch(name,encoded));
                 }},{signal:lifetime.signal});
         })
@@ -164,7 +167,10 @@ export function closeCollageneWebMcp(lifetime) { if (lifetime) lifetime.abort();
 "#)]
     extern "C" {
         #[wasm_bindgen(catch, js_name = installCollageneWebMcp)]
-        fn install_js(dispatch: &js_sys::Function) -> Result<JsValue, JsValue>;
+        fn install_js(
+            dispatch: &js_sys::Function,
+            workflow_definitions: &str,
+        ) -> Result<JsValue, JsValue>;
         #[wasm_bindgen(js_name = closeCollageneWebMcp)]
         fn close_js(lifetime: &JsValue);
     }
@@ -182,7 +188,11 @@ export function closeCollageneWebMcp(lifetime) { if (lifetime) lifetime.abort();
                     .map_err(|error| JsValue::from_str(&error))
             },
         );
-        let lifetime = install_js(callback.as_ref().unchecked_ref()).ok();
+        let lifetime = install_js(
+            callback.as_ref().unchecked_ref(),
+            &crate::ai::web_mcp_workflow::definitions(),
+        )
+        .ok();
         // Abort before dropping the callback. Queued executions also check the
         // lifetime before entering Wasm, so they cannot call a disposed closure.
         let keep = StoredValue::new_local((callback, lifetime));

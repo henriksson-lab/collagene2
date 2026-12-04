@@ -24,11 +24,11 @@ use wasm_bindgen_futures::spawn_local;
 
 #[component]
 pub(in crate::workflow) fn PrimerControls(handle: Handle) -> impl IntoView {
-    view! {<Show when=move || !pairs(&handle.data()).is_empty() || !generated_pairs(&handle.data()).is_empty()>
+    view! {<Show when=move || !handle.with(pairs).is_empty() || !handle.with(generated_pairs).is_empty()>
         <details class="wf-primer-review"><summary>"Primers"</summary>
-            <For each={move || pairs(&handle.data()).into_iter().map(|(id,_)|id).collect::<Vec<_>>()} key=|id|id.clone()
+            <For each={move || handle.with(pairs).into_iter().map(|(id,_)|id).collect::<Vec<_>>()} key=|id|id.clone()
                 children={move |id|view!{<PairControls handle id/>}}/>
-            <For each={move ||generated_pairs(&handle.data()).into_iter().map(|(index,_,_)|index).collect::<Vec<_>>()} key=|index|*index
+            <For each={move ||handle.with(generated_pairs).into_iter().map(|(index,_,_)|index).collect::<Vec<_>>()} key=|index|*index
                 children=move |index|view! {<GeneratedPair handle index/>}/>
         </details>
     </Show>}
@@ -37,20 +37,22 @@ pub(in crate::workflow) fn PrimerControls(handle: Handle) -> impl IntoView {
 pub(in crate::workflow) fn ComponentPrimers(handle: Handle, id: String) -> impl IntoView {
     let id = StoredValue::new(id);
     let editable = move || {
-        pairs(&handle.data())
+        handle
+            .with(pairs)
             .iter()
             .any(|(component, _)| component == &id.get_value())
     };
     let generated = move || {
-        let workflow = handle.data();
-        let component = id.get_value();
-        generated_pairs(&workflow)
-            .into_iter()
-            .filter(|(index, source, _)| {
-                original_input(&workflow, source, *index).as_deref() == Some(component.as_str())
-            })
-            .map(|(index, _, _)| index)
-            .collect::<Vec<_>>()
+        handle.with(|workflow| {
+            let component = id.get_value();
+            generated_pairs(&workflow)
+                .into_iter()
+                .filter(|(index, source, _)| {
+                    original_input(&workflow, source, *index).as_deref() == Some(component.as_str())
+                })
+                .map(|(index, _, _)| index)
+                .collect::<Vec<_>>()
+        })
     };
     view! {
         <Show when=move ||editable() || !generated().is_empty()>
@@ -64,7 +66,8 @@ pub(in crate::workflow) fn ComponentPrimers(handle: Handle, id: String) -> impl 
 fn PairControls(handle: Handle, id: String) -> impl IntoView {
     let id = StoredValue::new(id);
     let current = move || {
-        pairs(&handle.data())
+        handle
+            .with(pairs)
             .into_iter()
             .find(|(component, _)| component == &id.get_value())
             .map(|(_, pair)| pair)
@@ -201,7 +204,8 @@ fn PairControls(handle: Handle, id: String) -> impl IntoView {
 #[component]
 fn GeneratedPair(handle: Handle, index: usize) -> impl IntoView {
     let selection = Signal::derive(move || {
-        generated_pairs(&handle.data())
+        handle
+            .with(generated_pairs)
             .into_iter()
             .find(|(step, _, _)| *step == index)
             .map(|(_, source, pair)| (source, pair))
@@ -278,10 +282,9 @@ pub(in crate::workflow) fn AnnealingControls(
     analysis: PairAnalysis,
 ) -> impl IntoView {
     let temperature = move || {
-        analysis
-            .report
-            .get()
-            .and_then(|report| report.annealing_temperature(&handle.data().lab_settings))
+        analysis.report.get().and_then(|report| {
+            handle.with(|workflow| report.annealing_temperature(&workflow.lab_settings))
+        })
     };
     let edit = move |event| {
         let input = event_target::<web_sys::HtmlInputElement>(&event);
@@ -324,7 +327,7 @@ pub(in crate::workflow) fn AnnealingControls(
         </label>
         <Show when=move ||temperature().is_some_and(|value|value.overridden)><button class="text-tool" title="Use automatic annealing temperature" aria-label="Reset annealing temperature"
             on:click=move |_|{if let Some(key)=analysis.report.get_untracked().and_then(|report|report.annealing_key()){handle.apply(|workflow|workflow.lab_settings.set_pcr_temperature(key,None));}}>"↺"</button></Show>
-        {move ||handle.data().lab_settings.pcr_polymerase.calculator_url().map(|url|view!{<a href=url target="_blank" rel="noopener noreferrer">{if url.contains("neb.com") {"NEB Tm Calculator"}else{"Tm calculator"}}</a>})}
+        {move ||handle.with(|workflow|workflow.lab_settings.pcr_polymerase.calculator_url()).map(|url|view!{<a href=url target="_blank" rel="noopener noreferrer">{if url.contains("neb.com") {"NEB Tm Calculator"}else{"Tm calculator"}}</a>})}
     </div>}
 }
 
@@ -402,12 +405,13 @@ pub(in crate::workflow) fn analyze_pair(
                 .then(|| options.binding.clone())
             })
             .unwrap_or_default();
+        let conditions = workflow.lab_settings.primer_conditions.clone();
         Some(primer_analysis::Request {
             workflow,
             source,
             forward: pair.forward,
             reverse: pair.reverse,
-            conditions: Default::default(),
+            conditions,
             binding_options,
         })
     };

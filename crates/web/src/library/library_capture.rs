@@ -61,11 +61,20 @@ pub fn private_payload(selection: &Selection, bytes: Vec<u8>) -> Result<wire::Pa
 /// private local snapshots before serializing or constructing any HTTP request.
 /// A future whole-workspace publication UI needs a separate explicit boundary.
 pub fn ensure_public_document_request(request: &wire::Request) -> Result<(), String> {
+    if let wire::Request::ImportTree { documents, .. } = request {
+        for document in documents.iter() {
+            ensure_public_payload(&document.payload)?;
+        }
+        return Ok(());
+    }
     let payload = match request {
         wire::Request::ImportDocument { payload, .. }
         | wire::Request::SaveRevision { payload, .. } => payload,
         _ => return Ok(()),
     };
+    ensure_public_payload(payload)
+}
+fn ensure_public_payload(payload: &wire::Payload) -> Result<(), String> {
     if payload.kind == wire::PayloadKind::WorkspaceArchive
         && payload.sharing != Some(wire::WorkspaceSharing::DocumentClosure)
     {

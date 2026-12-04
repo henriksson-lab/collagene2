@@ -1,10 +1,27 @@
-# SnapGene DNA/protein import profiles
+# SnapGene DNA/RNA/protein import profiles
 
 `collagene_core::formats::snapgene::import_snapgene` is an independently implemented MIT importer, not a wrapper around another cloning application. `original_snapgene_bytes` recovers an original source attachment; it does **not** serialize the current edited document as SnapGene. No external executable is invoked.
 
 ## Mapped data
 
-The importer accepts the known uncompressed DNA profile (cookie type1, one packet0) with circular/linear topology and explicitly double-stranded DNA, and the selected linear protein profile (cookie type2, one uncompressed packet21, property byte0). The cookie determines the alphabet: protein letters A/C/G/T are not guessed to be DNA. Alphabets are validated and case is normalized. Other cookie types, compressed packet1, RNA packet32, conflicting/mixed DNA/protein packets, duplicate sequence packets, unknown property bits and unadmitted producer/import revision pairs reject. The original revisions through15 remain accepted, with the additionally measured `(export15, import19)` and `(export15, import20)` pairs. Single-stranded DNA and circular/nonzero-property proteins refuse. The accepted revision range is a structural profile, not a claim that every producing SnapGene release has been tested.
+The importer accepts uncompressed double-stranded DNA (cookie type1/packet0),
+linear protein (type2/packet21, property0), and the measured linear RNA profile
+(type7/packet32, property0). RNA and compact primary DNA admit cookie export15
+with import19/20; older ordinary DNA/protein revision admission is unchanged.
+Other sequence kinds, mixed/duplicate primary packets, unsupported properties
+and unadmitted revisions reject explicitly.
+
+Compact primary DNA packet1 uses the independently described section descriptor:
+2-bit GATC sections, 4-bit IUPAC sections, all-N runs and inclusive lowercase pairs.
+The descriptor has no topology/strand flag. File/folder migration therefore asks
+for **SnapGene: linear DNA** or **SnapGene: circular DNA** before mapping it as a
+double-stranded reference. Its opaque writer stamp never becomes a property flag.
+The declaration is retained, original bytes remain exact, and no physical strand,
+methylation or end chemistry is established by that declaration.
+
+The pinned RNA source spells its sequence with T. This profile maps that spelling
+to native RNA U with a fidelity notice and exact-original recovery. Mixed T/U and
+nonzero RNA property flags refuse; DNA/protein cookies never become RNA by content.
 
 Standard feature segments use one-based inclusive source ranges. Internal locations are zero-based half-open. Circular origin crossings, multiple segments and reverse complements are represented as location trees. Duplicate qualifier values and flags are retained. Supported uniform segment colors become ApE color qualifiers. Non-directional/bidirectional arrow styling, named subsegments, differing segment colors and unmapped attributes produce explicit warnings/review flags. Gaps or unknown segment kinds become unresolved locations; no joined biological sequence is asserted for them.
 
@@ -36,7 +53,7 @@ The cookie/packet framing and annotation structure were researched from [Damien 
 
 One discrepancy required a careful format-only check: the older prose assigns topology to a different flag bit. The newer layout notes and the [DNA packet interpretation in Biopython](https://github.com/biopython/biopython/blob/master/Bio/SeqIO/SnapGeneIO.py) agree that bit 0 denotes circular topology. The implementation uses that interpretation, with bit 1 declaring double-stranded DNA. Only layout/coordinate details were inspected; no application or scientific code was copied, translated or used as an algorithm correctness oracle.
 
-Tests construct packets and XML independently, with hand-specified sequences and coordinates. They cover topology, origin-spanning reverse compound locations, duplicate qualifiers, integrity-preserved source recovery, documentary history/primers and unmapped chemistry, malformed lengths/duplicates, invalid locations, DTDs and nesting. A representative corpus of real vendor-produced files, compressed sequence profiles, exact unknown feature semantics, primers and experimental history remain required before claiming robust migration support. Current support is the bounded DNA/linear-protein import profile and its separately documented selected writer, not complete vendor-workspace migration.
+Tests construct packets and XML independently, with hand-specified sequences and coordinates. They cover topology, origin-spanning reverse compound locations, duplicate qualifiers, integrity-preserved source recovery, documentary history/primers and unmapped chemistry, malformed lengths/duplicates, invalid locations, DTDs and nesting. Broader vendor-produced/versioned corpora and unobserved feature/chemistry semantics remain required before claiming complete migration support. Current support comprises the bounded DNA/RNA/linear-protein import profiles above and the separately documented selected writer, not complete vendor-workspace migration.
 
 
 ## Linear protein read/write increment
@@ -45,8 +62,8 @@ The [sgffp author's published packet21 description](https://merv1n34k.github.io/
 identifies the same uncompressed payload structure as packet0, with amino-acid
 single-letter data; its cookie table identifies protein as type2. This increment
 uses only those format-layout observations, not third-party parser/application
-code. No extra compressed packet profile, RNA, trace/index or physical-protein
-chemistry feature was added.
+code. The selected protein writer does not add RNA, trace/index or physical-protein
+chemistry authority.
 
 Five independent literal protein groups establish cookie/packet/AA-feature behavior
 before a secondary round trip with the [selected writer](SNAPGENE_EXPORT.md).
@@ -71,3 +88,19 @@ Documentary admission uses one shared8MiB expanded-byte/32MiB work ledger, at mo
 The test corpus notice is `crates/core/tests/formats/data/snapgene_documentary/NOTICE.md`. Its MIT synthetic native/FASTA Gibson pair establishes case-exact product10558nt and independently supplied vector8355nt/fragment2283nt agreement with actual compressed snapshots. Independently authored wrap/reverse oligo fixtures establish primer endpoint conventions; authored XZ and hostile lengths exercise admission. The proprietary vendor sample is excluded. These facts establish the measured on-disk subset, not vendor application acceptance or the correctness of a foreign experimental history.
 
 The History → Original SnapGene file panel runs source inspection in the bounded worker, with current document/head-event/epoch and full-source guards. It displays paged original oligos, ordered binding/components, imported history relationships and snapshots without hashes or JSON. Primer intervals are converted to explicitly labelled one-based-inclusive display, separate from the raw zero-based data. CSV/TSV reuses the sequence-design oligo owner without annealing/tail assignments. Snapshot FASTA explicitly omits topology. New DNA reference copies preserve an admitted source topology or require the user to declare it explicitly when absent; chemistry remains unmapped and foreign history never becomes native stock/ancestry. Downloads recheck the source at the actual save boundary. The stateless MCP `inspect_snapgene_source` tool uses the same native inspector and publishes no artifacts or documents. Primer-library reuse remains a separate unfinished action; existing SnapGene export still emits only its stated reference profile and warns about omitted original documentary data. No complete lossless workspace migration is claimed.
+
+## Current compact/RNA admission and independent checks
+
+The parser uses only the independently published [packet layout observations](https://merv1n34k.github.io/sgffp/format-spec#block-1--compressed-dna-sequence),
+not upstream parser code. Existing measured compressed history and new primary
+sequences share the same bounded section decoder. Bounds include8MiB aggregate
+expanded DNA,4096 sections/lowercase pairs and32MiB decoder work. Descriptor,
+section, final length and packet closure must agree before a reference is mapped.
+
+Independent literal fixtures cover mixed sections, right-aligned plain-DNA tails,
+ambiguous/N runs, explicit topology, malformed lengths and source retention.
+The pinned MIT synthetic RNA source is documented in
+`crates/core/tests/formats/data/snapgene_documentary/NOTICE.md`; no vendor GUI
+acceptance or particular application producer is asserted. Regenerated SnapGene
+RNA writing remains outside the selected writer profile; exact-source recovery
+is available.

@@ -93,29 +93,30 @@ impl PartForm {
         else {
             return String::new();
         };
-        let workflow = self.handle.data();
-        let Ok(component) = workflow.component(&self.component.get_value()) else {
-            return String::new();
-        };
-        self.choices()
-            .and_then(|row| {
-                row.choices.into_iter().find(|choice| {
-                    choice.fragment_index == fragment_index
-                        && (matches!(
-                            workflow
-                                .builder
-                                .as_ref()
-                                .and_then(|builder| builder.method.as_ref()),
-                            Some(BuilderMethod::Overlap(_))
-                        ) || choice.start == component.start && choice.end == component.end)
-                        && (pcr.is_none()
-                            || product_flanks.as_ref().is_some_and(|flanks| {
-                                flanks.prefix == choice.prefix && flanks.suffix == choice.suffix
-                            }))
+        self.handle.with(|workflow| {
+            let Ok(component) = workflow.component(&self.component.get_value()) else {
+                return String::new();
+            };
+            self.choices()
+                .and_then(|row| {
+                    row.choices.into_iter().find(|choice| {
+                        choice.fragment_index == fragment_index
+                            && (matches!(
+                                workflow
+                                    .builder
+                                    .as_ref()
+                                    .and_then(|builder| builder.method.as_ref()),
+                                Some(BuilderMethod::Overlap(_))
+                            ) || choice.start == component.start && choice.end == component.end)
+                            && (pcr.is_none()
+                                || product_flanks.as_ref().is_some_and(|flanks| {
+                                    flanks.prefix == choice.prefix && flanks.suffix == choice.suffix
+                                }))
+                    })
                 })
-            })
-            .map(|choice| choice.fragment_index.to_string())
-            .unwrap_or_default()
+                .map(|choice| choice.fragment_index.to_string())
+                .unwrap_or_default()
+        })
     }
     fn conditions(self) -> Option<ReactionConditions> {
         match self.current() {
@@ -216,10 +217,10 @@ pub(super) fn PartPreparation(handle: Handle, id: String) -> impl IntoView {
                 <option value="digest">"Restriction digest"</option>
                 <option value="pcr">"PCR"</option>
                 <option value="supplied">"Supplied fragment"</option>
-                <Show when=move ||kind()=="synthesis" || matches!(handle.data().builder.and_then(|builder|builder.method),Some(BuilderMethod::Overlap(_)|BuilderMethod::GoldenGate(_)))>
+                <Show when=move ||kind()=="synthesis" || matches!(handle.with(|workflow|workflow.builder.clone()).and_then(|builder|builder.method),Some(BuilderMethod::Overlap(_)|BuilderMethod::GoldenGate(_)))>
                     <option value="synthesis">"Design synthesis"</option>
                 </Show>
-                <Show when=move ||matches!(kind(),"atail"|"ttail") || matches!(handle.data().builder.and_then(|builder|builder.method),Some(BuilderMethod::TaCloning(_)))>
+                <Show when=move ||matches!(kind(),"atail"|"ttail") || matches!(handle.with(|workflow|workflow.builder.clone()).and_then(|builder|builder.method),Some(BuilderMethod::TaCloning(_)))>
                     <option value="atail">"PCR + A-tail"</option>
                     <option value="ttail">"PCR + T-tail"</option>
                 </Show>
@@ -515,8 +516,8 @@ fn OligoInsertControls(form: PartForm) -> impl IntoView {
             <label>"Bottom oligo "<select aria-label="Insert bottom oligo" on:change=bottom
                 prop:value=move ||match form.current(){Some(Preparation::Anneal {bottom,..})=>bottom,_=>String::new()}>
                 <option value="">"Choose oligo…"</option>
-                {move ||form.handle.data().components.into_iter().filter(|component|component.id!=form.component.get_value()).map(|component|view! {
-                    <option value=component.id>{component.label}</option>
+                {move ||form.handle.component_labels().into_iter().filter(|(id,_)|id!=&form.component.get_value()).map(|(id,label)|view! {
+                    <option value=id>{label}</option>
                 }).collect_view()}
             </select></label>
             <label>"Pairing "<select aria-label="Insert oligo pairing" on:change=paired
@@ -686,7 +687,7 @@ fn SuppliedControls(form: PartForm) -> impl IntoView {
     };
     view! {<div class="wf-controls">
         <label>"Fragment "<select aria-label="Complete supplied fragment" on:change=source prop:value=move ||match form.current(){Some(Preparation::Supplied{input,..})=>input,_=>String::new()}>
-            {move ||form.handle.data().plan.inputs.into_iter().filter(|input|input.molecule.topology==collagene_model::Topology::Linear).map(|input|view!{<option value=input.id>{input.molecule.name}</option>}).collect_view()}
+            {move ||form.handle.with(|workflow|workflow.plan.inputs.iter().filter(|input|input.molecule.topology==collagene_model::Topology::Linear).map(|input|view!{<option value=input.id.clone()>{input.molecule.name.clone()}</option>}).collect_view())}
         </select></label>
         <label>"Ends "<select aria-label="Fragment terminal groups" on:change=termini prop:value=move ||match form.current(){Some(Preparation::Supplied{left,right,..})if left==right=>match(left.five_prime,left.three_prime){(collagene_core::chemistry::FivePrime::Hydroxyl,collagene_core::chemistry::ThreePrime::Hydroxyl)=>"oh",(collagene_core::chemistry::FivePrime::Phosphate,collagene_core::chemistry::ThreePrime::Hydroxyl)=>"p",_=>"unknown"},_=>"unknown"}>
             <option value="unknown">"Unknown"</option><option value="oh">"5′ OH / 3′ OH"</option><option value="p">"5′ phosphate / 3′ OH"</option>
@@ -696,7 +697,7 @@ fn SuppliedControls(form: PartForm) -> impl IntoView {
                 let (left,right)=match form.current(){Some(Preparation::Supplied{left,right,..})=>(left,right),_=>return Err("Choose a synthesis fragment.".into())};
                 workflow.declare_synthesis(&form.component.get_value(),None,left,right)
             })>"Update synthesis design"</button>
-            <details><summary>"Synthesis sequence"</summary><pre>{move ||match form.current(){Some(Preparation::Supplied{input,..})=>form.handle.data().plan.inputs.into_iter().find(|source|source.id==input).map(|source|source.molecule.sequence.as_str().to_string()).unwrap_or_default(),_=>String::new()}}</pre></details>
+            <details><summary>"Synthesis sequence"</summary><pre>{move ||match form.current(){Some(Preparation::Supplied{input,..})=>form.handle.with(|workflow|workflow.plan.inputs.iter().find(|source|source.id==input).map(|source|source.molecule.sequence.as_str().to_string()).unwrap_or_default()),_=>String::new()}}</pre></details>
         </Show>
     </div>}
 }

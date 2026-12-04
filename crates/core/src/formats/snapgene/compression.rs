@@ -83,44 +83,88 @@ fn integer(bytes: &[u8], offset: usize) -> Result<usize, Error> {
             .unwrap(),
     ) as usize)
 }
-/// Observed single plain-DNA section only. The descriptor stamp is opaque,
-/// never interpreted as topology, methylation or strand chemistry.
+/// The section descriptor is shared by primary sequence and history payloads.
+/// Its opaque stamp is never interpreted as topology or strand chemistry.
 pub(super) fn dna(bytes: &[u8], budget: &mut Budget) -> Result<String, Error> {
     budget.charge(bytes.len())?;
     let length = integer(bytes, 0)?;
     let sections = integer(bytes, 5)?;
     let lowercases = integer(bytes, 9)?;
-    if sections != 1 || bytes.get(13) != Some(&1) {
-        return Err(unsupported(
-            "SnapGene compressed snapshot requires one measured plain-DNA section; multi-section/IUPAC/N-run patterns remain source-only",
-        ));
-    }
-    if length == 0 || length > MAX_EXPANDED || lowercases > 4096 || integer(bytes, 14)? != length {
+    if length == 0 || length > MAX_EXPANDED || sections == 0 || sections > 4096 || lowercases > 4096
+    {
         return Err(Error::TooLarge);
-    }
-    let packed = length.div_ceil(4);
-    let expected = 18usize
-        .checked_add(packed)
-        .and_then(|n| lowercases.checked_mul(8).and_then(|m| n.checked_add(m)))
-        .ok_or(Error::TooLarge)?;
-    if bytes.len() != expected {
-        return Err(malformed("SnapGene compressed snapshot length mismatch"));
     }
     budget.expand(length)?;
     let mut result = Vec::with_capacity(length);
-    for &value in &bytes[18..18 + packed] {
-        let count = (length - result.len()).min(4);
-        // A partial final byte is right aligned, as independently checked
-        // against the 8355/2283-base standard-sequence pairs.
-        for index in 0..count {
-            result.push(b"GATC"[((value >> (2 * (count - index - 1))) & 3) as usize]);
+    let mut offset = 13usize;
+    for _ in 0..sections {
+        let kind = *bytes
+            .get(offset)
+            .ok_or_else(|| malformed("missing compressed section marker"))?;
+        let count = integer(bytes, offset + 1)?;
+        offset = offset.checked_add(5).ok_or(Error::TooLarge)?;
+        if count == 0 || result.len().checked_add(count).is_none_or(|n| n > length) {
+            return Err(malformed("compressed section exceeds declared sequence"));
         }
+        let packed = match kind {
+            1 => count.div_ceil(4),
+            2 => count.div_ceil(2),
+            3 => 0,
+            _ => return Err(unsupported("unknown SnapGene compressed sequence section")),
+        };
+        let end = offset.checked_add(packed).ok_or(Error::TooLarge)?;
+        let data = bytes
+            .get(offset..end)
+            .ok_or_else(|| malformed("truncated compressed section"))?;
+        match kind {
+            1 => {
+                for (i, &value) in data.iter().enumerate() {
+                    let n = (count - i * 4).min(4);
+                    for j in 0..n {
+                        result.push(b"GATC"[((value >> (2 * (n - j - 1))) & 3) as usize]);
+                    }
+                }
+            }
+            2 => {
+                for i in 0..count {
+                    let code = if i % 2 == 0 {
+                        data[i / 2] >> 4
+                    } else {
+                        data[i / 2] & 15
+                    };
+                    let base = match code {
+                        4 => b'N',
+                        5 => b'B',
+                        6 => b'D',
+                        7 => b'H',
+                        8 => b'K',
+                        9 => b'M',
+                        10 => b'R',
+                        11 => b'S',
+                        12 => b'V',
+                        13 => b'W',
+                        14 => b'Y',
+                        _ => return Err(malformed("invalid compressed IUPAC code")),
+                    };
+                    result.push(base);
+                }
+            }
+            3 => result.resize(result.len() + count, b'N'),
+            _ => unreachable!(),
+        }
+        offset = end;
     }
-    for offset in (18 + packed..bytes.len()).step_by(8) {
-        let start = integer(bytes, offset)?;
-        let end = integer(bytes, offset + 4)?;
+    if result.len() != length
+        || offset.checked_add(lowercases.checked_mul(8).ok_or(Error::TooLarge)?)
+            != Some(bytes.len())
+    {
+        return Err(malformed("SnapGene compressed sequence length mismatch"));
+    }
+    for at in (offset..bytes.len()).step_by(8) {
+        let start = integer(bytes, at)?;
+        let end = integer(bytes, at + 4)?;
         if start > end || end >= length {
-            return Err(malformed("invalid compressed snapshot lowercase range"));
+            return Err(malformed("invalid compressed sequence lowercase range"));
         }
         budget.charge(end - start + 1)?;
         result[start..=end].make_ascii_lowercase();

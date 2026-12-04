@@ -2,7 +2,11 @@ use super::{Draft, Field, Mode};
 use leptos::prelude::*;
 
 #[component]
-pub fn ConditionsEditor(value: Memo<Draft>, on_change: Callback<Draft>) -> impl IntoView {
+pub fn ConditionsEditor(
+    value: Memo<Draft>,
+    on_change: Callback<Draft>,
+    #[prop(optional)] compact: bool,
+) -> impl IntoView {
     view! {
         <label>"Duplex salt model"
             <select aria-label="Duplex salt model"
@@ -34,6 +38,7 @@ pub fn ConditionsEditor(value: Memo<Draft>, on_change: Callback<Draft>) -> impl 
                 <ConditionField value on_change field=Field::Dntp/>
             </Show>
         </div>
+        <Show when=move || !compact>
         <p class="helper">"Total strand concentration includes both complementary strands."</p>
         <details><summary>"Duplex model assumptions"</summary>
             <p>"Tm is a duplex estimate. Folding energies use a separate model."</p>
@@ -44,6 +49,7 @@ pub fn ConditionsEditor(value: Memo<Draft>, on_change: Callback<Draft>) -> impl 
                 <p>"The dNTP association estimate requires 0 mM sodium, 50 mM potassium and 5 mM protonated Tris. Enter total magnesium and the sum of all four dNTPs. Other chelators and changes during PCR are outside this estimate."</p>
             </Show>
         </details>
+        </Show>
     }
 }
 #[component]

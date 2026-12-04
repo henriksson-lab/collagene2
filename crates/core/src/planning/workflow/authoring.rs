@@ -4,6 +4,7 @@ use crate::planning::plan::{Operation, Source};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub enum Edit {
     Inspect,
@@ -358,4 +359,24 @@ mod tests {
             }
         ));
     }
+}
+
+/// Native schema discovery shared by MCP and the thin browser bridge.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub enum SchemaSubject {
+    Builder,
+    StepEdit,
+    LabSettings,
+}
+#[cfg(all(not(target_arch = "wasm32"), feature = "json-schema"))]
+pub fn schema_json(subject: SchemaSubject) -> Result<String, String> {
+    let schema = match subject {
+        SchemaSubject::Builder => schemars::schema_for!(super::Builder),
+        SchemaSubject::StepEdit => schemars::schema_for!(Edit),
+        SchemaSubject::LabSettings => schemars::schema_for!(super::lab_settings::LabSettings),
+    };
+    crate::encoding::bounded_json::preflight(&schema, 8 << 20)
+        .map_err(|error| error.to_string())?;
+    serde_json::to_string(&schema).map_err(|error| error.to_string())
 }

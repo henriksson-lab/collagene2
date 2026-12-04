@@ -123,7 +123,6 @@ pub(super) fn stage(
     reverse: &Primer,
     workflow: &Workflow,
 ) -> Result<Stage, Error> {
-    let settings = &workflow.lab_settings;
     let Some(product) = report.product(index) else {
         return Ok(Stage::unsupported(
             index,
@@ -131,6 +130,24 @@ pub(super) fn stage(
             "Resolve the PCR product before calculating its cycling program.",
         ));
     };
+    stage_for_product(
+        plan, report, index, template, forward, reverse, workflow, product,
+    )
+}
+
+/// The TOPO engine already retains its exact preparatory PCR product. Reuse
+/// the same recipe renderer without pretending it is the final TOPO contour.
+pub(super) fn stage_for_product(
+    plan: &DesignPlan,
+    report: &VerificationReport,
+    index: usize,
+    template: &Source,
+    forward: &Primer,
+    reverse: &Primer,
+    workflow: &Workflow,
+    product: &Molecule,
+) -> Result<Stage, Error> {
+    let settings = &workflow.lab_settings;
     let polymerase = settings.pcr_polymerase;
     let profile = profile(polymerase);
     let target = source_name(plan, report, template, index);
@@ -176,7 +193,7 @@ pub(super) fn stage(
             .map_err(Error::Format)?,
         reverse: crate::planning::workflow::preparation::OrderedPrimer::from_primer(b)
             .map_err(Error::Format)?,
-        conditions: Default::default(),
+        conditions: workflow.lab_settings.primer_conditions.clone(),
         binding_options,
     };
     let analysis = match request.execute() {

@@ -44,8 +44,8 @@ These tables summarize implemented capabilities; see the linked profiles for lim
 | --- | --- |
 | GenBank/ApE, FASTA, EMBL | Import/export |
 | GenPept, UniProt | Annotated protein import/export |
-| SnapGene DNA/protein, XDNA v0, GCG | Selected import/export profiles |
-| Geneious 10.0.5 DNA containers | Selected import profile and exact-original download |
+| SnapGene DNA/RNA/protein, XDNA v0, GCG | Selected import/export profiles |
+| Geneious 10.0.5 DNA/folder containers | Selected import profiles, folder import and exact-original download |
 | Benchling API-v2 DNA/RNA responses | Sequence/annotation import, account connection and exact-original download |
 | ABIF, SCF | Trace import, original download; SCF regeneration |
 | JPEG, PNG, TIFF/BigTIFF | Documentary workspace attachments, previews and exact-original download |

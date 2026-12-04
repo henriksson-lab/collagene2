@@ -1,3 +1,4 @@
+use super::collection::{CaptureCompletion, CaptureQueue, PendingCapture};
 use crate::workspace::document_tabs_model::{DocumentItem, DocumentKind, Tabs};
 use collagene_core::planning::workflow::{Assessment, BuilderChoices, MAX_FILE_BYTES, Workflow};
 use collagene_core::protocol::{
@@ -43,6 +44,10 @@ pub struct Entry {
     pub revision: u64,
     pub active_run: Option<Arc<AtomicBool>>,
     pub(super) focus: Option<Focus>,
+    pub(super) primer_conditions_draft: Option<crate::primers::conditions::Draft>,
+    pub(super) spacer_draft: String,
+    pub(super) spacer_open: bool,
+    pub(super) relative_scale: bool,
 }
 #[derive(Clone, Copy)]
 pub struct Controller {
@@ -54,6 +59,9 @@ pub struct Controller {
     context: StoredValue<Option<Context>>,
     alive: StoredValue<Arc<AtomicBool>>,
     stage: StoredValue<Option<StageContext>>,
+    captures: StoredValue<CaptureQueue>,
+    capture_revision: RwSignal<u64>,
+    budget: StoredValue<super::admission::SessionBudget>,
 }
 #[derive(Clone)]
 struct StageContext {
@@ -81,6 +89,10 @@ impl Controller {
                 }
             });
         });
+        let captures = StoredValue::new(CaptureQueue::default());
+        on_cleanup(move || {
+            let _ = captures.try_update_value(CaptureQueue::clear);
+        });
         Self {
             entries,
             tabs,
@@ -90,6 +102,9 @@ impl Controller {
             context: StoredValue::new(None),
             alive: StoredValue::new(alive),
             stage: StoredValue::new(None),
+            captures,
+            capture_revision: RwSignal::new(0),
+            budget: StoredValue::new(super::admission::SessionBudget::default()),
         }
     }
     pub fn document_id(id: u64) -> String {
@@ -137,7 +152,10 @@ impl Controller {
         result
     }
     pub fn workspace_epoch(self) -> Option<u64> {
-        self.context.get_value().map(|context| context.epoch.get())
+        self.context
+            .try_get_value()
+            .flatten()
+            .and_then(|context| context.epoch.try_get())
     }
     pub fn workspace_busy(self) -> bool {
         self.context
@@ -187,6 +205,8 @@ impl Controller {
         let id = self.next_id.get_value();
         self.next_id
             .set_value(id.checked_add(1).ok_or("Workflow identity limit reached")?);
+        let bytes = super::admission::SessionBudget::document_bytes(id, &data);
+        self.budget.update_value(|budget| budget.record(id, bytes));
         self.entries.update(|entries| {
             entries.push(Entry {
                 id,
@@ -200,6 +220,10 @@ impl Controller {
                 revision: 0,
                 active_run: None,
                 focus: None,
+                primer_conditions_draft: None,
+                spacer_draft: String::new(),
+                spacer_open: false,
+                relative_scale: true,
             })
         });
         self.tabs.update(|tabs| tabs.open(&Self::document_id(id)));
@@ -245,6 +269,17 @@ impl Controller {
         }
     }
     pub fn restore(self, state: collagene_core::documents::workflow_session::Session) {
+        self.captures.update_value(CaptureQueue::clear);
+        self.capture_revision
+            .update(|revision| *revision = revision.wrapping_add(1));
+        let mut budget = super::admission::SessionBudget::default();
+        for document in &state.documents {
+            budget.record(
+                document.id,
+                super::admission::SessionBudget::document_bytes(document.id, &document.workflow),
+            );
+        }
+        self.budget.set_value(budget);
         let previous = self.entries.get_untracked();
         let revisions = previous
             .iter()
@@ -271,6 +306,10 @@ impl Controller {
                 .map(|d| Entry {
                     id: d.id,
                     focus: None,
+                    primer_conditions_draft: None,
+                    spacer_draft: String::new(),
+                    spacer_open: false,
+                    relative_scale: true,
                     data: d.workflow,
                     assessment: None,
                     choices: None,
@@ -305,6 +344,22 @@ impl Controller {
         capture: Capture,
         digest: Option<collagene_core::planning::workflow::enzyme_selection::DigestCapture>,
     ) -> Result<(), String> {
+        self.enqueue_capture(destination, capture, digest)
+            .map(|_| ())
+    }
+    pub async fn send_capture_wait(
+        self,
+        destination: Option<u64>,
+        capture: Capture,
+    ) -> Result<(), String> {
+        self.enqueue_capture(destination, capture, None)?.await
+    }
+    fn enqueue_capture(
+        self,
+        destination: Option<u64>,
+        capture: Capture,
+        digest: Option<collagene_core::planning::workflow::enzyme_selection::DigestCapture>,
+    ) -> Result<CaptureCompletion, String> {
         let context = self.context.get_value().ok_or("Workspace is not ready")?;
         if context.restoring.get_untracked() {
             return Err("Workspace is busy".into());
@@ -313,27 +368,125 @@ impl Controller {
             Some(id) => id,
             None => self.create()?,
         };
-        let handle = Handle {
-            controller: self,
-            id,
-        };
-        let workflow = self
+        if !self
             .entries
-            .with_untracked(|entries| entries.iter().find(|e| e.id == id).map(|e| e.data.clone()))
-            .ok_or("Workflow is unavailable")?;
-        let original = workflow.fingerprint()?;
-        let workspace = context.snapshot.run(())?;
-        let epoch = context.epoch.get_untracked();
+            .with_untracked(|entries| entries.iter().any(|entry| entry.id == id))
+        {
+            return Err("Workflow is unavailable".into());
+        }
         let source = collagene_core::material::lineage::EventBinding {
             document_id: capture.document,
             event_id: capture.event,
             revision: capture.molecule.revision(),
         };
+        let bytes = postcard::experimental::serialized_size(&(&source, &capture.range, &digest))
+            .map_err(|error| error.to_string())?;
+        let completion = CaptureCompletion::default();
+        let pending = PendingCapture {
+            completion: completion.clone(),
+            source,
+            range: capture.range,
+            digest,
+            bytes,
+            epoch: context.epoch.get_untracked(),
+            connection: untrack(crate::library::library_client::analysis_connection),
+        };
+        self.captures
+            .try_update_value(|queue| queue.enqueue(id, pending))
+            .ok_or("Workflow closed")??;
+        // Derived resolution must not replace the input of an in-flight capture.
+        self.entries.update(|entries| {
+            if let Some(entry) = entries.iter_mut().find(|entry| entry.id == id) {
+                if let Some(run) = entry.active_run.take() {
+                    run.store(false, Ordering::Relaxed);
+                }
+                entry.ticket = entry.ticket.wrapping_add(1);
+                entry.running = false;
+            }
+        });
+        self.capture_revision
+            .update(|revision| *revision = revision.wrapping_add(1));
+        self.start_capture(id);
+        Ok(completion)
+    }
+    pub fn collecting(self, id: u64) -> bool {
+        self.capture_revision.get();
+        self.captures.with_value(|queue| queue.collecting(id))
+    }
+    fn start_capture(self, id: u64) {
+        let Some((pending, alive)) = self
+            .captures
+            .try_update_value(|queue| queue.start(id))
+            .flatten()
+        else {
+            return;
+        };
+        let owner_alive = self.alive.get_value();
+        spawn_local(async move {
+            let result = self.collect_capture(id, pending, alive.clone()).await;
+            if !owner_alive.load(Ordering::Relaxed) {
+                return;
+            }
+            // A replacement workspace may reuse the ID. Only retire our lane.
+            let error = result.as_ref().err().cloned();
+            let retired = self
+                .captures
+                .try_update_value(|queue| queue.finish(id, &alive, result))
+                .unwrap_or(false);
+            if !retired {
+                return;
+            }
+            if let Some(error) = error {
+                self.message.set(error);
+            }
+            self.capture_revision
+                .update(|revision| *revision = revision.wrapping_add(1));
+            self.start_capture(id);
+        });
+    }
+    async fn collect_capture(
+        self,
+        id: u64,
+        pending: PendingCapture,
+        alive: Arc<AtomicBool>,
+    ) -> Result<(), String> {
+        let context = self.context.get_value().ok_or("Workspace is not ready")?;
+        let epoch = pending.epoch;
+        let connection = pending.connection;
+        let guard = || -> Result<(), String> {
+            if !alive.load(Ordering::Relaxed) || !self.alive.get_value().load(Ordering::Relaxed) {
+                return Err("Workflow closed".into());
+            }
+            if context.epoch.get_untracked() != epoch || context.restoring.get_untracked() {
+                return Err("Workspace changed while collecting source".into());
+            }
+            if untrack(crate::library::library_client::analysis_connection) != connection {
+                return Err("Connection changed while collecting source".into());
+            }
+            Ok(())
+        };
+        guard()?;
+        let handle = Handle {
+            controller: self,
+            id,
+        };
+        let (workflow, authored_revision) = self
+            .entries
+            .with_untracked(|entries| {
+                entries
+                    .iter()
+                    .find(|entry| entry.id == id)
+                    .map(|entry| (entry.data.clone(), entry.revision))
+            })
+            .ok_or("Workflow was removed")?;
+        let original = workflow.fingerprint()?;
+        let workspace = context.snapshot.run(())?;
         let request = collagene_core::material::workflow_outputs::Capture {
             workspace: workspace.clone(),
             workflow,
-            source,
-            selection: digest
+            source: pending.source,
+            selection: pending
+                .digest
                 .as_ref()
                 .and_then(|capture| match &capture.recipe.origin {
                     collagene_core::material::derivation::SourceOrigin::Saved(origin) => {
@@ -341,80 +494,78 @@ impl Controller {
                     }
                     collagene_core::material::derivation::SourceOrigin::OriginalReference => None,
                 }),
-            range: capture.range,
+            range: pending.range,
             reverse: false,
         };
-        let revision = request.revision().map_err(|e| e.to_string())?;
-        let alive = self.alive.get_value();
-        let connection = untrack(crate::library::library_client::analysis_connection);
-        spawn_local(async move {
-            let result = async {
-                let guard = || -> Result<(), String> {
-                    if !alive.load(Ordering::Relaxed) {
-                        return Err("Workflow closed".into());
-                    }
-                    if untrack(crate::library::library_client::analysis_connection) != connection {
-                        return Err("Connection changed while collecting source".into());
-                    }
-                    if !self
-                        .entries
-                        .with_untracked(|entries| entries.iter().any(|e| e.id == id))
-                    {
-                        return Err("Workflow was removed".into());
-                    }
-                    Ok(())
-                };
-                let response = crate::platform::analysis::analyze_cancellable(
-                    Request {
-                        id: 0,
-                        revision,
-                        job: AnalysisJob::WorkflowCapture {
-                            request: request.clone(),
-                        },
-                    },
-                    alive.clone(),
-                )
-                .await?;
-                guard()?;
-                let captured = match response.result {
-                    AnalysisResult::WorkflowCaptured(captured) => captured,
-                    AnalysisResult::Error(error) => return Err(error),
-                    _ => return Err("Could not collect workflow source".into()),
-                };
-                captured.validate_for(&request).map_err(|e| e.to_string())?;
-                let mut workflow = captured.workflow;
-                if let Some(digest) = digest {
-                    workflow
-                        .components
-                        .last_mut()
-                        .ok_or("Missing captured component")?
-                        .digest_capture = Some(digest);
-                }
-                let workflow =
-                    crate::library::library_documents::prepare_workflow(workspace, workflow)
-                        .await?;
-                guard()?;
-                if context.epoch.get_untracked() != epoch || context.restoring.get_untracked() {
-                    return Err("Workspace changed while collecting source".into());
-                }
-                handle.edit(|current| {
-                    if current.fingerprint()? != original {
-                        return Err("Workflow changed while collecting source".into());
-                    }
-                    *current = workflow;
-                    Ok(())
-                })?;
-                self.tabs.update(|tabs| tabs.open(&Self::document_id(id)));
-                Ok::<_, String>(())
+        let response = crate::platform::analysis::analyze_cancellable(
+            Request {
+                id: 0,
+                revision: request.revision().map_err(|error| error.to_string())?,
+                job: AnalysisJob::WorkflowCapture {
+                    request: request.clone(),
+                },
+            },
+            alive.clone(),
+        )
+        .await?;
+        guard()?;
+        let captured = match response.result {
+            AnalysisResult::WorkflowCaptured(captured) => captured,
+            AnalysisResult::Error(error) => return Err(error),
+            _ => return Err("Could not collect workflow source".into()),
+        };
+        captured
+            .validate_for(&request)
+            .map_err(|error| error.to_string())?;
+        let mut workflow = captured.workflow;
+        if let Some(digest) = pending.digest {
+            workflow
+                .components
+                .last_mut()
+                .ok_or("Missing captured component")?
+                .digest_capture = Some(digest);
+        }
+        let workflow =
+            crate::library::library_documents::prepare_workflow(workspace, workflow).await?;
+        guard()?;
+        if !self.entries.with_untracked(|entries| {
+            entries
+                .iter()
+                .any(|entry| entry.id == id && entry.revision == authored_revision)
+        }) {
+            return Err("Workflow changed while collecting source".into());
+        }
+        handle.edit(|current| {
+            if current.fingerprint()? != original {
+                return Err("Workflow changed while collecting source".into());
             }
-            .await;
-            if alive.load(Ordering::Relaxed) {
-                if let Err(error) = result {
-                    self.message.set(error);
-                }
-            }
-        });
+            *current = workflow;
+            Ok(())
+        })?;
+        self.tabs.update(|tabs| tabs.open(&Self::document_id(id)));
         Ok(())
+    }
+    pub fn remove(self, id: u64) {
+        self.captures.update_value(|queue| queue.remove(id));
+        self.capture_revision
+            .update(|revision| *revision = revision.wrapping_add(1));
+        self.budget.update_value(|budget| budget.remove(id));
+        self.entries.update(|entries| {
+            entries.retain(|entry| {
+                if entry.id == id {
+                    if let Some(run) = &entry.active_run {
+                        run.store(false, Ordering::Relaxed);
+                    }
+                    false
+                } else {
+                    true
+                }
+            })
+        });
+        self.tabs.update(|tabs| tabs.close(&Self::document_id(id)));
+        if self.destination.get_untracked() == Some(id) {
+            self.destination.set(None);
+        }
     }
 }
 #[derive(Clone, Copy)]
@@ -524,6 +675,56 @@ impl Handle {
             }
         }
     }
+    pub fn with<T>(self, read: impl FnOnce(&Workflow) -> T) -> T {
+        self.controller.entries.with(|entries| {
+            read(
+                &entries
+                    .iter()
+                    .find(|entry| entry.id == self.id)
+                    .expect("retained workflow")
+                    .data,
+            )
+        })
+    }
+    pub fn component_labels(self) -> Vec<(String, String)> {
+        self.with(|workflow| {
+            workflow
+                .components
+                .iter()
+                .map(|component| (component.id.clone(), component.label.clone()))
+                .collect()
+        })
+    }
+    pub fn protocol_job(self, pdf: bool) -> Result<(String, AnalysisJob), String> {
+        self.controller.entries.with_untracked(|entries| {
+            let entry = entries
+                .iter()
+                .find(|entry| entry.id == self.id)
+                .ok_or("Workflow is unavailable.")?;
+            if let Some(error) = entry
+                .primer_conditions_draft
+                .as_ref()
+                .and_then(|draft| draft.prepare().err())
+            {
+                return Err(error);
+            }
+            if entry.running || self.controller.collecting(self.id) {
+                return Err("Updating protocol…".into());
+            }
+            let source = super::protocol_model::ProtocolSource::capture(
+                &entry.data,
+                entry.assessment.as_ref(),
+            )?;
+            Ok((
+                source.fingerprint.clone(),
+                if pdf {
+                    source.pdf_job()
+                } else {
+                    source.html_job()
+                },
+            ))
+        })
+    }
     pub fn data(self) -> Workflow {
         self.controller.entries.with(|entries| {
             entries
@@ -534,21 +735,24 @@ impl Handle {
                 .clone()
         })
     }
-    fn admit(self, workflow: &Workflow) -> Result<(), String> {
-        workflow.validate_structure()?;
-        let mut state = untrack(move || self.controller.snapshot());
-        state
-            .documents
-            .iter_mut()
-            .find(|document| document.id == self.id)
-            .ok_or("Workflow is unavailable")?
-            .workflow = workflow.clone();
-        state.encode()?;
-        if let Some(context) = self.controller.context.get_value() {
-            let frame = untrack(move || context.snapshot.run(()))?;
-            state.validate_workspace(&frame)?;
+    fn admit(self, workflow: &Workflow) -> Result<usize, String> {
+        if self.controller.workspace_busy() {
+            return Err("Workspace is busy".into());
         }
-        Ok(())
+        workflow.validate_structure()?;
+        let bytes = super::admission::SessionBudget::document_bytes(self.id, workflow);
+        let navigation = self.controller.tabs.with_untracked(|tabs| {
+            postcard::experimental::serialized_size(&(
+                self.controller.destination.get_untracked(),
+                tabs.ids(),
+                tabs.active(),
+            ))
+            .map_err(|error| error.to_string())
+        })?;
+        self.controller
+            .budget
+            .with_value(|budget| budget.allows(self.id, bytes, navigation))?;
+        Ok(bytes)
     }
     pub fn edit(
         self,
@@ -567,9 +771,20 @@ impl Handle {
                 .ok_or("Workflow is unavailable")?;
             change(&mut next)?;
             next.prune_topo_preparations()?;
-            self.admit(&next)?;
+            let bytes = self.admit(&next)?;
+            self.controller
+                .budget
+                .update_value(|budget| budget.record(self.id, bytes));
             self.controller.entries.update(|entries| {
                 if let Some(entry) = entries.iter_mut().find(|entry| entry.id == self.id) {
+                    if entry.data.lab_settings.primer_conditions
+                        != next.lab_settings.primer_conditions
+                    {
+                        entry.primer_conditions_draft =
+                            Some(crate::primers::conditions::Draft::from_conditions(
+                                &next.lab_settings.primer_conditions,
+                            ));
+                    }
                     entry.data = next;
                     entry.assessment = None;
                     entry.choices = None;
@@ -580,7 +795,11 @@ impl Handle {
                         run.store(false, Ordering::Relaxed);
                     }
                     entry.running = false;
-                    entry.error.clear();
+                    entry.error = entry
+                        .primer_conditions_draft
+                        .as_ref()
+                        .and_then(|draft| draft.prepare().err())
+                        .unwrap_or_default();
                 }
             });
             Ok::<_, String>(())
@@ -625,6 +844,20 @@ impl Handle {
         });
     }
     pub fn check(self) {
+        let invalid = self.controller.entries.with_untracked(|entries| {
+            entries
+                .iter()
+                .find(|entry| entry.id == self.id)
+                .and_then(|entry| entry.primer_conditions_draft.as_ref())
+                .and_then(|draft| draft.prepare().err())
+        });
+        if let Some(error) = invalid {
+            self.error(error);
+            return;
+        }
+        if self.controller.collecting(self.id) {
+            return;
+        }
         let connection = untrack(crate::library::library_client::analysis_connection);
         if !connection.1 {
             return;
@@ -707,14 +940,18 @@ impl Handle {
             if untrack(crate::library::library_client::analysis_connection) != connection {
                 return;
             }
-            let Some(entries) = self.controller.entries.try_get_untracked() else {
-                return;
-            };
-            if !entries.iter().any(|e| {
-                e.id == self.id
-                    && e.ticket == ticket
-                    && e.data.fingerprint().ok().as_ref() == Some(&fingerprint)
-            }) {
+            if !self
+                .controller
+                .entries
+                .try_with_untracked(|entries| {
+                    entries.iter().any(|e| {
+                        e.id == self.id
+                            && e.ticket == ticket
+                            && e.data.fingerprint().ok().as_ref() == Some(&fingerprint)
+                    })
+                })
+                .unwrap_or(false)
+            {
                 return;
             }
             let resolved = match response {
@@ -739,15 +976,28 @@ impl Handle {
                 }
                 Err(error) => Err(error),
             };
-            let resolved = resolved.and_then(|value| self.admit(&value.workflow).map(|()| value));
+            let resolved =
+                resolved.and_then(|value| self.admit(&value.workflow).map(|bytes| (value, bytes)));
             self.controller.entries.update(|entries| {
                 if let Some(e) = entries.iter_mut().find(|e| e.id == self.id) {
                     e.running = false;
                     e.active_run = None;
                     match resolved {
-                        Ok(value) => {
+                        Ok((value, bytes)) => {
+                            self.controller
+                                .budget
+                                .update_value(|budget| budget.record(self.id, bytes));
                             e.data = value.workflow;
-                            e.assessment = Some(value.assessment);
+                            if let Some(error) = e
+                                .primer_conditions_draft
+                                .as_ref()
+                                .and_then(|draft| draft.prepare().err())
+                            {
+                                e.assessment = None;
+                                e.error = error;
+                            } else {
+                                e.assessment = Some(value.assessment);
+                            }
                             e.choices = value.choices;
                         }
                         Err(error) => e.error = error,
@@ -843,8 +1093,12 @@ pub fn WorkflowDocuments(
     on_product: Callback<(Workflow, bool)>,
 ) -> impl IntoView {
     view! {
-        <For each=move || controller.entries.with(|es| es.iter().map(|e| e.id).collect::<Vec<_>>())
-            key=|id| *id children=move |id| view! { <WorkflowDocument handle=Handle {controller,id} on_product/> }
+        <For each=move || {
+            if controller.workspace_busy() {return Vec::new();}
+            controller.active_id().filter(|id|controller.entries.with(|entries|entries.iter().any(|entry|entry.id==*id)))
+                .map(|id|(id,controller.workspace_epoch())).into_iter().collect::<Vec<_>>()
+        }
+            key=|identity| *identity children=move |(id,_)| view! { <WorkflowDocument handle=Handle {controller,id} on_product/> }
         />
     }
 }
@@ -885,17 +1139,19 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
     let observed_session = StoredValue::new(None::<u64>);
     let changes = Memo::new(move |_| {
         let active = controller.active_id() == Some(handle.id);
+        let collecting = controller.collecting(handle.id);
         let revision = controller
             .entries
             .with(|es| es.iter().find(|e| e.id == handle.id).map(|e| e.revision));
         (
             active,
             revision,
+            collecting,
             crate::library::library_client::analysis_connection(),
         )
     });
     Effect::new(move |_| {
-        let (active, revision, connection) = changes.get();
+        let (active, revision, collecting, connection) = changes.get();
         let session_changed = observed_session
             .get_value()
             .is_some_and(|epoch| epoch != connection.0);
@@ -918,7 +1174,11 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
                     entry.running = false;
                     entry.assessment = None;
                     entry.choices = None;
-                    entry.error.clear();
+                    entry.error = entry
+                        .primer_conditions_draft
+                        .as_ref()
+                        .and_then(|draft| draft.prepare().err())
+                        .unwrap_or_default();
                 }
             });
         }
@@ -931,7 +1191,7 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
                         .is_some_and(|b| b.enabled && b.method.is_some())
             })
         });
-        if !active || !connection.1 || !has_steps {
+        if !active || collecting || !connection.1 || !has_steps {
             return;
         }
         let callback = wasm_bindgen::closure::Closure::once_into_js(move || {
@@ -947,6 +1207,7 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
             if controller.active_id() == Some(handle.id)
                 && current == revision
                 && needs_check
+                && !controller.collecting(handle.id)
                 && untrack(crate::library::library_client::analysis_connection) == connection
             {
                 handle.check();
@@ -972,6 +1233,8 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
                 if let Some(run) = e.active_run.take() {
                     run.store(false, Ordering::Relaxed);
                 }
+                e.running = false;
+                e.ticket = e.ticket.wrapping_add(1);
             }
         });
     });
@@ -1049,11 +1312,16 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
                         let current = handle
                             .controller
                             .entries
-                            .try_get_untracked()
-                            .and_then(|es| es.into_iter().find(|e| e.id == handle.id));
-                        if current.is_some_and(|e| {
-                            e.data.fingerprint().ok().as_ref() == Some(&fingerprint)
-                        }) {
+                            .try_with_untracked(|entries| {
+                                entries
+                                    .iter()
+                                    .find(|entry| entry.id == handle.id)
+                                    .is_some_and(|entry| {
+                                        entry.data.fingerprint().ok().as_ref() == Some(&fingerprint)
+                                    })
+                            })
+                            .unwrap_or(false);
+                        if current {
                             Ok(())
                         } else {
                             Err("Workflow changed before export.".into())
@@ -1071,85 +1339,95 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
         });
     };
     view! {
-        <section class="wf-document" id=format!("workflow-document-{}",handle.id) hidden=move || controller.active_id() != Some(handle.id) aria-label="Cloning workflow">
-            <header>
-                <input class="wf-name" aria-label="Workflow name" maxlength="256"
-                    prop:value=move || handle.data().name on:change=rename
-                />
-                <button class="button secondary" on:click=move |_| controller.destination.set(Some(handle.id))
-                    disabled=move || controller.destination.get() == Some(handle.id)
-                >{move || if controller.destination.get() == Some(handle.id) {
-                    "Current destination"
-                } else { "Collect here" }}</button>
-                <button class="button secondary" on:click=save>"Save workflow…"</button>
-                <button class="text-tool" title="Delete workflow" aria-label="Delete workflow" on:click=move |_| {
-                    controller.entries.update(|entries| { entries.retain(|entry| { if entry.id == handle.id { if let Some(run)=&entry.active_run {run.store(false,Ordering::Relaxed);} false }else{true} }); });
-                    controller.tabs.update(|tabs|tabs.close(&Controller::document_id(handle.id)));
-                    if controller.destination.get_untracked()==Some(handle.id) { controller.destination.set(None); }
-                }>"×"</button>
-            </header>
-            <div class="wf-working-surface">
-                <Show when=move ||handle.data().builder_enabled()>
-                    <super::design_view::DesignView handle>
-                        <super::review_view::ReviewView handle on_product allow_incomplete/>
-                    </super::design_view::DesignView>
-                </Show>
-                <Show when=move ||!handle.data().builder_enabled()>
-                    <div class="wf-custom-heading"><strong>"Custom workflow"</strong>
-                        <button class="text-tool" on:click=move |_|handle.open_protocol()>"View protocol"</button>
-                        <Show when=move ||handle.data().builder.is_some()>
-                            <button class="text-tool" title="Replace experimental steps using the saved design" on:click=move |_|handle.return_to_builder()>"Rebuild from design"</button>
-                        </Show>
-                    </div>
-                    <details class="wf-custom-sources"><summary>"Sources"</summary>
-                        {move ||{
-                            let workflow=handle.data();
-                            workflow.components.iter().filter_map(|component|super::linear_map::LinearMap::component(&workflow,&component.id,component.reverse).map(|map|view!{
-                                <div class="wf-source-card"><strong>{component.label.clone()}</strong><super::linear_map::MapView map label=component.label.clone()/></div>
-                            })).collect_view()
-                        }}
-                    </details>
-                    <super::steps_view::StepsView handle/>
-                    <super::review_view::ReviewView handle on_product allow_incomplete/>
-                </Show>
-            </div>
-            <details class="wf-inline-protocol" id=format!("workflow-{}-protocol",handle.id)>
-                <summary>"Protocol"</summary>
-                <Show when=move ||protocol_ready()&&controller.active_id()==Some(handle.id)>
-                    <Show when=move ||handle.data().builder_enabled()>
-                        <div class="wf-controls"><button class="text-tool" on:click=move |_|{
-                            handle.manual_apply(|_| Ok(()));
-                            handle.scroll_to("method");
-                        }>"Edit experimental steps"</button></div>
+            <section class="wf-document" id=format!("workflow-document-{}",handle.id) hidden=move || controller.active_id() != Some(handle.id) aria-label="Cloning workflow">
+                <header>
+                    <input class="wf-name" aria-label="Workflow name" maxlength="256"
+                        prop:value=move || handle.with(|workflow|workflow.name.clone()) on:change=rename
+                    />
+                    <button class="button secondary" on:click=move |_| controller.destination.set(Some(handle.id))
+                        disabled=move || controller.destination.get() == Some(handle.id)
+                    >{move || if controller.destination.get() == Some(handle.id) {
+                        "Current destination"
+                    } else { "Collect here" }}</button>
+                    <button class="button secondary" on:click=save>"Save workflow…"</button>
+                    <button class="text-tool" title="Delete workflow" aria-label="Delete workflow" on:click=move |_| {
+                        controller.remove(handle.id);
+                    }>"×"</button>
+                </header>
+                <div class="wf-working-surface">
+                    <Show when=move ||handle.with(|workflow|workflow.builder_enabled())>
+                        <super::design_view::DesignView handle>
+                            <super::review_view::ReviewView handle on_product allow_incomplete/>
+                        </super::design_view::DesignView>
                     </Show>
-                    <super::protocol_view::ProtocolView handle/>
-                </Show>
-                <Show when=move ||!protocol_ready()>
-                    <span class="wf-local-issue">{move ||controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).map(|entry| {
-                        super::readiness::Readiness::current(
-                            &entry.data,entry.running,&entry.error,entry.assessment.as_ref()
-                        ).message
-                    })).unwrap_or_default()}</span>
-                </Show>
-            </details>
-        </section>
-    }
+                    <Show when=move ||!handle.with(|workflow|workflow.builder_enabled())>
+                        <div class="wf-custom-heading"><strong>"Custom workflow"</strong>
+                            <button class="text-tool" on:click=move |_|handle.open_protocol()>"View protocol"</button>
+                            <Show when=move ||handle.with(|workflow|workflow.builder.is_some())>
+                                <button class="text-tool" title="Replace experimental steps using the saved design" on:click=move |_|handle.return_to_builder()>"Rebuild from design"</button>
+                            </Show>
+                        </div>
+                        <details class="wf-custom-sources"><summary>"Sources"</summary>
+                            {move ||{
+                                handle.with(|workflow| {
+                                workflow.components.iter().filter_map(|component|super::linear_map::LinearMap::component(&workflow,&component.id,component.reverse).map(|map|view!{
+                                    <div class="wf-source-card"><strong>{component.label.clone()}</strong><super::linear_map::MapView map label=component.label.clone()/></div>
+                                })).collect_view()
+                            })
+    }}
+                        </details>
+                        <super::steps_view::StepsView handle/>
+                        <super::review_view::ReviewView handle on_product allow_incomplete/>
+                    </Show>
+                </div>
+                <details class="wf-inline-protocol" id=format!("workflow-{}-protocol",handle.id)>
+                    <summary>"Protocol"</summary>
+                    <Show when=move ||protocol_ready()&&controller.active_id()==Some(handle.id)>
+                        <Show when=move ||handle.with(|workflow|workflow.builder_enabled())>
+                            <div class="wf-controls"><button class="text-tool" on:click=move |_|{
+                                handle.manual_apply(|_| Ok(()));
+                                handle.scroll_to("method");
+                            }>"Edit experimental steps"</button></div>
+                        </Show>
+                        <super::protocol_view::ProtocolView handle/>
+                    </Show>
+                    <Show when=move ||!protocol_ready()>
+                        <span class="wf-local-issue">{move ||controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).map(|entry| {
+                            super::readiness::Readiness::current(
+                                &entry.data,entry.running,&entry.error,entry.assessment.as_ref()
+                            ).message
+                        })).unwrap_or_default()}</span>
+                    </Show>
+                </details>
+            </section>
+        }
 }
 #[component]
 pub fn WorkflowStatus(controller: Controller) -> impl IntoView {
-    let entry = move || {
-        controller.active_id().and_then(|id| {
-            controller
-                .entries
-                .with(|es| es.iter().find(|e| e.id == id).cloned())
-        })
+    let status = move || {
+        controller
+            .active_id()
+            .and_then(|id| {
+                controller.entries.with(|entries| {
+                    entries.iter().find(|entry| entry.id == id).map(|entry| {
+                        if entry.created.as_ref().is_some_and(|created| {
+                            entry.data.fingerprint().ok().as_deref()
+                                == Some(created.workflow_fingerprint.as_str())
+                        }) {
+                            String::new()
+                        } else {
+                            super::readiness::Readiness::current(
+                                &entry.data,
+                                entry.running,
+                                &entry.error,
+                                entry.assessment.as_ref(),
+                            )
+                            .message
+                        }
+                    })
+                })
+            })
+            .unwrap_or_default()
     };
-    view! {
-        <Show when=move ||controller.active_id().is_some()>
-            <span class="wf-auto-status" role="status">{move ||entry().map(|entry|{
-                if entry.created.as_ref().is_some_and(|created|entry.data.fingerprint().ok().as_deref()==Some(created.workflow_fingerprint.as_str())){String::new()}
-                else{super::readiness::Readiness::current(&entry.data,entry.running,&entry.error,entry.assessment.as_ref()).message}
-            }).unwrap_or_default()}</span>
-        </Show>
-    }
+    view! {<Show when=move ||controller.active_id().is_some()><span class="wf-auto-status" role="status">{status}</span></Show>}
 }

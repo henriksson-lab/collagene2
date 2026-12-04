@@ -99,7 +99,7 @@ pub(crate) fn reaction_rows(reaction: &Reaction) -> Vec<Vec<String>> {
                 .join(" − "),
         );
     }
-    rows.push(vec!["Nuclease-free water".into(), water, String::new()]);
+    rows.push(vec![reaction.diluent.clone(), water, String::new()]);
     rows.push(vec!["Total".into(), volume(reaction.total), String::new()]);
     rows
 }
@@ -323,7 +323,10 @@ impl<'a, 'p> BenchProtocol<'a, 'p> {
                 self.issues.push("Other ligation products are possible. Screen colonies for the intended construct.".into());
             }
             self.sequence_file(
-                format!("step-{}-ligation-products.fasta", step_index + 1),
+                format!(
+                    "step-{}-ligation-products.fasta",
+                    lab_protocol::laboratory_product_stage(checked.plan(), step_index)
+                ),
                 sequences,
             )?;
         }
@@ -338,7 +341,7 @@ impl<'a, 'p> BenchProtocol<'a, 'p> {
                 self.alternatives.push(vec![
                     format!(
                         "Step {}: {}",
-                        entry.step_index + 1,
+                        lab_protocol::laboratory_product_stage(checked.plan(), entry.step_index),
                         if intended { "intended" } else { "alternative" }
                     ),
                     format!("{} bp", candidate.length),
@@ -362,7 +365,7 @@ impl<'a, 'p> BenchProtocol<'a, 'p> {
             if details.candidates_omitted > 0 || !details.enumeration_complete {
                 self.issues.push(format!(
                     "Step {}: additional Golden Gate products may occur.",
-                    entry.step_index + 1
+                    lab_protocol::laboratory_product_stage(checked.plan(), entry.step_index)
                 ));
             }
         }
@@ -471,11 +474,11 @@ impl<'a, 'p> BenchProtocol<'a, 'p> {
             html_table(&mut body, &["Primer", "Sequence 5′→3′", "nt"], &rows);
             body.push_str("</div>");
         }
-        for stage in &self.lab.stages {
+        for (number, stage) in self.lab.stages.iter().enumerate() {
             write!(
                 body,
                 "<section><h2>{}. {}</h2>",
-                stage.step_index + 1,
+                number + 1,
                 e(&stage.title)
             )
             .map_err(|_| Error::TooLarge)?;

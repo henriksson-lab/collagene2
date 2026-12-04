@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 
 pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BASES: usize = 500_000;
-const MAGIC: &[u8] = b"CG2WORKFLOW\x0b";
+const MAGIC: &[u8] = b"CG2WORKFLOW\x0c";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -70,12 +70,14 @@ impl Component {
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub enum Placement {
     Component { component: String, reverse: bool },
     Spacer { bases: String },
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub enum BuilderMethod {
     Overlap(overlap::Settings),
@@ -220,6 +222,7 @@ impl BuilderMethod {
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Builder {
     pub enabled: bool,
@@ -816,6 +819,9 @@ impl Workflow {
         }
         if self.builder_enabled() {
             self.plan.steps.clear();
+        }
+        if self.lab_settings.overlap_backbone.as_deref() == Some(id) {
+            self.lab_settings.overlap_backbone = None;
         }
         self.components.retain(|c| c.id != id);
         self.plan.inputs.retain(|p| p.id != id);

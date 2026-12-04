@@ -5,6 +5,8 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 use serde::{Deserialize, Serialize};
 use std::{path::Path, time::Duration};
 
+mod tree;
+pub use tree::{ImportedTree, MAX_TREE_DOCUMENTS, MAX_TREE_FOLDERS, TreeDocument};
 pub const MAX_WORKSPACE_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_NATIVE_DOCUMENT_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_PAGE_SIZE: u16 = 200;
@@ -384,28 +386,11 @@ impl Library {
         parent: Option<&FolderId>,
         name: &str,
     ) -> Result<Folder> {
-        valid_name(name)?;
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        ensure_lab(&tx, &access.lab)?;
-        if parent_depth(&tx, &access.lab, parent, None)? + 1 > MAX_FOLDER_DEPTH {
-            return Err(Error::Limit("folder depth"));
-        }
-        entity_capacity(&tx, &access.lab)?;
-        unique_name(&tx, &access.lab, parent, name, None, None)?;
-        let id = FolderId::parse(random_id(&tx, "fld-")?)?;
-        tx.execute(
-            "INSERT INTO folders(id,lab_id,parent_id,name) VALUES(?1,?2,?3,?4)",
-            params![
-                id.as_str(),
-                access.lab.as_str(),
-                parent.map(FolderId::as_str),
-                name
-            ],
-        )?;
+        let folder = tree::insert_folder(&tx, &access.lab, parent, name)?;
         bump_catalog(&tx, &access.lab)?;
-        let folder = get_folder(&tx, &access.lab, &id)?;
         tx.commit()?;
         Ok(folder)
     }
@@ -501,36 +486,18 @@ impl Library {
         name: &str,
         payload: &Payload,
     ) -> Result<Document> {
-        valid_name(name)?;
-        payload.validate()?;
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        ensure_lab(&tx, &access.lab)?;
-        parent_depth(&tx, &access.lab, folder, None)?;
-        entity_capacity(&tx, &access.lab)?;
-        unique_name(&tx, &access.lab, folder, name, None, None)?;
-        let id = DocumentId::parse(random_id(&tx, "doc-")?)?;
-        charge_archive(
+        let document = tree::insert_document(
             &tx,
             &access.lab,
-            payload.bytes.len(),
+            folder,
+            name,
+            payload,
             self.options.max_lab_archive_bytes,
         )?;
-        let revision = revision_id(&id, None, payload)?;
-        tx.execute(
-            "INSERT INTO documents(id,lab_id,folder_id,name,head_revision) VALUES(?1,?2,?3,?4,?5)",
-            params![
-                id.as_str(),
-                access.lab.as_str(),
-                folder.map(FolderId::as_str),
-                name,
-                revision.as_str()
-            ],
-        )?;
-        insert_revision(&tx, &id, &revision, None, 1, payload)?;
         bump_catalog(&tx, &access.lab)?;
-        let document = get_document(&tx, &access.lab, &id)?;
         tx.commit()?;
         Ok(document)
     }

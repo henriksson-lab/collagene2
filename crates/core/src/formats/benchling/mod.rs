@@ -205,6 +205,16 @@ pub fn try_import(bytes: &[u8]) -> Result<Option<ImportReport>, Error> {
             ));
         }
     }
+    // This describes the complete retained response, including every projected
+    // record. Publication recomputes it from original bytes rather than trusting
+    // mutable molecule metadata as permission to expose foreign objects.
+    let unmapped_count = unmapped.len().to_string();
+    for molecule in &mut report.molecules {
+        molecule.metadata.insert(
+            "source:benchling:unmapped_field_count".into(),
+            unmapped_count.clone(),
+        );
+    }
     // ALL repeated exact originals are admitted before base64 encoding/cloning.
     report.validate_bounds()?;
     if bounded_json::size(&report, MAX_IMPORT_BYTES)?

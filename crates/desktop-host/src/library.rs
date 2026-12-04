@@ -1,4 +1,4 @@
-//! Local library v1 bridge. Writes go through Repository's atomic mutation and
+//! Local library bridge. Writes go through Repository's atomic mutation and
 //! private checkpoint path; the second native connection is read-only in use.
 use crate::WindowAccess;
 use crate::{DesktopHost, HostError, HostResult, convert};
@@ -29,10 +29,37 @@ fn payload(payload: store::Payload) -> HostResult<wire::Payload> {
         sharing: payload.sharing.as_ref().map(convert).transpose()?,
     })
 }
-fn operation(request: &wire::Request) -> Option<sync::MutationOperation> {
+fn operation(request: &wire::Request) -> HostResult<Option<durable::MutationOperation>> {
+    if let wire::Request::ImportTree {
+        folder: parent,
+        expected_catalog_generation,
+        documents,
+    } = request
+    {
+        let prepared = documents
+            .iter()
+            .map(|document| {
+                Ok(store::TreeDocument {
+                    path: document
+                        .path
+                        .iter()
+                        .map(|name| name.as_str().into())
+                        .collect(),
+                    name: document.name.as_str().into(),
+                    payload: sync::native::to_storage_payload(&document.payload)
+                        .map_err(|_| HostError::Wire)?,
+                })
+            })
+            .collect::<HostResult<Vec<_>>>()?;
+        return Ok(Some(durable::MutationOperation::ImportTree {
+            folder: parent.as_ref().map(folder).transpose()?,
+            expected_catalog_generation: *expected_catalog_generation,
+            documents: prepared,
+        }));
+    }
     use sync::MutationOperation as O;
     use wire::Request as R;
-    Some(match request {
+    let operation = match request {
         R::CreateFolder { parent, name } => O::CreateFolder {
             parent: parent.clone(),
             name: name.clone(),
@@ -98,8 +125,11 @@ fn operation(request: &wire::Request) -> Option<sync::MutationOperation> {
             expected_generation: *expected_generation,
             folder: folder.clone(),
         },
-        _ => return None,
-    })
+        _ => return Ok(None),
+    };
+    sync::native::to_storage_operation(&operation)
+        .map(Some)
+        .map_err(|_| HostError::Wire)
 }
 fn rejection(rejected: durable::Rejection) -> HostResult<wire::Failure> {
     let code = match rejected.code {
@@ -134,15 +164,16 @@ impl DesktopHost {
         }
         let control = self.control.clone();
         let catalog = self.catalog.as_mut().ok_or(HostError::Unavailable)?;
-        if let Some(operation) = operation(request) {
+        if let Some(operation) = operation(request)? {
             catalog
                 .repository
                 .reload()
                 .map_err(|_| HostError::Unavailable)?;
-            let id = sync::MutationId::new(op.as_str().replacen("op-", "mut-", 1))
-                .map_err(|_| HostError::Wire)?;
-            let mutation = sync::native::to_storage_mutation(&sync::Mutation { id, operation })
-                .map_err(|_| HostError::Wire)?;
+            let mutation = durable::Mutation {
+                id: durable::MutationId::parse(op.as_str().replacen("op-", "mut-", 1))
+                    .map_err(|_| HostError::Wire)?,
+                operation,
+            };
             let outcome = catalog
                 .repository
                 .mutate_local_reliable_with_gate(mutation, || {

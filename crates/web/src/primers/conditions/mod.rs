@@ -57,6 +57,49 @@ impl Default for Draft {
     }
 }
 impl Draft {
+    pub fn from_conditions(conditions: &ThermoConditions) -> Self {
+        let text = |value: f64| {
+            let rounded = value.round();
+            if (value - rounded).abs() <= f64::EPSILON * value.abs().max(1.0) * 8.0 {
+                rounded.to_string()
+            } else {
+                value.to_string()
+            }
+        };
+        let mut draft = Self::default();
+        draft.strands = text(conditions.total_strand_molar * 1e9);
+        match &conditions.model {
+            SaltModel::SodiumEntropy1998 { sodium_molar } => {
+                draft.mode = Mode::Sodium;
+                draft.sodium = text(sodium_molar * 1000.0);
+            }
+            SaltModel::Owczarzy2008 {
+                sodium_molar,
+                potassium_molar,
+                protonated_tris_molar,
+                magnesium,
+            } => {
+                draft.sodium = text(sodium_molar * 1000.0);
+                draft.potassium = text(potassium_molar * 1000.0);
+                draft.tris = text(protonated_tris_molar * 1000.0);
+                match magnesium {
+                    Magnesium::Free { molar } => {
+                        draft.mode = Mode::MixedFree;
+                        draft.magnesium = text(molar * 1000.0);
+                    }
+                    Magnesium::EstimatedDntp2008 {
+                        total_magnesium_molar,
+                        total_dntp_molar,
+                    } => {
+                        draft.mode = Mode::MixedEstimated;
+                        draft.magnesium = text(total_magnesium_molar * 1000.0);
+                        draft.dntp = text(total_dntp_molar * 1000.0);
+                    }
+                }
+            }
+        }
+        draft
+    }
     pub fn value(&self, field: Field) -> &str {
         match field {
             Field::Sodium => &self.sodium,

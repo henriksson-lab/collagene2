@@ -25,17 +25,19 @@ use std::sync::{
 use wasm_bindgen_futures::spawn_local;
 
 fn preparation(handle: Handle, id: &str) -> Option<Preparation> {
-    handle
-        .data()
-        .builder
-        .as_ref()?
-        .method
-        .as_ref()?
-        .preparations()?
-        .iter()
-        .find(|entry| entry.component == id)
-        .map(|entry| entry.preparation.clone())
+    handle.with(|workflow| {
+        workflow
+            .builder
+            .as_ref()?
+            .method
+            .as_ref()?
+            .preparations()?
+            .iter()
+            .find(|entry| entry.component == id)
+            .map(|entry| entry.preparation.clone())
+    })
 }
+
 fn end_key(end: &EndChoice) -> String {
     match end {
         EndChoice::SourceStart => "start".into(),
@@ -118,97 +120,98 @@ fn selection_from_recipe(handle: Handle, id: &str, report: &Report) -> Option<En
     else {
         return None;
     };
-    let workflow = handle.data();
-    let fragment = handle.controller.entries.with(|entries| {
-        entries
-            .iter()
-            .find(|entry| entry.id == handle.id)
-            .and_then(|entry| entry.choices.as_ref())
-            .and_then(|choices| match choices {
-                BuilderChoices::Preparations(rows) => rows
-                    .iter()
-                    .find(|row| row.component == id)
-                    .and_then(|row| {
-                        row.choices
-                            .iter()
-                            .find(|choice| choice.fragment_index == fragment_index)
-                    })
-                    .cloned(),
-                _ => None,
-            })
-    })?;
-    let source = &workflow
-        .plan
-        .inputs
-        .iter()
-        .find(|input| input.id == id)?
-        .molecule;
-    let n = source.sequence.len() as i64;
-    let coordinate = |position: i64| {
-        let base = position - report.start as i64;
-        let candidates = if source.topology == collagene_model::Topology::Circular {
-            vec![base - n, base, base + n, base + 2 * n]
-        } else {
-            vec![base]
-        };
-        let length = (report.end - report.start) as i64;
-        let at = candidates
-            .into_iter()
-            .min_by_key(|at| {
-                if *at < 0 {
-                    -*at
-                } else if *at > length {
-                    *at - length
-                } else {
-                    0
-                }
-            })
-            .unwrap_or(base);
-        if report.reverse { length - at } else { at }
-    };
-    let find = |five: bool| {
-        let boundary = if five ^ report.reverse {
-            fragment.start
-        } else {
-            fragment.end
-        };
-        let wanted = coordinate(boundary as i64);
-        for site in &report.sites {
-            if !enzymes.contains(&site.enzyme_id) {
-                continue;
-            }
-            for (cut, projected) in site
-                .cuts
+    handle.with(|workflow| {
+        let fragment = handle.controller.entries.with(|entries| {
+            entries
                 .iter()
-                .filter(|cut| cut.require_pair().is_ok())
-                .zip(&site.projected_cuts)
-            {
-                if projected.top == wanted
-                    || source.topology == collagene_model::Topology::Circular
-                        && (projected.top - wanted).rem_euclid(n) == 0
+                .find(|entry| entry.id == handle.id)
+                .and_then(|entry| entry.choices.as_ref())
+                .and_then(|choices| match choices {
+                    BuilderChoices::Preparations(rows) => rows
+                        .iter()
+                        .find(|row| row.component == id)
+                        .and_then(|row| {
+                            row.choices
+                                .iter()
+                                .find(|choice| choice.fragment_index == fragment_index)
+                        })
+                        .cloned(),
+                    _ => None,
+                })
+        })?;
+        let source = &workflow
+            .plan
+            .inputs
+            .iter()
+            .find(|input| input.id == id)?
+            .molecule;
+        let n = source.sequence.len() as i64;
+        let coordinate = |position: i64| {
+            let base = position - report.start as i64;
+            let candidates = if source.topology == collagene_model::Topology::Circular {
+                vec![base - n, base, base + n, base + 2 * n]
+            } else {
+                vec![base]
+            };
+            let length = (report.end - report.start) as i64;
+            let at = candidates
+                .into_iter()
+                .min_by_key(|at| {
+                    if *at < 0 {
+                        -*at
+                    } else if *at > length {
+                        *at - length
+                    } else {
+                        0
+                    }
+                })
+                .unwrap_or(base);
+            if report.reverse { length - at } else { at }
+        };
+        let find = |five: bool| {
+            let boundary = if five ^ report.reverse {
+                fragment.start
+            } else {
+                fragment.end
+            };
+            let wanted = coordinate(boundary as i64);
+            for site in &report.sites {
+                if !enzymes.contains(&site.enzyme_id) {
+                    continue;
+                }
+                for (cut, projected) in site
+                    .cuts
+                    .iter()
+                    .filter(|cut| cut.require_pair().is_ok())
+                    .zip(&site.projected_cuts)
                 {
-                    return Some(EndChoice::Cut {
-                        enzyme_id: site.enzyme_id.clone(),
-                        recognition_start: site.recognition_start,
-                        reverse: site.reverse ^ report.reverse,
-                        cut_index: cut.cut_index,
-                    });
+                    if projected.top == wanted
+                        || source.topology == collagene_model::Topology::Circular
+                            && (projected.top - wanted).rem_euclid(n) == 0
+                    {
+                        return Some(EndChoice::Cut {
+                            enzyme_id: site.enzyme_id.clone(),
+                            recognition_start: site.recognition_start,
+                            reverse: site.reverse ^ report.reverse,
+                            cut_index: cut.cut_index,
+                        });
+                    }
                 }
             }
-        }
-        if source.topology == collagene_model::Topology::Linear && boundary == 0 {
-            Some(EndChoice::SourceStart)
-        } else if source.topology == collagene_model::Topology::Linear
-            && boundary == source.sequence.len()
-        {
-            Some(EndChoice::SourceEnd)
-        } else {
-            None
-        }
-    };
-    Some(EndSelection {
-        five: find(true)?,
-        three: find(false)?,
+            if source.topology == collagene_model::Topology::Linear && boundary == 0 {
+                Some(EndChoice::SourceStart)
+            } else if source.topology == collagene_model::Topology::Linear
+                && boundary == source.sequence.len()
+            {
+                Some(EndChoice::SourceEnd)
+            } else {
+                None
+            }
+        };
+        Some(EndSelection {
+            five: find(true)?,
+            three: find(false)?,
+        })
     })
 }
 
@@ -233,16 +236,18 @@ pub(super) fn ComponentMap(
         )
     };
     let request = move || {
-        EnzymeRequest::from_workflow(
-            &handle.data(),
-            &id.get_value(),
-            reverse,
-            Settings {
-                max_distance: 5000,
-                max_sites: 512,
-                ..Default::default()
-            },
-        )
+        handle.with(|workflow| {
+            EnzymeRequest::from_workflow(
+                workflow,
+                &id.get_value(),
+                reverse,
+                Settings {
+                    max_distance: 5000,
+                    max_sites: 512,
+                    ..Default::default()
+                },
+            )
+        })
     };
     let source_identity = Memo::new(move |_| {
         (
@@ -432,13 +437,14 @@ pub(super) fn ComponentMap(
         let Some(current) = report.get_untracked() else {
             return;
         };
-        let linear = handle
-            .data()
-            .plan
-            .inputs
-            .iter()
-            .find(|input| input.id == id.get_value())
-            .is_some_and(|input| input.molecule.topology == collagene_model::Topology::Linear);
+        let linear = handle.with(|workflow| {
+            workflow
+                .plan
+                .inputs
+                .iter()
+                .find(|input| input.id == id.get_value())
+                .is_some_and(|input| input.molecule.topology == collagene_model::Topology::Linear)
+        });
         let choice = options(&current, five, linear)
             .into_iter()
             .find(|(choice, _)| end_key(choice) == key)
@@ -502,38 +508,39 @@ pub(super) fn ComponentMap(
         }
     });
     view! {
-        {move||{
-            let workflow=handle.data();
-            let map=if let Some(mut report)=report.get() {
-                let mut enzymes=selected.with(|pair|[pair.0.as_ref(),pair.1.as_ref()].into_iter()
-                    .filter_map(|choice|match choice {Some(EndChoice::Cut {enzyme_id,..})=>Some(enzyme_id.clone()),_=>None}).collect::<Vec<_>>());
-                if enzymes.is_empty() {
-                    if let Some(Preparation::Digest {enzymes:recipe,..})=preparation(handle,&id.get_value()) {enzymes=recipe;}
-                }
-                report.sites.retain(|site|enzymes.contains(&site.enzyme_id));
-                LinearMap::prepared_component(&workflow,&id.get_value(),reverse,&report)
-                    .or_else(||LinearMap::component(&workflow,&id.get_value(),reverse).map(|map|map.with_enzyme_sites(&report)))
-            } else {LinearMap::component(&workflow,&id.get_value(),reverse)};
-            map.map(|map|view!{<MapView map label=id.get_value() scale_length on_enzyme/>})
-        }}
-        <Show when=digest>
-            <div class="wf-digest-ends">
-                {[true,false].into_iter().map(move|five|view!{
-                    <label>{if five {"5′ "}else{"3′ "}}
-                    <select aria-label=if five {"5′ restriction cut"}else{"3′ restriction cut"}
-                        disabled=move||busy.get()
-                        prop:value=move||selected.with(|pair|if five {pair.0.as_ref()}else{pair.1.as_ref()}.map(end_key).unwrap_or_default())
-                        on:change=move|event|choose.run((five,event_target_value(&event)))>
-                        <option value="">{move||if busy.get(){"Loading sites…"}else{"Choose cut…"}}</option>
-                        {move||report.get().map(|report|{
-                            let linear=handle.data().plan.inputs.iter().find(|input|input.id==id.get_value()).is_some_and(|input|input.molecule.topology==collagene_model::Topology::Linear);
-                            options(&report,five,linear).into_iter().map(|(choice,label)|view!{<option value=end_key(&choice)>{label}</option>}).collect_view()
-                        })}
-                    </select></label>
-                }).collect_view()}
-            </div>
-            <Show when=move||!error.get().is_empty()><p class="error">{move||error.get()}</p></Show>
-            <Show when=move||report.get().is_some_and(|report|report.sites.is_empty())><span class="wf-local-issue">"No usable cut within 5 kb. Change preparation or component boundaries."</span></Show>
-        </Show>
-    }
+            {move||{
+                handle.with(|workflow| {
+                let map=if let Some(mut report)=report.get() {
+                    let mut enzymes=selected.with(|pair|[pair.0.as_ref(),pair.1.as_ref()].into_iter()
+                        .filter_map(|choice|match choice {Some(EndChoice::Cut {enzyme_id,..})=>Some(enzyme_id.clone()),_=>None}).collect::<Vec<_>>());
+                    if enzymes.is_empty() {
+                        if let Some(Preparation::Digest {enzymes:recipe,..})=preparation(handle,&id.get_value()) {enzymes=recipe;}
+                    }
+                    report.sites.retain(|site|enzymes.contains(&site.enzyme_id));
+                    LinearMap::prepared_component(&workflow,&id.get_value(),reverse,&report)
+                        .or_else(||LinearMap::component(&workflow,&id.get_value(),reverse).map(|map|map.with_enzyme_sites(&report)))
+                } else {LinearMap::component(&workflow,&id.get_value(),reverse)};
+                map.map(|map|view!{<MapView map label=id.get_value() scale_length on_enzyme/>})
+            })
+    }}
+            <Show when=digest>
+                <div class="wf-digest-ends">
+                    {[true,false].into_iter().map(move|five|view!{
+                        <label>{if five {"5′ "}else{"3′ "}}
+                        <select aria-label=if five {"5′ restriction cut"}else{"3′ restriction cut"}
+                            disabled=move||busy.get()
+                            prop:value=move||selected.with(|pair|if five {pair.0.as_ref()}else{pair.1.as_ref()}.map(end_key).unwrap_or_default())
+                            on:change=move|event|choose.run((five,event_target_value(&event)))>
+                            <option value="">{move||if busy.get(){"Loading sites…"}else{"Choose cut…"}}</option>
+                            {move||report.get().map(|report|{
+                                let linear=handle.with(|workflow|workflow.plan.inputs.iter().find(|input|input.id==id.get_value()).is_some_and(|input|input.molecule.topology==collagene_model::Topology::Linear));
+                                options(&report,five,linear).into_iter().map(|(choice,label)|view!{<option value=end_key(&choice)>{label}</option>}).collect_view()
+                            })}
+                        </select></label>
+                    }).collect_view()}
+                </div>
+                <Show when=move||!error.get().is_empty()><p class="error">{move||error.get()}</p></Show>
+                <Show when=move||report.get().is_some_and(|report|report.sites.is_empty())><span class="wf-local-issue">"No usable cut within 5 kb. Change preparation or component boundaries."</span></Show>
+            </Show>
+        }
 }

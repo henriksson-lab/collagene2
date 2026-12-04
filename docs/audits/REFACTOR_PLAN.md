@@ -25,7 +25,7 @@ This review used source inspection and `scripts/check_rust_layout.py`. The
 automatic rewrite, compiler or browser run was launched. Large WASM size/build
 cost alone does not establish a dependency or symbol-level cause.
 
-## Audit fixes under shared integration
+## Completed audit fixes
 
 | Priority | Concrete change | Required boundaries |
 | --- | --- | --- |
@@ -35,8 +35,8 @@ cost alone does not establish a dependency or symbol-level cause.
 | 3 | **Document capture owner (A12), before App grows further.** Keep immutable source binding and capture invariants with the existing workspace/document owner. | App retains wiring. No arbitrary file split, adapter or generic helper layer. |
 | With next addition | **Near-cap test directories (A12).** Group cohesive format/analysis test domains before adding siblings. | Preserve Cargo registration and compare discovered test inventory. |
 
-The rows above are implemented in source and undergoing shared native/WASM and
-delivery checks. Controller now serializes bounded capture, keeps exact incremental
+The rows above pass shared native/frontend compilation, 190 focused native cases
+and scoped preview staging/HTTP checks. [Delivery evidence](audit-fixes-current-integration.json). Controller now serializes bounded capture, keeps exact incremental
 session accounting and mounts only the active editor while retaining durable
 drafts. Borrowed selectors replace routine whole-workflow render clones.
 WorkspaceSession owns exact source capture. Test moves retain explicit Cargo

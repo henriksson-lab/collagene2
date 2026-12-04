@@ -17,9 +17,11 @@ This is a target specification and implementation proposal. Priority controls de
 ## Current audit queue (4 December 2026)
 
 The [parallel feature/debt audit](audits/feature-debt-current.md) is based on source
-checkpoint `b527617`. A1 and A3–A12 are implemented in the current shared integration batch; native compilation and 190 focused cases pass. Matching frontend/delivery
-checks remain in progress. A2 is excluded by the user.
-This queue governs the next implementation work; older dated checkpoints and
+checkpoint `b527617`. A1 and A3–A12 are implemented. Native compilation and
+190 focused cases pass, as do matching frontend compilation, static staging and
+scoped preview HTTP checks. [Delivery evidence](audits/audit-fixes-current-integration.json).
+A2 is excluded by the user.
+This audit batch is closed within its admitted profiles; older dated checkpoints and
 capability specifications below are reference material, not competing current queues.
 Other agreed capabilities below remain in scope, with their current status checked
 against source before scheduling.

@@ -376,7 +376,8 @@
         "missing": [],
         "added": 0
       }
-    }
+    },
+    "source_commit": "6ca9ef5b416c65f64935d7330cb8826f3fbc4331"
   },
   "layout": {
     "rust_files": 1927,
@@ -385,8 +386,44 @@
     "size_warnings": 0
   },
   "frontend": {
-    "state": "building"
+    "state": "passed",
+    "source_commit": "f940b2440250d8914c08c4e94742e37df8aa5df9",
+    "source": "ci-artifact",
+    "wasm_bytes": 87267561,
+    "static_integrity_checks": true,
+    "frontend_artifact_id": 15892780256,
+    "frontend_run_id": 47424820194
   },
   "browser_checks": false,
-  "graphical_acceptance": "User review remains primary; not exercised by native checks."
+  "graphical_acceptance": "User review remains primary; not exercised by native checks.",
+  "preview": {
+    "url": "http://beagle.henlab.org:8082/",
+    "pid": 2597247,
+    "http_smoke_checks": {
+      "current_index_references": true,
+      "current_javascript_bytes": true,
+      "development_account_config": true,
+      "development_session": true
+    },
+    "development_authentication_disabled": true,
+    "database_preserved": true,
+    "safe_directory_preserved": true
+  },
+  "examples": [
+    "/big/temp/collagene2-examples/gibson-example.pdf",
+    "/big/temp/collagene2-examples/gibson-dpni-example.pdf"
+  ],
+  "internal_version_policy": "Workflow12/session7 reject superseded development drafts; recreate old workflow drafts. No compatibility decoder or migration.",
+  "ci_observed": {
+    "observed_at": "2026-12-04T21:24:54.234469+00:00",
+    "native_source_commit": "6ca9ef5b416c65f64935d7330cb8826f3fbc4331",
+    "check_run": 47423036127,
+    "native_linux": "success",
+    "native_macos": "success",
+    "native_windows": "in_progress",
+    "corrected_frontend_run": 47424820194,
+    "corrected_frontend_artifact": 15892780256,
+    "corrected_frontend_source_commit": "f940b2440250d8914c08c4e94742e37df8aa5df9",
+    "corrected_frontend_build": "passed; downloaded and staged"
+  }
 }

@@ -1,9 +1,11 @@
 # Collagene 2 implementation status
 
-## Current audit-fix integration
+## Current audit-fix delivery
 
 The 4 December audit fixes pass native compilation and 190 focused cases.
-The matching WASM/frontend and preview delivery are in progress. Production login rate limiting/fair admission is excluded.
+The matching frontend passes compilation and static staging and is deployed on
+port 8082. Scoped asset/account HTTP checks pass; no browser checks were run.
+Production login rate limiting/fair admission is excluded.
 Current formats are workflow12/session7/worker170, library2/sync2/desktop6,
 publication-service3; plan45/candidate47/science53 are unchanged. The source layout
 gate passes with 1,927 Rust files in 355 directories and no violations/warnings.

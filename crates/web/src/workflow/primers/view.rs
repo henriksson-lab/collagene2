@@ -186,17 +186,9 @@ fn PairControls(handle: Handle, id: String) -> impl IntoView {
                         let accepted=update(forward,true,input.value());
                         if input.value()!=accepted {input.set_value(&accepted);}
                     }/>
-                <textarea class="wf-primer-sequence" aria-label="Primer sequence, 5′ to 3′" maxlength="200" rows="2" spellcheck="false"
-                    prop:value=move ||current().map(|pair|if forward {pair.forward.sequence} else {pair.reverse.sequence}).map(|sequence|sequence.as_str().to_owned()).unwrap_or_default()
-                    on:input=move |event| {
-                        let input=event_target::<web_sys::HtmlTextAreaElement>(&event);
-                        let caret=input.selection_start().ok().flatten();
-                        let accepted=update(forward,false,input.value());
-                        if input.value()!=accepted {
-                            input.set_value(&accepted);
-                            if let Some(caret)=caret {let caret=caret.min(accepted.len() as u32);let _=input.set_selection_range(caret,caret);}
-                        }
-                    }/>
+                <PrimerSequenceInput analysis index=if forward {0} else {1}
+                    sequence=Signal::derive(move ||current().map(|pair|if forward {pair.forward.sequence} else {pair.reverse.sequence}).unwrap_or_default())
+                    on_edit=Callback::new(move |text|update(forward,false,text))/>
                 <PrimerMetrics analysis index=if forward {0} else {1}/>
             </div>
         }).collect_view()}
@@ -218,12 +210,64 @@ fn GeneratedPair(handle: Handle, index: usize) -> impl IntoView {
         {[true,false].into_iter().map(move |forward| view! {<div class="wf-primer-card">
             {move ||selection.get().map(|(_,pair)| {
                 let primer=if forward {pair.forward} else {pair.reverse};
-                view! {<strong class="wf-primer-name">{primer.name}</strong><code class="wf-primer-sequence">{primer.sequence.as_str().to_owned()}</code>}
+                let sequence=primer.sequence;
+                view! {<strong class="wf-primer-name">{primer.name}</strong><code class="wf-primer-sequence"><PrimerSequenceContent analysis index=if forward {0} else {1} sequence=Signal::derive(move ||sequence.clone())/></code>}
             })}
             <PrimerMetrics analysis index=if forward {0} else {1}/>
         </div>}).collect_view()}
         <PairAnalysisStatus analysis/>
     </section>}
+}
+
+/// Paint native-derived binding behind the editable full oligo. No second
+/// sequence field or independent client-side binding calculation is involved.
+#[component]
+pub(in crate::workflow) fn PrimerSequenceInput(
+    sequence: Signal<String>,
+    analysis: PairAnalysis,
+    index: usize,
+    on_edit: Callback<String, String>,
+) -> impl IntoView {
+    let paint = NodeRef::<leptos::html::Div>::new();
+    view! {<div class="wf-primer-editor">
+        <div class="wf-primer-sequence wf-primer-paint" node_ref=paint aria-hidden="true"><PrimerSequenceContent sequence analysis index/></div>
+        <textarea class="wf-primer-sequence wf-primer-input" aria-label="Primer sequence, 5′ to 3′" maxlength="200" rows="2" spellcheck="false"
+            prop:value=move ||sequence.get()
+            on:scroll=move |event| {
+                let input=event_target::<web_sys::HtmlTextAreaElement>(&event);
+                if let Some(paint)=paint.get() {paint.set_scroll_top(input.scroll_top());paint.set_scroll_left(input.scroll_left());}
+            }
+            on:input=move |event| {
+                let input=event_target::<web_sys::HtmlTextAreaElement>(&event);
+                let caret=input.selection_start().ok().flatten();
+                let accepted=on_edit.run(input.value());
+                if input.value()!=accepted {
+                    input.set_value(&accepted);
+                    if let Some(caret)=caret {let caret=caret.min(accepted.len() as u32);let _=input.set_selection_range(caret,caret);}
+                }
+            }/>
+    </div>}
+}
+
+#[component]
+fn PrimerSequenceContent(
+    sequence: Signal<String>,
+    analysis: PairAnalysis,
+    index: usize,
+) -> impl IntoView {
+    move || {
+        let sequence = sequence.get();
+        let binding = analysis
+            .report
+            .get()
+            .and_then(|report| report.primers.get(index).cloned())
+            .filter(|row| row.analysis.ordered_sequence == sequence);
+        if let Some(row) = binding {
+            view! {<span class="wf-primer-tail">{row.analysis.tail}</span><mark class="wf-primer-binding" title="Template-binding bases">{row.analysis.annealing}</mark>}.into_any()
+        } else {
+            sequence.into_any()
+        }
+    }
 }
 
 #[derive(Clone, PartialEq, Eq)]

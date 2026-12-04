@@ -119,8 +119,8 @@ fn scattered_changes_form_one_original_source_graph_with_actual_intermediate_con
     assert_eq!(rounds[0].forward.tail, "C");
     assert_eq!(rounds[1].forward.tail, "C");
     let html = verification::output::export_protocol_html(&report.plan, &report.target);
-    assert!(html.contains("Domestication round1 forward"));
-    assert!(html.contains("Domestication round2 forward"));
+    assert!(html.contains(&rounds[0].forward.name));
+    assert!(html.contains(&rounds[1].forward.name));
     assert!(
         collagene_core::output::pdf::export_protocol_pdf(&report.plan, &report.target)
             .unwrap()

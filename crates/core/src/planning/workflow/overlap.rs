@@ -489,9 +489,8 @@ impl Settings {
                         forward, reverse, ..
                     } = &mut operation
                     {
-                        let label = &workflow.component(component)?.label;
-                        forward.name = format!("{label} forward");
-                        reverse.name = format!("{label} reverse");
+                        [forward.name, reverse.name] =
+                            workflow.generated_primer_names(component)?;
                     }
                 }
                 let mut source = Source::Step(steps.len());
@@ -848,8 +847,8 @@ mod tests {
             forward: super::super::preparation::OrderedPrimer::from_primer(forward).unwrap(),
             reverse: super::super::preparation::OrderedPrimer::from_primer(reverse).unwrap(),
         };
-        pair.forward.name = "User_fwd_12".into();
-        pair.reverse.name = "User_rev_23".into();
+        pair.forward.name = "My manually named forward primer beyond twenty-five characters".into();
+        pair.reverse.name = "My manually named reverse primer beyond twenty-five characters".into();
         let Some(BuilderMethod::Overlap(settings)) =
             workflow.builder.as_mut().unwrap().method.as_mut()
         else {

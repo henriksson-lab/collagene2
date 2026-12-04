@@ -266,6 +266,7 @@ impl Settings {
                 .ok_or("Captured template is unavailable.")?;
             let mut forward = row.forward.clone();
             let mut reverse = row.reverse.clone();
+            [forward.name, reverse.name] = workflow.generated_primer_names(&row.input_id)?;
             let recipe = self
                 .preparations
                 .iter()

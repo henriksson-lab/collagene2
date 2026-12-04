@@ -483,6 +483,7 @@ pub(crate) struct InverseParts {
 }
 pub(crate) fn inverse_parts(
     sequence: &Sequence,
+    source_name: &str,
     options: &InversePcrOptions,
 ) -> Result<InverseParts, Error> {
     // Bound the raw literal before normalization/allocation, not just the resulting oligos.
@@ -528,13 +529,19 @@ pub(crate) fn inverse_parts(
     let reverse_start = (options.edit_start + n - options.reverse_length) % n;
     let forward_location = region(forward_start, options.forward_length, n, false);
     let reverse_location = region(reverse_start, options.reverse_length, n, true);
+    let start = options.edit_end % n;
+    let end = if options.edit_start % n == 0 {
+        n
+    } else {
+        options.edit_start % n
+    };
     let forward = checked_primer(&Primer::new(
-        "Mutagenesis forward",
+        super::primer_names::generated_name(source_name, start, end, false),
         &forward_location.extract(sequence)?,
         &inserted[options.reverse_tail_bases..],
     )?)?;
     let reverse = checked_primer(&Primer::new(
-        "Mutagenesis reverse",
+        super::primer_names::generated_name(source_name, start, end, true),
         &reverse_location.extract(sequence)?,
         &rc(&inserted[..options.reverse_tail_bases])?,
     )?)?;
@@ -608,7 +615,7 @@ pub(crate) fn compile_inverse_pcr_native(
     if let Some(declaration) = &options.parental_template_treatment {
         declaration.treatment.validate()?;
     }
-    let parts = inverse_parts(frame.sequence, options)?;
+    let parts = inverse_parts(frame.sequence, &source.name, options)?;
     Ok(parts.operations(template, 0, options))
 }
 const INVERSE_ENGINE_VERSION: &str = "inverse-pcr-preparation-3";
@@ -649,7 +656,7 @@ pub fn inverse_pcr_revision(
             "inverse PCR requires an independently supplied circular DNA target",
         ));
     }
-    inverse_parts(&source.sequence, options)?;
+    inverse_parts(&source.sequence, &source.name, options)?;
     inverse_context(source, &target.revision(), origin, options)
 }
 /// Tail-encoded replacement, explicit phosphorylation and intended circular ligation.
@@ -673,7 +680,7 @@ pub fn compile_inverse_pcr(
             conditions.validate_for(&catalog, &declaration.treatment.profile.selection)?;
         }
     }
-    let parts = inverse_parts(&source.sequence, options)?;
+    let parts = inverse_parts(&source.sequence, &source.name, options)?;
     let mut steps = Vec::new();
     if let Some(origin) = origin {
         steps.push(match origin {
@@ -835,7 +842,7 @@ fn validate_inverse_fields(
     if inverse_context(source, target_revision, origin.as_ref(), options)? != context {
         return Err(bad());
     }
-    let parts = inverse_parts(&source.sequence, options)?;
+    let parts = inverse_parts(&source.sequence, &source.name, options)?;
     if crate::encoding::bounded_json::hash(&(
         forward,
         reverse,

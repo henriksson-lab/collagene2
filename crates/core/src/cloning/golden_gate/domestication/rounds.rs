@@ -17,6 +17,17 @@ const MAX_ROUNDS: usize = 32;
 fn bad(s: &str) -> Error {
     Error::Unsupported(format!("sequential domestication: {s}"))
 }
+fn round_name(input: &PlanInput, round: &InverseRound, index: usize, reverse: bool) -> String {
+    let n = input.molecule.sequence.len();
+    let source = format!("{}_{}", input.molecule.name, index + 1);
+    let start = round.edit_end % n;
+    let end = if round.edit_start == 0 {
+        n
+    } else {
+        round.edit_start
+    };
+    crate::cloning::pcr::primer_names::generated_name(&source, start, end, reverse)
+}
 fn contains(round: &InverseRound, position: usize, n: usize) -> bool {
     let position = if position < round.edit_start {
         position + n
@@ -144,11 +155,11 @@ pub(crate) fn compile(
             reverse_length: round.reverse_length,
             reverse_tail_bases: round.reverse_tail_bases,
         };
-        let parts = mutagenesis::inverse_parts(&frame, &options)?;
+        let parts = mutagenesis::inverse_parts(&frame, &input.molecule.name, &options)?;
         let mut forward = parts.forward;
         let mut reverse = parts.reverse;
-        forward.name = format!("Domestication round{} forward", index + 1);
-        reverse.name = format!("Domestication round{} reverse", index + 1);
+        forward.name = round_name(input, round, index, false);
+        reverse.name = round_name(input, round, index, true);
         let pcr = steps.len();
         steps.push(Operation::Pcr {
             parental_template_treatment: None,
@@ -236,8 +247,8 @@ pub(crate) fn validate_receipt(
             || actual.reverse.annealing.len() != round.reverse_length
             || actual.forward.tail.len() != span - round.reverse_tail_bases
             || actual.reverse.tail.len() != round.reverse_tail_bases
-            || actual.forward.name != format!("Domestication round{} forward", index + 1)
-            || actual.reverse.name != format!("Domestication round{} reverse", index + 1)
+            || actual.forward.name != round_name(input, round, index, false)
+            || actual.reverse.name != round_name(input, round, index, true)
             || !actual
                 .options
                 .inserted

@@ -230,15 +230,17 @@ pub fn export(
         Some(appendix) => checked.with_appendix(appendix)?,
         None => checked,
     };
+    let document =
+        super::bench_protocol::BenchProtocol::new(&checked, &resolved.workflow.lab_settings)?;
     let (extension, mime, bytes, warnings) = match format {
         Format::Html => (
             ".html",
             "text/html",
-            checked.html().into_bytes(),
+            document.html()?.into_bytes(),
             Vec::new(),
         ),
         Format::Pdf => {
-            let report = super::pdf::export_protocol_pdf_checked(&checked)?;
+            let report = super::pdf::bench::export(&document)?;
             (".pdf", "application/pdf", report.bytes, report.warnings)
         }
     };
@@ -660,7 +662,7 @@ mod tests {
         );
         let html = export(&workflow, Format::Html, &workflow.fingerprint().unwrap()).unwrap();
         let html = String::from_utf8(html.bytes).unwrap();
-        assert!(html.contains("TOPO orientation products") && html.contains("Alternative"));
+        assert!(html.contains("Intended and alternative products") && html.contains("Alternative"));
     }
     #[test]
     fn saved_native_pcr_template_keeps_its_reconstructed_identity_in_topo_protocols() {
@@ -845,7 +847,7 @@ mod tests {
         assert!(
             String::from_utf8(html.bytes)
                 .unwrap()
-                .contains("TOPO orientation products")
+                .contains("Intended and alternative products")
         );
     }
     #[test]

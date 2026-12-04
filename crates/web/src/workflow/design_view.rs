@@ -48,15 +48,6 @@ pub fn DesignView(handle: Handle, #[prop(optional)] children: Option<Children>) 
     };
     view! {
         <div class="wf-design-view">
-            <div class="wf-method-row" id=format!("workflow-{}-method",handle.id)>
-                <MethodControls handle/>
-                <Show when=move ||!mutation()>
-                <label><input type="checkbox" prop:checked=move ||handle.data().builder.as_ref().is_some_and(|builder|builder.circular)
-                    on:change=change_topology/>"Circular product"</label>
-                <label><input type="checkbox" prop:checked=move ||relative_scale.get()
-                    on:change=move |event|relative_scale.set(event_target_checked(&event))/>"Relative scale"</label>
-                </Show>
-            </div>
             <Show when=mutation>
                 <section class="wf-mutation-source">
                     {move ||handle.data().plan.inputs.first().map(|input|view! {
@@ -126,6 +117,16 @@ pub fn DesignView(handle: Handle, #[prop(optional)] children: Option<Children>) 
                         })
                     }}
                 </div>
+            <div class="wf-method-row" id=format!("workflow-{}-method",handle.id)>
+                <MethodControls handle/>
+                <Show when=move ||!mutation()>
+                <label><input type="checkbox" prop:checked=move ||handle.data().builder.as_ref().is_some_and(|builder|builder.circular)
+                    on:change=change_topology/>"Circular product"</label>
+                <label><input type="checkbox" prop:checked=move ||relative_scale.get()
+                    on:change=move |event|relative_scale.set(event_target_checked(&event))/>"Relative scale"</label>
+                </Show>
+            </div>
+                <super::reagents::WorkflowReagents handle/>
                 {children.map(|children|children())}
             </section>
         </div>

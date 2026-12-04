@@ -6,11 +6,11 @@ use crate::planning::workflow::Workflow;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const ATTACHMENT_KIND: &str = "cloning-workflow-session-v3";
+pub const ATTACHMENT_KIND: &str = "cloning-workflow-session-v4";
 pub const MEDIA_TYPE: &str = "application/vnd.collagene.workflow-session+postcard";
 pub const MAX_DOCUMENTS: usize = 1000;
 pub const MAX_SESSION_BYTES: usize = super::workspace::MAX_ENTRY_BYTES;
-const MAGIC: &[u8] = b"CG2WORKFLOWSESSION\x03";
+const MAGIC: &[u8] = b"CG2WORKFLOWSESSION\x04";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -248,7 +248,7 @@ mod tests {
         let mut attachments = BTreeMap::new();
         session().store(&mut attachments).unwrap();
         let mut unsupported = attachments.clone();
-        unsupported.values_mut().next().unwrap().kind = "cloning-workflow-session-v2".into();
+        unsupported.values_mut().next().unwrap().kind = "cloning-workflow-session-v3".into();
         assert!(Session::from_attachments(&unsupported).is_err());
         let attachment = attachments.values().next().unwrap().clone();
         attachments.insert("duplicate".into(), attachment);

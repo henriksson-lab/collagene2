@@ -3,6 +3,7 @@ pub mod authoring;
 pub mod authoring_catalog;
 pub mod enzyme_selection;
 pub mod golden_gate;
+pub mod lab_settings;
 pub mod ligation;
 pub mod method_stage;
 pub mod mutagenesis;
@@ -29,7 +30,7 @@ use serde::{Deserialize, Serialize};
 
 pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BASES: usize = 500_000;
-const MAGIC: &[u8] = b"CG2WORKFLOW\x08";
+const MAGIC: &[u8] = b"CG2WORKFLOW\x09";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -231,6 +232,7 @@ pub struct Builder {
 #[serde(deny_unknown_fields)]
 pub struct Workflow {
     pub name: String,
+    pub lab_settings: lab_settings::LabSettings,
     #[serde(deserialize_with = "crate::encoding::required_option")]
     pub source_context: Option<crate::documents::workspace::Workspace>,
     #[serde(
@@ -261,6 +263,7 @@ impl Workflow {
                 steps: vec![],
             },
             name,
+            lab_settings: lab_settings::LabSettings::default(),
             source_context: None,
             topo_preparations: Vec::new(),
             components: vec![],
@@ -516,6 +519,43 @@ impl Workflow {
         )
         .map_err(|e| e.to_string())
     }
+    pub fn generated_primer_names(&self, id: &str) -> Result<[String; 2], String> {
+        use crate::cloning::pcr::primer_names::generated_name;
+        let label = |component: &Component| -> Result<(String, usize, usize), String> {
+            let source = self.source_input(&component.id)?;
+            let input = self
+                .plan
+                .inputs
+                .iter()
+                .find(|input| input.id == source)
+                .ok_or("PCR template is unavailable.")?;
+            component.source_spans(&input.molecule)?;
+            let end = (component.end - 1) % input.molecule.sequence.len() + 1;
+            Ok((input.molecule.name.clone(), component.start, end))
+        };
+        let component = self.component(id)?;
+        let (source, start, end) = label(component)?;
+        let base = generated_name(&source, start, end, false);
+        let mut ordinal = 1;
+        for earlier in &self.components {
+            if earlier.id == id {
+                break;
+            }
+            let (name, a, b) = label(earlier)?;
+            if generated_name(&name, a, b, false) == base {
+                ordinal += 1;
+            }
+        }
+        let source = if ordinal == 1 {
+            source
+        } else {
+            format!("{source}_{ordinal}")
+        };
+        Ok([
+            generated_name(&source, start, end, false),
+            generated_name(&source, start, end, true),
+        ])
+    }
     pub fn default_pcr(
         &self,
         id: &str,
@@ -546,12 +586,13 @@ impl Workflow {
         if forward_tail.len() > 100 || reverse_tail.len() > 100 {
             return Err("Spacer and overlap require a primer tail longer than 100 bases.".into());
         }
+        let [forward_name, reverse_name] = self.generated_primer_names(id)?;
         Ok(Operation::Pcr {
             template: Source::Input(id.into()),
-            forward: Primer::new("Forward", &bases[..n], &forward_tail)
+            forward: Primer::new(forward_name, &bases[..n], &forward_tail)
                 .map_err(|e| e.to_string())?,
             reverse: Primer::new(
-                "Reverse",
+                reverse_name,
                 &reverse_complement(&bases[bases.len() - n..])?,
                 &reverse_tail,
             )
@@ -695,7 +736,7 @@ impl Workflow {
     ) -> Result<Vec<Operation>, String> {
         self.target()?;
         let builder = self.builder.as_ref().ok_or("No builder attached.")?;
-        match builder.method.as_ref().ok_or("Choose a cloning method.")? {
+        let steps = match builder.method.as_ref().ok_or("Choose a cloning method.")? {
             BuilderMethod::Overlap(settings) => settings.compile_with_sources(self, sources),
             BuilderMethod::GoldenGate(settings) => settings.compile_with_sources(self, sources),
             BuilderMethod::Mutagenesis(settings) => settings.compile_with_sources(self, sources),
@@ -705,7 +746,9 @@ impl Workflow {
             BuilderMethod::Recombination(settings) => settings.compile_with_sources(self, sources),
             BuilderMethod::Annealing(settings) => settings.compile(self),
             BuilderMethod::Topo(settings) => settings.compile_with_sources(self, sources),
-        }
+        }?;
+        self.lab_settings.validate_for_steps(&steps)?;
+        Ok(steps)
     }
 
     pub fn remove_component(&mut self, id: &str) -> Result<(), String> {
@@ -817,6 +860,7 @@ impl Workflow {
     #[cfg(not(target_arch = "wasm32"))]
     fn request_context(&self) -> Result<(DesignPlan, Molecule), String> {
         self.validate_manual_target()?;
+        self.lab_settings.validate_for_plan(&self.plan)?;
         if self.plan.steps.is_empty() {
             return Err("Add experimental steps first.".into());
         }

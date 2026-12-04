@@ -805,3 +805,16 @@
 .mutation-editor-primers { display:flex; gap:10px 24px; flex-wrap:wrap; margin-top:5px; }
 .mutation-editor-primers>div { flex:1; min-width:200px; }
 .mutation-editor-primers code { display:block; white-space:pre-wrap; overflow-wrap:anywhere; margin-top:3px; }
+
+.wf-reagents { display:flex; flex-wrap:wrap; gap:6px 12px; padding:6px 0; }
+.wf-reagents:empty { display:none; }
+.wf-reagent-choice { display:flex; align-items:center; gap:6px; font-size:12px; }
+.wf-reagent-choice select { max-width:320px; min-width:100px; }
+.wf-primer-editor { position:relative; }
+.wf-document .wf-primer-paint { position:absolute; inset:0; overflow:hidden; pointer-events:none; margin:0; resize:none; }
+.wf-document .wf-primer-input { position:relative; background:transparent; color:transparent; caret-color:#172c41; }
+.wf-document .wf-primer-input::selection { color:transparent; background:rgba(70,130,200,.25); }
+.wf-primer-binding { color:#124f83; background:#deedfb; border-radius:2px; }
+.wf-primer-tail { color:#526170; }
+
+.wf-primer-editor .wf-primer-sequence { scrollbar-gutter:stable; }

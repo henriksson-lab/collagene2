@@ -1,0 +1,378 @@
+use super::*;
+use crate::{
+    chemistry::{EndRepairMethod, Strand},
+    cloning::{
+        golden_gate::GoldenGateEnzyme, ligation::tailing::TailingBase,
+        overlap::profiles::OverlapMethod, restriction::catalog,
+    },
+    planning::{
+        plan::{OrientedSource, PlanInput},
+        workflow::lab_settings::{PcrPolymerase, RestrictionSupplier},
+    },
+    sequence::analysis::Primer,
+    verification::engine::verify,
+};
+use collagene_model::{Alphabet, Topology, complement};
+
+fn template(length: usize) -> Molecule {
+    let mut state = 781u64;
+    let bases = (0..length)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            b"ACGT"[(state & 3) as usize] as char
+        })
+        .collect::<String>();
+    Molecule::dna("Template", &bases, Topology::Linear).unwrap()
+}
+fn plan(molecule: Molecule, steps: Vec<Operation>) -> DesignPlan {
+    DesignPlan {
+        standard: None,
+        name: "Laboratory test".into(),
+        target_revision: molecule.revision(),
+        inputs: vec![PlanInput {
+            id: "dna".into(),
+            revision: molecule.revision(),
+            molecule,
+        }],
+        steps,
+    }
+}
+fn operand() -> Source {
+    Source::Input("dna".into())
+}
+fn pcr(molecule: &Molecule) -> Operation {
+    let bases = molecule.sequence.as_str();
+    let reverse = bases.as_bytes()[bases.len() - 20..]
+        .iter()
+        .rev()
+        .map(|base| complement(*base, Alphabet::Dna) as char)
+        .collect::<String>();
+    Operation::Pcr {
+        template: operand(),
+        forward: Primer::new("Templatef", &bases[..20], "").unwrap(),
+        reverse: Primer::new("Templater", &reverse, "").unwrap(),
+        template_strand: Strand::Top,
+        parental_template_treatment: None,
+    }
+}
+fn report(plan: &DesignPlan) -> VerificationReport {
+    verify(plan, &plan.inputs[0].molecule)
+}
+#[test]
+fn exact_reaction_water_requires_actual_dna_volumes_and_rejects_overfill() {
+    let reaction = Reaction::new(
+        ul(20).unwrap(),
+        vec![
+            Reagent::fixed("Master mix", Rational::integer(10), "").unwrap(),
+            Reagent::variable("DNA", "50 ng"),
+        ],
+    )
+    .unwrap();
+    assert_eq!(reaction.water.available, ul(10).unwrap());
+    assert!(reaction.water_for(&[]).is_err());
+    assert_eq!(
+        reaction
+            .water_for(&[("DNA".into(), ul(3).unwrap())])
+            .unwrap(),
+        ul(7).unwrap()
+    );
+    assert!(
+        reaction
+            .water_for(&[("DNA".into(), ul(11).unwrap())])
+            .is_err()
+    );
+    let complete = Reaction::new(
+        ul(1).unwrap(),
+        vec![Reagent::fixed("Only reagent", Rational::integer(1), "").unwrap()],
+    )
+    .unwrap();
+    assert_eq!(
+        complete
+            .water_for(&[])
+            .unwrap()
+            .in_unit(VolumeUnit::Microliter)
+            .unwrap(),
+        Rational::integer(0)
+    );
+}
+#[test]
+fn t4_blunting_preserves_fractional_enzyme_dose_and_mass_balance() {
+    let plan = plan(template(800), vec![]);
+    let report = report(&plan);
+    let stage = ends::repair(&plan, &report, 0, &operand(), EndRepairMethod::Blunt).unwrap();
+    let reaction = stage.reaction.unwrap();
+    let enzyme = reaction
+        .reagents
+        .iter()
+        .find(|r| r.name.contains("T4 DNA polymerase"))
+        .unwrap();
+    assert_eq!(
+        enzyme
+            .volume
+            .unwrap()
+            .in_unit(VolumeUnit::Microliter)
+            .unwrap(),
+        Rational::new(1, 3).unwrap()
+    );
+    assert_eq!(
+        reaction
+            .water
+            .available
+            .in_unit(VolumeUnit::Microliter)
+            .unwrap(),
+        Rational::new(262, 15).unwrap()
+    );
+    assert_eq!(stage.program[0].steps[0].temperature, "12 °C");
+}
+#[test]
+fn pcr_extension_is_length_derived_and_uses_selected_kit() {
+    let molecule = template(2501);
+    let operation = pcr(&molecule);
+    let plan = plan(molecule, vec![operation]);
+    let report = report(&plan);
+    assert!(report.product(0).is_some(), "{:?}", report.findings);
+    let Operation::Pcr {
+        template,
+        forward,
+        reverse,
+        ..
+    } = &plan.steps[0]
+    else {
+        unreachable!()
+    };
+    let mut settings = LabSettings::default();
+    let q5 = pcr::stage(&plan, &report, 0, template, forward, reverse, &settings).unwrap();
+    assert_eq!(q5.program[1].steps[2].seconds_min, 51);
+    assert_eq!(q5.program[1].steps[2].seconds_max, 76);
+    assert_eq!(q5.reaction.unwrap().water.available, ul(20).unwrap());
+    settings.pcr_polymerase = PcrPolymerase::KapaHiFiHotStartReadyMix;
+    let kapa = pcr::stage(&plan, &report, 0, template, forward, reverse, &settings).unwrap();
+    assert_eq!(kapa.program[1].repeat, 25);
+    assert_eq!(kapa.program[1].steps[2].seconds_min, 76);
+    assert_eq!(kapa.program.last().unwrap().steps[0].temperature, "4 °C");
+    assert_eq!(
+        kapa.reaction.unwrap().reagents[1]
+            .volume
+            .unwrap()
+            .in_unit(VolumeUnit::Microliter)
+            .unwrap(),
+        Rational::new(3, 4).unwrap()
+    );
+    settings.pcr_polymerase = PcrPolymerase::ThermoPlatinumSuperFiIIMasterMix;
+    let superfi = pcr::stage(&plan, &report, 0, template, forward, reverse, &settings).unwrap();
+    assert_eq!(superfi.program[1].steps[1].temperature, "60 °C");
+}
+#[test]
+fn dreamtaq_requires_declared_tails_and_final_extension_uses_same_tube() {
+    let molecule = template(700);
+    let operation = pcr(&molecule);
+    let mut plan = plan(molecule, vec![operation]);
+    let settings = LabSettings {
+        pcr_polymerase: PcrPolymerase::ThermoDreamTaqMasterMix,
+        ..Default::default()
+    };
+    assert!(settings.validate_for_plan(&plan).is_err());
+    plan.steps.push(Operation::Tail3Prime {
+        template: Source::Step(0),
+        base: TailingBase::A,
+    });
+    settings.validate_for_plan(&plan).unwrap();
+    let report = report(&plan);
+    let tail = ends::tail(
+        &plan,
+        &report,
+        1,
+        &Source::Step(0),
+        TailingBase::A,
+        &settings,
+    )
+    .unwrap();
+    assert!(tail.reaction.is_none());
+    assert_eq!(tail.program[0].steps[0].seconds_min, 300);
+    assert_eq!(tail.program[0].steps[0].seconds_max, 900);
+    plan.steps.push(Operation::RepairEnds {
+        template: Source::Step(0),
+        method: EndRepairMethod::Blunt,
+    });
+    assert!(
+        settings.validate_for_plan(&plan).is_err(),
+        "A second direct PCR consumer must not bypass the A-tailed material."
+    );
+}
+#[test]
+fn assembly_kit_amounts_are_length_derived_and_methods_are_not_substituted() {
+    let mut plan = plan(template(1000), vec![]);
+    let second = template(2000);
+    plan.inputs.push(PlanInput {
+        id: "insert".into(),
+        revision: second.revision(),
+        molecule: second,
+    });
+    let report = report(&plan);
+    let fragments = vec![
+        OrientedSource {
+            source: operand(),
+            reverse: false,
+        },
+        OrientedSource {
+            source: Source::Input("insert".into()),
+            reverse: false,
+        },
+    ];
+    let hifi = assembly::overlap(&plan, &report, 0, &fragments, OverlapMethod::HiFi).unwrap();
+    let reaction = hifi.reaction.unwrap();
+    assert_eq!(reaction.water.available, ul(10).unwrap());
+    assert_eq!(reaction.reagents[1].amount, "1/30 pmol (65/3 ng)");
+    assert_eq!(reaction.reagents[2].amount, "1/15 pmol (260/3 ng)");
+    assert_eq!(hifi.program[0].steps[0].seconds_min, 900);
+    assert!(
+        assembly::overlap(&plan, &report, 0, &fragments, OverlapMethod::InFusion)
+            .unwrap()
+            .unsupported
+            .is_some()
+    );
+    let gg = assembly::golden_gate(
+        &plan,
+        &report,
+        0,
+        &[operand(), Source::Input("insert".into())],
+        GoldenGateEnzyme::BsmBI,
+    )
+    .unwrap();
+    assert_eq!(gg.program[0].steps[0].temperature, "42 °C");
+    assert!(gg.sources.iter().any(|source| source.catalog_id == "E1602"));
+    assert!(
+        assembly::golden_gate(
+            &plan,
+            &report,
+            0,
+            &[operand(), Source::Input("insert".into())],
+            GoldenGateEnzyme::SapI
+        )
+        .unwrap()
+        .unsupported
+        .is_some()
+    );
+}
+#[test]
+fn fastdigest_uses_exact_product_timing_and_no_invented_heat_step() {
+    let plan = plan(template(1000), vec![]);
+    let report = report(&plan);
+    let catalog = catalog::builtin_catalog().unwrap();
+    let settings = LabSettings {
+        restriction_supplier: RestrictionSupplier::ThermoFisher,
+        ..Default::default()
+    };
+    let bglii = catalog::select(&catalog, &["bglii".into()]).unwrap();
+    let stage =
+        restriction::digest(&plan, &report, 0, &operand(), &bglii, None, &settings).unwrap();
+    assert!(stage.unsupported.is_none());
+    assert_eq!(stage.program.len(), 1);
+    assert_eq!(stage.program[0].steps[0].seconds_min, 1200);
+    let enzyme = &stage.reaction.as_ref().unwrap().reagents[2];
+    assert_eq!(enzyme.amount, "1 FDU");
+    assert_eq!(enzyme.volume.unwrap(), ul(1).unwrap());
+    let ecori = catalog::select(&catalog, &["ecori".into()]).unwrap();
+    let stage =
+        restriction::digest(&plan, &report, 0, &operand(), &ecori, None, &settings).unwrap();
+    assert_eq!(stage.program[1].steps[0].temperature, "80 °C");
+    assert_eq!(stage.program[1].steps[0].seconds_min, 300);
+}
+#[test]
+fn digest_preserves_explicit_fractional_setup_and_temperature() {
+    use crate::cloning::restriction::conditions::{ChosenFormulation, ReactionConditions, setup};
+    let plan = plan(template(1000), vec![]);
+    let report = report(&plan);
+    let catalog = catalog::builtin_catalog().unwrap();
+    let selection = catalog::select(&catalog, &["ecori".into()]).unwrap();
+    let exact = Volume::from_unit(Rational::new(1, 7).unwrap(), VolumeUnit::Microliter).unwrap();
+    let declared = ReactionConditions {
+        schema_version: 2,
+        formulations: vec![ChosenFormulation {
+            enzyme_id: "ecori".into(),
+            formulation_id: Some("thermo-fd0274".into()),
+        }],
+        buffer: "FastDigest Buffer".into(),
+        temperature_milli_c: 30000,
+        incubation_minutes: 17,
+        minimum_activity_percent: 75,
+        activity_context: None,
+        temperature_context: None,
+        setup: Some(setup::Context {
+            final_volume: Some(ul(23).unwrap()),
+            components: vec![setup::Component {
+                id: "dna".into(),
+                label: "Declared DNA".into(),
+                volume: Some(exact),
+                glycerol_fraction: None,
+                enzyme: None,
+            }],
+            components_complete: false,
+            substrate: None,
+        }),
+    };
+    let stage = restriction::digest(
+        &plan,
+        &report,
+        0,
+        &operand(),
+        &selection,
+        Some(&declared),
+        &LabSettings::default(),
+    )
+    .unwrap();
+    let reaction = stage.reaction.unwrap();
+    assert_eq!(reaction.total, ul(23).unwrap());
+    assert_eq!(reaction.reagents[0].volume, Some(exact));
+    assert_eq!(stage.program[0].steps[0].temperature, "30 °C");
+    assert_eq!(stage.program[0].steps[0].seconds_min, 1020);
+}
+#[test]
+fn parental_treatment_is_not_omitted_and_fastdigest_traces_prepared_pcr() {
+    use crate::cloning::pcr::template_carryover::Treatment;
+    let molecule = template(800);
+    let mut operation = pcr(&molecule);
+    if let Operation::Pcr {
+        parental_template_treatment,
+        ..
+    } = &mut operation
+    {
+        *parental_template_treatment = Some(Treatment {
+            profile: catalog::ProfileRef::dpni_current().unwrap(),
+            conditions: None,
+        });
+    }
+    let mut plan = plan(molecule, vec![operation]);
+    let report = report(&plan);
+    let protocol = build(&plan, &report, &LabSettings::default()).unwrap();
+    assert_eq!(protocol.stages.len(), 2);
+    assert!(protocol.stages[1].title.contains("DpnI"));
+    assert_eq!(protocol.stages[1].step_index, 0);
+    plan.steps.push(Operation::RepairEnds {
+        template: Source::Step(0),
+        method: EndRepairMethod::Blunt,
+    });
+    let report = verify(&plan, &plan.inputs[0].molecule);
+    let catalog = catalog::builtin_catalog().unwrap();
+    let selection = catalog::select(&catalog, &["sali".into()]).unwrap();
+    let settings = LabSettings {
+        restriction_supplier: RestrictionSupplier::ThermoFisher,
+        ..Default::default()
+    };
+    let stage = restriction::digest(
+        &plan,
+        &report,
+        2,
+        &Source::Step(1),
+        &selection,
+        None,
+        &settings,
+    )
+    .unwrap();
+    assert_eq!(
+        stage.program[0].steps[0].seconds_min, 3600,
+        "Prepared PCR DNA retains the PCR-specific SalI incubation."
+    );
+}

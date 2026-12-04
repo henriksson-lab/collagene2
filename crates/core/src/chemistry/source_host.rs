@@ -158,7 +158,7 @@ mod tests {
         let host = fixture();
         host.validate().unwrap();
         host.validate_native().unwrap();
-        assert_eq!(host.catalog_edition, "2026-11-29.5");
+        assert_eq!(host.catalog_edition, "2026-12-04.1");
         assert_eq!(host.catalog_content_hash, current().unwrap().content_hash());
         assert_eq!(
             (host.preset.dam, host.preset.dcm, host.preset.cpg),

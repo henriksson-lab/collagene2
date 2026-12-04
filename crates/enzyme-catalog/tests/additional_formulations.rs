@@ -27,11 +27,11 @@ fn twelve_product_matrices_preserve_literal_values_and_censored_activity() {
     use FactValue::{LessThanPercent, Percent};
     let catalog = Catalog::builtin().unwrap();
     assert_eq!(catalog.edition().enzymes.len(), 250);
-    assert_eq!(catalog.edition().formulations.len(), 267);
-    assert_eq!(catalog.edition().sources.len(), 286);
+    assert_eq!(catalog.edition().formulations.len(), 287);
+    assert_eq!(catalog.edition().sources.len(), 289);
     assert_eq!(
         catalog.content_hash(),
-        "e81ffc5c088b61d6f3b24ca4f50e6acc1ae620ff9280d81c7e9d9b643023d874"
+        "0fdef79edba379a000d92700bdb48645e7d71b971d9635e48c0e44ddc97a40c8"
     );
     for (code, expected) in [
         (

@@ -904,14 +904,15 @@ impl Context {
                 "Select a longer insert or reduce the Gateway PCR annealing length.".into(),
             );
         }
+        let [forward_name, reverse_name] = workflow.generated_primer_names(id)?;
         let mut forward = Primer::new(
-            "attB forward",
+            forward_name.clone(),
             &selected[..length],
             if reverse { b2 } else { b1 },
         )
         .map_err(|error| error.to_string())?;
         let mut reverse_primer = Primer::new(
-            "attB reverse",
+            reverse_name.clone(),
             &super::reverse_complement(&selected[selected.len() - length..])?,
             if reverse { b1 } else { b2 },
         )
@@ -930,8 +931,8 @@ impl Context {
                 sources.prepare(id, Some(&Default::default()), None, &mut preparation)?;
             template = native_template;
             std::mem::swap(&mut forward, &mut reverse_primer);
-            forward.name = "attB forward".into();
-            reverse_primer.name = "attB reverse".into();
+            forward.name = forward_name;
+            reverse_primer.name = reverse_name;
             crate::cloning::pcr::source::Template::fresh(&input.molecule, &tracked, Strand::Bottom)
                 .and_then(|frame| frame.geometries_with_usage(&forward, &reverse_primer))
                 .map_err(|error| error.to_string())?

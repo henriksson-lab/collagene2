@@ -368,7 +368,7 @@ fn new_run_exports_new_oligos_protocol_and_replays_without_changing_original_hea
     assert_eq!(orders.uses.len(), 2);
     assert!(orders.uses.iter().all(|u| u.step_index == 1));
     let html = verification::output::export_protocol_html(&design.plan, &target);
-    assert!(html.contains("saved") && html.contains("Mutagenesis forward"));
+    assert!(html.contains("saved") && html.contains(&design.forward.name));
     let pdf = pdf::export_protocol_pdf(&design.plan, &target).unwrap();
     assert!(pdf.bytes.starts_with(b"%PDF-"));
     assert_eq!(pdf.status, design.verification.status);

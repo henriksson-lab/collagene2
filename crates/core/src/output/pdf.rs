@@ -16,6 +16,9 @@ use std::{
 };
 use ttf_parser::Face;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod bench;
+
 const FONT: &[u8] = include_bytes!("../../assets/fonts/LiberationSans-Regular.ttf");
 const MARGIN: f32 = 42.0;
 const WIDTH: f32 = 595.0;
@@ -1407,6 +1410,7 @@ pub(crate) fn ligation_evidence_text(
 
 #[derive(Clone, Copy)]
 pub(crate) enum DocumentaryKind {
+    LaboratoryProtocol,
     ControlConstructs,
     EditingSequence,
     SequenceComparison,
@@ -1416,6 +1420,7 @@ pub(crate) enum DocumentaryKind {
 impl DocumentaryKind {
     fn header(self) -> &'static str {
         match self {
+            Self::LaboratoryProtocol => "COLLAGENE 2 / LABORATORY PROTOCOL",
             Self::ControlConstructs => "COLLAGENE 2 / REQUESTED CONTROL REFERENCES",
             Self::EditingSequence => "COLLAGENE 2 / EDITING SEQUENCE DESIGN",
             Self::SequenceComparison => "COLLAGENE 2 / SEQUENCE COMPARISON",
@@ -1425,6 +1430,7 @@ impl DocumentaryKind {
     }
     fn producer(self) -> &'static str {
         match self {
+            Self::LaboratoryProtocol => "Collagene embedded Rust laboratory protocol exporter",
             Self::ControlConstructs => "Collagene embedded Rust control reference exporter",
             Self::EditingSequence => "Collagene embedded Rust editing sequence exporter",
             Self::SequenceComparison => "Collagene embedded Rust comparison exporter",
@@ -1442,20 +1448,20 @@ struct Layout {
     escaped: BTreeSet<char>,
     text_bytes: usize,
     status: Status,
-    review_label: Option<String>,
-    review_kind: Option<DocumentaryKind>,
+    document_label: Option<String>,
+    document_kind: Option<DocumentaryKind>,
     attachments: Vec<EmbeddedEvidence>,
 }
 impl Layout {
     fn new(status: Status) -> Result<Self, Error> {
-        Self::with_review_label(status, None, None)
+        Self::with_document_label(status, None, None)
     }
-    fn with_review_label(
+    fn with_document_label(
         status: Status,
-        review_label: Option<String>,
-        review_kind: Option<DocumentaryKind>,
+        document_label: Option<String>,
+        document_kind: Option<DocumentaryKind>,
     ) -> Result<Self, Error> {
-        if review_label.is_some() != review_kind.is_some() {
+        if document_label.is_some() != document_kind.is_some() {
             return Err(Error::Format("documentary PDF kind/label missing".into()));
         }
         let mut layout = Self {
@@ -1468,8 +1474,8 @@ impl Layout {
             escaped: BTreeSet::new(),
             text_bytes: 0,
             status,
-            review_label,
-            review_kind,
+            document_label,
+            document_kind,
             attachments: vec![],
         };
         layout.header()?;
@@ -1579,12 +1585,12 @@ impl Layout {
         Ok(())
     }
     fn header(&mut self) -> Result<(), Error> {
-        if let Some(label) = self.review_label.clone() {
+        if let Some(label) = self.document_label.clone() {
             self.text_at(MARGIN, 790.0, &label, 10.0, INK)?;
             self.text_at(
                 MARGIN,
                 822.0,
-                self.review_kind
+                self.document_kind
                     .ok_or_else(|| Error::Format("documentary PDF kind missing".into()))?
                     .header(),
                 9.0,
@@ -1689,6 +1695,134 @@ impl Layout {
     }
     fn paragraph(&mut self, text: &str) -> Result<(), Error> {
         self.paragraph_size(text, 10.5, INK)
+    }
+    fn table_lines(&mut self, text: &str, width: f32, size: f32) -> Result<Vec<String>, Error> {
+        let text = self.normalize(text)?;
+        let mut lines = Vec::new();
+        for paragraph in text.split('\n') {
+            let mut line = String::new();
+            for word in paragraph.split_whitespace() {
+                let candidate = if line.is_empty() {
+                    word.into()
+                } else {
+                    format!("{line} {word}")
+                };
+                if self.width(&candidate, size) <= width {
+                    line = candidate;
+                    continue;
+                }
+                if !line.is_empty() {
+                    lines.push(std::mem::take(&mut line));
+                }
+                for character in word.chars() {
+                    let mut candidate = line.clone();
+                    candidate.push(character);
+                    if self.width(&candidate, size) > width && !line.is_empty() {
+                        lines.push(std::mem::take(&mut line));
+                    }
+                    line.push(character);
+                }
+            }
+            lines.push(line);
+        }
+        Ok(lines)
+    }
+    fn table_band(
+        &mut self,
+        cells: &[Vec<String>],
+        widths: &[f32],
+        lines: usize,
+        header: bool,
+    ) -> Result<(), Error> {
+        let height = lines as f32 * 13.0 + 12.0;
+        let mut x = MARGIN;
+        if header {
+            self.current
+                .set_fill_rgb(0.92, 0.95, 0.97)
+                .rect(MARGIN, self.y - height, TEXT_WIDTH, height)
+                .fill_nonzero();
+        }
+        for (cell, width) in cells.iter().zip(widths) {
+            self.current
+                .set_stroke_rgb(0.72, 0.78, 0.82)
+                .set_line_width(0.5)
+                .rect(x, self.y - height, *width, height)
+                .stroke();
+            for (index, line) in cell.iter().enumerate() {
+                self.text_at(x + 6.0, self.y - 16.0 - index as f32 * 13.0, line, 9.0, INK)?;
+            }
+            x += width;
+        }
+        self.y -= height;
+        Ok(())
+    }
+    /// Repeat column headings on new pages and split oversized rows without
+    /// losing long oligos or silently clipping a reagent/quantity cell.
+    fn table(
+        &mut self,
+        headers: &[&str],
+        rows: &[Vec<String>],
+        ratios: &[f32],
+    ) -> Result<(), Error> {
+        if headers.is_empty()
+            || headers.len() > 4
+            || rows.iter().any(|row| row.len() != headers.len())
+        {
+            return Err(Error::Format("Invalid laboratory protocol table.".into()));
+        }
+        let total: f32 = ratios.iter().sum();
+        if ratios.len() != headers.len()
+            || !total.is_finite()
+            || ratios
+                .iter()
+                .any(|ratio| !ratio.is_finite() || *ratio <= 0.0)
+        {
+            return Err(Error::Format("Invalid laboratory table columns.".into()));
+        }
+        let widths = ratios
+            .iter()
+            .map(|ratio| ratio / total * TEXT_WIDTH)
+            .collect::<Vec<_>>();
+        let headings = headers
+            .iter()
+            .zip(&widths)
+            .map(|(text, width)| self.table_lines(text, width - 12.0, 9.0))
+            .collect::<Result<Vec<_>, _>>()?;
+        let header_lines = headings.iter().map(Vec::len).max().unwrap_or(1);
+        let header_height = header_lines as f32 * 13.0 + 12.0;
+        self.ensure(header_height + 25.0)?;
+        self.table_band(&headings, &widths, header_lines, true)?;
+        for row in rows {
+            let cells = row
+                .iter()
+                .zip(&widths)
+                .map(|(text, width)| self.table_lines(text, width - 12.0, 9.0))
+                .collect::<Result<Vec<_>, _>>()?;
+            let count = cells.iter().map(Vec::len).max().unwrap_or(1);
+            let mut offset = 0;
+            while offset < count {
+                if self.y - BOTTOM < 25.0 {
+                    self.next_page()?;
+                    self.table_band(&headings, &widths, header_lines, true)?;
+                }
+                let available = ((self.y - BOTTOM - 12.0) / 13.0).floor() as usize;
+                let take = (count - offset).min(available.max(1));
+                let segment = cells
+                    .iter()
+                    .map(|lines| {
+                        if offset >= lines.len() {
+                            vec![]
+                        } else {
+                            lines[offset..(offset + take).min(lines.len())].to_vec()
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                self.table_band(&segment, &widths, take, false)?;
+                offset += take;
+            }
+        }
+        self.y -= 8.0;
+        Ok(())
     }
     fn paragraph_size(&mut self, text: &str, size: f32, color: [f32; 3]) -> Result<(), Error> {
         let text = self.normalize(text)?;
@@ -1987,11 +2121,23 @@ impl Layout {
                 .checked_add(a.bytes.len())
                 .filter(|n| *n <= MAX_PDF_BYTES - FONT.len())
                 .ok_or(Error::TooLarge)?;
-            pdf.file_spec(*spec).path(Str(a.name.as_bytes())).unic_file(TextStr(&a.name)).description(TextStr("Native documentary evidence; sequence-only exports do not convey material authority")).embedded_file_with_unicode(*data);
+            let description = if matches!(
+                self.document_kind,
+                Some(DocumentaryKind::LaboratoryProtocol)
+            ) {
+                "Product sequences"
+            } else {
+                "Native documentary evidence; sequence-only exports do not convey material authority"
+            };
+            pdf.file_spec(*spec)
+                .path(Str(a.name.as_bytes()))
+                .unic_file(TextStr(&a.name))
+                .description(TextStr(description))
+                .embedded_file_with_unicode(*data);
             pdf.embedded_file(*data, &a.bytes).subtype(Name(a.mime));
         }
         let subject = self
-            .review_label
+            .document_label
             .as_deref()
             .unwrap_or_else(|| status_text(self.status));
         pdf.document_info(info)
@@ -1999,7 +2145,7 @@ impl Layout {
             .subject(TextStr(subject))
             .creator(TextStr("Collagene 2"))
             .producer(TextStr(
-                self.review_kind
+                self.document_kind
                     .map(DocumentaryKind::producer)
                     .unwrap_or("Collagene embedded Rust protocol exporter"),
             ));
@@ -2125,7 +2271,8 @@ pub(crate) fn export_documentary_pdf(
     {
         return Err(Error::TooLarge);
     }
-    let mut layout = Layout::with_review_label(Status::Incomplete, Some(label.into()), Some(kind))?;
+    let mut layout =
+        Layout::with_document_label(Status::Incomplete, Some(label.into()), Some(kind))?;
     for block in blocks {
         match block {
             ReviewBlock::Heading(text) => layout.heading(text)?,

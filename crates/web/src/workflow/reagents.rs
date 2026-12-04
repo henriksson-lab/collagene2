@@ -1,0 +1,204 @@
+//! Workflow-wide reagent choices, shown beside method and product actions.
+use super::view::Handle;
+use collagene_core::{
+    chemistry::EndTreatment,
+    planning::{
+        plan::Operation,
+        workflow::{
+            BuilderMethod, Workflow,
+            lab_settings::{
+                Kinase, LabSettings, Ligase, PcrPolymerase, Phosphatase, RestrictionSupplier,
+            },
+            preparation::Preparation,
+        },
+    },
+};
+use leptos::prelude::*;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Field {
+    Polymerase,
+    Restriction,
+    Ligase,
+    Kinase,
+    Phosphatase,
+}
+impl Field {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Polymerase => "Polymerase",
+            Self::Restriction => "Digest reagents",
+            Self::Ligase => "Ligase",
+            Self::Kinase => "Kinase",
+            Self::Phosphatase => "Phosphatase",
+        }
+    }
+    fn choices(self) -> Vec<(&'static str, &'static str)> {
+        match self {
+            Self::Polymerase => PcrPolymerase::ALL
+                .iter()
+                .map(|value| (value.key(), value.label()))
+                .collect(),
+            Self::Restriction => RestrictionSupplier::ALL
+                .iter()
+                .map(|value| (value.key(), value.label()))
+                .collect(),
+            Self::Ligase => Ligase::ALL
+                .iter()
+                .map(|value| (value.key(), value.label()))
+                .collect(),
+            Self::Kinase => Kinase::ALL
+                .iter()
+                .map(|value| (value.key(), value.label()))
+                .collect(),
+            Self::Phosphatase => Phosphatase::ALL
+                .iter()
+                .map(|value| (value.key(), value.label()))
+                .collect(),
+        }
+    }
+    fn key(self, settings: &LabSettings) -> &'static str {
+        match self {
+            Self::Polymerase => settings.pcr_polymerase.key(),
+            Self::Restriction => settings.restriction_supplier.key(),
+            Self::Ligase => settings.ligase.key(),
+            Self::Kinase => settings.kinase.key(),
+            Self::Phosphatase => settings.phosphatase.key(),
+        }
+    }
+    fn set(self, settings: &mut LabSettings, key: &str) -> Result<(), String> {
+        let error = || format!("Choose {}.", self.label().to_lowercase());
+        match self {
+            Self::Polymerase => {
+                settings.pcr_polymerase = PcrPolymerase::from_key(key).ok_or_else(error)?
+            }
+            Self::Restriction => {
+                settings.restriction_supplier =
+                    RestrictionSupplier::from_key(key).ok_or_else(error)?
+            }
+            Self::Ligase => settings.ligase = Ligase::from_key(key).ok_or_else(error)?,
+            Self::Kinase => settings.kinase = Kinase::from_key(key).ok_or_else(error)?,
+            Self::Phosphatase => {
+                settings.phosphatase = Phosphatase::from_key(key).ok_or_else(error)?
+            }
+        }
+        Ok(())
+    }
+}
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+struct Used {
+    pcr: bool,
+    restriction: bool,
+    ligase: bool,
+    kinase: bool,
+    phosphatase: bool,
+}
+impl Used {
+    fn treatment(&mut self, treatment: EndTreatment) {
+        match treatment {
+            EndTreatment::Phosphorylate => self.kinase = true,
+            EndTreatment::Dephosphorylate => self.phosphatase = true,
+        }
+    }
+    fn from_workflow(workflow: &Workflow) -> Self {
+        let mut used = Self::default();
+        for operation in &workflow.plan.steps {
+            match operation {
+                Operation::Pcr { .. } => used.pcr = true,
+                Operation::PcrWithMismatches { .. } => used.pcr = true,
+                Operation::Digest { .. }
+                | Operation::CatalogDigest { .. }
+                | Operation::CheckedDigest { .. }
+                | Operation::StagedDigest { .. } => used.restriction = true,
+                Operation::Ligate { .. } => used.ligase = true,
+                Operation::TreatEnds { treatment, .. } => used.treatment(*treatment),
+                _ => (),
+            }
+        }
+        if let Some(method) = workflow
+            .builder
+            .as_ref()
+            .and_then(|builder| builder.method.as_ref())
+        {
+            if workflow.plan.steps.is_empty() {
+                if let Some(preparations) = method.preparations() {
+                    for entry in preparations {
+                        match &entry.preparation {
+                            Preparation::Pcr { phosphorylate, .. } => {
+                                used.pcr = true;
+                                used.kinase |= *phosphorylate;
+                            }
+                            Preparation::Digest {
+                                pcr, end_treatment, ..
+                            } => {
+                                used.restriction = true;
+                                used.pcr |= pcr.is_some();
+                                if let Some(treatment) = end_treatment {
+                                    used.treatment(*treatment);
+                                }
+                            }
+                            Preparation::Anneal { phosphorylate, .. } => {
+                                used.kinase |= *phosphorylate
+                            }
+                            _ => (),
+                        }
+                    }
+                }
+                match method {
+                    BuilderMethod::Mutagenesis(_) => {
+                        used.pcr = true;
+                        used.ligase = true;
+                        used.kinase = true;
+                    }
+                    BuilderMethod::RestrictionLigation(_)
+                    | BuilderMethod::TaCloning(_)
+                    | BuilderMethod::BluntLigation(_) => used.ligase = true,
+                    _ => (),
+                }
+            }
+            if matches!(method, BuilderMethod::Topo(_)) {
+                used.pcr = true;
+            }
+        }
+        used
+    }
+    fn fields(self) -> Vec<Field> {
+        [
+            (self.pcr, Field::Polymerase),
+            (self.restriction, Field::Restriction),
+            (self.ligase, Field::Ligase),
+            (self.kinase, Field::Kinase),
+            (self.phosphatase, Field::Phosphatase),
+        ]
+        .into_iter()
+        .filter_map(|(used, field)| used.then_some(field))
+        .collect()
+    }
+}
+#[component]
+pub(super) fn WorkflowReagents(handle: Handle) -> impl IntoView {
+    let used = Memo::new(move |_| {
+        handle.controller.entries.with(|entries| {
+            entries
+                .iter()
+                .find(|entry| entry.id == handle.id)
+                .map(|entry| Used::from_workflow(&entry.data))
+                .unwrap_or_default()
+        })
+    });
+    view! {<div class="wf-reagents" role="group" aria-label="Workflow reagents">
+        <For each={move ||used.get().fields()} key={|field|*field} children={move |field|view!{<ReagentChoice handle field/>}}/>
+    </div>}
+}
+#[component]
+fn ReagentChoice(handle: Handle, field: Field) -> impl IntoView {
+    let changed = move |event| {
+        let key = event_target_value(&event);
+        handle.apply(|workflow| field.set(&mut workflow.lab_settings, &key));
+    };
+    view! {<label class="wf-reagent-choice"><span>{field.label()}</span>
+        <select aria-label=field.label() on:change=changed prop:value=move ||handle.controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).map(|entry|field.key(&entry.data.lab_settings)).unwrap_or(""))>
+            {field.choices().into_iter().map(|(key,label)|view!{<option value=key>{label}</option>}).collect_view()}
+        </select>
+    </label>}
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": 5,
   "id": "emma-2017-expression-receiver",
-  "revision": "Martella2017-contexts-2026-11-29.5",
+  "revision": "Martella2017-contexts-2026-12-04.1",
   "name": "EMMA A/Z expression receiver",
   "scope": "Source-bound EMMA contextual phase facts, including actual full-circle structure and native prerequisite declarations. Not authenticated stock identity or experimental verification.",
   "limitations": [
@@ -14,7 +14,7 @@
     "Overlap-based hierarchy remains a separately explicit native overlap workflow. No universal overlap length/sequence or arbitrary cassette closure is supplied."
   ],
   "curation_license": "MIT (independent minimal factual encoding; citations do not relicense source assets)",
-  "expected_catalog_edition": "2026-11-29.5",
+  "expected_catalog_edition": "2026-12-04.1",
   "sources": [
     {
       "id": "martella-si",

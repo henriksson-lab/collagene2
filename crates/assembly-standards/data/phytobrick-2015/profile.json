@@ -1,7 +1,7 @@
 {
   "schema_version": 5,
   "id": "phytobrick-2015-contiguous-span-body-syntax",
-  "revision": "Patron2015-Fig2-3-contiguous-spans-2026-11-29.5-schema2",
+  "revision": "Patron2015-Fig2-3-contiguous-spans-2026-12-04.1-schema2",
   "name": "PhytoBrick 2015 complete contiguous-span body syntax",
   "scope": "Declared complete forward common-syntax paths from GGAG to CGCT, including all contiguous spans and the exact AGCC/AGGT alternative boundary. Bodies and fusion-label grammar only; not donor vector, full toolkit, translation or physical compliance.",
   "limitations": [
@@ -15,7 +15,7 @@
     "Only the exact selected source axis is inspected, including any genuinely retained primer-added DNA. No material origin, covalent state, conditions, success probability or experimental outcome is established."
   ],
   "curation_license": "MIT (independent factual encoding and derived graph; citations do not relicense source assets)",
-  "expected_catalog_edition": "2026-11-29.5",
+  "expected_catalog_edition": "2026-12-04.1",
   "sources": [
     {
       "id": "patron-2015-figures-2-3",

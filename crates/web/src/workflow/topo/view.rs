@@ -107,6 +107,28 @@ fn choices(handle: Handle) -> Option<Choices> {
 pub(in crate::workflow) fn TopoControls(handle: Handle) -> impl IntoView {
     let draft = RwSignal::new(draft(handle));
     let names = RwSignal::new(primer_names(handle));
+    let names_edited = RwSignal::new(
+        [settings(handle)
+            .and_then(|settings| settings.preparation)
+            .is_some(); 2],
+    );
+    Effect::new(move |_| {
+        let workflow = handle.data();
+        let template = draft.with(|draft| draft.insert_template.clone());
+        let Ok(generated) = workflow.generated_primer_names(&template) else {
+            return;
+        };
+        let edited = names_edited.get();
+        let mut current = names.get_untracked();
+        for index in 0..2 {
+            if !edited[index] {
+                current[index] = generated[index].clone();
+            }
+        }
+        if current != names.get_untracked() {
+            names.set(current);
+        }
+    });
     let issue = RwSignal::new(String::new());
     let identity = Memo::new(move |_| {
         let form = draft.get();
@@ -325,10 +347,14 @@ pub(in crate::workflow) fn TopoControls(handle: Handle) -> impl IntoView {
                     <For each=||0..2 key=|index|*index children=move|index|view! {
                         <div class="wf-primer-card">
                             <input class="wf-primer-name" aria-label="Primer name" maxlength="256" prop:value=move||names.with(|names|names[index].clone())
-                                on:input=move|event|{let value=event_target_value(&event);names.update(|names|names[index]=value);}/>
-                            <textarea class="wf-primer-sequence" aria-label="Primer sequence, 5′ to 3′" maxlength="200" rows="2" spellcheck="false"
-                                prop:value=move||draft.with(|form|if index==0 {form.forward_sequence.clone()}else{form.reverse_sequence.clone()})
-                                on:input=move|event|{let value=event_target_value(&event);draft.update(|form|if index==0 {form.forward_sequence=value}else{form.reverse_sequence=value});}/>
+                                on:input=move|event|{let value=event_target_value(&event);names_edited.update(|edited|edited[index]=true);names.update(|names|names[index]=value);}/>
+                            <crate::workflow::primers::view::PrimerSequenceInput analysis index
+                                sequence=Signal::derive(move||draft.with(|form|if index==0 {form.forward_sequence.clone()}else{form.reverse_sequence.clone()}))
+                                on_edit=Callback::new(move |value:String|{
+                                    let value=collagene_core::planning::workflow::preparation::OrderedPrimer::new(names.with(|names|names[index].clone()),&value)
+                                        .map(|primer|primer.sequence).unwrap_or(value);
+                                    draft.update(|form|if index==0 {form.forward_sequence=value.clone()}else{form.reverse_sequence=value.clone()});value
+                                })/>
                             <crate::workflow::primers::view::PrimerMetrics analysis index/>
                         </div>
                     }/>

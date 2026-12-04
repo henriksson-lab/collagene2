@@ -7,18 +7,28 @@ linear DNA and designed synthetic substrates. Full primer sequences and junction
 remain part of the enabled builder declaration; native algorithms check its
 single typed workflow against the independently intended construct.
 
-The current source batch replaces editable annealing/tail partitions with a named
-full oligo and native template-derived Tm. Each primer has compact metrics under
-its sequence; authored names survive regeneration. TOPO preparation updates
-automatically from a vector-type choice and native primer inference. Protocol
-HTML/PDF filenames now use valid extensions, and failed generation retains its
-specific message. Twelve malformed Leptos attributes that leaked Rust source
-text are corrected. Sequence-first PCR mutagenesis edits an independent target,
-publishes linked primers and a workflow, and renders mismatches and indels in
-sequence/map tracks. The focused native batch passes 110 cases: 85 core workflow,
-session and primer-mapping cases, three actual protocol-artifact prepare/fetch
-cases, and 22 web model cases. Formatting and layout checks pass with 1,902 Rust
-files in351 directories and no violations or size warnings.
+Full oligos use native template-derived Tm and compact per-primer metrics;
+authored names survive regeneration. TOPO preparation updates automatically from
+a vector-type choice and native primer inference. Sequence-first PCR mutagenesis
+publishes linked primers and a workflow, with mismatches and indels rendered in
+sequence/map tracks.
+
+Workflow-wide reagent comboboxes select PCR polymerase and the free digest,
+ligation, kinase and phosphatase reagents used by the plan. Choices include NEB,
+Thermo Fisher, Phusion and KAPA products. Native recipes drive both practical
+HTML and PDF output, with reaction mixes, cycling, incubation and cleanup.
+Generated primer names fit 25 characters; the editable full oligo highlights its
+native-derived template-binding region. Method controls sit beside product actions.
+Twenty common Thermo Fisher FastDigest formulations join the shared catalog.
+
+Native server compilation and 53 focused correctness/export/web-model checks pass.
+Formatting and layout checks pass with 1,915 Rust
+files in 353 directories and no violations or size warnings. Current workflow 9,
+session 4 and worker 167 reject superseded internal formats directly. In-Fusion,
+TOPO/Gateway kit recipes, BbsI/SapI Golden Gate recipes and larger overlap-kit
+reactions still require their specific setup; they are not relabeled as NEB kits.
+Stock-dependent DNA volumes remain variable, and Q5/classic Phusion annealing
+temperatures require the appropriate manufacturer calculation or chosen gradient.
 
 Workflow documents share sequence tabs, autosave and library folders. They retain
 selected source history, preserve dirty local branches during synchronization and
@@ -94,8 +104,8 @@ Benchling sequence profiles, mixed-ion primer conditions, constrained positional
 primer design, and bounded hairpin/dimer energies shared by single and pool
 analysis. Benchling account connections are member/session bound and temporary.
 
-The expanded catalogue is sealed at schema7/edition2026-11-29.5:
-250 enzyme identities,267 formulations and286 sources. One canonical cut model
+The expanded catalogue is sealed at schema7/edition2026-12-04.1:
+250 enzyme identities,287 formulations and289 sources. One canonical cut model
 represents paired breaks, multiple breaks and single-strand nicks; unsupported
 mechanisms remain explicit. All60 assembly definitions use the current edition.
 Applied simultaneous/sequential digestion and its UI/MCP callers use the existing

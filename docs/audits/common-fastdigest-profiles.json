@@ -1,0 +1,460 @@
+{
+  "reviewed_on": "2026-12-04",
+  "publisher": "Thermo Fisher Scientific",
+  "sources": {
+    "selection": "https://www.thermofisher.com/us/en/home/brands/thermo-scientific/molecular-biology/thermo-scientific-restriction-modifying-enzymes/restriction-enzymes-thermo-scientific/fastdigest-thermo-scientific/fastdigest-enzyme-selection-tool.html",
+    "conditions": "https://www.thermofisher.com/us/en/home/brands/thermo-scientific/molecular-biology/thermo-scientific-restriction-modifying-enzymes/restriction-enzymes-thermo-scientific/fastdigest-thermo-scientific/reaction-conditions-for-fastdigest-enzymes.html",
+    "buffer": "https://www.thermofisher.com/order/catalog/product/FD0974"
+  },
+  "scope": "Independent factual curation of twenty common exact FastDigest formulations. Existing cut identities are reused. Buffer activity refers only to the named FastDigest formulation in supplier FastDigest/Green buffers. FDU is not a conventional one-hour restriction enzyme unit. No heat instruction is fabricated where the supplier lists purification.",
+  "records": [
+    {
+      "enzyme": "bsai",
+      "vendor_name": "Eco31I",
+      "product_code": "FD0294",
+      "top_cut": 7,
+      "bottom_cut": 11,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "impaired if overlapped",
+        "CpG": "impaired if overlapped"
+      },
+      "heat_inactivation": {
+        "celsius": 65,
+        "minutes": 5
+      },
+      "plasmid_minutes": 5,
+      "pcr_minutes": 5,
+      "genomic_minutes": 5,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 3,
+      "selection_row": 120,
+      "conditions_row": 182
+    },
+    {
+      "enzyme": "bsmbi",
+      "vendor_name": "Esp3I",
+      "product_code": "FD0454",
+      "top_cut": 7,
+      "bottom_cut": 11,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "blocked if overlapped"
+      },
+      "heat_inactivation": {
+        "celsius": 65,
+        "minutes": 10
+      },
+      "plasmid_minutes": 5,
+      "pcr_minutes": 5,
+      "genomic_minutes": 5,
+      "max_incubation_without_star_hours": 6,
+      "end_flank_bp": 1,
+      "selection_row": 126,
+      "conditions_row": 195
+    },
+    {
+      "enzyme": "bbsi",
+      "vendor_name": "BpiI",
+      "product_code": "FD1014",
+      "top_cut": 8,
+      "bottom_cut": 12,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "no effect"
+      },
+      "heat_inactivation": {
+        "celsius": 65,
+        "minutes": 10
+      },
+      "plasmid_minutes": 5,
+      "pcr_minutes": 5,
+      "genomic_minutes": 5,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 1,
+      "selection_row": 132,
+      "conditions_row": 132
+    },
+    {
+      "enzyme": "bamhi",
+      "vendor_name": "BamHI",
+      "product_code": "FD0054",
+      "top_cut": 1,
+      "bottom_cut": 5,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "no effect"
+      },
+      "heat_inactivation": {
+        "celsius": 80,
+        "minutes": 5
+      },
+      "plasmid_minutes": 5,
+      "pcr_minutes": 5,
+      "genomic_minutes": 5,
+      "max_incubation_without_star_hours": 1,
+      "end_flank_bp": 2,
+      "selection_row": 200,
+      "conditions_row": 120
+    },
+    {
+      "enzyme": "bglii",
+      "vendor_name": "BglII",
+      "product_code": "FD0084",
+      "top_cut": 1,
+      "bottom_cut": 5,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "no effect"
+      },
+      "heat_inactivation": null,
+      "plasmid_minutes": 20,
+      "pcr_minutes": 30,
+      "genomic_minutes": 20,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 3,
+      "selection_row": 231,
+      "conditions_row": 128
+    },
+    {
+      "enzyme": "ecori",
+      "vendor_name": "EcoRI",
+      "product_code": "FD0274",
+      "top_cut": 1,
+      "bottom_cut": 5,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "impaired if overlapped"
+      },
+      "heat_inactivation": {
+        "celsius": 80,
+        "minutes": 5
+      },
+      "plasmid_minutes": 5,
+      "pcr_minutes": 20,
+      "genomic_minutes": 5,
+      "max_incubation_without_star_hours": 0.5,
+      "end_flank_bp": 2,
+      "selection_row": 318,
+      "conditions_row": 193
+    },
+    {
+      "enzyme": "ecorv",
+      "vendor_name": "Eco32I",
+      "product_code": "FD0304",
+      "top_cut": 3,
+      "bottom_cut": 3,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "no effect"
+      },
+      "heat_inactivation": null,
+      "plasmid_minutes": 5,
+      "pcr_minutes": 5,
+      "genomic_minutes": 5,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 2,
+      "selection_row": 336,
+      "conditions_row": 183
+    },
+    {
+      "enzyme": "hindiii",
+      "vendor_name": "HindIII",
+      "product_code": "FD0504",
+      "top_cut": 1,
+      "bottom_cut": 5,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "no effect"
+      },
+      "heat_inactivation": {
+        "celsius": 80,
+        "minutes": 10
+      },
+      "plasmid_minutes": 5,
+      "pcr_minutes": 20,
+      "genomic_minutes": 10,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 3,
+      "selection_row": 441,
+      "conditions_row": 206
+    },
+    {
+      "enzyme": "kpni",
+      "vendor_name": "KpnI",
+      "product_code": "FD0524",
+      "top_cut": 5,
+      "bottom_cut": 1,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "no effect"
+      },
+      "heat_inactivation": {
+        "celsius": 80,
+        "minutes": 5
+      },
+      "plasmid_minutes": 5,
+      "pcr_minutes": 5,
+      "genomic_minutes": 5,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 3,
+      "selection_row": 459,
+      "conditions_row": 215
+    },
+    {
+      "enzyme": "mlui",
+      "vendor_name": "MluI",
+      "product_code": "FD0564",
+      "top_cut": 1,
+      "bottom_cut": 5,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "blocked"
+      },
+      "heat_inactivation": {
+        "celsius": 80,
+        "minutes": 5
+      },
+      "plasmid_minutes": 5,
+      "pcr_minutes": 5,
+      "genomic_minutes": 15,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 3,
+      "selection_row": 485,
+      "conditions_row": 226
+    },
+    {
+      "enzyme": "ncoi",
+      "vendor_name": "NcoI",
+      "product_code": "FD0574",
+      "top_cut": 1,
+      "bottom_cut": 5,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "no effect"
+      },
+      "heat_inactivation": {
+        "celsius": 65,
+        "minutes": 15
+      },
+      "plasmid_minutes": 10,
+      "pcr_minutes": 10,
+      "genomic_minutes": 5,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 3,
+      "selection_row": 497,
+      "conditions_row": 236
+    },
+    {
+      "enzyme": "ndei",
+      "vendor_name": "NdeI",
+      "product_code": "FD0584",
+      "top_cut": 2,
+      "bottom_cut": 4,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "no effect"
+      },
+      "heat_inactivation": {
+        "celsius": 65,
+        "minutes": 5
+      },
+      "plasmid_minutes": 5,
+      "pcr_minutes": 60,
+      "genomic_minutes": 30,
+      "max_incubation_without_star_hours": 6,
+      "end_flank_bp": 3,
+      "selection_row": 515,
+      "conditions_row": 237
+    },
+    {
+      "enzyme": "noti",
+      "vendor_name": "NotI",
+      "product_code": "FD0594",
+      "top_cut": 2,
+      "bottom_cut": 6,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "blocked"
+      },
+      "heat_inactivation": {
+        "celsius": 80,
+        "minutes": 5
+      },
+      "plasmid_minutes": 30,
+      "pcr_minutes": 5,
+      "genomic_minutes": 10,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 2,
+      "selection_row": 533,
+      "conditions_row": 240
+    },
+    {
+      "enzyme": "psti",
+      "vendor_name": "PstI",
+      "product_code": "FD0614",
+      "top_cut": 5,
+      "bottom_cut": 1,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "no effect"
+      },
+      "heat_inactivation": null,
+      "plasmid_minutes": 5,
+      "pcr_minutes": 30,
+      "genomic_minutes": 5,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 3,
+      "selection_row": 557,
+      "conditions_row": 261
+    },
+    {
+      "enzyme": "sali",
+      "vendor_name": "SalI",
+      "product_code": "FD0644",
+      "top_cut": 1,
+      "bottom_cut": 5,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "blocked"
+      },
+      "heat_inactivation": {
+        "celsius": 65,
+        "minutes": 10
+      },
+      "plasmid_minutes": 5,
+      "pcr_minutes": 60,
+      "genomic_minutes": 5,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 3,
+      "selection_row": 583,
+      "conditions_row": 270
+    },
+    {
+      "enzyme": "xbai",
+      "vendor_name": "XbaI",
+      "product_code": "FD0684",
+      "top_cut": 1,
+      "bottom_cut": 5,
+      "methylation": {
+        "Dam": "blocked if overlapped",
+        "Dcm": "no effect",
+        "CpG": "no effect"
+      },
+      "heat_inactivation": {
+        "celsius": 65,
+        "minutes": 20
+      },
+      "plasmid_minutes": 5,
+      "pcr_minutes": 5,
+      "genomic_minutes": 10,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 2,
+      "selection_row": 612,
+      "conditions_row": 301
+    },
+    {
+      "enzyme": "xhoi",
+      "vendor_name": "XhoI",
+      "product_code": "FD0694",
+      "top_cut": 1,
+      "bottom_cut": 5,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "impaired"
+      },
+      "heat_inactivation": {
+        "celsius": 80,
+        "minutes": 5
+      },
+      "plasmid_minutes": 5,
+      "pcr_minutes": 5,
+      "genomic_minutes": 10,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 2,
+      "selection_row": 624,
+      "conditions_row": 303
+    },
+    {
+      "enzyme": "nhei",
+      "vendor_name": "NheI",
+      "product_code": "FD0974",
+      "top_cut": 1,
+      "bottom_cut": 5,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "impaired if overlapped"
+      },
+      "heat_inactivation": {
+        "celsius": 65,
+        "minutes": 5
+      },
+      "plasmid_minutes": 15,
+      "pcr_minutes": 5,
+      "genomic_minutes": 5,
+      "max_incubation_without_star_hours": 6,
+      "end_flank_bp": 5,
+      "selection_row": 770,
+      "conditions_row": 238
+    },
+    {
+      "enzyme": "saci",
+      "vendor_name": "SacI",
+      "product_code": "FD1134",
+      "top_cut": 5,
+      "bottom_cut": 1,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "no effect"
+      },
+      "heat_inactivation": {
+        "celsius": 65,
+        "minutes": 5
+      },
+      "plasmid_minutes": 15,
+      "pcr_minutes": 30,
+      "genomic_minutes": 10,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 1,
+      "selection_row": 825,
+      "conditions_row": 269
+    },
+    {
+      "enzyme": "spei",
+      "vendor_name": "BcuI",
+      "product_code": "FD1254",
+      "top_cut": 1,
+      "bottom_cut": 5,
+      "methylation": {
+        "Dam": "no effect",
+        "Dcm": "no effect",
+        "CpG": "no effect"
+      },
+      "heat_inactivation": null,
+      "plasmid_minutes": 5,
+      "pcr_minutes": 5,
+      "genomic_minutes": 5,
+      "max_incubation_without_star_hours": 16,
+      "end_flank_bp": 1,
+      "selection_row": 894,
+      "conditions_row": 123
+    }
+  ]
+}

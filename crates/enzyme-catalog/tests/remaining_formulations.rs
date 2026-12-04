@@ -24,14 +24,14 @@ fn known<'a>(catalog: &'a Catalog, code: &str, condition: &Condition) -> &'a Fac
 #[test]
 fn all_known_identities_have_a_product_without_merging_ordinary_and_hf_forms() {
     let catalog = Catalog::builtin().unwrap();
-    assert_eq!(catalog.edition().edition, "2026-11-29.5");
+    assert_eq!(catalog.edition().edition, "2026-12-04.1");
     assert_eq!(catalog.edition().enzymes.len(), 250);
-    assert_eq!(catalog.edition().formulations.len(), 267);
-    assert_eq!(catalog.edition().sources.len(), 286);
+    assert_eq!(catalog.edition().formulations.len(), 287);
+    assert_eq!(catalog.edition().sources.len(), 289);
     assert_eq!(catalog.edition().hosts.len(), 8);
     assert_eq!(
         catalog.content_hash(),
-        "e81ffc5c088b61d6f3b24ca4f50e6acc1ae620ff9280d81c7e9d9b643023d874"
+        "0fdef79edba379a000d92700bdb48645e7d71b971d9635e48c0e44ddc97a40c8"
     );
     for enzyme in &catalog.edition().enzymes {
         assert!(

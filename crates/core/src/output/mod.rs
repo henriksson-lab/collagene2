@@ -12,3 +12,9 @@ pub mod svg;
 pub(crate) mod standard_review;
 
 pub mod workflow_protocol;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod bench_protocol;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod lab_protocol;

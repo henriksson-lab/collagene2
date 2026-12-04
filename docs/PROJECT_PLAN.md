@@ -7224,3 +7224,27 @@ fixture expectation/budget errors were corrected without loosening production
 limits or changing scientific algorithms.
 [Current evidence](audits/connected-workflows-current-integration.json).
 Current-source CI, graphical/provider/platform review and the full goal remain.
+
+
+### Workflow-wide reagents and practical bench protocols — current batch
+
+Add reagent comboboxes beside method/product controls. Store one polymerase,
+restriction supplier, ligase, kinase and phosphatase selection per workflow;
+show only those used by its actual operations. PCR choices cover NEB Q5 and
+Phusion, Thermo Fisher Phusion, Platinum SuperFi II and DreamTaq, and KAPA HiFi.
+Fixed assembly kits keep their own contents. Reject incompatible A-tailed versus
+blunt-PCR routes rather than silently changing the molecular plan.
+
+Derive practical HTML/PDF instructions from the current checked workflow and
+selected reagents: reaction mixes, cycling, incubation and cleanup. Use official
+manufacturer protocols, exact quantities and actual product lengths; leave stock-
+dependent DNA volumes variable. Remove repetitive positive checks and internal
+identifiers. Preserve actionable problems and alternative products. Add common
+Thermo Fisher FastDigest formulations to the shared restriction catalog.
+
+Move method controls beside product actions, color the native-derived binding
+region within the full editable oligo, and generate tube-friendly primer names
+(up to 25 characters) without changing names edited by users. Implementation is
+complete. Native compilation and 53 focused checks pass; user product review
+remains. Unsupported kit-specific setups remain explicit
+rather than borrowing an unrelated manufacturer's recipe.

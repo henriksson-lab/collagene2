@@ -86,3 +86,15 @@ software is included. These are documentary instructions, not evidence that a
 particular reaction was fully inactivated or purified. No source snapshot or
 upstream byte hash is invented; catalogue assertion hashes are produced by the
 native seal owner. Existing supplier-rights qualifications above still apply.
+
+The 2026-12-04.1 schema7 edition adds twenty common Thermo Fisher FastDigest
+formulations with independently encoded universal-buffer activity, methylation
+sensitivity and exact product heat-inactivation facts. The primary selection and
+reaction-condition tables were reviewed2026-12-04; citations and the concise
+factual transcription are retained in `sources` and
+[the FastDigest audit](../../../docs/audits/common-fastdigest-profiles.json).
+FastDigest proprietary FDU activity is not converted into conventional restriction
+units. Products with no documented heat inactivation require purification. MluI
+and MluI-HF use the same explicitly documented paired-cut identity; their
+supplier formulations and conditions remain separate. No vendor prose, tables,
+images or raw payloads are redistributed.

@@ -185,6 +185,7 @@ impl Request {
         if let Task::Prepare { sources } = &self.task {
             let mut workflow = Workflow::new("Cloning stage".into());
             workflow.source_context = self.parent.source_context.clone();
+            workflow.lab_settings = self.parent.lab_settings.clone();
             let mut bindings = Vec::new();
             for source in sources {
                 let frozen = actual(source)?;
@@ -295,6 +296,8 @@ impl Request {
         let target = target?;
         local.plan.steps = generated.clone();
         let mut edited = self.parent.clone();
+        // Reagents belong to the whole workflow, including its existing steps.
+        edited.lab_settings = draft.workflow.lab_settings.clone();
         if let Some(builder) = &mut edited.builder {
             builder.enabled = false;
         }
@@ -425,6 +428,7 @@ impl Request {
             producers.push(Source::Step(edited.plan.steps.len()));
             edited.plan.steps.push(operation);
         }
+        edited.lab_settings.validate_for_plan(&edited.plan)?;
         edited.validate_structure()?;
         if edited.plan.steps.len() == prefix {
             return Err("This stage has no experimental steps.".into());
@@ -523,6 +527,9 @@ impl Report {
         match (&request.task, &self.outcome) {
             (Task::Prepare { sources }, Outcome::Prepared(draft)) => {
                 draft.validate(&request.parent)?;
+                if draft.workflow.lab_settings != request.parent.lab_settings {
+                    return Err("The prepared stage changed the workflow reagents.".into());
+                }
                 if draft.bindings.len() != sources.len()
                     || draft
                         .bindings
@@ -587,6 +594,7 @@ impl Report {
                         return Err("An existing TOPO preparation changed during append.".into());
                     }
                 }
+                expected.lab_settings = draft.workflow.lab_settings.clone();
                 expected.topo_preparations = received.topo_preparations.clone();
                 expected.plan = received.plan.clone();
                 if let Some(builder) = &mut expected.builder {
@@ -700,6 +708,61 @@ mod tests {
             }
         ));
         assert_eq!(assessment.label, "Product calculated");
+    }
+    #[test]
+    fn stage_reagents_are_shared_and_checked_against_existing_steps() {
+        use crate::{
+            chemistry::Terminus,
+            planning::workflow::{
+                lab_settings::PcrPolymerase,
+                ligation,
+                preparation::{Acquisition, ComponentPreparation, Preparation},
+            },
+        };
+        let mut parent = parent();
+        parent.lab_settings.pcr_polymerase = PcrPolymerase::KapaHiFiHotStartReadyMix;
+        let mut draft = draft(&parent);
+        assert_eq!(draft.workflow.lab_settings, parent.lab_settings);
+        draft.workflow.lab_settings.pcr_polymerase =
+            PcrPolymerase::ThermoPlatinumSuperFiIIMasterMix;
+        let edited = complete_stage(&parent, draft.clone());
+        assert_eq!(edited.lab_settings, draft.workflow.lab_settings);
+        assert_eq!(edited.plan.steps.len(), 2);
+
+        // This stage only phosphorylates and circularizes the prepared DNA.
+        // DreamTaq must still be rejected for the earlier, explicitly blunt PCR.
+        let mut settings = ligation::Settings::default();
+        settings.preparations.push(ComponentPreparation {
+            component: "component-1".into(),
+            preparation: Preparation::Supplied {
+                input: "component-1".into(),
+                generation: None,
+                acquisition: Acquisition::Supplied,
+                left: Terminus::UNKNOWN,
+                right: Terminus::UNKNOWN,
+            },
+        });
+        let builder = draft.workflow.builder.as_mut().unwrap();
+        builder.method = Some(BuilderMethod::BluntLigation(settings));
+        builder.circular = true;
+        draft.workflow.lab_settings.pcr_polymerase = PcrPolymerase::ThermoDreamTaqMasterMix;
+        for task in [
+            Task::Preview {
+                draft: draft.clone(),
+            },
+            Task::Append {
+                draft,
+                topo_projection: false,
+            },
+        ] {
+            let error = Request {
+                parent: parent.clone(),
+                task,
+            }
+            .execute()
+            .unwrap_err();
+            assert!(error.contains("DreamTaq adds A tails"), "{error}");
+        }
     }
     #[test]
     fn renamed_or_fabricated_snapshots_cannot_replace_the_actual_parent_model() {

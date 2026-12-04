@@ -18,6 +18,47 @@ fn source(seed: u64) -> Molecule {
         .collect::<String>();
     Molecule::dna(format!("Source {seed}"), &bases, Topology::Linear).unwrap()
 }
+#[test]
+fn generated_primer_labels_use_source_names_and_disambiguate_repeated_captures() {
+    let source = Molecule::dna("pCG_demo", &"ACGT".repeat(100), Topology::Circular).unwrap();
+    let mut workflow = Workflow::new("Construct".into());
+    for event in ["first", "second"] {
+        workflow
+            .capture(
+                &source,
+                "source".into(),
+                event.into(),
+                Some((12, 255)),
+                false,
+            )
+            .unwrap();
+    }
+    workflow.components[0].label = "Decorative source label that is not the plasmid name".into();
+    let Operation::Pcr {
+        forward, reverse, ..
+    } = workflow.default_pcr("component-1", false, "", "").unwrap()
+    else {
+        panic!("PCR");
+    };
+    assert_eq!(forward.name, "pCG_demo_13–255f");
+    assert_eq!(reverse.name, "pCG_demo_13–255r");
+    let repeated = workflow.generated_primer_names("component-2").unwrap();
+    assert_ne!(repeated[0], forward.name);
+    assert!(repeated.iter().all(|name| name.chars().count() <= 25));
+    workflow
+        .capture(
+            &source,
+            "source".into(),
+            "wrap".into(),
+            Some((380, 420)),
+            false,
+        )
+        .unwrap();
+    assert_eq!(
+        workflow.generated_primer_names("component-3").unwrap()[0],
+        "pCG_demo_381–20f"
+    );
+}
 fn design(circular: bool, reverse: bool) -> Workflow {
     let mut w = Workflow::new("Reporter".into());
     for (index, seed) in [731, 879].into_iter().enumerate() {

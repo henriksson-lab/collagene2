@@ -462,13 +462,27 @@ mod workflow_protocol_tests {
             assert_eq!(artifact, metadata.id);
             assert_eq!(Digest::of(bytes.as_slice()), metadata.content_hash);
             assert_eq!(bytes.len() as u64, metadata.bytes);
-            assert!(if format == Format::Html {
-                std::str::from_utf8(bytes.as_slice())
-                    .unwrap()
-                    .contains("Gibson construct")
+            if format == Format::Html {
+                let html = std::str::from_utf8(bytes.as_slice()).unwrap();
+                for required in [
+                    "Gibson construct",
+                    "Gibson assembly 2× master mix",
+                    "10 µL",
+                    "50 °C",
+                    "NEB Q5",
+                    "cycles",
+                    "Sequence 5′→3′",
+                ] {
+                    assert!(
+                        html.contains(required),
+                        "Missing laboratory instruction: {required}"
+                    );
+                }
+                assert!(!html.contains("Sequence and step checks passed"));
+                assert!(!html.contains("Source identities"));
             } else {
-                bytes.as_slice().starts_with(b"%PDF-")
-            });
+                assert!(bytes.as_slice().starts_with(b"%PDF-"));
+            }
         }
     }
 

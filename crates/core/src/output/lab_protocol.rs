@@ -2,6 +2,7 @@
 //! Reagent choices are workflow settings; this is not another saved design plan.
 mod assembly;
 mod ends;
+mod gel;
 mod pcr;
 mod restriction;
 #[cfg(test)]
@@ -174,6 +175,11 @@ impl Cycle {
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Band {
+    pub length: usize,
+    pub selected: bool,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Stage {
     pub step_index: usize,
     pub title: String,
@@ -181,6 +187,8 @@ pub(crate) struct Stage {
     pub program: Vec<Cycle>,
     pub setup: Vec<String>,
     pub instructions: Vec<String>,
+    pub purification: Vec<String>,
+    pub bands: Vec<Band>,
     pub sources: Vec<Reference>,
     pub unsupported: Option<String>,
 }
@@ -193,6 +201,8 @@ impl Stage {
             program: Vec::new(),
             setup: Vec::new(),
             instructions: Vec::new(),
+            purification: Vec::new(),
+            bands: Vec::new(),
             sources: Vec::new(),
             unsupported: None,
         }
@@ -291,22 +301,65 @@ fn dna_mass(length: usize, pmol: Rational) -> Result<String, Error> {
 }
 fn cleanup(stage: &mut Stage, length: usize) {
     if length < 50 {
-        stage.instructions.push(
+        stage.purification.push(
             "Purify this short DNA using an oligonucleotide-compatible cleanup method.".into(),
         );
         return;
     }
-    stage.instructions.extend([
+    stage.purification.extend([
         "Purify the DNA using the lab’s cleanup method.".into(),
         "Measure the recovered DNA concentration before setting up the next reaction.".into(),
     ]);
 }
+pub(crate) fn add_digest_bands(
+    lab: &mut LabProtocol,
+    checked: &crate::verification::output::CheckedProtocol<'_>,
+) -> Result<(), Error> {
+    gel::add_digest_bands(lab, checked)
+}
+
 pub(crate) fn build(
     plan: &DesignPlan,
     report: &VerificationReport,
     workflow: &Workflow,
 ) -> Result<LabProtocol, Error> {
     let settings = &workflow.lab_settings;
+    use crate::planning::workflow::lab_settings::PcrCleanup;
+    for (index, operation) in plan.steps.iter().enumerate() {
+        match operation {
+            Operation::Pcr {
+                parental_template_treatment,
+                ..
+            } => {
+                if settings.pcr_cleanup == PcrCleanup::GelExtraction
+                    && parental_template_treatment.is_some()
+                {
+                    return Err(bad(&format!(
+                        "PCR step {} already specifies DpnI treatment; choose DpnI cleanup or remove that treatment.",
+                        index + 1
+                    )));
+                }
+                if settings.pcr_cleanup == PcrCleanup::DpnI && parental_template_treatment.is_none()
+                {
+                    return Err(bad(&format!(
+                        "Add DpnI treatment to PCR step {}.",
+                        index + 1
+                    )));
+                }
+                if parental_template_treatment.is_some()
+                    && settings.pcr_polymerase.adds_a_overhang()
+                {
+                    return Err(bad(
+                        "DpnI cleanup cannot interrupt the selected polymerase’s A-tailing step.",
+                    ));
+                }
+            }
+            Operation::PcrWithMismatches { .. } if settings.pcr_cleanup == PcrCleanup::DpnI => {
+                return Err(bad("DpnI cleanup is not supported for mismatch-PCR steps."));
+            }
+            _ => (),
+        }
+    }
     if report.plan_revision != plan.revision() || report.planned_steps != plan.steps.len() {
         return Err(bad("Laboratory instructions belong to another workflow."));
     }

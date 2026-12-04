@@ -410,3 +410,97 @@ fn parental_treatment_is_not_omitted_and_fastdigest_traces_prepared_pcr() {
         "Prepared PCR DNA retains the PCR-specific SalI incubation."
     );
 }
+
+#[test]
+fn pcr_cleanup_choice_preserves_explicit_template_treatment() {
+    use crate::cloning::{pcr::template_carryover::Treatment, restriction::catalog::ProfileRef};
+    use crate::planning::workflow::lab_settings::PcrCleanup;
+    let molecule = template(500);
+    let mut plan = plan(molecule.clone(), vec![pcr(&molecule)]);
+    let gel = LabSettings {
+        pcr_cleanup: PcrCleanup::GelExtraction,
+        ..Default::default()
+    };
+    let lab = build(&plan, &report(&plan), &workflow(&plan, &gel)).unwrap();
+    assert!(
+        lab.stages[0]
+            .instructions
+            .iter()
+            .any(|line| line.contains("500 bp band"))
+    );
+    let dpni = LabSettings {
+        pcr_cleanup: PcrCleanup::DpnI,
+        ..Default::default()
+    };
+    assert!(build(&plan, &report(&plan), &workflow(&plan, &dpni)).is_err());
+    let Operation::Pcr {
+        parental_template_treatment,
+        ..
+    } = &mut plan.steps[0]
+    else {
+        panic!()
+    };
+    *parental_template_treatment = Some(Treatment {
+        profile: ProfileRef::dpni_current().unwrap(),
+        conditions: None,
+    });
+    assert!(build(&plan, &report(&plan), &workflow(&plan, &gel)).is_err());
+    let lab = build(&plan, &report(&plan), &workflow(&plan, &dpni)).unwrap();
+    assert_eq!(lab.stages.len(), 2);
+    assert!(lab.stages[0].purification.is_empty());
+    assert!(lab.stages[1].title.contains("DpnI"));
+    assert!(!lab.stages[1].purification.is_empty());
+}
+
+#[test]
+fn expected_digest_bands_keep_selected_identity_and_equal_size_ambiguity() {
+    use crate::verification::output::CheckedProtocol;
+    let molecule = Molecule::dna(
+        "Equal fragments",
+        "GAATTCAAAAGAATTCTTTT",
+        Topology::Circular,
+    )
+    .unwrap();
+    let catalog = catalog::builtin_catalog().unwrap();
+    let selection = catalog::select(&catalog, &["ecori".into()]).unwrap();
+    let plan = plan(
+        molecule.clone(),
+        vec![Operation::CatalogDigest {
+            template: operand(),
+            selection,
+            conditions: None,
+            fragment_index: 1,
+        }],
+    );
+    let checked = CheckedProtocol::new(&plan, &molecule);
+    let mut lab = build(
+        &plan,
+        checked.report(),
+        &workflow(&plan, &LabSettings::default()),
+    )
+    .unwrap();
+    add_digest_bands(&mut lab, &checked).unwrap();
+    let stage = &lab.stages[0];
+    assert_eq!(
+        stage
+            .bands
+            .iter()
+            .map(|band| band.length)
+            .collect::<Vec<_>>(),
+        vec![10, 10]
+    );
+    assert_eq!(stage.bands.iter().filter(|band| band.selected).count(), 1);
+    assert!(stage.bands[1].selected);
+    assert!(
+        stage
+            .purification
+            .iter()
+            .any(|line| line.contains("same size"))
+    );
+    assert!(
+        !stage
+            .purification
+            .iter()
+            .any(|line| line.starts_with("Recover"))
+    );
+}

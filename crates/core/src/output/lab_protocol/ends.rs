@@ -362,7 +362,18 @@ pub(super) fn tail(
         )?);
         stage.program.push(Cycle::once("72 °C", 1200, 1200));
     }
-    cleanup(&mut stage, length(plan, report, template, index));
+    if settings.pcr_polymerase.adds_a_overhang()
+        && direct_pcr
+        && settings.pcr_cleanup
+            == crate::planning::workflow::lab_settings::PcrCleanup::GelExtraction
+    {
+        stage.instructions.push(format!(
+            "Recover the {} bp band and measure the DNA concentration.",
+            length(plan, report, template, index)
+        ));
+    } else {
+        cleanup(&mut stage, length(plan, report, template, index));
+    }
     Ok(stage)
 }
 

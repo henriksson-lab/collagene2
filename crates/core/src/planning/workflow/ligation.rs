@@ -1789,7 +1789,7 @@ mod tests {
         workflow.validate().unwrap();
         checked(&workflow, &settings);
         let encoded = workflow.encode().unwrap();
-        assert!(encoded.starts_with(b"CG2WORKFLOW\x0a"));
+        assert!(encoded.starts_with(b"CG2WORKFLOW\x0b"));
         let restored = Workflow::decode(&encoded).unwrap();
         assert_eq!(restored.target().unwrap().sequence.as_str(), expected);
         assert_eq!(restored.encode().unwrap(), encoded);

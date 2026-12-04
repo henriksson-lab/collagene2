@@ -29,6 +29,11 @@ impl PcrPolymerase {
         matches!(self, Self::ThermoDreamTaqMasterMix)
     }
 }
+choices! {PcrCleanup {
+    Standard => ("standard", "Purification"),
+    GelExtraction => ("gel-extraction", "Gel purification"),
+    DpnI => ("dpni", "DpnI treatment")
+}}
 choices! {Ligase {
     NebT4 => ("neb-t4","NEB T4 DNA Ligase"),
     ThermoT4 => ("thermo-t4","Thermo Fisher T4 DNA Ligase")
@@ -50,6 +55,7 @@ choices! {Phosphatase {
 #[serde(deny_unknown_fields)]
 pub struct LabSettings {
     pub pcr_polymerase: PcrPolymerase,
+    pub pcr_cleanup: PcrCleanup,
     pub ligase: Ligase,
     pub restriction_supplier: RestrictionSupplier,
     pub phosphatase: Phosphatase,
@@ -298,6 +304,7 @@ mod tests {
         assert!(serde_json::from_str::<LabSettings>("{}").is_err());
         let settings = LabSettings {
             pcr_polymerase: PcrPolymerase::KapaHiFiHotStartReadyMix,
+            pcr_cleanup: PcrCleanup::GelExtraction,
             ..Default::default()
         };
         let encoded = postcard::to_allocvec(&settings).unwrap();

@@ -7,7 +7,8 @@ use collagene_core::{
         workflow::{
             BuilderMethod, Workflow,
             lab_settings::{
-                Kinase, LabSettings, Ligase, PcrPolymerase, Phosphatase, RestrictionSupplier,
+                Kinase, LabSettings, Ligase, PcrCleanup, PcrPolymerase, Phosphatase,
+                RestrictionSupplier,
             },
             preparation::Preparation,
         },
@@ -18,6 +19,7 @@ use leptos::prelude::*;
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Field {
     Polymerase,
+    PcrCleanup,
     Restriction,
     Ligase,
     Kinase,
@@ -27,6 +29,7 @@ impl Field {
     fn label(self) -> &'static str {
         match self {
             Self::Polymerase => "Polymerase",
+            Self::PcrCleanup => "PCR cleanup",
             Self::Restriction => "Digest reagents",
             Self::Ligase => "Ligase",
             Self::Kinase => "Kinase",
@@ -36,6 +39,10 @@ impl Field {
     fn choices(self) -> Vec<(&'static str, &'static str)> {
         match self {
             Self::Polymerase => PcrPolymerase::ALL
+                .iter()
+                .map(|value| (value.key(), value.label()))
+                .collect(),
+            Self::PcrCleanup => PcrCleanup::ALL
                 .iter()
                 .map(|value| (value.key(), value.label()))
                 .collect(),
@@ -60,6 +67,7 @@ impl Field {
     fn key(self, settings: &LabSettings) -> &'static str {
         match self {
             Self::Polymerase => settings.pcr_polymerase.key(),
+            Self::PcrCleanup => settings.pcr_cleanup.key(),
             Self::Restriction => settings.restriction_supplier.key(),
             Self::Ligase => settings.ligase.key(),
             Self::Kinase => settings.kinase.key(),
@@ -71,6 +79,9 @@ impl Field {
         match self {
             Self::Polymerase => {
                 settings.pcr_polymerase = PcrPolymerase::from_key(key).ok_or_else(error)?
+            }
+            Self::PcrCleanup => {
+                settings.pcr_cleanup = PcrCleanup::from_key(key).ok_or_else(error)?
             }
             Self::Restriction => {
                 settings.restriction_supplier =
@@ -165,6 +176,7 @@ impl Used {
     fn fields(self) -> Vec<Field> {
         [
             (self.pcr, Field::Polymerase),
+            (self.pcr, Field::PcrCleanup),
             (self.restriction, Field::Restriction),
             (self.ligase, Field::Ligase),
             (self.kinase, Field::Kinase),
@@ -194,7 +206,11 @@ pub(super) fn WorkflowReagents(handle: Handle) -> impl IntoView {
 fn ReagentChoice(handle: Handle, field: Field) -> impl IntoView {
     let changed = move |event| {
         let key = event_target_value(&event);
-        handle.apply(|workflow| field.set(&mut workflow.lab_settings, &key));
+        if field == Field::PcrCleanup {
+            handle.builder_apply(|workflow| field.set(&mut workflow.lab_settings, &key));
+        } else {
+            handle.apply(|workflow| field.set(&mut workflow.lab_settings, &key));
+        }
     };
     view! {<label class="wf-reagent-choice"><span>{field.label()}</span>
         <select aria-label=field.label() on:change=changed prop:value=move ||handle.controller.entries.with(|entries|entries.iter().find(|entry|entry.id==handle.id).map(|entry|field.key(&entry.data.lab_settings)).unwrap_or(""))>

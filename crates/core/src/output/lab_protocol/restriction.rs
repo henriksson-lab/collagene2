@@ -190,7 +190,9 @@ fn isolate(
         .map(|molecule| molecule.sequence.len());
     if let (Some(input), Some(output)) = (input, output) {
         if output < input {
-            stage.instructions.push(format!("Separate the digest on an agarose gel and recover the {output} bp fragment with a gel-extraction kit. Measure its concentration."));
+            stage.purification.push(format!(
+                "Recover the {output} bp band and measure the DNA concentration."
+            ));
             return;
         }
     }
@@ -467,6 +469,7 @@ pub(super) fn staged(
         );
         // Intermediate cleanup/heat is explicitly declared by the staged design.
         stage.instructions.clear();
+        stage.purification.clear();
         stage.program.truncate(1);
         for action in &part.after {
             match action {
@@ -486,6 +489,7 @@ pub(super) fn staged(
                             .map(|molecule| molecule.sequence.len())
                             .unwrap_or(1000),
                     );
+                    stage.instructions.append(&mut stage.purification);
                     stage
                         .instructions
                         .push(format!("Use {buffer} for the next digest stage."));

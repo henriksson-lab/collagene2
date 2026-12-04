@@ -13,6 +13,12 @@ a vector-type choice and native primer inference. Sequence-first PCR mutagenesis
 publishes linked primers and a workflow, with mismatches and indels rendered in
 sequence/map tracks.
 
+DNA documents can be sent from the left-hand list by right-click or dragged into
+the active Workflow builder. Sources retain their exact sequence and annotations.
+PCR cleanup offers purification, gel purification and compatible DpnI treatment.
+Protocols identify the PCR band to recover; digest tables list expected fragment
+sizes and mark the selected product, including equal-size ambiguity.
+
 Workflow-wide reagent comboboxes select PCR polymerase and the free digest,
 ligation, kinase and phosphatase reagents used by the plan. Choices include NEB,
 Thermo Fisher, Phusion and KAPA products. Native recipes drive both practical
@@ -21,16 +27,17 @@ Generated primer names fit 25 characters; the editable full oligo highlights its
 native-derived template-binding region. Method controls sit beside product actions.
 Twenty common Thermo Fisher FastDigest formulations join the shared catalog.
 
-Native server compilation and 55 focused correctness/export/web-model checks pass.
-Formatting and layout checks pass with 1,915 Rust
-files in 353 directories and no violations or size warnings. Current workflow 10,
-session 5 and worker 168 reject superseded internal formats directly. In-Fusion,
+Native compilation and 35 focused cleanup, protocol, workflow and transport checks pass.
+Formatting and layout checks pass with 1,917 Rust
+files in 353 directories and no violations or size warnings. Current workflow 11,
+session 6 and worker 169 reject superseded internal formats directly. In-Fusion,
 TOPO/Gateway kit recipes, BbsI/SapI Golden Gate recipes and larger overlap-kit
 reactions still require their specific setup; they are not relabeled as NEB kits.
 Stock-dependent DNA volumes remain variable. PCR annealing temperatures update
 from the template-binding domains, with per-pair overrides and optional NEB
 calculator links. The Q5/classic Phusion values are independent starting estimates.
-Each thermal program uses one table; headings identify the DNA target, and repeated
+PCR programs use one table; simple incubations are numbered steps. Headings identify
+the DNA target, and repeated
 captures of the same starting DNA appear once without a size label.
 
 Workflow documents share sequence tabs, autosave and library folders. They retain

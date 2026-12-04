@@ -104,6 +104,23 @@ pub(crate) fn reaction_rows(reaction: &Reaction) -> Vec<Vec<String>> {
     rows
 }
 
+pub(crate) fn fragment_rows(stage: &lab_protocol::Stage) -> Vec<Vec<String>> {
+    stage
+        .bands
+        .iter()
+        .map(|band| {
+            vec![
+                format!("{} bp", band.length),
+                if band.selected {
+                    "Target".into()
+                } else {
+                    String::new()
+                },
+            ]
+        })
+        .collect()
+}
+
 /// One grid for the complete thermal program; blank cycle cells continue a block.
 pub(crate) fn program_rows(program: &[lab_protocol::Cycle]) -> Vec<Vec<String>> {
     program
@@ -147,6 +164,7 @@ pub(crate) fn stage_instructions(stage: &lab_protocol::Stage) -> Vec<String> {
         }));
     }
     instructions.extend(stage.instructions.iter().cloned());
+    instructions.extend(stage.purification.iter().cloned());
     instructions
 }
 
@@ -179,7 +197,8 @@ fn fasta_record(output: &mut String, name: &str, sequence: &str) -> Result<(), E
 
 impl<'a, 'p> BenchProtocol<'a, 'p> {
     pub fn new(checked: &'a CheckedProtocol<'p>, workflow: &Workflow) -> Result<Self, Error> {
-        let lab = lab_protocol::build(checked.plan(), checked.report(), workflow)?;
+        let mut lab = lab_protocol::build(checked.plan(), checked.report(), workflow)?;
+        lab_protocol::add_digest_bands(&mut lab, checked)?;
         let orders = oligos::build(
             checked.plan(),
             checked.target(),
@@ -481,6 +500,9 @@ impl<'a, 'p> BenchProtocol<'a, 'p> {
                     &["Cycles", "Temperature", "Time"],
                     &program_rows(&stage.program),
                 );
+            }
+            if !stage.bands.is_empty() {
+                html_table(&mut body, &["Expected fragment", ""], &fragment_rows(stage));
             }
             let instructions = stage_instructions(stage);
             if !instructions.is_empty() {

@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 
 pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BASES: usize = 500_000;
-const MAGIC: &[u8] = b"CG2WORKFLOW\x0a";
+const MAGIC: &[u8] = b"CG2WORKFLOW\x0b";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -736,7 +736,7 @@ impl Workflow {
     ) -> Result<Vec<Operation>, String> {
         self.target()?;
         let builder = self.builder.as_ref().ok_or("No builder attached.")?;
-        let steps = match builder.method.as_ref().ok_or("Choose a cloning method.")? {
+        let mut steps = match builder.method.as_ref().ok_or("Choose a cloning method.")? {
             BuilderMethod::Overlap(settings) => settings.compile_with_sources(self, sources),
             BuilderMethod::GoldenGate(settings) => settings.compile_with_sources(self, sources),
             BuilderMethod::Mutagenesis(settings) => settings.compile_with_sources(self, sources),
@@ -747,8 +747,52 @@ impl Workflow {
             BuilderMethod::Annealing(settings) => settings.compile(self),
             BuilderMethod::Topo(settings) => settings.compile_with_sources(self, sources),
         }?;
+        self.apply_pcr_cleanup(&mut steps)?;
         self.lab_settings.validate_for_steps(&steps)?;
         Ok(steps)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn apply_pcr_cleanup(&self, steps: &mut [Operation]) -> Result<(), String> {
+        use crate::cloning::pcr::template_carryover::Treatment;
+        use crate::cloning::restriction::catalog::ProfileRef;
+        use lab_settings::PcrCleanup;
+        for (index, operation) in steps.iter_mut().enumerate() {
+            match operation {
+                Operation::Pcr {
+                    parental_template_treatment,
+                    ..
+                } => {
+                    if self.lab_settings.pcr_cleanup == PcrCleanup::GelExtraction
+                        && parental_template_treatment.is_some()
+                    {
+                        return Err(format!(
+                            "PCR step {} already specifies DpnI treatment; choose DpnI cleanup or remove that treatment.",
+                            index + 1
+                        ));
+                    }
+                    if self.lab_settings.pcr_cleanup == PcrCleanup::DpnI {
+                        if self.lab_settings.pcr_polymerase.adds_a_overhang() {
+                            return Err("DpnI cleanup cannot interrupt the selected polymerase’s A-tailing step.".into());
+                        }
+                        if parental_template_treatment.is_none() {
+                            *parental_template_treatment = Some(Treatment {
+                                profile: ProfileRef::dpni_current()
+                                    .map_err(|error| error.to_string())?,
+                                conditions: None,
+                            });
+                        }
+                    }
+                }
+                Operation::PcrWithMismatches { .. }
+                    if self.lab_settings.pcr_cleanup == PcrCleanup::DpnI =>
+                {
+                    return Err("DpnI cleanup is not supported for mismatch-PCR steps.".into());
+                }
+                _ => (),
+            }
+        }
+        Ok(())
     }
 
     pub fn remove_component(&mut self, id: &str) -> Result<(), String> {

@@ -1,6 +1,6 @@
 //! Checked protocol output owns fresh verification and immutable source bindings.
 #[cfg(not(target_arch = "wasm32"))]
-use super::engine::verify;
+use super::engine::verify_with_tracked;
 use super::evidence::{PhysicalProcessingEvidence, ReferenceStepEvidence, VerificationReport};
 use crate::{
     chemistry,
@@ -308,6 +308,7 @@ pub(crate) struct CheckedProtocol<'a> {
     plan: &'a DesignPlan,
     target: &'a Molecule,
     report: VerificationReport,
+    tracked: Vec<Option<chemistry::tracked_duplex::TrackedDuplex>>,
     appendix: Option<&'a ProtocolAppendix>,
 }
 #[cfg(not(target_arch = "wasm32"))]
@@ -344,11 +345,44 @@ impl<'a> CheckedProtocol<'a> {
     pub(crate) fn new(plan: &'a DesignPlan, target: &'a Molecule) -> Self {
         // Native verify owns the source/operation guards and independently rebuilds
         // the product. Invalid inputs produce fresh draft findings, never authority.
+        let evaluation = verify_with_tracked(plan, target);
         CheckedProtocol {
             plan,
             target,
-            report: verify(plan, target),
+            report: evaluation.report,
+            tracked: evaluation.tracked,
             appendix: None,
+        }
+    }
+    /// Same-pass reconstructed step material; imported report summaries never
+    /// substitute for the actual modification and strand state.
+    pub(crate) fn source_material(
+        &self,
+        source: &Source,
+    ) -> Result<std::borrow::Cow<'_, chemistry::tracked_duplex::TrackedDuplex>, Error> {
+        use chemistry::tracked_duplex::TrackedDuplex;
+        match source {
+            Source::Input(id) => {
+                let molecule = self
+                    .plan
+                    .inputs
+                    .iter()
+                    .find(|input| &input.id == id)
+                    .map(|input| &input.molecule)
+                    .ok_or_else(|| Error::Format("Digest source is unavailable.".into()))?;
+                let duplex = chemistry::Duplex::from_molecule(molecule)?;
+                Ok(std::borrow::Cow::Owned(TrackedDuplex::from_unknown_duplex(
+                    &duplex,
+                )?))
+            }
+            Source::Step(index) => self
+                .tracked
+                .get(*index)
+                .and_then(Option::as_ref)
+                .map(std::borrow::Cow::Borrowed)
+                .ok_or_else(|| {
+                    Error::Unsupported("Digest source has no reconstructed material.".into())
+                }),
         }
     }
     pub(crate) fn html(&self) -> String {

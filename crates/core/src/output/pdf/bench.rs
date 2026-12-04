@@ -1,7 +1,8 @@
 //! PDF rendering of the same native laboratory instructions used by HTML.
 use super::{DocumentaryKind, Error, GREEN, INK, Layout, PdfReport, preflight};
 use crate::output::bench_protocol::{
-    BenchProtocol, has_cycling, program_rows, reaction_rows, stage_instructions, topology,
+    BenchProtocol, fragment_rows, has_cycling, program_rows, reaction_rows, stage_instructions,
+    topology,
 };
 
 pub(crate) fn export(document: &BenchProtocol<'_, '_>) -> Result<PdfReport, Error> {
@@ -67,6 +68,13 @@ pub(crate) fn export(document: &BenchProtocol<'_, '_>) -> Result<PdfReport, Erro
                 &["Cycles", "Temperature", "Time"],
                 &program_rows(&stage.program),
                 &[0.15, 0.50, 0.35],
+            )?;
+        }
+        if !stage.bands.is_empty() {
+            layout.table(
+                &["Expected fragment", ""],
+                &fragment_rows(stage),
+                &[0.65, 0.35],
             )?;
         }
         for (index, instruction) in stage_instructions(stage).iter().enumerate() {

@@ -300,7 +300,25 @@ pub(super) fn stage(
             },
         ));
         stage.program.push(Cycle::once("4 °C", 0, 0));
-        cleanup(&mut stage, product.sequence.len());
+        let parental_treatment = matches!(
+            plan.steps.get(index),
+            Some(Operation::Pcr {
+                parental_template_treatment: Some(_),
+                ..
+            })
+        );
+        if !parental_treatment {
+            if settings.pcr_cleanup
+                == crate::planning::workflow::lab_settings::PcrCleanup::GelExtraction
+            {
+                stage.instructions.push(format!(
+                    "Recover the {} bp band and measure the DNA concentration.",
+                    product.sequence.len()
+                ));
+            } else {
+                cleanup(&mut stage, product.sequence.len());
+            }
+        }
     }
     Ok(stage)
 }

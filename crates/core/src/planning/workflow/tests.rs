@@ -681,3 +681,27 @@ fn failed_native_pcr_explains_the_actual_binding_failure() {
             .any(|finding| finding.message == assessment.detail)
     );
 }
+
+#[test]
+fn generated_pcr_cleanup_attaches_treatment_without_changing_product() {
+    use lab_settings::PcrCleanup;
+    let mut workflow = design(true, false);
+    let target = workflow.target().unwrap().sequence;
+    workflow.lab_settings.pcr_cleanup = PcrCleanup::DpnI;
+    let steps = workflow.generate().unwrap();
+    let treatments = steps
+        .iter()
+        .filter_map(|operation| match operation {
+            Operation::Pcr {
+                parental_template_treatment,
+                ..
+            } => Some(parental_template_treatment),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(treatments.len(), 2);
+    assert!(treatments.iter().all(|treatment| treatment.is_some()));
+    assert_eq!(workflow.target().unwrap().sequence, target);
+    workflow.lab_settings.pcr_cleanup = PcrCleanup::GelExtraction;
+    assert!(workflow.apply_pcr_cleanup(&mut steps.clone()).is_err());
+}

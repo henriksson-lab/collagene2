@@ -818,3 +818,7 @@
 .wf-primer-tail { color:#526170; }
 
 .wf-primer-editor .wf-primer-sequence { scrollbar-gutter:stable; }
+
+.wf-pcr-temperature { display:flex; align-items:center; gap:8px; margin:4px 0; font-size:12px; }
+.wf-pcr-temperature label { display:flex; align-items:center; gap:5px; }
+.wf-pcr-temperature input { width:64px; }

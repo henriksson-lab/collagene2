@@ -460,7 +460,11 @@ pub(super) fn staged(
             part.conditions.as_ref(),
             settings,
         )?;
-        stage.title = format!("{} — stage {}", stage.title, number + 1);
+        stage.title = format!(
+            "Digest of {} — stage {}",
+            source_name(plan, report, template, index),
+            number + 1
+        );
         // Intermediate cleanup/heat is explicitly declared by the staged design.
         stage.instructions.clear();
         stage.program.truncate(1);
@@ -568,7 +572,11 @@ pub(super) fn parental_treatment(
         false,
     )?;
     stage.step_index = index;
-    stage.title = format!("Parental-template treatment — {}", form.name);
+    let target = match plan.steps.get(index) {
+        Some(Operation::Pcr { template, .. }) => source_name(plan, report, template, index),
+        _ => "PCR product".into(),
+    };
+    stage.title = format!("DpnI digest of {target} PCR product");
     if let Some(product) = report.product(index) {
         cleanup(&mut stage, product.sequence.len());
     }

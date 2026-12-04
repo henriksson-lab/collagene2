@@ -16,3 +16,19 @@ those are intentionally excluded from stored references. The stable manufacturer
 PDF above provides the same core mixture and cycling rules. Phusion and KAPA
 manuals require removal of proofreading polymerase before a separate A-tailing
 reaction. Primer Tm and the thermocycler annealing setting are separate quantities.
+
+
+Annealing defaults in Collagene use the current template-bound primer domains.
+The generic Tm remains the existing SantaLucia nearest-neighbor calculation with
+its declared default salt/concentration model. Q5 and classic Phusion use an
+independent starting estimate: add 6°C to each primer Tm for domains up to 20 nt,
+or 9°C for longer domains; take the lower result and cap it at 72°C. This combines
+[SnapGene's published +6–12°C guidance](https://support.snapgene.com/hc/en-us/articles/10242720499220-Can-I-configure-SnapGene-to-show-primer-Tm-values-suitable-for-PCR-polymerases-such-as-Phusion-Phire-and-Q5)
+with NEB's short/long primer distinction. It does not reproduce NEB's proprietary
+calculator. The interface labels this as an estimate on hover and links to the
+[NEB calculator](https://tmcalculator.neb.com/) for independent checking.
+DreamTaq uses lower template-binding Tm−5°C; SuperFi II defaults to 60°C and KAPA
+to 65°C. Users can override each PCR's temperature. Overrides bind to the template,
+full oligos, inferred binding domains and selected polymerase, so a changed design
+does not silently reuse the old setting. Unavailable Tm requires an explicit
+setting for enzymes without a fixed manufacturer starting temperature.

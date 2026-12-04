@@ -1,6 +1,6 @@
 //! PDF rendering of the same native laboratory instructions used by HTML.
 use super::{DocumentaryKind, Error, GREEN, INK, Layout, PdfReport, preflight};
-use crate::output::bench_protocol::{BenchProtocol, duration, reaction_rows, topology};
+use crate::output::bench_protocol::{BenchProtocol, program_rows, reaction_rows, topology};
 
 pub(crate) fn export(document: &BenchProtocol<'_, '_>) -> Result<PdfReport, Error> {
     let checked = document.checked;
@@ -27,12 +27,8 @@ pub(crate) fn export(document: &BenchProtocol<'_, '_>) -> Result<PdfReport, Erro
         }
     }
     layout.heading("DNA")?;
-    for (_, input) in checked.starting_materials() {
-        layout.paragraph(&format!(
-            "{} | {} bp",
-            input.molecule.name,
-            input.molecule.sequence.len()
-        ))?;
+    for name in document.starting_dna() {
+        layout.paragraph(&name)?;
     }
     if !document.primers.is_empty() {
         layout.heading("Primers")?;
@@ -64,21 +60,12 @@ pub(crate) fn export(document: &BenchProtocol<'_, '_>) -> Result<PdfReport, Erro
                 &[0.44, 0.24, 0.32],
             )?;
         }
-        for cycle in &stage.program {
-            if cycle.repeat > 1 {
-                layout.paragraph(&format!("{} cycles", cycle.repeat))?;
-            }
-            let rows = cycle
-                .steps
-                .iter()
-                .map(|step| {
-                    vec![
-                        step.temperature.clone(),
-                        duration(step.seconds_min, step.seconds_max),
-                    ]
-                })
-                .collect::<Vec<_>>();
-            layout.table(&["Temperature", "Time"], &rows, &[0.65, 0.35])?;
+        if !stage.program.is_empty() {
+            layout.table(
+                &["Cycles", "Temperature", "Time"],
+                &program_rows(&stage.program),
+                &[0.15, 0.50, 0.35],
+            )?;
         }
         for (index, instruction) in stage.instructions.iter().enumerate() {
             layout.paragraph(&format!("{}. {instruction}", index + 1))?;
@@ -102,10 +89,7 @@ pub(crate) fn export(document: &BenchProtocol<'_, '_>) -> Result<PdfReport, Erro
         layout.heading("Protocols")?;
         for reference in &document.references {
             layout.paragraph_size(
-                &format!(
-                    "{} ({})\n{}",
-                    reference.title, reference.catalog_id, reference.url
-                ),
+                &format!("{}\n{}", reference.label(), reference.url),
                 9.0,
                 INK,
             )?;

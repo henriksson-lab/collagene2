@@ -162,7 +162,6 @@ pub(super) fn golden_gate(
     }
     stage.reaction = Some(Reaction::new(ul(20)?, reagents)?);
     stage.setup.push("Use purified DNA inputs and fresh, fully thawed T4 ligase buffer; mix the buffer well to dissolve any precipitate.".into());
-    stage.setup.push("The NEBridge kit supplies both its restriction enzyme and ligase; shared free-enzyme choices do not replace the kit contents.".into());
     if inserts == 1 {
         stage.program.push(Cycle::once(temp, 300, 300));
     } else {

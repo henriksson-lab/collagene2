@@ -1,4 +1,4 @@
-//! Supplier-specific ready-mix PCR recipes; no proprietary buffer Ta is inferred.
+//! Supplier-specific PCR recipes using the same binding/Ta projection as the editor.
 use super::*;
 use crate::{planning::workflow::lab_settings::PcrPolymerase, sequence::analysis::Primer};
 struct Profile {
@@ -12,7 +12,6 @@ struct Profile {
     cycles: u16,
     denature_temp: &'static str,
     denature_seconds: u32,
-    anneal: &'static str,
     anneal_seconds: u32,
     extension_min: u32,
     extension_max: u32,
@@ -31,7 +30,7 @@ fn profile(enzyme: PcrPolymerase) -> Profile {
         cycles: 30,
         denature_temp: "98 °C",
         denature_seconds: 10,
-        anneal: "Ta — choose for Q5",
+
         anneal_seconds: 20,
         extension_min: 20,
         extension_max: 30,
@@ -48,7 +47,7 @@ fn profile(enzyme: PcrPolymerase) -> Profile {
             profile.catalog = "M0531";
             profile.url = "https://www.neb.com/en/protocols/protocol-phusion-high-fidelity-pcr-master-mix-with-hf-buffer-m0531";
             profile.template = "Plasmid-derived: 1 pg–10 ng; genomic: 50–250 ng";
-            profile.anneal = "Ta — choose for Phusion HF";
+
             profile.extension_min = 15;
             profile.final_min = 300;
             profile.final_max = 600;
@@ -57,7 +56,7 @@ fn profile(enzyme: PcrPolymerase) -> Profile {
             profile.catalog = "F-531";
             profile.url = "https://documents.thermofisher.com/TFS-Assets/LSG/manuals/MAN0012771_Phusion_HiFi_PCR_MasterMix_100rxn_UG.pdf";
             profile.template = "Plasmid-derived: 1 pg–10 ng; genomic: 50–250 ng";
-            profile.anneal = "Ta — choose for Phusion HF";
+
             profile.extension_min = 15;
             profile.final_min = 300;
             profile.final_max = 600;
@@ -66,7 +65,7 @@ fn profile(enzyme: PcrPolymerase) -> Profile {
             profile.catalog = "12368010";
             profile.url = "https://documents.thermofisher.com/TFS-Assets/LSG/manuals/MAN0018860_Platinum_SuperFi_II_PCR_MM_UG.pdf";
             profile.template = "Plasmid-derived: 0.1–10 ng; genomic: 5–100 ng";
-            profile.anneal = "60 °C";
+
             profile.anneal_seconds = 10;
             profile.extension_min = 15;
             profile.final_min = 300;
@@ -80,7 +79,7 @@ fn profile(enzyme: PcrPolymerase) -> Profile {
             profile.initial_seconds = 180;
             profile.denature_temp = "95 °C";
             profile.denature_seconds = 30;
-            profile.anneal = "Ta = lower primer Tm − 5 °C";
+
             profile.anneal_seconds = 30;
             profile.extension_min = 60;
             profile.extension_max = 60;
@@ -97,7 +96,7 @@ fn profile(enzyme: PcrPolymerase) -> Profile {
             profile.initial_seconds = 180;
             profile.cycles = 25;
             profile.denature_seconds = 20;
-            profile.anneal = "65 °C";
+
             profile.anneal_seconds = 15;
             profile.extension_min = 30;
             profile.extension_max = 60;
@@ -122,8 +121,9 @@ pub(super) fn stage(
     template: &Source,
     forward: &Primer,
     reverse: &Primer,
-    settings: &LabSettings,
+    workflow: &Workflow,
 ) -> Result<Stage, Error> {
+    let settings = &workflow.lab_settings;
     let Some(product) = report.product(index) else {
         return Ok(Stage::unsupported(
             index,
@@ -133,7 +133,64 @@ pub(super) fn stage(
     };
     let polymerase = settings.pcr_polymerase;
     let profile = profile(polymerase);
-    let mut stage = Stage::new(index, format!("PCR — {}", polymerase.label()));
+    let target = source_name(plan, report, template, index);
+    let target = match template {
+        Source::Input(id) => workflow
+            .component(id)
+            .ok()
+            .filter(|component| {
+                source(plan, report, template, index)
+                    .is_some_and(|m| component.start != 0 || component.end != m.sequence.len())
+            })
+            .map(|component| {
+                let length = source(plan, report, template, index)
+                    .map(|m| m.sequence.len())
+                    .unwrap_or(component.end)
+                    .max(1);
+                let end = component.end.saturating_sub(1) % length + 1;
+                format!("{target} ({}–{end})", component.start + 1)
+            })
+            .unwrap_or(target),
+        _ => target,
+    };
+    let title = format!("PCR of {target}");
+    let (a, b) = if matches!(
+        plan.steps.get(index),
+        Some(Operation::Pcr {
+            template_strand: crate::chemistry::Strand::Bottom,
+            ..
+        })
+    ) {
+        (reverse, forward)
+    } else {
+        (forward, reverse)
+    };
+    let binding_options = match plan.steps.get(index) {
+        Some(Operation::PcrWithMismatches { options, .. }) => options.binding.clone(),
+        _ => Default::default(),
+    };
+    let request = crate::planning::workflow::primer_analysis::Request {
+        workflow: workflow.clone(),
+        source: template.clone(),
+        forward: crate::planning::workflow::preparation::OrderedPrimer::from_primer(a)
+            .map_err(Error::Format)?,
+        reverse: crate::planning::workflow::preparation::OrderedPrimer::from_primer(b)
+            .map_err(Error::Format)?,
+        conditions: Default::default(),
+        binding_options,
+    };
+    let analysis = match request.execute() {
+        Ok(analysis) => analysis,
+        Err(error) => return Ok(Stage::unsupported(index, &title, &error)),
+    };
+    let Some(annealing) = analysis.annealing_temperature(settings) else {
+        return Ok(Stage::unsupported(
+            index,
+            &title,
+            &format!("Set the annealing temperature for {title}."),
+        ));
+    };
+    let mut stage = Stage::new(index, title);
     stage.sources.push(Reference::new(
         profile.catalog,
         polymerase.label(),
@@ -164,41 +221,28 @@ pub(super) fn stage(
             Reagent::variable(source_name(plan, report, template, index), profile.template),
         ],
     )?);
-    let start_text = if polymerase == PcrPolymerase::NebQ5HotStartMasterMix {
-        "Mix the PCR reagents gently; this hot-start formulation needs no separate activation incubation."
-    } else if matches!(
+    let start_text = if matches!(
         polymerase,
         PcrPolymerase::NebPhusionHfMasterMix | PcrPolymerase::ThermoPhusionHfMasterMix
     ) {
-        "Assemble on ice and add the Phusion master mix last. Mix gently and spin briefly."
+        "Assemble on ice, adding the Phusion master mix last."
     } else {
-        "Assemble the PCR reaction on ice, mix gently and spin briefly."
+        "Assemble on ice."
     };
     stage.setup.push(start_text.into());
-    if matches!(
-        polymerase,
-        PcrPolymerase::NebQ5MasterMix
-            | PcrPolymerase::NebQ5HotStartMasterMix
-            | PcrPolymerase::NebPhusionHfMasterMix
-    ) {
+    if let Some(url) = polymerase.calculator_url() {
         stage.sources.push(Reference::new(
             "",
-            "NEB annealing-temperature calculator",
-            "https://tmcalculator.neb.com/",
+            if url.contains("neb.com") {
+                "NEB Tm Calculator"
+            } else {
+                "Thermo Fisher Tm calculator"
+            },
+            url,
         ));
-        stage.setup.push("Set Ta using the selected polymerase and the template-binding primer sequences in the NEB calculator.".into());
-    } else if polymerase == PcrPolymerase::ThermoPhusionHfMasterMix {
-        stage.sources.push(Reference::new(
-            "",
-            "Thermo Fisher annealing-temperature calculator",
-            "https://www.thermofisher.com/tmcalculator",
-        ));
-        stage.setup.push(
-            "Set Ta for Phusion HF with the Thermo Fisher calculator or a temperature gradient."
-                .into(),
-        );
-    } else if polymerase == PcrPolymerase::ThermoDreamTaqMasterMix {
-        stage.setup.push("Set Ta five degrees below the lower template-binding primer Tm; use a gradient if necessary.".into());
+    }
+    if annealing.estimated && polymerase != PcrPolymerase::ThermoDreamTaqMasterMix {
+        stage.sources.push(Reference::new("","Q5/Phusion annealing-temperature estimate","https://support.snapgene.com/hc/en-us/articles/10242720499220-Can-I-configure-SnapGene-to-show-primer-Tm-values-suitable-for-PCR-polymerases-such-as-Phusion-Phire-and-Q5"));
     }
     let mut low = extension(product.sequence.len(), profile.extension_min)?;
     let mut high = extension(product.sequence.len(), profile.extension_max)?;
@@ -227,7 +271,7 @@ pub(super) fn stage(
                     profile.denature_seconds,
                 ),
                 Incubation::new(
-                    profile.anneal,
+                    annealing.label(),
                     profile.anneal_seconds,
                     profile.anneal_seconds,
                 ),

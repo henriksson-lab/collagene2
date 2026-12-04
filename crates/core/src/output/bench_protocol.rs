@@ -3,7 +3,7 @@
 use super::lab_protocol::{self, LabProtocol, Reaction, Reference};
 use crate::{
     chemistry::DuplexSummary,
-    planning::{oligos, workflow::lab_settings::LabSettings},
+    planning::{oligos, workflow::Workflow},
     verification::{
         evidence::PhysicalProcessingEvidence,
         output::{CheckedProtocol, escape_html},
@@ -104,6 +104,26 @@ pub(crate) fn reaction_rows(reaction: &Reaction) -> Vec<Vec<String>> {
     rows
 }
 
+/// One grid for the complete thermal program; blank cycle cells continue a block.
+pub(crate) fn program_rows(program: &[lab_protocol::Cycle]) -> Vec<Vec<String>> {
+    program
+        .iter()
+        .flat_map(|cycle| {
+            cycle.steps.iter().enumerate().map(move |(index, step)| {
+                vec![
+                    if index == 0 {
+                        format!("{}×", cycle.repeat)
+                    } else {
+                        String::new()
+                    },
+                    step.temperature.clone(),
+                    duration(step.seconds_min, step.seconds_max),
+                ]
+            })
+        })
+        .collect()
+}
+
 fn fasta_record(output: &mut String, name: &str, sequence: &str) -> Result<(), Error> {
     let charge = sequence
         .len()
@@ -132,8 +152,8 @@ fn fasta_record(output: &mut String, name: &str, sequence: &str) -> Result<(), E
 }
 
 impl<'a, 'p> BenchProtocol<'a, 'p> {
-    pub fn new(checked: &'a CheckedProtocol<'p>, settings: &LabSettings) -> Result<Self, Error> {
-        let lab = lab_protocol::build(checked.plan(), checked.report(), settings)?;
+    pub fn new(checked: &'a CheckedProtocol<'p>, workflow: &Workflow) -> Result<Self, Error> {
+        let lab = lab_protocol::build(checked.plan(), checked.report(), workflow)?;
         let orders = oligos::build(
             checked.plan(),
             checked.target(),
@@ -189,6 +209,27 @@ impl<'a, 'p> BenchProtocol<'a, 'p> {
         };
         document.collect_alternatives()?;
         Ok(document)
+    }
+
+    pub fn starting_dna(&self) -> Vec<String> {
+        let mut identities = BTreeSet::new();
+        let mut names = std::collections::BTreeMap::<String, usize>::new();
+        let mut result = Vec::new();
+        for (_, input) in self.checked.starting_materials() {
+            let molecule = &input.molecule;
+            // Preserve distinct material metadata even when names/bases agree.
+            if !identities.insert(molecule.revision()) {
+                continue;
+            }
+            let count = names.entry(molecule.name.clone()).or_default();
+            *count += 1;
+            result.push(if *count == 1 {
+                molecule.name.clone()
+            } else {
+                format!("{} ({count})", molecule.name)
+            });
+        }
+        result
     }
 
     fn collect_alternatives(&mut self) -> Result<(), Error> {
@@ -369,14 +410,8 @@ impl<'a, 'p> BenchProtocol<'a, 'p> {
             body.push_str("</ul></aside>");
         }
         body.push_str("<h2>DNA</h2><ul>");
-        for (_, input) in self.checked.starting_materials() {
-            write!(
-                body,
-                "<li>{} · {} bp</li>",
-                e(&input.molecule.name),
-                input.molecule.sequence.len()
-            )
-            .map_err(|_| Error::TooLarge)?;
+        for name in self.starting_dna() {
+            write!(body, "<li>{}</li>", e(&name)).map_err(|_| Error::TooLarge)?;
         }
         body.push_str("</ul>");
         if !self.primers.is_empty() {
@@ -413,22 +448,12 @@ impl<'a, 'p> BenchProtocol<'a, 'p> {
                     &reaction_rows(reaction),
                 );
             }
-            for cycle in &stage.program {
-                if cycle.repeat > 1 {
-                    write!(body, "<p><strong>{} cycles</strong></p>", cycle.repeat)
-                        .map_err(|_| Error::TooLarge)?;
-                }
-                let rows = cycle
-                    .steps
-                    .iter()
-                    .map(|step| {
-                        vec![
-                            step.temperature.clone(),
-                            duration(step.seconds_min, step.seconds_max),
-                        ]
-                    })
-                    .collect::<Vec<_>>();
-                html_table(&mut body, &["Temperature", "Time"], &rows);
+            if !stage.program.is_empty() {
+                html_table(
+                    &mut body,
+                    &["Cycles", "Temperature", "Time"],
+                    &program_rows(&stage.program),
+                );
             }
             if !stage.instructions.is_empty() {
                 body.push_str("<ol>");
@@ -468,10 +493,9 @@ impl<'a, 'p> BenchProtocol<'a, 'p> {
                 if reference.url.starts_with("https://") || reference.url.starts_with("http://") {
                     write!(
                         body,
-                        "<li><a href=\"{}\">{}</a> ({})</li>",
+                        "<li><a href=\"{}\">{}</a></li>",
                         e(&reference.url),
-                        e(&reference.title),
-                        e(&reference.catalog_id)
+                        e(&reference.label())
                     )
                     .map_err(|_| Error::TooLarge)?;
                 }
@@ -529,6 +553,81 @@ mod tests {
     use super::*;
     use collagene_protocol_units::Rational;
 
+    #[test]
+    fn repeated_captures_list_one_starting_dna_without_size() {
+        use crate::{
+            planning::{
+                plan::{Operation, Source},
+                workflow::Workflow,
+            },
+            sequence::analysis::Primer,
+        };
+        use collagene_model::{Molecule, Sequence, Topology};
+        let bases = "AGTCCGATGCTACGTAGGACTTCAGACCTGTAGATCGTCAGTACCGATGACCTTGCAATCGGACTTACGATCGA";
+        let molecule = Molecule::dna("pCG_demo", bases, Topology::Linear).unwrap();
+        let mut workflow = Workflow::new("Example".into());
+        for document in ["first", "second"] {
+            workflow
+                .capture(&molecule, document.into(), "event".into(), None, false)
+                .unwrap();
+        }
+        workflow.builder = None;
+        let reverse = Sequence::dna(&bases[bases.len() - 20..])
+            .unwrap()
+            .reverse_complement()
+            .unwrap();
+        workflow.plan.steps = workflow
+            .plan
+            .inputs
+            .iter()
+            .map(|input| Operation::Pcr {
+                template: Source::Input(input.id.clone()),
+                forward: Primer::new("demo_f", &bases[..20], "").unwrap(),
+                reverse: Primer::new("demo_r", reverse.as_str(), "").unwrap(),
+                template_strand: crate::chemistry::Strand::Top,
+                parental_template_treatment: None,
+            })
+            .collect();
+        workflow.plan.target_revision = molecule.revision();
+        let checked = CheckedProtocol::new(&workflow.plan, &molecule);
+        let document = BenchProtocol::new(&checked, &workflow).unwrap();
+        assert_eq!(document.starting_dna(), vec!["pCG_demo"]);
+        let html = document.html().unwrap();
+        assert!(html.contains("<h2>DNA</h2><ul><li>pCG_demo</li></ul>"));
+        assert!(!html.contains("Ta —"));
+        assert!(html.contains("PCR of pCG_demo"));
+    }
+    #[test]
+    fn whole_pcr_program_is_one_cycle_grouped_grid() {
+        use lab_protocol::{Cycle, Incubation};
+        let incubation = |temperature: &str, min, max| Incubation {
+            temperature: temperature.into(),
+            seconds_min: min,
+            seconds_max: max,
+        };
+        let once = |temperature: &str, min, max| Cycle {
+            repeat: 1,
+            steps: vec![incubation(temperature, min, max)],
+        };
+        let rows = program_rows(&[
+            once("98 °C", 30, 30),
+            Cycle {
+                repeat: 30,
+                steps: vec![
+                    incubation("98 °C", 10, 10),
+                    incubation("64 °C", 20, 20),
+                    incubation("72 °C", 30, 30),
+                ],
+            },
+            once("72 °C", 120, 120),
+            once("4 °C", 0, 0),
+        ]);
+        assert_eq!(rows.len(), 6);
+        assert_eq!(rows[1], vec!["30×", "98 °C", "10 s"]);
+        assert_eq!(rows[2], vec!["", "64 °C", "20 s"]);
+        assert_eq!(rows[3][0], "");
+        assert_eq!(rows[5], vec!["1×", "4 °C", "Hold"]);
+    }
     #[test]
     fn declared_reaction_volumes_are_displayed_without_rounding() {
         let value = |numerator, denominator| {

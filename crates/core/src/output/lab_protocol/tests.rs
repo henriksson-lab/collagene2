@@ -57,6 +57,13 @@ fn pcr(molecule: &Molecule) -> Operation {
         parental_template_treatment: None,
     }
 }
+fn workflow(plan: &DesignPlan, settings: &LabSettings) -> crate::planning::workflow::Workflow {
+    let mut workflow = crate::planning::workflow::Workflow::new(plan.name.clone());
+    workflow.plan = plan.clone();
+    workflow.builder = None;
+    workflow.lab_settings = settings.clone();
+    workflow
+}
 fn report(plan: &DesignPlan) -> VerificationReport {
     verify(plan, &plan.inputs[0].molecule)
 }
@@ -143,12 +150,30 @@ fn pcr_extension_is_length_derived_and_uses_selected_kit() {
         unreachable!()
     };
     let mut settings = LabSettings::default();
-    let q5 = pcr::stage(&plan, &report, 0, template, forward, reverse, &settings).unwrap();
+    let q5 = pcr::stage(
+        &plan,
+        &report,
+        0,
+        template,
+        forward,
+        reverse,
+        &workflow(&plan, &settings),
+    )
+    .unwrap();
     assert_eq!(q5.program[1].steps[2].seconds_min, 51);
     assert_eq!(q5.program[1].steps[2].seconds_max, 76);
     assert_eq!(q5.reaction.unwrap().water.available, ul(20).unwrap());
     settings.pcr_polymerase = PcrPolymerase::KapaHiFiHotStartReadyMix;
-    let kapa = pcr::stage(&plan, &report, 0, template, forward, reverse, &settings).unwrap();
+    let kapa = pcr::stage(
+        &plan,
+        &report,
+        0,
+        template,
+        forward,
+        reverse,
+        &workflow(&plan, &settings),
+    )
+    .unwrap();
     assert_eq!(kapa.program[1].repeat, 25);
     assert_eq!(kapa.program[1].steps[2].seconds_min, 76);
     assert_eq!(kapa.program.last().unwrap().steps[0].temperature, "4 °C");
@@ -161,7 +186,16 @@ fn pcr_extension_is_length_derived_and_uses_selected_kit() {
         Rational::new(3, 4).unwrap()
     );
     settings.pcr_polymerase = PcrPolymerase::ThermoPlatinumSuperFiIIMasterMix;
-    let superfi = pcr::stage(&plan, &report, 0, template, forward, reverse, &settings).unwrap();
+    let superfi = pcr::stage(
+        &plan,
+        &report,
+        0,
+        template,
+        forward,
+        reverse,
+        &workflow(&plan, &settings),
+    )
+    .unwrap();
     assert_eq!(superfi.program[1].steps[1].temperature, "60 °C");
 }
 #[test]
@@ -346,7 +380,7 @@ fn parental_treatment_is_not_omitted_and_fastdigest_traces_prepared_pcr() {
     }
     let mut plan = plan(molecule, vec![operation]);
     let report = report(&plan);
-    let protocol = build(&plan, &report, &LabSettings::default()).unwrap();
+    let protocol = build(&plan, &report, &workflow(&plan, &LabSettings::default())).unwrap();
     assert_eq!(protocol.stages.len(), 2);
     assert!(protocol.stages[1].title.contains("DpnI"));
     assert_eq!(protocol.stages[1].step_index, 0);

@@ -193,6 +193,7 @@ fn PairControls(handle: Handle, id: String) -> impl IntoView {
             </div>
         }).collect_view()}
         <Show when=move ||!edit_error.get().is_empty()><p class="error">{edit_error}</p></Show>
+        <AnnealingControls handle analysis/>
         <PairAnalysisStatus analysis/>
     </section>}
 }
@@ -215,6 +216,7 @@ fn GeneratedPair(handle: Handle, index: usize) -> impl IntoView {
             })}
             <PrimerMetrics analysis index=if forward {0} else {1}/>
         </div>}).collect_view()}
+        <AnnealingControls handle analysis/>
         <PairAnalysisStatus analysis/>
     </section>}
 }
@@ -268,6 +270,62 @@ fn PrimerSequenceContent(
             sequence.into_any()
         }
     }
+}
+
+#[component]
+pub(in crate::workflow) fn AnnealingControls(
+    handle: Handle,
+    analysis: PairAnalysis,
+) -> impl IntoView {
+    let temperature = move || {
+        analysis
+            .report
+            .get()
+            .and_then(|report| report.annealing_temperature(&handle.data().lab_settings))
+    };
+    let edit = move |event| {
+        let input = event_target::<web_sys::HtmlInputElement>(&event);
+        let previous = temperature()
+            .map(|value| format!("{}", f64::from(value.deci_c) / 10.))
+            .unwrap_or_default();
+        let Some(key) = analysis
+            .report
+            .get_untracked()
+            .and_then(|report| report.annealing_key())
+        else {
+            input.set_value(&previous);
+            return;
+        };
+        let value = input.value();
+        let parsed = if value.trim().is_empty() {
+            Ok(None)
+        } else {
+            value
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite() && (20.0..=80.0).contains(v))
+                .map(|v| Some((v * 10.).round() as i16))
+                .ok_or_else(|| "Use an annealing temperature from 20 to 80 °C.".to_string())
+        };
+        let result = parsed.and_then(|value| {
+            handle.edit(|workflow| workflow.lab_settings.set_pcr_temperature(key, value))
+        });
+        if let Err(error) = result {
+            input.set_value(&previous);
+            handle.error(error);
+        }
+    };
+    view! {<div class="wf-pcr-temperature">
+        <label>"Annealing"<input type="number" min="20" max="80" step="0.1" aria-label="PCR annealing temperature" on:change=edit
+            disabled=move ||analysis.report.get().is_none()
+            prop:value=move ||temperature().map(|value|format!("{}",f64::from(value.deci_c)/10.)).unwrap_or_default()
+            title=move ||temperature().map(|value|if value.overridden {"Custom annealing temperature"}else if value.estimated {"Estimated annealing temperature"}else{"Polymerase default annealing temperature"}).unwrap_or("Annealing temperature required")/>
+            "°C"
+        </label>
+        <Show when=move ||temperature().is_some_and(|value|value.overridden)><button class="text-tool" title="Use automatic annealing temperature" aria-label="Reset annealing temperature"
+            on:click=move |_|{if let Some(key)=analysis.report.get_untracked().and_then(|report|report.annealing_key()){handle.apply(|workflow|workflow.lab_settings.set_pcr_temperature(key,None));}}>"↺"</button></Show>
+        {move ||handle.data().lab_settings.pcr_polymerase.calculator_url().map(|url|view!{<a href=url target="_blank" rel="noopener noreferrer">{if url.contains("neb.com") {"NEB Tm Calculator"}else{"Tm calculator"}}</a>})}
+    </div>}
 }
 
 #[derive(Clone, PartialEq, Eq)]

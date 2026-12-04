@@ -7248,3 +7248,13 @@ region within the full editable oligo, and generate tube-friendly primer names
 complete. Native compilation and 53 focused checks pass; user product review
 remains. Unsupported kit-specific setups remain explicit
 rather than borrowing an unrelated manufacturer's recipe.
+
+
+PCR protocol refinement: replace unresolved annealing-temperature placeholders
+with polymerase-specific starting estimates and editable per-PCR settings. Bind
+manual settings to the current source, full oligos, inferred binding domains and
+polymerase. Include an optional NEB calculator link. Use one cycle-grouped table
+per thermal program in both HTML and PDF; identify targets in step headings and
+list repeated starting-DNA snapshots once without their size. Current source uses
+workflow 10/session 5/worker 168; native compilation and 55 focused checks pass.
+User product review remains.

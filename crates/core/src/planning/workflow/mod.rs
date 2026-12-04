@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 
 pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BASES: usize = 500_000;
-const MAGIC: &[u8] = b"CG2WORKFLOW\x09";
+const MAGIC: &[u8] = b"CG2WORKFLOW\x0a";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -957,6 +957,7 @@ impl Workflow {
         }
     }
     pub fn validate_structure(&self) -> Result<(), String> {
+        self.lab_settings.validate()?;
         self.validate_topo_preparations()?;
         if let Some(context) = &self.source_context {
             crate::material::workflow_sources::validate_context(context)

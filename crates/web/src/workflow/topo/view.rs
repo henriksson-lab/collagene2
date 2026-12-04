@@ -359,6 +359,7 @@ pub(in crate::workflow) fn TopoControls(handle: Handle) -> impl IntoView {
                         </div>
                     }/>
                 </div>
+                <crate::workflow::primers::view::AnnealingControls handle analysis/>
                 <Show when=move||!issue.get().is_empty()><span class="wf-method-error" role="status">{issue}</span></Show>
             </details>
             <label>"Product path"<select on:change=choose prop:value=move||{

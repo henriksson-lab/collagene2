@@ -10,7 +10,7 @@ mod tests;
 use crate::{
     planning::{
         plan::{DesignPlan, Operation, Source},
-        workflow::lab_settings::LabSettings,
+        workflow::{Workflow, lab_settings::LabSettings},
     },
     verification::evidence::VerificationReport,
 };
@@ -26,6 +26,13 @@ pub(crate) struct Reference {
     pub accessed: String,
 }
 impl Reference {
+    pub(super) fn label(&self) -> String {
+        if self.catalog_id.is_empty() {
+            self.title.clone()
+        } else {
+            format!("{} ({})", self.title, self.catalog_id)
+        }
+    }
     fn new(catalog: &str, title: &str, url: &str) -> Self {
         Self {
             title: title.into(),
@@ -300,15 +307,16 @@ fn cleanup(stage: &mut Stage, length: usize) {
 pub(crate) fn build(
     plan: &DesignPlan,
     report: &VerificationReport,
-    settings: &LabSettings,
+    workflow: &Workflow,
 ) -> Result<LabProtocol, Error> {
+    let settings = &workflow.lab_settings;
     if report.plan_revision != plan.revision() || report.planned_steps != plan.steps.len() {
         return Err(bad("Laboratory instructions belong to another workflow."));
     }
     settings.validate_for_plan(plan).map_err(Error::Format)?;
     let mut stages = Vec::new();
     for (index, operation) in plan.steps.iter().enumerate() {
-        let stage = match operation {
+        let mut stage = match operation {
             Operation::Pcr {
                 template,
                 forward,
@@ -320,7 +328,7 @@ pub(crate) fn build(
                 forward,
                 reverse,
                 ..
-            } => pcr::stage(plan, report, index, template, forward, reverse, settings)?,
+            } => pcr::stage(plan, report, index, template, forward, reverse, workflow)?,
             Operation::ProfiledOverlap {
                 fragments, options, ..
             }
@@ -422,6 +430,90 @@ pub(crate) fn build(
                 "Add the enzyme and reaction conditions for this resection.",
             ),
         };
+        let name = |source: &Source| source_name(plan, report, source, index);
+        let parts = |sources: Vec<&Source>| {
+            sources
+                .into_iter()
+                .map(name)
+                .collect::<Vec<_>>()
+                .join(" + ")
+        };
+        match operation {
+            Operation::Pcr { .. } | Operation::PcrWithMismatches { .. } => (),
+            Operation::ProfiledOverlap {
+                fragments, options, ..
+            }
+            | Operation::HomologyAssembly {
+                fragments, options, ..
+            }
+            | Operation::HomologyAnnealing {
+                fragments, options, ..
+            } => {
+                let method = match options.method {
+                    crate::cloning::overlap::profiles::OverlapMethod::Gibson => "Gibson assembly",
+                    crate::cloning::overlap::profiles::OverlapMethod::HiFi => "HiFi assembly",
+                    crate::cloning::overlap::profiles::OverlapMethod::InFusion => {
+                        "In-Fusion assembly"
+                    }
+                };
+                stage.title = format!(
+                    "{method} of {}",
+                    parts(fragments.iter().map(|f| &f.source).collect())
+                );
+            }
+            Operation::GoldenGate { templates, .. }
+            | Operation::SelectedGoldenGate { templates, .. } => {
+                stage.title = format!(
+                    "Golden Gate assembly of {}",
+                    parts(templates.iter().collect())
+                )
+            }
+            Operation::Topo { .. }
+            | Operation::CheckedTopo { .. }
+            | Operation::TopoActions { .. } => {
+                stage.title = format!("TOPO cloning of {}", plan.name)
+            }
+            Operation::RecombineReference { .. }
+            | Operation::MultiSiteRecombineReference { .. }
+            | Operation::PhysicalRecombine { .. } => {
+                stage.title = format!("Recombination for {}", plan.name)
+            }
+            Operation::Ligate { fragments, .. } => {
+                stage.title = format!(
+                    "Ligation of {}",
+                    parts(fragments.iter().map(|f| &f.source).collect())
+                )
+            }
+            Operation::Digest { template, .. }
+            | Operation::CatalogDigest { template, .. }
+            | Operation::CheckedDigest { template, .. } => {
+                stage.title = format!("Digest of {}", name(template))
+            }
+            Operation::TreatEnds {
+                template,
+                treatment,
+            } => {
+                stage.title = format!(
+                    "{} {}",
+                    if *treatment == crate::chemistry::EndTreatment::Phosphorylate {
+                        "Phosphorylate"
+                    } else {
+                        "Dephosphorylate"
+                    },
+                    name(template)
+                )
+            }
+            Operation::RepairEnds { template, .. } => {
+                stage.title = format!("Repair ends of {}", name(template))
+            }
+            Operation::Tail3Prime { template, .. } => {
+                stage.title = format!("Add 3′ tails to {}", name(template))
+            }
+            Operation::AnnealOligos { top, bottom, .. } => {
+                stage.title = format!("Anneal {}", parts(vec![top, bottom]))
+            }
+            _ => (),
+        }
         stages.push(stage);
         let parental = match operation {
             Operation::Pcr {

@@ -470,7 +470,7 @@ mod workflow_protocol_tests {
                     "10 µL",
                     "50 °C",
                     "NEB Q5",
-                    "cycles",
+                    "Cycles",
                     "Sequence 5′→3′",
                 ] {
                     assert!(
@@ -480,6 +480,15 @@ mod workflow_protocol_tests {
                 }
                 assert!(!html.contains("Sequence and step checks passed"));
                 assert!(!html.contains("Source identities"));
+                assert!(!html.contains("Ta —"));
+                assert!(html.contains("PCR of Part 731 (26–135)"));
+                assert!(html.contains("https://tmcalculator.neb.com/"));
+                for section in html.split("<section>").skip(1) {
+                    let section = section.split("</section>").next().unwrap();
+                    if section.contains("PCR of ") {
+                        assert_eq!(section.matches("<th scope=\"col\">Cycles</th>").count(), 1);
+                    }
+                }
             } else {
                 assert!(bytes.as_slice().starts_with(b"%PDF-"));
             }

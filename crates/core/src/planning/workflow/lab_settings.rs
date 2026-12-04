@@ -54,8 +54,151 @@ pub struct LabSettings {
     pub restriction_supplier: RestrictionSupplier,
     pub phosphatase: Phosphatase,
     pub kinase: Kinase,
+    #[serde(
+        deserialize_with = "collagene_model::decode::bounded_vec::<_, AnnealingOverride, 256>"
+    )]
+    pub pcr_annealing: Vec<AnnealingOverride>,
+}
+/// An explicit setting for one template/oligo pair and selected polymerase.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct AnnealingOverride {
+    pub binding_key: String,
+    pub polymerase: PcrPolymerase,
+    pub temperature_deci_c: i16,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AnnealingTemperature {
+    pub deci_c: i16,
+    pub estimated: bool,
+    pub overridden: bool,
+}
+impl AnnealingTemperature {
+    pub fn label(self) -> String {
+        if self.deci_c % 10 == 0 {
+            format!("{} °C", self.deci_c / 10)
+        } else {
+            format!("{:.1} °C", f64::from(self.deci_c) / 10.)
+        }
+    }
+}
+impl PcrPolymerase {
+    pub fn calculator_url(self) -> Option<&'static str> {
+        match self {
+            Self::NebQ5MasterMix | Self::NebQ5HotStartMasterMix | Self::NebPhusionHfMasterMix => {
+                Some("https://tmcalculator.neb.com/")
+            }
+            Self::ThermoPhusionHfMasterMix => Some("https://www.thermofisher.com/tmcalculator"),
+            _ => None,
+        }
+    }
+    fn estimated_annealing(self, paired: [(Option<f64>, usize); 2]) -> Option<(i16, bool)> {
+        match self {
+            Self::ThermoPlatinumSuperFiIIMasterMix => return Some((600, false)),
+            Self::KapaHiFiHotStartReadyMix => return Some((650, false)),
+            _ => (),
+        }
+        let [(Some(a), an), (Some(b), bn)] = paired else {
+            return None;
+        };
+        if !a.is_finite() || !b.is_finite() {
+            return None;
+        }
+        // Independent starting estimate using our SantaLucia Tm, not a
+        // reproduction of the proprietary NEB calculator. SnapGene's published
+        // guidance for Q5/Phusion is +6..12 C above modern duplex Tm; use +9 C,
+        // or +6 C for <=20 nt (NEB's short-primer versus long-primer rule).
+        let temperature = match self {
+            Self::ThermoDreamTaqMasterMix => a.min(b) - 5.,
+            _ => (a + if an <= 20 { 6. } else { 9. })
+                .min(b + if bn <= 20 { 6. } else { 9. })
+                .min(72.),
+        };
+        let value = temperature.round() * 10.;
+        (200.0..=800.0)
+            .contains(&value)
+            .then_some((value as i16, true))
+    }
 }
 impl LabSettings {
+    pub fn annealing_key(source_revision: &str, forward: &str, reverse: &str) -> String {
+        let pair = if forward <= reverse {
+            [forward, reverse]
+        } else {
+            [reverse, forward]
+        };
+        let mut hash = blake3::Hasher::new();
+        for part in ["pcr-temperature-1", source_revision, pair[0], pair[1]] {
+            hash.update(&(part.len() as u64).to_le_bytes());
+            hash.update(part.as_bytes());
+        }
+        hash.finalize().to_hex().to_string()
+    }
+    pub fn validate(&self) -> Result<(), String> {
+        if self.pcr_annealing.len() > 256 {
+            return Err("Too many PCR temperature settings.".into());
+        }
+        let mut keys = std::collections::BTreeSet::new();
+        for entry in &self.pcr_annealing {
+            if entry.binding_key.len() != 64
+                || !entry
+                    .binding_key
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+                || !(200..=800).contains(&entry.temperature_deci_c)
+                || !keys.insert((&entry.binding_key, entry.polymerase.key()))
+            {
+                return Err("Invalid PCR annealing temperature setting.".into());
+            }
+        }
+        Ok(())
+    }
+    pub fn set_pcr_temperature(
+        &mut self,
+        key: String,
+        temperature: Option<i16>,
+    ) -> Result<(), String> {
+        let mut settings = self.clone();
+        settings
+            .pcr_annealing
+            .retain(|entry| entry.binding_key != key || entry.polymerase != self.pcr_polymerase);
+        if let Some(temperature_deci_c) = temperature {
+            settings.pcr_annealing.push(AnnealingOverride {
+                binding_key: key,
+                polymerase: self.pcr_polymerase,
+                temperature_deci_c,
+            });
+        }
+        settings.validate()?;
+        *self = settings;
+        Ok(())
+    }
+    pub fn pcr_temperature(
+        &self,
+        key: &str,
+        paired: [(Option<f64>, usize); 2],
+    ) -> Option<AnnealingTemperature> {
+        if let Some(entry) = self
+            .pcr_annealing
+            .iter()
+            .find(|entry| entry.binding_key == key && entry.polymerase == self.pcr_polymerase)
+        {
+            return Some(AnnealingTemperature {
+                deci_c: entry.temperature_deci_c,
+                estimated: false,
+                overridden: true,
+            });
+        }
+        self.pcr_polymerase
+            .estimated_annealing(paired)
+            .map(|(deci_c, estimated)| AnnealingTemperature {
+                deci_c,
+                estimated,
+                overridden: false,
+            })
+    }
+
     pub fn validate_for_plan(
         &self,
         plan: &crate::planning::plan::DesignPlan,
@@ -66,6 +209,7 @@ impl LabSettings {
         &self,
         steps: &[crate::planning::plan::Operation],
     ) -> Result<(), String> {
+        self.validate()?;
         use crate::cloning::ligation::tailing::TailingBase;
         use crate::planning::plan::{Operation, Source};
         if !self.pcr_polymerase.adds_a_overhang() {
@@ -101,6 +245,50 @@ impl LabSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn annealing_overrides_are_bound_to_template_pair_and_polymerase() {
+        let mut settings = LabSettings::default();
+        let key = LabSettings::annealing_key("source-a", "ACGT", "TGCA");
+        assert_eq!(key, LabSettings::annealing_key("source-a", "TGCA", "ACGT"));
+        let paired = [(Some(55.2), 24), (Some(58.1), 24)];
+        assert_eq!(settings.pcr_temperature(&key, paired).unwrap().deci_c, 640);
+        settings
+            .set_pcr_temperature(key.clone(), Some(635))
+            .unwrap();
+        assert_eq!(
+            settings.pcr_temperature(&key, paired).unwrap().label(),
+            "63.5 °C"
+        );
+        assert!(
+            settings
+                .set_pcr_temperature(key.clone(), Some(1000))
+                .is_err()
+        );
+        assert_eq!(settings.pcr_temperature(&key, paired).unwrap().deci_c, 635);
+        let changed = LabSettings::annealing_key("source-b", "ACGT", "TGCA");
+        assert!(
+            !settings
+                .pcr_temperature(&changed, paired)
+                .unwrap()
+                .overridden
+        );
+        settings.pcr_polymerase = PcrPolymerase::ThermoPlatinumSuperFiIIMasterMix;
+        assert_eq!(
+            settings
+                .pcr_temperature(&key, [(None, 0); 2])
+                .unwrap()
+                .deci_c,
+            600
+        );
+        settings.pcr_polymerase = PcrPolymerase::NebQ5MasterMix;
+        settings.set_pcr_temperature(key.clone(), None).unwrap();
+        assert!(settings.pcr_temperature(&key, [(None, 0); 2]).is_none());
+        assert!(
+            settings
+                .pcr_temperature(&key, [(Some(f64::NAN), 20); 2])
+                .is_none()
+        );
+    }
     #[test]
     fn reagent_keys_roundtrip_and_missing_choices_are_not_defaulted() {
         for choice in PcrPolymerase::ALL {

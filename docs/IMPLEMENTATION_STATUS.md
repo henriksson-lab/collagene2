@@ -21,14 +21,17 @@ Generated primer names fit 25 characters; the editable full oligo highlights its
 native-derived template-binding region. Method controls sit beside product actions.
 Twenty common Thermo Fisher FastDigest formulations join the shared catalog.
 
-Native server compilation and 53 focused correctness/export/web-model checks pass.
+Native server compilation and 55 focused correctness/export/web-model checks pass.
 Formatting and layout checks pass with 1,915 Rust
-files in 353 directories and no violations or size warnings. Current workflow 9,
-session 4 and worker 167 reject superseded internal formats directly. In-Fusion,
+files in 353 directories and no violations or size warnings. Current workflow 10,
+session 5 and worker 168 reject superseded internal formats directly. In-Fusion,
 TOPO/Gateway kit recipes, BbsI/SapI Golden Gate recipes and larger overlap-kit
 reactions still require their specific setup; they are not relabeled as NEB kits.
-Stock-dependent DNA volumes remain variable, and Q5/classic Phusion annealing
-temperatures require the appropriate manufacturer calculation or chosen gradient.
+Stock-dependent DNA volumes remain variable. PCR annealing temperatures update
+from the template-binding domains, with per-pair overrides and optional NEB
+calculator links. The Q5/classic Phusion values are independent starting estimates.
+Each thermal program uses one table; headings identify the DNA target, and repeated
+captures of the same starting DNA appear once without a size label.
 
 Workflow documents share sequence tabs, autosave and library folders. They retain
 selected source history, preserve dirty local branches during synchronization and

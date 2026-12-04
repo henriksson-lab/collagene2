@@ -27,6 +27,39 @@ pub struct Report {
     pub primers: Vec<PrimerEvidence>,
     pub heterodimer: ComplementarityReport,
 }
+impl Report {
+    pub fn annealing_key(&self) -> Option<String> {
+        let [a, b] = self.primers.as_slice() else {
+            return None;
+        };
+        Some(super::lab_settings::LabSettings::annealing_key(
+            &self.source_revision,
+            &format!("{}:{}", a.analysis.ordered_sequence, a.analysis.annealing),
+            &format!("{}:{}", b.analysis.ordered_sequence, b.analysis.annealing),
+        ))
+    }
+    pub fn annealing_temperature(
+        &self,
+        settings: &super::lab_settings::LabSettings,
+    ) -> Option<super::lab_settings::AnnealingTemperature> {
+        let [a, b] = self.primers.as_slice() else {
+            return None;
+        };
+        settings.pcr_temperature(
+            &self.annealing_key()?,
+            [
+                (
+                    a.analysis.tm.as_ref().map(|tm| tm.tm_c),
+                    a.analysis.annealing.len(),
+                ),
+                (
+                    b.analysis.tm.as_ref().map(|tm| tm.tm_c),
+                    b.analysis.annealing.len(),
+                ),
+            ],
+        )
+    }
+}
 impl Request {
     pub fn revision(&self) -> Result<String, String> {
         self.workflow.validate_structure()?;

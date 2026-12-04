@@ -230,8 +230,7 @@ pub fn export(
         Some(appendix) => checked.with_appendix(appendix)?,
         None => checked,
     };
-    let document =
-        super::bench_protocol::BenchProtocol::new(&checked, &resolved.workflow.lab_settings)?;
+    let document = super::bench_protocol::BenchProtocol::new(&checked, &resolved.workflow)?;
     let (extension, mime, bytes, warnings) = match format {
         Format::Html => (
             ".html",

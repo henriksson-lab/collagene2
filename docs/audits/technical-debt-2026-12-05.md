@@ -17,7 +17,8 @@ BAM/BAI deferral remain in force.
 ## Implementation follow-up
 
 The user accepted these findings and authorized the current batch on 5 December.
-D1–D13 are implemented in source and entering a shared native/WASM integration.
+D1–D13 are implemented. The scoped native/WASM checks and requested screenshot
+scenarios are recorded in [the integration record](institutional-viewer-integration.json).
 The implementation also includes the subsequently requested institutional login
 profiles, administration/account menu and document-action placement. The server
 manual uses public HTTPS port443. The user subsequently authorized the

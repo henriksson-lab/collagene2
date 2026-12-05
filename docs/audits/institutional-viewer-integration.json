@@ -1,10 +1,10 @@
 {
   "batch": "0.0.4 institutional deployment, technical debt and viewer extensions",
   "source_base_commit": "5ab77fbc2b3d161206799ef7a1a67f4443fc6b0d",
-  "state": "native-passed; frontend and requested screenshots pending",
+  "state": "Implementation complete; local current-format fixture corrections pass. GitHub Actions records full platform results for each source commit.",
   "native_checks": {
-    "groups": 54,
-    "passed_cases": 302,
+    "groups": 56,
+    "passed_cases": 310,
     "failed_groups": 0,
     "results": [
       {
@@ -31,7 +31,8 @@
         "filter": "output::workflow_protocol::",
         "passed": 7,
         "exit_code": 0,
-        "ok": true
+        "ok": true,
+        "reused_unchanged": true
       },
       {
         "package": "collagene-core",
@@ -55,7 +56,7 @@
         "package": "collagene-core",
         "target": "collagene_core",
         "filter": "documents::workflow_session::",
-        "passed": 3,
+        "passed": 4,
         "exit_code": 0,
         "ok": true,
         "reused_unchanged": true
@@ -415,9 +416,10 @@
         "package": "collagene-web",
         "target": "collagene-web",
         "filter": "workflow::analysis::",
-        "passed": 1,
+        "passed": 3,
         "exit_code": 0,
-        "ok": true
+        "ok": true,
+        "reused_unchanged": true
       },
       {
         "package": "collagene-desktop-sync-host",
@@ -490,6 +492,22 @@
         "exit_code": 0,
         "ok": true,
         "reused_unchanged": true
+      },
+      {
+        "package": "collagene-core",
+        "target": "formats",
+        "filter": "reports::image_export::",
+        "passed": 4,
+        "exit_code": 0,
+        "ok": true
+      },
+      {
+        "package": "collagene-core",
+        "target": "history",
+        "filter": "workspace::transfer::current_operation_collection_prefixes",
+        "passed": 1,
+        "exit_code": 0,
+        "ok": true
       }
     ]
   },
@@ -517,5 +535,76 @@
     "Production login rate limiting and fair admission remain excluded.",
     "Superseded internal formats are rejected; there are no compatibility adapters or migrations."
   ],
-  "ci": "Exact-source Check/Desktop results will be available in GitHub Actions after push."
+  "ci": {
+    "check_workflow": "https://github.com/henriksson-lab/collagene2/actions/workflows/check.yml",
+    "desktop_workflow": "https://github.com/henriksson-lab/collagene2/actions/workflows/desktop.yml",
+    "scope": "Native Linux/macOS/Windows, WASM and packaged desktop builds. Initial image and hand-encoded wire fixture expectations were corrected and checked locally; no scientific/resource bounds were relaxed."
+  },
+  "frontend": {
+    "source_commit": "6e366a1ebbc9bb630e5800f10c0e3c0117ee3482",
+    "run_id": 47531916134,
+    "frontend_job_id": 145710784563,
+    "artifact_id": 15938780805,
+    "artifact_digest": "sha256:70501cb669367252c85e767dba555a3f58606c1e6e779458f57db247abd8a4bc",
+    "static_staging": {
+      "assets": 13,
+      "bytes": 88362613,
+      "index_sha256": "4fb398d498e493f14878771f9e4f20968a4be74031c0d87930316f7d798fa450",
+      "native_payloads_absent": true,
+      "static_integrity_checks": true
+    }
+  },
+  "preview": {
+    "url": "http://beagle.henlab.org:8082/",
+    "development_authentication_disabled": true,
+    "database_preserved": true,
+    "safe_folders_preserved": true,
+    "asset_and_account_wire_smoke": "passed",
+    "account_wire": 2
+  },
+  "screenshots": {
+    "gibson": {
+      "file": "docs/images/collagene-assembly.png",
+      "width": 1600,
+      "height": 900,
+      "sha256": "5da9004a5e364bfd22581521ca3e4ae3bcd1455afc6b07eb65bfd8dff2080af2",
+      "frontend_source_commit": "6e366a1ebbc9bb630e5800f10c0e3c0117ee3482",
+      "components": [
+        "Backbone",
+        "Promoter",
+        "Gene"
+      ],
+      "product_bp": 3540,
+      "restored_after_reload": true,
+      "runtime_errors": [],
+      "calculation_error": false
+    },
+    "digest": {
+      "file": "docs/images/collagene-digest.png",
+      "width": 1600,
+      "height": 1320,
+      "sha256": "8d46dc7db930c50e48e6ac63408eee1a78c9f558e9906dd5e2a0c4608b4d229b",
+      "frontend_source_commit": "6e366a1ebbc9bb630e5800f10c0e3c0117ee3482",
+      "ladder": "Thermo Scientific GeneRuler 1 kb (SM0311/SM0312)",
+      "enzymes": [
+        "EcoRI",
+        "BamHI",
+        "HindIII"
+      ],
+      "fragment_sizes_bp": [
+        1000,
+        1450,
+        326,
+        892,
+        1132
+      ],
+      "unplaced": 0,
+      "calculation_error": false
+    }
+  },
+  "runtime_regression": "Captured previously failing pending-builder autosave request passes native decode, execution and archive response admission after the fix.",
+  "png_export_default": {
+    "width": 1200,
+    "reason": "The compact 340x680 layout remains below the unchanged 4,000,000 pixel limit at the default width."
+  }
 }

@@ -17,13 +17,15 @@ The foundation comprises shared `collagene-model` document/location types, a nat
 This is the single current implementation plan. Product scope, current work and
 validation evidence are kept separate; dated execution histories are not pending tasks.
 
-## Current audit queue (5 December 2026)
+## Implemented audit batch (5 December 2026)
 
 The [0.0.3 technical-debt review](audits/technical-debt-2026-12-05.md) is the
 basis of the accepted implementation batch. Its findings were established by
 read-only source review; the current fixes and institutional features are
-source-complete and entering shared integration. No runtime or GUI acceptance
-is implied. No general GUI/graph rewrite is proposed.
+implemented and covered by focused native checks. Both requested example views
+have been captured from the CI frontend. Full platform results belong to the
+source commit in GitHub Actions; the user retains product/GUI acceptance. No
+general GUI/graph rewrite is proposed.
 
 | Order | Workstream | Scope / findings |
 | --- | --- | --- |
@@ -55,11 +57,11 @@ scope exclusions and the BAM/BAI deferral remain in force.
 
 ## Institutional deployment batch
 
-- Use the **Collagene icon at the top right** as the account menu. In server mode
+- [x] Use the **Collagene icon at the top right** as the account menu. In server mode
   show the current user, Logout and Settings. Settings opens the dedicated page;
   administrator-only panels/actions remain role-controlled. Desktop mode offers
   settings without implying an institutional account is required for offline use.
-- Add a dedicated **Administration** page with a left-hand navigation bar,
+- [x] Add a dedicated **Administration** page with a left-hand navigation bar,
   replacing the current Users menu. Sections: server/lab configuration; user,
   role and access editing (including SSO setup/linking); storage/usage statistics.
   Include space used, plasmid totals across the lab and per-user counts where
@@ -67,40 +69,43 @@ scope exclusions and the BAM/BAI deferral remain in force.
   multi-user edits do not count one plasmid several times. Restrict changes to
   administrators; do not expose secrets or allow arbitrary filesystem paths.
   This is a focused administration UI, not ELN/inventory or organizational reporting.
-- Add an operator-enforced **SSO-only** setting that disables password login at
+- [x] Add an operator-enforced **SSO-only** setting that disables password login at
   the server, with an explicit administrator recovery procedure.
-- Make linking registered users to verified institutional SSO identities easier;
+- [x] Make linking registered users to verified institutional SSO identities easier;
   preserve exact issuer/subject identity and administrator control over access.
-- Add direct **SAML 2.0** institutional SSO support, prioritized for university
+- [x] Add direct **SAML 2.0** institutional SSO support, prioritized for university
   deployments that cannot provide an OIDC client or broker.
-- Add **LDAP / Active Directory** integration; define directory authentication,
+- [x] Add **LDAP / Active Directory** integration; define directory authentication,
   optional group-to-access mapping and account lifecycle explicitly before
   implementation. Keep administrator-controlled Collagene access and roles.
-- Write a practical lab/university server installation guide using public HTTPS
+- [x] Write a practical lab/university server installation guide using public HTTPS
   **port 443**, a private localhost backend, service startup, first administrator,
   institutional OIDC setup, backups and updates. Users should visit a hostname
   without a nonstandard port. SAML/LDAP institutions can use an OIDC broker;
-  direct SAML and LDAP/Active Directory support are also queued above.
+  direct SAML and LDAP/Active Directory are also supported.
 
 These are deployment tasks, not production login rate-limiting/fair-admission work.
 The user authorized implementation of this entire current queue on 5 December.
-These deployment/authentication/admin items now belong to the implementation batch.
+These deployment/authentication/admin items are implemented. The supported SAML
+profile and directory configuration still require acceptance against an institution's actual provider.
 
-## Viewer extensions in shared integration (5 December)
+## Implemented viewer extensions (5 December)
 
-- Virtual digest: choose among common commercial DNA ladders and view predicted
+- [x] Virtual digest: choose among common commercial DNA ladders and view predicted
   fragment bands beside the ladder, with the expected fragment-size table. First
   inspect existing gel/ladders/catalogue support and extend its current model.
   Include sourced supplier/product identities, band sizes and highlighted reference
   bands; do not imply exact intensity/migration prediction without a stated model.
-  Implemented in source; focused native/WASM integration is in progress.
-- Show the amino-acid translation of a selected DNA region inline next to the
+  Focused native checks and the WASM compiler pass; product review remains with
+  the user.
+- [x] Show the amino-acid translation of a selected DNA region inline next to the
   DNA sequence, with residues aligned to their codons and an obvious strand/
   reading-frame choice. Reuse the current translation engine and sequence tracks;
   inspect existing controls before adding another translation representation.
   Consider incomplete terminal codons, stop symbols, selected genetic code,
   reverse-strand direction and circular-origin selections. Keep controls compact.
-  Implemented in source; focused native/WASM integration is in progress.
+  Focused native checks and the WASM compiler pass; product review remains with
+  the user.
 - Reference UI research: [SnapGene translations/ORFs](https://support.snapgene.com/hc/en-us/articles/10383962342804-Show-or-Hide-Translations-and-ORFs)
   displays translation tracks in Sequence view and distinguishes forward/reverse
   strands; [reading-frame control](https://support.snapgene.com/hc/en-us/articles/10383967310484-Choose-the-Translation-Reading-Frames)
@@ -230,8 +235,12 @@ and private settings separate from replaceable frontend/binary assets.
 
 ## Current evidence
 
+- [Current integration record](audits/institutional-viewer-integration.json): focused
+  native checks, matching frontend staging, requested screenshot scenarios and
+  provider/acceptance limits. CI checks the final source commit separately.
+
 - [5 December technical-debt findings](audits/technical-debt-2026-12-05.md): accepted
-  current work, source implementation and integration pending where noted.
+  findings and implemented corrections; scoped integration is recorded alongside it.
 - [4 December fixes](audits/audit-fixes-current-integration.json): prior delivered
   batch, historical validation only.
 - [Implementation status](IMPLEMENTATION_STATUS.md), [format matrix](FORMAT_DELIVERY_MATRIX.md)

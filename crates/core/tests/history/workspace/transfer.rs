@@ -217,11 +217,16 @@ fn native_candidate_and_planning_counts_reject_before_decoding_any_claimed_eleme
 
 #[test]
 fn current_operation_collection_prefixes_admit_only_existing_semantic_capacities() {
-    // Current Operation tags whose first field is a variable Source,
-    // OrientedSource or TopoSource list. Invalid varint bytes after the count
-    // expose Postcard's known count hint but cannot decode the first element.
+    // Current Source, OrientedSource and TopoSource dependency-list prefixes.
+    // ProfiledOverlap (11), HomologyAssembly (24) and HomologyAnnealing (26)
+    // place their required nullable backbone role before the list. Invalid
+    // varint bytes after the count expose Postcard's known count hint but
+    // cannot decode the first element.
     for tag in [1u32, 5, 7, 11, 15, 16, 19, 20, 21, 24, 26, 28] {
         let mut payload = postcard::to_allocvec(&tag).unwrap();
+        if matches!(tag, 11 | 24 | 26) {
+            payload.extend(postcard::to_allocvec(&None::<usize>).unwrap());
+        }
         oversized_collection(&mut payload, 1001);
         assert_eq!(
             postcard::from_bytes::<Operation>(&payload).unwrap_err(),
@@ -231,6 +236,9 @@ fn current_operation_collection_prefixes_admit_only_existing_semantic_capacities
     }
     for tag in [1u32, 11] {
         let mut payload = postcard::to_allocvec(&tag).unwrap();
+        if tag == 11 {
+            payload.extend(postcard::to_allocvec(&None::<usize>).unwrap());
+        }
         claimed_count(&mut payload, 0); // Empty fragment list.
         oversized_collection(&mut payload, 1001); // Overlap indices.
         assert_eq!(

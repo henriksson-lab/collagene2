@@ -136,13 +136,26 @@ fn predicted_gel_png_retains_linear_ladder_band_positions_and_unplaced_circle_ev
     let Image::Png(png) = image.image else {
         panic!("PNG requested")
     };
-    assert_eq!((png.width, png.height), (920, 680));
+    // Two sample lanes use the compact 340 × 680 SVG; requested PNG width
+    // preserves that aspect ratio rather than introducing horizontal padding.
+    assert_eq!((png.width, png.height), (920, 1840));
     let pixels = decode(&png);
-    // The illustrative ladder's1000bp point is0.5 of the110..510 migration axis.
-    assert_eq!(pixel(&pixels, 920, 170, 310), &[181, 238, 214, 255]);
-    assert_eq!(pixel(&pixels, 920, 170, 290), &[19, 42, 39, 255]);
+    let svg_pixel = |x: f64, y: f64| {
+        let scale = 920. / 340.;
+        pixel(
+            &pixels,
+            png.width,
+            (x * scale).round() as usize,
+            (y * scale).round() as usize,
+        )
+    };
+    // The 1000 bp marker and linear sample are at 0.5 of the SVG's
+    // 110..510 migration axis. Sample the interior of each scaled stroke.
+    assert_eq!(svg_pixel(90., 310.), &[181, 238, 214, 255]);
+    assert_eq!(svg_pixel(170., 310.), &[181, 238, 214, 255]);
+    assert_eq!(svg_pixel(170., 290.), &[19, 42, 39, 255]);
     assert_eq!(
-        pixel(&pixels, 920, 260, 310),
+        svg_pixel(260., 310.),
         &[19, 42, 39, 255],
         "unknown circular mobility is not a fake linear band"
     );

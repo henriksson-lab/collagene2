@@ -2,29 +2,37 @@
 
 ## 0.0.4 integration batch
 
-The accepted 5 December audit changes and institutional deployment features are
-implemented in source. Commercial ladder selection and selected-region inline
-translation are being added to the same batch. Shared native/WASM verification
-and delivery are in progress; the previous preview remains live until a matching
-server and frontend are ready.
+The accepted 5 December TODOs are implemented. Local integration passes 310 focused
+native cases; the WASM check and frontend build passed CI. The matching preview
+runs on port 8082 with authentication disabled and the existing database preserved.
+Both requested screenshots use actual synthetic example workflows: a three-fragment
+Gibson assembly and a virtual digest beside a commercial DNA ladder. The Gibson
+scenario survives reload without calculation errors or dropped IndexedDB callbacks.
+Full native/platform/desktop results are recorded by GitHub Actions for each code
+commit; user review remains the primary product acceptance.
 
-Current source formats are workflow13/session8/worker171, candidate48/plan46/
-science54, account-wire2, private publication-service4, desktop-sync6 and
-repository checkpoint2. Library2/sync2/desktop6 are unchanged. Superseded internal
-formats are rejected without adapters or migrations.
+The batch covers D1–D13, dedicated configuration/users/access/usage navigation,
+local credentials, OIDC, a bounded SAML profile, LDAPS/Active Directory, verified
+account linking and SSO-only policy/recovery. The practical
+[server guide](LAB_SERVER_SETUP.md) uses public HTTPS port 443 and a private backend.
+Real institutional provider acceptance has not been performed.
 
-The batch includes operation-bound backbone roles, guarded async completion,
-private batch projection, streamed hashing/export reuse, typed assessment and
-resource admission, native-only exporters, startup diagnostics and actionable
-synchronization recovery. Institutional settings have dedicated navigation for
-configuration, users, access and usage. Login supports local credentials, OIDC,
-a bounded SAML profile or LDAPS/Active Directory, with explicit account linking
-and SSO-only administration/recovery. The deployment manual uses HTTPS port443
-with a private backend. Real institutional IdP/directory acceptance is not claimed.
+Virtual gels offer four sourced NEB/GeneRuler ladders, relative migration,
+reference bands and fragment tables. Selected DNA translates inline using
+selection-relative strand/frame and genetic-code controls, with bounded viewport
+work. Pending builder-only drafts can autosave without weakening correspondence
+checks on nonempty routes; persistence callback ownership handles cancellation.
 
-Development authentication remains disabled on this workstation. The current
-user-facing acceptance is the user inspecting the final interface; no browser
-checks have been run in this batch.
+Current formats are workflow13/session8/worker171, candidate48/plan46/science54,
+account-wire2, private publication-service4, desktop-sync6 and repository
+checkpoint2. Library2/sync2/desktop6 are unchanged. Superseded internal formats
+are rejected without adapters or migrations. Layout checks pass with 1,936 Rust
+files in 357 directories and zero violations/warnings.
+
+[Integration record](audits/institutional-viewer-integration.json) retains scoped
+checks and limitations. Production login rate limiting/fair admission remains
+excluded. General browser QA was not expanded; the requested screenshots and
+specific autosave regression were exercised.
 
 ## Previous audit-fix delivery (4 December)
 

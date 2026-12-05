@@ -27,4 +27,5 @@ reading frames. The example uses the repository's MIT license.
    protocol; **Create product** opens the assembled sequence as a document.
 
 The [example screenshot](../images/collagene-assembly.png) shows this builder
-with all three components and the combined construct.
+with all three PCR-prepared components, 20 bp overlaps and the circular
+3,540 bp construct.

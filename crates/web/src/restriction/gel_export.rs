@@ -25,7 +25,7 @@ pub fn GelPngExport(
     on_notice: Callback<String>,
 ) -> impl IntoView {
     let source = StoredValue::new(report);
-    let width = RwSignal::new(1600u32);
+    let width = RwSignal::new(1200u32);
     let busy = RwSignal::new(false);
     let generation = RwSignal::new(0u32);
     let alive = Arc::new(AtomicBool::new(true));

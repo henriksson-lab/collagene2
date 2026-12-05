@@ -2,9 +2,11 @@
 
 # Collagene 2
 
-A molecular cloning workspace in Rust, WebAssembly and Leptos, with WebGL2 maps and deterministic design verification. [MIT licensed](LICENSE). Version **0.0.3**, in active development.
+A molecular cloning workspace in Rust, WebAssembly and Leptos, with WebGL2 maps and deterministic design verification. [MIT licensed](LICENSE). Version **0.0.4**, in active development.
 
-![Vector assembly with selected backbone and insert](docs/images/collagene-assembly.png)
+![Gibson workflow with backbone, promoter and gene](docs/images/collagene-assembly.png)
+
+![Virtual digest with a commercial DNA ladder](docs/images/collagene-digest.png)
 
 *Development screenshot, 27 November 2026. Assembly example uses synthetic sequences.*
 
@@ -12,8 +14,8 @@ A molecular cloning workspace in Rust, WebAssembly and Leptos, with WebGL2 maps 
 
 These tables summarize implemented capabilities; see the linked profiles for limitations and [implementation status](docs/IMPLEMENTATION_STATUS.md) for remaining acceptance work.
 
-- Sequence editing, annotation merges with source provenance, translations and synchronized circular/linear maps.
-- Restriction-site filtering, virtual digests and named-outcome screening.
+- Sequence editing, annotation merges with source provenance, selected-region translations and synchronized circular/linear maps.
+- Restriction-site filtering, virtual digests with commercial DNA ladders and named-outcome screening.
 - [Primer chemistry, hairpin/dimer analysis and constrained pair design](docs/PRIMERS.md).
 - Bounded pairwise comparison, circular-origin search and conditional design/consensus CDS review.
 - Source-bound CRISPR/VCF guide assessment, pegRNA/repeat-array design and degenerate-codon libraries.
@@ -23,7 +25,7 @@ These tables summarize implemented capabilities; see the linked profiles for lim
 - Protein properties, [conditional antibody numbering and independently selected regions](docs/ANTIBODY_NUMBERING.md), [sequence-liability screening](docs/PROTEIN_LIABILITIES.md), declared [RNA chemistry](docs/RNA_MODIFICATIONS.md) and imported structure viewing.
 - [Protein fusion/coding design, linked nucleotide detail and requested control references](docs/PROTEIN_DESIGN_AND_CONTROLS.md).
 - MCP-assisted design, optional WebMCP, shared plasmid folders and offline desktop storage/sync.
-- Lab accounts with password login, registered-user SSO and user administration.
+- Lab accounts with password login, OIDC/SAML SSO, LDAPS/Active Directory and user administration.
 
 ### Cloning methods
 
@@ -104,6 +106,6 @@ imports and analyses run on the server; Tauri uses its local engine offline.
 
 [Application guide](docs/APPLICATION_GUIDE.md)
 
-[Desktop installation/build](docs/TAURI_DESKTOP.md) · [Server setup](docs/SERVER_LIBRARY.md)
+[Desktop installation/build](docs/TAURI_DESKTOP.md) · [Lab server setup](docs/LAB_SERVER_SETUP.md)
 
 [Implementation status](docs/IMPLEMENTATION_STATUS.md) · [Product plan](docs/PROJECT_PLAN.md)

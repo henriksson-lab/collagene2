@@ -16,7 +16,7 @@ cloning plans](CLONING_REACTION_CONDITIONS.md) for the controls and interpretati
 Server mode now has a shared plasmid database and folder library, with native
 revision storage, binary requests and authenticated access. The Leptos source
 includes browsing, search, history, and guarded share/push/import controls.
-[Server setup and deployment boundaries](SERVER_LIBRARY.md) ·
+[Lab server setup](LAB_SERVER_SETUP.md) ·
 [Storage](LAB_LIBRARY_STORAGE.md) · [History-preserving sharing](LAB_LIBRARY_SHARING.md).
 The native shell provides offline local storage and synchronization to selected
 remotes; installed-platform graphical acceptance remains pending.
@@ -30,7 +30,7 @@ Installation and graphical offline acceptance remain unfinished.
 
 Sequence viewing/editing, imports and virtual digest remain available beside the cloning workflows. The shared [molecular model](../crates/model/README.md), format adapters, typed native APIs and renderer provide the common foundation.
 
-**Tools → Structures** imports PDB/mmCIF coordinates into a separate WebGL view
+**Structures** imports PDB/mmCIF coordinates into a separate WebGL view
 and retains original files in the workspace. Drag to rotate, Shift-drag to pan,
 or use keyboard arrows and plus/minus. Model/chain/alternate filters apply through
 the worker; atom picking and the Previous/Next controls show original identities
@@ -63,17 +63,20 @@ to this server for its shared database and native calculations.
 
 ## Cloning workflows
 
-A workflow tab has **Components**, **Assembly** and **Review** stages. Arrange the
-components, choose the method and preparation settings, then review the product.
-Relative scale is enabled by default. Missing settings are shown with a link back
-to the relevant stage.
+Send a document or selected DNA region to a new workflow from its right-click
+menu. Send further components to that workflow, then choose **Add all components**
+or add them individually. Arrange their order and orientation using the component
+rows and maps.
 
-**Create plasmid** sits beside the product preview in Review. Creation keeps the
-workflow open and adds the actual sequence document to the tabs. **Open plasmid**
-opens that document; **View protocol** shows its cloning instructions and HTML/PDF
-exports. Manual experimental steps remain available under Assembly.
+The builder uses one continuous view. Choose the method below the construct map;
+preparation controls and the inspector show the relevant choices. Settings update
+the generated protocol automatically. Change them to try another approach;
+**Create product** saves the calculated construct as a separate document.
+**View protocol** opens its cloning instructions and HTML/PDF downloads. Relative
+scale is enabled by default. Manual experimental steps remain available when
+needed. Try the [three-fragment Gibson example](examples/GIBSON_SCREENSHOT.md).
 
-Open GenBank, EMBL, GenPept, UniProt, FASTA, supported SnapGene `.dna`/`.prot`, reviewed GCG single-sequence records, ABIF/SCF traces, plain DNA or a saved `.cg2` file, or paste a sequence. The initial plasmid is a labeled synthetic demonstration. Documents and revision history autosave in this browser's IndexedDB. Use **Workspace → Save workspace file** for a portable `.cg2workspace` archive with all documents, branches, undo/redo, candidates and original evidence; `.cg2` remains a single-document copy. **Restore previous workspace** recovers the workspace retained before the last explicit replacement. Browser storage can be cleared by the browser and is not a backup.
+Open GenBank, EMBL, GenPept, UniProt, FASTA, supported SnapGene `.dna`/`.prot`, reviewed GCG single-sequence records, ABIF/SCF traces, plain DNA or a saved `.cg2` file, or paste a sequence. The initial plasmid is a labeled synthetic demonstration. Documents and revision history autosave in this browser's IndexedDB. Use **Save workspace file** for a portable `.cg2workspace` archive with all documents, branches, undo/redo, candidates and original evidence; `.cg2` remains a single-document copy. **Restore previous workspace** recovers the workspace retained before the last explicit replacement. Browser storage can be cleared by the browser and is not a backup.
 
 The **Documents** explorer searches names, source labels, molecule types and document IDs, with sorting and pages of up to 100 documents. Tabs follow workspace order and support arrow keys, Home and End. Use the folder button at the top left to toggle the explorer. The **+** menu opens file upload, sequence pasting and URL import. Document organization stays within one simple workspace.
 

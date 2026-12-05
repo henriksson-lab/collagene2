@@ -269,8 +269,8 @@ browser WebMCP availability is not a dependency for the built-in Rust harness.
 
 ## Chat and settings
 
-The initial web implementation has an **AI** toolbar button, a resizable split
-beside the sequence/map editor, and a dedicated **Settings → AI** page. Questions
+The initial web implementation has an **AI** toolbar button, a resizable chat panel
+below the sequence/map editor, and a dedicated **Settings → AI** page. Questions
 automatically bind the current molecule, selected interval and annotation;
 document changes reset the conversation. The backend imports that exact native
 document into an isolated MCP session and exposes the category-based read-only
@@ -282,7 +282,7 @@ This first interface supports questions and discussion, including suggested
 cloning approaches. It does not write or save cloning workflows. Desktop chat
 through a connected lab and workflow-changing tool actions remain future work.
 
-The split initially assigns half the width to each side. Provider settings use a
+The split initially assigns half the height to each pane. Provider settings use a
 shared lab credential managed by administrators, separate from Collagene user
 authentication. No provider key belongs in WASM or sequence archives.
 

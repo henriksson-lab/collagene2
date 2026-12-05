@@ -2153,6 +2153,7 @@ pub fn App() -> impl IntoView {
     });
     Effect::new(move |_| {
         let _ = workspace_epoch.get();
+        let _ = native_catalog_epoch.get();
         component_transfer.close();
         component_transfer.end_drag();
     });

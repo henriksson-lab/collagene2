@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Check actual headless desktop payloads and stage the requested CI artifacts."""
+"""Check desktop GUI packaging and actual native payloads and stage the requested CI artifacts."""
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
 import platform
+import plistlib
+import struct
 import re
 import shutil
 import subprocess
@@ -22,6 +24,66 @@ def one(pattern):
     if len(paths) != 1:
         raise SystemExit("missing or ambiguous desktop payload: " + pattern)
     return paths[0]
+
+
+def windows_gui(binary):
+    # Inspect the actual PE header, independent of debug/release Cargo profiles.
+    with binary.open("rb") as stream:
+        if stream.read(2) != b"MZ":
+            raise SystemExit("desktop executable lacks a PE header")
+        stream.seek(0x3C)
+        offset = struct.unpack("<I", stream.read(4))[0]
+        stream.seek(offset)
+        if stream.read(4) != b"PE\0\0":
+            raise SystemExit("invalid desktop PE signature")
+        stream.seek(offset + 24 + 68)
+        if struct.unpack("<H", stream.read(2))[0] != 2:
+            raise SystemExit("desktop executable must use the Windows GUI subsystem")
+    # Load resources as data: this does not execute application code or open a GUI.
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.LoadLibraryExW.argtypes = [wintypes.LPCWSTR, wintypes.HANDLE, wintypes.DWORD]
+    kernel.LoadLibraryExW.restype = wintypes.HMODULE
+    kernel.FindResourceW.argtypes = [wintypes.HMODULE, ctypes.c_void_p, ctypes.c_void_p]
+    kernel.FindResourceW.restype = wintypes.HANDLE
+    kernel.FreeLibrary.argtypes = [wintypes.HMODULE]
+    module = kernel.LoadLibraryExW(str(binary.resolve()), None, 2)
+    if not module:
+        raise SystemExit("cannot inspect desktop icon resources")
+    try:
+        # tauri-build embeds the application group icon as resource32512.
+        if not kernel.FindResourceW(module, ctypes.c_void_p(32512), ctypes.c_void_p(14)):
+            raise SystemExit("desktop executable lacks its application icon")
+    finally:
+        kernel.FreeLibrary(module)
+
+
+def macos_gui(app):
+    with (app / "Contents/Info.plist").open("rb") as stream:
+        info = plistlib.load(stream)
+    if info.get("CFBundleExecutable") != "collagene-desktop":
+        raise SystemExit("macOS app does not launch the desktop GUI")
+    icon = info.get("CFBundleIconFile", "")
+    if not icon or Path(icon).name != icon:
+        raise SystemExit("macOS app icon is missing")
+    if not icon.endswith(".icns"):
+        icon += ".icns"
+    if not (app / "Contents/Resources" / icon).is_file():
+        raise SystemExit("macOS app icon resource is missing")
+
+
+def linux_gui(extracted):
+    entries = list((extracted / "usr/share/applications").glob("*.desktop"))
+    if len(entries) != 1:
+        raise SystemExit("Debian package needs one application launcher")
+    fields = dict(line.split("=", 1) for line in entries[0].read_text().splitlines()
+                  if "=" in line and not line.startswith("#"))
+    if fields.get("Exec", "").split()[:1] != ["collagene-desktop"] or fields.get("Terminal", "false") != "false":
+        raise SystemExit("Debian launcher must start the desktop GUI without a terminal")
+    icon = fields.get("Icon", "")
+    if not icon or Path(icon).name != icon or not list((extracted / "usr/share/icons").rglob(icon + ".png")):
+        raise SystemExit("Debian application icon is missing")
 
 
 def windows_dependencies(binary):
@@ -88,6 +150,7 @@ def main():
     if system == "Windows":
         target = "x86_64-pc-windows-msvc"
         binary = one(f"{target}/{profile}/collagene-desktop.exe")
+        windows_gui(binary)
         dependencies = windows_dependencies(binary)
         prerequisites = ["Microsoft Edge WebView2 Runtime (installed in Windows)"]
         payloads = [binary]
@@ -96,6 +159,7 @@ def main():
         if len(apps) != 1 or not apps[0].is_dir() or apps[0].is_symlink():
             raise SystemExit("missing or ambiguous macOS application bundle")
         app = apps[0]
+        macos_gui(app)
         binary = app / "Contents/MacOS/collagene-desktop"
         payloads = [one(f"{profile}/bundle/dmg/*.dmg")]
         with tarfile.open(output / (app.name + ".tar.gz"), "w:gz") as archive:
@@ -105,6 +169,7 @@ def main():
         package = one(f"{profile}/bundle/deb/*.deb")
         extracted = Path(os.environ["RUNNER_TEMP"]) / "collagene-deb-payload"
         subprocess.run(["dpkg-deb", "--extract", str(package), str(extracted)], check=True)
+        linux_gui(extracted)
         binary = extracted / "usr/bin/collagene-desktop"
         payloads = [package]
         prerequisites = ["Runtime packages declared by the Debian package"]
@@ -141,6 +206,7 @@ def main():
         "architecture": platform.machine(),
         "cargo_tauri": "2.11.3",
         "signed": False,
+        "gui_packaging_checked": True,
         "runtime_prerequisites": prerequisites,
         "windows_imported_system_dlls": dependencies,
         "sha256": checksums,

@@ -51,7 +51,7 @@ debug information. No missing CLI triggers a source-compilation fallback.
 `tauri.conf.json` keeps ordinary bundling disabled; explicit platform bundle flags
 select Debian or app/DMG output, while Windows uses `--no-bundle`. The packaging
 overlay adds descriptions and the Education category. CI generates platform icon
-layers from the existing provisional application PNG before compilation.
+layers from the application PNG before compilation.
 
 Download `desktop-packages-unsigned-<runner>-<profile>-<commit>` from the completed
 **Desktop build** or manual package run. Artifacts expire after seven days. Each
@@ -60,6 +60,10 @@ frontend artifact identity, profile, OS/architecture, runtime prerequisites and
 per-file SHA-256 hashes. The workflow removes cached bundle output before each
 build. Staging never merges a previous run's packages, and bounds output to 1 GiB
 per file and 2 GiB per platform.
+
+CI also checks the Windows GUI subsystem and embedded application icon, the macOS
+app launcher/icon, and the Debian application-menu launcher/icon. Double-clicking
+the executable or app starts the GUI; `--mcp` is an explicit alternate mode.
 
 The headless MCP check imports synthetic FASTA and verifies a restriction digest.
 It opens no GUI, browser, application HTTP listener, local repository or credential

@@ -2,7 +2,7 @@
 
 # Collagene 2
 
-A molecular cloning workspace in Rust, WebAssembly and Leptos, with WebGL2 maps and deterministic design verification. [MIT licensed](LICENSE). Version **0.0.2**, in active development.
+A molecular cloning workspace in Rust, WebAssembly and Leptos, with WebGL2 maps and deterministic design verification. [MIT licensed](LICENSE). Version **0.0.3**, in active development.
 
 ![Vector assembly with selected backbone and insert](docs/images/collagene-assembly.png)
 
@@ -70,6 +70,17 @@ These tables summarize implemented capabilities; see the linked profiles for lim
 | Mobile | Deferred |
 
 ## Install and start
+
+Download the Tauri desktop app from [GitHub Releases](https://github.com/henriksson-lab/collagene2/releases/latest):
+
+- **Windows:** double-click the portable `.exe` (WebView2 Runtime required).
+- **macOS:** open the `.dmg`, drag Collagene to Applications, then open it.
+- **Linux:** install the `.deb`, then launch Collagene from the applications menu.
+
+The app includes its icon, interface and local engine. No server setup is needed.
+Desktop downloads are currently unsigned.
+
+### Run a shared lab server from source
 
 With Rust installed:
 

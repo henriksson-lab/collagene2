@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 #[cfg(any(target_os = "android", target_os = "ios"))]
 compile_error!("Collagene desktop supports Windows, macOS and Linux; mobile is deferred.");
 mod catalog_gate;

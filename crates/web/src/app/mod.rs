@@ -332,15 +332,7 @@ pub fn App() -> impl IntoView {
                     molecule.with(|m| m.sequence.alphabet().map_unit())
                 )
             })
-            .unwrap_or_else(|| {
-                molecule.with(|m| {
-                    if m.sequence.alphabet() == Alphabet::Protein {
-                        "Click a residue or feature to select".into()
-                    } else {
-                        "Click a base or feature to select".into()
-                    }
-                })
-            })
+            .unwrap_or_default()
     });
 
     let hovered_restriction = RwSignal::new(None::<usize>);

@@ -228,9 +228,12 @@ impl<A: SyncAdapter> SyncHost<A> {
             .repository
             .outbox_metadata()
             .map_err(repository_error)?;
-        projection::pending(items.iter().find(|p| p.id == id).ok_or_else(|| {
-            Fault::error(wire::ErrorCode::NotFound, "Pending operation not found.")
-        })?)
+        projection::pending(
+            items.iter().find(|p| p.id == id).ok_or_else(|| {
+                Fault::error(wire::ErrorCode::NotFound, "Pending operation not found.")
+            })?,
+            &self.repository,
+        )
     }
     fn saved(
         &self,
@@ -589,7 +592,7 @@ impl<A: SyncAdapter> SyncHost<A> {
                     .outbox_metadata()
                     .map_err(repository_error)?
                     .iter()
-                    .map(projection::pending)
+                    .map(|item| projection::pending(item, &self.repository))
                     .collect::<Result<Vec<_>>>()?;
                 let (items, next_offset) = projection::page(items, page)?;
                 S::Pending(wire::PendingPage {
@@ -618,8 +621,11 @@ impl<A: SyncAdapter> SyncHost<A> {
                 }
                 let mut items = Vec::new();
                 for bookmark in self.repository.bookmarks() {
-                    let old = &bookmark.document;
+                    let old = &bookmark.history.document;
                     items.push(wire::Bookmark::NativeBranch {
+                        name: library::Text::new(&bookmark.name).map_err(|_| Fault::too_large())?,
+                        local_document: convert(&bookmark.catalog.document)?,
+                        local_revision: convert(&bookmark.catalog.revision)?,
                         document: library::Text::new(&old.id).map_err(|_| Fault::too_large())?,
                         revision: library::Digest::new(&old.head)
                             .map_err(|_| Fault::invalid("Invalid retained native revision."))?,
@@ -634,10 +640,11 @@ impl<A: SyncAdapter> SyncHost<A> {
                         redo_count: u32::try_from(old.redo.len())
                             .map_err(|_| Fault::too_large())?,
                         incoming_revision: library::Digest::new(
-                            &bookmark.imported_selection.revision,
+                            &bookmark.history.imported_selection.revision,
                         )
                         .map_err(|_| Fault::invalid("Invalid imported native revision."))?,
                         incoming_event: bookmark
+                            .history
                             .imported_selection
                             .head_event
                             .as_ref()
@@ -647,7 +654,12 @@ impl<A: SyncAdapter> SyncHost<A> {
                     });
                 }
                 for bookmark in self.repository.snapshot_bookmarks() {
+                    let document = self
+                        .repository
+                        .document(&bookmark.document)
+                        .map_err(repository_error)?;
                     items.push(wire::Bookmark::Snapshot {
+                        name: library::Text::new(&document.name).map_err(|_| Fault::too_large())?,
                         local_document: convert(&bookmark.document)?,
                         revision: convert(&bookmark.revision)?,
                     });

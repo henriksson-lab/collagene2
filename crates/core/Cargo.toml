@@ -31,10 +31,6 @@ postcard.workspace = true
 gb-io = "0.9"
 roxmltree = "=0.21.2"
 base64 = "0.22"
-pdf-writer = "=0.15.0"
-ttf-parser = "=0.25.1"
-resvg = { version = "=0.47.0", default-features = false, features = ["text"] }
-png = "=0.18.1"
 crc32fast = "=1.5.5"
 flate2 = { version = "=1.1.11", default-features = false, features = ["zlib-rs"] }
 lzma-rust2 = { version = "=0.25.0", default-features = false, features = ["std", "xz"] }
@@ -83,3 +79,9 @@ path = "tests/sequence/main.rs"
 [[test]]
 name = "verification"
 path = "tests/verification/main.rs"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pdf-writer = "=0.15.0"
+ttf-parser = "=0.25.1"
+resvg = { version = "=0.47.0", default-features = false, features = ["text"] }
+png = "=0.18.1"

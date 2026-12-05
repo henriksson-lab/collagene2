@@ -95,7 +95,7 @@ fn calculate(w: &Workflow) -> Assessment {
     let report = verify(&plan, &target);
     report.validate_for_plan(&plan).unwrap();
     let assessment = w.assess(&plan, &target, &report);
-    if assessment.label == "Cannot yet check" {
+    if assessment.status == crate::planning::workflow::AssessmentStatus::CannotCheck {
         panic!("{}: {:?}", assessment.detail, report.findings);
     }
     assessment
@@ -145,7 +145,7 @@ fn generated_pcr_overlap_reconstructs_both_topologies_and_reversed_components() 
                 *reverse = orientation_mask & 2 != 0;
             }
             w.plan.steps = w.generate().unwrap();
-            assert_eq!(calculate(&w).label, "Matches builder");
+            assert_eq!(calculate(&w).label(), "Matches builder");
             if circular {
                 let (plan, target) = w.request().unwrap();
                 let report = verify(&plan, &target);
@@ -167,12 +167,12 @@ fn changed_builder_rejects_stale_steps_and_refreshes_the_workflow() {
     let mut w = design(false, false);
     w.plan.steps = w.generate().unwrap();
     let steps = serde_json::to_string(&w.plan.steps).unwrap();
-    assert_eq!(calculate(&w).label, "Matches builder");
+    assert_eq!(calculate(&w).label(), "Matches builder");
     w.builder.as_mut().unwrap().arrangement.swap(0, 1);
     assert_eq!(serde_json::to_string(&w.plan.steps).unwrap(), steps);
     assert!(w.validate().is_err());
     w.refresh_builder().unwrap();
-    assert_eq!(calculate(&w).label, "Matches builder");
+    assert_eq!(calculate(&w).label(), "Matches builder");
 }
 #[test]
 fn removing_builder_preserves_steps_and_workflow_only_can_be_authored_directly() {
@@ -183,7 +183,7 @@ fn removing_builder_preserves_steps_and_workflow_only_can_be_authored_directly()
     let loaded = Workflow::decode(&w.encode().unwrap()).unwrap();
     assert_eq!(serde_json::to_string(&loaded.plan.steps).unwrap(), steps);
     let calculated = calculate(&loaded);
-    assert_eq!(calculated.label, "Product calculated");
+    assert_eq!(calculated.label(), "Product calculated");
     assert_eq!(calculated.product.unwrap().topology, Topology::Circular);
     let mut manual = Workflow::new("Manual PCR".into());
     manual.builder = None;
@@ -254,7 +254,7 @@ fn spacers_are_added_by_native_pcr_tails_and_components_move_between_lists() {
             assert!(target.sequence.as_str().ends_with("CCAT"));
             assert!(w.available_components().is_empty());
             w.plan.steps = w.generate().unwrap();
-            assert_eq!(calculate(&w).label, "Matches builder");
+            assert_eq!(calculate(&w).label(), "Matches builder");
             let loaded = Workflow::decode(&w.encode().unwrap()).unwrap();
             assert_eq!(loaded.target().unwrap().sequence, target.sequence);
             let id = w.components[0].id.clone();
@@ -287,7 +287,7 @@ fn manual_edit_detaches_builder_and_failed_edits_preserve_it() {
     let decoded = Workflow::decode(&w.encode().unwrap()).unwrap();
     assert!(!decoded.builder_enabled());
     assert_eq!(decoded.builder.as_ref().unwrap().arrangement.len(), 2);
-    assert_eq!(calculate(&w).label, "Product calculated");
+    assert_eq!(calculate(&w).label(), "Product calculated");
 }
 #[test]
 fn incomplete_builder_clears_steps_and_recovers_after_new_components() {
@@ -299,7 +299,7 @@ fn incomplete_builder_clears_steps_and_recovers_after_new_components() {
     w.validate().unwrap();
     w.builder.as_mut().unwrap().arrangement = placements;
     w.refresh_builder().unwrap();
-    assert_eq!(calculate(&w).label, "Matches builder");
+    assert_eq!(calculate(&w).label(), "Matches builder");
 }
 
 #[test]
@@ -331,13 +331,19 @@ fn overlap_profiles_use_native_preparations_and_preserve_explicit_intent() {
             expected.revision()
         );
         if method == OverlapMethod::InFusion {
-            assert_eq!(result.assessment.label, "Sequence matches");
+            assert_eq!(
+                result.assessment.status,
+                crate::planning::workflow::AssessmentStatus::SequenceMatches
+            );
             assert!(matches!(
                 result.workflow.plan.steps.last(),
                 Some(Operation::HomologyAnnealing { .. })
             ));
         } else {
-            assert_eq!(result.assessment.label, "Matches builder");
+            assert_eq!(
+                result.assessment.status,
+                crate::planning::workflow::AssessmentStatus::MatchesBuilder
+            );
             assert!(matches!(
                 result.workflow.plan.steps.last(),
                 Some(Operation::HomologyAssembly { .. })
@@ -383,7 +389,7 @@ fn wrapped_circular_component_retains_declared_source_coordinates() {
         overlap::Settings::new(OverlapMethod::HiFi, 20),
     ));
     workflow.refresh_builder().unwrap();
-    assert_eq!(calculate(&workflow).label, "Matches builder");
+    assert_eq!(calculate(&workflow).label(), "Matches builder");
     let mut linear = template;
     linear.topology = Topology::Linear;
     assert!(
@@ -439,7 +445,7 @@ fn one_reversed_linear_fragment_is_an_actual_bottom_frame_pcr() {
             }
         ]
     ));
-    assert_eq!(calculate(&workflow).label, "Matches builder");
+    assert_eq!(calculate(&workflow).label(), "Matches builder");
 }
 
 #[test]
@@ -468,7 +474,8 @@ fn blunt_and_ta_presets_compile_declared_end_treatments_with_alternatives() {
             let result = resolve(workflow.clone()).unwrap();
             result.validate_for(&workflow).unwrap();
             assert_eq!(
-                result.assessment.label, "Matches builder",
+                result.assessment.status,
+                crate::planning::workflow::AssessmentStatus::MatchesBuilder,
                 "{}",
                 result.assessment.detail
             );
@@ -488,6 +495,15 @@ fn blunt_and_ta_presets_compile_declared_end_treatments_with_alternatives() {
                 })
                 .expect("native alternatives retained");
             assert!(!alternatives.is_empty());
+            let protocol = crate::output::workflow_protocol::export(
+                &result.workflow,
+                crate::output::workflow_protocol::Format::Html,
+                &result.workflow.fingerprint().unwrap(),
+            )
+            .unwrap();
+            let text = String::from_utf8(protocol.bytes).unwrap();
+            assert!(text.contains(": Intended</td>"));
+            assert!(text.contains(": Alternative 1</td>"));
             let html = crate::verification::output::export_protocol_html(&plan, &target);
             assert!(html.contains("Cloning steps"));
             assert!(matches!(
@@ -533,7 +549,7 @@ fn overlap_preparation_accepts_short_linear_amplicons_and_long_valid_homology() 
             overlap::Settings::new(OverlapMethod::HiFi, overlap),
         ));
         workflow.refresh_builder().unwrap();
-        assert_eq!(calculate(&workflow).label, "Matches builder");
+        assert_eq!(calculate(&workflow).label(), "Matches builder");
     }
 }
 
@@ -668,7 +684,10 @@ fn failed_native_pcr_explains_the_actual_binding_failure() {
     let (plan, target) = workflow.request().unwrap();
     let report = verify(&plan, &target);
     let assessment = workflow.assess(&plan, &target, &report);
-    assert_eq!(assessment.label, "Cannot yet check");
+    assert_eq!(
+        assessment.status,
+        crate::planning::workflow::AssessmentStatus::CannotCheck
+    );
     assert!(
         assessment.detail.contains("no PCR product"),
         "{}",
@@ -704,4 +723,101 @@ fn generated_pcr_cleanup_attaches_treatment_without_changing_product() {
     assert_eq!(workflow.target().unwrap().sequence, target);
     workflow.lab_settings.pcr_cleanup = PcrCleanup::GelExtraction;
     assert!(workflow.apply_pcr_cleanup(&mut steps.clone()).is_err());
+}
+
+#[test]
+fn appended_assemblies_keep_distinct_operand_backbones_across_local_namespaces() {
+    use super::method_stage::{Outcome, Request, Task};
+    let mut parent = design(true, false);
+    if let Some(BuilderMethod::Overlap(settings)) = parent
+        .builder
+        .as_mut()
+        .and_then(|builder| builder.method.as_mut())
+    {
+        settings.backbone = Some("component-1".into());
+    }
+    let parent = resolve(parent).unwrap().workflow;
+    let first = parent.plan.steps.len() - 1;
+    assert!(matches!(
+        parent.plan.steps[first],
+        Operation::HomologyAssembly {
+            backbone_fragment: Some(0),
+            ..
+        }
+    ));
+    let prepared = Request {
+        parent: parent.clone(),
+        task: Task::Prepare {
+            sources: vec![Source::Step(first), Source::Input("component-2".into())],
+        },
+    }
+    .execute()
+    .unwrap();
+    let Outcome::Prepared(mut draft) = prepared.outcome else {
+        panic!("stage draft")
+    };
+    // These local IDs are reused, but the second local operand is the new backbone.
+    let mut settings = overlap::Settings::new(OverlapMethod::HiFi, 20);
+    settings.backbone = Some("component-2".into());
+    draft.workflow.builder = Some(Builder {
+        enabled: true,
+        method: Some(BuilderMethod::Overlap(settings)),
+        arrangement: vec![
+            Placement::Component {
+                component: "component-1".into(),
+                reverse: false,
+            },
+            Placement::Component {
+                component: "component-2".into(),
+                reverse: false,
+            },
+        ],
+        circular: true,
+    });
+    let response = Request {
+        parent: parent.clone(),
+        task: Task::Append {
+            draft,
+            topo_projection: false,
+        },
+    }
+    .execute()
+    .unwrap();
+    let Outcome::Appended { workflow, .. } = response.outcome else {
+        panic!("appended stage")
+    };
+    assert!(!workflow.builder_enabled());
+    assert_eq!(
+        serde_json::to_value(&workflow.plan.steps[..=first]).unwrap(),
+        serde_json::to_value(&parent.plan.steps).unwrap()
+    );
+    assert!(matches!(
+        workflow.plan.steps.last(),
+        Some(Operation::HomologyAssembly {
+            backbone_fragment: Some(1),
+            ..
+        })
+    ));
+    let html = crate::output::workflow_protocol::export(
+        &workflow,
+        crate::output::workflow_protocol::Format::Html,
+        &workflow.fingerprint().unwrap(),
+    )
+    .unwrap();
+    let html = String::from_utf8(html.bytes).unwrap();
+    assert_eq!(html.matches("Backbone:").count(), 2);
+}
+
+#[test]
+fn invalid_backbone_operand_and_superseded_string_assessment_are_rejected() {
+    let mut workflow = design(true, false);
+    workflow.refresh_builder().unwrap();
+    if let Some(Operation::HomologyAssembly {
+        backbone_fragment, ..
+    }) = workflow.plan.steps.last_mut()
+    {
+        *backbone_fragment = Some(2);
+    }
+    assert!(workflow.validate_structure().is_err());
+    assert!(serde_json::from_value::<Assessment>(serde_json::json!({"label":"Matches builder","detail":"","product":null,"protocol_target":null})).is_err());
 }

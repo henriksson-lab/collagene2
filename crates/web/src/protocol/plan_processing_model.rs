@@ -205,6 +205,7 @@ mod tests {
     fn annealed_reference_ancestry_propagates_to_downstream_preparations_only() {
         let (mut plan, _) = fixture();
         plan.steps.push(Operation::HomologyAnnealing {
+            backbone_fragment: None,
             fragments: vec![collagene_core::planning::plan::OrientedSource {
                 source: Source::Step(0),
                 reverse: false,

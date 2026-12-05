@@ -5,78 +5,12 @@ use crate::{
     planning::plan::OrientedSource,
 };
 
-fn backbone_index(
-    plan: &DesignPlan,
-    index: usize,
-    fragments: &[OrientedSource],
-    lengths: &[usize],
-    workflow: &Workflow,
-) -> Result<usize, Error> {
-    if let Some(selected) = &workflow.lab_settings.overlap_backbone {
-        // A live overlap builder owns the exact component-to-fragment order.
-        // Use that identity mapping before traversing ancestry: two captured
-        // ranges may share one plasmid source without sharing their role.
-        if index + 1 == plan.steps.len() {
-            if let Some(builder) = workflow.builder.as_ref().filter(|builder| {
-                builder.enabled
-                    && matches!(
-                        builder.method.as_ref(),
-                        Some(crate::planning::workflow::BuilderMethod::Overlap(_))
-                    )
-            }) {
-                let components = builder
-                    .arrangement
-                    .iter()
-                    .filter_map(|placement| match placement {
-                        crate::planning::workflow::Placement::Component { component, .. } => {
-                            Some(component)
-                        }
-                        _ => None,
-                    })
-                    .collect::<Vec<_>>();
-                if components.len() == fragments.len() {
-                    if let Some(position) = components
-                        .iter()
-                        .position(|component| *component == selected)
-                    {
-                        return Ok(position);
-                    }
-                }
-            }
-        }
-        let input = workflow
-            .components
-            .iter()
-            .find(|component| &component.id == selected)
-            .map(|component| component.parent_input.as_ref().unwrap_or(&component.id))
-            .unwrap_or(selected);
-        let matches = fragments
-            .iter()
-            .enumerate()
-            .filter_map(|(position, fragment)| {
-                let mut pending = vec![fragment.source.clone()];
-                let mut visited = std::collections::BTreeSet::new();
-                while let Some(source) = pending.pop() {
-                    match source {
-                        Source::Input(id) if &id == input => return Some(position),
-                        Source::Step(step) if step < index && visited.insert(step) => {
-                            if let Some(operation) = plan.steps.get(step) {
-                                pending.extend(operation.sources().into_iter().cloned());
-                            }
-                        }
-                        _ => (),
-                    }
-                }
-                None
-            })
-            .collect::<Vec<_>>();
-        return match matches.as_slice() {
-            [position] => Ok(*position),
-            [] => Err(bad("The selected backbone is not part of this assembly.")),
-            _ => Err(bad(
-                "The selected backbone contributes to several fragments; choose a distinct backbone component.",
-            )),
-        };
+fn backbone_index(selected: Option<usize>, lengths: &[usize]) -> Result<usize, Error> {
+    if let Some(index) = selected {
+        return lengths
+            .get(index)
+            .map(|_| index)
+            .ok_or_else(|| bad("The selected backbone operand is unavailable."));
     }
     let maximum = lengths
         .iter()
@@ -89,7 +23,7 @@ fn backbone_index(
         .filter_map(|(index, length)| (*length == maximum).then_some(index))
         .collect::<Vec<_>>();
     match candidates.as_slice() {
-        [position] => Ok(*position),
+        [index] => Ok(*index),
         _ => Err(bad(
             "Choose the backbone for this assembly; the longest fragments have equal sizes.",
         )),
@@ -102,7 +36,7 @@ pub(super) fn overlap(
     index: usize,
     fragments: &[OrientedSource],
     method: OverlapMethod,
-    workflow: &Workflow,
+    backbone_fragment: Option<usize>,
 ) -> Result<Stage, Error> {
     let (title, catalog, url, maximum) = match method {
         OverlapMethod::Gibson => (
@@ -151,7 +85,7 @@ pub(super) fn overlap(
     }
     let needs_backbone = fragments.len() <= 3 || method == OverlapMethod::InFusion;
     let backbone = if needs_backbone {
-        Some(backbone_index(plan, index, fragments, &lengths, workflow)?)
+        Some(backbone_index(backbone_fragment, &lengths)?)
     } else {
         None
     };

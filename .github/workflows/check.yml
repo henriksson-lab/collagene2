@@ -1,5 +1,29 @@
 name: Check
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".gitattributes"
+      - ".cargo/**"
+      - "Cargo.*"
+      - "Trunk.toml"
+      - "crates/**"
+      - "fixtures/**"
+      - "data/**"
+      - "scripts/**"
+      - ".github/workflows/**"
+  pull_request:
+    paths:
+      - ".gitattributes"
+      - ".cargo/**"
+      - "Cargo.*"
+      - "Trunk.toml"
+      - "crates/**"
+      - "fixtures/**"
+      - "data/**"
+      - "scripts/**"
+      - ".github/workflows/**"
+  workflow_dispatch:
 
 concurrency:
   group: check-${{ github.workflow }}-${{ github.ref }}
@@ -26,7 +50,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # Report all selected native test failures in one run.
-      - run: cargo test -p collagene-genomic-index -p collagene-local-storage -p collagene-topo -p collagene-read-alignments -p collagene-variants -p collagene-recombination -p collagene-model -p collagene-structures -p collagene-rna-chemistry -p collagene-protein-liabilities -p collagene-antibody-numbering -p collagene-core -p collagene-mcp -p collagene-sources -p collagene-source-gateway -p collagene-web -p collagene-protocol-units -p collagene-enzyme-catalog -p collagene-assembly-standards -p collagene-oligo-binding -p collagene-web-assets -p collagene-analysis-host -p collagene-analysis-transport -p collagene-lab-library -p collagene-library-protocol -p collagene-library-sharing -p collagene-library-host -p collagene-server -p collagene-library-sync -p collagene-repository -p collagene-desktop-protocol -p collagene-desktop-host -p collagene-desktop-sync-protocol -p collagene-desktop-sync-host -p collagene-desktop-credentials -p collagene-desktop-mcp -p collagene-design-exchange --features collagene-protocol-units/serde,collagene-rna-chemistry/json-schema,collagene-protein-liabilities/json-schema,collagene-antibody-numbering/json-schema --locked --no-fail-fast
+      - run: cargo test -p collagene-genomic-index -p collagene-local-storage -p collagene-topo -p collagene-read-alignments -p collagene-variants -p collagene-recombination -p collagene-model -p collagene-structures -p collagene-rna-chemistry -p collagene-protein-liabilities -p collagene-antibody-numbering -p collagene-core -p collagene-mcp -p collagene-sources -p collagene-source-gateway -p collagene-web -p collagene-protocol-units -p collagene-enzyme-catalog -p collagene-assembly-standards -p collagene-oligo-binding -p collagene-web-assets -p collagene-analysis-host -p collagene-analysis-transport -p collagene-lab-library -p collagene-library-protocol -p collagene-library-sharing -p collagene-library-host -p collagene-server -p collagene-accounts -p collagene-account-protocol -p collagene-library-sync -p collagene-repository -p collagene-desktop-protocol -p collagene-desktop-host -p collagene-desktop-sync-protocol -p collagene-desktop-sync-host -p collagene-desktop-credentials -p collagene-desktop-mcp -p collagene-design-exchange --features collagene-protocol-units/serde,collagene-rna-chemistry/json-schema,collagene-protein-liabilities/json-schema,collagene-antibody-numbering/json-schema --locked --no-fail-fast
       - run: cargo test -p collagene-read-alignments --features interop-tests --locked
       - run: cargo build -p collagene-mcp -p collagene-server --locked
       - run: python scripts/mcp_smoke.py
@@ -38,6 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/check_rust_layout.py
+      - run: python3 scripts/test_publish_release.py
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown

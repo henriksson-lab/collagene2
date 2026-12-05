@@ -1,3 +1,4 @@
+use super::analysis::{CalculationPin, invalidate_builder_derivation};
 use super::collection::{CaptureCompletion, CaptureQueue, PendingCapture};
 use crate::workspace::document_tabs_model::{DocumentItem, DocumentKind, Tabs};
 use collagene_core::planning::workflow::{Assessment, BuilderChoices, MAX_FILE_BYTES, Workflow};
@@ -42,6 +43,7 @@ pub struct Entry {
     pub running: bool,
     pub ticket: u64,
     pub revision: u64,
+    data_generation: u64,
     pub active_run: Option<Arc<AtomicBool>>,
     pub(super) focus: Option<Focus>,
     pub(super) primer_conditions_draft: Option<crate::primers::conditions::Draft>,
@@ -49,6 +51,14 @@ pub struct Entry {
     pub(super) spacer_open: bool,
     pub(super) relative_scale: bool,
 }
+/// The active editor tracks only authored/generated DNA changes. Transient status
+/// and another workflow's edits must not invalidate its builder/map readers.
+#[derive(Clone, Copy)]
+struct WorkflowDataChanges {
+    id: u64,
+    generation: Memo<Option<(Option<u64>, u64)>>,
+}
+
 #[derive(Clone, Copy)]
 pub struct Controller {
     pub entries: RwSignal<Vec<Entry>>,
@@ -218,6 +228,7 @@ impl Controller {
                 running: false,
                 ticket: 0,
                 revision: 0,
+                data_generation: 0,
                 active_run: None,
                 focus: None,
                 primer_conditions_draft: None,
@@ -318,6 +329,7 @@ impl Controller {
                     running: false,
                     ticket: 0,
                     revision: revisions.get(&d.id).copied().unwrap_or(0),
+                    data_generation: 0,
                     active_run: None,
                 })
                 .collect(),
@@ -598,7 +610,7 @@ impl Handle {
     /// than attempting to derive intent from a previously calculated product.
     /// Saved sequence documents remain independent workspace documents.
     pub(super) fn return_to_builder(self) {
-        let result = self.builder_edit(|workflow| {
+        let result = self.edit(|workflow| {
             workflow
                 .builder
                 .as_mut()
@@ -676,7 +688,11 @@ impl Handle {
         }
     }
     pub fn with<T>(self, read: impl FnOnce(&Workflow) -> T) -> T {
-        self.controller.entries.with(|entries| {
+        let projected = use_context::<WorkflowDataChanges>().filter(|data| data.id == self.id);
+        if let Some(data) = projected {
+            data.generation.track();
+        }
+        let read_entry = |entries: &Vec<Entry>| {
             read(
                 &entries
                     .iter()
@@ -684,7 +700,12 @@ impl Handle {
                     .expect("retained workflow")
                     .data,
             )
-        })
+        };
+        if projected.is_some() {
+            self.controller.entries.with_untracked(read_entry)
+        } else {
+            self.controller.entries.with(read_entry)
+        }
     }
     pub fn component_labels(self) -> Vec<(String, String)> {
         self.with(|workflow| {
@@ -726,14 +747,7 @@ impl Handle {
         })
     }
     pub fn data(self) -> Workflow {
-        self.controller.entries.with(|entries| {
-            entries
-                .iter()
-                .find(|e| e.id == self.id)
-                .expect("retained workflow")
-                .data
-                .clone()
-        })
+        self.with(Clone::clone)
     }
     fn admit(self, workflow: &Workflow) -> Result<usize, String> {
         if self.controller.workspace_busy() {
@@ -770,6 +784,7 @@ impl Handle {
                 })
                 .ok_or("Workflow is unavailable")?;
             change(&mut next)?;
+            invalidate_builder_derivation(&mut next);
             next.prune_topo_preparations()?;
             let bytes = self.admit(&next)?;
             self.controller
@@ -786,6 +801,7 @@ impl Handle {
                             ));
                     }
                     entry.data = next;
+                    entry.data_generation = entry.data_generation.wrapping_add(1);
                     entry.assessment = None;
                     entry.choices = None;
                     entry.created = None;
@@ -818,21 +834,6 @@ impl Handle {
                 e.error = text;
             }
         });
-    }
-    pub fn builder_edit(
-        self,
-        change: impl FnOnce(&mut Workflow) -> Result<(), String>,
-    ) -> Result<(), String> {
-        self.edit(|w| {
-            change(w)?;
-            if w.builder_enabled() {
-                w.plan.steps.clear();
-            }
-            Ok(())
-        })
-    }
-    pub fn builder_apply(self, change: impl FnOnce(&mut Workflow) -> Result<(), String>) {
-        let _ = self.builder_edit(change);
     }
     pub fn manual_apply(self, change: impl FnOnce(&mut Workflow) -> Result<(), String>) {
         self.apply(|w| {
@@ -926,6 +927,11 @@ impl Handle {
                 e.error.clear();
             }
         });
+        let pin = CalculationPin {
+            epoch: self.controller.workspace_epoch(),
+            ticket,
+            run: alive.clone(),
+        };
         let owner_alive = self.controller.alive.get_value();
         let request = Request {
             id: 0,
@@ -946,7 +952,11 @@ impl Handle {
                 .try_with_untracked(|entries| {
                     entries.iter().any(|e| {
                         e.id == self.id
-                            && e.ticket == ticket
+                            && pin.current(
+                                self.controller.workspace_epoch(),
+                                e.ticket,
+                                e.active_run.as_ref(),
+                            )
                             && e.data.fingerprint().ok().as_ref() == Some(&fingerprint)
                     })
                 })
@@ -988,6 +998,7 @@ impl Handle {
                                 .budget
                                 .update_value(|budget| budget.record(self.id, bytes));
                             e.data = value.workflow;
+                            e.data_generation = e.data_generation.wrapping_add(1);
                             if let Some(error) = e
                                 .primer_conditions_draft
                                 .as_ref()
@@ -1135,6 +1146,36 @@ pub fn SendToWorkflow(
 fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> impl IntoView {
     let allow_incomplete = RwSignal::new(false);
     let controller = handle.controller;
+    let editor_epoch = controller.workspace_epoch();
+    let data_changes = Memo::new(move |_| {
+        let epoch = controller.workspace_epoch();
+        controller.entries.with(|entries| {
+            entries
+                .iter()
+                .find(|entry| entry.id == handle.id)
+                .map(|entry| (epoch, entry.data_generation))
+        })
+    });
+    provide_context(WorkflowDataChanges {
+        id: handle.id,
+        generation: data_changes,
+    });
+    let editor_run = StoredValue::new(None::<CalculationPin>);
+    Effect::new(move |_| {
+        let run = controller.entries.with(|entries| {
+            entries
+                .iter()
+                .find(|entry| entry.id == handle.id)
+                .and_then(|entry| {
+                    entry.active_run.as_ref().map(|run| CalculationPin {
+                        epoch: editor_epoch,
+                        ticket: entry.ticket,
+                        run: run.clone(),
+                    })
+                })
+        });
+        editor_run.set_value(run);
+    });
     let scheduled = StoredValue::new(None::<i32>);
     let observed_session = StoredValue::new(None::<u64>);
     let changes = Memo::new(move |_| {
@@ -1228,13 +1269,23 @@ fn WorkflowDocument(handle: Handle, on_product: Callback<(Workflow, bool)>) -> i
                 window.clear_timeout_with_handle(id);
             }
         }
-        controller.entries.update(|es| {
-            if let Some(e) = es.iter_mut().find(|e| e.id == handle.id) {
-                if let Some(run) = e.active_run.take() {
-                    run.store(false, Ordering::Relaxed);
+        let epoch = controller.workspace_epoch();
+        if epoch != editor_epoch {
+            return;
+        }
+        let pin = editor_run.get_value();
+        controller.entries.update(|entries| {
+            if let Some(entry) = entries.iter_mut().find(|entry| entry.id == handle.id) {
+                if pin
+                    .as_ref()
+                    .is_some_and(|pin| pin.current(epoch, entry.ticket, entry.active_run.as_ref()))
+                {
+                    if let Some(run) = entry.active_run.take() {
+                        run.store(false, Ordering::Relaxed);
+                    }
+                    entry.running = false;
+                    entry.ticket = entry.ticket.wrapping_add(1);
                 }
-                e.running = false;
-                e.ticket = e.ticket.wrapping_add(1);
             }
         });
     });

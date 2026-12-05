@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 
 pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BASES: usize = 500_000;
-const MAGIC: &[u8] = b"CG2WORKFLOW\x0c";
+const MAGIC: &[u8] = b"CG2WORKFLOW\x0d";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -250,10 +250,46 @@ pub struct Workflow {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Assessment {
-    pub label: String,
+    pub status: AssessmentStatus,
     pub detail: String,
     pub product: Option<Molecule>,
     pub protocol_target: Option<Molecule>,
+}
+/// Machine-readable scientific state. Presentation wording never controls eligibility.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AssessmentStatus {
+    CannotCheck,
+    ProductCalculated,
+    MatchesBuilder,
+    SequenceMatches,
+    BuilderMismatch,
+}
+impl AssessmentStatus {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::CannotCheck => "Cannot yet check",
+            Self::ProductCalculated => "Product calculated",
+            Self::MatchesBuilder => "Matches builder",
+            Self::SequenceMatches => "Sequence matches",
+            Self::BuilderMismatch => "Does not match builder",
+        }
+    }
+    pub fn builder_matches(self) -> bool {
+        matches!(self, Self::MatchesBuilder | Self::SequenceMatches)
+    }
+}
+impl Assessment {
+    pub fn label(&self) -> &'static str {
+        self.status.label()
+    }
+    pub fn ready(&self, builder_enabled: bool) -> bool {
+        (if builder_enabled {
+            self.status.builder_matches()
+        } else {
+            self.status == AssessmentStatus::ProductCalculated
+        }) && self.product.is_some()
+            && self.protocol_target.is_some()
+    }
 }
 impl Workflow {
     pub fn new(name: String) -> Self {
@@ -820,8 +856,14 @@ impl Workflow {
         if self.builder_enabled() {
             self.plan.steps.clear();
         }
-        if self.lab_settings.overlap_backbone.as_deref() == Some(id) {
-            self.lab_settings.overlap_backbone = None;
+        if let Some(BuilderMethod::Overlap(settings)) = self
+            .builder
+            .as_mut()
+            .and_then(|builder| builder.method.as_mut())
+        {
+            if settings.backbone.as_deref() == Some(id) {
+                settings.backbone = None;
+            }
         }
         self.components.retain(|c| c.id != id);
         self.plan.inputs.retain(|p| p.id != id);
@@ -966,23 +1008,23 @@ impl Workflow {
                 .map(|finding| finding.message.as_str())
                 .unwrap_or("One or more steps could not be reconstructed.")
         };
-        let (label, detail) = if !reconstructed || product.is_none() {
-            ("Cannot yet check", reconstruction_failure())
+        let (status, detail) = if !reconstructed || product.is_none() {
+            (AssessmentStatus::CannotCheck, reconstruction_failure())
         } else if !self.builder_enabled() {
-            ("Product calculated", "No builder attached.")
+            (AssessmentStatus::ProductCalculated, "No builder attached.")
         } else if !plan_target_matches(plan, product.as_ref().unwrap(), target) {
             (
-                "Does not match builder",
+                AssessmentStatus::BuilderMismatch,
                 "The final sequence or topology differs from the intended product.",
             )
         } else if report.status == Status::ConsistentUnderAssumptions {
             (
-                "Matches builder",
+                AssessmentStatus::MatchesBuilder,
                 "The reconstructed product matches the intended sequence and topology.",
             )
         } else {
             (
-                "Sequence matches",
+                AssessmentStatus::SequenceMatches,
                 "Some preparation or product checks remain unresolved.",
             )
         };
@@ -992,7 +1034,7 @@ impl Workflow {
         }
         let detail = &detail[..detail_end];
         Assessment {
-            label: label.into(),
+            status,
             detail: detail.into(),
             protocol_target: if product.is_some() {
                 if self.builder_enabled() {
@@ -1141,6 +1183,11 @@ impl Workflow {
                 }
             }
         }
+        for operation in &self.plan.steps {
+            operation
+                .validate_backbone()
+                .map_err(|error| error.to_string())?;
+        }
         crate::planning::editing::validate_steps(
             &self
                 .plan
@@ -1152,6 +1199,16 @@ impl Workflow {
         )
         .map_err(|error| error.to_string())?;
         Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn validate_draft(&self) -> Result<(), String> {
+        // An authored builder may await native compilation. No implementation
+        // exists in this state; a nonempty route must still implement the builder.
+        if self.builder_enabled() && self.plan.steps.is_empty() {
+            self.validate_structure()
+        } else {
+            self.validate()
+        }
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn validate(&self) -> Result<(), String> {
@@ -1205,14 +1262,8 @@ impl Workflow {
     }
     pub fn fingerprint(&self) -> Result<String, String> {
         self.validate_structure()?;
-        let body = postcard::to_allocvec(self).map_err(|e| e.to_string())?;
-        if body.len() > MAX_FILE_BYTES - MAGIC.len() {
-            return Err("Workflow file exceeds 8 MiB.".into());
-        }
-        let mut hash = blake3::Hasher::new();
-        hash.update(MAGIC);
-        hash.update(&body);
-        Ok(hash.finalize().to_hex().to_string())
+        crate::encoding::bounded_hash::postcard(self, MAGIC, MAX_FILE_BYTES - MAGIC.len())
+            .map_err(|error| error.to_string())
     }
 }
 pub fn reverse_complement(s: &str) -> Result<String, String> {
@@ -1410,20 +1461,26 @@ impl ResolvedWorkflow {
         {
             return Err("Invalid workflow result binding.".into());
         }
-        match self.assessment.label.as_str() {
-            "Cannot yet check" if self.assessment.product.is_none() => (),
-            "Product calculated"
+        match self.assessment.status {
+            crate::planning::workflow::AssessmentStatus::CannotCheck
+                if self.assessment.product.is_none() =>
+            {
+                ()
+            }
+            crate::planning::workflow::AssessmentStatus::ProductCalculated
                 if !self.workflow.builder_enabled() && self.assessment.product.is_some() =>
             {
                 ()
             }
-            "Matches builder" | "Sequence matches" | "Does not match builder"
+            crate::planning::workflow::AssessmentStatus::MatchesBuilder
+            | crate::planning::workflow::AssessmentStatus::SequenceMatches
+            | crate::planning::workflow::AssessmentStatus::BuilderMismatch
                 if self.workflow.builder_enabled() && self.assessment.product.is_some() =>
             {
                 ()
             }
             // Some unresolved native checks retain a reconstructed partial product.
-            "Cannot yet check" => (),
+            crate::planning::workflow::AssessmentStatus::CannotCheck => (),
             _ => return Err("Invalid workflow result status.".into()),
         }
         if self.assessment.product.is_some() != self.assessment.protocol_target.is_some() {
@@ -1484,14 +1541,28 @@ impl ResolvedWorkflow {
 }
 /// The same native reconstruction/verification is used by every execution host.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn resolve(mut workflow: Workflow) -> Result<ResolvedWorkflow, collagene_model::Error> {
+pub fn resolve(workflow: Workflow) -> Result<ResolvedWorkflow, collagene_model::Error> {
+    resolve_for_protocol(workflow).map(|(resolved, _)| resolved)
+}
+/// Fresh native evaluation retained only for consumers in this process.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn resolve_for_protocol(
+    mut workflow: Workflow,
+) -> Result<
+    (
+        ResolvedWorkflow,
+        Option<crate::verification::engine::Evaluation>,
+    ),
+    collagene_model::Error,
+> {
     use collagene_model::Error;
     workflow.validate_structure().map_err(Error::Format)?;
     let request_fingerprint = workflow.fingerprint().map_err(Error::Format)?;
     let draft_error = workflow.refresh_builder().err();
+    let mut evaluation = None;
     let assessment = if let Some(error) = draft_error {
         Assessment {
-            label: "Cannot yet check".into(),
+            status: crate::planning::workflow::AssessmentStatus::CannotCheck,
             detail: error,
             product: None,
             protocol_target: None,
@@ -1500,12 +1571,14 @@ pub fn resolve(mut workflow: Workflow) -> Result<ResolvedWorkflow, collagene_mod
         workflow.validate_structure().map_err(Error::Format)?;
         match workflow.request_context() {
             Ok((plan, target)) => {
-                let report = crate::verification::engine::verify(&plan, &target);
-                report.validate_for_plan(&plan)?;
-                workflow.assess(&plan, &target, &report)
+                let checked = crate::verification::engine::verify_with_tracked(&plan, &target);
+                checked.report.validate_for_plan(&plan)?;
+                let assessment = workflow.assess(&plan, &target, &checked.report);
+                evaluation = Some(checked);
+                assessment
             }
             Err(error) => Assessment {
-                label: "Cannot yet check".into(),
+                status: crate::planning::workflow::AssessmentStatus::CannotCheck,
                 detail: error,
                 product: None,
                 protocol_target: None,
@@ -1522,7 +1595,7 @@ pub fn resolve(mut workflow: Workflow) -> Result<ResolvedWorkflow, collagene_mod
     // Steps were compiled from this declaration above and independently run.
     // Transport/persistence admission can recompile an externally supplied plan.
     result.validate_receipt().map_err(Error::Format)?;
-    Ok(result)
+    Ok((result, evaluation))
 }
 
 #[cfg(test)]

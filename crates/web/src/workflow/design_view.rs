@@ -68,7 +68,7 @@ pub fn DesignView(handle: Handle, #[prop(optional)] children: Option<Children>) 
     };
     let change_topology = move |event| {
         let circular = event_target_checked(&event);
-        handle.builder_apply(|workflow| {
+        handle.apply(|workflow| {
             workflow.builder.as_mut().ok_or("No builder")?.circular = circular;
             Ok(())
         });
@@ -94,7 +94,7 @@ pub fn DesignView(handle: Handle, #[prop(optional)] children: Option<Children>) 
                             <details class="wf-collected" open=move ||handle.with(|workflow|workflow.builder.clone()).as_ref().is_none_or(|builder|builder.arrangement.is_empty())>
                                 <summary>"Collected components"</summary>
                                 <Show when=move ||handle.with(|workflow|workflow.builder.clone()).as_ref().is_some_and(|builder|builder.arrangement.is_empty())>
-                                    <button class="button primary" on:click=move |_|handle.builder_apply(|workflow| {
+                                    <button class="button primary" on:click=move |_|handle.apply(|workflow| {
                                         let ids=workflow.available_components().into_iter().map(|component|component.id.clone()).collect::<Vec<_>>();
                                         for id in ids {workflow.place_component(&id)?;}
                                         Ok(())
@@ -238,7 +238,7 @@ fn ComponentCard(handle: Handle, id: String, scale_length: Signal<Option<usize>>
     let id = StoredValue::new(id);
     let rename = move |event| {
         let value = event_target_value(&event);
-        handle.builder_apply(|w| {
+        handle.apply(|w| {
             w.components
                 .iter_mut()
                 .find(|c| c.id == id.get_value())
@@ -249,7 +249,7 @@ fn ComponentCard(handle: Handle, id: String, scale_length: Signal<Option<usize>>
     };
     let reverse = move |event| {
         let reverse = event_target_checked(&event);
-        handle.builder_apply(|w| {
+        handle.apply(|w| {
             w.components
                 .iter_mut()
                 .find(|c| c.id == id.get_value())
@@ -258,7 +258,7 @@ fn ComponentCard(handle: Handle, id: String, scale_length: Signal<Option<usize>>
             Ok(())
         });
     };
-    let arrange = move |_| handle.builder_apply(|w| w.place_component(&id.get_value()));
+    let arrange = move |_| handle.apply(|w| w.place_component(&id.get_value()));
     view! {
         <article class="wf-component">
             <input aria-label="Component name" maxlength="512"
@@ -278,7 +278,7 @@ fn ComponentCard(handle: Handle, id: String, scale_length: Signal<Option<usize>>
             <button class="button secondary" disabled=move || !handle.with(|workflow|workflow.builder_enabled()) on:click=arrange>
                 "Add to construct"
             </button>
-            <button class="icon-button wf-remove" title="Remove component" aria-label="Remove component" on:click=move |_| handle.builder_apply(|w| w.remove_component(&id.get_value()))><TrashIcon/></button>
+            <button class="icon-button wf-remove" title="Remove component" aria-label="Remove component" on:click=move |_| handle.apply(|w| w.remove_component(&id.get_value()))><TrashIcon/></button>
             <For each=move ||handle.with(|workflow|workflow.component(&id.get_value()).ok().map(|component|vec![(component.id.clone(),component.reverse)]).unwrap_or_default())
                 key=|(id,reverse)|(id.clone(),*reverse)
                 children=move |(id,reverse)|view! {<super::enzyme_view::ComponentMap handle id reverse scale_length/>}/>
@@ -385,7 +385,7 @@ fn SpacerInput(handle: Handle) -> impl IntoView {
     let caret = StoredValue::new(None::<(u32, u32)>);
     let add = move |_| {
         if handle
-            .builder_edit(|w| w.add_spacer(&bases.get_untracked()))
+            .edit(|w| w.add_spacer(&bases.get_untracked()))
             .is_ok()
         {
             bases.set(String::new());
@@ -422,7 +422,7 @@ fn PlacementRow(
     };
     let reverse = move |event| {
         let value = event_target_checked(&event);
-        handle.builder_apply(|w| {
+        handle.apply(|w| {
             if let Some(Placement::Component { reverse, .. }) = w
                 .builder
                 .as_mut()
@@ -468,7 +468,7 @@ fn PlacementRow(
         if value == previous {
             return;
         }
-        handle.builder_apply(|w| {
+        handle.apply(|w| {
             let Some(Placement::Spacer { bases }) = w
                 .builder
                 .as_mut()
@@ -481,7 +481,7 @@ fn PlacementRow(
         });
     };
     let shift = move |direction: i32| {
-        handle.builder_apply(|w| {
+        handle.apply(|w| {
             let arrangement = &mut w.builder.as_mut().ok_or("No builder")?.arrangement;
             let next = index.checked_add_signed(direction as isize);
             if let Some(next) = next.filter(|n| *n < arrangement.len()) {
@@ -491,7 +491,7 @@ fn PlacementRow(
         })
     };
     let remove = move |_| {
-        handle.builder_apply(|w| {
+        handle.apply(|w| {
             let entries = &mut w.builder.as_mut().ok_or("No builder")?.arrangement;
             if index < entries.len() {
                 entries.remove(index);

@@ -1514,6 +1514,7 @@ impl Report {
             .collect();
         expected_steps.push(match &self.request.finishing {
             assembly_recipe::OverlapFinishing::ReferenceOnly => Operation::ProfiledOverlap {
+                backbone_fragment: None,
                 fragments,
                 overlaps: self.recipe.overlaps.clone(),
                 circular: self.recipe.circular,
@@ -1521,6 +1522,7 @@ impl Report {
             },
             assembly_recipe::OverlapFinishing::HomologyAssembly { policy } => {
                 Operation::HomologyAssembly {
+                    backbone_fragment: None,
                     fragments,
                     options: self.recipe.options.clone(),
                     policy: policy.clone(),
@@ -1528,6 +1530,7 @@ impl Report {
             }
             assembly_recipe::OverlapFinishing::HomologyAnnealing { policy } => {
                 Operation::HomologyAnnealing {
+                    backbone_fragment: None,
                     fragments,
                     options: self.recipe.options.clone(),
                     policy: policy.clone(),

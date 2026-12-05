@@ -1,5 +1,6 @@
 //! Independently implemented reference-only gel predictions and diagnostic digest ranking.
-//! No observed images, empirical topology inference, external software or provider datasets.
+//! No observed images, empirical topology inference or external software.
+pub mod ladders;
 use crate::{
     chemistry::{self, Duplex},
     sequence::analysis::{self, Primer},
@@ -348,7 +349,7 @@ fn lane(
                     ));
                 }
                 report.preparation = format!(
-                    "Catalog digest: {} · edition {}",
+                    "Restriction digest: {}",
                     recipe
                         .selection
                         .enzymes
@@ -356,7 +357,6 @@ fn lane(
                         .map(|choice| choice.enzyme.name.as_str())
                         .collect::<Vec<_>>()
                         .join(" + "),
-                    recipe.selection.catalog_edition
                 );
                 for fragment in fresh.inspection.fragments {
                     let duplex = fragment.duplex;
@@ -693,10 +693,13 @@ pub fn render_svg(report: &GelReport) -> Result<String, Error> {
     if report.lanes.is_empty() || report.lanes.len() > MAX_LANES {
         return Err(Error::TooLarge);
     }
-    let width = (160 + report.lanes.len() * 90).max(920);
+    let width = (160 + report.lanes.len() * 90).max(340);
     let height = 680;
     let mut out = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {width} {height}\" role=\"img\" aria-label=\"Predicted linear DNA gel with ladder and unknown fragments listed\"><rect width=\"100%\" height=\"100%\" fill=\"white\"/><text x=\"18\" y=\"28\" font-family=\"sans-serif\" font-size=\"16\">Collagene · predicted gel</text><text x=\"18\" y=\"49\" font-family=\"sans-serif\" font-size=\"10\">Illustrative/calibration model; no observed-gel comparison</text><rect x=\"50\" y=\"80\" width=\"{}\" height=\"450\" fill=\"#132a27\"/><g fill=\"white\" font-family=\"sans-serif\" font-size=\"9\">",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {width} {height}\" role=\"img\" aria-label=\"Predicted linear DNA gel with ladder and unknown fragments listed\"><rect width=\"100%\" height=\"100%\" fill=\"white\"/><text x=\"18\" y=\"28\" font-family=\"sans-serif\" font-size=\"16\">Collagene · predicted gel</text><text x=\"18\" y=\"49\" font-family=\"sans-serif\" font-size=\"10\">{}</text><rect x=\"50\" y=\"80\" width=\"{}\" height=\"450\" fill=\"#132a27\"/><g fill=\"white\" font-family=\"sans-serif\" font-size=\"9\">",
+        esc(&ladders::for_calibration(&report.calibration)
+            .map(|ladder| format!("{} ({})", ladder.name, ladder.catalog_number))
+            .unwrap_or_else(|| report.calibration.label.chars().take(60).collect())),
         width - 65
     );
     let metadata=serde_json::to_string(&serde_json::json!({"model":report.model,"calibration":report.calibration,"source_revisions":report.lanes.iter().map(|l|l.source_revision.as_str()).collect::<Vec<_>>(),"assumptions":report.assumptions})).map_err(|e|Error::Format(e.to_string()))?;
@@ -706,13 +709,48 @@ pub fn render_svg(report: &GelReport) -> Result<String, Error> {
         esc(&metadata)
     );
     let _ = write!(out, "<text x=\"70\" y=\"101\">Ladder</text>");
-    for point in &report.calibration.points {
-        let y = 110. + point.migration * 400.;
+    let supplier = ladders::for_calibration(&report.calibration);
+    let markers = report
+        .calibration
+        .points
+        .iter()
+        .map(|point| Fragment {
+            top_nt: 0,
+            bottom_nt: 0,
+            size_bp: point.size_bp,
+            state: MobilityState::LinearDuplex,
+            migration: Some(point.migration),
+            amount_ng: None,
+        })
+        .collect::<Vec<_>>();
+    for band in groups(&markers, report.calibration.resolution) {
+        let y = 110. + band.migration * 400.;
+        let reference = supplier.is_some_and(|ladder| {
+            band.fragment_indexes.iter().any(|index| {
+                ladder
+                    .reference_bp
+                    .iter()
+                    .any(|bp| f64::from(*bp) == markers[*index].size_bp)
+            })
+        });
+        let mut sizes = band
+            .fragment_indexes
+            .iter()
+            .map(|index| markers[*index].size_bp)
+            .collect::<Vec<_>>();
+        sizes.sort_by(f64::total_cmp);
+        let sizes = sizes
+            .iter()
+            .map(|size| format!("{size:.0}"))
+            .collect::<Vec<_>>()
+            .join("/");
+        let stroke = if reference { 5 } else { 3 };
+        let weight = if reference { "bold" } else { "normal" };
         let _ = write!(
             out,
-            "<path d=\"M70 {y:.3}h40\" stroke=\"#b5eed6\" stroke-width=\"3\"/><text x=\"5\" y=\"{:.3}\" fill=\"#173b30\">{:.0} bp</text>",
+            "<path d=\"M70 {y:.3}h40\" stroke=\"#b5eed6\" stroke-width=\"{stroke}\"><title>{sizes} bp{}</title></path><text x=\"5\" y=\"{:.3}\" fill=\"#173b30\" font-weight=\"{weight}\">{sizes}</text>",
+            if reference { "; reference band" } else { "" },
             y + 3.,
-            point.size_bp
         );
     }
     for (i, lane) in report.lanes.iter().enumerate() {
@@ -780,7 +818,7 @@ pub fn render_svg(report: &GelReport) -> Result<String, Error> {
             );
         }
     }
-    out.push_str("</g><g font-family=\"sans-serif\" font-size=\"11\" fill=\"#203d32\"><text x=\"18\" y=\"615\">Unplaced: unknown circular conformation or size outside ladder. Inspect the lane table/report.</text><text x=\"18\" y=\"635\">Co-migration preserves member fragments. Uniform strokes do not predict staining intensity.</text><text x=\"18\" y=\"655\">Linear dsDNA, complete cleavage and explicit resolution assumptions only.</text></g></svg>");
+    out.push_str("</g><g font-family=\"sans-serif\" font-size=\"10\" fill=\"#203d32\"><text x=\"18\" y=\"615\">Relative migration · linear DNA · complete digest</text><text x=\"18\" y=\"635\">Unplaced: circular DNA or outside ladder range</text><text x=\"18\" y=\"655\">Bold markers: reference bands; intensity not predicted</text></g></svg>");
     if out.len() > MAX_REPORT_BYTES {
         return Err(Error::TooLarge);
     }

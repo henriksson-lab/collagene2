@@ -52,7 +52,10 @@ pub(crate) fn rejection(r: &sync::Rejection) -> Result<wire::Rejection> {
         conflict: r.conflict.as_ref().map(convert).transpose()?,
     })
 }
-pub(crate) fn pending(p: &repository::OutboxMetadata) -> Result<wire::PendingPush> {
+pub(crate) fn pending(
+    p: &repository::OutboxMetadata,
+    repository: &repository::Repository,
+) -> Result<wire::PendingPush> {
     let target = match &p.target {
         repository::OutboxTarget::Document(id) => wire::LocalTarget::Document(convert(id)?),
         repository::OutboxTarget::Folder(id) => wire::LocalTarget::Folder(convert(id)?),
@@ -60,7 +63,20 @@ pub(crate) fn pending(p: &repository::OutboxMetadata) -> Result<wire::PendingPus
             wire::LocalTarget::DeletedFolder(convert(id)?)
         }
     };
+    let target_name = match &p.target {
+        repository::OutboxTarget::Document(id) => {
+            repository.document(id).ok().map(|document| document.name)
+        }
+        repository::OutboxTarget::Folder(id) => {
+            repository.folder(id).ok().map(|folder| folder.name)
+        }
+        repository::OutboxTarget::DeletedFolder(_) => None,
+    }
+    .map(wire::library::Text::new)
+    .transpose()
+    .map_err(|_| Fault::too_large())?;
     Ok(wire::PendingPush {
+        target_name,
         job: wire::PushJobId::new(&p.id)
             .map_err(|_| Fault::invalid("Invalid pending identity."))?,
         remote: wire::RemoteId::new(&p.remote_id)

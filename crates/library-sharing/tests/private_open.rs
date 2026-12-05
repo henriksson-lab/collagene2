@@ -294,3 +294,52 @@ fn private_open_preserves_real_saved_run_and_fresh_capsule_pcr_reuse() {
         verified.findings
     );
 }
+
+#[test]
+fn private_batch_capture_projects_selected_graphs_and_keeps_exact_source_attachments() {
+    use sharing::service::{Outcome, Request, Response};
+    let (source, selected, original) = fixture();
+    let selections = source
+        .documents
+        .iter()
+        .map(|document| Selection {
+            document_id: document.id.clone(),
+            revision: document.head.clone(),
+            head_event: document.head_event.clone(),
+        })
+        .collect::<Vec<_>>();
+    let request = Request::CapturePrivateBatch {
+        workspace: source.clone(),
+        selections: selections.clone(),
+    };
+    let encoded = request.encode().unwrap();
+    let reply = sharing::service::process(&encoded).unwrap();
+    let Outcome::CapturedBatch { publications } = Response::decode(&reply, &encoded).unwrap()
+    else {
+        panic!("expected a complete private source batch")
+    };
+    assert_eq!(publications.len(), 2);
+    for (publication, selection) in publications.iter().zip(&selections) {
+        assert_eq!(&publication.selection, selection);
+        let workspace = workspace::load_workspace(&publication.archive).unwrap();
+        assert_eq!(workspace.documents.len(), 1);
+        assert_eq!(workspace.documents[0].id, selection.document_id);
+        assert_eq!(workspace.revisions.len(), 1);
+        assert_eq!(
+            workspace.head(&selection.document_id).unwrap(),
+            source.head(&selection.document_id).unwrap()
+        );
+        if selection == &selected {
+            assert_eq!(
+                workspace.attachments[&original].bytes,
+                source.attachments[&original].bytes
+            );
+            assert!(sharing::project_document_closure(&workspace, selection).is_err());
+        }
+    }
+    let duplicate = Request::CapturePrivateBatch {
+        workspace: source,
+        selections: vec![selected.clone(), selected],
+    };
+    assert!(duplicate.execute().is_err());
+}

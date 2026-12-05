@@ -183,7 +183,7 @@ pub(in crate::workflow) fn TopoControls(handle: Handle) -> impl IntoView {
         applied.set_value(None);
         issue.set(String::new());
         let roles = topo_preparation::external_sources(&current.draft);
-        if let Err(error) = handle.builder_edit(|workflow| {
+        if let Err(error) = handle.edit(|workflow| {
             let Some(BuilderMethod::Topo(settings)) = workflow
                 .builder
                 .as_mut()
@@ -264,7 +264,7 @@ pub(in crate::workflow) fn TopoControls(handle: Handle) -> impl IntoView {
             // Mark before mutating workflow state: its automatic reanalysis must
             // not apply the same draft twice or discard the selected product.
             applied.set_value(Some(current.clone()));
-            let installed = handle.builder_edit(|workflow| {
+            let installed = handle.edit(|workflow| {
                 workflow
                     .builder
                     .as_mut()
@@ -300,7 +300,7 @@ pub(in crate::workflow) fn TopoControls(handle: Handle) -> impl IntoView {
                 .get(slot)
                 .copied()
                 .ok_or("Choose an available TOPO product.")?;
-            handle.builder_edit(|workflow| {
+            handle.edit(|workflow| {
                 let Some(BuilderMethod::Topo(settings)) = workflow
                     .builder
                     .as_mut()
@@ -383,7 +383,7 @@ pub(in crate::workflow) fn TopoControls(handle: Handle) -> impl IntoView {
             <details><summary>"Advanced product options"</summary>
                 <For each=||0..6 key=|slot|*slot children=move|slot|view!{
                     <label><input type="checkbox" prop:checked=move||settings(handle).is_some_and(|settings|match slot{0=>settings.policy.allow_nicks,1=>settings.policy.allow_unknown_terminal_chemistry,2=>settings.policy.allow_unapplied_steps,3=>settings.policy.allow_other_components,4=>settings.policy.allow_circular_rotation,_=>settings.policy.allow_reverse_complement})
-                        on:change=move|e|{let value=event_target_checked(&e);handle.builder_apply(|workflow|{let Some(BuilderMethod::Topo(settings))=workflow.builder.as_mut().and_then(|b|b.method.as_mut())else{return Err("Choose TOPO first.".into());};match slot{0=>settings.policy.allow_nicks=value,1=>settings.policy.allow_unknown_terminal_chemistry=value,2=>settings.policy.allow_unapplied_steps=value,3=>settings.policy.allow_other_components=value,4=>settings.policy.allow_circular_rotation=value,_=>settings.policy.allow_reverse_complement=value}Ok(())});}/>
+                        on:change=move|e|{let value=event_target_checked(&e);handle.apply(|workflow|{let Some(BuilderMethod::Topo(settings))=workflow.builder.as_mut().and_then(|b|b.method.as_mut())else{return Err("Choose TOPO first.".into());};match slot{0=>settings.policy.allow_nicks=value,1=>settings.policy.allow_unknown_terminal_chemistry=value,2=>settings.policy.allow_unapplied_steps=value,3=>settings.policy.allow_other_components=value,4=>settings.policy.allow_circular_rotation=value,_=>settings.policy.allow_reverse_complement=value}Ok(())});}/>
                         {match slot{0=>"Allow nicks",1=>"Allow unknown terminal chemistry",2=>"Allow unapplied transfers",3=>"Allow other components",4=>"Allow circular rotation",_=>"Allow reverse complement"}}
                     </label>
                 }/>

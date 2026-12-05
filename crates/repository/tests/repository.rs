@@ -457,11 +457,14 @@ fn competing_push_is_rejected_and_explicit_pull_durably_bookmarks_private_branch
     let updated = a.pull(&local.id, &ca.id, &options, &mut remote).unwrap();
     assert_ne!(updated.head.id, local.head.id);
     assert_eq!(a.bookmarks().len(), 1);
+    assert_eq!(a.bookmarks()[0].catalog.document, local.id);
+    assert_eq!(a.bookmarks()[0].catalog.revision, local.head.id);
+    assert_eq!(a.bookmarks()[0].name, local.name);
     drop(a);
     let a = Repository::open(&da.0).unwrap();
     assert_eq!(a.bookmarks().len(), 1);
     assert_eq!(
-        a.bookmarks()[0].document.head,
+        a.bookmarks()[0].history.document.head,
         pin(&fa, "document-1").revision
     );
     let old = a.open_document(&local.id, Some(&local.head.id)).unwrap();

@@ -46,3 +46,6 @@ mod admission;
 
 #[cfg(any(target_arch = "wasm32", test))]
 mod collection;
+
+#[cfg(any(target_arch = "wasm32", test))]
+mod analysis;

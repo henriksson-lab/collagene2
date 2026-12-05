@@ -9,7 +9,8 @@ use wasm_bindgen_futures::spawn_local;
 pub(crate) struct AccountContext {
     pub config: RwSignal<Option<wire::Config>>,
     pub user: RwSignal<Option<wire::User>>,
-    pub show_users: RwSignal<bool>,
+    pub settings: RwSignal<Option<super::settings::Section>>,
+    pub start_sso: StoredValue<Option<Callback<String>>>,
     pub notice: RwSignal<String>,
     pub busy: RwSignal<bool>,
 }
@@ -47,7 +48,7 @@ pub(crate) fn sign_out_action() -> Callback<()> {
                 Ok(wire::Response::SignedOut) => {
                     if let Some(context) = context {
                         context.user.set(None);
-                        context.show_users.set(false);
+                        context.settings.set(None);
                         context.notice.set(String::new());
                     }
                     browser_session().disconnect();
@@ -105,7 +106,8 @@ pub(crate) fn ServerApplication() -> impl IntoView {
     let context = AccountContext {
         config: RwSignal::new(None),
         user: RwSignal::new(None),
-        show_users: RwSignal::new(false),
+        settings: RwSignal::new(None),
+        start_sso: StoredValue::new(None),
         notice: RwSignal::new(String::new()),
         busy,
     };
@@ -114,8 +116,8 @@ pub(crate) fn ServerApplication() -> impl IntoView {
         if connected.get() {
             started.set(true);
         }
-        if !connected.get() || !context.is_administrator() {
-            context.show_users.set(false);
+        if !connected.get() {
+            context.settings.set(None);
         }
     });
     let connect = Callback::new(move |request: wire::Request| {
@@ -154,19 +156,27 @@ pub(crate) fn ServerApplication() -> impl IntoView {
         }
         busy.set(true);
         error.set(String::new());
+        context.notice.set(String::new());
         let done = Callback::new(move |()| {
             busy.set(false);
             connect.run(wire::Request::Session);
         });
         let failed = Callback::new(move |message: String| {
             busy.set(false);
+            context.notice.set(message.clone());
             error.set(message);
         });
-        if let Err(message) = popup.with_value(|popup| popup.start(&url, done, failed)) {
+        let linking = url
+            .split_once('?')
+            .filter(|(_, query)| query.split('&').any(|value| value == "link=1"))
+            .and_then(|_| context.user.get_untracked())
+            .map(|user| (user.id.as_str().to_owned(), user.identities.into_vec()));
+        if let Err(message) = popup.with_value(|popup| popup.start(&url, linking, done, failed)) {
             busy.set(false);
             error.set(message);
         }
     });
+    context.start_sso.set_value(Some(sso_login));
     if !desktop {
         connect.run(wire::Request::Session);
     }
@@ -202,10 +212,7 @@ pub(crate) fn ServerApplication() -> impl IntoView {
     view! {
         <Show when=move ||started.get()>
             <div class="authenticated-application" inert=move ||!connected.get()>
-                <div class="account-workspace" inert=move ||context.show_users.get()><crate::app::App/></div>
-                <Show when=move ||context.show_users.get()&&context.is_administrator()>
-                    <super::view::UsersPanel on_close=Callback::new(move |()|context.show_users.set(false))/>
-                </Show>
+                <div class="account-workspace"><crate::app::App/></div>
             </div>
         </Show>
         <Show when=move ||!connected.get()>
@@ -213,12 +220,12 @@ pub(crate) fn ServerApplication() -> impl IntoView {
                 <form on:submit=submit>
                     <img src="/branding/collagene-logo.png" alt="Collagene" width="96" height="96"/>
                     <h1>{move ||if context.is_development(){"Collagene"}else{"Sign in to Collagene"}}</h1>
-                    <Show when=move ||context.config.with(|config|config.as_ref().is_some_and(|config|!config.development&&config.password_login))>
+                    <Show when=move ||context.config.with(|config|config.as_ref().is_some_and(|config|!config.development&&(config.password_login||config.directory_login.is_some())))>
                         <label>"Username"<input node_ref=username aria-label="Username" autocomplete="username" maxlength="64" required disabled=move ||busy.get()/></label>
                         <label>"Password"<input node_ref=password aria-label="Password" type="password" autocomplete="current-password" maxlength="1024" required disabled=move ||busy.get()/></label>
                     </Show>
                     <Show when=move ||!error.get().is_empty()><p role="alert">{move ||error.get()}</p></Show>
-                    <Show when=move ||busy.get()||context.config.with(|config|config.as_ref().is_none_or(|config|config.development||config.password_login))>
+                    <Show when=move ||busy.get()||context.config.with(|config|config.as_ref().is_none_or(|config|config.development||config.password_login||config.directory_login.is_some()))>
                         <button class="button primary" type="submit" disabled=move ||busy.get()>{move ||if busy.get(){"Connecting…"}else if context.is_development(){"Retry"}else{"Sign in"}}</button>
                     </Show>
                     {move ||context.config.get().and_then(|config|config.sso).filter(|info|info.login_url.as_str().starts_with('/')&&!info.login_url.as_str().starts_with("//")).map(|info|view!{
@@ -233,12 +240,21 @@ pub(crate) fn ServerApplication() -> impl IntoView {
 #[component]
 pub(crate) fn AccountMenu() -> impl IntoView {
     let context = use_context::<AccountContext>();
+    let logout = sign_out_action();
+    let menu = NodeRef::<html::Details>::new();
     view! {
         {context.map(|context|view! {
-            <Show when=move ||!crate::platform::desktop_rpc::is_desktop()&&context.is_administrator()>
-                <button class="text-tool account-users-button" on:click=move |_|context.show_users.set(true)>"Users"</button>
-            </Show>
-            <Show when=move ||!context.notice.get().is_empty()><span role="alert">{move ||context.notice.get()}</span></Show>
+            <details class="account-menu toolbar-action-menu" data-transient-menu="" node_ref=menu>
+                <summary title="Account and settings" aria-label="Account and settings"><img src="/branding/collagene-mark.svg" width="30" height="30" alt="Collagene"/></summary>
+                <div class="toolbar-action-menu-content">
+                    <strong>{move ||if crate::platform::desktop_rpc::is_desktop(){"Local desktop".to_owned()}else{context.user.with(|user|user.as_ref().map(|user|user.display_name.as_str().to_owned()).unwrap_or_else(||if context.is_development(){"Development server".into()}else{"Account".into()}))}}</strong>
+                    <button class="text-tool" on:click=move |_|{context.settings.set(Some(super::settings::Section::General));if let Some(menu)=menu.get(){menu.set_open(false);}}>"Settings…"</button>
+                    <Show when=move ||!crate::platform::desktop_rpc::is_desktop()&&context.user.with(Option::is_some)>
+                        <button class="text-tool" disabled=move ||context.busy.get() on:click=move |_|{if let Some(menu)=menu.get(){menu.set_open(false);}logout.run(());}>"Sign out"</button>
+                    </Show>
+                    <Show when=move ||!context.notice.get().is_empty()><span role="alert">{move ||context.notice.get()}</span></Show>
+                </div>
+            </details>
         })}
     }
 }

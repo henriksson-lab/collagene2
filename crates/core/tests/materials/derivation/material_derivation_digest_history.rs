@@ -266,6 +266,7 @@ fn actual_physical_overlap_circle_digest_preserves_strands_and_inherited_search_
                 parental_template_treatment: None,
             },
             Operation::HomologyAssembly {
+                backbone_fragment: None,
                 fragments: vec![
                     OrientedSource {
                         source: Source::Step(0),

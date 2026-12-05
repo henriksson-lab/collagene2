@@ -427,9 +427,9 @@ impl Molecule {
     }
     pub fn revision(&self) -> String {
         // Struct fields and BTreeMap have a deterministic serialization order.
-        blake3::hash(&serde_json::to_vec(self).expect("serializable model"))
-            .to_hex()
-            .to_string()
+        let mut hash = blake3::Hasher::new();
+        serde_json::to_writer(&mut hash, self).expect("serializable model");
+        hash.finalize().to_hex().to_string()
     }
     /// Apply an edit to an explicit half-open, non-wrapping interval.
     /// Intersected annotation envelopes are retained for review; stale biological

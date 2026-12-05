@@ -9,6 +9,18 @@ struct Context {
     x: i32,
     y: i32,
     opens_left: bool,
+    reference: Option<ReferenceContext>,
+}
+/// Exact displayed source pin for document-level context actions.
+#[derive(Clone)]
+pub struct ReferenceContext {
+    pub document: String,
+    pub event: String,
+    pub revision: String,
+    pub alphabet: collagene_model::Alphabet,
+    pub topology: collagene_model::Topology,
+    pub length: usize,
+    pub boundary: Option<usize>,
 }
 #[derive(Clone, Copy)]
 pub struct Menu {
@@ -23,7 +35,12 @@ impl Menu {
     pub fn close(self) {
         self.state.set(None);
     }
-    pub fn open(self, event: web_sys::MouseEvent, capture: Result<Capture, String>) {
+    pub fn open(
+        self,
+        event: web_sys::MouseEvent,
+        capture: Result<Capture, String>,
+        reference: Option<ReferenceContext>,
+    ) {
         let canvas = event
             .target()
             .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
@@ -54,6 +71,7 @@ impl Menu {
             x,
             y,
             opens_left: x + 500 > width as i32,
+            reference,
         }));
     }
     fn send(self, controller: Controller, destination: Option<u64>) {
@@ -71,6 +89,10 @@ pub fn SelectionMenu(
     on_pcr: Callback<()>,
     on_mutagenesis: Callback<Capture>,
     on_assembly: Callback<()>,
+    on_reference_edit: Callback<(
+        ReferenceContext,
+        collagene_core::documents::reference_edit::Operation,
+    )>,
     children: Children,
 ) -> impl IntoView {
     let clipboard = NodeRef::<html::Details>::new();
@@ -124,6 +146,10 @@ pub fn SelectionMenu(
                         <button role="menuitem" on:click=move |_|on_assembly.run(())>"Assembly…"</button>
                     </div>
                 </details>
+                <button role="menuitem" disabled=move ||menu.state.with(|state|state.as_ref().and_then(|state|state.reference.as_ref()).is_none_or(|source|source.alphabet==collagene_model::Alphabet::Protein || source.length==0))
+                    on:click=move |_|{if let Some(source)=menu.state.get_untracked().and_then(|state|state.reference){on_reference_edit.run((source,collagene_core::documents::reference_edit::Operation::ReverseComplement));}}>"Reverse complement"</button>
+                <button role="menuitem" disabled=move ||menu.state.with(|state|state.as_ref().and_then(|state|state.reference.as_ref()).is_none_or(|source|source.topology!=collagene_model::Topology::Circular || source.alphabet!=collagene_model::Alphabet::Dna || source.boundary.is_none_or(|boundary|boundary>=source.length)))
+                    on:click=move |_|{if let Some(source)=menu.state.get_untracked().and_then(|state|state.reference){if let Some(new_origin)=source.boundary{on_reference_edit.run((source,collagene_core::documents::reference_edit::Operation::RotateOrigin{new_origin}));}}}>"Set origin here"</button>
                 <details class="context-submenu" node_ref=destination
                     on:mouseenter=move |_|{if let Some(node)=destination.get(){node.set_open(true);}if let Some(node)=clipboard.get(){node.set_open(false);}if let Some(node)=create.get(){node.set_open(false);}}
                     on:mouseleave=move |_|if let Some(node)=destination.get(){node.set_open(false);}

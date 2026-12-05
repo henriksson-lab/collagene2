@@ -67,6 +67,7 @@ impl Rendered {
     }
 }
 impl Request {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn render(&self) -> Result<Rendered, Error> {
         self.validate()?;
         let scene = svg::layout_map(&self.source)?;

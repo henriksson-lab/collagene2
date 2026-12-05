@@ -40,6 +40,94 @@ fn near(a: f64, b: f64) {
     assert!((a - b).abs() < 1e-10, "{a} != {b}");
 }
 #[test]
+fn commercial_ladders_preserve_exact_supplier_sizes_and_reference_bands() {
+    use collagene_core::output::gel::ladders;
+    let neb = ladders::find("neb-n3232").unwrap();
+    assert_eq!(
+        neb.fragments_bp,
+        &[
+            500, 517, 1000, 1500, 2000, 3001, 4001, 5001, 6001, 8001, 10002
+        ]
+    );
+    assert_eq!(neb.reference_bp, &[3001]);
+    let small = ladders::find("neb-n3231").unwrap();
+    assert_eq!(
+        small.fragments_bp,
+        &[
+            100, 200, 300, 400, 500, 517, 600, 700, 800, 900, 1000, 1200, 1517
+        ]
+    );
+    assert_eq!(small.reference_bp, &[500, 517, 1000]);
+    let thermo = ladders::find("thermo-sm0311").unwrap();
+    assert_eq!(
+        thermo.fragments_bp,
+        &[
+            250, 500, 750, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 5000, 6000, 8000, 10000
+        ]
+    );
+    assert_eq!(thermo.reference_bp, &[1000, 3000, 6000]);
+    assert_eq!(
+        ladders::find("thermo-sm0241").unwrap().fragments_bp,
+        &[100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]
+    );
+    for ladder in ladders::LADDERS {
+        let calibration = ladder.calibration(0.02);
+        calibration.validate().unwrap();
+        assert_eq!(
+            ladders::for_calibration(&calibration).unwrap().id,
+            ladder.id
+        );
+        near(calibration.points.first().unwrap().migration, 0.9);
+        near(calibration.points.last().unwrap().migration, 0.1);
+        assert!(
+            calibration
+                .position(f64::from(ladder.fragments_bp[0]) - 1.)
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            calibration
+                .position(f64::from(*ladder.fragments_bp.last().unwrap()) + 1.)
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            ladder
+                .reference_bp
+                .iter()
+                .all(|size| ladder.fragments_bp.contains(size))
+        );
+        let mut modified = calibration;
+        modified.points[0].migration -= 0.001;
+        assert!(ladders::for_calibration(&modified).is_none());
+    }
+}
+
+#[test]
+fn commercial_marker_doublets_share_the_sample_band_resolution_and_keep_exact_labels() {
+    let calibration = collagene_core::output::gel::ladders::find("neb-n3231")
+        .unwrap()
+        .calibration(0.02);
+    let report = predict_gel(
+        &[input(
+            dna(&"A".repeat(500), Topology::Linear),
+            Preparation::Uncut,
+        )],
+        &calibration,
+    )
+    .unwrap();
+    assert_eq!(report.lanes[0].fragments[0].size_bp, 500.);
+    near(
+        report.lanes[0].fragments[0].migration.unwrap(),
+        calibration.position(500.).unwrap().unwrap(),
+    );
+    let svg = render_svg(&report).unwrap();
+    assert!(svg.contains("500/517"));
+    assert!(svg.contains("500/517 bp; reference band"));
+    assert!(svg.contains("1517"));
+    assert!(svg.contains("font-weight=\"bold\""));
+}
+#[test]
 fn calibration_is_piecewise_log_size_and_never_extrapolates() {
     let c = Calibration::default();
     near(c.position(1000.).unwrap().unwrap(), 0.5);

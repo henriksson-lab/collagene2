@@ -455,6 +455,7 @@ fn html(blocks: &[ReviewBlock]) -> Result<Vec<u8>, Error> {
 /// Export the actual reported aligned path. `fresh` is a guarded host presentation
 /// label, not a newly computed verdict. The host resolves exact retained sources
 /// and guards its form/workspace before and after asynchronous generation.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export(
     record: &Record,
     reference_name: &str,

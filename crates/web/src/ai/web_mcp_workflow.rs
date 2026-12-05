@@ -366,7 +366,7 @@ mod browser {
                 self.workflows.entries.with_untracked(|entries| {
                     let entry=entries.iter().find(|entry|entry.id==id).ok_or("Workflow is unavailable")?;
                     let assessment=entry.assessment.as_ref().map(|assessment|serde_json::json!({
-                        "label":assessment.label,"detail":assessment.detail
+                        "label":assessment.label(),"detail":assessment.detail
                     }));
                     Ok::<_,String>(serde_json::json!({
                         "pin":pin,"name":entry.data.name,"builder_enabled":entry.data.builder_enabled(),
@@ -558,7 +558,7 @@ mod browser {
                     if self.workflows.collecting(handle.id) {
                         return Err("Wait for component collection to finish before editing workflow settings.".into());
                     }
-                    handle.builder_edit(|workflow| {
+                    handle.edit(|workflow| {
                         match request.change {
                             Change::Name { name } => workflow.name = name,
                             Change::Builder { builder } => {

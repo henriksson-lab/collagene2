@@ -3,4 +3,5 @@ pub(crate) mod client;
 mod editor;
 mod popup;
 pub(crate) mod session;
+pub(crate) mod settings;
 mod view;

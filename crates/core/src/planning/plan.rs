@@ -120,6 +120,10 @@ pub enum Operation {
         base: crate::cloning::ligation::tailing::TailingBase,
     },
     ProfiledOverlap {
+        /// Exact operand role for laboratory quantities; independent of source ancestry.
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
+        backbone_fragment: Option<usize>,
         #[serde(
             deserialize_with = "collagene_model::decode::bounded_vec::<_, OrientedSource, MAX_SOURCES_PER_STEP>"
         )]
@@ -238,6 +242,10 @@ pub enum Operation {
     /// Fresh physical resection/pairing/fill/seal under a versioned declared model.
     /// Historical ProfiledOverlap remains a sequence-reference operation.
     HomologyAssembly {
+        /// Exact operand role for laboratory quantities; independent of source ancestry.
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
+        backbone_fragment: Option<usize>,
         #[serde(
             deserialize_with = "collagene_model::decode::bounded_vec::<_, OrientedSource, MAX_SOURCES_PER_STEP>"
         )]
@@ -253,6 +261,10 @@ pub enum Operation {
     /// Generic3′ processing/exposed5′tail annealing only. Every joined strand
     /// remains separate; no polymerase, ligase or cellular rescue is inferred.
     HomologyAnnealing {
+        /// Exact operand role for laboratory quantities; independent of source ancestry.
+        #[serde(deserialize_with = "crate::encoding::required_option")]
+        #[cfg_attr(feature = "json-schema", schemars(required))]
+        backbone_fragment: Option<usize>,
         #[serde(
             deserialize_with = "collagene_model::decode::bounded_vec::<_, OrientedSource, MAX_SOURCES_PER_STEP>"
         )]
@@ -367,6 +379,29 @@ impl Operation {
             }
             Operation::OverlapExtension { left, right, .. } => vec![&left.source, &right.source],
             Operation::AnnealOligos { top, bottom, .. } => vec![top, bottom],
+        }
+    }
+
+    pub fn validate_backbone(&self) -> Result<(), collagene_model::Error> {
+        match self {
+            Self::ProfiledOverlap {
+                fragments,
+                backbone_fragment,
+                ..
+            }
+            | Self::HomologyAssembly {
+                fragments,
+                backbone_fragment,
+                ..
+            }
+            | Self::HomologyAnnealing {
+                fragments,
+                backbone_fragment,
+                ..
+            } if backbone_fragment.is_some_and(|index| index >= fragments.len()) => Err(
+                collagene_model::Error::Format("Assembly backbone operand is unavailable.".into()),
+            ),
+            _ => Ok(()),
         }
     }
 

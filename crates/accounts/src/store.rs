@@ -1,3 +1,4 @@
+mod institution;
 use crate::credentials::{SESSION_LIFETIME_SECONDS, digest, now, random_hex};
 use crate::{
     Error, Identity, IssuedApiKey, Login, Principal, Result, Role, SessionCredential, User,
@@ -24,6 +25,7 @@ pub struct Store(Arc<Inner>);
 struct Inner {
     database: Mutex<Connection>,
     dummy_password_hash: String,
+    institution: institution::Institution,
 }
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
@@ -54,12 +56,12 @@ impl Store {
             }
             Err(_) => return Err(Error::Storage),
         }
-        Self::from_connection(Connection::open(path)?)
+        Self::from_connection(Connection::open(path)?, Some(path))
     }
     pub fn open_in_memory() -> Result<Self> {
-        Self::from_connection(Connection::open_in_memory()?)
+        Self::from_connection(Connection::open_in_memory()?, None)
     }
-    fn from_connection(database: Connection) -> Result<Self> {
+    fn from_connection(database: Connection, account_path: Option<&Path>) -> Result<Self> {
         database.busy_timeout(Duration::from_secs(5))?;
         database.pragma_update(None, "foreign_keys", "ON")?;
         let version: i64 = database.pragma_query_value(None, "user_version", |row| row.get(0))?;
@@ -91,6 +93,7 @@ impl Store {
         Ok(Self(Arc::new(Inner {
             database: Mutex::new(database),
             dummy_password_hash,
+            institution: institution::Institution::open(account_path)?,
         })))
     }
     fn database(&self) -> Result<MutexGuard<'_, Connection>> {
@@ -124,6 +127,15 @@ impl Store {
         Ok(user)
     }
     pub fn authenticate_password(&self, username: &str, password: &str) -> Result<Login> {
+        let settings = self
+            .0
+            .institution
+            .settings
+            .lock()
+            .map_err(|_| Error::Storage)?;
+        if !settings.password_login || settings.sso_only {
+            return Err(Error::Forbidden);
+        }
         // Even unknown/disabled accounts execute the same password verification.
         let normalized = normalize_username(username).ok();
         let row: Option<(String, Option<String>, bool, u64)> = {
@@ -299,6 +311,12 @@ impl Store {
     }
     pub fn update_user(&self, actor: Principal<'_>, request: &UpdateUser) -> Result<User> {
         validate_display_name(request.display_name.as_str())?;
+        let settings = self
+            .0
+            .institution
+            .settings
+            .lock()
+            .map_err(|_| Error::Storage)?;
         let mut database = self.database()?;
         let transaction = database.transaction_with_behavior(TransactionBehavior::Immediate)?;
         require_administrator(&transaction, actor)?;
@@ -322,6 +340,7 @@ impl Store {
             )?;
         }
         let user = read_user(&transaction, request.user_id.as_str())?.ok_or(Error::Storage)?;
+        self.require_administrator_login(&transaction, &settings)?;
         transaction.commit()?;
         Ok(user)
     }
@@ -387,6 +406,12 @@ impl Store {
         identity: &Identity,
     ) -> Result<User> {
         validate_identity_values(identity.issuer.as_str(), identity.subject.as_str())?;
+        let settings = self
+            .0
+            .institution
+            .settings
+            .lock()
+            .map_err(|_| Error::Storage)?;
         let mut database = self.database()?;
         let transaction = database.transaction_with_behavior(TransactionBehavior::Immediate)?;
         require_administrator(&transaction, actor)?;
@@ -408,6 +433,7 @@ impl Store {
         transaction.execute("DELETE FROM credential WHERE user_id=?1", [user_id])?;
         bump(&transaction, user_id)?;
         let user = read_user(&transaction, user_id)?.ok_or(Error::Storage)?;
+        self.require_administrator_login(&transaction, &settings)?;
         transaction.commit()?;
         Ok(user)
     }
@@ -534,6 +560,18 @@ fn validate_identity_values(issuer: &str, subject: &str) -> Result<()> {
     {
         return Err(Error::Invalid("Invalid SSO issuer or subject."));
     }
+    if let Some(entity) = issuer.strip_prefix("saml:") {
+        let parsed = url::Url::parse(entity)
+            .map_err(|_| Error::Invalid("Invalid SAML entity identifier."))?;
+        if entity.is_empty()
+            || entity.chars().any(char::is_whitespace)
+            || !matches!(parsed.scheme(), "https" | "http" | "urn")
+            || parsed.fragment().is_some()
+        {
+            return Err(Error::Invalid("Invalid SAML entity identifier."));
+        }
+        return Ok(());
+    }
     let url = url::Url::parse(issuer).map_err(|_| Error::Invalid("Invalid SSO issuer URL."))?;
     let loopback = match url.host() {
         Some(url::Host::Domain(host)) => host.eq_ignore_ascii_case("localhost"),
@@ -541,7 +579,7 @@ fn validate_identity_values(issuer: &str, subject: &str) -> Result<()> {
         Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
         None => false,
     };
-    if (url.scheme() != "https" && !(url.scheme() == "http" && loopback))
+    if (!matches!(url.scheme(), "https" | "ldaps") && !(url.scheme() == "http" && loopback))
         || url.host_str().is_none()
         || !url.username().is_empty()
         || url.password().is_some()
@@ -549,7 +587,7 @@ fn validate_identity_values(issuer: &str, subject: &str) -> Result<()> {
         || url.fragment().is_some()
     {
         return Err(Error::Invalid(
-            "SSO issuer must be an HTTPS URL (or loopback HTTP).",
+            "Identity issuer must use HTTPS, LDAPS or a configured SAML entity namespace.",
         ));
     }
     Ok(())

@@ -81,6 +81,7 @@ fn lines(report: &Report) -> Vec<String> {
     );
     lines
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn from_report(report: &Report, format: ExportFormat, context: String) -> Result<Exported, Error> {
     report.validate_binding(&report.context_revision)?;
     if report.output.is_none()
@@ -114,6 +115,7 @@ fn from_report(report: &Report, format: ExportFormat, context: String) -> Result
         context,
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export(
     sources: &[ReferenceBorrow<'_>],
     request: &Request,
@@ -123,6 +125,7 @@ pub fn export(
     from_report(&report, format, export_revision(sources, request, format)?)
 }
 impl Report {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn export(
         &self,
         sources: &[ReferenceBorrow<'_>],

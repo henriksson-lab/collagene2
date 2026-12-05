@@ -43,6 +43,7 @@ impl Request {
                 .map_err(|e| Error::Format(e.to_string()))?;
         Ok(blake3::hash(&bytes).to_hex().to_string())
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn render(&self) -> Result<Rendered, Error> {
         let context_revision = self.revision()?;
         let svg = gel::render_svg(&self.report)?;

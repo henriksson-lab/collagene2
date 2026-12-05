@@ -178,6 +178,8 @@ pub(super) fn DocumentFileMenu(
             <details class="document-file-menu" data-transient-menu="">
                 <summary class="button secondary">"File ▾"</summary>
                 <div class="document-file-menu-content">
+                    <button class="button secondary" disabled=move||workspace_restoring.get()||!has_open_document.get() on:click=document_settings>"Document settings…"</button>
+                    <hr/>
                     <button class="button secondary" disabled=move||workspace_restoring.get() on:click=move|_|{modal_error.set(String::new());modal.set("migration");}>"Import files or folder…"</button>
                     <button class="button secondary" on:click=save_file>"Save .cg2"</button>
                     <button class="button secondary" on:click=export_genbank>{genbank_label}</button>
@@ -196,7 +198,6 @@ pub(super) fn DocumentFileMenu(
                         <button class="button secondary" on:click=export_xdna>"Export XDNA"</button>
                         <button class="button secondary" on:click=export_gcg>"Export GCG"</button>
                         <button class="button secondary" on:click=export_sbol>"Export SBOL"</button>
-                        <button class="button secondary" on:click=document_settings>"Document settings"</button>
                         <button class="button secondary" on:click=export_fasta>"FASTA"</button>
                         <Show when=move || molecule.with(|m| m.sequence.alphabet() != Alphabet::Protein)>
                             <button class="button secondary" on:click=export_embl>"EMBL"</button>

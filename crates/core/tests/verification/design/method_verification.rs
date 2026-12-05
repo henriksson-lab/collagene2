@@ -263,6 +263,7 @@ fn oriented_profiles_reconstruct_and_map_source_features_without_enforcing_recom
         target_revision: target.revision(),
         inputs: vec![input("a", first), input("b", second)],
         steps: vec![Operation::ProfiledOverlap {
+            backbone_fragment: None,
             fragments: vec![
                 OrientedSource {
                     source: source("a"),

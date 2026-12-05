@@ -434,14 +434,30 @@ pub(crate) fn build(
                 ..
             } => pcr::stage(plan, report, index, template, forward, reverse, workflow)?,
             Operation::ProfiledOverlap {
-                fragments, options, ..
+                fragments,
+                options,
+                backbone_fragment,
+                ..
             }
             | Operation::HomologyAssembly {
-                fragments, options, ..
+                fragments,
+                options,
+                backbone_fragment,
+                ..
             }
             | Operation::HomologyAnnealing {
-                fragments, options, ..
-            } => assembly::overlap(plan, report, index, fragments, options.method, workflow)?,
+                fragments,
+                options,
+                backbone_fragment,
+                ..
+            } => assembly::overlap(
+                plan,
+                report,
+                index,
+                fragments,
+                options.method,
+                *backbone_fragment,
+            )?,
             Operation::GoldenGate {
                 templates, options, ..
             }

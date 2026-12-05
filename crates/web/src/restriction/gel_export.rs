@@ -155,6 +155,5 @@ pub fn GelPngExport(
     view! {<div class="gel-png-export">
         <label>"PNG width (pixels) "<input type="number" min="16" max="4096" prop:value=move||width.get() disabled=move||busy.get() on:input=move|event|width.set(event_target_value(&event).parse().unwrap_or(0))/></label>
         <button class="button secondary full" disabled=move||busy.get() on:click=prepare>"Download gel PNG"</button>
-        <p class="helper">"Static predicted image with the bundled font. Height preserves aspect ratio; at most 4 million pixels. Keep the JSON report for complete source and calibration evidence."</p>
     </div>}
 }

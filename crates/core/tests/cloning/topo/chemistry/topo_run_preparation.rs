@@ -941,6 +941,7 @@ fn actual_reusable_but_search_incomplete_origin_stays_conditional_through_new_to
                 right: Terminus::PCR,
             },
             Operation::HomologyAssembly {
+                backbone_fragment: None,
                 fragments: vec![
                     OrientedSource {
                         source: Source::Step(0),

@@ -469,8 +469,8 @@ mod tests {
             },
         );
         assert_eq!(
-            resolved["receipt"]["result"]["assessment"]["label"],
-            "Matches builder"
+            resolved["receipt"]["result"]["assessment"]["status"],
+            "MatchesBuilder"
         );
         let resolved_ref = reference(&resolved);
         let revision = resolved["receipt"]["workflow"]["revision"]

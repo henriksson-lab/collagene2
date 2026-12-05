@@ -948,6 +948,9 @@ fn clone_and_explicit_pull_preserve_private_branches_and_durable_native_bookmark
         "bookmark read must not modify the repository"
     );
     let wire::Bookmark::NativeBranch {
+        name,
+        local_document,
+        local_revision,
         document,
         revision,
         event,
@@ -958,6 +961,9 @@ fn clone_and_explicit_pull_preserve_private_branches_and_durable_native_bookmark
     else {
         panic!("expected preserved graph branch")
     };
+    assert!(!name.as_str().is_empty());
+    assert_eq!(local_document.as_str(), current.id.as_str());
+    assert_eq!(local_revision.as_str(), current.head.id.as_str());
     let pin = selection(&private, "document-1");
     assert_eq!(document.as_str(), pin.document_id);
     assert_eq!(revision.as_str(), pin.revision);
@@ -1000,7 +1006,7 @@ fn clone_and_explicit_pull_preserve_private_branches_and_durable_native_bookmark
     let reopened = Repository::open(&clone_disk.0).unwrap();
     assert_eq!(reopened.bookmarks().len(), 1);
     assert_eq!(
-        reopened.bookmarks()[0].document.head,
+        reopened.bookmarks()[0].history.document.head,
         selection(&private, "document-1").revision
     );
     drop(adapter);

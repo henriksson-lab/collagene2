@@ -21,6 +21,10 @@ pub(super) struct ServerConfig {
     pub max_lab_bytes: Option<u64>,
     pub mcp_storage_root: Option<PathBuf>,
     pub oidc: Option<OidcConfig>,
+    pub saml: Option<SamlConfig>,
+    pub ldap: Option<LdapConfig>,
+    pub password_login: Option<bool>,
+    pub sso_only: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -32,6 +36,26 @@ pub(super) struct OidcConfig {
     pub label: Option<String>,
     #[serde(default)]
     pub allow_loopback_http: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SamlConfig {
+    pub idp_entity_id: String,
+    pub metadata_file: PathBuf,
+    pub metadata_signing_certificate_file: PathBuf,
+    pub label: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct LdapConfig {
+    pub url: String,
+    pub search_base: String,
+    pub username_attribute: String,
+    pub identity_attribute: String,
+    pub service_bind_dn: Option<String>,
+    pub service_bind_password_file: Option<PathBuf>,
+    pub label: Option<String>,
 }
 
 impl ServerConfig {
@@ -78,6 +102,38 @@ impl ServerConfig {
             .oidc
             .as_mut()
             .and_then(|oidc| oidc.client_secret_file.as_mut())
+        {
+            resolve(path)?;
+        }
+        if usize::from(config.oidc.is_some())
+            + usize::from(config.saml.is_some())
+            + usize::from(config.ldap.is_some())
+            > 1
+        {
+            return Err(Error::Configuration(
+                "choose OIDC, SAML or LDAP as the institutional provider",
+            ));
+        }
+        if config.sso_only == Some(true) && config.oidc.is_none() && config.saml.is_none() {
+            return Err(Error::Configuration("SSO-only mode requires OIDC or SAML"));
+        }
+        if config.password_login == Some(false)
+            && config.oidc.is_none()
+            && config.saml.is_none()
+            && config.ldap.is_none()
+        {
+            return Err(Error::Configuration(
+                "password login can only be disabled with institutional authentication configured",
+            ));
+        }
+        if let Some(saml) = &mut config.saml {
+            resolve(&mut saml.metadata_file)?;
+            resolve(&mut saml.metadata_signing_certificate_file)?;
+        }
+        if let Some(path) = config
+            .ldap
+            .as_mut()
+            .and_then(|ldap| ldap.service_bind_password_file.as_mut())
         {
             resolve(path)?;
         }

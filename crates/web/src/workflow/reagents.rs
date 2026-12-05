@@ -217,7 +217,7 @@ fn ReagentChoice(handle: Handle, field: Field) -> impl IntoView {
     let changed = move |event| {
         let key = event_target_value(&event);
         if field == Field::PcrCleanup {
-            handle.builder_apply(|workflow| field.set(&mut workflow.lab_settings, &key));
+            handle.apply(|workflow| field.set(&mut workflow.lab_settings, &key));
         } else {
             handle.apply(|workflow| field.set(&mut workflow.lab_settings, &key));
         }
@@ -301,10 +301,10 @@ fn BackboneChoice(handle: Handle) -> impl IntoView {
     });
     view! {<label class="wf-reagent-choice"><span>"Backbone"</span>
         <select aria-label="Assembly backbone"
-            prop:value=move ||handle.with(|workflow|workflow.lab_settings.overlap_backbone.clone().unwrap_or_default())
+            prop:value=move ||handle.with(|workflow|workflow.builder.as_ref().and_then(|builder|builder.method.as_ref()).and_then(|method|match method {BuilderMethod::Overlap(settings)=>settings.backbone.clone(),_=>None}).unwrap_or_default())
             on:change=move |event| {
                 let selected=event_target_value(&event);
-                handle.apply(|workflow|{workflow.lab_settings.overlap_backbone=(!selected.is_empty()).then_some(selected);Ok(())});
+                handle.apply(|workflow|{let Some(BuilderMethod::Overlap(settings))=workflow.builder.as_mut().and_then(|builder|builder.method.as_mut()) else {return Err("Choose an overlap assembly.".into());};settings.backbone=(!selected.is_empty()).then_some(selected);Ok(())});
             }>
             <option value="">"Automatic (longest fragment)"</option>
             <For each=move ||choices.get() key=|item|item.0.clone() children=move |(id,label)|view!{<option value=id>{label}</option>}/>

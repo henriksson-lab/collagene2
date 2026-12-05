@@ -14,7 +14,7 @@ pub(super) fn role_label(role: wire::Role) -> &'static str {
 }
 
 #[component]
-pub(super) fn UsersPanel(on_close: Callback<()>) -> impl IntoView {
+pub(super) fn UsersView() -> impl IntoView {
     let users = RwSignal::new(Vec::<wire::User>::new());
     let selected = RwSignal::new(None::<Option<String>>);
     let busy = RwSignal::new(false);
@@ -96,9 +96,8 @@ pub(super) fn UsersPanel(on_close: Callback<()>) -> impl IntoView {
     });
     send.run(wire::Request::ListUsers);
     view! {
-        <div class="account-panel-backdrop">
-            <section class="account-panel" role="dialog" aria-modal="true" aria-label="Users" on:keydown=move |event:web_sys::KeyboardEvent|if event.key()=="Escape"{on_close.run(());}>
-                <header><h2>"Users"</h2><button class="icon-button" autofocus aria-label="Close users" on:click=move |_|on_close.run(())>"×"</button></header>
+            <section class="account-users-view" aria-label="Users">
+                <h2>"Users"</h2>
                 <div class="account-panel-actions">
                     <button class="button secondary" disabled=move ||busy.get() on:click=move |_|{selected.set(Some(None));notice.set(String::new());issued_key.set(None);}>"Add user"</button>
                     <button class="text-tool" disabled=move ||busy.get() on:click=move |_|send.run(wire::Request::ListUsers)>"Refresh"</button>
@@ -120,6 +119,5 @@ pub(super) fn UsersPanel(on_close: Callback<()>) -> impl IntoView {
                     <label class="account-issued-key">"New API key"<input type="text" readonly autocomplete="off" aria-label="New API key" prop:value=move ||issued_key.get().unwrap_or_default()/></label>
                 </Show>
             </section>
-        </div>
     }
 }

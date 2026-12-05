@@ -20,6 +20,7 @@ pub(crate) struct WorkspaceAutosave {
     pub(crate) loaded: RwSignal<bool>,
     pub(crate) recovery: RwSignal<bool>,
     pub(crate) save_status: RwSignal<String>,
+    pub(crate) save_error: RwSignal<String>,
     pub(crate) save_generation: RwSignal<u64>,
 }
 impl WorkspaceAutosave {
@@ -37,6 +38,7 @@ impl WorkspaceAutosave {
             loaded,
             recovery: RwSignal::new(false),
             save_status,
+            save_error: RwSignal::new(String::new()),
             save_generation,
         }
     }
@@ -80,6 +82,7 @@ impl WorkspaceAutosave {
             loaded,
             recovery,
             save_status,
+            save_error,
             save_generation,
             ..
         } = *self;
@@ -270,7 +273,7 @@ impl WorkspaceAutosave {
                 Ok(frame) => frame,
                 Err(error) => {
                     save_status.set("Autosave failed".into());
-                    message.set(error);
+                    save_error.set(error);
                     return;
                 }
             };
@@ -323,17 +326,20 @@ impl WorkspaceAutosave {
                                 return;
                             }
                             match result {
-                                Ok(()) => save_status.set(
-                                    if crate::platform::desktop_rpc::is_desktop() {
-                                        "Saved locally"
-                                    } else {
-                                        "Saved in this browser"
-                                    }
-                                    .into(),
-                                ),
+                                Ok(()) => {
+                                    save_error.set(String::new());
+                                    save_status.set(
+                                        if crate::platform::desktop_rpc::is_desktop() {
+                                            "Saved locally"
+                                        } else {
+                                            "Saved in this browser"
+                                        }
+                                        .into(),
+                                    );
+                                }
                                 Err(error) => {
                                     save_status.set("Autosave failed".into());
-                                    message.set(error);
+                                    save_error.set(error);
                                 }
                             }
                         },

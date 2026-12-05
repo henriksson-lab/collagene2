@@ -79,7 +79,7 @@ fn orientation_appendix(workflow: &Workflow) -> Result<Option<ProtocolAppendix>,
             &inspected.inspection,
             selection,
             inspected.orientation,
-            index,
+            super::lab_protocol::laboratory_product_stage(&workflow.plan, index),
         )?);
     }
     if tables.is_empty() {
@@ -180,7 +180,7 @@ fn orientation_table(
     Ok(ProtocolTable {
         heading: format!(
             "Step {}: intended path and the other declared vector/insert orientation",
-            index + 1
+            index
         ),
         columns: vec![
             "Path".into(),
@@ -207,16 +207,16 @@ pub fn export(
     if context_revision != fingerprint {
         return Err(bad("Workflow protocol source changed."));
     }
-    let resolved = workflow::resolve(workflow.clone())?;
+    let (resolved, evaluation) = workflow::resolve_for_protocol(workflow.clone())?;
     let target = resolved
         .assessment
         .protocol_target
         .as_ref()
         .ok_or_else(|| bad("Complete the workflow to export its protocol."))?;
-    if !matches!(
-        resolved.assessment.label.as_str(),
-        "Matches builder" | "Sequence matches" | "Product calculated"
-    ) {
+    if !resolved
+        .assessment
+        .ready(resolved.workflow.builder_enabled())
+    {
         return Err(bad(
             "The workflow product does not match its intended path.",
         ));
@@ -225,7 +225,17 @@ pub fn export(
     plan.name = resolved.workflow.name.clone();
     plan.target_revision = target.revision();
     let appendix = orientation_appendix(&resolved.workflow)?;
-    let checked = CheckedProtocol::new(&plan, target);
+    let checked = if resolved.workflow.builder_enabled() {
+        CheckedProtocol::from_evaluation(
+            &plan,
+            target,
+            evaluation.ok_or_else(|| bad("Protocol evaluation is unavailable."))?,
+        )?
+    } else {
+        // A workflow-only document has no independent target. Native resolution
+        // first obtains its product; this comparison binds output to that product.
+        CheckedProtocol::new(&plan, target)
+    };
     let checked = match &appendix {
         Some(appendix) => checked.with_appendix(appendix)?,
         None => checked,
@@ -373,6 +383,21 @@ mod tests {
         workflow
     }
     #[test]
+    fn topo_orientation_headings_name_the_product_stage_after_preparatory_pcr_and_tailing() {
+        for (mode, number) in [
+            (preparation::PreparationMode::DirectionalCacc, 2),
+            (preparation::PreparationMode::Ta, 3),
+        ] {
+            let workflow = topo_workflow(mode);
+            let appendix = orientation_appendix(&workflow).unwrap().unwrap();
+            assert!(
+                appendix.tables[0]
+                    .heading
+                    .starts_with(&format!("Step {number}:"))
+            );
+        }
+    }
+    #[test]
     fn original_preparation_enumerates_both_orientations_and_binds_the_intended_concrete_path() {
         let mut workflow = topo_workflow(preparation::PreparationMode::DirectionalCacc);
         let appendix = orientation_appendix(&workflow).unwrap().unwrap();
@@ -459,7 +484,8 @@ mod tests {
         workflow.validate_structure().unwrap();
         let appendix = orientation_appendix(&workflow).unwrap().unwrap();
         assert_eq!(appendix.tables.len(), 1);
-        assert!(appendix.tables[0].heading.starts_with("Step 2:"));
+        // Upstream PCR, declared TOPO insert PCR, then the TOPO reaction.
+        assert!(appendix.tables[0].heading.starts_with("Step 3:"));
         assert!(appendix.tables[0].rows.iter().any(|row| row[1] == "2"));
         workflow.plan.steps.pop();
         assert!(workflow.validate_structure().is_err());
@@ -572,11 +598,12 @@ mod tests {
         };
         assert!(
             matches!(
-                preview.assessment.label.as_str(),
-                "Matches builder" | "Sequence matches"
+                preview.assessment.status,
+                crate::planning::workflow::AssessmentStatus::MatchesBuilder
+                    | crate::planning::workflow::AssessmentStatus::SequenceMatches
             ),
             "{}: {}; native findings: {:#?}",
-            preview.assessment.label,
+            preview.assessment.label(),
             preview.assessment.detail,
             {
                 let mut plan = parent.plan.clone();
@@ -644,7 +671,8 @@ mod tests {
         );
         let appendix = orientation_appendix(&workflow).unwrap().unwrap();
         assert_eq!(appendix.tables.len(), 1);
-        assert!(appendix.tables[0].heading.starts_with("Step 2:"));
+        // Upstream PCR, insert PCR, dA-tailing, then the TOPO reaction.
+        assert!(appendix.tables[0].heading.starts_with("Step 4:"));
         assert!(
             appendix.tables[0]
                 .rows
@@ -781,11 +809,12 @@ mod tests {
         let resolved = workflow::resolve(workflow).unwrap();
         assert!(
             matches!(
-                resolved.assessment.label.as_str(),
-                "Matches builder" | "Sequence matches"
+                resolved.assessment.status,
+                crate::planning::workflow::AssessmentStatus::MatchesBuilder
+                    | crate::planning::workflow::AssessmentStatus::SequenceMatches
             ),
             "{}: {}",
-            resolved.assessment.label,
+            resolved.assessment.label(),
             resolved.assessment.detail
         );
         assert!(matches!(

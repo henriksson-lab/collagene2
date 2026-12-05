@@ -6,6 +6,18 @@ use collagene_core::{
 };
 use leptos::prelude::*;
 
+fn source_label(handle: Handle, source: &Source) -> String {
+    handle.with(|workflow| match source {
+        Source::Input(id) => workflow
+            .plan
+            .inputs
+            .iter()
+            .find(|input| &input.id == id)
+            .map(|input| input.molecule.name.clone())
+            .unwrap_or_else(|| "Source".into()),
+        Source::Step(index) => source_step_label(workflow.plan.steps.get(*index), *index),
+    })
+}
 fn source_value(source: &Source) -> String {
     match source {
         Source::Input(id) => format!("input:{id}"),
@@ -584,6 +596,7 @@ fn new_operation(
             options: Default::default(),
         },
         "overlap" => Operation::ProfiledOverlap {
+            backbone_fragment: None,
             overlaps: vec![20; fragments.len()],
             fragments,
             circular: true,
@@ -593,6 +606,7 @@ fn new_operation(
             let mut policy = collagene_core::cloning::overlap::assembly::Options::default();
             policy.overlaps = vec![20; fragments.len()];
             Operation::HomologyAssembly {
+                backbone_fragment: None,
                 fragments,
                 options: Default::default(),
                 policy,
@@ -601,6 +615,7 @@ fn new_operation(
         "infusion" => {
             use collagene_core::cloning::overlap::{annealing, profiles, resection};
             Operation::HomologyAnnealing {
+                backbone_fragment: None,
                 options: profiles::ProfileOptions {
                     method: profiles::OverlapMethod::InFusion,
                     ..Default::default()
@@ -769,6 +784,30 @@ fn remove_source(operation: &mut Operation, slot: usize) -> Result<(), String> {
     if operation.sources().len() <= 1 {
         return Err("Keep at least one input.".into());
     }
+    if let Operation::HomologyAssembly {
+        fragments,
+        backbone_fragment,
+        ..
+    }
+    | Operation::HomologyAnnealing {
+        fragments,
+        backbone_fragment,
+        ..
+    }
+    | Operation::ProfiledOverlap {
+        fragments,
+        backbone_fragment,
+        ..
+    } = operation
+    {
+        if slot < fragments.len() {
+            *backbone_fragment = match *backbone_fragment {
+                Some(index) if index == slot => None,
+                Some(index) if index > slot => Some(index - 1),
+                value => value,
+            };
+        }
+    }
     match operation {
         Operation::Ligate { fragments, .. }
         | Operation::HomologyAssembly { fragments, .. }
@@ -882,6 +921,21 @@ fn set_circular(op: &mut Operation, value: bool) {
 #[component]
 fn OperationOptions(handle: Handle, index: usize) -> impl IntoView {
     view! {
+        <Show when=move || step(handle,index).is_some_and(|op|homology_method(&op).is_some())>
+            <label>"Backbone"<select
+                prop:value=move ||step(handle,index).and_then(|op|match op {
+                    Operation::HomologyAssembly{backbone_fragment,..}|Operation::HomologyAnnealing{backbone_fragment,..}|Operation::ProfiledOverlap{backbone_fragment,..}=>backbone_fragment,_=>None
+                }).map(|slot|slot.to_string()).unwrap_or_default()
+                on:change=move |event|{let value=event_target_value(&event);change_step(handle,index,|op|{
+                    let selected=if value.is_empty(){None}else{Some(value.parse::<usize>().map_err(|_|"Choose a backbone fragment.")?)};
+                    match op {Operation::HomologyAssembly{backbone_fragment,..}|Operation::HomologyAnnealing{backbone_fragment,..}|Operation::ProfiledOverlap{backbone_fragment,..}=>*backbone_fragment=selected,_=>return Err("Choose an assembly step.".into())};
+                    op.validate_backbone().map_err(|error|error.to_string())
+                });}>
+                <option value="">"Automatic (longest fragment)"</option>
+                {move ||step(handle,index).map(|op|op.sources().iter().enumerate().map(|(slot,source)|view!{<option value=slot.to_string()>{format!("Fragment {}: {}",slot+1,source_label(handle,source))}</option>}).collect_view())}
+            </select></label>
+        </Show>
+
         <Show when=move || step(handle,index).is_some_and(|op| circular(&op).is_some()) && !matches!(step(handle,index),Some(Operation::ProfiledOverlap{..}))>
             <label><input type="checkbox" prop:checked=move || step(handle,index).and_then(|op|circular(&op)).unwrap_or(false)
                 on:change=move |e| {let value=event_target_checked(&e);change_step(handle,index,|op|{set_circular(op,value);Ok(())});}/>"Circular product"</label>
@@ -1137,6 +1191,7 @@ fn change_homology_method(
             fragments,
             options,
             policy,
+            backbone_fragment,
         } => {
             let circular = policy.topology == collagene_model::Topology::Circular;
             let cuts = (0..fragments.len())
@@ -1154,6 +1209,7 @@ fn change_homology_method(
             let mut profile = options.clone();
             profile.method = method;
             *operation = Operation::HomologyAnnealing {
+                backbone_fragment: *backbone_fragment,
                 fragments: fragments.clone(),
                 options: profile,
                 policy: annealing::Options {
@@ -1171,10 +1227,12 @@ fn change_homology_method(
             fragments,
             options,
             policy,
+            backbone_fragment,
         } => {
             let mut profile = options.clone();
             profile.method = method;
             *operation = Operation::HomologyAssembly {
+                backbone_fragment: *backbone_fragment,
                 fragments: fragments.clone(),
                 options: profile,
                 policy: assembly::Options {

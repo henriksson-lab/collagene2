@@ -6,11 +6,11 @@ use crate::planning::workflow::Workflow;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const ATTACHMENT_KIND: &str = "cloning-workflow-session-v4";
+pub const ATTACHMENT_KIND: &str = "cloning-workflow-session-v5";
 pub const MEDIA_TYPE: &str = "application/vnd.collagene.workflow-session+postcard";
 pub const MAX_DOCUMENTS: usize = 1000;
 pub const MAX_SESSION_BYTES: usize = super::workspace::MAX_ENTRY_BYTES;
-const MAGIC: &[u8] = b"CG2WORKFLOWSESSION\x07";
+const MAGIC: &[u8] = b"CG2WORKFLOWSESSION\x08";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -113,7 +113,7 @@ impl Session {
     pub fn validate_native(&self) -> Result<(), String> {
         self.validate_receipt()?;
         for document in &self.documents {
-            document.workflow.validate()?;
+            document.workflow.validate_draft()?;
         }
         Ok(())
     }
@@ -243,6 +243,113 @@ mod tests {
         );
     }
     #[test]
+    fn authored_builder_without_a_route_survives_autosave_and_requires_fresh_resolution() {
+        use crate::{
+            cloning::overlap::profiles::OverlapMethod,
+            planning::workflow::{self, BuilderMethod, Placement, overlap},
+        };
+        let mut workflow = Workflow::new("Pending Gibson assembly".into());
+        for (index, mut seed) in [731u64, 879].into_iter().enumerate() {
+            let bases = (0..180)
+                .map(|_| {
+                    seed ^= seed << 13;
+                    seed ^= seed >> 7;
+                    seed ^= seed << 17;
+                    b"ACGT"[(seed & 3) as usize] as char
+                })
+                .collect::<String>();
+            let source =
+                Molecule::dna(format!("Source {index}"), &bases, Topology::Linear).unwrap();
+            workflow
+                .capture(
+                    &source,
+                    format!("source-{index}"),
+                    "event-1".into(),
+                    Some((25, 135)),
+                    false,
+                )
+                .unwrap();
+        }
+        let builder = workflow.builder.as_mut().unwrap();
+        builder.method = Some(BuilderMethod::Overlap(overlap::Settings::new(
+            OverlapMethod::Gibson,
+            20,
+        )));
+        builder.arrangement = workflow
+            .components
+            .iter()
+            .map(|component| Placement::Component {
+                component: component.id.clone(),
+                reverse: false,
+            })
+            .collect();
+        let target = workflow.target().unwrap();
+        assert!(
+            workflow.validate().is_err(),
+            "A pending draft must not pass implementation validation"
+        );
+        assert!(
+            workflow.encode().is_err(),
+            "A pending route is not an implemented workflow file"
+        );
+        let original = Session {
+            documents: vec![Document { id: 21, workflow }],
+            destination: Some(21),
+            open_tabs: vec!["cloning-workflow:21".into()],
+            active_tab: Some("cloning-workflow:21".into()),
+        };
+        original.validate_native().unwrap();
+        let mut workspace = super::super::workspace::Workspace::from_documents(
+            "Draft archive",
+            vec![Molecule::dna("Open reference", "ACGT", Topology::Linear).unwrap()],
+            0,
+        )
+        .unwrap();
+        original.store(&mut workspace.attachments).unwrap();
+        let bytes = super::super::workspace::save_workspace(&workspace).unwrap();
+        let loaded = super::super::workspace::load_workspace(&bytes).unwrap();
+        let restored = Session::from_attachments(&loaded.attachments).unwrap();
+        assert!(restored.documents[0].workflow.plan.steps.is_empty());
+        assert!(restored.documents[0].workflow.topo_preparations.is_empty());
+        let resolved = workflow::resolve(restored.documents[0].workflow.clone()).unwrap();
+        resolved.validate_native().unwrap();
+        assert!(
+            resolved.assessment.ready(true),
+            "{}",
+            resolved.assessment.detail
+        );
+        let expected = original.documents[0]
+            .workflow
+            .plan
+            .inputs
+            .iter()
+            .map(|input| &input.molecule.sequence.as_str()[25..135])
+            .collect::<String>();
+        assert_eq!(target.sequence.as_str(), expected);
+        let product = resolved.assessment.product.as_ref().unwrap();
+        assert_eq!(product.topology, Topology::Circular);
+        assert_eq!(product.sequence.len(), expected.len());
+        assert!(
+            format!("{expected}{expected}").contains(product.sequence.as_str()),
+            "The product must preserve the forward circular component order"
+        );
+        let mut conflicting = restored;
+        conflicting.documents[0].workflow = resolved.workflow;
+        conflicting.validate_native().unwrap();
+        conflicting.documents[0].workflow.plan.steps.pop();
+        assert!(!conflicting.documents[0].workflow.plan.steps.is_empty());
+        conflicting.documents[0]
+            .workflow
+            .validate_structure()
+            .unwrap();
+        assert!(
+            conflicting.validate_native().is_err(),
+            "A nonempty conflicting implementation must still be rejected"
+        );
+        conflicting.store(&mut workspace.attachments).unwrap();
+        assert!(super::super::workspace::save_workspace(&workspace).is_err());
+    }
+    #[test]
     fn invalid_identity_navigation_versions_and_duplicate_sessions_are_rejected() {
         let mut invalid = session();
         invalid.documents.push(invalid.documents[0].clone());
@@ -259,7 +366,7 @@ mod tests {
         let mut attachments = BTreeMap::new();
         session().store(&mut attachments).unwrap();
         let mut unsupported = attachments.clone();
-        unsupported.values_mut().next().unwrap().kind = "cloning-workflow-session-v3".into();
+        unsupported.values_mut().next().unwrap().kind = "cloning-workflow-session-v4".into();
         assert!(Session::from_attachments(&unsupported).is_err());
         let attachment = attachments.values().next().unwrap().clone();
         attachments.insert("duplicate".into(), attachment);

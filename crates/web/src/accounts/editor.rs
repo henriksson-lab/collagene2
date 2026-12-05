@@ -33,8 +33,6 @@ pub(super) fn UserEditor(
     );
     let enabled = RwSignal::new(user.as_ref().is_none_or(|user| user.enabled));
     let password = NodeRef::<html::Input>::new();
-    let issuer = RwSignal::new(String::new());
-    let subject = RwSignal::new(String::new());
     let label = RwSignal::new(String::new());
     let is_new = user.is_none();
     let save = move |event: web_sys::SubmitEvent| {
@@ -97,25 +95,6 @@ pub(super) fn UserEditor(
             Err(error) => notice.set(error.to_string()),
         }
     };
-    let link = move |_| {
-        let Some(user) = original.get_value() else {
-            return;
-        };
-        let request = (|| {
-            Ok(wire::Request::LinkIdentity {
-                user_id: user.id,
-                expected_generation: user.generation,
-                identity: wire::Identity {
-                    issuer: text(issuer.get_untracked())?,
-                    subject: text(subject.get_untracked())?,
-                },
-            })
-        })();
-        match request {
-            Ok(request) => send.run(request),
-            Err(error) => notice.set(error),
-        }
-    };
     let issue_key = move |_| {
         let Some(user) = original.get_value() else {
             return;
@@ -151,7 +130,6 @@ pub(super) fn UserEditor(
                     <details><summary>"Password"</summary><div class="account-credential-row"><input node_ref=password type="password" aria-label="New account password" autocomplete="new-password" maxlength="1024" disabled=move ||busy.get()/><button class="button secondary" disabled=move ||busy.get() on:click=reset_password>"Set password"</button></div></details>
                     <details><summary>"SSO identities"</summary>
                         <ul>{identities.into_iter().map(|identity|{let id=user.id.clone();let generation=user.generation;let remove=identity.clone();view!{<li><span>{identity.issuer.into_string()}" · "{identity.subject.into_string()}</span><button class="text-tool" disabled=move ||busy.get() on:click=move |_|send.run(wire::Request::UnlinkIdentity {user_id:id.clone(),expected_generation:generation,identity:remove.clone()})>"Unlink"</button></li>}}).collect_view()}</ul>
-                        <div class="account-credential-row"><input type="url" placeholder="Issuer URL" aria-label="SSO issuer" maxlength="2048" prop:value=move ||issuer.get() on:input=move |event|issuer.set(event_target_value(&event))/><input placeholder="Subject" aria-label="SSO subject" maxlength="512" prop:value=move ||subject.get() on:input=move |event|subject.set(event_target_value(&event))/><button class="button secondary" disabled=move ||busy.get() on:click=link>"Link identity"</button></div>
                     </details>
                     <details><summary>"API keys"</summary>
                         <ul>{keys.into_iter().map(|key|{let id=user.id.clone();let generation=user.generation;let key_id=key.id;view!{<li><span>{key.label.into_string()}</span><button class="text-tool" disabled=move ||busy.get() on:click=move |_|send.run(wire::Request::RevokeApiKey {user_id:id.clone(),expected_generation:generation,key_id:key_id.clone()})>"Revoke"</button></li>}}).collect_view()}</ul>

@@ -40,7 +40,7 @@ impl PartForm {
         })
     }
     fn change(self, change: impl FnOnce(&mut Preparation) -> Result<(), String>) {
-        self.handle.builder_apply(|workflow| {
+        self.handle.apply(|workflow| {
             let settings = workflow
                 .builder
                 .as_mut()
@@ -154,7 +154,7 @@ pub(super) fn PartPreparation(handle: Handle, id: String) -> impl IntoView {
     let change_kind = move |event| {
         let kind = event_target_value(&event);
         if kind == "synthesis" {
-            form.handle.builder_apply(|workflow| {
+            form.handle.apply(|workflow| {
                 workflow.declare_synthesis(
                     &form.component.get_value(),
                     None,
@@ -314,7 +314,7 @@ fn DigestControls(form: PartForm) -> impl IntoView {
                 .into_iter()
                 .find(|choice| Some(choice.fragment_index) == index)
         });
-        form.handle.builder_apply(|workflow| {
+        form.handle.apply(|workflow| {
             let choice = choice.ok_or("Choose a calculated digest fragment.")?;
             let preserve_core = matches!(
                 workflow
@@ -693,7 +693,7 @@ fn SuppliedControls(form: PartForm) -> impl IntoView {
             <option value="unknown">"Unknown"</option><option value="oh">"5′ OH / 3′ OH"</option><option value="p">"5′ phosphate / 3′ OH"</option>
         </select></label>
         <Show when=move ||matches!(form.current(),Some(Preparation::Supplied{acquisition:Acquisition::DesignedSynthesis{..},..}))>
-            <button class="button secondary" on:click=move |_|form.handle.builder_apply(|workflow|{
+            <button class="button secondary" on:click=move |_|form.handle.apply(|workflow|{
                 let (left,right)=match form.current(){Some(Preparation::Supplied{left,right,..})=>(left,right),_=>return Err("Choose a synthesis fragment.".into())};
                 workflow.declare_synthesis(&form.component.get_value(),None,left,right)
             })>"Update synthesis design"</button>

@@ -19,7 +19,7 @@ fn settings(handle: Handle) -> Option<Settings> {
     }
 }
 fn change(handle: Handle, edit: impl FnOnce(&mut Settings) -> Result<(), String>) {
-    handle.builder_apply(|workflow| {
+    handle.apply(|workflow| {
         let Some(BuilderMethod::Annealing(settings)) = workflow
             .builder
             .as_mut()
@@ -46,7 +46,7 @@ fn choices(handle: Handle) -> Result<Option<PairingChoices>, String> {
     })
 }
 fn select_source(handle: Handle, top: bool, selected: String) {
-    handle.builder_apply(|workflow| {
+    handle.apply(|workflow| {
         if !selected.is_empty() {
             workflow.component(&selected)?;
         }

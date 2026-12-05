@@ -426,9 +426,18 @@ mod workflow_protocol_tests {
             circular: true,
         });
         // Equal-length fragments need an explicit backbone for kit DNA ratios.
-        workflow.lab_settings.overlap_backbone = Some(workflow.components[0].id.clone());
+        if let Some(BuilderMethod::Overlap(settings)) = workflow
+            .builder
+            .as_mut()
+            .and_then(|builder| builder.method.as_mut())
+        {
+            settings.backbone = Some(workflow.components[0].id.clone());
+        }
         let resolved = workflow::resolve(workflow).unwrap();
-        assert_eq!(resolved.assessment.label, "Matches builder");
+        assert_eq!(
+            resolved.assessment.status,
+            collagene_core::planning::workflow::AssessmentStatus::MatchesBuilder
+        );
         let workflow = resolved.workflow;
         for (index, format) in [Format::Html, Format::Pdf].into_iter().enumerate() {
             let host = crate::Host::default();

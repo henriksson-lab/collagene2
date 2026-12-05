@@ -1,12 +1,38 @@
 # Collagene 2 implementation status
 
-## Current audit-fix delivery
+## 0.0.4 integration batch
+
+The accepted 5 December audit changes and institutional deployment features are
+implemented in source. Commercial ladder selection and selected-region inline
+translation are being added to the same batch. Shared native/WASM verification
+and delivery are in progress; the previous preview remains live until a matching
+server and frontend are ready.
+
+Current source formats are workflow13/session8/worker171, candidate48/plan46/
+science54, account-wire2, private publication-service4, desktop-sync6 and
+repository checkpoint2. Library2/sync2/desktop6 are unchanged. Superseded internal
+formats are rejected without adapters or migrations.
+
+The batch includes operation-bound backbone roles, guarded async completion,
+private batch projection, streamed hashing/export reuse, typed assessment and
+resource admission, native-only exporters, startup diagnostics and actionable
+synchronization recovery. Institutional settings have dedicated navigation for
+configuration, users, access and usage. Login supports local credentials, OIDC,
+a bounded SAML profile or LDAPS/Active Directory, with explicit account linking
+and SSO-only administration/recovery. The deployment manual uses HTTPS port443
+with a private backend. Real institutional IdP/directory acceptance is not claimed.
+
+Development authentication remains disabled on this workstation. The current
+user-facing acceptance is the user inspecting the final interface; no browser
+checks have been run in this batch.
+
+## Previous audit-fix delivery (4 December)
 
 The 4 December audit fixes pass native compilation and 190 focused cases.
 The matching frontend passes compilation and static staging and is deployed on
 port 8082. Scoped asset/account HTTP checks pass; no browser checks were run.
 Production login rate limiting/fair admission is excluded.
-Current formats are workflow12/session7/worker170, library2/sync2/desktop6,
+That delivery used workflow12/session7/worker170, library2/sync2/desktop6,
 publication-service3; plan45/candidate47/science53 are unchanged. The source layout
 gate passes with 1,927 Rust files in 355 directories and no violations/warnings.
 
@@ -45,11 +71,11 @@ Generated primer names fit 25 characters; the editable full oligo highlights its
 native-derived template-binding region. Method controls sit beside product actions.
 Twenty common Thermo Fisher FastDigest formulations join the shared catalog.
 
-The current batch passes 190 focused native cases in 38 groups, retaining
+That delivery passed 190 focused native cases in 38 groups, retaining
 unchanged passing evidence and rerunning corrected failures. All prior cases in
 the reorganized format and comparison harnesses remain discoverable.
 Formatting and layout checks pass with 1,927 Rust
-files in 355 directories and no violations or size warnings. Current workflow12/session7/worker170 reject superseded internal formats directly.
+files in 355 directories and no violations or size warnings. That workflow12/session7/worker170 delivery rejected superseded internal formats directly.
 The current native batch adds method-specific common kit recipes and explicit
 admitted fragment-count bounds; unusual unsupported processing remains explicit.
 Stock-dependent DNA volumes remain variable. PCR annealing temperatures update

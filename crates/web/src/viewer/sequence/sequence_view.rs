@@ -230,7 +230,7 @@ fn lanes(o: &TrackOptions, layout: Option<&AnnotationLayout>) -> [usize; 6] {
         } else {
             0
         },
-        if o.translations { 6 } else { 0 },
+        usize::from(o.translations) * 6 + usize::from(o.selected_translation.is_some()),
         if o.known_cds == KnownCdsPolicy::Validated {
             2
         } else {
@@ -241,11 +241,13 @@ fn lanes(o: &TrackOptions, layout: Option<&AnnotationLayout>) -> [usize; 6] {
 }
 fn offsets(counts: [usize; 6], primer_height: f64) -> [f64; 6] {
     let mut total = 0.;
-    std::array::from_fn(|i| {
-        let at = total;
+    let mut result = [0.; 6];
+    // Translation sits beside its DNA, ahead of the annotation lanes.
+    for i in [3, 0, 1, 2, 4, 5] {
+        result[i] = total;
         total += counts[i] as f64 * if i == 1 { primer_height } else { 20. };
-        at
-    })
+    }
+    result
 }
 fn slot(
     item: &TrackItem,
@@ -274,7 +276,15 @@ fn slot(
                 % counts[group],
         )
     } else if group == 3 {
-        Some(usize::from(item.frame.unwrap_or(0)) + if item.reverse == Some(true) { 3 } else { 0 })
+        if item.id == "selected-translation" {
+            Some(0)
+        } else {
+            Some(
+                usize::from(counts[group] == 7)
+                    + usize::from(item.frame.unwrap_or(0))
+                    + if item.reverse == Some(true) { 3 } else { 0 },
+            )
+        }
     } else {
         Some(ordinal % counts[group])
     }
@@ -321,6 +331,7 @@ pub fn SequenceView(
         Memo<Option<Arc<crate::biology::antibody::antibody_overlay::Overlay>>>,
     >,
     #[prop(optional_no_strip)] pcr_context: Option<Memo<String>>,
+    #[prop(optional)] on_context: Option<Callback<(web_sys::MouseEvent, Option<usize>)>>,
     #[prop(default = false)] read_only: bool,
     #[prop(default = true)] shared_restrictions: bool,
     #[prop(optional)] on_select_restriction: Option<
@@ -343,6 +354,32 @@ pub fn SequenceView(
     let height = RwSignal::new(500f64);
     let settings = RwSignal::new(TrackOptions::default());
     let show_controls = RwSignal::new(false);
+    let translate_selection = RwSignal::new(true);
+    let selection_reverse = RwSignal::new(false);
+    let selection_frame = RwSignal::new(0u8);
+    let translation_region = Memo::new(move |_| {
+        molecule.with(|m| {
+            if m.sequence.alphabet() == Alphabet::Protein {
+                return None;
+            }
+            let mut parts = highlighted_spans.get();
+            parts.sort_unstable();
+            let n = m.sequence.len();
+            let (start, end) = match parts.as_slice() {
+                &[(a, b)] if a < b && b <= n => (a, b),
+                &[(0, b), (a, end)] if m.topology == Topology::Circular && end == n && b < a => {
+                    (a, n + b)
+                }
+                _ => return None,
+            };
+            Some(SelectedTranslation {
+                start,
+                end,
+                reverse: selection_reverse.get(),
+                frame: selection_frame.get(),
+            })
+        })
+    });
     let feature_rows = RwSignal::new(3usize);
     let primer_rows = RwSignal::new(2usize);
     let hidden = Memo::new(move |_| hidden_features.map(|h| h.get()).unwrap_or_default());
@@ -537,6 +574,11 @@ pub fn SequenceView(
 
     let options = Memo::new(move |_| {
         let mut o = settings.get();
+        o.selected_translation = if translate_selection.get() {
+            translation_region.get()
+        } else {
+            None
+        };
         // Restriction geometry belongs to the parent's fresh, source-bound scan.
         // Never run a second starter-enzyme scan through the viewport worker.
         o.enzyme_recognition = false;
@@ -548,6 +590,7 @@ pub fn SequenceView(
             }
             if m.sequence.alphabet() == Alphabet::Protein {
                 o.translations = false;
+                o.selected_translation = None;
                 o.orfs = false;
                 o.known_cds = KnownCdsPolicy::Off;
             }
@@ -2159,6 +2202,26 @@ pub fn SequenceView(
                 {move||antibody.get().and_then(|o|selection.get().filter(|(a,b)|b>a).map(|(a,_)|o.description(a))).unwrap_or_default()}
             </p>
         </Show>
+        <Show when=move||translation_region.get().is_some()>
+            <div class="track-toggles selection-translation-controls" role="group" aria-label="Selected sequence translation">
+                <label><input type="checkbox" prop:checked=move||translate_selection.get() on:change=move|e|translate_selection.set(event_target_checked(&e))/><span>"Translate selection"</span></label>
+                <Show when=move||translate_selection.get()>
+                    <select aria-label="Selected translation strand" prop:value=move||if selection_reverse.get(){"reverse"}else{"forward"} on:change=move|e|selection_reverse.set(event_target_value(&e)=="reverse")>
+                        <option value="forward">"Forward →"</option><option value="reverse">"← Reverse"</option>
+                    </select>
+                    <select aria-label="Selected translation reading frame" prop:value=move||selection_frame.get().to_string() on:change=move|e|selection_frame.set(event_target_value(&e).parse::<u8>().ok().filter(|n|*n<3).unwrap_or(0))>
+                        <option value="0">"Frame 1"</option><option value="1">"Frame 2"</option><option value="2">"Frame 3"</option>
+                    </select>
+                    <select aria-label="Selected translation genetic code" prop:value=move||settings.with(|o|o.genetic_code.to_string()) on:change=move|e|settings.update(|o|o.genetic_code=event_target_value(&e).parse().unwrap_or(1))>
+                        {collagene_core::sequence::translation::genetic_codes().into_iter().map(|code|view!{<option value=code.id.to_string()>{format!("{} · {}",code.id,code.name)}</option>}).collect_view()}
+                    </select>
+                    <span>{move||translation_region.get().and_then(|region| {
+                        let trailing=(region.end-region.start).saturating_sub(usize::from(region.frame))%3;
+                        (trailing>0).then(||format!("{trailing} trailing {}",if trailing==1{"base"}else{"bases"}))
+                    })}</span>
+                </Show>
+            </div>
+        </Show>
         <div class="sequence-view-menu" on:keydown=move|event:web_sys::KeyboardEvent|if event.key()=="Escape"{show_controls.set(false);}>
             <button class="text-tool sequence-view-trigger" aria-label="Sequence view settings" aria-expanded=move||show_controls.get().to_string() title="Sequence display, annotations, restriction sites and track details" on:click=move|_|show_controls.update(|open|*open=!*open)>"View ▾"</button>
             <Show when=move||show_controls.get()><div class="track-controls sequence-view-popover" role="group" aria-label="Sequence view settings">
@@ -2182,7 +2245,7 @@ pub fn SequenceView(
             <label>"Track direction"<select aria-label="Track direction" prop:value=move||format!("{:?}",settings.get().orientation) on:change=move|e|settings.update(|o|o.orientation=match event_target_value(&e).as_str(){"Forward"=>TrackOrientation::Forward,"Reverse"=>TrackOrientation::Reverse,_=>TrackOrientation::Both})><option value="Both">"Both strands"</option><option value="Forward">"Forward"</option><option value="Reverse">"Reverse"</option></select></label>
             <div class="track-toggles">{(0u8..3).map(|frame|view!{<label><input type="checkbox" aria-label=format!("Track frame {}",frame+1) prop:checked=move||settings.with(|o|o.frames.contains(&frame)) on:change=move|e|settings.update(|o|{o.frames.retain(|f|*f!=frame);if event_target_checked(&e){o.frames.push(frame);o.frames.sort_unstable();}})/><span>{format!("Frame {}",frame+1)}</span></label>}).collect_view()}</div>
             <label>"Minimum ORF length (aa)"<input type="number" min="0" max="100000" aria-label="Track minimum ORF length" prop:value=move||settings.get().min_orf_amino_acids.to_string() on:change=move|e|settings.update(|o|o.min_orf_amino_acids=event_target_value(&e).parse::<usize>().unwrap_or(20).min(100000))/></label>
-            <label>"Track genetic code"<select aria-label="Track genetic code" on:change=move|e|settings.update(|o|o.genetic_code=event_target_value(&e).parse().unwrap_or(1))>{collagene_core::sequence::translation::genetic_codes().iter().map(|c|view!{<option value=c.id.to_string()>{format!("{} · {}",c.id,c.name)}</option>}).collect_view()}</select></label>
+            <label>"Track genetic code"<select aria-label="Track genetic code" prop:value=move||settings.with(|o|o.genetic_code.to_string()) on:change=move|e|settings.update(|o|o.genetic_code=event_target_value(&e).parse().unwrap_or(1))>{collagene_core::sequence::translation::genetic_codes().iter().map(|c|view!{<option value=c.id.to_string()>{format!("{} · {}",c.id,c.name)}</option>}).collect_view()}</select></label>
 
             <details class="viewport-tracks"><summary>"Viewport items and warnings"</summary>{move||report.get().map(|mut r|{let hidden=hidden.get();r.items.retain(|item|item.source_feature.is_none_or(|i|!hidden.contains(&i)));let count=r.items.len();view!{<p class="helper">{format!("{} items · {} work units · {}",count,r.work.used_units,if r.complete{"complete"}else{"incomplete"})}</p>{r.warnings.into_iter().map(|w|view!{<p class="helper">{w}</p>}).collect_view()}{r.items.into_iter().skip(page.get()*50).take(50).map(|item|{let text=format!("{:?} · {} · {}{}",item.kind,item.label,item.parts.iter().map(|p|format!("{}–{}",p.start+1,p.end)).collect::<Vec<_>>().join(", "),if item.certain{""}else{" · possible/review"});view!{<button class="result-entry viewport-item" data-kind=format!("{:?}",item.kind) on:click=move|_|choose.run(item.clone())>{text}</button>}}).collect_view()}<Show when=move||{count>50}><button class="text-tool" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"Previous track items"</button><button class="text-tool" disabled=move||{(page.get()+1)*50>=count} on:click=move|_|page.update(|p|*p+=1)>"Next track items"</button></Show>}})}</details>
         {move||selected_item.get().map(|item|view!{<div class="track-selection"><strong>{item.label}</strong><span>{format!(" · {:?}{}",item.kind,if item.certain{""}else{" · possible/review"})}</span><span>{(!item.cuts.is_empty()).then(||format!(" · {}",crate::restriction::cut_display::placements(&item.cuts)))}</span></div>})}
@@ -2206,6 +2269,12 @@ pub fn SequenceView(
             <div class="sequence-spacer" style:height=move||format!("{}px",molecule.with(|m|m.sequence.len()).div_ceil(columns.get())as f64*row_height.get())>
                 <div node_ref=paint_stack class="sequence-paint-stack">
                 <canvas node_ref=canvas class="sequence-canvas" role="textbox" aria-multiline="true" aria-readonly=move||(read_only||locked.get()).to_string() tabindex="0" aria-label=if read_only{"Read-only sequence. Drag reference or complement bases to select. Shift and arrow keys extend selection. Home and End move to sequence boundaries."}else{"Sequence editor. Drag reference or complement bases to select. Shift extends selection; type to replace reference symbols. Arrow keys move the caret; Shift and arrows extend. Home and End move to document boundaries."} on:keydown=keydown on:copy=copy on:cut=cut on:paste=paste
+                    on:contextmenu=move|event:web_sys::MouseEvent|{
+                        if let Some(callback)=on_context {
+                            let boundary=canvas.get().and_then(|canvas|{let rect=canvas.get_bounding_client_rect();base_at(event.client_x()as f64-rect.left(),event.client_y()as f64-rect.top(),scroll.get_untracked(),row_height.get_untracked(),restriction_header.get_untracked(),columns.get_untracked(),molecule.with_untracked(|m|m.sequence.len()),false)});
+                            callback.run((event,boundary));
+                        }
+                    }
                     on:pointerdown=move|e:web_sys::PointerEvent|{
                         if e.button()!=0 || e.ctrl_key() || locked.get_untracked(){return;}
                         show_controls.set(false);

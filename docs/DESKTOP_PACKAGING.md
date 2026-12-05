@@ -72,3 +72,23 @@ the final application remains the primary product acceptance step. Packages are
 unsigned prerelease artifacts: no signing/notarization or updater publication is
 claimed. Current workflow changes require a successful hosted run; no package
 build or installation was performed locally.
+
+## Tag publication
+
+A `vX.Y.Z` tag starts `release.yml`, whose coordinator waits for successful
+**Check** and **Desktop build** runs at the exact tagged commit. These workflows
+build on main and pull requests; a tag does not duplicate their compile jobs.
+The coordinator verifies all three platform artifacts, source manifests, GUI
+packaging receipts and SHA-256 digests, uploads a draft, verifies uploaded bytes,
+then publishes. It refuses to overwrite an existing release. Manual dispatch
+accepts an existing version tag when a retry is needed.
+
+The repository script is `scripts/publish_release.py`. All application versions
+must match the tag. A different commit's successful checks/artifacts cannot
+satisfy the release gate. Release notes distinguish unsigned downloads and name
+the platform/architecture; source builders follow the server installation guide.
+
+If a tag points at a docs-only commit whose desktop workflow was path-filtered,
+manually dispatch Desktop build at that tag before retrying Publish verified
+desktop release. Publication will wait for a successful exact-commit build; it
+will not silently substitute the preceding source commit's binaries.

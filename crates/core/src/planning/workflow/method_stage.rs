@@ -277,7 +277,7 @@ impl Request {
                     request_fingerprint: draft.workflow.fingerprint()?,
                     workflow: local,
                     assessment: Assessment {
-                        label: "Cannot yet check".into(),
+                        status: crate::planning::workflow::AssessmentStatus::CannotCheck,
                         detail: error,
                         product: None,
                         protocol_target: None,
@@ -442,10 +442,7 @@ impl Request {
             .map_err(|e| e.to_string())?;
         let stage_assessment = local.assess(&plan, &target, &evaluation.report);
         if append {
-            if !matches!(
-                stage_assessment.label.as_str(),
-                "Matches builder" | "Sequence matches"
-            ) {
+            if !stage_assessment.ready(true) {
                 return Err(
                     "The stage does not reconstruct its independently declared product.".into(),
                 );
@@ -680,7 +677,7 @@ mod tests {
         .execute()
         .unwrap();
         assert!(
-            matches!(preview.outcome,Outcome::Preview(ref resolved) if resolved.assessment.label=="Matches builder"||resolved.assessment.label=="Sequence matches")
+            matches!(preview.outcome,Outcome::Preview(ref resolved) if resolved.assessment.status == crate::planning::workflow::AssessmentStatus::MatchesBuilder||resolved.assessment.status == crate::planning::workflow::AssessmentStatus::SequenceMatches)
         );
         let report = Request {
             parent: parent.clone(),
@@ -707,7 +704,10 @@ mod tests {
                 ..
             }
         ));
-        assert_eq!(assessment.label, "Product calculated");
+        assert_eq!(
+            assessment.status,
+            crate::planning::workflow::AssessmentStatus::ProductCalculated
+        );
     }
     #[test]
     fn stage_reagents_are_shared_and_checked_against_existing_steps() {
@@ -796,8 +796,9 @@ mod tests {
         };
         assert!(
             matches!(
-                preview.assessment.label.as_str(),
-                "Matches builder" | "Sequence matches"
+                preview.assessment.status,
+                crate::planning::workflow::AssessmentStatus::MatchesBuilder
+                    | crate::planning::workflow::AssessmentStatus::SequenceMatches
             ),
             "{}",
             preview.assessment.detail

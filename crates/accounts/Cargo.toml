@@ -14,8 +14,18 @@ argon2 = "=0.5.3"
 getrandom = "=0.4.3"
 blake3.workspace = true
 thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 url = "=2.5.8"
 openidconnect = { version = "4", default-features = false, features = ["reqwest", "rustls-tls"] }
 
-[dev-dependencies]
-serde_json.workspace = true
+
+[dependencies.ldap3]
+version = "=0.12.1"
+default-features = false
+features = ["sync", "tls-rustls-ring"]
+
+[dependencies.saml-rs]
+version = "=0.7.0"
+default-features = false
+features = ["crypto-rustcrypto"]

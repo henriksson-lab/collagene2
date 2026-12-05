@@ -37,3 +37,10 @@ getrandom = "=0.4.3"
 tauri-build = "=2.6.3"
 tauri-codegen = { version = "=2.6.3", default-features = false }
 tauri-utils = { version = "=2.9.3", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "=0.18.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "=0.10.1"
+core-foundation-sys = "=0.8.7"

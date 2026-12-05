@@ -1,9 +1,54 @@
 # Accounts, browser sessions and institutional sign-in
 
-Implementation design, 2 December 2026. Registered Collagene users remain the
+Current design, updated 5 December 2026. Registered Collagene users remain the
 source of access and roles. Password and institutional sign-in issue the same
 first-party, revocable account session. A provider authenticating someone does
 not register them or choose their Collagene role.
+
+## Current institutional profiles and administration
+
+The server selects one configured institutional provider: OIDC, SAML 2.0 or LDAP /
+Active Directory. Settings → Access controls local-password and SSO-only policy;
+provider metadata/endpoints, filesystem paths and secrets remain operator files.
+The dedicated settings page replaces the former Users menu. User/role editing
+and lab-wide usage are administrator-only; usage counts actual shared documents,
+folders, revisions and retained archive bytes, not invented per-user ownership.
+
+SSO-only mode requires browser OIDC/SAML and is enforced on native login paths;
+it rejects local-password and direct-directory login. Changes must preserve an
+enabled administrator linked to the configured provider. The operator's
+`recover-login` command resets/enables an existing administrator and restores
+password policy from a private operator password file. An explicit configuration
+override must also be removed for recovery.
+
+Verified SSO identities can be linked by the currently authenticated user or
+submitted as short-lived requests for an administrator to link to a registered
+account. Neither path auto-registers by email. Native identity checks, current
+account state and generation/CAS remain authoritative.
+
+SAML uses `saml-rs 0.7.0` with only its RustCrypto backend. Signed metadata is
+pinned to an operator-provided certificate. SP-initiated Redirect/POST flows
+require signed RSA/SHA-2 assertions, audience, destination/recipient, exact request
+correlation, valid time bounds, browser binding and replay checks. Persistent
+NameID is required and stored under a `saml:<IdP entity ID>` issuer namespace.
+IdP-initiated login, signed SP requests, encrypted assertions and federated logout
+are not claimed.
+The test certificate/key are independently generated public fixtures, not real
+institutional credentials. This has not been tested against a live university IdP.
+
+LDAP uses `ldap3 0.12.1` with Rustls. Both browser HTTPS and directory LDAPS are
+required. Bounded escaped lookup must return exactly one entry; empty passwords
+are rejected and the user's bind must succeed. Identity is read as `entryUUID`
+or Active Directory `objectGUID` after authentication, not inferred from a mutable
+username/DN. No automatic directory-group role assignment is implemented.
+
+The new direct dependencies are MIT or MIT/Apache-2.0; the selected XML signature
+stack includes BSD-2-Clause libraries. Dependency licenses remain their own;
+Collagene application code remains MIT. No external authentication/scientific
+executables, C XML signature service or runtime shell process is introduced.
+
+See the [lab/university installation guide](../LAB_SERVER_SETUP.md) for deployment,
+provider files, account linking, HTTPS port 443, backups and recovery.
 
 ## Shared Rust reuse
 

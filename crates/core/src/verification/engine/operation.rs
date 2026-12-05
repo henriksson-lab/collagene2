@@ -285,6 +285,7 @@ impl StepAttempt {
                     fragments,
                     options,
                     policy,
+                    ..
                 } => {
                     rule.set(RuleId::HomologyReconstruction);
                     rule.set(RuleId::EvidenceBudget);
@@ -458,6 +459,7 @@ impl StepAttempt {
                     fragments,
                     options,
                     policy,
+                    ..
                 } => {
                     rule.set(RuleId::HomologyReconstruction);
                     rule.set(RuleId::EvidenceBudget);
@@ -2158,6 +2160,7 @@ impl StepAttempt {
                     overlaps,
                     circular,
                     options,
+                    ..
                 } => {
                     rule.set(RuleId::HomologyPolicy);
                     let mut sources = Vec::new();

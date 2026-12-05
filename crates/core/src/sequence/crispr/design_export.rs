@@ -124,6 +124,7 @@ pub(crate) struct Document<'a, T> {
     pub dna_encoding: &'a str,
     pub lines: Vec<String>,
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn render<T: Serialize>(
     report: Document<'_, T>,
     format: ExportFormat,

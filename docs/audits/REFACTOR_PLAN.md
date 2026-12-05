@@ -1,10 +1,11 @@
 # Current code organization plan
 
-Refreshed 4 December 2026 against `b527617` by parallel feature, architecture and
-security reviewers. This is the current code-organization queue, subordinate to
-the [project execution queue](../PROJECT_PLAN.md#current-audit-queue-4-december-2026).
-[Source findings](feature-debt-current.md) distinguish behavior defects from
-ownership debt. Earlier audit records are evidence, not additional active plans.
+Current implementation work follows the [5 December review](technical-debt-2026-12-05.md)
+and the [project queue](../PROJECT_PLAN.md#current-audit-queue-5-december-2026).
+Prioritize operation-bound assembly roles and epoch/run-safe completion, then
+archive ownership, repeated serialization/replay and narrow reactive dependencies.
+These are focused owner changes, not a general refactor. The completed 4 December
+batch and its justified owners are recorded below as implementation evidence.
 
 ## Rules and evidence
 

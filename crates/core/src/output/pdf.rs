@@ -7,18 +7,22 @@ use crate::{
     verification::{self, evidence::Status},
 };
 use collagene_model::{Error, Molecule, Topology};
+#[cfg(not(target_arch = "wasm32"))]
 use pdf_writer::types::{CidFontType, FontFlags, SystemInfo, UnicodeCmap};
+#[cfg(not(target_arch = "wasm32"))]
 use pdf_writer::{Content, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
 use std::{
     collections::{BTreeMap, BTreeSet},
     f64::consts::{FRAC_PI_2, TAU},
     io,
 };
+#[cfg(not(target_arch = "wasm32"))]
 use ttf_parser::Face;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod bench;
 
+#[cfg(not(target_arch = "wasm32"))]
 const FONT: &[u8] = include_bytes!("../../assets/fonts/LiberationSans-Regular.ttf");
 const MARGIN: f32 = 42.0;
 const WIDTH: f32 = 595.0;
@@ -842,6 +846,7 @@ pub(crate) fn step_text(
             fragments,
             options,
             policy,
+            ..
         } => format!(
             "{} assembly: anneal {} into a {} construct.{}\n{}",
             method_name(options.method),
@@ -862,6 +867,7 @@ pub(crate) fn step_text(
             fragments,
             options,
             policy,
+            ..
         } => {
             let mut instruction = format!(
                 "{} assembly: join {} into a {} construct.{}",
@@ -1158,6 +1164,7 @@ pub(crate) fn step_text(
             overlaps,
             circular,
             options,
+            ..
         } => format!(
             "{} reference-only sequence join: {}. {} product.{}",
             method_name(options.method),
@@ -1439,6 +1446,7 @@ impl DocumentaryKind {
         }
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 struct Layout {
     face: Face<'static>,
     pages: Vec<Content>,
@@ -1452,6 +1460,7 @@ struct Layout {
     document_kind: Option<DocumentaryKind>,
     attachments: Vec<EmbeddedEvidence>,
 }
+#[cfg(not(target_arch = "wasm32"))]
 impl Layout {
     fn new(status: Status) -> Result<Self, Error> {
         Self::with_document_label(status, None, None)
@@ -2268,6 +2277,7 @@ pub(crate) enum ReviewBlock {
     Paragraph(String),
     Fixed(Vec<String>),
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn export_documentary_pdf(
     kind: DocumentaryKind,
     title: &str,

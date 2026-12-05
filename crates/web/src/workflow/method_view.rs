@@ -10,7 +10,7 @@ use leptos::prelude::*;
 pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
     let changed = move |event| {
         let value = event_target_value(&event);
-        handle.builder_apply(|workflow| {
+        handle.apply(|workflow| {
             let preparations = workflow
                 .builder
                 .as_ref()
@@ -57,7 +57,7 @@ pub(super) fn MethodControls(handle: Handle) -> impl IntoView {
     };
     let change_overlap = move |event| {
         let overlap = event_target_value(&event).parse::<usize>().ok();
-        handle.builder_apply(|workflow| {
+        handle.apply(|workflow| {
             let method = workflow
                 .builder
                 .as_mut()
@@ -151,7 +151,7 @@ fn GoldenGateControls(handle: Handle) -> impl IntoView {
             "SapI" => GoldenGateEnzyme::SapI,
             _ => return,
         };
-        handle.builder_apply(|workflow| {
+        handle.apply(|workflow| {
             if let Some(BuilderMethod::GoldenGate(settings)) =
                 workflow.builder.as_mut().and_then(|b| b.method.as_mut())
             {

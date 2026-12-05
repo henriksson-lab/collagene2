@@ -523,6 +523,7 @@ pub(crate) fn describe_step(step: &Operation, inputs: &[PlanInput]) -> String {
             overlaps,
             circular,
             options,
+            ..
         } => format!(
             "{:?} overlap profile\nOrdered fragments: {}\nJunction homology: {:?}bp\nTopology: {}",
             options.method,

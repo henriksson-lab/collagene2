@@ -66,6 +66,10 @@ fn local_bookmarks_bind_checkpoint_and_page_without_remote_authority() {
         &request,
         Success::Bookmarks(BookmarkPage {
             items: library::Rows::new(vec![Bookmark::NativeBranch {
+                name: library::Text::new("Retained plasmid").unwrap(),
+                local_document: library::DocumentId::new(format!("doc-{}", "1".repeat(32)))
+                    .unwrap(),
+                local_revision: library::RevisionId::new("1".repeat(64)).unwrap(),
                 document: library::Text::new("document-1").unwrap(),
                 revision: library::Digest::of(b"old sequence"),
                 event: Some(library::Text::new("event-1").unwrap()),
@@ -249,6 +253,7 @@ fn queue_receipt_pins_saved_local_revision_and_does_not_claim_attempted_work() {
         job: PushJobId::new(format!("mut-{}", "9".repeat(32))).unwrap(),
         remote: remote().id,
         target: LocalTarget::Document(document),
+        target_name: Some(library::Text::new("Plasmid").unwrap()),
         local_revision: Some(revision),
         attempted: false,
         rejection: None,

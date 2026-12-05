@@ -39,6 +39,13 @@ pub struct OpenGuard {
     private_local: bool,
 }
 impl OpenGuard {
+    pub(crate) fn local(life: Rc<Cell<u64>>, sequence: u64) -> Self {
+        Self {
+            life,
+            sequence,
+            private_local: true,
+        }
+    }
     pub fn is_private_local(&self) -> bool {
         self.private_local
     }

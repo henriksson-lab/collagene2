@@ -664,6 +664,7 @@ fn genuine_incomplete_origin_stays_conditional_after_fresh_inverse_pcr() {
                 right: Terminus::PCR,
             },
             Operation::HomologyAssembly {
+                backbone_fragment: None,
                 fragments: vec![
                     OrientedSource {
                         source: Source::Step(0),

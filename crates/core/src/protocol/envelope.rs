@@ -1,18 +1,10 @@
 //! Bounded, checksummed current binary envelopes.
-use super::schema::{CANDIDATE_SCHEMA_VERSION, WORKER_SCHEMA_VERSION};
+use super::schema::{
+    AnalysisJob, CANDIDATE_SCHEMA_VERSION, ResourceProfile, WORKER_SCHEMA_VERSION,
+};
 use crate::formats::sequence::MAX_IMPORT_BYTES;
 use collagene_model::Error;
 use serde::{Deserialize, Serialize};
-// Current selectors whose accepted payloads can contain complete workspace archives.
-// Stateless and session dispatch must admit the same envelope before routing.
-pub(super) const WORKSPACE_REQUEST_SELECTORS: &[u32] = &[
-    19, 20, 23, 25, 42, 43, 69, 72, 82, 83, 84, 85, 96, 100, 103, 104, 105, 106, 107, 122, 126,
-    128, 129, 132, 133, 140, 145, 146, 150, 153, 154, 156, 157, 158, 159, 160, 161, 163, 164, 165,
-    166, 167, 168, 169, 171, 172, 173, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186,
-    187, 188, 189, 190, 191, 197, 212, 214, 215, 218, 220, 221, 224, 225, 226, 227, 228, 229, 238,
-    239, 240, 241, 242, 243, 244, 247, 249, 250, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261,
-    262, 263, 264, 265, 266, 267, 268, 269, 270, 271,
-];
 
 fn current_version(magic: &[u8; 4]) -> u16 {
     match magic {
@@ -176,7 +168,7 @@ pub(super) fn worker_limit(
     magic: &[u8; 4],
     bytes: &[u8],
     frame_length: usize,
-    allowed_large_variants: &[u32],
+    profile_for_selector: fn(u32) -> Option<ResourceProfile>,
 ) -> Result<usize, Error> {
     let (_, len) = envelope_info(magic, bytes, frame_length, MAX_WORKSPACE_MESSAGE_BYTES)?;
     let ((_, revision, variant), _) =
@@ -188,7 +180,7 @@ pub(super) fn worker_limit(
     if len <= MAX_IMPORT_BYTES {
         return Ok(MAX_IMPORT_BYTES);
     }
-    if !allowed_large_variants.iter().any(|&tag| tag == variant) {
+    if profile_for_selector(variant) != Some(ResourceProfile::Workspace) {
         return Err(Error::TooLarge);
     }
     Ok(MAX_WORKSPACE_MESSAGE_BYTES)
@@ -209,7 +201,12 @@ mod tests {
             bytes.extend_from_slice(&(payload_len as u32).to_le_bytes());
             bytes.extend_from_slice(&[0; 32]);
             bytes.extend(postcard::to_allocvec(&(1u32, "a".repeat(64), selector)).unwrap());
-            let admitted = worker_limit(b"CGQ\0", &bytes, frame_len, WORKSPACE_REQUEST_SELECTORS);
+            let admitted = worker_limit(
+                b"CGQ\0",
+                &bytes,
+                frame_len,
+                AnalysisJob::resource_profile_for_selector,
+            );
             if matches!(selector, 215 | 218) {
                 assert_eq!(admitted.unwrap(), MAX_WORKSPACE_MESSAGE_BYTES);
             } else {
@@ -234,18 +231,34 @@ mod tests {
             let bytes = prefix(selector);
             assert!(bytes.len() < 256);
             assert_eq!(
-                worker_limit(b"CGQ\0", &bytes, frame_len, WORKSPACE_REQUEST_SELECTORS).unwrap(),
+                worker_limit(
+                    b"CGQ\0",
+                    &bytes,
+                    frame_len,
+                    AnalysisJob::resource_profile_for_selector
+                )
+                .unwrap(),
                 MAX_WORKSPACE_MESSAGE_BYTES
             );
             let mut obsolete = bytes;
             obsolete[4..6].copy_from_slice(&(WORKER_SCHEMA_VERSION - 1).to_le_bytes());
             assert!(matches!(
-                worker_limit(b"CGQ\0", &obsolete, frame_len, WORKSPACE_REQUEST_SELECTORS),
+                worker_limit(
+                    b"CGQ\0",
+                    &obsolete,
+                    frame_len,
+                    AnalysisJob::resource_profile_for_selector
+                ),
                 Err(Error::Unsupported(_))
             ));
         }
         assert!(matches!(
-            worker_limit(b"CGQ\0", &prefix(0), frame_len, WORKSPACE_REQUEST_SELECTORS),
+            worker_limit(
+                b"CGQ\0",
+                &prefix(0),
+                frame_len,
+                AnalysisJob::resource_profile_for_selector
+            ),
             Err(Error::TooLarge)
         ));
     }
@@ -265,13 +278,24 @@ mod tests {
         let request = prefix(b"CGQ\0", 221u32);
         assert!(request.len() < 256);
         assert_eq!(
-            worker_limit(b"CGQ\0", &request, frame_len, WORKSPACE_REQUEST_SELECTORS).unwrap(),
+            worker_limit(
+                b"CGQ\0",
+                &request,
+                frame_len,
+                AnalysisJob::resource_profile_for_selector
+            )
+            .unwrap(),
             MAX_WORKSPACE_MESSAGE_BYTES
         );
         let mut obsolete = request;
         obsolete[4..6].copy_from_slice(&(WORKER_SCHEMA_VERSION - 1).to_le_bytes());
         assert!(matches!(
-            worker_limit(b"CGQ\0", &obsolete, frame_len, WORKSPACE_REQUEST_SELECTORS),
+            worker_limit(
+                b"CGQ\0",
+                &obsolete,
+                frame_len,
+                AnalysisJob::resource_profile_for_selector
+            ),
             Err(Error::Unsupported(_))
         ));
         assert!(matches!(

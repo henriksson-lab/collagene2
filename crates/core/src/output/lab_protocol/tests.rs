@@ -255,20 +255,8 @@ fn assembly_kit_amounts_are_length_derived_and_methods_are_not_substituted() {
             reverse: false,
         },
     ];
-    let settings = LabSettings {
-        overlap_backbone: Some("dna".into()),
-        ..Default::default()
-    };
-    let workflow = workflow(&plan, &settings);
-    let hifi = assembly::overlap(
-        &plan,
-        &report,
-        0,
-        &fragments,
-        OverlapMethod::HiFi,
-        &workflow,
-    )
-    .unwrap();
+    let hifi =
+        assembly::overlap(&plan, &report, 0, &fragments, OverlapMethod::HiFi, Some(0)).unwrap();
     let reaction = hifi.reaction.unwrap();
     assert_eq!(reaction.water.available, ul(10).unwrap());
     assert_eq!(reaction.reagents[1].amount, "1/30 pmol (65/3 ng)");
@@ -280,7 +268,7 @@ fn assembly_kit_amounts_are_length_derived_and_methods_are_not_substituted() {
         0,
         &fragments,
         OverlapMethod::InFusion,
-        &workflow,
+        Some(0),
     )
     .unwrap();
     assert!(infusion.unsupported.is_none());
@@ -546,48 +534,27 @@ fn overlap_backbone_role_survives_fragment_rotation_and_ties_require_choice() {
             reverse: false,
         },
     ];
-    let explicit = workflow(
-        &plan,
-        &LabSettings {
-            overlap_backbone: Some("dna".into()),
-            ..Default::default()
-        },
-    );
-    let first = assembly::overlap(
-        &plan,
-        &report,
-        0,
-        &fragments,
-        OverlapMethod::HiFi,
-        &explicit,
-    )
-    .unwrap()
-    .reaction
-    .unwrap();
+    let explicit = workflow(&plan, &LabSettings::default());
+    let first = assembly::overlap(&plan, &report, 0, &fragments, OverlapMethod::HiFi, Some(0))
+        .unwrap()
+        .reaction
+        .unwrap();
     let mut rotated = fragments.clone();
     rotated.rotate_left(1);
-    let second = assembly::overlap(&plan, &report, 0, &rotated, OverlapMethod::HiFi, &explicit)
+    let second = assembly::overlap(&plan, &report, 0, &rotated, OverlapMethod::HiFi, Some(1))
         .unwrap()
         .reaction
         .unwrap();
     assert_eq!(first.reagents[1].amount, second.reagents[2].amount);
     assert_eq!(first.reagents[2].amount, second.reagents[1].amount);
-    let automatic = workflow(&plan, &LabSettings::default());
-    let largest = assembly::overlap(
-        &plan,
-        &report,
-        0,
-        &fragments,
-        OverlapMethod::HiFi,
-        &automatic,
-    )
-    .unwrap();
+    let largest =
+        assembly::overlap(&plan, &report, 0, &fragments, OverlapMethod::HiFi, None).unwrap();
     assert!(largest.setup.iter().any(|text| text.contains("Backbone:")));
     let tied = vec![fragments[0].clone(), fragments[0].clone()];
-    assert!(assembly::overlap(&plan, &report, 0, &tied, OverlapMethod::HiFi, &automatic).is_err());
+    assert!(assembly::overlap(&plan, &report, 0, &tied, OverlapMethod::HiFi, None).is_err());
     for method in [OverlapMethod::Gibson, OverlapMethod::HiFi] {
         let single =
-            assembly::overlap(&plan, &report, 0, &fragments[..1], method, &explicit).unwrap();
+            assembly::overlap(&plan, &report, 0, &fragments[..1], method, Some(0)).unwrap();
         assert!(single.unsupported.is_none());
         assert_eq!(
             single.reaction.unwrap().reagents[1].amount,
@@ -678,8 +645,7 @@ fn laboratory_source_numbers_follow_expanded_pcr_stages() {
 }
 
 #[test]
-fn exact_builder_component_role_distinguishes_two_pieces_of_one_source() {
-    use crate::planning::workflow::{Builder, BuilderMethod, Placement, overlap};
+fn exact_operand_role_distinguishes_two_fragments_of_one_source() {
     let plan = plan(
         template(1000),
         vec![Operation::RepairEnds {
@@ -688,32 +654,6 @@ fn exact_builder_component_role_distinguishes_two_pieces_of_one_source() {
         }],
     );
     let report = report(&plan);
-    let mut workflow = workflow(
-        &plan,
-        &LabSettings {
-            overlap_backbone: Some("piece-b".into()),
-            ..Default::default()
-        },
-    );
-    workflow.builder = Some(Builder {
-        enabled: true,
-        method: Some(BuilderMethod::Overlap(overlap::Settings::new(
-            OverlapMethod::HiFi,
-            20,
-        ))),
-        arrangement: vec![
-            Placement::Component {
-                component: "piece-a".into(),
-                reverse: false,
-            },
-            Placement::Spacer { bases: "NN".into() },
-            Placement::Component {
-                component: "piece-b".into(),
-                reverse: true,
-            },
-        ],
-        circular: true,
-    });
     let fragments = vec![
         OrientedSource {
             source: operand(),
@@ -724,15 +664,8 @@ fn exact_builder_component_role_distinguishes_two_pieces_of_one_source() {
             reverse: true,
         },
     ];
-    let stage = assembly::overlap(
-        &plan,
-        &report,
-        0,
-        &fragments,
-        OverlapMethod::HiFi,
-        &workflow,
-    )
-    .unwrap();
+    let stage =
+        assembly::overlap(&plan, &report, 0, &fragments, OverlapMethod::HiFi, Some(1)).unwrap();
     let reagents = stage.reaction.unwrap().reagents;
     assert_eq!(reagents[1].amount, "1/15 pmol (130/3 ng)");
     assert_eq!(reagents[2].amount, "1/30 pmol (65/3 ng)");

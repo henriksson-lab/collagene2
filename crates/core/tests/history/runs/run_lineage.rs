@@ -598,6 +598,7 @@ fn matched_profile_limit_requires_explicit_incomplete_capture_and_keeps_both_rol
             },
         ],
         steps: vec![Operation::ProfiledOverlap {
+            backbone_fragment: None,
             fragments: vec![
                 OrientedSource {
                     source: Source::Input("a".into()),

@@ -354,6 +354,25 @@ impl<'a> CheckedProtocol<'a> {
             appendix: None,
         }
     }
+    /// Consume the fresh in-process evaluation from this exact plan and target.
+    /// Evaluation has no deserializer; saved reports cannot supply tracked state.
+    pub(crate) fn from_evaluation(
+        plan: &'a DesignPlan,
+        target: &'a Molecule,
+        evaluation: super::engine::Evaluation,
+    ) -> Result<Self, Error> {
+        evaluation.report.validate_for_plan(plan)?;
+        if evaluation.report.target_revision != target.revision() {
+            return Err(Error::Format("Protocol evaluation target changed.".into()));
+        }
+        Ok(Self {
+            plan,
+            target,
+            report: evaluation.report,
+            tracked: evaluation.tracked,
+            appendix: None,
+        })
+    }
     /// Same-pass reconstructed step material; imported report summaries never
     /// substitute for the actual modification and strand state.
     pub(crate) fn source_material(

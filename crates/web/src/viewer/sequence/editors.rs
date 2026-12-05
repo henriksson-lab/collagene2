@@ -1,7 +1,7 @@
 //! Document and feature editors commit against an explicit base revision.
 use collagene_core::cloning::pcr::primer_mapping::ALIGNMENT_QUALIFIER;
 use collagene_core::documents::reference_edit::Operation;
-use collagene_model::{Alphabet, Error, Feature, Location, Molecule, Topology};
+use collagene_model::{Feature, Location, Molecule, Topology};
 use leptos::prelude::*;
 type Commit = Callback<(String, Vec<Operation>), Result<(), String>>;
 
@@ -174,31 +174,35 @@ pub fn FeatureEditor(
 }
 
 #[component]
-pub fn DocumentEditor(
-    molecule: Molecule,
-    selection: Option<(usize, usize)>,
-    on_commit: Commit,
-) -> impl IntoView {
+pub fn DocumentEditor(molecule: Molecule, on_commit: Commit) -> impl IntoView {
     let name = RwSignal::new(molecule.name.clone());
     let topology = RwSignal::new(if molecule.topology == Topology::Circular {
         "circular"
     } else {
         "linear"
     });
-    let origin = RwSignal::new(selection.map_or(1, |(a, _)| a + 1).to_string());
     let error = RwSignal::new(String::new());
     let base = molecule.revision();
-    let source = StoredValue::new(molecule);
-    let commit = move |result: Result<Vec<Operation>, Error>| match result {
-        Ok(value) => {
-            if let Err(e) = on_commit.run((base.clone(), value)) {
-                error.set(e);
-            }
+    let commit = move |_| {
+        let actions = vec![
+            Operation::Rename {
+                name: name.get_untracked(),
+            },
+            Operation::SetTopology {
+                topology: if topology.get_untracked() == "circular" {
+                    Topology::Circular
+                } else {
+                    Topology::Linear
+                },
+            },
+        ];
+        if let Err(message) = on_commit.run((base.clone(), actions)) {
+            error.set(message);
         }
-        Err(e) => error.set(e.to_string()),
     };
-    let commit_settings = commit.clone();
-    let commit_reverse = commit.clone();
-    let commit_origin = commit.clone();
-    view! {<div class="document-editor"><p>"These controls edit the reference document. Physical cleavage, end chemistry and ligation belong in a cloning plan. Changes can be undone."</p><Show when=move||!error.get().is_empty()><p class="dialog-error" role="alert">{move||error.get()}</p></Show><label>"Document name"<input aria-label="Document name" prop:value=move||name.get() on:input=move|e|name.set(event_target_value(&e))/></label><label>"Reference topology"<select aria-label="Reference topology" prop:value=move||topology.get() on:change=move|e|topology.set(if event_target_value(&e)=="circular"{"circular"}else{"linear"})><option value="linear">"Linear"</option><option value="circular">"Circular"</option></select></label><button class="button primary" on:click=move|_|{let result=Ok(vec![Operation::Rename {name:name.get_untracked()},Operation::SetTopology {topology:if topology.get_untracked()=="circular"{Topology::Circular}else{Topology::Linear}}]);commit_settings(result);}>"Apply document settings"</button><hr/><button class="button secondary" disabled=move||source.with_value(|m|m.sequence.alphabet()==Alphabet::Protein) on:click=move|_|commit_reverse(Ok(vec![Operation::ReverseComplement]))>"Reverse complement document"</button><label>"New origin (one-based base number)"<input aria-label="New origin" type="number" min="1" prop:value=move||origin.get() on:input=move|e|origin.set(event_target_value(&e))/></label><button class="button secondary" disabled=move||source.with_value(|m|m.topology!=Topology::Circular) on:click=move|_|{let result=origin.get_untracked().parse::<usize>().ok().and_then(|n|n.checked_sub(1)).ok_or_else(||Error::Coordinates("origin must be a one-based base number".into())).map(|n|vec![Operation::RotateOrigin {new_origin:n}]);commit_origin(result);}>"Rotate origin"</button></div>}
+    view! {<div class="document-editor"><Show when=move||!error.get().is_empty()><p class="dialog-error" role="alert">{move||error.get()}</p></Show>
+        <label>"Document name"<input aria-label="Document name" prop:value=move||name.get() on:input=move|event|name.set(event_target_value(&event))/></label>
+        <label>"Topology"<select aria-label="Reference topology" prop:value=move||topology.get() on:change=move|event|topology.set(if event_target_value(&event)=="circular"{"circular"}else{"linear"})><option value="linear">"Linear"</option><option value="circular">"Circular"</option></select></label>
+        <button class="button primary" on:click=commit>"Apply"</button>
+    </div>}
 }

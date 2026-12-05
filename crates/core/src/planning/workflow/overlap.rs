@@ -21,6 +21,9 @@ use super::preparation::{Acquisition, ComponentPreparation, Preparation};
 pub struct Settings {
     pub method: OverlapMethod,
     pub overlap: usize,
+    #[serde(deserialize_with = "crate::encoding::required_option")]
+    #[cfg_attr(feature = "json-schema", schemars(required))]
+    pub backbone: Option<String>,
     #[serde(
         deserialize_with = "collagene_model::decode::bounded_vec::<_, ComponentPreparation, 32>"
     )]
@@ -31,11 +34,19 @@ impl Settings {
         Self {
             method,
             overlap,
+            backbone: None,
             preparations: Vec::new(),
         }
     }
     pub fn validate(&self) -> Result<(), String> {
         validate_overlap(self.overlap)?;
+        if self
+            .backbone
+            .as_ref()
+            .is_some_and(|id| id.is_empty() || id.len() > 256)
+        {
+            return Err("Choose an existing backbone component.".into());
+        }
         if self.preparations.len() > 32 {
             return Err("Too many component preparations.".into());
         }
@@ -133,6 +144,16 @@ impl Settings {
         if components.len() == 1 && !builder.circular {
             return Ok(steps);
         }
+        let backbone_fragment = self
+            .backbone
+            .as_ref()
+            .map(|selected| {
+                components
+                    .iter()
+                    .position(|(id, _, _)| *id == selected)
+                    .ok_or("The selected backbone is not part of this assembly.")
+            })
+            .transpose()?;
         let fragments = prepared;
         let options = ProfileOptions {
             method,
@@ -162,6 +183,7 @@ impl Settings {
                 })
                 .collect();
             steps.push(Operation::HomologyAnnealing {
+                backbone_fragment,
                 fragments,
                 options,
                 policy: annealing::Options {
@@ -176,6 +198,7 @@ impl Settings {
             });
         } else {
             steps.push(Operation::HomologyAssembly {
+                backbone_fragment,
                 fragments,
                 options,
                 policy: assembly::Options {

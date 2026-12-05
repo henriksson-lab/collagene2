@@ -238,7 +238,7 @@ impl Controller {
             // Publish the fallible workflow admission first. Every remaining
             // operation is a synchronous installation of already staged state.
             if let Some((handle, _)) = seed.existing {
-                handle.builder_edit(|current| {
+                handle.edit(|current| {
                     *current = workflow;
                     Ok(())
                 })?;

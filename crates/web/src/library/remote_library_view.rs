@@ -191,6 +191,10 @@ pub fn RemoteLibraryPane(
     destination: Memo<Option<base::FolderId>>,
     locked: Memo<bool>,
     on_local_change: Callback<()>,
+    on_open: Callback<
+        crate::library::library_view::Opened,
+        crate::library::library_view::LocalResult<crate::library::library_view::LocalDocument>,
+    >,
 ) -> impl IntoView {
     let client = StoredValue::new_local(client);
     let life = StoredValue::new_local(Rc::new(Cell::new(0u64)));
@@ -531,6 +535,65 @@ pub fn RemoteLibraryPane(
             Err(error) => status.set(error),
         }
     };
+    let open_saved = Callback::new(
+        move |(id, revision): (base::DocumentId, Option<base::RevisionId>)| {
+            if !native || busy.get_untracked() || locked.get_untracked() {
+                return;
+            }
+            let local = crate::library::library_client::browser();
+            let life = life.get_value();
+            let sequence = life.get().wrapping_add(1);
+            life.set(sequence);
+            busy.set(true);
+            status.set(String::new());
+            spawn_local(async move {
+                let result = async {
+                    let reply = local
+                        .request(base::Request::OpenDocument { id, revision })
+                        .await?;
+                    if life.get() != sequence || locked.get_untracked() {
+                        return Err(
+                            "The local library changed; open the saved version again.".into()
+                        );
+                    }
+                    let (document, revision, payload) = match reply.outcome {
+                        base::Outcome::Success(base::Success::Opened {
+                            document,
+                            revision,
+                            payload,
+                        }) => (document, revision, payload),
+                        base::Outcome::Failure(error) => {
+                            return Err(error.message.as_str().to_string());
+                        }
+                        _ => return Err("Unexpected saved document response.".into()),
+                    };
+                    let context = local.context().ok_or("Local library is unavailable.")?;
+                    on_open
+                        .run(crate::library::library_view::Opened {
+                            document,
+                            revision,
+                            payload,
+                            remote: crate::library::library_bindings::Remote {
+                                server: local.remote_key(),
+                                lab: context.lab_id,
+                            },
+                            guard: crate::library::library_view::OpenGuard::local(
+                                life.clone(),
+                                sequence,
+                            ),
+                        })
+                        .await?;
+                    Ok::<_, String>(())
+                }
+                .await;
+                if life.get() != sequence {
+                    return;
+                }
+                busy.set(false);
+                status.set(result.err().unwrap_or_default());
+            });
+        },
+    );
     let push = move |_| {
         let Some(local) = saved.get_untracked() else {
             status.set("Save this plasmid in the local library first.".into());
@@ -685,12 +748,16 @@ pub fn RemoteLibraryPane(
                     <p class="helper">"Pull saves into the local library. Reopen it there to review; it does not replace the working editor."</p>
                 </details>
             </Show>
-            <details><summary>"Retained local branches"</summary>
-                <p class="helper">"Offline repository bookmarks, across all local plasmids. Reviewing these records makes no network request and does not change the working editor."</p>
-                <button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|{bookmark_offset.set(0);send.run(Action::command(wire::Command::ListBookmarks{page:wire::LocalPageRequest::default(),expected_checkpoint:None}));}>"Refresh retained branches"</button>
+            <details><summary>"Saved versions before pull"</summary>
+                <button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|{bookmark_offset.set(0);send.run(Action::command(wire::Command::ListBookmarks{page:wire::LocalPageRequest::default(),expected_checkpoint:None}));}>"Refresh"</button>
                 <ul class="lab-library-entries">{move||bookmarks.get().map(|page|page.items.into_vec().into_iter().map(|bookmark|match bookmark{
-                    wire::Bookmark::Snapshot{local_document,revision}=>view!{<li><div><strong>"Saved catalog snapshot"</strong><p class="library-status">{format!("{}@{}",local_document.as_str(),revision.as_str())}</p><p class="helper">"Open this local plasmid’s Revision history to inspect this exact saved revision."</p></div></li>}.into_any(),
-                    wire::Bookmark::NativeBranch{document,revision,event,undo_count,redo_count,incoming_revision,incoming_event}=>view!{<li><div><strong>"Retained native navigation branch"</strong><p class="library-status">{format!("Native document {} · revision {} · event {}",document.as_str(),revision.as_str(),event.as_ref().map(|e|e.as_str()).unwrap_or("none"))}</p><p class="library-status">{format!("{} undo / {} redo entries · incoming revision {} · event {}",undo_count,redo_count,incoming_revision.as_str(),incoming_event.as_ref().map(|e|e.as_str()).unwrap_or("none"))}</p><p class="helper">"This bookmark names native history rather than a catalog record. Review the relevant pre-pull archive through Local library Revision history."</p></div></li>}.into_any(),
+                    wire::Bookmark::Snapshot{name,local_document,revision}=>view!{<li><div><strong>{name.into_string()}</strong><p class="library-status">"Saved before checkout"</p>
+                        <button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|open_saved.run((local_document.clone(),Some(revision.clone())))>"Open saved version"</button>
+                    </div></li>}.into_any(),
+                    wire::Bookmark::NativeBranch{name,local_document,local_revision,document,revision,event,undo_count,redo_count,incoming_revision,incoming_event}=>view!{<li><div><strong>{name.into_string()}</strong><p class="library-status">"Saved before incoming changes"</p>
+                        <button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|open_saved.run((local_document.clone(),Some(local_revision.clone())))>"Open saved version"</button>
+                        <details><summary>"Technical details"</summary><p>{format!("{} · {} · {}",document.as_str(),revision.as_str(),event.as_ref().map(|event|event.as_str()).unwrap_or("none"))}</p><p>{format!("{undo_count} undo / {redo_count} redo · incoming {} · {}",incoming_revision.as_str(),incoming_event.as_ref().map(|event|event.as_str()).unwrap_or("none"))}</p></details>
+                    </div></li>}.into_any(),
                 }).collect_view())}</ul>
                 <Show when=move||bookmarks.with(|p|p.as_ref().is_some_and(|p|p.items.is_empty()))><p class="helper">"No retained branch bookmarks in this repository."</p></Show>
                 <div class="library-pages"><button class="text-tool" disabled=move||busy.get()||locked.get()||bookmark_offset.get()==0||bookmarks.with(Option::is_none) on:click=move|_|if let Some(page)=bookmarks.get_untracked(){let offset=bookmark_offset.get_untracked().saturating_sub(100);bookmark_offset.set(offset);send.run(Action::command(wire::Command::ListBookmarks{page:wire::LocalPageRequest{offset,limit:100},expected_checkpoint:page.checkpoint}));}>"Previous"</button>
@@ -702,13 +769,17 @@ pub fn RemoteLibraryPane(
                 <ul class="lab-library-entries">{move||pending.get().into_iter().map(|p|{
                     let resume=p.job.clone();let cancel=p.job.clone();let discard=p.job.clone();
                     let can_cancel=!p.attempted;let rejected=p.rejection.is_some();
-                    let label=format!("{} · {}{}",p.job.as_str(),if p.attempted{"attempted"}else{"queued"},if rejected{" · rejected"}else{""});
-                    let reason=p.rejection.map(|r|format!("{:?}: {}",r.code,r.message.as_str())).unwrap_or_default();
-                    view!{<li><span>{label}</span><p class="helper">{reason}</p><details><summary>"Push actions"</summary>
-                        <button class="text-tool" disabled=move||busy.get()||locked.get()||rejected on:click=move|_|send.run(Action::command(wire::Command::ResumePush{job:resume.clone()}))>"Resume / check receipt"</button>
-                        <button class="text-tool" disabled=move||busy.get()||locked.get()||!can_cancel on:click=move|_|send.run(Action::command(wire::Command::CancelUnattempted{job:cancel.clone()}))>"Cancel unattempted"</button>
-                        <button class="text-tool" disabled=move||busy.get()||locked.get()||!rejected on:click=move|_|send.run(Action::command(wire::Command::DiscardRejected{job:discard.clone()}))>"Discard rejected"</button>
-                    </details></li>}
+                    let target = p.target_name.as_ref().map(|name|name.as_str()).unwrap_or(match &p.target {wire::LocalTarget::Document(_)=>"Plasmid",wire::LocalTarget::Folder(_)=>"Folder",wire::LocalTarget::DeletedFolder(_)=>"Deleted folder"}).to_owned();
+                    let database = remotes.with(|rows|rows.iter().find(|remote|remote.id==p.remote).map(|remote|remote.name.as_str().to_owned())).unwrap_or_else(||"Database".into());
+                    let progress = if rejected {"Needs review"} else if p.attempted {"Confirmation needed"} else {"Ready to send"};
+                    let reason=p.rejection.map(|rejection|rejection.message.into_string()).unwrap_or_default();
+                    let open = match p.target {wire::LocalTarget::Document(id)=>Some((id,p.local_revision)),_=>None};
+                    view!{<li><div><strong>{target}</strong><p class="library-status">{format!("{database} · {progress}")}</p><p class="helper">{reason}</p>
+                        {open.map(|(id,revision)|view!{<button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|open_saved.run((id.clone(),revision.clone()))>"Review saved version"</button>})}
+                        <button class="text-tool" disabled=move||busy.get()||locked.get()||rejected on:click=move|_|send.run(Action::command(wire::Command::ResumePush{job:resume.clone()}))>{if can_cancel {"Send"} else {"Retry / confirm"}}</button>
+                        <button class="text-tool" disabled=move||busy.get()||locked.get()||!can_cancel on:click=move|_|send.run(Action::command(wire::Command::CancelUnattempted{job:cancel.clone()}))>"Cancel"</button>
+                        <button class="text-tool" disabled=move||busy.get()||locked.get()||!rejected on:click=move|_|send.run(Action::command(wire::Command::DiscardRejected{job:discard.clone()}))>"Dismiss rejected transfer"</button>
+                    </div></li>}
                 }).collect_view()}</ul>
                 <p class="helper">"An interrupted request may already have committed remotely. Resume checks its durable receipt; attempted pushes cannot be cancelled."</p>
                 <button class="text-tool" disabled=move||busy.get()||locked.get()||pending_offset.get()==0 on:click=move|_|{let offset=pending_offset.get_untracked().saturating_sub(100);pending_offset.set(offset);send.run(Action::command(wire::Command::Pending{page:wire::LocalPageRequest{offset,limit:100}}));}>"Previous"</button>

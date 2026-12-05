@@ -598,3 +598,153 @@ fn unplaced_annotations_are_disclosed_only_for_affected_enabled_tracks() {
     assert!(r.complete);
     assert!(r.items.is_empty());
 }
+
+#[test]
+fn selected_translation_anchors_to_selection_and_keeps_codon_coordinates_when_clipped() {
+    let m = Molecule::dna("selected", "CCATGAAACCT", Topology::Linear).unwrap();
+    let o = TrackOptions {
+        selected_translation: Some(SelectedTranslation {
+            start: 2,
+            end: 11,
+            reverse: false,
+            frame: 0,
+        }),
+        ..options()
+    };
+    let all = report(&m, 0, 11, &o);
+    let selected = &all.items[0];
+    assert_eq!(selected.protein.as_deref(), Some("MKP"));
+    assert_eq!(
+        selected.residues[0].codon_parts,
+        vec![ReferencePart { start: 2, end: 5 }]
+    );
+    let clipped = report(&m, 6, 8, &o);
+    assert_eq!(clipped.items[0].protein.as_deref(), Some("K"));
+    assert_eq!(clipped.items[0].residues[0], selected.residues[1]);
+    let shifted = report(
+        &m,
+        0,
+        11,
+        &TrackOptions {
+            selected_translation: Some(SelectedTranslation {
+                frame: 1,
+                ..o.selected_translation.unwrap()
+            }),
+            ..o
+        },
+    );
+    // The last two selected bases form no complete codon.
+    assert_eq!(shifted.items[0].protein.as_deref(), Some("*N"));
+    assert_eq!(
+        shifted.items[0].residues[0].codon_parts,
+        vec![ReferencePart { start: 3, end: 6 }]
+    );
+}
+
+#[test]
+fn selected_translation_crosses_circular_origin_on_both_strands_and_uses_chosen_code() {
+    let m = Molecule::dna("circular", "AAATGACCCATG", Topology::Circular).unwrap();
+    for (reverse, expected) in [(false, "MK*"), (true, "SFH")] {
+        let o = TrackOptions {
+            selected_translation: Some(SelectedTranslation {
+                start: 9,
+                end: 18,
+                reverse,
+                frame: 0,
+            }),
+            ..options()
+        };
+        let full = report(&m, 0, 12, &o);
+        assert_eq!(full.items[0].protein.as_deref(), Some(expected));
+        let clipped = report(&m, 11, 15, &o);
+        for mapping in &clipped.items[0].residues {
+            assert_eq!(mapping, &full.items[0].residues[mapping.residue_index]);
+        }
+        if reverse {
+            assert_eq!(
+                full.items[0].residues[0].codon_parts,
+                vec![ReferencePart { start: 3, end: 6 }]
+            );
+        } else {
+            let mitochondrial = report(
+                &m,
+                0,
+                12,
+                &TrackOptions {
+                    genetic_code: 4,
+                    ..o
+                },
+            );
+            assert_eq!(mitochondrial.items[0].protein.as_deref(), Some("MKW"));
+        }
+    }
+}
+
+#[test]
+fn selected_translation_rejects_bad_intervals_and_bounds_visible_work() {
+    let mut m = Molecule::dna("bounded", &"ATG".repeat(20_000), Topology::Linear).unwrap();
+    let selected = SelectedTranslation {
+        start: 0,
+        end: m.sequence.len(),
+        reverse: false,
+        frame: 0,
+    };
+    let o = TrackOptions {
+        selected_translation: Some(selected),
+        ..options()
+    };
+    let visible = report(&m, 30_000, 30_030, &o);
+    assert_eq!(visible.items[0].residues.len(), 10);
+    assert_eq!(visible.items[0].residues[0].residue_index, 10_000);
+    assert_eq!(visible.work.used_units, 60);
+    let capped = report(
+        &m,
+        30_000,
+        30_030,
+        &TrackOptions {
+            max_residues: 3,
+            ..o.clone()
+        },
+    );
+    assert!(!capped.complete);
+    assert_eq!(capped.work.emitted_residues, 3);
+    for invalid in [
+        SelectedTranslation {
+            frame: 3,
+            ..selected
+        },
+        SelectedTranslation {
+            end: 60_001,
+            ..selected
+        },
+        SelectedTranslation { end: 0, ..selected },
+    ] {
+        assert!(
+            view_tracks(
+                &m,
+                TrackWindow { start: 0, end: 30 },
+                &TrackOptions {
+                    selected_translation: Some(invalid),
+                    ..o.clone()
+                }
+            )
+            .is_err()
+        );
+    }
+    m.topology = Topology::Circular;
+    assert!(
+        view_tracks(
+            &m,
+            TrackWindow { start: 0, end: 30 },
+            &TrackOptions {
+                selected_translation: Some(SelectedTranslation {
+                    start: 59_999,
+                    end: 60_003,
+                    ..selected
+                }),
+                ..o
+            }
+        )
+        .is_ok()
+    );
+}

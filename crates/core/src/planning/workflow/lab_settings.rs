@@ -57,12 +57,6 @@ pub struct LabSettings {
     pub pcr_polymerase: PcrPolymerase,
     pub pcr_cleanup: PcrCleanup,
     pub primer_conditions: crate::cloning::pcr::primers::ThermoConditions,
-    #[serde(deserialize_with = "crate::encoding::required_option")]
-    #[cfg_attr(
-        feature = "json-schema",
-        schemars(schema_with = "crate::encoding::schema::required_nullable::<String>")
-    )]
-    pub overlap_backbone: Option<String>,
     pub ligase: Ligase,
     pub restriction_supplier: RestrictionSupplier,
     pub phosphatase: Phosphatase,
@@ -161,13 +155,6 @@ impl LabSettings {
         self.primer_conditions
             .validate()
             .map_err(|error| error.to_string())?;
-        if self
-            .overlap_backbone
-            .as_ref()
-            .is_some_and(|id| id.is_empty() || id.len() > 256)
-        {
-            return Err("Choose an existing backbone component.".into());
-        }
         if self.pcr_annealing.len() > 256 {
             return Err("Too many PCR temperature settings.".into());
         }

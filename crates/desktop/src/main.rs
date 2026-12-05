@@ -4,6 +4,7 @@ compile_error!("Collagene desktop supports Windows, macOS and Linux; mobile is d
 mod catalog_gate;
 mod policy;
 mod settings;
+mod startup_error;
 use collagene_desktop_host::{
     DesktopAnalysis, DesktopExports, DesktopHost, HostControl, JobStart, MAX_REQUEST_BYTES,
     MAX_RESPONSE_BYTES, OperationState, WindowAccess,
@@ -491,6 +492,7 @@ fn main() {
         settings::Launch::Gui(options) => {
             if let Err(error) = run(options) {
                 eprintln!("Collagene desktop could not start: {error}");
+                startup_error::show(error.as_ref());
                 std::process::exit(1);
             }
         }

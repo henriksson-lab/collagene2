@@ -31,6 +31,7 @@ fn candidate(profiled: bool, top: Terminus, bottom: Terminus) -> (DesignPlan, Mo
     let target = Molecule::dna("literal target", "AAAACCGGTT", Topology::Linear).unwrap();
     let operation = if profiled {
         Operation::ProfiledOverlap {
+            backbone_fragment: None,
             fragments: vec![
                 OrientedSource {
                     source: Source::Step(0),

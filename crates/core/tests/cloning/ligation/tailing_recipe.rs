@@ -556,6 +556,7 @@ fn keep_existing_replays_sticky_incomplete_origin_without_upgrading_material_ass
                 parental_template_treatment: None,
             },
             Operation::HomologyAssembly {
+                backbone_fragment: None,
                 fragments: vec![
                     collagene_core::planning::plan::OrientedSource {
                         source: Source::Step(0),

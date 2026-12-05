@@ -1745,6 +1745,7 @@ pub fn compile(
         .collect();
     let assembly_step = steps.len();
     steps.push(Operation::ProfiledOverlap {
+        backbone_fragment: None,
         fragments,
         overlaps: recipe.overlaps.clone(),
         circular: recipe.circular,
@@ -1954,6 +1955,7 @@ pub fn compile_homology(
         return Err(bad("unexpected final preparation operation"));
     };
     *last = Operation::HomologyAssembly {
+        backbone_fragment: None,
         fragments: fragments.clone(),
         options: options.clone(),
         policy: policy.clone(),
@@ -2056,6 +2058,7 @@ pub fn compile_annealing(
         return Err(bad("unexpected final preparation operation"));
     };
     *last = Operation::HomologyAnnealing {
+        backbone_fragment: None,
         fragments: fragments.clone(),
         options: options.clone(),
         policy: policy.clone(),
@@ -2160,12 +2163,14 @@ impl Preview {
         )?;
         let (fragments, overlaps, circular, options) = match self.compiled.plan.steps.last() {
             Some(Operation::ProfiledOverlap {
+                backbone_fragment: _,
                 fragments,
                 overlaps,
                 circular,
                 options,
             }) => (fragments, overlaps, *circular, options),
             Some(Operation::HomologyAssembly {
+                backbone_fragment: _,
                 fragments,
                 options,
                 policy,
@@ -2179,6 +2184,7 @@ impl Preview {
                 )
             }
             Some(Operation::HomologyAnnealing {
+                backbone_fragment: _,
                 fragments,
                 options,
                 policy,

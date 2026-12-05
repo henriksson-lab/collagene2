@@ -332,6 +332,7 @@ impl ReferenceChecks {
         })
     }
     pub(super) fn validate_step(&self, step: &Operation, rule: &Cell<RuleId>) -> Result<(), Error> {
+        step.validate_backbone()?;
         if let Operation::StagedDigest { request, .. } = step {
             rule.set(RuleId::RestrictionProfile);
             match &self.catalogue {
@@ -380,6 +381,7 @@ impl ReferenceChecks {
             }
         }
         if let Operation::HomologyAnnealing {
+            backbone_fragment: _,
             fragments,
             options,
             policy,
@@ -400,6 +402,7 @@ impl ReferenceChecks {
             }
         }
         if let Operation::HomologyAssembly {
+            backbone_fragment: _,
             fragments,
             options,
             policy,

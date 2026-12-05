@@ -344,7 +344,7 @@ pub(super) fn ComponentMap(
                     error.set(value.selection_error.clone().unwrap_or_default());
                     if commit {
                         if let Some(fragment) = &value.selected_fragment {
-                            handle.builder_apply(|workflow| {
+                            handle.apply(|workflow| {
                                 let preserve_core = matches!(
                                     workflow
                                         .builder
@@ -452,7 +452,7 @@ pub(super) fn ComponentMap(
         // An edited selector is an unresolved draft until this exact new pair has
         // been resolved. Invalidate the previous product before starting any request.
         if handle
-            .builder_edit(|workflow| {
+            .edit(|workflow| {
                 let preparation = workflow
                     .builder
                     .as_mut()

@@ -52,6 +52,7 @@ fn lines(report: &Report) -> Vec<String> {
     );
     lines
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn from_report(report: &Report, format: ExportFormat, context: String) -> Result<Exported, Error> {
     report.validate_binding(&report.context_revision)?;
     design_export::render(
@@ -69,6 +70,7 @@ fn from_report(report: &Report, format: ExportFormat, context: String) -> Result
         context,
     )
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub fn export(
     source: &Molecule,
     target: &Molecule,
@@ -83,6 +85,7 @@ pub fn export(
     )
 }
 impl Report {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn export(
         &self,
         source: &Molecule,

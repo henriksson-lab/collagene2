@@ -209,10 +209,10 @@ impl Request {
         let workspace = effective_workspace(&self.workspace, &self.workflow)?;
         validate_origins(&workspace, &self.workflow)?;
         let resolved = workflow::resolve(self.workflow.clone())?;
-        if !matches!(
-            resolved.assessment.label.as_str(),
-            "Matches builder" | "Sequence matches" | "Product calculated"
-        ) {
+        if !resolved
+            .assessment
+            .ready(resolved.workflow.builder_enabled())
+        {
             return Err(bad("Finish the workflow before creating its product."));
         }
         let target = resolved
@@ -408,10 +408,11 @@ impl Commit {
             .protocol_target
             .as_ref()
             .ok_or_else(|| bad("Product response has no independent target."))?;
-        if !matches!(
-            self.resolved.assessment.label.as_str(),
-            "Matches builder" | "Sequence matches" | "Product calculated"
-        ) {
+        if !self
+            .resolved
+            .assessment
+            .ready(self.resolved.workflow.builder_enabled())
+        {
             return Err(bad("Product response has no completed workflow."));
         }
         self.output

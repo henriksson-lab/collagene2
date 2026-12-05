@@ -62,6 +62,7 @@ fn pcr(template: Source, mismatches: bool, mutate: bool) -> Operation {
 fn assembly(profiled: bool) -> Operation {
     if profiled {
         Operation::ProfiledOverlap {
+            backbone_fragment: None,
             fragments: vec![
                 OrientedSource {
                     source: Source::Input("left".into()),

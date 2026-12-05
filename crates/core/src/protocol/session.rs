@@ -1,6 +1,6 @@
 //! Persistent worker session and the state it exclusively owns.
 use super::{
-    envelope::{HEADER, WORKSPACE_REQUEST_SELECTORS, worker_limit},
+    envelope::{HEADER, worker_limit},
     execution::process_request,
     request::Request,
     response::Response,
@@ -22,7 +22,12 @@ pub struct AnalysisSession {
 }
 impl AnalysisSession {
     pub fn process_request(&mut self, bytes: &[u8]) -> Result<Vec<u8>, Error> {
-        worker_limit(b"CGQ\0", bytes, bytes.len(), WORKSPACE_REQUEST_SELECTORS)?;
+        worker_limit(
+            b"CGQ\0",
+            bytes,
+            bytes.len(),
+            AnalysisJob::resource_profile_for_selector,
+        )?;
         // Route by a borrowed prefix so ordinary jobs are not fully decoded twice.
         // Stable append-only track, genome and read-alignment variants retain
         // private worker state; all other jobs use ordinary stateless dispatch.

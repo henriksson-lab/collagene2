@@ -296,7 +296,10 @@ impl<'a, 'p> BenchProtocol<'a, 'p> {
                     format!("Alternative {index}")
                 };
                 self.alternatives.push(vec![
-                    path.clone(),
+                    format!(
+                        "Step {}: {path}",
+                        lab_protocol::laboratory_product_stage(checked.plan(), step_index)
+                    ),
                     format!("{} bp", product.sequence.len()),
                     topology(product.topology).into(),
                     if product.duplex.nicks.is_empty() {

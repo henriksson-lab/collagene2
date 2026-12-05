@@ -1,5 +1,9 @@
 # Native shared-library server
 
+For installation, HTTPS on standard port 443, service startup and first login,
+use the [lab/university server setup guide](LAB_SERVER_SETUP.md). This page is
+the detailed configuration/API reference.
+
 `collagene-server` hosts an immutable GUI asset snapshot and a same-origin binary
 `POST /api/library` endpoint plus the retry-safe `POST /api/library/sync`
 namespace. `POST /api/analysis` runs imports, exports and scientific calculations
@@ -62,12 +66,13 @@ Put the server settings in `/private/lab/server.json`:
 
 Paths are relative to the JSON file's directory. Keep the configuration outside
 static assets. `storage_root`, `lab_id`, `assets`, `bind` and `origin` are required;
-optional settings are `max_concurrent`, `max_lab_bytes`, `mcp_storage_root` and
-`oidc`. Unknown or duplicate fields are rejected. [Example configuration](../server.example.json).
+optional settings are `max_concurrent`, `max_lab_bytes`, `mcp_storage_root`,
+`oidc`, `saml`, `ldap`, `password_login` and `sso_only`. Configure at most one
+institutional provider. Unknown or duplicate fields are rejected. [Example configuration](../server.example.json).
 
 `create-admin` works only for an empty account store. After that, administrators
 create and manage users, change roles, reset passwords, link SSO identities and
-issue/revoke account API keys through the Users panel. Passwords are Argon2id
+issue/revoke account API keys through Settings → Users. Passwords are Argon2id
 hashed; opaque session/API secrets are random and stored only as digests.
 Browser login uses username/password or a configured identity provider. Account
 administration rechecks the current administrator inside the write transaction.
@@ -102,11 +107,13 @@ Register that exact URL with the provider. Public clients can omit the secret
 file. HTTPS is required; `oidc.allow_loopback_http: true` is an explicit exception for
 local loopback provider development. SSO uses state, nonce, PKCE and a private
 browser-binding cookie. Only an already registered exact issuer/subject identity
-can sign in; there is no auto-provisioning or email matching. A popup flow leaves
+can sign in; there is no auto-provisioning or email matching. Verified identity requests can
+be approved in Settings → Access; signed-in users can explicitly link their own
+SSO identity. A popup flow leaves
 unsaved workflows in the main window intact.
 
-The current SQLite schema is 2. Earlier internal schemas are rejected without
-migration. Use an explicitly initialized current-schema storage area for cutover;
+The current plasmid-library SQLite schema is 2; the separate account store uses
+schema 1. Earlier internal schemas are rejected without migration. Use an explicitly initialized current-schema storage area for cutover;
 this code change does not modify any running service's existing storage.
 
 The parent directory must exist. `init` creates the selected database directory
@@ -198,9 +205,10 @@ retry-safe mutation namespace below for durable mutation IDs and receipt lookup.
 The default maximum is two concurrent library requests, at most 65 MiB plus the
 42-byte frame header per body, and 30 seconds to receive the body. Admission is
 immediate: saturation returns 429 rather than building an unbounded queue.
-`--max-concurrent N` permits 1 through 16; raising it increases peak native/archive
-memory use. `--max-lab-bytes N` sets the storage layer's retained-archive quota
-(default 1 GiB, not preallocated). See `LAB_LIBRARY_STORAGE.md` for other database
+In `server.json`, `max_concurrent` permits 1 through 16; raising it increases peak
+native/archive memory use. `max_lab_bytes` sets the storage layer's retained-archive
+quota (default 1 GiB, not preallocated). The `serve` command accepts these settings
+through JSON, not individual command-line flags. See `LAB_LIBRARY_STORAGE.md` for other database
 bounds, durability and backup requirements.
 
 ## Retry-safe mutation endpoint
@@ -277,10 +285,11 @@ listing and SPA fallback to unrelated paths are absent. Static methods are GET
 and HEAD, with BLAKE3 ETags, no-cache revalidation, correct WASM/JS types and
 `nosniff`/frame/referrer headers.
 
-Preserve the original hashed paths of workers and their WASM assets in the
-snapshot. Include any prior versions still needed by open client tabs before
-restarting the server with a new snapshot. The server does not rewrite worker
-URLs or inspect current disk files on requests.
+Deploy one fresh compiled frontend bundle, preserving its hashed JavaScript and
+WASM paths. Scientific execution runs in the native server; current frontend
+bundles contain no scientific worker assets. After an update that changes an
+internal protocol, reload open tabs to use the matching frontend. The server
+does not rewrite asset URLs or inspect current disk files on requests.
 
 ## Validation
 
@@ -297,7 +306,7 @@ exact CAS rejection replay, native payload rejection without a receipt and
 history-preserving closure publication without unrelated-document exposure.
 
 The expected-lab router fixture covers wrong/malformed/duplicate pre-body pins,
-missing sync and every v1 mutation pin, unpinned read/bootstrap compatibility,
+missing sync and every v1 mutation pin, unpinned read/bootstrap discovery,
 contradictory sync envelope/header pins, absence of a receipt or data effect,
 and successful writes under the same correct explicit lab pin.
 

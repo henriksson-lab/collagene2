@@ -75,6 +75,7 @@ fn stock(
                     parental_template_treatment: None,
                 },
                 Operation::HomologyAssembly {
+                    backbone_fragment: None,
                     fragments: vec![
                         OrientedSource {
                             source: Source::Step(0),

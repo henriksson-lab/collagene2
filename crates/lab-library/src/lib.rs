@@ -1037,6 +1037,36 @@ fn insert_revision(
     tx.execute("INSERT INTO revisions(id,document_id,parent_id,number,archive,archive_hash,archive_size,metadata) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![revision.as_str(),id.as_str(),parent.map(RevisionId::as_str),number,&payload.bytes,payload.archive_hash.as_str(),payload.bytes.len() as u64,metadata])?;
     Ok(())
 }
+/// Native administrator display over the configured shared lab.
+pub struct Usage {
+    pub documents: u64,
+    pub folders: u64,
+    pub revisions: u64,
+    pub archive_bytes: u64,
+}
+impl Library {
+    pub fn usage(&self, access: &LabAccess) -> Result<Usage> {
+        ensure_lab(&self.connection, &access.lab)?;
+        Ok(self.connection.query_row(
+            "SELECT
+                (SELECT count(*) FROM documents WHERE lab_id=?1),
+                (SELECT count(*) FROM folders WHERE lab_id=?1),
+                (SELECT count(*) FROM revisions r
+                 JOIN documents d ON d.id=r.document_id WHERE d.lab_id=?1),
+                archive_bytes
+             FROM labs WHERE id=?1",
+            [access.lab.as_str()],
+            |row| {
+                Ok(Usage {
+                    documents: row.get(0)?,
+                    folders: row.get(1)?,
+                    revisions: row.get(2)?,
+                    archive_bytes: row.get(3)?,
+                })
+            },
+        )?)
+    }
+}
 const SCHEMA: &str = r#"
 CREATE TABLE labs(
  id TEXT PRIMARY KEY NOT NULL,

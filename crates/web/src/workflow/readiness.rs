@@ -125,16 +125,9 @@ impl Readiness {
             return Self::blocked(clean_message(workflow, error), "Review settings", Method);
         }
         if let Some(assessment) = assessment {
-            let ready = if workflow.builder_enabled() {
-                matches!(
-                    assessment.label.as_str(),
-                    "Matches builder" | "Sequence matches"
-                )
-            } else {
-                assessment.label == "Product calculated"
-            };
-            if ready && assessment.product.is_some() && assessment.protocol_target.is_some() {
-                let unresolved = assessment.label == "Sequence matches";
+            if assessment.ready(workflow.builder_enabled()) {
+                let unresolved = assessment.status
+                    == collagene_core::planning::workflow::AssessmentStatus::SequenceMatches;
                 return Self {
                     message: if unresolved {
                         "Sequence matches; some checks remain unresolved."
@@ -219,7 +212,7 @@ mod tests {
             Some(BuilderMethod::RestrictionLigation(Default::default()));
         workflow.ensure_preparations();
         let previous = Assessment {
-            label: "Matches builder".into(),
+            status: collagene_core::planning::workflow::AssessmentStatus::MatchesBuilder,
             detail: String::new(),
             product: Some(molecule.clone()),
             protocol_target: Some(molecule),
@@ -273,7 +266,7 @@ mod tests {
                 20,
             )));
         let mut assessment = Assessment {
-            label: "Matches builder".into(),
+            status: collagene_core::planning::workflow::AssessmentStatus::MatchesBuilder,
             detail: String::new(),
             product: Some(molecule.clone()),
             protocol_target: Some(molecule),

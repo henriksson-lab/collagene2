@@ -200,6 +200,7 @@ fn spreadsheet(value: &str) -> String {
         value.into()
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn render_review(report: &Report, format: ReviewFormat) -> Result<(Vec<u8>, Vec<String>), Error> {
     let mut bytes = Bytes(Vec::new());
     match format {

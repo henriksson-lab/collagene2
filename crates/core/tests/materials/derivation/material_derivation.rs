@@ -576,6 +576,7 @@ fn an_actual_reusable_incomplete_origin_stays_incomplete_after_new_unmodified_pc
                 parental_template_treatment: None,
             },
             Operation::HomologyAssembly {
+                backbone_fragment: None,
                 fragments: vec![
                     OrientedSource {
                         source: Source::Step(0),

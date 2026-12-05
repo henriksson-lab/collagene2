@@ -62,6 +62,54 @@ async fn run() -> Result<()> {
                 user.username.as_str()
             );
         }
+        "recover-login" => {
+            allowed(
+                &options,
+                &["--storage-root", "--username", "--password-file"],
+            )?;
+            let root = storage_root(Path::new(required(&options, "--storage-root")?), false)?;
+            let store = collagene_accounts::Store::open(&accounts_path(&root)?)?;
+            let username = required(&options, "--username")?;
+            let password = private_text(Path::new(required(&options, "--password-file")?), 1024)?;
+            let mut user = store
+                .list_users(collagene_accounts::Principal::Development)?
+                .into_iter()
+                .find(|user| {
+                    user.username.as_str().eq_ignore_ascii_case(username)
+                        && user.role == collagene_accounts::Role::Administrator
+                })
+                .ok_or(Error::Configuration(
+                    "choose an existing administrator account",
+                ))?;
+            let settings = store.authentication_settings()?;
+            store.update_authentication_settings(
+                collagene_accounts::Principal::Development,
+                settings.generation,
+                true,
+                false,
+            )?;
+            user = store.reset_password(
+                collagene_accounts::Principal::Development,
+                user.id.as_str(),
+                user.generation,
+                &password,
+            )?;
+            if !user.enabled {
+                store.update_user(
+                    collagene_accounts::Principal::Development,
+                    &collagene_accounts::UpdateUser {
+                        user_id: user.id.clone(),
+                        expected_generation: user.generation,
+                        display_name: user.display_name,
+                        role: user.role,
+                        enabled: true,
+                    },
+                )?;
+            }
+            println!(
+                "Administrator password login restored. Remove any server.json authentication override, then restart the server."
+            );
+        }
         "init" => {
             allowed(
                 &options,
@@ -156,6 +204,59 @@ async fn run() -> Result<()> {
                     )
                     .await?;
             }
+            if let Some(saml) = config.saml {
+                for path in [&saml.metadata_file, &saml.metadata_signing_certificate_file] {
+                    if path.canonicalize()?.starts_with(&assets_root) {
+                        return Err(Error::Configuration(
+                            "identity-provider files must be outside static assets",
+                        ));
+                    }
+                }
+                state = state.with_saml_provider(
+                    collagene_accounts::saml::Config {
+                        idp_entity_id: saml.idp_entity_id,
+                        metadata_xml: private_text(&saml.metadata_file, 1024 * 1024)?,
+                        metadata_signing_certificate_pem: private_text(
+                            &saml.metadata_signing_certificate_file,
+                            64 * 1024,
+                        )?,
+                        entity_id: format!(
+                            "{}/auth/saml/metadata",
+                            config.origin.trim_end_matches('/')
+                        ),
+                        acs_url: format!(
+                            "{}/auth/saml/callback",
+                            config.origin.trim_end_matches('/')
+                        ),
+                    },
+                    saml.label.unwrap_or_else(|| "Institutional sign-in".into()),
+                )?;
+            }
+            if let Some(ldap) = config.ldap {
+                let password = if let Some(path) = ldap.service_bind_password_file {
+                    if path.canonicalize()?.starts_with(&assets_root) {
+                        return Err(Error::Configuration(
+                            "directory secret must be outside static assets",
+                        ));
+                    }
+                    Some(private_text(&path, 4096)?)
+                } else {
+                    None
+                };
+                state = state.with_directory_provider(
+                    collagene_accounts::ldap::Config {
+                        url: ldap.url,
+                        search_base: ldap.search_base,
+                        username_attribute: ldap.username_attribute,
+                        identity_attribute: ldap.identity_attribute,
+                        service_bind_dn: ldap.service_bind_dn,
+                        service_bind_password: password,
+                    },
+                    ldap.label
+                        .unwrap_or_else(|| "Institutional directory".into()),
+                )?;
+            }
+            state.configure_authentication(config.password_login, config.sso_only)?;
             let shutdown = state.clone();
             let listener = tokio::net::TcpListener::bind(config.bind).await?;
             let authentication = if development {
@@ -393,7 +494,7 @@ fn database_path(root: &Path, must_exist: bool) -> Result<PathBuf> {
     }
     Ok(path)
 }
-const USAGE: &str = "Usage:\n  collagene-server init --storage-root DIRECTORY --lab-name NAME [--max-lab-bytes N]\n  collagene-server create-admin --storage-root DIRECTORY --username NAME --password-file PATH [--display-name NAME]\n  collagene-server backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N] [--max-lab-bytes N]\n  collagene-server verify-backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N]\n  collagene-server restore-new --storage-root DIRECTORY --lab-id ID --backup-id NAME --destination-root NEW_DIRECTORY [--max-backup-bytes N]\n  collagene-server serve --config FILE [--development-no-auth]";
+const USAGE: &str = "Usage:\n  collagene-server init --storage-root DIRECTORY --lab-name NAME [--max-lab-bytes N]\n  collagene-server create-admin --storage-root DIRECTORY --username NAME --password-file PATH [--display-name NAME]\n  collagene-server recover-login --storage-root DIRECTORY --username NAME --password-file PATH\n  collagene-server backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N] [--max-lab-bytes N]\n  collagene-server verify-backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N]\n  collagene-server restore-new --storage-root DIRECTORY --lab-id ID --backup-id NAME --destination-root NEW_DIRECTORY [--max-backup-bytes N]\n  collagene-server serve --config FILE [--development-no-auth]";
 
 #[cfg(test)]
 mod backup_cli_tests {

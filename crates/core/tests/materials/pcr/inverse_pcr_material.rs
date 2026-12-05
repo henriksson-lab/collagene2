@@ -547,6 +547,7 @@ fn reusable_capped_origin_keeps_incomplete_status_through_new_material() {
                 parental_template_treatment: None,
             },
             Operation::HomologyAssembly {
+                backbone_fragment: None,
                 fragments: vec![
                     OrientedSource {
                         source: Source::Step(0),

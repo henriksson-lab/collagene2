@@ -1,7 +1,9 @@
 //! Native account authority. Password hashes and credential digests never leave
 //! this owner; administration rechecks the actor inside each write transaction.
 mod credentials;
+pub mod ldap;
 pub mod oidc;
+pub mod saml;
 mod store;
 
 pub use collagene_account_protocol::{ApiKey, CreateUser, Identity, Role, UpdateUser, User};

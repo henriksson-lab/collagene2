@@ -722,7 +722,14 @@ impl Repository {
             options,
         )?;
         let payload = private_workspace(&merged.workspace, &selection)?;
-        let bookmark = merged.displaced_selected;
+        let bookmark = merged.displaced_selected.map(|history| RetainedBranch {
+            history,
+            catalog: SnapshotBookmark {
+                document: id.clone(),
+                revision: current.head.id.clone(),
+            },
+            name: current.name.clone(),
+        });
         let rid = remote_id.to_owned();
         let applied = self.local(
             durable::MutationOperation::SaveRevision {

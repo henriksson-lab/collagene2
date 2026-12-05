@@ -115,7 +115,7 @@ fn PairControls(handle: Handle, id: String) -> impl IntoView {
                 pair.reverse = next;
             }
             pair.validate()?;
-            handle.builder_edit(|workflow| {
+            handle.edit(|workflow| {
                 let builder = workflow.builder.as_mut().ok_or("No builder")?;
                 let components = builder
                     .arrangement
@@ -159,7 +159,7 @@ fn PairControls(handle: Handle, id: String) -> impl IntoView {
     };
     let reset = move |_| {
         edit_error.set(String::new());
-        handle.builder_apply(|workflow| {
+        handle.apply(|workflow| {
             let entry = workflow
                 .builder
                 .as_mut()

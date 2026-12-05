@@ -14,42 +14,17 @@ pub struct Response {
     pub result: AnalysisResult,
 }
 
-const LARGE_REPLY_SELECTORS: &[u32] = &[
-    20, 21, 24, 40, 41, 62, 65, 92, 95, 98, 120, 124, 125, 157, 158, 159, 160, 161, 162, 163, 165,
-    166, 168, 169, 171, 174, 176, 178, 179, 180, 182, 187, 188, 204, 205, 207, 208, 209, 210, 233,
-    238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254,
-];
-/// Bounded serialization of only the id/revision/selector prefix. Bulk fields
-/// are never serialized into a temporary full-size buffer to choose a budget.
-struct ReplyPrefix<'a>(&'a mut Vec<u8>);
-impl postcard::ser_flavors::Flavor for ReplyPrefix<'_> {
-    type Output = ();
-    fn try_push(&mut self, byte: u8) -> Result<(), postcard::Error> {
-        if self.0.len() == 256 {
-            return Err(postcard::Error::SerializeBufferFull);
-        }
-        self.0.push(byte);
-        Ok(())
-    }
-    fn try_extend(&mut self, bytes: &[u8]) -> Result<(), postcard::Error> {
-        let count = bytes.len().min(256 - self.0.len());
-        self.0.extend_from_slice(&bytes[..count]);
-        if count < bytes.len() {
-            Err(postcard::Error::SerializeBufferFull)
-        } else {
-            Ok(())
-        }
-    }
-    fn finalize(self) -> Result<(), postcard::Error> {
-        Ok(())
-    }
-}
 impl Response {
     /// Resource-only admission from at most 256 borrowed prefix bytes and the
     /// separately observed whole frame length. Full checksum/typed validation
     /// still runs in decode after a client admits the complete buffer.
     pub fn admitted_frame_limit(prefix: &[u8], frame_length: usize) -> Result<usize, Error> {
-        worker_limit(b"CGR\0", prefix, frame_length, LARGE_REPLY_SELECTORS)
+        worker_limit(
+            b"CGR\0",
+            prefix,
+            frame_length,
+            AnalysisResult::resource_profile_for_selector,
+        )
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn encode(&self) -> Result<Vec<u8>, Error> {
@@ -203,18 +178,7 @@ impl Response {
             }
             _ => (),
         }
-        let mut prefix = Vec::with_capacity(256);
-        match postcard::serialize_with_flavor(self, ReplyPrefix(&mut prefix)) {
-            Ok(()) | Err(postcard::Error::SerializeBufferFull) => {}
-            Err(e) => return Err(Error::Format(e.to_string())),
-        }
-        let ((_, _, selector), _) = postcard::take_from_bytes::<(u32, &str, u32)>(&prefix)
-            .map_err(|e| Error::Format(e.to_string()))?;
-        let maximum = if LARGE_REPLY_SELECTORS.contains(&selector) {
-            super::envelope::MAX_WORKSPACE_MESSAGE_BYTES
-        } else {
-            crate::formats::sequence::MAX_IMPORT_BYTES
-        };
+        let maximum = self.result.resource_profile().maximum();
         encode_with_limit(b"CGR\0", self, maximum)
     }
     pub fn decode(bytes: &[u8]) -> Result<Response, Error> {

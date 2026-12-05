@@ -1,0 +1,101 @@
+LOCUS       Backbone                2400 bp    DNA     circular SYN 05-DEC-2026
+DEFINITION  Synthetic illustrative DNA for a three-fragment Gibson GUI example.
+COMMENT     Not an experimentally validated or functional cloning construct.
+FEATURES             Location/Qualifiers
+     source          1..2400
+                     /organism="synthetic construct"
+                     /mol_type="other DNA"
+     misc_feature    201..700
+                     /label="Origin region"
+                     /note="Illustrative synthetic origin region; no replication function is asserted."
+     CDS             complement(1201..1980)
+                     /label="Marker CDS"
+                     /note="Illustrative synthetic open reading frame; not an antibiotic resistance gene."
+ORIGIN
+        1 acagctagtg aggaactcaa tttgtaggtc aggctggtca ccaatttgac gtatgttcat
+       61 gatcgtgcca ggatggaacg taggagtact atcctgtgtt acaatagtct tcattacccc
+      121 gcgtagagat gttacgctgt caggccccgg gagatcgtac tggtcacatt cgaacgtgac
+      181 tcaactcttg ctctttatca agggcagtta cgctcgaccc ctgatgaaat ttgagtttcg
+      241 tctttatgct tcgcccacgc atcaaatcca acttgtaagc gtaatagcaa cccaggtcac
+      301 tatcgactgc accgggaccc gaaaacaact catgctgaca tatcactacc cgcatgccca
+      361 atagatcgat ttgcgacacg atgtgtagcg ttcatctttc atctcagact tcttagatga
+      421 agggatattc tcacagcttt tctttaactc attcgccgtg gagatcagtg cgcgaggtta
+      481 cgtcgcatcc agttagggag tattctacag gggaggagga atccggttcg aaagcactcc
+      541 atctctcgaa ggtagggata acttccgagc atctaacatt cgagaccgca taaatataat
+      601 ttctcttaag ccacgctagt cgagtccatc tgactgctgt atcatagagc tggttgtcgc
+      661 cgaggatgga aataccgagc ctagccaagc gggtaatact gatatcccag atcccaactg
+      721 agtgtgttag gttaggaact tcgcgacgtt gccatatcat gaaatgattt ggtcacagtc
+      781 cttgcgtgcg agggccacct ggccgggtga tacggtacct tctgtttata tacgtaacga
+      841 tcttcttcat gaactttcta cgtacctatt cataactata agattataaa gggtgtcggt
+      901 tcggggacac aatgagggtc agttcttaat aactccaact cgttcatcag caatgtgtga
+      961 agggacctta taaggaccgg gacccaagtg aggaatgctc gtattagaat gtactaaatc
+     1021 gtagtcggtt tattaggcag cctaggaact agtctgaaga attaaagggt tgtatctgga
+     1081 gttgatatag tataacgagt agtaataaag tattctactg gggatacaat gctcggacag
+     1141 gtttacgcat ggttcaaatt gaatattgtg aggggagacc tatccgaacg aactacagta
+     1201 ttatgttagg tgccaaggca cgcatcgggg cacacgctgt gtggtatggg cgatgataac
+     1261 ttttatccgc aggcgacgat ttctctcact agtgggaccg taaaagacta gcggcgcgtg
+     1321 cgtgcttcca tggggtgaac ttctgagcgg gaggcctcgg ggggtaggct cgaaagaact
+     1381 actttccctt cccttaatac ttattcgctc acggaacatt gctatcaaga ggccggcatg
+     1441 gccccctgtc ccacccgtgg gggctactgt tccgtgatta caagtgcgcg agcccagtag
+     1501 gcatacaatt ttgcgttctc ttttaggcac atcccactgc gacaaatctg ccgccgaact
+     1561 agaatacgag gcgcccataa tcaggtgtaa aattttcgtg gttacctgta gttgcaaagt
+     1621 ctgaacgaca atagaaatta cgctaaattc aatagcgagg ctctggcgaa agataccgag
+     1681 gccaggcaac ccgggatctc gtccactggc tgcgcagcgc caaatagggc aatgaccttt
+     1741 caacctatgc gagcgagtga caagcgcaat acgacagaag gacagaagca cgtgcgtttg
+     1801 gaagagagga atctcttggc gcagccattt tcccgtcata aggaaggtcc caacctgtgc
+     1861 tcttaattcg accatgaggc ataaaaacaa agtattggcc gttgattgcg taatagctgt
+     1921 tggatcaggc atcgtactgt gacagccggg tcgattcgga tggtactctt ctgttgtcat
+     1981 catctctggc acggaggcca gagtggaggt gccttttttt tgtagctcgt tgcgacgaaa
+     2041 cgaattaatc gtgagctgtt ttacgtacaa acatatcatc agaaactcta ggcgtcttca
+     2101 aacaagggcc aacatagcat gtttggaata tacctaggga aatgagtctg catggcaccg
+     2161 tataggtaga gcggttttaa taattcaatt gacgtagagc cggcctttaa tgaatggcgc
+     2221 gttggcagaa ggagatctaa taactgtcgc gaaatgaatg cgtgtcattt cctaacaccc
+     2281 ctcgtctcga cacctgctgt agcatggatt taactttcta ctaaggaccg ccacacttcg
+     2341 cctatcgtac ccgacaaatt aaaacgcagc gagggactaa ctatccacgg cgtcccatag
+//
+LOCUS       Promoter                 240 bp    DNA     linear   SYN 05-DEC-2026
+DEFINITION  Synthetic illustrative DNA for a three-fragment Gibson GUI example.
+COMMENT     Not an experimentally validated or functional cloning construct.
+FEATURES             Location/Qualifiers
+     source          1..240
+                     /organism="synthetic construct"
+                     /mol_type="other DNA"
+     promoter        31..155
+                     /label="Promoter"
+                     /note="Illustrative synthetic promoter, not an experimentally characterized promoter."
+     RBS             196..210
+                     /label="RBS"
+                     /note="Illustrative synthetic ribosome binding region."
+ORIGIN
+        1 gcctctggtg tgatgcccac gccgataacg ttgacagtgg ttggggtaac ccttataata
+       61 actcgagcct gtatatgtag gtgtgaagct cgcctaggac agttgttcag tgagaatcca
+      121 cctagagatt agtgagtggt gggcggatta acgcacttta tattaaggaa tcgcaacatt
+      181 gaatgttagg catttaggag ggccgccgac gtgttaagac ggacgccttt tattcgtagg
+//
+LOCUS       Gene                     900 bp    DNA     linear   SYN 05-DEC-2026
+DEFINITION  Synthetic illustrative DNA for a three-fragment Gibson GUI example.
+COMMENT     Not an experimentally validated or functional cloning construct.
+FEATURES             Location/Qualifiers
+     source          1..900
+                     /organism="synthetic construct"
+                     /mol_type="other DNA"
+     CDS             1..900
+                     /label="Gene"
+                     /note="Illustrative synthetic open reading frame; not a characterized gene."
+ORIGIN
+        1 atgtgcttgc aacacgttag gccaacagtt aataataacc cgatggcaac cgtcgtcaga
+       61 ttacgcagaa aatcgatcca ccctatacct tcaacaggag ctactgagta cagggtgtta
+      121 atgctccttc gcgtcctaag actgaaaccc actctcttag agatacgggg gttatcctgg
+      181 caggctctgg acgatcgcag ggaatgggtc ggtgcgaacg tagaggtgta ctgcccgaat
+      241 tttcttcaac cgatccccga ccgggaaggg tatattagac accaatcaag tagaaggtcc
+      301 ccatgcgtac accctgatgc aggattgcgt ctgaactcaa cgcactgcaa gatagacata
+      361 aaggtcgata atgttcaatc gcctacgtca ctgcgactga gtccaagaat tatgagcaag
+      421 gagtggtacg aagaagttgt aatctcggac gttaacaagc cgactgggga ggtggaagga
+      481 tcttgcgctg tatggccagc ggtaaagctc tgccttcagc ttcgcccaga cctcgggcgg
+      541 ttagcgaagg cccgggatga tcccagttat agggcattac gaccttccta tgatccgccc
+      601 tcgcaccgga ctaatggggt agctatttgc gtagcttatt cgcggcgcgg cgacagaata
+      661 actgctaact taactccgtc acttaactta caagcgctac gggtatgctg ggaattcggg
+      721 gccagatccc aaacagccaa tgggcggatt gatgctagga gaacatggtg tcgactggcc
+      781 gcgtcgtttg gcttcttctc gacgacttca gatctttatc ggcttggaac attagggttg
+      841 ataactgtgc gggcagcggt aacgtattcg taccgacgac cctctttgcg gaggctctaa
+//

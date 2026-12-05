@@ -41,3 +41,17 @@ The web **Gel** panel configures source lanes, uncut/digest/PCR preparation, opt
 ## Validation
 
 `cargo test -p collagene-core --test restriction catalog::gel:: --locked` uses hand-derived blunt/staggered fragment lengths, independent log-coordinate midpoint calculations, mass accounting, circular versus cleaved references, actual tailed-PCR reconstruction, non-transitive co-migration fixtures, matched versus unknown diagnostic profiles, intensity-independent indistinguishability, budget limits and hostile-looking SVG labels. No other cloning application supplies expected results.
+
+## Commercial DNA ladders
+
+The gel panel offers NEB 100 bp (N3231), NEB 1 kb (N3232), Thermo Scientific
+GeneRuler 100 bp (SM0241/SM0242), and GeneRuler 1 kb (SM0311/SM0312).
+The [ladder catalogue](../crates/core/src/output/gel/ladders.rs) retains official
+supplier links, exact fragment sizes and highlighted reference bands. Doublets
+use the same co-migration resolution as sample bands.
+
+Choose **View predicted gel** after a virtual digest. The exact current recipe
+supplies its fragments; changing the selected ladder refreshes the prediction.
+Preset migration is normalized against log fragment size. It is an illustrated
+relative separation, not an empirical agarose concentration/run-time model.
+Custom calibration can supply measured migration points.

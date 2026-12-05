@@ -42,6 +42,33 @@ fn fixture(development: bool) -> (Router, Store) {
     let mut database = Library::open_in_memory().unwrap();
     let lab = database.create_lab("Accounts fixture").unwrap();
     let access = database.trusted_host_access(&lab.id).unwrap();
+    let folder = database
+        .create_folder(&access, None, "Shared plasmids")
+        .unwrap();
+    let molecule = collagene_model::Molecule::dna(
+        "pAdminFixture",
+        "ACGTACGT",
+        collagene_model::Topology::Circular,
+    )
+    .unwrap();
+    let bytes = collagene_core::protocol::save_document(&molecule).unwrap();
+    database
+        .create_document(
+            &access,
+            Some(&folder.id),
+            "pAdminFixture",
+            &collagene_lab_library::Payload {
+                kind: collagene_lab_library::PayloadKind::NativeDocument,
+                archive_hash: collagene_lab_library::Digest::parse(
+                    blake3::hash(&bytes).to_hex().to_string(),
+                )
+                .unwrap(),
+                bytes,
+                selection: None,
+                sharing: None,
+            },
+        )
+        .unwrap();
     (
         collagene_server::router(
             ServerState::new(
@@ -298,7 +325,7 @@ async fn account_origin_media_and_cookie_identity_fail_closed() {
         )
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let body = String::from_utf8(
         to_bytes(response.into_body(), 65536)
             .await
@@ -307,7 +334,6 @@ async fn account_origin_media_and_cookie_identity_fail_closed() {
     )
     .unwrap();
     assert!(!body.contains("do-not-reflect-this"));
-    assert!(body.contains("Sign-in could not be completed"));
 }
 
 #[tokio::test]
@@ -433,4 +459,210 @@ async fn development_aliases_bootstrap_accounts_without_granting_other_origins_a
             );
         }
     }
+}
+
+#[tokio::test]
+async fn administration_usage_and_live_settings_require_current_admin_and_cas() {
+    let (app, store) = fixture(false);
+    store
+        .create_user(
+            Principal::Development,
+            &account::CreateUser {
+                username: collagene_library_protocol::Text::new("reader").unwrap(),
+                display_name: collagene_library_protocol::Text::new("Reader").unwrap(),
+                password: Some(account::Secret::new("Reader fixture password").unwrap()),
+                role: account::Role::Reader,
+            },
+        )
+        .unwrap();
+    assert!(matches!(
+        call(&app, &account::Request::Administration, None).await.0,
+        account::Response::Failure {
+            code: account::ErrorCode::Unauthenticated,
+            ..
+        }
+    ));
+    let (_, reader_cookie) = call(&app, &login("reader", "Reader fixture password"), None).await;
+    let reader_cookie = reader_cookie.unwrap();
+    let reader_cookie = reader_cookie.split(';').next().unwrap();
+    assert!(matches!(
+        call(&app, &account::Request::Administration, Some(reader_cookie))
+            .await
+            .0,
+        account::Response::Failure {
+            code: account::ErrorCode::Forbidden,
+            ..
+        }
+    ));
+    let (_, admin_cookie) = call(&app, &login("alice", "Correct fixture password"), None).await;
+    let admin_cookie = admin_cookie.unwrap();
+    let admin_cookie = admin_cookie.split(';').next().unwrap();
+    let account::Response::Administration(before) =
+        call(&app, &account::Request::Administration, Some(admin_cookie))
+            .await
+            .0
+    else {
+        panic!("expected administrator usage");
+    };
+    assert_eq!(before.usage.documents, 1);
+    assert_eq!(before.usage.folders, 1);
+    assert_eq!(before.usage.revisions, 1);
+    assert!(before.usage.archive_bytes > 0);
+    assert_eq!(before.usage.users, 2);
+    assert_eq!(before.usage.enabled_users, 2);
+    assert_eq!(before.origin.as_str(), "https://lab.example");
+    let update = account::Request::UpdateSettings {
+        expected_generation: before.settings.generation,
+        password_login: true,
+        sso_only: false,
+    };
+    assert!(matches!(
+        call(&app, &update, Some(reader_cookie)).await.0,
+        account::Response::Failure {
+            code: account::ErrorCode::Forbidden,
+            ..
+        }
+    ));
+    let account::Response::Administration(after) = call(&app, &update, Some(admin_cookie)).await.0
+    else {
+        panic!("expected updated settings");
+    };
+    assert_eq!(after.settings.generation, before.settings.generation + 1);
+    assert!(matches!(
+        call(&app, &update, Some(admin_cookie)).await.0,
+        account::Response::Failure {
+            code: account::ErrorCode::Conflict,
+            ..
+        }
+    ));
+    assert!(matches!(
+        call(
+            &app,
+            &account::Request::UpdateSettings {
+                expected_generation: after.settings.generation,
+                password_login: false,
+                sso_only: false
+            },
+            Some(admin_cookie)
+        )
+        .await
+        .0,
+        account::Response::Failure {
+            code: account::ErrorCode::Invalid,
+            ..
+        }
+    ));
+}
+
+#[tokio::test]
+async fn active_sso_only_policy_refuses_direct_credentials_even_when_a_password_is_valid() {
+    let (app, store) = fixture(false);
+    let admin = store.list_users(Principal::Development).unwrap().remove(0);
+    // Native setup represents an already verified, registered institutional
+    // administrator. No provider, network request or fake signature is used.
+    store
+        .configure_identity_issuer("https://identity.example/")
+        .unwrap();
+    store
+        .link_identity(
+            Principal::Development,
+            admin.id.as_str(),
+            admin.generation,
+            &account::Identity {
+                issuer: collagene_library_protocol::Text::new("https://identity.example/").unwrap(),
+                subject: collagene_library_protocol::Text::new("persistent-alice").unwrap(),
+            },
+        )
+        .unwrap();
+    let settings = store.authentication_settings().unwrap();
+    store
+        .update_authentication_settings(Principal::Development, settings.generation, true, true)
+        .unwrap();
+    let account::Response::Config(config) = call(&app, &account::Request::Config, None).await.0
+    else {
+        panic!("expected public account configuration");
+    };
+    assert!(!config.password_login);
+    assert!(config.directory_login.is_none());
+    let (reply, cookie) = call(&app, &login("alice", "Correct fixture password"), None).await;
+    assert!(matches!(
+        reply,
+        account::Response::Failure {
+            code: account::ErrorCode::Forbidden,
+            ..
+        }
+    ));
+    assert!(cookie.is_none());
+}
+
+#[tokio::test]
+async fn pending_identity_approval_is_admin_only_and_never_grants_a_role_from_the_provider() {
+    let (app, store) = fixture(false);
+    let reader = store
+        .create_user(
+            Principal::Development,
+            &account::CreateUser {
+                username: collagene_library_protocol::Text::new("reader").unwrap(),
+                display_name: collagene_library_protocol::Text::new("Reader").unwrap(),
+                password: Some(account::Secret::new("Reader fixture password").unwrap()),
+                role: account::Role::Reader,
+            },
+        )
+        .unwrap();
+    store
+        .request_identity_link(account::Identity {
+            issuer: collagene_library_protocol::Text::new("https://identity.example/").unwrap(),
+            subject: collagene_library_protocol::Text::new("verified-reader").unwrap(),
+        })
+        .unwrap();
+    let pending = store
+        .pending_identity_links(Principal::Development)
+        .unwrap()
+        .remove(0);
+    let (_, cookie) = call(&app, &login("reader", "Reader fixture password"), None).await;
+    let cookie = cookie.unwrap();
+    let cookie = cookie.split(';').next().unwrap();
+    let approve = account::Request::ApproveIdentityLink {
+        request_id: pending.id.clone(),
+        user_id: reader.id,
+        expected_generation: reader.generation,
+    };
+    assert!(matches!(
+        call(&app, &approve, Some(cookie)).await.0,
+        account::Response::Failure {
+            code: account::ErrorCode::Forbidden,
+            ..
+        }
+    ));
+    assert!(matches!(
+        call(
+            &app,
+            &account::Request::RejectIdentityLink {
+                request_id: pending.id.clone()
+            },
+            Some(cookie)
+        )
+        .await
+        .0,
+        account::Response::Failure {
+            code: account::ErrorCode::Forbidden,
+            ..
+        }
+    ));
+    let (_, cookie) = call(&app, &login("alice", "Correct fixture password"), None).await;
+    let cookie = cookie.unwrap();
+    let cookie = cookie.split(';').next().unwrap();
+    let account::Response::User(linked) = call(&app, &approve, Some(cookie)).await.0 else {
+        panic!("expected linked registered account");
+    };
+    assert_eq!(linked.role, account::Role::Reader);
+    let account::Response::Administration(view) =
+        call(&app, &account::Request::Administration, Some(cookie))
+            .await
+            .0
+    else {
+        panic!("expected admin state");
+    };
+    assert!(view.identity_links.is_empty());
+    assert_eq!(view.usage.users, 2);
 }

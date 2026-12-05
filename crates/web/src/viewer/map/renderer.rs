@@ -1102,6 +1102,21 @@ impl MapRenderer {
         drop(s);
         self.queue_draw();
     }
+    /// Map the clicked point through the current camera to a reference boundary.
+    pub fn reference_boundary(&self, x: f64, y: f64) -> Option<usize> {
+        if !x.is_finite() || !y.is_finite() {
+            return None;
+        }
+        let state = self.0.borrow();
+        let rect = state.canvas.get_bounding_client_rect();
+        state.reference_position(
+            x - rect.left(),
+            y - rect.top(),
+            rect.width(),
+            rect.height(),
+            false,
+        )
+    }
     pub fn pointer_down(&self, x: f64, y: f64) {
         self.pointer_cancel();
         if !x.is_finite() || !y.is_finite() {

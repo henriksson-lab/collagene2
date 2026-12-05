@@ -1,6 +1,7 @@
 //! Shared encoding contracts, independent of scientific workflow ownership.
 use serde::Deserialize;
 
+pub(crate) mod bounded_hash;
 pub mod bounded_json;
 #[cfg(feature = "json-schema")]
 pub(crate) mod schema;

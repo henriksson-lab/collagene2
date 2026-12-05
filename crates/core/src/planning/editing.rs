@@ -73,6 +73,7 @@ fn validate_operation(
     operation: &Operation,
     index: usize,
 ) -> Result<(), Error> {
+    operation.validate_backbone()?;
     for source in references(operation)? {
         match source {
             Source::Input(id) => {

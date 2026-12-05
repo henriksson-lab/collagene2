@@ -63,14 +63,71 @@ impl Report {
         )
     }
 }
+#[derive(Serialize)]
+struct Analysis<'a> {
+    workflow: &'a Workflow,
+    source: &'a Source,
+    forward: &'a OrderedPrimer,
+    reverse: &'a OrderedPrimer,
+    conditions: &'a ThermoConditions,
+    binding_options: &'a BindingOptions,
+}
 impl Request {
+    fn analysis(&self) -> Analysis<'_> {
+        Analysis {
+            workflow: &self.workflow,
+            source: &self.source,
+            forward: &self.forward,
+            reverse: &self.reverse,
+            conditions: &self.conditions,
+            binding_options: &self.binding_options,
+        }
+    }
+    pub fn revision(&self) -> Result<String, String> {
+        self.analysis().revision()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn execute(&self) -> Result<Report, String> {
+        self.revision()?;
+        let end = match self.source {
+            Source::Input(_) => 0,
+            Source::Step(index) => index + 1,
+        };
+        let prefix = super::native_sources::PrefixReplay::new(&self.workflow, end)?;
+        let report = self.analysis().analyze(prefix.reference(&self.source)?)?;
+        report.validate_for(self)?;
+        Ok(report)
+    }
+}
+/// Borrow actual products from one fresh native export evaluation. No saved
+/// report, decoded template or historical verification can reach this caller.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn analyze_template(
+    workflow: &Workflow,
+    source: &Source,
+    forward: &OrderedPrimer,
+    reverse: &OrderedPrimer,
+    template: &collagene_model::Molecule,
+    binding_options: &BindingOptions,
+) -> Result<Report, String> {
+    Analysis {
+        workflow,
+        source,
+        forward,
+        reverse,
+        conditions: &workflow.lab_settings.primer_conditions,
+        binding_options,
+    }
+    .analyze(template)
+}
+impl Analysis<'_> {
     pub fn revision(&self) -> Result<String, String> {
         self.workflow.validate_structure()?;
         self.conditions.validate().map_err(|e| e.to_string())?;
         for primer in [&self.forward, &self.reverse] {
             primer.validate()?;
         }
-        match &self.source {
+        match self.source {
             Source::Input(id)
                 if self
                     .workflow
@@ -110,7 +167,7 @@ impl Request {
         &self,
         template: &collagene_model::Molecule,
     ) -> Result<[(crate::sequence::analysis::Primer, bool); 2], String> {
-        let component = match &self.source {
+        let component = match self.source {
             Source::Input(id)
                 if self.binding_options.max_mismatches == 0
                     && self
@@ -145,14 +202,8 @@ impl Request {
         }
     }
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn execute(&self) -> Result<Report, String> {
+    fn analyze(&self, template: &collagene_model::Molecule) -> Result<Report, String> {
         let request_fingerprint = self.revision()?;
-        let end = match self.source {
-            Source::Input(_) => 0,
-            Source::Step(index) => index + 1,
-        };
-        let prefix = super::native_sources::PrefixReplay::new(&self.workflow, end)?;
-        let template = prefix.reference(&self.source)?;
         let inferred = self.bound_primers(template)?;
         let mut evidence = Vec::with_capacity(2);
         for (primer, mismatched) in &inferred {
@@ -177,7 +228,7 @@ impl Request {
             heterodimer: primers::heterodimer(&inferred[0].0, &inferred[1].0)
                 .map_err(|e| e.to_string())?,
         };
-        report.validate_for(self)?;
+        report.validate_receipt(&report.request_fingerprint)?;
         Ok(report)
     }
 }
@@ -461,6 +512,30 @@ mod tests {
         let mut changed = request;
         changed.conditions.total_strand_molar *= 2.;
         assert!(report.validate_for(&changed).is_err());
+    }
+    #[test]
+    fn fresh_export_template_analysis_preserves_wire_identity_and_metrics() {
+        let request = composite();
+        assert_eq!(
+            serde_json::to_vec(&request).unwrap(),
+            serde_json::to_vec(&request.analysis()).unwrap()
+        );
+        let checked =
+            super::super::native_sources::PrefixReplay::new(&request.workflow, 1).unwrap();
+        let borrowed = analyze_template(
+            &request.workflow,
+            &request.source,
+            &request.forward,
+            &request.reverse,
+            checked.reference(&request.source).unwrap(),
+            &request.binding_options,
+        )
+        .unwrap();
+        let standalone = request.execute().unwrap();
+        assert_eq!(
+            serde_json::to_value(&borrowed).unwrap(),
+            serde_json::to_value(&standalone).unwrap()
+        );
     }
     #[test]
     fn pair_heterodimer_uses_two_distinct_ordered_oligos() {

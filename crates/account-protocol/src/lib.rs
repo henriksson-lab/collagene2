@@ -11,8 +11,8 @@ pub const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_USERS: usize = 256;
 pub const MAX_IDENTITIES: usize = 16;
 pub const MAX_API_KEYS: usize = 32;
-const REQUEST_MAGIC: &[u8] = b"CG2ACCOUNTQ\x01";
-const RESPONSE_MAGIC: &[u8] = b"CG2ACCOUNTR\x01";
+const REQUEST_MAGIC: &[u8] = b"CG2ACCOUNTQ\x02";
+const RESPONSE_MAGIC: &[u8] = b"CG2ACCOUNTR\x02";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -96,7 +96,45 @@ pub struct SsoInfo {
 pub struct Config {
     pub development: bool,
     pub password_login: bool,
+    pub directory_login: Option<Text<128>>,
     pub sso: Option<SsoInfo>,
+}
+
+/// Safe, persistent live settings. Provider endpoints, certificates, paths and
+/// secrets remain trusted operator configuration rather than browser inputs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminSettings {
+    pub generation: u64,
+    pub password_login: bool,
+    pub sso_only: bool,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Usage {
+    pub documents: u64,
+    pub folders: u64,
+    pub revisions: u64,
+    pub archive_bytes: u64,
+    pub users: u64,
+    pub enabled_users: u64,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PendingIdentityLink {
+    pub id: Text<64>,
+    pub identity: Identity,
+    pub created_at: u64,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminView {
+    pub settings: AdminSettings,
+    pub usage: Usage,
+    pub origin: Text<2048>,
+    pub sso: Option<SsoInfo>,
+    pub directory_login: Option<Text<128>>,
+    pub identity_links: Rows<PendingIdentityLink, MAX_USERS>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -127,6 +165,20 @@ pub enum Request {
     Session,
     Logout,
     ListUsers,
+    Administration,
+    UpdateSettings {
+        expected_generation: u64,
+        password_login: bool,
+        sso_only: bool,
+    },
+    ApproveIdentityLink {
+        request_id: Text<64>,
+        user_id: Text<64>,
+        expected_generation: u64,
+    },
+    RejectIdentityLink {
+        request_id: Text<64>,
+    },
     CreateUser(CreateUser),
     UpdateUser(UpdateUser),
     ResetPassword {
@@ -178,6 +230,7 @@ pub enum ErrorCode {
 #[derive(Clone, Serialize, Deserialize)]
 pub enum Response {
     Config(Config),
+    Administration(AdminView),
     Development,
     SignedIn(Session),
     SignedOut,

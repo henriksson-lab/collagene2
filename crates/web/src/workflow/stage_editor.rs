@@ -389,7 +389,7 @@ fn StageDraftView(
             <label><input type="checkbox" prop:checked=move ||projection.get() on:change=move |event|projection.set(event_target_checked(&event))/>
                 "Append as TOPO projection"</label>
         </Show>
-        <span>{move ||controller.entries.with(|entries|entries.iter().find(|entry|entry.id==id).map(|entry|if entry.running {"Checking stage…".into()} else {entry.assessment.as_ref().map(|assessment|assessment.label.clone()).unwrap_or_default()})).unwrap_or_default()}</span>
+        <span>{move ||controller.entries.with(|entries|entries.iter().find(|entry|entry.id==id).map(|entry|if entry.running {"Checking stage…".into()} else {entry.assessment.as_ref().map(|assessment|assessment.label().to_string()).unwrap_or_default()})).unwrap_or_default()}</span>
         <button class="button secondary" disabled=move ||busy.get()||controller.entries.with(|entries|entries.iter().find(|entry|entry.id==id).is_none_or(|entry|entry.running||!super::protocol_model::ProtocolSource::is_ready(&entry.data,entry.assessment.as_ref())))
             ||matches!(handle.with(|workflow|workflow.builder.clone()).and_then(|builder|builder.method),Some(BuilderMethod::Topo(_)))&&!projection.get()
             on:click=append>{move ||if busy.get(){"Adding…"}else{"Add steps"}}</button>
@@ -403,7 +403,7 @@ fn StageDraftView(
 fn StageRange(handle: Handle, id: String) -> impl IntoView {
     let id = StoredValue::new(id);
     let update = move |start: bool, text: String| {
-        handle.builder_apply(|workflow| {
+        handle.apply(|workflow| {
             let value = text
                 .parse::<usize>()
                 .map_err(|_| "Enter a base position.")?;

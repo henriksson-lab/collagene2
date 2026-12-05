@@ -9,7 +9,9 @@ mod source;
 mod tests;
 pub use assessment::{assess, revision};
 use collagene_model::Error;
-pub use export::{export, export_revision};
+#[cfg(not(target_arch = "wasm32"))]
+pub use export::export;
+pub use export::export_revision;
 pub use model::*;
 pub use profile::profiles;
 pub const ENGINE_VERSION: &str = "prime-guide-1";

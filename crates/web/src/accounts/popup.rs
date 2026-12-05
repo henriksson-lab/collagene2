@@ -37,6 +37,7 @@ impl PopupLogin {
     pub fn start(
         &self,
         url: &str,
+        linking: Option<(String, Vec<wire::Identity>)>,
         done: Callback<()>,
         failed: Callback<String>,
     ) -> Result<(), String> {
@@ -63,7 +64,7 @@ impl PopupLogin {
         let generation = self.0.borrow().generation;
         let login = self.clone();
         let callback = Closure::<dyn FnMut()>::new(move || {
-            let closing = {
+            let (closing, pending_approval) = {
                 let mut state = login.0.borrow_mut();
                 if state.stopped || state.generation != generation {
                     return;
@@ -72,13 +73,29 @@ impl PopupLogin {
                     return;
                 }
                 state.polling = true;
-                state
+                let pending = state
                     .popup
                     .as_ref()
-                    .is_none_or(|popup| popup.closed().unwrap_or(true))
-                    || js_sys::Date::now() - state.started > 600_000.0
+                    .and_then(|popup| popup.location().pathname().ok())
+                    .is_some_and(|path| path == "/auth/identity/pending");
+                (
+                    state
+                        .popup
+                        .as_ref()
+                        .is_none_or(|popup| popup.closed().unwrap_or(true))
+                        || js_sys::Date::now() - state.started > 600_000.0,
+                    pending,
+                )
             };
+            if pending_approval {
+                login.stop();
+                failed.run(
+                    "Ask an administrator to link your sign-in to your registered account.".into(),
+                );
+                return;
+            }
             let login = login.clone();
+            let linking = linking.clone();
             spawn_local(async move {
                 let response = client::ask(wire::Request::Session).await;
                 {
@@ -89,7 +106,12 @@ impl PopupLogin {
                     state.polling = false;
                 }
                 match response {
-                    Ok(wire::Response::SignedIn(_)) => {
+                    Ok(wire::Response::SignedIn(session))
+                        if linking.as_ref().is_none_or(|(user, identities)| {
+                            session.user.id.as_str() == user
+                                && session.user.identities.as_slice() != identities.as_slice()
+                        }) =>
+                    {
                         login.stop();
                         done.run(());
                     }

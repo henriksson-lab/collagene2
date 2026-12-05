@@ -5,6 +5,7 @@ mod account_http;
 mod analysis;
 mod assets;
 mod hosted_mcp;
+mod identity;
 use access::Credential;
 pub use access::{AccessControl, AuthenticatedMember};
 pub use assets::AssetSnapshot;
@@ -183,7 +184,8 @@ struct Inner {
     permits: Arc<Semaphore>,
     limits: Limits,
     hosted_mcp: Option<hosted_mcp::HostedMcp>,
-    identity_provider: Option<account_http::IdentityProvider>,
+    identity_provider: Option<identity::IdentityProvider>,
+    directory_provider: Option<identity::DirectoryProvider>,
     account_permits: Arc<Semaphore>,
 }
 #[derive(Clone)]
@@ -245,6 +247,7 @@ impl ServerState {
             limits,
             hosted_mcp: None,
             identity_provider: None,
+            directory_provider: None,
             account_permits: Arc::new(Semaphore::new(2)),
         })))
     }
@@ -287,19 +290,125 @@ impl ServerState {
         {
             return Err(Error::Configuration("identity-provider configuration"));
         }
+        let issuer = url::Url::parse(&configuration.issuer)
+            .map_err(|_| Error::Configuration("invalid OIDC issuer"))?
+            .to_string();
         let provider = collagene_accounts::oidc::Provider::discover(configuration)
             .await
             .map_err(|_| Error::Configuration("identity-provider discovery failed"))?;
         let inner = Arc::get_mut(&mut self.0).ok_or(Error::Configuration(
             "configure identity provider before sharing server state",
         ))?;
-        inner.identity_provider = Some(account_http::IdentityProvider {
-            provider: Arc::new(provider),
+        if inner.identity_provider.is_some() || inner.directory_provider.is_some() {
+            return Err(Error::Configuration(
+                "choose one institutional identity provider",
+            ));
+        }
+        inner.members.store().configure_identity_issuer(&issuer)?;
+        inner.identity_provider = Some(identity::IdentityProvider::new(
+            identity::BrowserProvider::Oidc(Arc::new(provider)),
             label,
-        });
+        ));
         Ok(self)
     }
 
+    pub fn with_saml_provider(
+        mut self,
+        configuration: collagene_accounts::saml::Config,
+        label: String,
+    ) -> Result<Self> {
+        if !self.0.origin.canonical.starts_with("https://")
+            || configuration.acs_url != format!("{}/auth/saml/callback", self.0.origin.canonical)
+            || label.trim().is_empty()
+            || label.len() > 128
+            || label.chars().any(char::is_control)
+        {
+            return Err(Error::Configuration(
+                "SAML requires HTTPS and the configured callback origin",
+            ));
+        }
+        let provider = collagene_accounts::saml::Provider::new(configuration)
+            .map_err(|_| Error::Configuration("SAML provider configuration"))?;
+        let inner = Arc::get_mut(&mut self.0).ok_or(Error::Configuration(
+            "configure SAML before sharing server state",
+        ))?;
+        if inner.identity_provider.is_some() || inner.directory_provider.is_some() {
+            return Err(Error::Configuration(
+                "choose one institutional identity provider",
+            ));
+        }
+        inner
+            .members
+            .store()
+            .configure_identity_issuer(provider.issuer())?;
+        inner.identity_provider = Some(identity::IdentityProvider::new(
+            identity::BrowserProvider::Saml(Arc::new(provider)),
+            label,
+        ));
+        Ok(self)
+    }
+    pub fn with_directory_provider(
+        mut self,
+        configuration: collagene_accounts::ldap::Config,
+        label: String,
+    ) -> Result<Self> {
+        if !self.0.origin.canonical.starts_with("https://")
+            || label.trim().is_empty()
+            || label.len() > 128
+            || label.chars().any(char::is_control)
+        {
+            return Err(Error::Configuration(
+                "directory login requires HTTPS and a valid label",
+            ));
+        }
+        let provider = collagene_accounts::ldap::Provider::new(configuration)?;
+        let inner = Arc::get_mut(&mut self.0).ok_or(Error::Configuration(
+            "configure directory before sharing server state",
+        ))?;
+        if inner.identity_provider.is_some() || inner.directory_provider.is_some() {
+            return Err(Error::Configuration(
+                "choose one institutional identity provider",
+            ));
+        }
+        inner
+            .members
+            .store()
+            .configure_identity_issuer(provider.issuer())?;
+        inner.directory_provider = Some(identity::DirectoryProvider { provider, label });
+        Ok(self)
+    }
+    /// Optional explicit operator policy overrides the saved administrator setting.
+    pub fn configure_authentication(
+        &self,
+        password_login: Option<bool>,
+        sso_only: Option<bool>,
+    ) -> Result<()> {
+        let store = self.0.members.store();
+        let settings = store.authentication_settings()?;
+        let password_login = password_login.unwrap_or(settings.password_login);
+        let sso_only = sso_only.unwrap_or(settings.sso_only);
+        if sso_only && self.0.identity_provider.is_none() {
+            return Err(Error::Configuration("SSO-only mode requires OIDC or SAML"));
+        }
+        if !password_login
+            && self.0.identity_provider.is_none()
+            && self.0.directory_provider.is_none()
+        {
+            return Err(Error::Configuration(
+                "institutional authentication is required before disabling passwords",
+            ));
+        }
+        if settings.password_login != password_login || settings.sso_only != sso_only {
+            store.update_authentication_settings(
+                collagene_accounts::Principal::Development,
+                settings.generation,
+                password_login,
+                sso_only,
+            )?;
+        }
+        store.validate_sign_in_policy()?;
+        Ok(())
+    }
     /// Close scientific workspace transports before graceful listener shutdown.
     pub fn shutdown_hosted_mcp(&self) {
         if let Some(hosted) = &self.0.hosted_mcp {
@@ -314,6 +423,13 @@ pub fn router(state: ServerState) -> Router {
             post(account_http::request),
         )
         .route("/auth/oidc/start", get(account_http::sso_start))
+        .route("/auth/saml/start", get(account_http::sso_start))
+        .route("/auth/saml/callback", post(account_http::sso_callback))
+        .route("/auth/saml/metadata", get(account_http::saml_metadata))
+        .route(
+            "/auth/identity/pending",
+            get(account_http::identity_pending),
+        )
         .route("/auth/oidc/callback", get(account_http::sso_callback))
         .route("/auth/oidc/complete", get(account_http::sso_complete))
         .route(collagene_analysis_transport::PATH, post(analysis::request))
@@ -331,7 +447,7 @@ pub fn router(state: ServerState) -> Router {
         .with_state(state)
 }
 async fn response_headers(request: Request<Body>, next: Next) -> Response {
-    let identity_route = request.uri().path().starts_with("/auth/oidc/");
+    let identity_route = request.uri().path().starts_with("/auth/");
     let mut response = next.run(request).await;
     if identity_route {
         response

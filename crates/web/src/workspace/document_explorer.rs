@@ -258,9 +258,6 @@ pub fn DocumentTabs(
                 disabled=move ||locked.get() on:click=move |_|on_toggle_documents.run(())>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2h9v13H3z"/><path d="M3 10h18"/></svg>
             </button>
-            <a class="tab-brand" href="#" title="Collagene" aria-label="Collagene">
-                <img src="/branding/collagene-mark.svg" width="30" height="30" alt="Collagene"/>
-            </a>
         <div class="document-tabs" role="tablist" aria-label="Open documents">
             <For each=move||documents.get() key=|item|item.id.clone() children=move|item:DocumentItem|{
                 let selected=item.id.clone();let aria=item.id.clone();let focus=item.id.clone();let target=item.id.clone();let key_id=item.id.clone();

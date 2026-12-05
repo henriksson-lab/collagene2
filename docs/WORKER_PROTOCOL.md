@@ -1,9 +1,9 @@
 # Binary worker protocol
 
 Browser and native adapters share Rust DTOs in `core::protocol`; scientific
-jobs execute in native hosts. Current schemas are worker **170**, candidate
-**47** and native workspace plan **45**; the verifier is **science-53**.
-Cloning workflows use version **12**, and saved workflow sessions use version **7**.
+jobs execute in native hosts. Current schemas are worker **171**, candidate
+**48** and native workspace plan **46**; the verifier is **science-54**.
+Cloning workflows use version **13**, and saved workflow sessions use version **8**.
 Only current internal encodings are accepted. Unsupported development versions
 have no decoder, migration or capability ladder.
 
@@ -19,8 +19,8 @@ validate their captured source/event/workspace state before accepting a response
 The decoder checks namespace, current version, exact length, checksum and complete
 payload consumption. Ordinary messages have a **32 MiB** cap; only explicitly
 listed compound jobs/replies may use **128 MiB**. A borrowed prefix probe
-checks the tag and bounded revision before admitting a large body. The current request selector list is shared by stateless and session admission;
-reply admission has its own current selector list. These bounds are authoritative;
+checks the tag and bounded revision before admitting a large body. The typed request/result declarations assign each variant its resource profile;
+encoding and prefix admission derive their limits from those same declarations. These bounds are authoritative;
 adding a job does not grant it the larger budget automatically.
 
 Typed validators preserve scientific model bounds, exact source revisions, graph
@@ -46,12 +46,21 @@ and actual export report. Regenerated SCF reparses the original attachment;
 display arrays cannot become export authority. Exact original downloads remain
 source-preserving external-format exports.
 
-One authoritative reply-selector list controls both native encoding and browser
+The result schema resource profiles control both native encoding and browser
 admission. A bounded 256-byte prefix determines 32/128 MiB admission before the
 browser copies the complete buffer. All current worker request/reply revisions
 are bounded to 128 bytes, including ordinary frames. Full checksum, typed payload
 and complete-consumption checks still follow prefix admission. Old worker
 versions are rejected; no fallback decoder or old payload adapter exists.
+
+## Selected-region sequence tracks
+
+Track options may carry one selected interval, strand and reading frame. The
+`browser-tracks-3` owner translates only codons intersecting the requested
+viewport; a long selection does not allocate its full protein. Residue mappings
+retain exact codon coordinates, including reverse-strand and circular-origin
+selections. The existing genetic-code, residue and work limits apply. Current
+worker171 includes these options; old worker frames are rejected.
 
 ## Static map and gel images
 

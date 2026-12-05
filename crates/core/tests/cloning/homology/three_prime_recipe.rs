@@ -501,6 +501,7 @@ fn source_accessibility_and_single_linear_vs_self_circle_policies_are_not_implic
         target_revision: target.revision(),
         inputs: vec![input("stock", source)],
         steps: vec![Operation::HomologyAnnealing {
+            backbone_fragment: None,
             fragments: vec![OrientedSource {
                 source: Source::Input("stock".into()),
                 reverse: false,
@@ -543,6 +544,7 @@ fn source_accessibility_and_single_linear_vs_self_circle_policies_are_not_implic
             right: Terminus::PCR,
         },
         Operation::HomologyAnnealing {
+            backbone_fragment: None,
             fragments: vec![OrientedSource {
                 source: Source::Step(0),
                 reverse: false,

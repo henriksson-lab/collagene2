@@ -14,7 +14,7 @@ fn settings(handle: Handle) -> Option<Settings> {
     }
 }
 fn change(handle: Handle, edit: impl FnOnce(&mut Settings)) {
-    handle.builder_apply(|workflow| {
+    handle.apply(|workflow| {
         let Some(BuilderMethod::Recombination(settings)) = workflow
             .builder
             .as_mut()
@@ -295,7 +295,7 @@ pub(super) fn RecombinationControls(handle: Handle) -> impl IntoView {
                         handle.error("Gateway choices changed. Choose the product again.".into());
                         return;
                     }
-                    handle.builder_apply(|workflow| {
+                    handle.apply(|workflow| {
                         choices.apply_product(workflow, &settings, candidate_id, component_id)
                     });
                 };

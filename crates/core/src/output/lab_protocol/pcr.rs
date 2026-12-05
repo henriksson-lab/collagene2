@@ -186,17 +186,25 @@ pub(super) fn stage_for_product(
         Some(Operation::PcrWithMismatches { options, .. }) => options.binding.clone(),
         _ => Default::default(),
     };
-    let request = crate::planning::workflow::primer_analysis::Request {
-        workflow: workflow.clone(),
-        source: template.clone(),
-        forward: crate::planning::workflow::preparation::OrderedPrimer::from_primer(a)
-            .map_err(Error::Format)?,
-        reverse: crate::planning::workflow::preparation::OrderedPrimer::from_primer(b)
-            .map_err(Error::Format)?,
-        conditions: workflow.lab_settings.primer_conditions.clone(),
-        binding_options,
+    let Some(template_sequence) = source(plan, report, template, index) else {
+        return Ok(Stage::unsupported(
+            index,
+            &title,
+            "PCR template is unavailable.",
+        ));
     };
-    let analysis = match request.execute() {
+    let forward_analysis = crate::planning::workflow::preparation::OrderedPrimer::from_primer(a)
+        .map_err(Error::Format)?;
+    let reverse_analysis = crate::planning::workflow::preparation::OrderedPrimer::from_primer(b)
+        .map_err(Error::Format)?;
+    let analysis = match crate::planning::workflow::primer_analysis::analyze_template(
+        workflow,
+        template,
+        &forward_analysis,
+        &reverse_analysis,
+        template_sequence,
+        &binding_options,
+    ) {
         Ok(analysis) => analysis,
         Err(error) => return Ok(Stage::unsupported(index, &title, &error)),
     };

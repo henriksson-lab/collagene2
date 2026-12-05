@@ -16,23 +16,13 @@ impl ProtocolSource {
         let Some(assessment) = assessment else {
             return false;
         };
-        let supported_status = if workflow.builder_enabled() {
-            matches!(
-                assessment.label.as_str(),
-                "Matches builder" | "Sequence matches"
-            )
-        } else {
-            assessment.label == "Product calculated"
-        };
         !workflow.plan.steps.is_empty()
             && (!workflow.builder_enabled()
                 || workflow
                     .builder
                     .as_ref()
                     .is_some_and(|builder| builder.method.is_some()))
-            && supported_status
-            && assessment.product.is_some()
-            && assessment.protocol_target.is_some()
+            && assessment.ready(workflow.builder_enabled())
     }
     pub fn capture(workflow: &Workflow, assessment: Option<&Assessment>) -> Result<Self, String> {
         workflow.validate_structure()?;
@@ -112,7 +102,7 @@ mod tests {
         });
         let target = Molecule::dna("Native product", "GGCCACGT", Topology::Linear).unwrap();
         let assessment = Assessment {
-            label: "Product calculated".into(),
+            status: collagene_core::planning::workflow::AssessmentStatus::ProductCalculated,
             detail: String::new(),
             product: Some(target.clone()),
             protocol_target: Some(target),
@@ -145,9 +135,9 @@ mod tests {
     fn workflow_protocol_rejects_unchecked_and_partial_products() {
         let (mut workflow, mut assessment) = fixture();
         assert!(ProtocolSource::capture(&workflow, None).is_err());
-        assessment.label = "Cannot yet check".into();
+        assessment.status = collagene_core::planning::workflow::AssessmentStatus::CannotCheck;
         assert!(ProtocolSource::capture(&workflow, Some(&assessment)).is_err());
-        assessment.label = "Product calculated".into();
+        assessment.status = collagene_core::planning::workflow::AssessmentStatus::ProductCalculated;
         assessment.protocol_target = None;
         assert!(ProtocolSource::capture(&workflow, Some(&assessment)).is_err());
         assessment.protocol_target = assessment.product.clone();
@@ -175,10 +165,10 @@ mod tests {
             }],
             circular: false,
         });
-        assessment.label = "Sequence matches".into();
+        assessment.status = collagene_core::planning::workflow::AssessmentStatus::SequenceMatches;
         assert!(ProtocolSource::is_ready(&workflow, Some(&assessment)));
         assert!(ProtocolSource::capture(&workflow, Some(&assessment)).is_ok());
-        assessment.label = "Does not match builder".into();
+        assessment.status = collagene_core::planning::workflow::AssessmentStatus::BuilderMismatch;
         assert!(!ProtocolSource::is_ready(&workflow, Some(&assessment)));
         assert!(ProtocolSource::capture(&workflow, Some(&assessment)).is_err());
     }

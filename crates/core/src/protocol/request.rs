@@ -1,9 +1,6 @@
 //! Request ownership and outbound validation.
 use super::{
-    envelope::{
-        MAX_WORKSPACE_MESSAGE_BYTES, WORKSPACE_REQUEST_SELECTORS, decode_with_limit,
-        encode_with_limit, worker_limit,
-    },
+    envelope::{decode_with_limit, encode_with_limit, worker_limit},
     schema::AnalysisJob,
 };
 use crate::formats::sequence::MAX_IMPORT_BYTES;
@@ -21,7 +18,12 @@ impl Request {
     /// operation-specific validation after callers select the allowed job kind.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
-        let maximum = worker_limit(b"CGQ\0", bytes, bytes.len(), WORKSPACE_REQUEST_SELECTORS)?;
+        let maximum = worker_limit(
+            b"CGQ\0",
+            bytes,
+            bytes.len(),
+            AnalysisJob::resource_profile_for_selector,
+        )?;
         let request: Self = decode_with_limit(b"CGQ\0", bytes, maximum)?;
         request.validate_native()?;
         Ok(request)
@@ -1416,119 +1418,7 @@ impl Request {
         if self.revision.len() > 128 {
             return Err(Error::TooLarge);
         }
-        let maximum = if matches!(
-            self.job,
-            AnalysisJob::ResolveCombinatorialPool { .. }
-                | AnalysisJob::SaveCandidate { .. }
-                | AnalysisJob::CaptureDocumentaryOrigins { .. }
-                | AnalysisJob::SbolFile { .. }
-                | AnalysisJob::CaptureDigestSetup { .. }
-                | AnalysisJob::ImportPlanningFile { .. }
-                | AnalysisJob::OligoFile { .. }
-                | AnalysisJob::ImportSequenceFile { .. }
-                | AnalysisJob::ExportSequenceFile { .. }
-                | AnalysisJob::ExportWorkflowProtocol { .. }
-                | AnalysisJob::WorkflowCatalogDigest { .. }
-                | AnalysisJob::WorkflowMethodStage { .. }
-                | AnalysisJob::WorkflowPrimers { .. }
-                | AnalysisJob::WorkflowEnzymes { .. }
-                | AnalysisJob::WorkflowAuthoring { .. }
-                | AnalysisJob::WorkflowCapture { .. }
-                | AnalysisJob::WorkflowProducts { .. }
-                | AnalysisJob::ResolveWorkflow { .. }
-                | AnalysisJob::LoadWorkflow { .. }
-                | AnalysisJob::SaveWorkflow { .. }
-                | AnalysisJob::ExportSbolLibraryDesign { .. }
-                | AnalysisJob::ExportSbolSelectedLibrary { .. }
-                | AnalysisJob::ExportSbolImplementation { .. }
-                | AnalysisJob::PreviewAnnotationMerge { .. }
-                | AnalysisJob::ApplyAnnotationMerge { .. }
-                | AnalysisJob::AssessConstructCausalQc { .. }
-                | AnalysisJob::SaveWorkspace { .. }
-                | AnalysisJob::SimulateTopo { .. }
-                | AnalysisJob::InspectTopoOrientations { .. }
-                | AnalysisJob::ProjectTopoProduct { .. }
-                | AnalysisJob::CheckTopoTarget { .. }
-                | AnalysisJob::ProcessTopoActions { .. }
-                | AnalysisJob::ListTopoGraphs { .. }
-                | AnalysisJob::CaptureTopoGraph { .. }
-                | AnalysisJob::InspectTopoGraph { .. }
-                | AnalysisJob::BuildAssemblyIntent { .. }
-                | AnalysisJob::BuildEditedAssemblyIntent { .. }
-                | AnalysisJob::BuildSubstitutedAssemblyIntent { .. }
-                | AnalysisJob::BuildContributionEditIntent { .. }
-                | AnalysisJob::LoadWorkspace { .. }
-                | AnalysisJob::RecordCloningRun { .. }
-                | AnalysisJob::ReplayCloningRun { .. }
-                | AnalysisJob::LoadRunEvidence { .. }
-                | AnalysisJob::FinalizeCloningOutputs { .. }
-                | AnalysisJob::CaptureReadCheck { .. }
-                | AnalysisJob::ReplayReadCheck { .. }
-                | AnalysisJob::PreviewReadReview { .. }
-                | AnalysisJob::CommitReadReview { .. }
-                | AnalysisJob::InstallDigestFragment { .. }
-                | AnalysisJob::InstallCatalogDigestFragment { .. }
-                | AnalysisJob::BeginCombinatorialBatch { .. }
-                | AnalysisJob::BeginSequenceMigration { .. }
-                | AnalysisJob::ApplySequenceMigration { .. }
-                | AnalysisJob::BeginLibraryPrimerProposals { .. }
-                | AnalysisJob::CompileCombinatorialRecombination { .. }
-                | AnalysisJob::ProjectAssemblyRoute { .. }
-                | AnalysisJob::AnalyzePrimerPool { .. }
-                | AnalysisJob::InspectSnapGeneSource { .. }
-                | AnalysisJob::CompileProteinDesign { .. }
-                | AnalysisJob::ExportProteinDesign { .. }
-                | AnalysisJob::ApplyLibraryPrimerProposals { .. }
-                | AnalysisJob::CaptureCombinatorialBatch { .. }
-                | AnalysisJob::BeginCombinatorialRelease { .. }
-                | AnalysisJob::FinishCombinatorialRelease { .. }
-                | AnalysisJob::ExportCombinatorialOutputs { .. }
-                | AnalysisJob::InspectCombinatorialMultiSite { .. }
-                | AnalysisJob::InspectRunMaterial { .. }
-                | AnalysisJob::PreviewAnnealingRecipe { .. }
-                | AnalysisJob::DesignEditedOverlapPrimers { .. }
-                | AnalysisJob::DesignOverlapExtensionPrimers { .. }
-                | AnalysisJob::InspectMaterialPcrDigest { .. }
-                | AnalysisJob::InspectMismatchPcrDigest { .. }
-                | AnalysisJob::InspectOverlapExtensionDigest { .. }
-                | AnalysisJob::InspectTopoRun { .. }
-                | AnalysisJob::PrepareDomestication { .. }
-                | AnalysisJob::InspectMaterialOrigin { .. }
-                | AnalysisJob::MaterialPcrDocuments { .. }
-                | AnalysisJob::PrepareMaterialPcrOutputs { .. }
-                | AnalysisJob::ReviewSequenceExport { .. }
-                | AnalysisJob::PrepareSequenceExport { .. }
-                | AnalysisJob::InspectMaterialMismatchPcr { .. }
-                | AnalysisJob::InspectMaterialRepair { .. }
-                | AnalysisJob::InstallMaterialDerivation { .. }
-                | AnalysisJob::InstallTopoGraphComponent { .. }
-                | AnalysisJob::InspectHierarchicalFusion { .. }
-                | AnalysisJob::MaterializeHierarchicalFusion { .. }
-                | AnalysisJob::InspectMaterialOverlapExtension { .. }
-                | AnalysisJob::InspectMaterialTerminalProcessing { .. }
-                | AnalysisJob::InspectMaterialAnnealedOligos { .. }
-                | AnalysisJob::FindSimilarSequences { .. }
-                | AnalysisJob::InspectMaterialDigest { .. }
-                | AnalysisJob::PredictPinnedGel { .. }
-                | AnalysisJob::MaterializeMaterialDigestFragment { .. }
-                | AnalysisJob::PrepareSavedRunReview { .. }
-                | AnalysisJob::PreviewProtocolLayout { .. }
-                | AnalysisJob::CaptureProtocolLayout { .. }
-                | AnalysisJob::ExportProtocolLayout { .. }
-                | AnalysisJob::InspectLinkedTranslation { .. }
-                | AnalysisJob::ExportLinkedTranslation { .. }
-                | AnalysisJob::PreviewProtocolQuantities { .. }
-                | AnalysisJob::CaptureProtocolQuantities { .. }
-                | AnalysisJob::OpenProtocolQuantities { .. }
-                | AnalysisJob::ExportProtocolQuantities { .. }
-                | AnalysisJob::ListProtocolQuantities { .. }
-                | AnalysisJob::ProposeControlConstructs { .. }
-                | AnalysisJob::ExportControlConstructs { .. }
-        ) {
-            MAX_WORKSPACE_MESSAGE_BYTES
-        } else {
-            MAX_IMPORT_BYTES
-        };
+        let maximum = self.job.resource_profile().maximum();
         let encoded = encode_with_limit(b"CGQ\0", self, maximum);
         match encoded {
             Err(Error::TooLarge)

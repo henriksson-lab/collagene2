@@ -134,7 +134,7 @@ async fn oriented_profile_recommendations_are_advisory_but_target_reconstruction
         full["overlap_profile"]["source_revisions"],
         json!([a["revision"], b["revision"]])
     );
-    let step = json!({"ProfiledOverlap":{"fragments":[{"source":{"Input":"a"},"reverse":false},{"source":{"Input":"b"},"reverse":true}],"overlaps":[2],"circular":false,"options":options}});
+    let step = json!({"ProfiledOverlap":{"backbone_fragment":null,"fragments":[{"source":{"Input":"a"},"reverse":false},{"source":{"Input":"b"},"reverse":true}],"overlaps":[2],"circular":false,"options":options}});
     let p=call(&c,"propose_plan",json!({"standard": null,"name":"oriented profile","target":target,"inputs":[{"id":"a","document":a},{"id":"b","document":b}],"steps":[step]})).await;
     let r = call(
         &c,

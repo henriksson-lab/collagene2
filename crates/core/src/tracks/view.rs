@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-pub const TRACK_ENGINE_VERSION: &str = "browser-tracks-2";
+pub const TRACK_ENGINE_VERSION: &str = "browser-tracks-3";
 pub const MAX_TRACK_ITEMS: usize = 1000;
 pub const MAX_TRACK_RESIDUES: usize = 10000;
 pub const MAX_TRACK_WINDOW: usize = 100000;
@@ -42,6 +42,7 @@ pub struct TrackOptions {
     pub enzyme_recognition: bool,
     pub enzyme_cuts: bool,
     pub translations: bool,
+    pub selected_translation: Option<SelectedTranslation>,
     pub orfs: bool,
     pub enzyme_names: Vec<String>,
     pub genetic_code: u8,
@@ -62,6 +63,7 @@ impl Default for TrackOptions {
             enzyme_recognition: false,
             enzyme_cuts: false,
             translations: false,
+            selected_translation: None,
             orfs: false,
             enzyme_names: vec!["EcoRI".into(), "BamHI".into(), "BsaI".into()],
             genetic_code: 1,
@@ -74,6 +76,26 @@ impl Default for TrackOptions {
             max_work_units: 100000,
             min_orf_amino_acids: 20,
         }
+    }
+}
+/// A contiguous selected interval, anchored to its own 5′ end rather than the
+/// reference frame. Circular selections may end beyond the reference origin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct SelectedTranslation {
+    pub start: usize,
+    pub end: usize,
+    pub reverse: bool,
+    pub frame: u8,
+}
+impl SelectedTranslation {
+    fn valid(&self, n: usize) -> bool {
+        self.frame < 3
+            && self.start < n
+            && self.end > self.start
+            && self.end - self.start <= n
+            && self.end <= n.saturating_mul(2)
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -320,6 +342,9 @@ impl PreparedTracks {
                 "Some enabled annotations have unresolved locations and cannot be placed in any reference viewport.",
             );
         }
+        if options.selected_translation.is_some() {
+            self.selection_translation(&mut out)?;
+        }
         self.annotations(&mut out);
         if options.enzyme_recognition || options.enzyme_cuts {
             self.enzymes(&mut out)?;
@@ -382,6 +407,13 @@ fn validate_options(m: &Molecule, w: TrackWindow, o: &TrackOptions) -> Result<()
             "invalid browser-track configuration or budget".into(),
         ));
     }
+    if o.selected_translation
+        .is_some_and(|s| !s.valid(n) || (m.topology != Topology::Circular && s.end > n))
+    {
+        return Err(Error::Coordinates(
+            "invalid selected translation interval".into(),
+        ));
+    }
     if !translation::genetic_codes()
         .iter()
         .any(|c| c.id == o.genetic_code)
@@ -398,7 +430,10 @@ fn validate_options(m: &Molecule, w: TrackWindow, o: &TrackOptions) -> Result<()
         ));
     }
     if m.sequence.alphabet() == Alphabet::Protein
-        && (o.translations || o.orfs || o.known_cds != KnownCdsPolicy::Off)
+        && (o.translations
+            || o.selected_translation.is_some()
+            || o.orfs
+            || o.known_cds != KnownCdsPolicy::Off)
     {
         return Err(Error::Unsupported(
             "nucleotide translation tracks require DNA or RNA".into(),
@@ -717,6 +752,114 @@ impl PreparedTracks {
                 }
             }
         }
+        Ok(())
+    }
+    fn selection_translation(&self, out: &mut TrackReport) -> Result<(), Error> {
+        let selected = out
+            .options
+            .selected_translation
+            .expect("validated selected interval");
+        let n = self.molecule.sequence.len();
+        let length = selected.end - selected.start;
+        let frame = usize::from(selected.frame);
+        let mut starts = BTreeSet::new();
+        // Inspect only the visible bases. Selection size never determines the
+        // allocation or computation budget of a scrolling request.
+        for p in out.window.start..out.window.end {
+            if !spend(out, 1) {
+                return Ok(());
+            }
+            let offset = (p % n + n - selected.start) % n;
+            if offset >= length {
+                continue;
+            }
+            let oriented = if selected.reverse {
+                length - 1 - offset
+            } else {
+                offset
+            };
+            if oriented >= frame {
+                let start = frame + (oriented - frame) / 3 * 3;
+                if start + 3 <= length {
+                    starts.insert(start);
+                }
+            }
+        }
+        let bytes = self.molecule.sequence.as_str().as_bytes();
+        let mut codons = String::new();
+        let mut mappings = Vec::new();
+        for start in starts {
+            if out.work.emitted_residues >= out.options.max_residues {
+                warn(
+                    out,
+                    "Track residue limit reached; additional residues are omitted.",
+                );
+                break;
+            }
+            if !spend(out, 3) {
+                break;
+            }
+            let positions = (start..start + 3)
+                .map(|offset| {
+                    let offset = if selected.reverse {
+                        length - 1 - offset
+                    } else {
+                        offset
+                    };
+                    (selected.start + offset) % n
+                })
+                .collect::<Vec<_>>();
+            for &p in &positions {
+                codons.push(if selected.reverse {
+                    collagene_model::complement(bytes[p], self.molecule.sequence.alphabet())
+                } else {
+                    bytes[p]
+                } as char);
+            }
+            mappings.push(ResidueMapping {
+                residue_index: (start - frame) / 3,
+                amino_acid: String::new(),
+                codon_parts: positions_parts(&positions, selected.reverse),
+            });
+            out.work.emitted_residues += 1;
+        }
+        if mappings.is_empty() {
+            return Ok(());
+        }
+        let decoded = translation::translate(
+            &Sequence::new(self.molecule.sequence.alphabet(), &codons)?,
+            &TranslationOptions {
+                genetic_code: out.options.genetic_code,
+                frame: 0,
+                reverse: false,
+                initiation: InitiationPolicy::Ordinary,
+            },
+        )?;
+        for (mapping, aa) in mappings.iter_mut().zip(decoded.protein.chars()) {
+            mapping.amino_acid = aa.to_string();
+        }
+        let mut track = item(
+            "selected-translation".into(),
+            TrackKind::Translation,
+            format!(
+                "Selection {}{}",
+                if selected.reverse { "−" } else { "+" },
+                selected.frame + 1
+            ),
+            window_parts(
+                TrackWindow {
+                    start: selected.start,
+                    end: selected.end,
+                },
+                n,
+            ),
+            Some(selected.reverse),
+        );
+        track.frame = Some(selected.frame);
+        track.certain = decoded.unresolved_codons == 0 && decoded.possible_stop_codons == 0;
+        track.protein = Some(decoded.protein);
+        track.residues = mappings;
+        emit(out, track);
         Ok(())
     }
     fn frames(&self, out: &mut TrackReport) -> Result<(), Error> {
@@ -1076,6 +1219,10 @@ impl TrackReport {
             || self.work.indexed_spans > crate::tracks::MAX_INDEX_SPANS
             || self.items.len() > self.options.max_items
             || self.work.emitted_residues > self.options.max_residues
+            || self
+                .options
+                .selected_translation
+                .is_some_and(|s| !s.valid(n))
             || self.options.frames.len() > 3
             || self.options.frames.iter().any(|f| *f > 2)
             || self.options.frames.iter().collect::<BTreeSet<_>>().len()
@@ -1150,7 +1297,12 @@ impl TrackReport {
             }
             if (item.kind == TrackKind::Feature && !self.options.features)
                 || (item.kind == TrackKind::Primer && !self.options.primers)
-                || (item.kind == TrackKind::Translation && !self.options.translations)
+                || (item.kind == TrackKind::Translation
+                    && if item.id == "selected-translation" {
+                        self.options.selected_translation.is_none()
+                    } else {
+                        !self.options.translations
+                    })
                 || (item.kind == TrackKind::Cds && self.options.known_cds == KnownCdsPolicy::Off)
                 || (item.kind == TrackKind::Orf && !self.options.orfs)
             {

@@ -6,7 +6,7 @@ use library::{Digest, DocumentId, FolderId, LabId, Rows, Text};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-pub const SCHEMA_VERSION: u16 = 5;
+pub const SCHEMA_VERSION: u16 = 6;
 mod publication;
 mod removal;
 pub use publication::*;
@@ -182,12 +182,12 @@ dto! {pub enum Command {
 dto! {pub struct RequestEnvelope {pub request_id:u64,pub operation_id:OperationId,pub command:Command}}
 dto! {pub enum LocalTarget {Document(DocumentId),Folder(FolderId),DeletedFolder(FolderId)}}
 dto! {pub struct Rejection {pub code:library::ErrorCode,pub message:Text<1024>,pub conflict:Option<library::Conflict>}}
-dto! {pub struct PendingPush {pub job:PushJobId,pub remote:RemoteId,pub target:LocalTarget,pub local_revision:Option<library::RevisionId>,pub attempted:bool,pub rejection:Option<Rejection>}}
+dto! {pub struct PendingPush {pub job:PushJobId,pub remote:RemoteId,pub target:LocalTarget,pub target_name:Option<Text<256>>,pub local_revision:Option<library::RevisionId>,pub attempted:bool,pub rejection:Option<Rejection>}}
 dto! {pub struct PendingPage {pub items:Rows<PendingPush,MAX_PAGE_ROWS>,pub next_offset:Option<u16>}}
 // Documentary local history references, never material or remote authority.
 dto! {pub enum Bookmark {
-    Snapshot{local_document:DocumentId,revision:library::RevisionId},
-    NativeBranch{document:Text<128>,revision:Digest,event:Option<Text<128>>,undo_count:u32,redo_count:u32,incoming_revision:Digest,incoming_event:Option<Text<128>>},
+    Snapshot{name:Text<256>,local_document:DocumentId,revision:library::RevisionId},
+    NativeBranch{name:Text<256>,local_document:DocumentId,local_revision:library::RevisionId,document:Text<128>,revision:Digest,event:Option<Text<128>>,undo_count:u32,redo_count:u32,incoming_revision:Digest,incoming_event:Option<Text<128>>},
 }}
 dto! {pub struct BookmarkPage {pub items:Rows<Bookmark,MAX_PAGE_ROWS>,pub next_offset:Option<u16>,pub checkpoint:Option<Digest>}}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

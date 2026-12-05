@@ -119,6 +119,14 @@ pub struct SnapshotBookmark {
     pub document: store::DocumentId,
     pub revision: store::RevisionId,
 }
+/// A graph branch and the exact pre-pull catalog archive that can reopen it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetainedBranch {
+    pub history: HeadBookmark,
+    pub catalog: SnapshotBookmark,
+    pub name: String,
+}
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 enum Target {
@@ -147,7 +155,7 @@ struct State {
     documents: BTreeMap<String, BTreeMap<String, DocumentBinding>>,
     folders: BTreeMap<String, BTreeMap<String, FolderBinding>>,
     pending: BTreeMap<String, Pending>,
-    bookmarks: Vec<HeadBookmark>,
+    bookmarks: Vec<RetainedBranch>,
     snapshot_bookmarks: Vec<SnapshotBookmark>,
 }
 /// Token-free native outbox projection. Frames, archive bytes and credentials
@@ -211,7 +219,7 @@ fn state_write(state: &State, expected: Option<store::Digest>) -> Result<durable
         key: durable::CheckpointKey::repository("state"),
         expected,
         value: Some(durable::CheckpointValue {
-            version: 1,
+            version: 2,
             bytes: state_bytes(state)?,
         }),
     })
@@ -412,7 +420,7 @@ impl Repository {
             .read_checkpoint(&self.access, &durable::CheckpointKey::repository("state"))?
         {
             Some(c) => {
-                if c.value.version != 1 || c.value.bytes.len() > 4 << 20 {
+                if c.value.version != 2 || c.value.bytes.len() > 4 << 20 {
                     return Err(Error::Invalid("state version/size"));
                 }
                 let state: State = serde_json::from_slice(&c.value.bytes)
@@ -674,7 +682,7 @@ impl Repository {
     pub fn snapshot_bookmarks(&self) -> &[SnapshotBookmark] {
         &self.state.snapshot_bookmarks
     }
-    pub fn bookmarks(&self) -> &[HeadBookmark] {
+    pub fn bookmarks(&self) -> &[RetainedBranch] {
         &self.state.bookmarks
     }
 }

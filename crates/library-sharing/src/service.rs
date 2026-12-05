@@ -12,7 +12,7 @@ pub const MAX_FRAME_BYTES: usize = 128 * 1024 * 1024;
 const MAX_ARCHIVE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_SCHEMA_BYTES: usize = 8 << 20;
 const HEADER: usize = 42;
-const VERSION: u16 = 3;
+const VERSION: u16 = 4;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Request {
     WorkflowSchema {
@@ -28,6 +28,11 @@ pub enum Request {
             deserialize_with = "collagene_model::decode::bounded_bytes::<_, {collagene_core::planning::workflow::MAX_FILE_BYTES}>"
         )]
         bytes: Vec<u8>,
+    },
+    CapturePrivateBatch {
+        workspace: Workspace,
+        #[serde(deserialize_with = "collagene_model::decode::bounded_vec::<_, Selection, 1000>")]
+        selections: Vec<Selection>,
     },
     CapturePublicBatch {
         workspace: Workspace,
@@ -246,6 +251,38 @@ impl Request {
                         .map_err(error)?;
                 }
                 Ok(Outcome::WorkflowDecoded(workflow))
+            }
+            Self::CapturePrivateBatch {
+                workspace,
+                selections,
+            } => {
+                workspace.validate().map_err(error)?;
+                if selections.is_empty() || selections.len() > 1000 {
+                    return Err("Choose one to 1,000 records to import.".into());
+                }
+                let mut ids = std::collections::BTreeSet::new();
+                let mut publications = Vec::with_capacity(selections.len());
+                let mut total = 0usize;
+                for selection in selections {
+                    validate_selection(&selection)?;
+                    if !ids.insert(selection.document_id.clone()) {
+                        return Err("An import record was selected more than once.".into());
+                    }
+                    // Retain the selected native graph and its exact private originals,
+                    // without repeating every unrelated imported record in each archive.
+                    let projection =
+                        crate::project_private_document_closure(&workspace, &selection)
+                            .map_err(error)?;
+                    let archive =
+                        collagene_core::documents::workspace::save_workspace(&projection.workspace)
+                            .map_err(error)?;
+                    total = total
+                        .checked_add(archive.len())
+                        .filter(|bytes| *bytes <= MAX_ARCHIVE_BYTES)
+                        .ok_or("The selected import archives exceed 64 MiB.")?;
+                    publications.push(CapturedPublication { archive, selection });
+                }
+                Ok(Outcome::CapturedBatch { publications })
             }
             Self::CapturePublicBatch {
                 workspace,

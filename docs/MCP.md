@@ -213,19 +213,32 @@ intentionally ignored until the product's application HTTP deferral is lifted;
 compiling them does not establish transport acceptance.
 
 
-## Browser exchange
+## GUI context and intentional file exchange
 
-The web Plan panel provides an explicit file exchange without exposing a network bridge:
+The optional [WebMCP tools](WEBMCP.md) expose pinned current-editor context,
+bounded reads/navigation and assembly review actions when supported by the browser.
+A standalone stdio/hosted MCP session instead contains its explicitly imported
+immutable documents; it does not automatically see unsaved browser edits or every
+saved lab-library record.
 
-1. Open your input documents and select the desired target. Click **Export for AI**. The `.cg2design` file contains exact document snapshots, including topology, features, original evidence and revisions; duplicate revisions are included once. It is a planning snapshot, not a backup of undo history or a complete project archive.
-2. Give that file to an MCP client with file-reading capability. Call `import_workspace` with its bytes encoded as base64. The response includes exact document references and the target selected in the browser. The initial stdio exchange supports at most 8 MiB of decoded snapshot data; the web exporter enforces the same limit.
-3. The client proposes a plan bound to those references and may call `verify_plan`. Call `export_candidate` with the exact plan revision. The response identifies a base64-encoded binary artifact; concatenate `read_artifact` text chunks until `done`, decode the concatenated base64, and save as `.cg2plan` using the client's file facilities.
-4. Back in the web workspace, use **Open candidate**. Inspect bound inputs and ordered scientific steps. Select the intended target and click **Verify candidate**. The browser binds the candidate to its current open target/input revisions and reconstructs it in a Rust/WASM worker. Missing or changed revisions block the check. The imported file never replaces open documents, applies a product or imports an asserted verification status.
-5. Export the HTML or embedded PDF protocol after the check. **Save candidate** preserves a portable proposal with no trusted status. Candidate proposals also survive browser autosave/recovery; computed reports must be regenerated after reload. **Discard candidate** returns to the manual overlap editor.
+The proposed built-in chat needs an automatic bridge from the active GUI document
+and selection into that analysis session. See the [context-first LLM experiment
+plan](SCILIFELAB_LLM_ASSESSMENT.md). That harness is not yet a released feature.
+There is no “Export for AI” GUI button or requirement for users to manually feed
+an assistant a file.
 
-A `.cg2design` file can also be opened directly in the web app to recover its explicit document snapshots. This is an intentional file-open action. Opening only a `.cg2plan` does not silently restore missing inputs or an old target; open those original document revisions explicitly, or export a fresh snapshot and redesign.
+Intentional binary file interchange remains supported. `import_workspace` accepts
+an existing `.cg2design` snapshot as base64 (at most 8 MiB decoded) and returns
+exact document/target references. `propose_plan` and `verify_plan` operate on those
+references. `export_candidate` creates a `.cg2plan` artifact; retrieve it through
+`read_artifact`, concatenate its base64 chunks, then decode them. These operations
+are useful to standalone clients and do not grant writes to the live GUI or lab.
 
-Both exchange formats are experimental versioned binary envelopes with bounded Postcard payloads, BLAKE3 integrity checks and model validation. A checksum detects corruption; it does not confer authority or scientific validity. MCP's required JSON transport uses base64 for this binary file boundary; worker communication remains binary.
+Importing a candidate does not silently supply missing source revisions, execute
+its steps or restore a trusted verification result. Native verification uses the
+current bound inputs and independently specified target. The exchange envelopes
+use bounded Postcard payloads and integrity checks; MCP's JSON/base64 boundary does
+not change the application's binary native transport.
 
 ## Full native workspaces and chunked import
 

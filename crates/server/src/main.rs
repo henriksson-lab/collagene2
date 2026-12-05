@@ -256,6 +256,11 @@ async fn run() -> Result<()> {
                         .unwrap_or_else(|| "Institutional directory".into()),
                 )?;
             }
+            state.configure_minimum_password_length(
+                config
+                    .minimum_password_length
+                    .unwrap_or(collagene_account_protocol::DEFAULT_MINIMUM_PASSWORD_LENGTH),
+            )?;
             state.configure_authentication(config.password_login, config.sso_only)?;
             let shutdown = state.clone();
             let listener = tokio::net::TcpListener::bind(config.bind).await?;

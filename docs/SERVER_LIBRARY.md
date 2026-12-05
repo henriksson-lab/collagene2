@@ -29,7 +29,7 @@ Administrator accounts can manage users and moderation. Disabling an account or
 changing its role is checked again before native dispatch.
 
 Browser startup establishes an HttpOnly same-site session before opening the
-workspace. Hiding Documents does not sign out. Reauthentication keeps unsaved
+workspace. Hiding the Library sidebar does not sign out. Reauthentication keeps unsaved
 workflows mounted and refreshes the active workflow/protocol. Browser sessions
 are not stored in scientific archives or exposed as JavaScript bearer values.
 Native MCP/API clients can use revocable, labeled API keys belonging to a
@@ -67,7 +67,8 @@ Put the server settings in `/private/lab/server.json`:
 Paths are relative to the JSON file's directory. Keep the configuration outside
 static assets. `storage_root`, `lab_id`, `assets`, `bind` and `origin` are required;
 optional settings are `max_concurrent`, `max_lab_bytes`, `mcp_storage_root`,
-`oidc`, `saml`, `ldap`, `password_login` and `sso_only`. Configure at most one
+`oidc`, `saml`, `ldap`, `password_login`, `sso_only` and
+`minimum_password_length` (default: 9 characters, configurable from 1 to 1024). Configure at most one
 institutional provider. Unknown or duplicate fields are rejected. [Example configuration](../server.example.json).
 
 `create-admin` works only for an empty account store. After that, administrators

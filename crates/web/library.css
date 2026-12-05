@@ -46,3 +46,40 @@
 .library-discussion label { display:block; font-size:11px; }
 .library-discussion textarea { display:block; width:100%; min-height:64px; box-sizing:border-box; }
 .library-discussion [role=status] { font-size:11px; overflow-wrap:anywhere; }
+
+/* Remote roots remain separate from this computer's saved folder tree. */
+.remote-library-pane .store-connection-settings { margin:4px 8px; }
+.remote-library-pane .store-connection-settings>summary { color:#64758a; cursor:pointer; padding:4px; }
+.remote-library-pane .store-sync-controls,
+.remote-library-pane .store-transfer-history { margin:5px 8px; }
+.remote-library-pane .store-sync-controls>summary,
+.remote-library-pane .store-transfer-history>summary { cursor:pointer; padding:4px 0; }
+.remote-library-pane .store-tree-content>.library-search { margin:4px 0; }
+.remote-library-pane .library-tree .library-entry-name { padding-top:5px; padding-bottom:5px; }
+.remote-library-pane .library-tree-empty { color:#718096; font-size:11px; }
+.library-connections { margin:5px 8px; color:#50677c; font-size:12px; }
+.library-connections>summary { cursor:pointer; padding:6px 0; }
+
+/* A single scroll area contains explicit store trees and unsaved drafts. */
+.explorer-frame { overflow-y:auto; overflow-x:hidden; }
+.explorer-frame>.lab-library-pane { flex:none; max-height:none; overflow:visible; }
+.library-store-tree { position:relative; }
+.library-tree-heading { padding:2px 8px; }
+.library-root { border:0; background:transparent; color:#50677c; font:inherit; cursor:pointer; padding:4px; }
+.library-tree { margin:0; }
+.library-tree>li.active { background:#e4edf7; }
+.library-tree .tree-expander { border:0; background:transparent; color:#61768a; width:18px; padding:4px 0; cursor:pointer; flex:none; }
+.library-tree>.library-tree-tail { min-height:24px; color:#718096; }
+.library-tree .library-entry-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.library-tree>li:not(.library-folder)>.library-entry-name { padding-left:24px; }
+.library-add-menu { position:relative; margin:0 8px; display:block; }
+.library-add-menu>summary { width:26px; padding:2px; text-align:center; cursor:pointer; font-size:18px; list-style:none; }
+.library-add-menu[open] { background:white; border:1px solid #d5dfe9; border-radius:4px; padding:3px; }
+.library-add-menu>.text-tool { display:block; width:100%; text-align:left; padding:6px; }
+.draft-tree { border-bottom:1px solid #dce3e8; font-size:12px; color:#31475d; }
+.draft-tree>summary { cursor:pointer; padding:10px 12px; font-weight:650; }
+.draft-tree>summary>.explorer-count { margin-left:8px; }
+.draft-tree>ul { list-style:none; padding:0 4px 6px; margin:0; }
+.draft-tree .document-entry { min-height:30px; padding:5px 8px; }
+.library-entry-menu[data-tree-context][open] { flex-basis:auto; }
+.library-entry-menu[data-tree-context][open]>div { position:fixed; z-index:2000; left:var(--library-menu-x); top:var(--library-menu-y); margin:0; min-width:190px; max-width:calc(100vw - 16px); max-height:calc(100vh - 16px); overflow:auto; box-shadow:0 6px 22px #1c344b30; }

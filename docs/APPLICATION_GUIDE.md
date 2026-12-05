@@ -61,6 +61,26 @@ instances add `--development-no-auth` on the command line. The browser connects
 to this server for its shared database and native calculations.
 [Server configuration](SERVER_LIBRARY.md#operator-configuration).
 
+## Library and synchronization
+
+The left sidebar contains a folder tree for each store. Server mode shows the lab
+library. Desktop mode shows **This computer** and a separate tree for every
+connected lab. Expand folders to browse; open plasmids and workflows appear in
+the tabs above the editor. **Drafts** contains workspace items not yet saved to
+the current store. Saving one removes it from Drafts and adds it to its folder.
+
+Use a store's **+** menu to create folders or save the current document. Right-click
+an entry for its actions, including sending plasmids to a cloning workflow.
+Import remains available from the main **+** menu. Desktop backups are in Settings.
+
+On desktop, **Make local copy** brings a lab item into the local library. Save
+editor changes locally before using **Send changes** or **Get latest** under the
+connected lab's synchronization controls. Those controls name the local item they
+will act on. They preserve native revision links; matching names do not link two
+items. Conflicts require a choice and never silently replace local changes.
+Pending transfers remain available after an interrupted request. A status of
+**Not checked** does not imply the two copies match.
+
 ## Cloning workflows
 
 Send a document or selected DNA region to a new workflow from its right-click

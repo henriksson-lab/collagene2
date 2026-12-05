@@ -1014,9 +1014,13 @@ pub fn App() -> impl IntoView {
     let native_catalog_refresh = RwSignal::new(0u64);
     // Native activation status must be checked before enabling saved-library
     // writes or synchronization. Working-editor navigation/autosave stays live.
-    let native_catalog_pending = RwSignal::new(crate::platform::desktop_rpc::is_desktop());
-    let native_catalog_locked =
-        Memo::new(move |_| workspace_restoring.get() || native_catalog_pending.get());
+    let native_catalog_pending = RwSignal::new(false);
+    let native_catalog_locked = Memo::new(move |_| {
+        workspace_restoring.get()
+            || native_catalog_pending.get()
+            || (crate::platform::desktop_rpc::is_desktop()
+                && native_library_context.get().is_none())
+    });
     let native_destination = RwSignal::new(None::<collagene_library_protocol::FolderId>);
     let native_catalog_epoch = RwSignal::new(0u64);
     let catalog_pending_changed = LibraryController {
@@ -1035,6 +1039,31 @@ pub fn App() -> impl IntoView {
     let native_folder_changed = Callback::new(move |folder| native_destination.set(folder));
     let native_catalog_changed = Callback::new(move |()| {
         native_catalog_refresh.update(|generation| *generation = generation.wrapping_add(1));
+    });
+    let draft_documents = Memo::new(move |_| {
+        let _ = crate::library::library_client::analysis_connection();
+        let client = crate::library::library_client::browser();
+        let context = if crate::platform::desktop_rpc::is_desktop() {
+            native_library_context.get()
+        } else {
+            client.context()
+        };
+        let remote = context.map(|context| crate::library::library_bindings::Remote {
+            server: client.remote_key(),
+            lab: context.lab_id,
+        });
+        explorer_documents.with(|documents| {
+            documents
+                .iter()
+                .filter(|document| {
+                    !remote.as_ref().is_some_and(|remote| {
+                        library_bindings
+                            .with(|bindings| bindings.contains_document(remote, &document.id))
+                    })
+                })
+                .cloned()
+                .collect::<Vec<_>>()
+        })
     });
     let native_saved = Memo::new(move |_| {
         let _ = loaded.get();
@@ -2246,7 +2275,7 @@ pub fn App() -> impl IntoView {
         parts.join(" · ")
     };
     view! {
-                                    <Show when=move||settings_open.get()><crate::accounts::settings::SettingsPage editor_view documents_visible=show_library document_count=Memo::new(move |_|documents.with(Vec::len)) workflow_count=Memo::new(move |_|workflows.entries.with(Vec::len)) on_databases=Callback::new(move |()|show_library.set(true))/></Show>
+                                    <Show when=move||settings_open.get()><crate::accounts::settings::SettingsPage documents_visible=show_library document_count=Memo::new(move |_|documents.with(Vec::len)) workflow_count=Memo::new(move |_|workflows.entries.with(Vec::len)) on_databases=Callback::new(move |()|show_library.set(true))><Show when=crate::platform::desktop_rpc::is_desktop><crate::library::catalog_backup_view::CatalogBackupControls client=Callback::new(|command|->crate::library::catalog_backup_view::LocalResult<collagene_desktop_protocol::CatalogBackupSuccess>{Box::pin(async move{match crate::platform::desktop_rpc::call(collagene_desktop_protocol::Command::CatalogBackup(command)).await?{collagene_desktop_protocol::Success::CatalogBackup(value)=>Ok(value),_=>Err("Unexpected native catalog backup reply.".into())}})}) context=Memo::new(move|_|native_library_context.get()) locked=explorer_locked on_catalog_pending=catalog_pending_changed/></Show></crate::accounts::settings::SettingsPage></Show>
                                     <Show when=move||workspace_restoring.get()&&!matches!(modal.get(),"assembly_finalize"|"read_check_capture"|"read_review_commit")><div role="status" aria-live="polite" style="position:fixed;inset:0;z-index:10000;background:#f5f8f4ed;display:grid;place-items:center;pointer-events:all"><p>"Updating workspace…"</p></div></Show>
                                     <div class="application workspace-shell" on:click=dismiss_viewer_menus on:keydown=move |event:web_sys::KeyboardEvent|if event.key()=="Escape"{selection_menu.close();component_transfer.close();}><div class="workspace-contents" inert=move||workspace_restoring.get()||settings_open.get()>
                                             <input node_ref=file_input type="file" multiple accept=".gb,.gbk,.gbff,.genbank,.gp,.gpt,.genpept,.gcg,.seq,.pep,.uniprot,.swiss,.swissprot,.sbol,.jsonld,.json,.ape,.fa,.fasta,.fna,.faa,.frn,.txt,.cg2,.cg2design,.cg2plan,.dna,.prot,.geneious,.embl,.emb,.ab1,.abi,.scf,.fastq,.fq,.csv,.tsv,.gff3,.gff,.gtf,.bed,.xml,.collagene,.seqfile,.xdna,.xdgn,.xprt,.aln,.clustal,.sto,.stockholm,.afa,.afasta,.cg2aln,.phy,.phylip,.msf,.nex,.nexus,.pir,.nbrf,.gde,.slx,.selex,.sel,.sam,.bam,.vcf,.bcf,.gz" style="display:none" on:change=open_file/>
@@ -2261,7 +2290,8 @@ pub fn App() -> impl IntoView {
                                                 </crate::workspace::document_explorer::DocumentTabs>
                                         <div class="body-layout" class:library-hidden=move||!show_library.get()>
 
-                                            <div class="explorer-frame" id="document-explorer-pane"><Show when=crate::library::library_view::enabled><crate::library::library_view::LibraryPane client=crate::library::library_client::browser() current=library_current bindings=library_bindings capture=library_capture on_open=library_open on_component=send_document_component on_binding=library_record_binding locked=native_catalog_locked refresh=native_catalog_refresh on_folder=native_folder_changed/></Show><Show when=crate::platform::desktop_rpc::is_desktop><crate::library::catalog_backup_view::CatalogBackupControls client=Callback::new(|command|->crate::library::catalog_backup_view::LocalResult<collagene_desktop_protocol::CatalogBackupSuccess>{Box::pin(async move{match crate::platform::desktop_rpc::call(collagene_desktop_protocol::Command::CatalogBackup(command)).await?{collagene_desktop_protocol::Success::CatalogBackup(value)=>Ok(value),_=>Err("Unexpected native catalog backup reply.".into())}})}) context=Memo::new(move|_|native_library_context.get()) locked=explorer_locked on_catalog_pending=catalog_pending_changed/><crate::library::remote_library_view::RemoteLibraryPane client=crate::platform::desktop_rpc::sync_client() native=true saved=native_saved destination=native_destination_memo locked=native_catalog_locked on_local_change=native_catalog_changed on_open=library_open/></Show><crate::workspace::document_explorer::DocumentExplorer component_source=component_source documents=explorer_documents active_document=explorer_active locked=explorer_locked on_activate=explorer_activate/><Show when=move||!hidden_products.with(|ids|ids.is_empty())><label class="preparation-visibility"><input type="checkbox" prop:checked=move||show_prepared_history.get() on:change=move|e|show_prepared_history.set(event_target::<HtmlInputElement>(&e).checked())/>{move||format!("Show preparation history ({})",hidden_products.with(|ids|ids.len()))}</label></Show><crate::workspace::workspace_layout::PaneResize layout=layout pane=crate::workspace::workspace_layout::Pane::Documents/></div>
+                                            <div class="explorer-frame" id="document-explorer-pane"><For each=move ||vec![native_catalog_epoch.get()] key=|epoch|*epoch children=move |_|view!{<Show when=crate::library::library_view::enabled><crate::library::library_view::LibraryPane client=crate::library::library_client::browser() current=library_current bindings=library_bindings capture=library_capture on_open=library_open on_component=send_document_component on_binding=library_record_binding locked=native_catalog_locked refresh=native_catalog_refresh on_folder=native_folder_changed/></Show><Show when=crate::platform::desktop_rpc::is_desktop><crate::library::remote_library_view::RemoteLibraryPane client=crate::platform::desktop_rpc::sync_client() native=true saved=native_saved destination=native_destination_memo locked=native_catalog_locked on_local_change=native_catalog_changed on_open=library_open/></Show>}/>
+                                            <crate::workspace::document_explorer::DocumentExplorer component_source=component_source documents=draft_documents active_document=explorer_active locked=explorer_locked on_activate=explorer_activate/><Show when=move||!hidden_products.with(|ids|ids.is_empty())><label class="preparation-visibility"><input type="checkbox" prop:checked=move||show_prepared_history.get() on:change=move|e|show_prepared_history.set(event_target::<HtmlInputElement>(&e).checked())/>{move||format!("Show preparation history ({})",hidden_products.with(|ids|ids.len()))}</label></Show><crate::workspace::workspace_layout::PaneResize layout=layout pane=crate::workspace::workspace_layout::Pane::Documents/></div>
                                             <main>
 
                                                 <crate::workspace::component_transfer::ComponentMenu transfer=component_transfer workflows=workflows/>

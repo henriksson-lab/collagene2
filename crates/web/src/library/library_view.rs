@@ -160,8 +160,6 @@ pub fn LibraryPane(
 ) -> impl IntoView {
     let transfer = expect_context::<crate::workspace::component_transfer::Transfer>();
     let local = client.is_local();
-    let account_context = use_context::<crate::accounts::session::AccountContext>();
-    let sign_out = crate::accounts::session::sign_out_action();
     let native_local = local && crate::platform::desktop_rpc::is_desktop();
     let initial_context = client.context();
     let server_key = client.remote_key();
@@ -207,6 +205,7 @@ pub fn LibraryPane(
     });
     let navigation = RwSignal::new(Navigation::default());
     let entries = RwSignal::new(Vec::<wire::Entry>::new());
+    let tree = RwSignal::new(super::library_tree::FolderTree::default());
     let next_offset = RwSignal::new(None::<u32>);
     let search = RwSignal::new(String::new());
     Effect::new(move |_| {
@@ -221,7 +220,8 @@ pub fn LibraryPane(
     let moving = RwSignal::new(None::<wire::Entry>);
     let history = RwSignal::new(None::<HistoryPage>);
     let publication = RwSignal::new(None::<PendingPublication>);
-    let publication_choices = RwSignal::new(String::new());
+    let publication_choices =
+        RwSignal::new(collagene_library_sharing::sbol_subset::PublicationChoices::new());
     let sequence_requirements = RwSignal::new(
         None::<(
             LocalDocument,
@@ -246,6 +246,11 @@ pub fn LibraryPane(
         let remote = remote.get()?;
         let local = current.get()?;
         bindings.with(|bindings| bindings.get(&remote, &local.id).cloned())
+    });
+    Effect::new(move |_| {
+        if let Some(binding) = current_binding.get() {
+            tree.update(|tree| tree.reveal_document(&binding.remote_document));
+        }
     });
     let send = Callback::new(move |command: Command| {
         if busy.get_untracked() || locked.get_untracked() {
@@ -315,8 +320,15 @@ pub fn LibraryPane(
                                 if current.get_untracked().as_ref() != Some(&local) {
                                     return Err("Plasmid changed while inspecting SBOL choices. Nothing was sent.".into());
                                 }
+                                publication_choices.update(|choices| {
+                                    for requirement in &requirements {
+                                        choices.entry(requirement.original_hash.clone()).or_default()
+                                            .entry(requirement.component_iri.clone()).or_default()
+                                            .extend(requirement.required_sequences.iter().cloned());
+                                    }
+                                });
                                 sequence_requirements.set(Some((local, requirements)));
-                                status.set("Reachable SBOL components need explicit sequence choices. Fill the declarations below, then prepare publication again. Nothing was sent.".into());
+                                status.set("Choose which imported sequences to share.".into());
                                 return Ok(());
                             }
                             crate::library::library_documents::CaptureOutcome::ReviewRequired(review) => {
@@ -325,7 +337,7 @@ pub fn LibraryPane(
                                 }
                                 let context = client.context().ok_or("Connect to the library before reviewing publication.")?;
                                 publication.set(Some(PendingPublication { capture: review, context, parent: nav.parent(), sequence, session_epoch: session_epoch_before }));
-                                status.set("Review the documentary subset below. No archive has been encoded or sent.".into());
+                                status.set("Review the imported records before saving.".into());
                                 return Ok(());
                             }
                         };
@@ -394,17 +406,28 @@ pub fn LibraryPane(
                         ));
                     }
                 };
+                tree.update(|tree| tree.apply_mutation(&success));
                 match success {
                     wire::Success::Browsed(page) | wire::Success::Searched(page) => {
                         let Command::Browse(mut target) = command else {
                             return Err("Unexpected library listing.".into());
                         };
+                        if target.query.trim().is_empty() {
+                            tree.try_update(|tree| tree.record(target.parent(), target.offset, &page))
+                                .ok_or("Library closed.")??;
+                            tree.update(|tree| {
+                                tree.expand_path(&target.path);
+                                if let Some(binding) = current_binding.get_untracked() {
+                                    tree.reveal_document(&binding.remote_document);
+                                }
+                            });
+                        }
                         target.generation = Some(page.catalog_generation);
                         let completion = target.completion.take();
                         navigation.set(target);
                         next_offset.set(page.next_offset);
                         entries.set(page.entries.iter().cloned().collect());
-                        status.set(completion.unwrap_or_else(|| "Library is up to date.".into()));
+                        status.set(completion.unwrap_or_default());
                     }
                     wire::Success::Opened {
                         document,
@@ -494,15 +517,19 @@ pub fn LibraryPane(
                                     .map(|history| history.document.clone())
                             })
                             .or_else(|| {
-                                entries.with_untracked(|entries| {
-                                    entries.iter().find_map(|entry| match entry {
+                                tree.with_untracked(|tree| {
+                                    tree.rows().into_iter().filter_map(|row|row.entry).find_map(|entry| match entry {
                                         wire::Entry::Document(document) if &document.id == id => {
-                                            Some(document.clone())
+                                            Some(document)
                                         }
                                         _ => None,
                                     })
                                 })
                             })
+                            .or_else(|| entries.with_untracked(|entries| entries.iter().find_map(|entry| match entry {
+                                wire::Entry::Document(document) if &document.id == id => Some(document.clone()),
+                                _ => None,
+                            })))
                             .ok_or(
                                 "The document is no longer in this listing; refresh the folder.",
                             )?;
@@ -548,10 +575,7 @@ pub fn LibraryPane(
         });
     });
     runner.set_value(Some(send));
-    if local {
-        send.run(Command::Browse(Navigation::default()));
-    }
-    let initial_browse = RwSignal::new(false);
+    let initial_browse = RwSignal::new(local);
     Effect::new(move |_| {
         if local {
             return;
@@ -562,6 +586,7 @@ pub fn LibraryPane(
         busy.set(false);
         connected.set(context.clone());
         entries.set(vec![]);
+        tree.set(Default::default());
         editor.set(None);
         moving.set(None);
         history.set(None);
@@ -592,10 +617,24 @@ pub fn LibraryPane(
             return;
         }
         observed_refresh.set_value(generation);
-        let mut nav = navigation.get_untracked();
-        nav.offset = 0;
-        nav.generation = None;
-        send.run(Command::Browse(nav));
+        tree.set(Default::default());
+        search.set(String::new());
+        send.run(Command::Browse(Navigation::default()));
+    });
+    let choice_scope =
+        StoredValue::new(None::<(Option<LocalDocument>, Option<wire::LabContext>, (u64, bool))>);
+    Effect::new(move |_| {
+        let scope = (
+            current.get(),
+            connected.get(),
+            crate::library::library_client::analysis_connection(),
+        );
+        if choice_scope.get_value().as_ref() != Some(&scope) {
+            choice_scope.set_value(Some(scope));
+            publication_choices.set(Default::default());
+            sequence_requirements.set(None);
+            publication.set(None);
+        }
     });
     Effect::new(move |_| {
         let selected = current.get();
@@ -616,6 +655,7 @@ pub fn LibraryPane(
                 .is_some_and(|(local, _)| blocked || selected.as_ref() != Some(local))
         }) {
             sequence_requirements.set(None);
+            publication_choices.set(Default::default());
         }
     });
     let prepare_publication = Callback::new(move |()| {
@@ -628,26 +668,32 @@ pub fn LibraryPane(
             ));
             return;
         }
-        let text = publication_choices.get_untracked();
-        if text.len() > 16 * 1024 {
-            status.set("Alternative sequence declarations exceed 16 KiB.".into());
-            return;
-        }
-        let choices = if text.trim().is_empty() {
-            Ok(Default::default())
+        send.run(Command::Publish(
+            crate::library::library_documents::CaptureRequest {
+                choices: publication_choices.get_untracked(),
+                expected: current.get_untracked(),
+                ..Default::default()
+            },
+        ));
+    });
+    let visible_rows = Memo::new(move |_| {
+        if navigation.with(|nav| nav.query.trim().is_empty()) {
+            tree.with(super::library_tree::FolderTree::rows)
         } else {
-            serde_json::from_str::<collagene_library_sharing::sbol_subset::PublicationChoices>(&text)
-                .map_err(|_| "Use a JSON object mapping original file hash → component IRI → array of explicitly chosen sequence IRIs.".to_string())
-        };
-        match choices {
-            Ok(choices) => send.run(Command::Publish(
-                crate::library::library_documents::CaptureRequest {
-                    choices,
-                    expected: current.get_untracked(),
-                    ..Default::default()
-                },
-            )),
-            Err(error) => status.set(error),
+            entries.with(|entries| {
+                entries
+                    .iter()
+                    .filter(|entry| matches!(entry, wire::Entry::Document(_)))
+                    .map(|entry| super::library_tree::TreeRow {
+                        entry: Some(entry.clone()),
+                        path: Vec::new(),
+                        depth: 0,
+                        expanded: false,
+                        next_offset: None,
+                        generation: None,
+                    })
+                    .collect()
+            })
         }
     });
     let approve_publication = Callback::new(move |()| {
@@ -663,7 +709,6 @@ pub fn LibraryPane(
             },
         ));
     });
-    let disconnect = move |_| sign_out.run(());
     let submit_name = move || {
         let result = wire::Text::new(name.get_untracked())
             .map_err(|error| error.to_string())
@@ -697,32 +742,76 @@ pub fn LibraryPane(
         }
     };
     view! {
-        <details class="lab-library-pane"><summary>{if local { "Local library" } else { "Lab library" }}</summary>
+        <details open class="lab-library-pane library-store-tree"><summary>{if local { "This computer" } else { "Lab library" }}</summary>
             <Show when=move||connected.with(Option::is_some)>
-                <div class="library-heading"><strong>{move||connected.get().map(|context|context.name.into_string()).unwrap_or_default()}</strong><Show when=move||!local&&!account_context.is_some_and(|context|context.is_development())><button class="text-tool" on:click=disconnect>"Sign out"</button></Show></div>
-                <div class="library-location"><button class="text-tool" disabled=move||busy.get() on:click=move|_|{search.set(String::new());send.run(Command::Browse(Navigation::default()));}>"Library"</button>
-                    {move||navigation.with(|nav|nav.path.iter().enumerate().map(|(index,folder)|{let path=nav.path[..=index].to_vec();let label=folder.name.to_string();view!{<span>" / "</span><button class="text-tool" disabled=move||busy.get() on:click=move|_|{search.set(String::new());send.run(Command::Browse(Navigation{path:path.clone(),..Default::default()}));}>{label}</button>}}).collect_view())}
-                </div>
-                <form class="library-search" on:submit=move|event|{event.prevent_default();send.run(Command::Browse(Navigation{query:search.get_untracked(),..Default::default()}));}>
-                    <input type="search" aria-label="Search lab documents and folders" placeholder={if local { "Search local library" } else { "Search lab library" }} prop:value=move||search.get() on:input=move|event|search.set(event_target_value(&event))/><button type="submit" class="text-tool" disabled=move||busy.get()>"Find"</button>
+                <div class="library-tree-heading"><button class="library-root" disabled=move ||busy.get() on:click=move |_|{search.set(String::new());send.run(Command::Browse(Navigation::default()));}>{move ||connected.get().map(|context|context.name.into_string()).unwrap_or_default()}</button></div>
+                <form class="library-search" on:submit=move|event|{event.prevent_default();send.run(Command::Browse(Navigation{query:search.get_untracked(),path:navigation.get_untracked().path,..Default::default()}));}>
+                    <input type="search" aria-label="Search lab documents and folders" placeholder="Find plasmids or workflows" prop:value=move||search.get() on:input=move|event|search.set(event_target_value(&event))/><button type="submit" class="text-tool" disabled=move||busy.get()>"Find"</button>
                 </form>
-                <div class="library-actions"><button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|{name.set(String::new());editor.set(Some(NameEditor::Folder));}>"New folder"</button>
-                    <button class="text-tool" disabled=move||busy.get()||locked.get()||current.with(Option::is_none) on:click=move|_|prepare_publication.run(())>{move||if local { if current_binding.get().is_some(){"Save revision"}else{"Save current document"} } else if current_binding.get().is_some(){"Push revision"}else{"Share current document"}}</button>
+                <details class="library-actions library-add-menu" data-transient-menu=""><summary aria-label="Library actions">"+"</summary><button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|{name.set(String::new());editor.set(Some(NameEditor::Folder));}>"New folder"</button>
+                    <button class="text-tool" disabled=move||busy.get()||locked.get()||current.with(Option::is_none) on:click=move|_|prepare_publication.run(())>{move ||if current_binding.get().is_some(){"Save changes"}else{"Save to library"}}</button>
+                    <button class="text-tool" disabled=move||busy.get() on:click=move |_|{tree.set(Default::default());search.set(String::new());send.run(Command::Browse(Navigation::default()));}>"Refresh"</button>
+                </details>
                     <Show when=move||!local>
-                    <details><summary>"SBOL sequence alternatives"</summary><p class="helper">"Only needed when a reachable SBOL component has alternative sequences. Declare choices explicitly as original file hash → component IRI → sequence IRI array. No alternative is automatically selected."</p><textarea aria-label="Explicit SBOL sequence alternative declarations" maxlength="16384" prop:value=move||publication_choices.get() disabled=move||busy.get() on:input=move|event|{publication_choices.set(event_target_value(&event));publication.set(None);}/></details>
-                    {move||sequence_requirements.get().map(|(_,requirements)|view!{<details open><summary>"Reachable SBOL sequence choices"</summary><p class="helper">"These identifiers belong to selected structural dependencies. For each component with no required sequence, explicitly declare one or more available sequences using the JSON field above. Required native source sequences must remain included. No first alternative is chosen."</p>{requirements.into_iter().map(|r|view!{<div><p>"Original file: "<code>{r.original_hash}</code></p><p>"Component: "<code>{r.component_iri}</code></p><p>{format!("Required by native source: {:?}",r.required_sequences)}</p><ul>{r.available_sequences.into_iter().map(|id|view!{<li><code>{id}</code></li>}).collect_view()}</ul></div>}).collect_view()}</details>})}
+                    {move || sequence_requirements.get().map(|(_, requirements)| view! {
+                        <section aria-label="Imported sequence choices">
+                            <h4>"Sequences to share"</h4>
+                            {requirements.into_iter().map(|requirement| {
+                                let component = requirement.component_iri.clone();
+                                let original = requirement.original_hash.clone();
+                                let heading = component.rsplit(['/', '#']).find(|part| !part.is_empty()).unwrap_or("Imported component").to_owned();
+                                view! {<fieldset><legend>{heading}</legend>
+                                    {requirement.available_sequences.into_iter().map(|sequence| {
+                                        let required = requirement.required_sequences.contains(&sequence);
+                                        let original = original.clone();
+                                        let component = component.clone();
+                                        let label = sequence.rsplit(['/', '#']).find(|part| !part.is_empty()).unwrap_or("Sequence").to_owned();
+                                        let checked_sequence = sequence.clone();
+                                        let checked_original = original.clone();
+                                        let checked_component = component.clone();
+                                        view! {<label class="checkbox-label"><input type="checkbox"
+                                            disabled=move ||busy.get() || required
+                                            prop:checked=move || required || publication_choices.with(|choices| choices.get(&checked_original).and_then(|components| components.get(&checked_component)).is_some_and(|sequences| sequences.contains(&checked_sequence)))
+                                            on:change=move |event| {
+                                                publication_choices.update(|choices| {
+                                                    let sequences = choices.entry(original.clone()).or_default().entry(component.clone()).or_default();
+                                                    if event_target_checked(&event) { sequences.insert(sequence.clone()); } else { sequences.remove(&sequence); }
+                                                });
+                                                publication.set(None);
+                                            }/>{label}</label>}
+                                    }).collect_view()}
+                                </fieldset>}
+                            }).collect_view()}
+                        </section>
+                    })}
                     {move||publication.get().map(|pending|view!{<section class="library-publication-review" aria-label="Documentary subset publication review">
-                        <h4>"Review SBOL documentary publication"</h4><p>{format!("Plasmid {} · native revision {}",pending.capture.local.name,pending.capture.local.revision.as_str())}</p>
-                        <p class="helper">"The exact original SBOL file stays private in your local workspace. Only the reviewed structural subset and a counts-only omission receipt will accompany this plasmid. Native sequence identities, source history and physical verification are unchanged; this documentary projection adds no scientific authority. Retained annotations, descriptions and vocabulary remain included; review their content before sharing."</p>
-                        {pending.capture.review.entries().iter().map(|entry|view!{<div><p>"Original file omitted: "<code>{entry.original_hash.clone()}</code></p><p>"Published subset: "<code>{entry.subset_hash.clone()}</code></p><p>{format!("{} retained objects · {} unrelated objects omitted · {} alternative sequence edges omitted",entry.retained_objects,entry.omissions.unrelated_objects,entry.omissions.alternative_sequence_edges)}</p></div>}).collect_view()}
-                        <button class="button secondary" disabled=move||busy.get()||locked.get() on:click=move|_|approve_publication.run(())>"Approve subset and save plasmid"</button><button class="text-tool" disabled=move||busy.get() on:click=move|_|{publication.set(None);status.set("Documentary publication cancelled. Nothing was sent.".into());}>"Cancel"</button>
+                        <h4>"Save imported document"</h4><p>{pending.capture.local.name.clone()}</p>
+                        <p>"Only linked records are shared. The original SBOL file stays local."</p>
+                        <button class="button secondary" disabled=move||busy.get()||locked.get() on:click=move|_|approve_publication.run(())>"Save to library"</button><button class="text-tool" disabled=move||busy.get() on:click=move|_|{publication.set(None);status.set(String::new());}>"Cancel"</button>
                     </section>})}
                     </Show>
-                    <button class="text-tool" disabled=move||busy.get() on:click=move|_|send.run(Command::Browse(navigation.get_untracked().refresh("Library refreshed.".into())))>"Refresh"</button>
-                </div>
+
                 {move||editor.get().map(|_|view!{<form class="library-name-editor" on:submit=move|event|{event.prevent_default();submit_name();}><label>"Name"<input autofocus=true prop:value=move||name.get() on:input=move|event|name.set(event_target_value(&event))/></label><button class="text-tool" disabled=move||busy.get()||locked.get() type="submit">"Save"</button><button class="text-tool" type="button" on:click=move|_|editor.set(None)>"Cancel"</button></form>})}
                 {move||moving.get().map(|entry|view!{<div class="library-move"><p>{format!("Choose a destination for {}.",entry.name())}</p><button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|{let parent=navigation.get_untracked().parent();let request=match entry.clone(){wire::Entry::Folder(folder)=>wire::Request::MoveFolder{id:folder.id,expected_generation:folder.generation,parent},wire::Entry::Document(document)=>wire::Request::MoveDocument{id:document.id,expected_generation:document.generation,folder:parent}};send.run(Command::Request(request,"Item moved.".into()));}>"Move here"</button><button class="text-tool" on:click=move|_|moving.set(None)>"Cancel move"</button></div>})}
-                <ul class="lab-library-entries" aria-label={if local { "Local documents and folders" } else { "Shared documents and folders" }}>{move||entries.get().into_iter().map(|entry|{
+                <ul class="lab-library-entries library-tree" role="tree" on:keydown=super::library_tree_menu::keyboard aria-label={if local { "Local documents and folders" } else { "Shared documents and folders" }}>{move||visible_rows.get().into_iter().map(|row|{
+                    let Some(entry) = row.entry else {
+                        let depth = row.depth;
+                        let path = row.path;
+                        let generation = row.generation;
+                        let next = row.next_offset;
+                        return view! {<li role="none" class="library-tree-tail" style:padding-left=format!("{}px", depth * 16 + 8)>
+                            {next.map(|offset|view! {<button class="text-tool" disabled=move ||busy.get() on:click=move |_|send.run(Command::Browse(Navigation {path:path.clone(),offset,generation,..Default::default()}))>{if offset==0 {"Refresh folder"}else{"Load more…"}}</button>})}
+                            {next.is_none().then(||view!{<span class="helper">"Empty folder"</span>})}
+                        </li>}.into_any();
+                    };
+                    let path = row.path;
+                    let folder_path = path.clone();
+                    let expanded = row.expanded;
+                    let depth = row.depth;
+                    let folder_id = if let wire::Entry::Folder(folder) = &entry {Some(folder.id.clone())} else {None};
+                    let active_entry = entry.clone();
+                    let mut menu_parent = path.clone();
+                    if matches!(entry, wire::Entry::Folder(_)) {menu_parent.pop();}
                     let open=entry.clone();let rename=entry.clone();let move_entry=entry.clone();let history_entry=entry.clone();let mcp_entry=entry.clone();let delete=entry.clone();let is_folder=matches!(entry,wire::Entry::Folder(_));let label=entry.name().to_owned(); let is_workflow=matches!(&entry,wire::Entry::Document(document) if document.head.kind==wire::PayloadKind::CloningWorkflow);
                     let component_entry = entry.clone();
                     let component_context = session.with_value(|client|client.context());
@@ -741,14 +830,23 @@ pub fn LibraryPane(
                             }
                         }))
                     });
-                    let context_source = source.clone();
                     let drag_source = source.clone();
-                    view!{<li class:library-folder=is_folder><button class="library-entry-name"
+                    view!{<li role="treeitem" attr:aria-level=(depth+1).to_string() aria-expanded=is_folder.then_some(expanded.to_string()) class:library-folder=is_folder
+                        class:active=move ||match &active_entry {wire::Entry::Folder(folder)=>navigation.with(|nav|nav.parent().as_ref()==Some(&folder.id)),wire::Entry::Document(document)=>current_binding.with(|binding|binding.as_ref().is_some_and(|binding|binding.remote_document==document.id))}
+                        style:padding-left=format!("{}px", depth*16)>
+                        {folder_id.map(|id|view!{<button class="tree-expander" tabindex="-1" aria-label=if expanded {"Collapse folder"}else{"Expand folder"} disabled=move ||busy.get() on:click=move |_|{
+                            let open=tree.try_update(|tree|tree.toggle(&id)).unwrap_or(false);
+                            if open && !tree.with_untracked(|tree|tree.loaded(&id)) {
+                                search.set(String::new());
+                                send.run(Command::Browse(Navigation {path:folder_path.clone(),..Default::default()}));
+                            }
+                        }>{if expanded {"▾"}else{"▸"}}</button>})}
+                        <button class="library-entry-name"
                         draggable=move ||(!is_folder&&!is_workflow&&!busy.get()&&!locked.get()).to_string()
-                        on:contextmenu=move |event|{if let Some(source)=context_source(){transfer.open(event,source);}}
+                        on:contextmenu=move |event|{if !busy.get_untracked()&&!locked.get_untracked(){transfer.close();super::library_tree_menu::open(event);}}
                         on:dragstart=move |event:web_sys::DragEvent|{if let Some(source)=drag_source(){transfer.start_drag(event,source);}else{event.prevent_default();}}
-                        on:dragend=move |_|transfer.end_drag() disabled=move||busy.get()||locked.get() on:click=move|_|match &open{wire::Entry::Folder(folder)=>{let mut path=if navigation.with_untracked(|nav|nav.query.is_empty()){navigation.get_untracked().path}else{vec![]};path.push(folder.clone());search.set(String::new());send.run(Command::Browse(Navigation{path,..Default::default()}));},wire::Entry::Document(document)=>send.run(Command::Open(document.clone(),None))}><span aria-hidden="true">{if is_folder{"▸"}else if is_workflow{"⇢"}else{"○"}}</span>{label}</button>
-                        <details class="library-entry-menu" data-transient-menu=""><summary aria-label="Item actions">"⋯"</summary><div>
+                        on:dragend=move |_|transfer.end_drag() disabled=move||busy.get()||locked.get() on:click=move|_|match &open{wire::Entry::Folder(_)=>{search.set(String::new());send.run(Command::Browse(Navigation{path:path.clone(),..Default::default()}));},wire::Entry::Document(document)=>send.run(Command::Open(document.clone(),None))}><span aria-hidden="true">{if is_folder{"▱"}else if is_workflow{"⇢"}else{"○"}}</span>{label}</button>
+                        <details class="library-entry-menu" data-transient-menu="" on:toggle=super::library_tree_menu::reset_closed><summary aria-label="Item actions" on:click=move |_|navigation.update(|nav|{nav.path=menu_parent.clone();nav.offset=0;nav.generation=None;})>"⋯"</summary><div>
                             {(!is_folder&&!is_workflow).then(||view!{<button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move |event|if let Some(source)=source(){transfer.open(event,source);}>"Send to workflow…"</button>})}
                             <button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|{name.set(rename.name().to_owned());editor.set(Some(NameEditor::Rename(rename.clone())));}>"Rename"</button>
                             <button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|moving.set(Some(move_entry.clone()))>"Move…"</button>
@@ -756,10 +854,13 @@ pub fn LibraryPane(
                             {(native_local&&!is_folder&&!is_workflow).then(||view!{<button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|if let wire::Entry::Document(document)=&mcp_entry{copy_mcp.run(document.clone());}>"Copy MCP reference"</button>})}
                             {is_folder.then(||view!{<button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|if let wire::Entry::Folder(folder)=&delete{send.run(Command::Request(wire::Request::DeleteEmptyFolder{id:folder.id.clone(),expected_generation:folder.generation},"Empty folder removed.".into()));}>"Delete empty folder"</button>})}
                         </div></details>
-                    </li>}
+                    </li>}.into_any()
                 }).collect_view()}</ul>
-                <Show when=move||!busy.get()&&entries.with(Vec::is_empty)><p class="helper">"No plasmids or folders in this listing."</p></Show>
-                <div class="library-pages"><button class="text-tool" disabled=move||busy.get()||navigation.with(|nav|nav.offset==0) on:click=move|_|{let mut nav=navigation.get_untracked();nav.offset=nav.offset.saturating_sub(100);send.run(Command::Browse(nav));}>"Previous"</button><button class="text-tool" disabled=move||busy.get()||next_offset.with(Option::is_none) on:click=move|_|if let Some(offset)=next_offset.get_untracked(){let mut nav=navigation.get_untracked();nav.offset=offset;send.run(Command::Browse(nav));}>"Next"</button></div>
+                <Show when=move ||!navigation.with(|nav|nav.query.is_empty())>
+                    <div class="library-pages"><button class="text-tool" disabled=move ||busy.get()||navigation.with(|nav|nav.offset==0) on:click=move |_|{let mut nav=navigation.get_untracked();nav.offset=nav.offset.saturating_sub(100);send.run(Command::Browse(nav));}>"Previous results"</button><button class="text-tool" on:click=move |_|{search.set(String::new());send.run(Command::Browse(Navigation{path:navigation.get_untracked().path,..Default::default()}));}>"Clear search"</button>
+                        <button class="text-tool" disabled=move ||busy.get()||next_offset.get().is_none() on:click=move |_|if let Some(offset)=next_offset.get_untracked(){let mut nav=navigation.get_untracked();nav.offset=offset;send.run(Command::Browse(nav));}>"Next results"</button>
+                    </div>
+                </Show>
                 {move||history.get().map(|listing|{
                     let previous=listing.clone(); let next=listing.clone();
                     view!{<section class="library-revisions">

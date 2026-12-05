@@ -377,6 +377,13 @@ impl ServerState {
         inner.directory_provider = Some(identity::DirectoryProvider { provider, label });
         Ok(self)
     }
+    pub fn configure_minimum_password_length(&self, minimum: usize) -> Result<()> {
+        self.0
+            .members
+            .store()
+            .configure_minimum_password_length(minimum)?;
+        Ok(())
+    }
     /// Optional explicit operator policy overrides the saved administrator setting.
     pub fn configure_authentication(
         &self,

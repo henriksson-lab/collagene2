@@ -4,5 +4,6 @@
   "assets": "./dist",
   "bind": "127.0.0.1:8082",
   "origin": "http://localhost:8082",
+  "minimum_password_length": 9,
   "max_concurrent": 2
 }

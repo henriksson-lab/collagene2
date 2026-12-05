@@ -11,6 +11,7 @@ use std::{
 const BINDING_COOKIE: &str = "collagene_identity";
 fn configuration(state: &ServerState) -> account::Config {
     account::Config {
+        minimum_password_length: state.0.members.store().minimum_password_length(),
         development: state.0.members.is_development(),
         password_login: !state.0.members.is_development()
             && state
@@ -105,7 +106,7 @@ fn failure(error: collagene_accounts::Error) -> account::Response {
     let code = match error {
         Error::Unauthenticated => account::ErrorCode::Unauthenticated,
         Error::Forbidden => account::ErrorCode::Forbidden,
-        Error::Invalid(_) => account::ErrorCode::Invalid,
+        Error::Invalid(_) | Error::PasswordTooShort { .. } => account::ErrorCode::Invalid,
         Error::Conflict => account::ErrorCode::Conflict,
         Error::NotFound => account::ErrorCode::NotFound,
         Error::Limit(_) => account::ErrorCode::Limit,

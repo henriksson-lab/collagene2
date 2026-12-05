@@ -8,6 +8,33 @@ fn text<const N: usize>(value: impl AsRef<str>) -> Result<Text<N>, String> {
     Text::new(value).map_err(|error| error.to_string())
 }
 
+fn confirmed_password(
+    password: NodeRef<html::Input>,
+    confirmation: NodeRef<html::Input>,
+    minimum: usize,
+    optional: bool,
+) -> Result<Option<wire::Secret>, String> {
+    let input = password.get().ok_or("Password field is unavailable.")?;
+    let repeated = confirmation
+        .get()
+        .ok_or("Password confirmation is unavailable.")?;
+    let value = input.value();
+    if value != repeated.value() {
+        return Err("Passwords do not match.".into());
+    }
+    let secret = if optional && value.is_empty() {
+        None
+    } else {
+        if value.chars().count() < minimum {
+            return Err(format!("Use a password of at least {minimum} characters."));
+        }
+        Some(wire::Secret::new(value).map_err(|error| error.to_string())?)
+    };
+    input.set_value("");
+    repeated.set_value("");
+    Ok(secret)
+}
+
 #[component]
 pub(super) fn UserEditor(
     user: Option<wire::User>,
@@ -33,6 +60,16 @@ pub(super) fn UserEditor(
     );
     let enabled = RwSignal::new(user.as_ref().is_none_or(|user| user.enabled));
     let password = NodeRef::<html::Input>::new();
+    let confirmation = NodeRef::<html::Input>::new();
+    let context = expect_context::<super::session::AccountContext>();
+    let minimum = move || {
+        context.config.with(|config| {
+            config
+                .as_ref()
+                .map(|config| config.minimum_password_length)
+                .unwrap_or(wire::DEFAULT_MINIMUM_PASSWORD_LENGTH)
+        })
+    };
     let label = RwSignal::new(String::new());
     let is_new = user.is_none();
     let save = move |event: web_sys::SubmitEvent| {
@@ -48,21 +85,10 @@ pub(super) fn UserEditor(
                     enabled: enabled.get_untracked(),
                 }))
             } else {
-                let value = password
-                    .get()
-                    .map(|input| {
-                        let value = input.value();
-                        input.set_value("");
-                        value
-                    })
-                    .unwrap_or_default();
-                let password = if value.is_empty() {
-                    None
-                } else {
-                    Some(wire::Secret::new(value).map_err(|error| error.to_string())?)
-                };
+                let username = text(username.get_untracked())?;
+                let password = confirmed_password(password, confirmation, minimum(), true)?;
                 Ok(wire::Request::CreateUser(wire::CreateUser {
-                    username: text(username.get_untracked())?,
+                    username,
                     display_name,
                     password,
                     role: role.get_untracked(),
@@ -78,21 +104,14 @@ pub(super) fn UserEditor(
         let Some(user) = original.get_value() else {
             return;
         };
-        let value = password
-            .get()
-            .map(|input| {
-                let value = input.value();
-                input.set_value("");
-                value
-            })
-            .unwrap_or_default();
-        match wire::Secret::new(value) {
-            Ok(password) => send.run(wire::Request::ResetPassword {
+        match confirmed_password(password, confirmation, minimum(), false) {
+            Ok(Some(password)) => send.run(wire::Request::ResetPassword {
                 user_id: user.id,
                 expected_generation: user.generation,
                 password,
             }),
-            Err(error) => notice.set(error.to_string()),
+            Ok(None) => unreachable!("Password reset requires a password"),
+            Err(error) => notice.set(error),
         }
     };
     let issue_key = move |_| {
@@ -120,14 +139,14 @@ pub(super) fn UserEditor(
                         {[wire::Role::Reader,wire::Role::Contributor,wire::Role::Administrator].into_iter().map(|role|view!{<option value=match role{wire::Role::Reader=>"reader",wire::Role::Contributor=>"contributor",wire::Role::Administrator=>"administrator"}>{role_label(role)}</option>}).collect_view()}
                     </select></label>
                     <Show when=move ||!is_new><label class="account-enabled"><input type="checkbox" disabled=move ||busy.get() prop:checked=move ||enabled.get() on:change=move |event|enabled.set(event_target_checked(&event))/>"Enabled"</label></Show>
-                    <Show when=move ||is_new><label>"Password (optional for SSO)"<input node_ref=password aria-label="Account password" type="password" autocomplete="new-password" minlength="12" maxlength="1024" disabled=move ||busy.get()/></label></Show>
+                    <Show when=move ||is_new><label>"Password (optional for SSO)"<input node_ref=password aria-label="Account password" type="password" autocomplete="new-password" minlength=move ||minimum().to_string() maxlength="1024" disabled=move ||busy.get()/></label><label>"Confirm password"<input node_ref=confirmation aria-label="Confirm account password" type="password" autocomplete="new-password" minlength=move ||minimum().to_string() maxlength="1024" disabled=move ||busy.get()/></label></Show>
                 </div>
                 <button class="button primary" type="submit" disabled=move ||busy.get()>{if is_new{"Create user"}else{"Save user"}}</button>
             </form>
             {user.map(|user|{
                 let identities=user.identities.into_vec();let keys=user.api_keys.into_vec();
                 view! {
-                    <details><summary>"Password"</summary><div class="account-credential-row"><input node_ref=password type="password" aria-label="New account password" autocomplete="new-password" maxlength="1024" disabled=move ||busy.get()/><button class="button secondary" disabled=move ||busy.get() on:click=reset_password>"Set password"</button></div></details>
+                    <details><summary>"Password"</summary><div class="account-credential-row"><label>"New password"<input node_ref=password type="password" aria-label="New account password" autocomplete="new-password" minlength=move ||minimum().to_string() maxlength="1024" disabled=move ||busy.get()/></label><label>"Confirm password"<input node_ref=confirmation type="password" aria-label="Confirm new account password" autocomplete="new-password" minlength=move ||minimum().to_string() maxlength="1024" disabled=move ||busy.get()/></label><button class="button secondary" disabled=move ||busy.get() on:click=reset_password>"Set password"</button></div></details>
                     <details><summary>"SSO identities"</summary>
                         <ul>{identities.into_iter().map(|identity|{let id=user.id.clone();let generation=user.generation;let remove=identity.clone();view!{<li><span>{identity.issuer.into_string()}" · "{identity.subject.into_string()}</span><button class="text-tool" disabled=move ||busy.get() on:click=move |_|send.run(wire::Request::UnlinkIdentity {user_id:id.clone(),expected_generation:generation,identity:remove.clone()})>"Unlink"</button></li>}}).collect_view()}</ul>
                     </details>

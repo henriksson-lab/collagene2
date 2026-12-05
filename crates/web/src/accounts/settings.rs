@@ -62,11 +62,11 @@ fn IdentityRequest(
 
 #[component]
 pub(crate) fn SettingsPage(
-    editor_view: RwSignal<&'static str>,
     documents_visible: RwSignal<bool>,
     document_count: Memo<usize>,
     workflow_count: Memo<usize>,
     on_databases: Callback<()>,
+    children: ChildrenFn,
 ) -> impl IntoView {
     let context = expect_context::<AccountContext>();
     let desktop = crate::platform::desktop_rpc::is_desktop();
@@ -179,9 +179,9 @@ pub(crate) fn SettingsPage(
                 <Show when=move ||!notice.get().is_empty()><p role="alert" class="account-error">{move ||notice.get()}</p></Show>
                 <Show when=move ||section.get()==Section::General>
                     <h2>"Configuration"</h2>
-                    <label class="settings-field">"Sequence display"<select prop:value=move ||editor_view.get() on:change=move |event|editor_view.set(match event_target_value(&event).as_str(){"sequence"=>"sequence","map"=>"map",_=>"split"})><option value="split">"Sequence and map"</option><option value="sequence">"Sequence"</option><option value="map">"Map"</option></select></label>
                     <label class="checkbox-label"><input type="checkbox" prop:checked=move ||documents_visible.get() on:change=move |event|documents_visible.set(event_target_checked(&event))/>"Show document library"</label>
                     <Show when=move ||desktop><p>"Local desktop"</p><button class="button secondary" on:click=move |_|{context.settings.set(None);on_databases.run(());}>"Database connections and local storage"</button></Show>
+                    {children()}
                     {move ||admin.get().map(|view|view!{<dl class="settings-summary"><dt>"Server"</dt><dd>{view.origin.into_string()}</dd></dl>})}
                 </Show>
                 <Show when=move ||section.get()==Section::Users&&!desktop&&context.is_administrator()><super::view::UsersView/></Show>

@@ -5,7 +5,7 @@ pub(crate) mod catalog_backup_model;
 pub(crate) mod catalog_backup_view;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod controller;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod library_bindings;
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod library_capture;
@@ -19,6 +19,10 @@ pub(crate) mod library_discussion_model;
 pub(crate) mod library_discussion_view;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod library_documents;
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod library_tree;
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod library_tree_menu;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod library_view;
 #[cfg(target_arch = "wasm32")]

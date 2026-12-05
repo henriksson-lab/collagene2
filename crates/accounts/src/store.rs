@@ -12,7 +12,10 @@ use collagene_library_protocol::{Rows, Text};
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use std::{
     path::Path,
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::Duration,
 };
 
@@ -25,6 +28,7 @@ pub struct Store(Arc<Inner>);
 struct Inner {
     database: Mutex<Connection>,
     dummy_password_hash: String,
+    minimum_password_length: AtomicUsize,
     institution: institution::Institution,
 }
 impl Store {
@@ -93,8 +97,36 @@ impl Store {
         Ok(Self(Arc::new(Inner {
             database: Mutex::new(database),
             dummy_password_hash,
+            minimum_password_length: AtomicUsize::new(
+                collagene_account_protocol::DEFAULT_MINIMUM_PASSWORD_LENGTH,
+            ),
             institution: institution::Institution::open(account_path)?,
         })))
+    }
+    /// Configure before accepting requests; this policy belongs to the host configuration.
+    pub fn configure_minimum_password_length(&self, minimum: usize) -> Result<()> {
+        if !(1..=1024).contains(&minimum) {
+            return Err(Error::Invalid(
+                "Minimum password length must be between 1 and 1,024 characters.",
+            ));
+        }
+        self.0
+            .minimum_password_length
+            .store(minimum, Ordering::Relaxed);
+        Ok(())
+    }
+    pub fn minimum_password_length(&self) -> usize {
+        self.0.minimum_password_length.load(Ordering::Relaxed)
+    }
+    fn validate_password(&self, value: &str) -> Result<()> {
+        if value.len() > 1024 {
+            return Err(Error::Invalid("Passwords may contain at most 1,024 bytes."));
+        }
+        let minimum = self.minimum_password_length();
+        if value.chars().count() < minimum {
+            return Err(Error::PasswordTooShort { minimum });
+        }
+        Ok(())
     }
     fn database(&self) -> Result<MutexGuard<'_, Connection>> {
         self.0.database.lock().map_err(|_| Error::Storage)
@@ -105,7 +137,7 @@ impl Store {
         display_name: &str,
         password: &str,
     ) -> Result<User> {
-        validate_password(password)?;
+        self.validate_password(password)?;
         let password_hash = hash_password(password)?;
         let username = normalize_username(username)?;
         validate_display_name(display_name)?;
@@ -268,7 +300,7 @@ impl Store {
             .password
             .as_ref()
             .map(|password| {
-                validate_password(password.expose())?;
+                self.validate_password(password.expose())?;
                 hash_password(password.expose())
             })
             .transpose()?;
@@ -351,7 +383,7 @@ impl Store {
         expected_generation: u64,
         password: &str,
     ) -> Result<User> {
-        validate_password(password)?;
+        self.validate_password(password)?;
         let hash = hash_password(password)?;
         let mut database = self.database()?;
         let transaction = database.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -531,14 +563,6 @@ fn normalize_username(username: &str) -> Result<String> {
 fn validate_display_name(value: &str) -> Result<()> {
     if value.trim().is_empty() || value.len() > 256 || value.chars().any(char::is_control) {
         return Err(Error::Invalid("Enter a display name of at most 256 bytes."));
-    }
-    Ok(())
-}
-fn validate_password(value: &str) -> Result<()> {
-    if value.chars().count() < 12 || value.len() > 1024 {
-        return Err(Error::Invalid(
-            "Use a password of at least 12 characters and at most 1,024 bytes.",
-        ));
     }
     Ok(())
 }

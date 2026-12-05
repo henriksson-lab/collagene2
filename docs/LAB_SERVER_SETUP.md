@@ -82,6 +82,10 @@ sudo -u collagene /opt/collagene/collagene-server init \
 
 Record the printed **lab ID**. Use it unchanged in the configuration below.
 
+Passwords require at least 9 characters by default. Set `"minimum_password_length": 12`
+in `server.json`, for example, to require longer passwords for accounts created or
+reset through the server. Existing passwords remain valid.
+
 Create the first administrator with a password held in a private temporary file.
 The following opens a shell as the service account and reads the password without
 echoing it or putting it in the command line:

@@ -8,11 +8,12 @@ pub const MEDIA_TYPE: &str = "application/vnd.collagene.accounts+postcard";
 pub const MAX_REQUEST_BYTES: usize = 8192;
 // Covers 256 users at every admitted identity/API-key bound.
 pub const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
+pub const DEFAULT_MINIMUM_PASSWORD_LENGTH: usize = 9;
 pub const MAX_USERS: usize = 256;
 pub const MAX_IDENTITIES: usize = 16;
 pub const MAX_API_KEYS: usize = 32;
-const REQUEST_MAGIC: &[u8] = b"CG2ACCOUNTQ\x02";
-const RESPONSE_MAGIC: &[u8] = b"CG2ACCOUNTR\x02";
+const REQUEST_MAGIC: &[u8] = b"CG2ACCOUNTQ\x03";
+const RESPONSE_MAGIC: &[u8] = b"CG2ACCOUNTR\x03";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -94,6 +95,7 @@ pub struct SsoInfo {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    pub minimum_password_length: usize,
     pub development: bool,
     pub password_login: bool,
     pub directory_login: Option<Text<128>>,

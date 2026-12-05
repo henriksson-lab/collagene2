@@ -21,12 +21,6 @@ pub struct DocumentItem {
     pub source: Option<String>,
 }
 impl DocumentItem {
-    pub fn length(&self) -> Option<usize> {
-        match self.kind {
-            DocumentKind::Sequence { length, .. } => Some(length),
-            _ => None,
-        }
-    }
     pub fn kind_label(&self) -> &'static str {
         match self.kind {
             DocumentKind::CloningWorkflow { .. } => "Cloning workflow",

@@ -18,6 +18,8 @@ pub enum Error {
     Forbidden,
     #[error("{0}")]
     Invalid(&'static str),
+    #[error("Use a password of at least {minimum} characters.")]
+    PasswordTooShort { minimum: usize },
     #[error("The account changed. Refresh and try again.")]
     Conflict,
     #[error("Account or credential not found.")]

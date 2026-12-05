@@ -4,7 +4,6 @@ use collagene_model::{Alphabet, Topology};
 use leptos::prelude::*;
 use wasm_bindgen::{JsCast, closure::Closure};
 
-const PAGE: usize = 100;
 fn index(
     documents: Memo<Vec<DocumentItem>>,
 ) -> Memo<std::collections::BTreeMap<String, DocumentItem>> {
@@ -81,91 +80,33 @@ pub fn DocumentExplorer(
 ) -> impl IntoView {
     let indexed = index(documents);
     let transfer = expect_context::<super::component_transfer::Transfer>();
-    let query = RwSignal::new(String::new());
-    let sort = RwSignal::new("workspace".to_string());
-    let page = RwSignal::new(0usize);
-    let filtered = Memo::new(move |_| {
-        let needle = query.get().trim().to_lowercase();
-        let mut rows = documents.with(|items| {
-            items
-                .iter()
-                .filter(|item| {
-                    needle.is_empty()
-                        || item.name.to_lowercase().contains(&needle)
-                        || item.id.to_lowercase().contains(&needle)
-                        || item
-                            .source
-                            .as_deref()
-                            .is_some_and(|s| s.to_lowercase().contains(&needle))
-                        || item.kind_label().to_lowercase().contains(&needle)
-                })
-                .cloned()
-                .collect::<Vec<_>>()
-        });
-        match sort.get().as_str() {
-            "name" => rows.sort_by_cached_key(|d| (d.name.to_lowercase(), d.id.clone())),
-            "length" => rows.sort_by_cached_key(|d| {
-                (
-                    std::cmp::Reverse(d.length()),
-                    d.name.to_lowercase(),
-                    d.id.clone(),
-                )
-            }),
-            "source" => rows.sort_by_cached_key(|d| {
-                (
-                    d.source.is_none(),
-                    d.source.as_deref().unwrap_or("").to_lowercase(),
-                    d.name.to_lowercase(),
-                    d.id.clone(),
-                )
-            }),
-            _ => (),
-        }
-        rows
-    });
-    Effect::new(move |_| {
-        let active = active_document.get();
-        let rows = filtered.get();
-        let target = rows
-            .iter()
-            .position(|d| d.id == active)
-            .map(|i| i / PAGE)
-            .unwrap_or(0);
-        page.set(target);
-    });
-    let visible = Memo::new(move |_| {
-        filtered.with(|rows| {
-            rows.iter()
-                .skip(page.get() * PAGE)
-                .take(PAGE)
-                .cloned()
-                .collect::<Vec<_>>()
-        })
-    });
     view! {
-        <aside class="document-explorer" aria-label="Document explorer">
-            <div class="explorer-heading"><h2>"Documents"<span class="explorer-count">{move||documents.with(Vec::len)}</span></h2></div>
-            <div class="explorer-controls">
-                <div class="explorer-search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input type="search" aria-label="Filter documents" placeholder="Search documents" prop:value=move||query.get() on:input=move|e|query.set(event_target_value(&e))/></div>
-                <label class="explorer-sort"><span>"Sort"</span><select aria-label="Sort documents" prop:value=move||sort.get() on:change=move|e|sort.set(event_target_value(&e))><option value="workspace">"Workspace order"</option><option value="name">"Name · A–Z"</option><option value="length">"Length · largest first"</option><option value="source">"Source"</option></select></label>
-            </div>
-            <div class="explorer-document-list" aria-label="Workspace documents">
-                <For each=move||visible.get() key=|item|item.id.clone() children=move|item:DocumentItem|{
-                    let selected=item.id.clone();let aria=item.id.clone();let target=item.id.clone();let row_id=item.id.clone();
-                    let source_id=item.id.clone();
-                    let source=Callback::new(move |()|component_source.run(source_id.clone()));
-                    let row=Memo::new(move|_|indexed.with(|items|items.get(&row_id).cloned()));
-                    view!{<button class="document-entry"
-                        draggable=move || (!locked.get() && row.with(|r|matches!(r.as_ref().map(|d|d.kind),Some(DocumentKind::Sequence{alphabet:Alphabet::Dna,..})))).to_string()
-                        on:contextmenu=move |event|{if !locked.get_untracked(){if let Some(source)=source.run(()){transfer.open(event,source);}}}
-                        on:dragstart=move |event:web_sys::DragEvent|{if !locked.get_untracked(){if let Some(source)=source.run(()){transfer.start_drag(event,source);return;}}event.prevent_default();}
-                        on:dragend=move |_|transfer.end_drag() data-document-id=item.id.clone() data-document-name=move||row.with(|r|r.as_ref().map(|d|d.name.clone()).unwrap_or_default()) data-document-length=move||row.with(|r|r.as_ref().map(|d|d.length().map(|n|n.to_string()).unwrap_or_default()).unwrap_or_default()) class:active=move||active_document.with(|id|id==&selected) aria-current=move||active_document.with(|id|if id==&aria{Some("page")}else{None}) title=move||row.with(|r|r.as_ref().map(DocumentItem::title).unwrap_or_default()) disabled=move||locked.get() on:click=move|_|activate(target.clone(),active_document,locked,on_activate)>{move||row.get().map(|d|icon(d.kind))}<span class="explorer-document-text"><strong>{move||row.with(|r|r.as_ref().map(|d|d.name.clone()).unwrap_or_default())}</strong><small>{move||row.with(|r|r.as_ref().map(DocumentItem::metadata).unwrap_or_default())}</small></span></button>}
-                }/>
-                <Show when=move||filtered.with(Vec::is_empty)><p class="explorer-empty">{move||if documents.with(Vec::is_empty){"Use + to add a document."}else{"No matching documents."}}</p></Show>
-            </div>
-            <div class="explorer-list-footer"><span role="status">{move||filtered.with(|rows|if rows.is_empty(){"0 documents".into()}else{format!("{}–{} of {}",page.get()*PAGE+1,((page.get()+1)*PAGE).min(rows.len()),rows.len())})}</span><Show when=move||filtered.with(|rows|rows.len()>PAGE)><div class="explorer-pages"><button aria-label="Previous documents" disabled=move||page.get()==0 on:click=move|_|page.update(|p|*p=p.saturating_sub(1))>"‹"</button><button aria-label="Next documents" disabled=move||{(page.get()+1)*PAGE>=filtered.with(Vec::len)} on:click=move|_|page.update(|p|*p+=1)>"›"</button></div></Show></div>
-
-        </aside>
+        <Show when=move ||!documents.with(Vec::is_empty)>
+            <details open class="draft-tree">
+                <summary>"Drafts"<span class="explorer-count">{move ||documents.with(Vec::len)}</span></summary>
+                <ul role="tree" aria-label="Drafts">
+                    <For each=move ||documents.get() key=|item|item.id.clone() children=move |item:DocumentItem| {
+                        let selected=item.id.clone();
+                        let aria=item.id.clone();
+                        let target=item.id.clone();
+                        let row_id=item.id.clone();
+                        let source_id=item.id.clone();
+                        let source=Callback::new(move |()|component_source.run(source_id.clone()));
+                        let row=Memo::new(move |_|indexed.with(|items|items.get(&row_id).cloned()));
+                        view! {<li role="treeitem" attr:aria-level="1" aria-selected=move ||active_document.with(|id|(id==&aria).to_string())>
+                            <button class="document-entry" class:active=move ||active_document.with(|id|id==&selected)
+                                draggable=move ||(!locked.get() && row.with(|row|matches!(row.as_ref().map(|row|row.kind),Some(DocumentKind::Sequence{alphabet:Alphabet::Dna,..})))).to_string()
+                                on:contextmenu=move |event|{if !locked.get_untracked(){if let Some(source)=source.run(()){transfer.open(event,source);}}}
+                                on:dragstart=move |event:web_sys::DragEvent|{if !locked.get_untracked(){if let Some(source)=source.run(()){transfer.start_drag(event,source);return;}}event.prevent_default();}
+                                on:dragend=move |_|transfer.end_drag()
+                                disabled=move ||locked.get() on:click=move |_|activate(target.clone(),active_document,locked,on_activate)>
+                                {icon(item.kind)}<span>{move ||row.with(|row|row.as_ref().map(|row|row.name.clone()).unwrap_or_default())}</span>
+                            </button>
+                        </li>}
+                    }/>
+                </ul>
+            </details>
+        </Show>
     }
 }
 

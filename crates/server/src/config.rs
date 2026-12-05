@@ -23,6 +23,7 @@ pub(super) struct ServerConfig {
     pub oidc: Option<OidcConfig>,
     pub saml: Option<SamlConfig>,
     pub ldap: Option<LdapConfig>,
+    pub minimum_password_length: Option<usize>,
     pub password_login: Option<bool>,
     pub sso_only: Option<bool>,
 }
@@ -81,6 +82,14 @@ impl ServerConfig {
         }
         let mut config: Self = serde_json::from_slice(bytes)
             .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
+        if config
+            .minimum_password_length
+            .is_some_and(|minimum| !(1..=1024).contains(&minimum))
+        {
+            return Err(Error::Configuration(
+                "minimum_password_length must be between 1 and 1024",
+            ));
+        }
         if config.bind.port() == 0 {
             return Err(Error::Configuration("serve requires a fixed port"));
         }

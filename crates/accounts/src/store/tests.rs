@@ -447,3 +447,72 @@ fn account_database_reopens_without_plaintext_credentials_or_schema_fallbacks() 
     assert!(matches!(Store::open(&path), Err(Error::Invalid(_))));
     std::fs::remove_dir_all(directory).unwrap();
 }
+
+#[test]
+fn password_length_policy_covers_bootstrap_creation_reset_and_unicode() {
+    let store = Store::open_in_memory().unwrap();
+    assert_eq!(store.minimum_password_length(), 9);
+    assert!(matches!(
+        store.bootstrap_administrator("admin", "Admin", "12345678"),
+        Err(Error::PasswordTooShort { minimum: 9 })
+    ));
+    let admin = store
+        .bootstrap_administrator("admin", "Admin", "123456789")
+        .unwrap();
+    store.configure_minimum_password_length(12).unwrap();
+    let request = CreateUser {
+        username: Text::new("researcher").unwrap(),
+        display_name: Text::new("Researcher").unwrap(),
+        role: Role::Contributor,
+        password: Some(Secret::new("12345678901").unwrap()),
+    };
+    assert!(matches!(
+        store.create_user(Principal::Development, &request),
+        Err(Error::PasswordTooShort { minimum: 12 })
+    ));
+    // SSO accounts do not require a local password.
+    let user = store
+        .create_user(
+            Principal::Development,
+            &CreateUser {
+                password: None,
+                ..request
+            },
+        )
+        .unwrap();
+    assert!(matches!(
+        store.reset_password(
+            Principal::Development,
+            user.id.as_str(),
+            user.generation,
+            "123456789"
+        ),
+        Err(Error::PasswordTooShort { minimum: 12 })
+    ));
+    let user = store
+        .reset_password(
+            Principal::Development,
+            user.id.as_str(),
+            user.generation,
+            "123456789012",
+        )
+        .unwrap();
+    assert!(user.has_password);
+    // A changed policy applies to new passwords, without locking out existing accounts.
+    assert!(store.authenticate_password("admin", "123456789").is_ok());
+    assert_eq!(
+        store.enabled_user(admin.id.as_str()).unwrap().unwrap().id,
+        admin.id
+    );
+    store.configure_minimum_password_length(9).unwrap();
+    assert!(matches!(
+        store.validate_password("é".repeat(8).as_str()),
+        Err(Error::PasswordTooShort { minimum: 9 })
+    ));
+    assert!(store.validate_password("é".repeat(9).as_str()).is_ok());
+    assert!(store.validate_password(&"é".repeat(513)).is_err());
+    for invalid in [0, 1025, usize::MAX] {
+        assert!(store.configure_minimum_password_length(invalid).is_err());
+        assert_eq!(store.minimum_password_length(), 9);
+    }
+}

@@ -248,7 +248,7 @@ pub(crate) fn AccountMenu() -> impl IntoView {
                 <summary title="Account and settings" aria-label="Account and settings"><img src="/branding/collagene-mark.svg" width="30" height="30" alt="Collagene"/></summary>
                 <div class="toolbar-action-menu-content">
                     <strong>{move ||if crate::platform::desktop_rpc::is_desktop(){"Local desktop".to_owned()}else{context.user.with(|user|user.as_ref().map(|user|user.display_name.as_str().to_owned()).unwrap_or_else(||if context.is_development(){"Development server".into()}else{"Account".into()}))}}</strong>
-                    <button class="text-tool" on:click=move |_|{context.settings.set(Some(super::settings::Section::General));if let Some(menu)=menu.get(){menu.set_open(false);}}>"Settings…"</button>
+                    <button class="text-tool" on:click=move |_|{context.settings.set(Some(if crate::platform::desktop_rpc::is_desktop(){super::settings::Section::Storage}else if context.is_administrator(){super::settings::Section::Users}else{super::settings::Section::Access}));if let Some(menu)=menu.get(){menu.set_open(false);}}>"Settings…"</button>
                     <Show when=move ||!crate::platform::desktop_rpc::is_desktop()&&context.user.with(Option::is_some)>
                         <button class="text-tool" disabled=move ||context.busy.get() on:click=move |_|{if let Some(menu)=menu.get(){menu.set_open(false);}logout.run(());}>"Sign out"</button>
                     </Show>

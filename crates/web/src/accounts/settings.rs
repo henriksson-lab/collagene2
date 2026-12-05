@@ -7,7 +7,7 @@ use wasm_bindgen_futures::spawn_local;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Section {
-    General,
+    Storage,
     Users,
     Access,
     Usage,
@@ -15,7 +15,7 @@ pub(crate) enum Section {
 impl Section {
     fn label(self) -> &'static str {
         match self {
-            Self::General => "Configuration",
+            Self::Storage => "Storage",
             Self::Users => "Users",
             Self::Access => "Access",
             Self::Usage => "Usage",
@@ -62,7 +62,6 @@ fn IdentityRequest(
 
 #[component]
 pub(crate) fn SettingsPage(
-    documents_visible: RwSignal<bool>,
     document_count: Memo<usize>,
     workflow_count: Memo<usize>,
     on_databases: Callback<()>,
@@ -156,12 +155,12 @@ pub(crate) fn SettingsPage(
         send.run(wire::Request::Administration);
     }
     let section = Memo::new(move |_| {
-        let chosen = context.settings.get().unwrap_or(Section::General);
-        if !desktop
-            && !context.is_administrator()
-            && matches!(chosen, Section::Users | Section::Usage)
+        let chosen = context.settings.get().unwrap_or(Section::Access);
+        if (chosen == Section::Storage && !desktop)
+            || (chosen == Section::Users && (desktop || !context.is_administrator()))
+            || (chosen == Section::Usage && !desktop && !context.is_administrator())
         {
-            Section::General
+            Section::Access
         } else {
             chosen
         }
@@ -169,20 +168,17 @@ pub(crate) fn SettingsPage(
     view! {<section class="settings-page" aria-label="Settings">
         <header class="settings-heading"><img src="/branding/collagene-mark.svg" width="30" height="30" alt="Collagene"/><h1>"Settings"</h1><button class="button secondary" on:click=move |_|context.settings.set(None)>"Back to workspace"</button></header>
         <div class="settings-layout">
-            <nav aria-label="Settings sections">{[Section::General,Section::Users,Section::Access,Section::Usage].into_iter().map(|item|view!{
-                <Show when=move ||item!=Section::Users&&item!=Section::Usage || !desktop&&context.is_administrator() || desktop&&item==Section::Usage>
+            <nav aria-label="Settings sections">{[Section::Users,Section::Access,Section::Storage,Section::Usage].into_iter().map(|item|view!{
+                <Show when=move ||match item {Section::Users=>!desktop&&context.is_administrator(),Section::Usage=>desktop||context.is_administrator(),Section::Storage=>desktop,Section::Access=>true}>
                     <button class="settings-nav-item" class:active=move ||section.get()==item aria-current=move ||if section.get()==item{"page"}else{"false"} on:click=move |_|context.settings.set(Some(item))>{item.label()}</button>
                 </Show>
             }).collect_view()}</nav>
             <main class="settings-content">
                 <Show when=move ||!context.notice.get().is_empty()><p role="alert" class="account-error">{move ||context.notice.get()}</p></Show>
                 <Show when=move ||!notice.get().is_empty()><p role="alert" class="account-error">{move ||notice.get()}</p></Show>
-                <Show when=move ||section.get()==Section::General>
-                    <h2>"Configuration"</h2>
-                    <label class="checkbox-label"><input type="checkbox" prop:checked=move ||documents_visible.get() on:change=move |event|documents_visible.set(event_target_checked(&event))/>"Show document library"</label>
-                    <Show when=move ||desktop><p>"Local desktop"</p><button class="button secondary" on:click=move |_|{context.settings.set(None);on_databases.run(());}>"Database connections and local storage"</button></Show>
+                <Show when=move ||section.get()==Section::Storage&&desktop>
+                    <h2>"Storage"</h2>
                     {children()}
-                    {move ||admin.get().map(|view|view!{<dl class="settings-summary"><dt>"Server"</dt><dd>{view.origin.into_string()}</dd></dl>})}
                 </Show>
                 <Show when=move ||section.get()==Section::Users&&!desktop&&context.is_administrator()><super::view::UsersView/></Show>
                 <Show when=move ||section.get()==Section::Access>

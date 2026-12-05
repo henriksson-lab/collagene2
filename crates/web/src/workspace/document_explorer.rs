@@ -119,6 +119,7 @@ pub fn DocumentTabs(
     on_close: Callback<String>,
     documents_visible: Memo<bool>,
     on_toggle_documents: Callback<()>,
+    #[prop(into)] add_menu: leptos::children::ViewFn,
     children: Children,
 ) -> impl IntoView {
     let indexed = index(documents);
@@ -199,6 +200,7 @@ pub fn DocumentTabs(
                 disabled=move ||locked.get() on:click=move |_|on_toggle_documents.run(())>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2h9v13H3z"/><path d="M3 10h18"/></svg>
             </button>
+        {add_menu.run()}
         <div class="document-tabs" role="tablist" aria-label="Open documents">
             <For each=move||documents.get() key=|item|item.id.clone() children=move|item:DocumentItem|{
                 let selected=item.id.clone();let aria=item.id.clone();let focus=item.id.clone();let target=item.id.clone();let key_id=item.id.clone();

@@ -597,7 +597,7 @@
 .tab-brand img { width:30px; height:30px; object-fit:contain; }
 .new-document-menu { flex:none; position:relative; }
 .new-document-menu>summary { display:grid; place-items:center; width:40px; height:39px; font-size:24px; padding:0; }
-.new-document-menu>.toolbar-action-menu-content { right:0; left:auto; min-width:225px; }
+.new-document-menu>.toolbar-action-menu-content { left:0; right:auto; min-width:225px; }
 .workspace-shell .statusbar { flex:none; min-width:0; white-space:nowrap; overflow:hidden; gap:12px; }
 .status-message { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; }
 .wf-auto-status { flex:none; font-weight:600; }

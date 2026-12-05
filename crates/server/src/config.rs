@@ -26,6 +26,16 @@ pub(super) struct ServerConfig {
     pub minimum_password_length: Option<usize>,
     pub password_login: Option<bool>,
     pub sso_only: Option<bool>,
+    pub chat: Option<ChatConfig>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ChatConfig {
+    pub endpoint: Option<String>,
+    pub model: Option<String>,
+    pub key_file: Option<PathBuf>,
+    pub enabled: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -107,6 +117,9 @@ impl ServerConfig {
         if let Some(path) = &mut config.mcp_storage_root {
             resolve(path)?;
         }
+        if let Some(path) = config.chat.as_mut().and_then(|chat| chat.key_file.as_mut()) {
+            resolve(path)?;
+        }
         if let Some(path) = config
             .oidc
             .as_mut()
@@ -169,6 +182,7 @@ mod tests {
             "issuer": "https://identity.example", "client_id": "collagene",
             "client_secret_file": "oidc-secret"
         });
+        json["chat"] = serde_json::json!({"key_file": "private-ai-key"});
         let base = std::env::temp_dir().join("config-location");
         let config = ServerConfig::parse(&serde_json::to_vec(&json).unwrap(), &base).unwrap();
         assert_eq!(config.storage_root, base.join("database"));
@@ -177,6 +191,10 @@ mod tests {
         let oidc = config.oidc.unwrap();
         assert_eq!(oidc.client_secret_file, Some(base.join("oidc-secret")));
         assert!(!oidc.allow_loopback_http);
+        assert_eq!(
+            config.chat.unwrap().key_file,
+            Some(base.join("private-ai-key"))
+        );
     }
 
     #[test]

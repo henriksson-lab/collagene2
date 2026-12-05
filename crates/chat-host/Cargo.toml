@@ -1,0 +1,17 @@
+[package]
+name = "collagene-chat-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+collagene-chat-protocol = { path = "../chat-protocol" }
+collagene-model = { path = "../model" }
+collagene-core = { path = "../core", default-features = false }
+collagene-mcp = { path = "../mcp" }
+serde.workspace = true
+serde_json.workspace = true
+reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls", "json"] }
+rmcp = { version = "=3.11.0", default-features = false, features = ["client", "server", "transport-io"] }
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time"] }

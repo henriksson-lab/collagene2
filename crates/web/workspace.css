@@ -5,6 +5,36 @@
 .workspace-shell .library-hidden .document-explorer { display:none; }
 .workspace-shell main { padding:0; background:#fff; }
 .active-document { display:flex; flex-direction:column; min-width:0; min-height:0; flex:1; }
+.document-chat-layout {
+ display:flex; flex:1; min-width:0; min-height:0; overflow:hidden;
+}
+.document-editor-region {
+ display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; overflow:auto;
+}
+.document-chat-layout.chat-open {
+ display:grid;
+ grid-template-columns:minmax(0,var(--chat-editor-fr,.5fr)) 6px minmax(280px,var(--chat-panel-fr,.5fr));
+}
+.document-chat-pane { min-width:0; min-height:0; overflow:hidden; }
+.document-chat-pane[hidden] { display:none; }
+.chat-toggle.active { background:#edf2fc; color:#3157b7; }
+@media(min-width:1100px) {
+ .workspace-shell .chat-open .editor-grid {
+  grid-template-columns:minmax(0,var(--sequence-fr,524fr)) 6px minmax(0,var(--map-fr,476fr)) 42px;
+ }
+ .workspace-shell .chat-open .editor-grid.sequence-only,
+ .workspace-shell .chat-open .editor-grid.map-only { grid-template-columns:minmax(0,1fr) 42px; }
+}
+@media(min-width:851px) and (max-width:1099px) {
+ .workspace-shell .chat-open .editor-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px; }
+ .workspace-shell .chat-open .editor-grid.sequence-only,
+ .workspace-shell .chat-open .editor-grid.map-only { grid-template-columns:minmax(0,1fr) 42px; }
+}
+@media(max-width:850px) {
+ .document-chat-layout.chat-open { grid-template-columns:minmax(0,1fr); overflow:auto; }
+ .document-chat-layout.chat-open .document-editor-region { min-height:420px; }
+ .document-chat-layout.chat-open .document-chat-pane { min-height:380px; }
+}
 .annotation-layout-note { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 12px; border-bottom:1px solid #e4e9e7; background:#fafbf8; font-size:11px; color:#64776c; flex:none; }
 .annotation-layout-note .text-tool { font-size:11px; padding:4px 6px; flex:none; }
 .annotation-row-controls { display:flex; flex-wrap:wrap; gap:12px; }

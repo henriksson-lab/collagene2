@@ -1321,6 +1321,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "collagene-chat-host"
+version = "0.0.4"
+dependencies = [
+ "collagene-chat-protocol",
+ "collagene-core",
+ "collagene-mcp",
+ "collagene-model",
+ "reqwest 0.12.28",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "collagene-chat-protocol"
+version = "0.0.4"
+dependencies = [
+ "collagene-model",
+ "postcard",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "collagene-core"
 version = "0.0.4"
 dependencies = [
@@ -1737,6 +1762,8 @@ dependencies = [
  "collagene-accounts",
  "collagene-analysis-host",
  "collagene-analysis-transport",
+ "collagene-chat-host",
+ "collagene-chat-protocol",
  "collagene-core",
  "collagene-lab-library",
  "collagene-library-host",
@@ -1846,6 +1873,7 @@ dependencies = [
  "collagene-analysis-transport",
  "collagene-antibody-numbering",
  "collagene-assembly-standards",
+ "collagene-chat-protocol",
  "collagene-core",
  "collagene-design-exchange",
  "collagene-desktop-protocol",

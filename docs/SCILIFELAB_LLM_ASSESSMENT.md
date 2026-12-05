@@ -1,9 +1,11 @@
 # SciLifeLab LLM: context-first experiments and integration plan
 
-Updated 2026-12-05. This is a proposed evaluation and next-phase design, not an
-inference result. No model requests were made or credential values read for this
-assessment. The user expects variable model quality; the main question is how
-Collagene should provide relevant context, not whether an LLM can produce text.
+Updated 2026-12-05. This document contains the integration design and evaluation
+plan; actual pilot findings are recorded in the
+[tool-discovery report](experiments/SCILIFELAB_TOOL_DISCOVERY.md). Following that
+pilot, the user selected `Qwen3-235B-A22B` for the GUI integration. The web chat
+uses the native host described below. The main question remains how Collagene should
+provide relevant context, not whether an LLM can produce text.
 
 ## Start with the current plasmid
 
@@ -229,6 +231,12 @@ Do not require every model to author a large low-level graph in the first pilot.
 
 ## How the model gets tools
 
+The [development tool-discovery pilot](experiments/SCILIFELAB_TOOL_DISCOVERY.md)
+compares focused tools supplied upfront with category-based discovery. Discovery
+takes only `category`; a static mapping supplies that group's schemas on the next
+request. There is no `task` argument or semantic routing layer. The pilot records
+actual tool calls, provider token usage and native sequence findings.
+
 MCP is an interface used by the host, not a language the model must speak.
 A small native Rust harness can:
 
@@ -259,35 +267,38 @@ session. Full lab-library search needs a separate thin query boundary. Existing
 WebMCP already exposes current editor pins and bounded reads/navigation, but
 browser WebMCP availability is not a dependency for the built-in Rust harness.
 
-## Proposed chat and settings
+## Chat and settings
 
-An AI button in the document toolbar shows/hides chat. Opening it divides the
-central plasmid view vertically: document on the left, conversation on the right,
-initially about half each, with a draggable divider. Keep the existing sequence/map
-controls. The compact visible context identifies the plasmid/selection, not hashes
-or JSON. Answers can link to highlights; proposed cloning changes appear as
-reviewable candidates rather than silently changing the shared library.
+The initial web implementation has an **AI** toolbar button, a resizable split
+beside the sequence/map editor, and a dedicated **Settings → AI** page. Questions
+automatically bind the current molecule, selected interval and annotation;
+document changes reset the conversation. The backend imports that exact native
+document into an isolated MCP session and exposes the category-based read-only
+tools. API credentials remain on the server. The browser/server boundary uses
+the bounded binary `chat-protocol` crate; inference and native tools live in
+`chat-host`. See [server configuration](LAB_SERVER_SETUP.md#optional-ai-chat).
 
-Add a dedicated AI settings page when this feature exists. It should contain the
-provider endpoint, model, credential configuration and a connection/model-list
-check. Keep normal Collagene user authentication separate from the model provider's
-API credential. Server mode keeps the provider key in trusted server configuration;
-Tauri can use native credential storage. No shared key belongs in WASM or archives.
-A lab credential versus per-user credentials is a deployment choice to resolve
-before implementation. Do not restore an empty generic Configuration page merely
-to hold placeholders.
+This first interface supports questions and discussion, including suggested
+cloning approaches. It does not write or save cloning workflows. Desktop chat
+through a connected lab and workflow-changing tool actions remain future work.
 
-The 0.0.4 release remains the existing application; this chat/harness work is the
-next phase. No new runtime provider integration is claimed by this document.
+The split initially assigns half the width to each side. Provider settings use a
+shared lab credential managed by administrators, separate from Collagene user
+authentication. No provider key belongs in WASM or sequence archives.
+
+Future additions can include answer-linked highlights, reviewable cloning
+candidates, model discovery in settings and native desktop credential storage.
+The tagged 0.0.4 release predates this integration.
 
 ## Provider evidence and what is not established
 
 The scraper uses `GET /models` and `POST /chat/completions` at the documented
 OpenAI-compatible SciLifeLab endpoint, with a configured model and Bearer key.
-Its notes name `gemma3-27b` and `Qwen3.6-35B-A3B-FP8`; these are historical local
-configuration names, not an authenticated current model discovery result. Select
-actual available models before running the pilot, and record their returned IDs
-and relevant generation settings. No model's cloning accuracy has been measured.
+The pilot used authenticated model discovery and tested the returned IDs
+`Qwen/Qwen3.8-27B` and `Qwen3-235B-A22B`. Its reports record model settings and
+provider token usage. The larger model completed four conversations across two
+synthetic reading-frame fixtures. No model's cloning-planning accuracy or useful
+context-length limit has been measured.
 
 Public SciLifeLab deployment files describe Open WebUI/vLLM, and a configured
 Qwen backend enables automatic tool choice with a tool parser. Their workshop

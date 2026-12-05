@@ -4,6 +4,7 @@ mod access;
 mod account_http;
 mod analysis;
 mod assets;
+mod chat;
 mod hosted_mcp;
 mod identity;
 use access::Credential;
@@ -176,6 +177,7 @@ struct Inner {
     analysis: collagene_analysis_host::Host,
     analysis_ingress: Arc<Semaphore>,
     analysis_permits: Arc<Semaphore>,
+    chat: chat::Chat,
     database: Mutex<Library>,
     access: LabAccess,
     members: AccessControl,
@@ -234,6 +236,7 @@ impl ServerState {
             analysis: collagene_analysis_host::Host::default(),
             analysis_ingress: Arc::new(Semaphore::new(4)),
             analysis_permits: Arc::new(Semaphore::new(2)),
+            chat: chat::Chat::disabled(),
             source: Box::new(move |request, access, cancellation| {
                 let gateway = gateway.clone();
                 Box::pin(async move { gateway.execute(request, Some(access), cancellation).await })
@@ -274,6 +277,25 @@ impl ServerState {
             inner.access.lab_id().as_str().to_owned(),
             inner.origin.clone(),
         )?);
+        Ok(self)
+    }
+
+    /// Configure AI before sharing this state. Its saved credentials remain in
+    /// the private server storage directory, separate from public static assets.
+    pub fn with_chat(
+        mut self,
+        config: collagene_chat_host::Config,
+        storage_root: &std::path::Path,
+    ) -> Result<Self> {
+        let inner = Arc::get_mut(&mut self.0).ok_or(Error::Configuration(
+            "configure AI before sharing server state",
+        ))?;
+        if inner.assets.overlaps_root(&storage_root.canonicalize()?) {
+            return Err(Error::Configuration(
+                "AI storage and asset roots must be separate",
+            ));
+        }
+        inner.chat = chat::Chat::open(config, storage_root)?;
         Ok(self)
     }
 
@@ -440,6 +462,7 @@ pub fn router(state: ServerState) -> Router {
         .route("/auth/oidc/callback", get(account_http::sso_callback))
         .route("/auth/oidc/complete", get(account_http::sso_complete))
         .route(collagene_analysis_transport::PATH, post(analysis::request))
+        .route(collagene_chat_protocol::PATH, post(chat::request))
         .route(
             collagene_analysis_transport::metadata::PATH,
             get(analysis::metadata),

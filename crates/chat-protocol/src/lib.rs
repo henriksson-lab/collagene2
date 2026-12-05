@@ -1,0 +1,363 @@
+//! Bounded binary chat boundary. Credentials travel only in administrator configuration.
+use collagene_model::Molecule;
+use serde::{Deserialize, Serialize};
+
+pub const PATH: &str = "/api/chat";
+pub const MEDIA_TYPE: &str = "application/vnd.collagene.chat";
+pub const MAX_REQUEST_BYTES: usize = 16 << 20;
+pub const MAX_RESPONSE_BYTES: usize = 128 << 10;
+pub const MAX_MESSAGES: usize = 12;
+pub const MAX_MESSAGE_BYTES: usize = 8192;
+pub const MAX_SEQUENCE_BASES: usize = 1_000_000;
+const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x01";
+const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x01";
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Chat request exceeds its size limit")]
+    TooLarge,
+    #[error("Unsupported chat encoding")]
+    Version,
+    #[error("Invalid chat request")]
+    Invalid,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Role {
+    User,
+    Assistant,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Message {
+    pub role: Role,
+    #[serde(deserialize_with = "message_text")]
+    pub content: String,
+}
+
+// Deliberately no Debug: Configure can carry a provider credential.
+#[derive(Clone, Serialize, Deserialize)]
+pub enum Request {
+    Settings,
+    Configure {
+        #[serde(deserialize_with = "endpoint_text")]
+        endpoint: String,
+        #[serde(deserialize_with = "model_text")]
+        model: String,
+        #[serde(deserialize_with = "key_text")]
+        api_key: Option<String>,
+        enabled: bool,
+    },
+    Chat {
+        molecule: Molecule,
+        selection: Option<(usize, usize)>,
+        selected_feature: Option<usize>,
+        #[serde(deserialize_with = "message_rows")]
+        messages: Vec<Message>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settings {
+    #[serde(deserialize_with = "endpoint_text")]
+    pub endpoint: String,
+    #[serde(deserialize_with = "model_text")]
+    pub model: String,
+    pub configured: bool,
+    pub enabled: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Response {
+    Settings(Settings),
+    Answer {
+        #[serde(deserialize_with = "message_text")]
+        message: String,
+        #[serde(deserialize_with = "model_text")]
+        model: String,
+        #[serde(deserialize_with = "tool_rows")]
+        tools_used: Vec<String>,
+    },
+    Failed {
+        #[serde(deserialize_with = "message_text")]
+        message: String,
+    },
+}
+
+pub fn validate_chat(
+    molecule: &Molecule,
+    selection: Option<(usize, usize)>,
+    selected_feature: Option<usize>,
+    messages: &[Message],
+) -> Result<(), Error> {
+    molecule.validate().map_err(|_| Error::Invalid)?;
+    if molecule.sequence.len() > MAX_SEQUENCE_BASES || molecule.features.len() > 4096 {
+        return Err(Error::TooLarge);
+    }
+    if selection.is_some_and(|(start, end)| start > end || end > molecule.sequence.len())
+        || selected_feature.is_some_and(|index| index >= molecule.features.len())
+        || messages.is_empty()
+        || messages.len() > MAX_MESSAGES
+        || messages
+            .last()
+            .is_none_or(|message| message.role != Role::User)
+    {
+        return Err(Error::Invalid);
+    }
+    let mut total = 0usize;
+    for (index, message) in messages.iter().enumerate() {
+        if message.content.trim().is_empty()
+            || message.content.len() > MAX_MESSAGE_BYTES
+            || (index > 0 && messages[index - 1].role == message.role)
+        {
+            return Err(Error::Invalid);
+        }
+        total = total
+            .checked_add(message.content.len())
+            .ok_or(Error::TooLarge)?;
+    }
+    if messages[0].role != Role::User || total > 32 << 10 {
+        return Err(Error::TooLarge);
+    }
+    Ok(())
+}
+
+impl Request {
+    pub fn validate(&self) -> Result<(), Error> {
+        match self {
+            Self::Settings => Ok(()),
+            Self::Configure {
+                endpoint,
+                model,
+                api_key,
+                ..
+            } => {
+                if endpoint.len() > 2048
+                    || model.len() > 256
+                    || api_key.as_ref().is_some_and(|key| key.len() > 8192)
+                {
+                    Err(Error::TooLarge)
+                } else {
+                    Ok(())
+                }
+            }
+            Self::Chat {
+                molecule,
+                selection,
+                selected_feature,
+                messages,
+            } => validate_chat(molecule, *selection, *selected_feature, messages),
+        }
+    }
+}
+
+impl Response {
+    fn validate(&self) -> Result<(), Error> {
+        match self {
+            Self::Settings(settings) => {
+                if settings.endpoint.len() > 2048 || settings.model.len() > 256 {
+                    return Err(Error::TooLarge);
+                }
+            }
+            Self::Answer {
+                message,
+                model,
+                tools_used,
+            } => {
+                if message.len() > MAX_MESSAGE_BYTES
+                    || model.len() > 256
+                    || tools_used.len() > 32
+                    || tools_used.iter().any(|tool| tool.len() > 128)
+                {
+                    return Err(Error::TooLarge);
+                }
+            }
+            Self::Failed { message } => {
+                if message.len() > MAX_MESSAGE_BYTES {
+                    return Err(Error::TooLarge);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+pub fn encode_request(request: &Request) -> Result<Vec<u8>, Error> {
+    request.validate()?;
+    encode(REQUEST_MAGIC, request, MAX_REQUEST_BYTES)
+}
+pub fn decode_request(bytes: &[u8]) -> Result<Request, Error> {
+    let request: Request = decode(REQUEST_MAGIC, bytes, MAX_REQUEST_BYTES)?;
+    request.validate()?;
+    Ok(request)
+}
+pub fn encode_response(response: &Response) -> Result<Vec<u8>, Error> {
+    response.validate()?;
+    encode(RESPONSE_MAGIC, response, MAX_RESPONSE_BYTES)
+}
+pub fn decode_response(bytes: &[u8]) -> Result<Response, Error> {
+    let response: Response = decode(RESPONSE_MAGIC, bytes, MAX_RESPONSE_BYTES)?;
+    response.validate()?;
+    Ok(response)
+}
+fn encode(magic: &[u8], value: &impl Serialize, max: usize) -> Result<Vec<u8>, Error> {
+    let payload = postcard::to_allocvec(value).map_err(|_| Error::Invalid)?;
+    if payload.len().saturating_add(magic.len()) > max {
+        return Err(Error::TooLarge);
+    }
+    let mut bytes = Vec::with_capacity(magic.len() + payload.len());
+    bytes.extend_from_slice(magic);
+    bytes.extend(payload);
+    Ok(bytes)
+}
+fn decode<T: serde::de::DeserializeOwned>(
+    magic: &[u8],
+    bytes: &[u8],
+    max: usize,
+) -> Result<T, Error> {
+    if bytes.len() > max {
+        return Err(Error::TooLarge);
+    }
+    let payload = bytes.strip_prefix(magic).ok_or(Error::Version)?;
+    let (value, rest) = postcard::take_from_bytes(payload).map_err(|_| Error::Invalid)?;
+    if !rest.is_empty() {
+        return Err(Error::Invalid);
+    }
+    Ok(value)
+}
+
+fn bounded_text<'de, D: serde::Deserializer<'de>, const N: usize>(
+    d: D,
+) -> Result<String, D::Error> {
+    struct Bounded<const N: usize>;
+    impl<'de, const N: usize> serde::de::Visitor<'de> for Bounded<N> {
+        type Value = String;
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            write!(f, "at most {N} UTF-8 bytes")
+        }
+        fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<String, E> {
+            if value.len() > N {
+                return Err(E::custom("Chat text exceeds its bound"));
+            }
+            Ok(value.to_owned())
+        }
+    }
+    d.deserialize_str(Bounded::<N>)
+}
+fn message_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    bounded_text::<D, MAX_MESSAGE_BYTES>(d)
+}
+fn endpoint_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    bounded_text::<D, 2048>(d)
+}
+fn model_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    bounded_text::<D, 256>(d)
+}
+fn key_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    #[derive(Deserialize)]
+    struct Key(#[serde(deserialize_with = "secret_text")] String);
+    fn secret_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+        bounded_text::<D, 8192>(d)
+    }
+    Ok(Option::<Key>::deserialize(d)?.map(|key| key.0))
+}
+fn bounded_rows<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>, const N: usize>(
+    d: D,
+) -> Result<Vec<T>, D::Error> {
+    struct Rows<T, const N: usize>(std::marker::PhantomData<T>);
+    impl<'de, T: Deserialize<'de>, const N: usize> serde::de::Visitor<'de> for Rows<T, N> {
+        type Value = Vec<T>;
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            write!(f, "at most {N} rows")
+        }
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Vec<T>, A::Error> {
+            if seq.size_hint().is_some_and(|size| size > N) {
+                return Err(serde::de::Error::custom("Chat row bound exceeded"));
+            }
+            let mut rows = Vec::new();
+            while let Some(row) = seq.next_element()? {
+                if rows.len() == N {
+                    return Err(serde::de::Error::custom("Chat row bound exceeded"));
+                }
+                rows.push(row);
+            }
+            Ok(rows)
+        }
+    }
+    d.deserialize_seq(Rows::<T, N>(std::marker::PhantomData))
+}
+fn message_rows<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Message>, D::Error> {
+    bounded_rows::<D, Message, MAX_MESSAGES>(d)
+}
+fn tool_rows<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
+    #[derive(Deserialize)]
+    struct Tool(#[serde(deserialize_with = "tool_text")] String);
+    fn tool_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+        bounded_text::<D, 128>(d)
+    }
+    Ok(bounded_rows::<D, Tool, 32>(d)?
+        .into_iter()
+        .map(|tool| tool.0)
+        .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn request() -> Request {
+        Request::Chat {
+            molecule: Molecule::dna("p", "ATGGCTTAA", collagene_model::Topology::Circular).unwrap(),
+            selection: Some((3, 3)),
+            selected_feature: None,
+            messages: vec![Message {
+                role: Role::User,
+                content: "Is the selection in frame?".into(),
+            }],
+        }
+    }
+    #[test]
+    fn current_frame_roundtrips_and_rejects_other_versions_and_suffixes() {
+        let bytes = encode_request(&request()).unwrap();
+        assert!(matches!(
+            decode_request(&bytes).unwrap(),
+            Request::Chat {
+                selection: Some((3, 3)),
+                ..
+            }
+        ));
+        let mut wrong = bytes.clone();
+        wrong[REQUEST_MAGIC.len() - 1] = 2;
+        assert!(matches!(decode_request(&wrong), Err(Error::Version)));
+        let mut suffixed = bytes;
+        suffixed.push(0);
+        assert!(decode_request(&suffixed).is_err());
+    }
+    #[test]
+    fn malicious_history_lengths_are_rejected_on_decode() {
+        let mut request = request();
+        if let Request::Chat { messages, .. } = &mut request {
+            *messages = (0..13)
+                .map(|index| Message {
+                    role: if index % 2 == 0 {
+                        Role::User
+                    } else {
+                        Role::Assistant
+                    },
+                    content: "x".into(),
+                })
+                .collect();
+        }
+        let payload = postcard::to_allocvec(&request).unwrap();
+        let bytes = [REQUEST_MAGIC, payload.as_slice()].concat();
+        assert!(decode_request(&bytes).is_err());
+        if let Request::Chat { messages, .. } = &mut request {
+            *messages = vec![Message {
+                role: Role::User,
+                content: "x".repeat(MAX_MESSAGE_BYTES + 1),
+            }];
+        }
+        let payload = postcard::to_allocvec(&request).unwrap();
+        assert!(decode_request(&[REQUEST_MAGIC, payload.as_slice()].concat()).is_err());
+    }
+}

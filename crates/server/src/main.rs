@@ -173,6 +173,30 @@ async fn run() -> Result<()> {
             }
             let mut state =
                 ServerState::new(database, access, members, &config.origin, assets, limits)?;
+            let mut chat = collagene_chat_host::Config::default();
+            chat.enabled = config.chat.is_some();
+            if let Some(settings) = config.chat {
+                if let Some(endpoint) = settings.endpoint {
+                    chat.endpoint = endpoint;
+                }
+                if let Some(model) = settings.model {
+                    chat.model = model;
+                }
+                if let Some(enabled) = settings.enabled {
+                    chat.enabled = enabled;
+                }
+                chat.api_key = if let Some(path) = settings.key_file {
+                    if path.canonicalize()?.starts_with(&assets_root) {
+                        return Err(Error::Configuration(
+                            "AI credentials must be outside static assets",
+                        ));
+                    }
+                    Some(private_text(&path, 8192)?)
+                } else {
+                    std::env::var("SCILIFELAB_API_KEY").ok()
+                };
+            }
+            state = state.with_chat(chat, &root)?;
             if let Some(path) = &config.mcp_storage_root {
                 let mcp_root = collagene_local_storage::StorageRoot::existing(path)?;
                 state = state.with_hosted_mcp(mcp_root, Default::default())?;

@@ -1,0 +1,20 @@
+//! Current-document AI conversation; inference and credentials stay on the host.
+mod client;
+mod divider;
+mod panel;
+mod settings;
+
+pub(crate) use divider::ChatDivider;
+pub(crate) use panel::ChatPanel;
+pub(crate) use settings::AiSettings;
+
+use leptos::prelude::{ArcRwSignal, Get, Update};
+thread_local! {
+    static SETTINGS_REVISION: ArcRwSignal<u64> = ArcRwSignal::new(0);
+}
+fn settings_revision() -> u64 {
+    SETTINGS_REVISION.with(|value| value.get())
+}
+fn settings_changed() {
+    SETTINGS_REVISION.with(|value| value.update(|value| *value = value.wrapping_add(1)));
+}

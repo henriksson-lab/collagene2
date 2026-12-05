@@ -5,6 +5,8 @@ pub(crate) mod ai;
 pub(crate) mod app;
 pub(crate) mod assembly;
 pub(crate) mod biology;
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod chat;
 pub(crate) mod cloning;
 pub(crate) mod genomes;
 pub(crate) mod history;

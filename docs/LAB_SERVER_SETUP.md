@@ -202,7 +202,7 @@ server {
         proxy_pass http://127.0.0.1:8082;
         proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-Proto https;
-        proxy_read_timeout 180s;
+        proxy_read_timeout 300s;
         proxy_buffering off;
         # Do not log SSO callback query strings containing codes or state.
         access_log off;
@@ -411,6 +411,45 @@ IT copy that consistent set to protected backup storage, then restart the
 service. This avoids treating the library-only archive as an account backup.
 See [library backup and restore](LAB_LIBRARY_BACKUP.md). Test recovery into a
 separate directory before relying on backups; do not overwrite a live database.
+
+## Optional AI chat
+
+An administrator can enable the assistant in **Settings → AI**. The initial
+provider is SciLifeLab OpenLLM, using `Qwen3-235B-A22B`. Enter the API key there;
+the browser sends it to your Collagene server, which keeps it in the private
+`ai-chat.json` file under `storage_root`. The key is never returned to browsers.
+Leaving the key blank when editing settings keeps the current key. These saved
+settings survive restarts and take precedence over startup AI settings.
+
+For deployment without entering credentials in the GUI, add an optional object
+to the server configuration:
+
+```json
+"chat": {
+  "endpoint": "https://openllm.scilifelab.se/api",
+  "model": "Qwen3-235B-A22B",
+  "key_file": "/etc/collagene/scilifelab-api-key",
+  "enabled": true
+}
+```
+
+The key file must be readable by the service account, owner-only (mode `0600` on
+Unix), and outside the public asset directory. When `chat` is present without
+`key_file`, the server reads `SCILIFELAB_API_KEY` from its environment. It never
+implicitly reads an operator's home directory. Without configured or saved AI
+settings, chat starts disabled.
+
+Questions send the current plasmid and selected region to the Collagene server.
+The server gives the selected model compact annotation context and lets it
+request read-only native sequence analyses. Relevant context and analysis
+results are sent to the configured external provider. Chat does not edit
+plasmids or save cloning workflows. The initial GUI supports discussion and
+sequence questions; workflow editing through chat is separate work.
+
+Include `ai-chat.json` with private configuration backups; the library-only
+backup command does not include credentials. Keep reverse-proxy read timeouts at
+least 300 seconds as in the nginx example above, since tool-assisted answers can
+take longer than a single model request.
 
 ## Update the installation
 

@@ -1,0 +1,12 @@
+[package]
+name = "collagene-chat-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+collagene-model = { path = "../model" }
+serde.workspace = true
+postcard.workspace = true
+thiserror.workspace = true

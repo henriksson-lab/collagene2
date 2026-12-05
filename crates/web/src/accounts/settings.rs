@@ -11,6 +11,7 @@ pub(crate) enum Section {
     Users,
     Access,
     Usage,
+    Ai,
 }
 impl Section {
     fn label(self) -> &'static str {
@@ -19,6 +20,7 @@ impl Section {
             Self::Users => "Users",
             Self::Access => "Access",
             Self::Usage => "Usage",
+            Self::Ai => "AI",
         }
     }
 }
@@ -168,8 +170,8 @@ pub(crate) fn SettingsPage(
     view! {<section class="settings-page" aria-label="Settings">
         <header class="settings-heading"><img src="/branding/collagene-mark.svg" width="30" height="30" alt="Collagene"/><h1>"Settings"</h1><button class="button secondary" on:click=move |_|context.settings.set(None)>"Back to workspace"</button></header>
         <div class="settings-layout">
-            <nav aria-label="Settings sections">{[Section::Users,Section::Access,Section::Storage,Section::Usage].into_iter().map(|item|view!{
-                <Show when=move ||match item {Section::Users=>!desktop&&context.is_administrator(),Section::Usage=>desktop||context.is_administrator(),Section::Storage=>desktop,Section::Access=>true}>
+            <nav aria-label="Settings sections">{[Section::Users,Section::Access,Section::Storage,Section::Usage,Section::Ai].into_iter().map(|item|view!{
+                <Show when=move ||match item {Section::Users=>!desktop&&context.is_administrator(),Section::Usage=>desktop||context.is_administrator(),Section::Storage=>desktop,Section::Access|Section::Ai=>true}>
                     <button class="settings-nav-item" class:active=move ||section.get()==item aria-current=move ||if section.get()==item{"page"}else{"false"} on:click=move |_|context.settings.set(Some(item))>{item.label()}</button>
                 </Show>
             }).collect_view()}</nav>
@@ -181,6 +183,7 @@ pub(crate) fn SettingsPage(
                     {children()}
                 </Show>
                 <Show when=move ||section.get()==Section::Users&&!desktop&&context.is_administrator()><super::view::UsersView/></Show>
+                <Show when=move ||section.get()==Section::Ai><crate::chat::AiSettings/></Show>
                 <Show when=move ||section.get()==Section::Access>
                     <h2>"Access"</h2>
                     <Show when=move ||desktop><p>"Desktop documents are stored locally. Configure a database connection to share them."</p><button class="button secondary" on:click=move |_|{context.settings.set(None);on_databases.run(());}>"Database connections"</button></Show>

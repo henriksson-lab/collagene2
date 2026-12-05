@@ -53,6 +53,57 @@ Cache keys must include the source/event, relevant annotation state and analysis
 options. Identical DNA with a different coding offset or genetic code can need a
 different answer. Old tool results are not refreshed just by restating them in chat.
 
+## Practical context size: measure the useful limit
+
+A deployment's hard token window is not a quality guarantee. Relevant-fact
+placement and distracting material can matter before the hard limit. Published
+[NoLiMa results](https://github.com/adobe-research/NoLiMa) for Gemma 3 27B decline
+from 73.3% at 1K tokens to 48.1% at 4K and 32.7% at 8K on a semantic-retrieval task.
+Those results are not a plasmid evaluation or a measurement of the SciLifeLab
+instance. [Lost in the Middle](https://aclanthology.org/2024.tacl-1.9/) also
+illustrates sensitivity to where relevant information is placed.
+
+For an initial engineering budget, aim at roughly 2–4K total input tokens for a
+focused plasmid question, expanding only for a demonstrated need. This is a
+starting point to test, not a measured safe limit or a universal threshold.
+Count the system prompt, conversation history, tool definitions and results, not
+just the plasmid summary. Reserve room for tool turns and the selected model's
+generation/reasoning needs. Use the actual tokenizer or reported token usage;
+bytes, words and base pairs are not interchangeable with tokens.
+
+The full CDS report should stay on the host. Extract the few relevant facts:
+frame/coding qualifiers, internal-stop count, terminal stop, trailing bases,
+reference agreement and local junction findings. Fetch a peptide/sequence window
+only if useful. Do not send the whole report merely because it contains those fields.
+
+A local metadata-only inventory of the existing MCP executable found 256 tools
+and about 1.8 MB of compact tool-list JSON (about 1.65 MB of input schemas alone).
+The `translate_cds` input schema is 594 bytes, whereas `propose_overlap_assembly`
+is about 38.6 KB and `propose_plan` about 62.4 KB. These are byte measurements,
+not model-token counts. No documents were imported or inference requests made.
+The operational inventory is
+`/big/temp/collagene2-llm-tool-context-inventory.json`.
+
+Consequently, a fixed tool count is not a sufficient budget. A frame question can
+start with a couple of relevant tools and a compact analysis card. A cloning task
+should expose its current stage/high-level operations, rather than every possible
+low-level plan variant at once. The harness may discover the full MCP catalog
+without putting the full catalog into the model's prompt.
+
+Add a small load experiment on two representative questions: keep the relevant
+facts fixed, then increase realistic surrounding annotations/history to roughly
+1K, 2K, 4K, 8K and 16K input tokens where supported. Inspect whether the model
+still uses the decisive facts and respects the same constraints. On one longer
+case, move the decisive finding from near the question into the middle to check
+position effects. This separates missing information from distraction/context
+length. It is not a required full matrix over all 80 questions.
+
+Rebuild a compact working context between turns instead of appending every full
+report forever. Preserve confirmed user decisions and exact current references;
+recompute source-dependent facts after edits. Record the first useful degradation
+point for the actual model/task, rather than presenting its advertised window as
+a safe operating budget.
+
 ## Worked example: “Does gene XXX appear to be in frame?”
 
 1. Resolve XXX to its gene/CDS annotation. A gene feature is not automatically an

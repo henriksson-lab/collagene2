@@ -35,7 +35,14 @@ mod tests {
     use collagene_library_sharing::Selection;
     use collagene_model::{Molecule, Topology};
     pub(super) fn fixture() -> Workspace {
-        let raw=br#"{"@context":{"sbol":"http://sbols.org/v3#"},"@graph":[{"@id":"https://private.invalid/original","@type":"https://private.invalid/Activity","https://private.invalid/note":"LOCAL-ORIGINAL-MUST-SURVIVE"}]}"#.to_vec();
+        let raw=serde_json::to_vec(&serde_json::json!({
+            "@context":{"sbol":"http://sbols.org/v3#"},
+            "@graph":[
+                {"@id":"https://private.invalid/c","@type":"sbol:Component","sbol:hasNamespace":{"@id":"https://private.invalid"},"sbol:type":[{"@id":collagene_design_exchange::DNA},{"@id":collagene_design_exchange::LINEAR}],"sbol:hasSequence":{"@id":"https://private.invalid/s"}},
+                {"@id":"https://private.invalid/s","@type":"sbol:Sequence","sbol:hasNamespace":{"@id":"https://private.invalid"},"sbol:encoding":{"@id":collagene_design_exchange::NUCLEIC_ENCODING},"sbol:elements":"AGTCCGATGCTACGTAGGACTTCAGACCTGTAGATCGTCA"},
+                {"@id":"https://private.invalid/original","@type":"https://private.invalid/Activity","https://private.invalid/note":"LOCAL-ORIGINAL-MUST-SURVIVE"}
+            ]
+        })).unwrap();
         let mut molecule = Molecule::dna(
             "Offline plasmid",
             "AGTCCGATGCTACGTAGGACTTCAGACCTGTAGATCGTCA",
@@ -56,7 +63,7 @@ mod tests {
         );
         molecule.metadata.insert(
             "sbol:exchange_profile".into(),
-            "collagene-sbol-3.1-structural-jsonld-1".into(),
+            collagene_design_exchange::PROFILE.into(),
         );
         let mut workspace = Workspace::from_documents(
             "Private local work",
@@ -88,6 +95,17 @@ mod tests {
         };
         let closure =
             collagene_library_sharing::project_private_document_closure(&w, &selection).unwrap();
+        assert_eq!(closure.workspace.documents.len(), 1);
+        assert!(
+            closure
+                .workspace
+                .attachments
+                .values()
+                .any(|attachment| attachment.kind
+                    == collagene_library_sharing::SBOL_SOURCE_ATTACHMENT_KIND
+                    && String::from_utf8_lossy(&attachment.bytes)
+                        .contains("LOCAL-ORIGINAL-MUST-SURVIVE"))
+        );
         let bytes = workspace::save_workspace(&closure.workspace).unwrap();
         wire::Payload {
             kind: wire::PayloadKind::WorkspaceArchive,

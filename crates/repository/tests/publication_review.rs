@@ -304,10 +304,26 @@ fn approved_subset_survives_restart_lost_reply_and_fresh_native_material_replay(
     let local = workspace::load_workspace(&local.bytes).unwrap();
     assert!(local.attachments.contains_key(&original));
     assert!(
-        local
+        !local
             .documents
             .iter()
-            .any(|d| local.revisions[&d.head].name == "UNRELATED PRIVATE PLASMID")
+            .any(|d| local.revisions[&d.head].name == "UNRELATED PRIVATE PLASMID"),
+        "A private record must not retain an unrelated open plasmid"
+    );
+    assert!(
+        w.documents
+            .iter()
+            .any(|d| w.revisions[&d.head].name == "UNRELATED PRIVATE PLASMID"),
+        "The fixture must exercise exclusion of an actual unrelated source"
+    );
+    assert_eq!(
+        run_material::reconstruct(&local, &origin)
+            .unwrap()
+            .reference()
+            .sequence
+            .as_str(),
+        DNA,
+        "The private record must retain its exact causal source history"
     );
 }
 #[test]

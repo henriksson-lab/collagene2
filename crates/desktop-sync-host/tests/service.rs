@@ -797,6 +797,28 @@ fn clone_and_explicit_pull_preserve_private_branches_and_durable_native_bookmark
         durable::Applied::Saved { document, .. } => document,
         other => panic!("{other:?}"),
     };
+    let saved_private =
+        workspace::load_workspace(&other.open_document(&id, None).unwrap().bytes).unwrap();
+    let saved_selected = saved_private
+        .documents
+        .iter()
+        .find(|document| document.id == "document-1")
+        .unwrap();
+    assert!(!private.documents[0].undo.is_empty());
+    assert!(
+        saved_selected.undo.is_empty(),
+        "Record closure excludes editor Undo navigation"
+    );
+    for event in &private.history {
+        assert!(
+            saved_private
+                .history
+                .iter()
+                .any(|saved| serde_json::to_value(saved).unwrap()
+                    == serde_json::to_value(event).unwrap()),
+            "The saved private record must retain its selected ancestry"
+        );
+    }
     let mut original = Repository::open(&disk.0).unwrap();
     let mut changed = base();
     edit(
@@ -971,7 +993,22 @@ fn clone_and_explicit_pull_preserve_private_branches_and_durable_native_bookmark
         event.as_ref().map(|e| e.as_str()),
         pin.head_event.as_deref()
     );
-    assert_eq!(*undo_count, private.documents[0].undo.len() as u32);
+    assert_eq!(*undo_count, saved_selected.undo.len() as u32);
+    let bookmarked = clone_service
+        .repository()
+        .open_document(&id, Some(&current.head.id))
+        .unwrap();
+    let bookmarked = workspace::load_workspace(&bookmarked.bytes).unwrap();
+    for original in &private.history {
+        assert!(
+            bookmarked
+                .history
+                .iter()
+                .any(|saved| serde_json::to_value(saved).unwrap()
+                    == serde_json::to_value(original).unwrap()),
+            "The bookmarked old revision must preserve its exact event history after checkout"
+        );
+    }
     assert_eq!(
         incoming_revision.as_str(),
         selection(&changed, "document-1").revision

@@ -11,7 +11,7 @@ fn request() -> wire::RequestEnvelope {
     }
 }
 #[test]
-fn appended_export_tags_and_small_frame_control_deferral_preserve_existing_protocol() {
+fn current_export_tag_and_small_frame_control_deferral_match_current_protocol() {
     let req = request();
     let bytes = wire::encode_request(&req).unwrap();
     assert_eq!(wire::decode_request(&bytes).unwrap(), req);
@@ -19,10 +19,10 @@ fn appended_export_tags_and_small_frame_control_deferral_preserve_existing_proto
     assert!(wire::decode_control(&bytes).unwrap().is_none());
     let ((_, _, tag), _) =
         postcard::take_from_bytes::<(u64, &str, u32)>(&bytes[wire::HEADER_BYTES..]).unwrap();
-    assert_eq!(tag, 11);
-    let mut old = req.clone();
-    old.command = wire::Command::Bootstrap;
-    let bytes = wire::encode_request(&old).unwrap();
+    assert_eq!(tag, 6);
+    let mut bootstrap = req.clone();
+    bootstrap.command = wire::Command::Bootstrap;
+    let bytes = wire::encode_request(&bootstrap).unwrap();
     assert!(!wire::export_request_hint(&bytes));
     let ((_, _, tag), _) =
         postcard::take_from_bytes::<(u64, &str, u32)>(&bytes[wire::HEADER_BYTES..]).unwrap();

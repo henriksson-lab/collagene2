@@ -243,7 +243,7 @@ mod tests {
         );
     }
     #[test]
-    fn authored_builder_without_a_route_survives_autosave_and_requires_fresh_resolution() {
+    fn authored_builder_without_a_route_survives_record_files_and_requires_fresh_resolution() {
         use crate::{
             cloning::overlap::profiles::OverlapMethod,
             planning::workflow::{self, BuilderMethod, Placement, overlap},
@@ -288,9 +288,16 @@ mod tests {
             workflow.validate().is_err(),
             "A pending draft must not pass implementation validation"
         );
+        let encoded_draft = workflow.encode().unwrap();
+        let decoded_draft = Workflow::decode(&encoded_draft).unwrap();
+        assert_eq!(
+            decoded_draft.fingerprint().unwrap(),
+            workflow.fingerprint().unwrap()
+        );
+        assert!(decoded_draft.plan.steps.is_empty());
         assert!(
-            workflow.encode().is_err(),
-            "A pending route is not an implemented workflow file"
+            decoded_draft.validate().is_err(),
+            "Saving a builder draft must not make it an implemented workflow"
         );
         let original = Session {
             documents: vec![Document { id: 21, workflow }],

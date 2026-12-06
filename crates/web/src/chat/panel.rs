@@ -15,7 +15,7 @@ pub(crate) fn ChatPanel(
     on_close: Callback<()>,
 ) -> impl IntoView {
     let tools = RwSignal::new(Vec::<ToolTrace>::new());
-    let tool_display = RwSignal::new(ToolDisplay::Brief);
+    let tool_display = RwSignal::new(ToolDisplay::Off);
     let show_counter = RwSignal::new(false);
     let messages = RwSignal::new(Vec::<wire::Message>::new());
     let conversation_id = RwSignal::new(None::<String>);
@@ -327,10 +327,7 @@ pub(crate) fn ChatPanel(
         reset_conversation.run(());
     });
     view! {<section class="ai-chat" aria-label="AI chat" on:contextmenu=move |event:web_sys::MouseEvent|event.stop_propagation()>
-        <header class="ai-chat-heading"><div><h2>"AI"</h2></div>
-            <button class="text-tool" disabled=move ||messages.with(Vec::is_empty)&&!busy.get()&&conversation_id.get().is_some() on:click=move |_|clear.run(())>"New chat"</button>
-            <button class="icon-button" aria-label="Close AI chat" title="Close AI chat" on:click=move |_|on_close.run(())>"×"</button>
-        </header>
+        <header class="ai-chat-heading"><h2>"AI"</h2>
         <div class="ai-model-controls">
             <select aria-label="AI model" disabled=move ||busy.get()||discovering.get()||available_models.with(Vec::is_empty)
                 prop:value=move ||selected_model.with(|selected| available_models.with(|available| available.iter().position(|(choice, _)| Some(choice)==selected.as_ref()).map(|index|index.to_string()).unwrap_or_default()))
@@ -347,6 +344,9 @@ pub(crate) fn ChatPanel(
             <label>"Tool calls "<select aria-label="AI tool-call display" prop:value=move ||tool_display.get().value() on:change=move|event|tool_display.set(ToolDisplay::from_value(&event_target_value(&event)))><option value="off">"Off"</option><option value="brief">"Brief"</option><option value="detailed">"Detailed"</option></select></label>
             <label><input type="checkbox" prop:checked=move ||show_counter.get() on:change=move|event|show_counter.set(event_target_checked(&event))/>" Counter"</label>
         </div>
+            <button class="text-tool" disabled=move ||messages.with(Vec::is_empty)&&!busy.get()&&conversation_id.get().is_some() on:click=move |_|clear.run(())>"New chat"</button>
+            <button class="icon-button" aria-label="Close AI chat" title="Close AI chat" on:click=move |_|on_close.run(())>"×"</button>
+        </header>
         <div class="ai-conversation" node_ref=transcript role="log" aria-live="polite" aria-busy=move ||busy.get().to_string()>
             {move ||messages.get().into_iter().map(|message| {
                 let user=message.role==wire::Role::User;

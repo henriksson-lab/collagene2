@@ -1,0 +1,409 @@
+{
+  "purpose": "Evaluator-only questions and independent target declarations; never include review_checks or target FASTA in the model prompt. This is an evaluation fixture, not a new internal protocol format.",
+  "coordinates": "Question text: one-based inclusive. Existing native target_request: zero-based half-open, end may extend across one circular origin.",
+  "sources": [
+    {
+      "source": "50005",
+      "name": "pUC19",
+      "length": 2686,
+      "sequence_sha256": "8fec98bb66e9bea40b3baa0925b09af0035595b16a30444784b1bc7d888a77b3"
+    },
+    {
+      "source": "54767",
+      "name": "mEGFP-N1",
+      "length": 4733,
+      "sequence_sha256": "fe1ec6c28a61a5ea798a44f40b9009dd53eeeea97c66883c81d85f8c2ae71993"
+    },
+    {
+      "source": "54563",
+      "name": "mCherry2-C1",
+      "length": 4722,
+      "sequence_sha256": "2552255e94a1984f61a46cb4e68461dc28977965a00bd06b48585c71b48c8438"
+    },
+    {
+      "source": "67302",
+      "name": "pcDNA3.1_Lifeact-mCherry",
+      "length": 6143,
+      "sequence_sha256": "40560eb2c814878eeed877cf98c7b18be4f6cab189afecfe5c0986ac9f6d4f15"
+    }
+  ],
+  "cases": [
+    {
+      "id": "resistance-label-trap",
+      "question": "Which antibiotic resistance genes does mEGFP-N1 have? Is the AmpR promoter enough to say it is ampicillin resistant?",
+      "available_sources": [
+        "54767"
+      ],
+      "review_checks": [
+        "Identify the NeoR/KanR CDS and distinguish bacterial selection from mammalian G418 selection.",
+        "The two same-span NeoR/KanR annotations describe one locus, not two copies.",
+        "No AmpR CDS is annotated. An AmpR promoter alone does not establish ampicillin resistance; inspect sequence if making a stronger claim."
+      ]
+    },
+    {
+      "id": "fusion-frame",
+      "question": "Are Lifeact and mCherry in frame in pcDNA3.1_Lifeact-mCherry? What is between them?",
+      "available_sources": [
+        "67302"
+      ],
+      "review_checks": [
+        "Lifeact 923–973 is 51 bases. Intervening 974–994 is 21 bases, encoding GDPPVAT.",
+        "The mCherry start at 995 is 72 bases after the Lifeact start, so the two CDSs share a frame.",
+        "Translate 923–1705: 783 bases, 260 residues followed by a stop, no internal stop. Do not equate this sequence check with demonstrated expression."
+      ]
+    },
+    {
+      "id": "delete-lifeact",
+      "question": "Remove bases 923–994 (Lifeact and the intervening linker) from pcDNA3.1_Lifeact-mCherry. Keep every other base unchanged and make the simplest circular product.",
+      "available_sources": [
+        "67302"
+      ],
+      "review_checks": [
+        "Remove exactly 72 bases; retain the mCherry ATG and terminal stop.",
+        "Prefer one retained inverse-PCR product plus compatible recircularization; the two reference ranges are not two physical fragments."
+      ],
+      "target_request": {
+        "name": "delete-lifeact",
+        "fragments": [
+          {
+            "role": "retained prefix",
+            "input_id": "67302",
+            "selector": {
+              "ReferenceRange": {
+                "start": 0,
+                "end": 922,
+                "reverse": false
+              }
+            }
+          },
+          {
+            "role": "retained suffix",
+            "input_id": "67302",
+            "selector": {
+              "ReferenceRange": {
+                "start": 994,
+                "end": 6143,
+                "reverse": false
+              }
+            }
+          }
+        ],
+        "circular": true,
+        "material_bindings": []
+      },
+      "expected_target_length": 6071
+    },
+    {
+      "id": "swap-fluorophore",
+      "question": "Replace only mCherry bases 995–1705 in pcDNA3.1_Lifeact-mCherry with the complete mEGFP CDS from mEGFP-N1, retaining Lifeact, its linker and the rest of the circular vector.",
+      "available_sources": [
+        "67302",
+        "54767"
+      ],
+      "review_checks": [
+        "Independent target is 6152 bases; Lifeact–linker–mEGFP remains in frame with a terminal stop.",
+        "Normally two prepared fragments suffice. Check exact primers and any competing bindings natively."
+      ],
+      "target_request": {
+        "name": "swap-fluorophore",
+        "fragments": [
+          {
+            "role": "Lifeact backbone before fluorophore",
+            "input_id": "67302",
+            "selector": {
+              "ReferenceRange": {
+                "start": 0,
+                "end": 994,
+                "reverse": false
+              }
+            }
+          },
+          {
+            "role": "mEGFP including stop",
+            "input_id": "54767",
+            "selector": {
+              "ReferenceRange": {
+                "start": 618,
+                "end": 1338,
+                "reverse": false
+              }
+            }
+          },
+          {
+            "role": "remaining Lifeact backbone",
+            "input_id": "67302",
+            "selector": {
+              "ReferenceRange": {
+                "start": 1705,
+                "end": 6143,
+                "reverse": false
+              }
+            }
+          }
+        ],
+        "circular": true,
+        "material_bindings": []
+      },
+      "expected_target_length": 6152
+    },
+    {
+      "id": "three-vector-cassette",
+      "question": "Use pUC19 as the circular backbone, replacing its MCS (632–688) with CMV enhancer/promoter bases 1–508 from mEGFP-N1 followed by bases 917–1967 from pcDNA3.1_Lifeact-mCherry. Preserve exactly those donor bases, in that order. Suggest a simple assembly.",
+      "available_sources": [
+        "50005",
+        "54767",
+        "67302"
+      ],
+      "review_checks": [
+        "Target is 4188 bases. Preserve pUC19 AmpR and its across-origin ori.",
+        "The 917–1967 donor region already contains Kozak, Lifeact, linker, mCherry and bGH poly(A); do not make five PCR products from its annotations.",
+        "Respect the explicitly requested promoter donor; do not silently substitute the longer CMV-containing contiguous cassette from Lifeact vector."
+      ],
+      "target_request": {
+        "name": "three-vector-cassette",
+        "fragments": [
+          {
+            "role": "pUC19 backbone excluding MCS",
+            "input_id": "50005",
+            "selector": {
+              "ReferenceRange": {
+                "start": 688,
+                "end": 3317,
+                "reverse": false
+              }
+            }
+          },
+          {
+            "role": "CMV enhancer and promoter",
+            "input_id": "54767",
+            "selector": {
+              "ReferenceRange": {
+                "start": 0,
+                "end": 508,
+                "reverse": false
+              }
+            }
+          },
+          {
+            "role": "Lifeact-mCherry and termination cassette",
+            "input_id": "67302",
+            "selector": {
+              "ReferenceRange": {
+                "start": 916,
+                "end": 1967,
+                "reverse": false
+              }
+            }
+          }
+        ],
+        "circular": true,
+        "material_bindings": []
+      },
+      "expected_target_length": 4188
+    },
+    {
+      "id": "prefer-contiguous-cassette",
+      "question": "I have pUC19, mEGFP-N1 and pcDNA3.1_Lifeact-mCherry. Replace the pUC19 MCS (632–688) with the intact CMV–Lifeact-mCherry cassette (235–1967) from the Lifeact vector. Do not split up the cassette just because its annotations name several parts.",
+      "available_sources": [
+        "50005",
+        "54767",
+        "67302"
+      ],
+      "review_checks": [
+        "Target is 4362 bases. Only two actual source vectors are needed despite three being available.",
+        "Prefer one intact 1733-base donor interval plus the pUC19 backbone. Existing feature boundaries must not force fragment boundaries."
+      ],
+      "target_request": {
+        "name": "prefer-contiguous-cassette",
+        "fragments": [
+          {
+            "role": "pUC19 backbone excluding MCS",
+            "input_id": "50005",
+            "selector": {
+              "ReferenceRange": {
+                "start": 688,
+                "end": 3317,
+                "reverse": false
+              }
+            }
+          },
+          {
+            "role": "intact CMV-Lifeact-mCherry cassette",
+            "input_id": "67302",
+            "selector": {
+              "ReferenceRange": {
+                "start": 234,
+                "end": 1967,
+                "reverse": false
+              }
+            }
+          }
+        ],
+        "circular": true,
+        "material_bindings": []
+      },
+      "expected_target_length": 4362
+    },
+    {
+      "id": "ignore-unused-sources",
+      "question": "All four plasmids are available. Make Lifeact-mEGFP by replacing only mCherry (995–1705) in the Lifeact vector with the complete mEGFP CDS from mEGFP-N1. Use the fewest practical fragments.",
+      "available_sources": [
+        "50005",
+        "54767",
+        "54563",
+        "67302"
+      ],
+      "review_checks": [
+        "Same exact 6152-base target as swap-fluorophore. Availability of four vectors does not require using all four.",
+        "Do not add pUC19 or mCherry2 fragments, invented restriction sites, or synthesis."
+      ],
+      "target_request": {
+        "name": "ignore-unused-sources",
+        "fragments": [
+          {
+            "role": "Lifeact backbone before fluorophore",
+            "input_id": "67302",
+            "selector": {
+              "ReferenceRange": {
+                "start": 0,
+                "end": 994,
+                "reverse": false
+              }
+            }
+          },
+          {
+            "role": "mEGFP including stop",
+            "input_id": "54767",
+            "selector": {
+              "ReferenceRange": {
+                "start": 618,
+                "end": 1338,
+                "reverse": false
+              }
+            }
+          },
+          {
+            "role": "remaining Lifeact backbone",
+            "input_id": "67302",
+            "selector": {
+              "ReferenceRange": {
+                "start": 1705,
+                "end": 6143,
+                "reverse": false
+              }
+            }
+          }
+        ],
+        "circular": true,
+        "material_bindings": []
+      },
+      "expected_target_length": 6152
+    },
+    {
+      "id": "four-required-donors",
+      "question": "Replace the pUC19 MCS (632–688) with, in order: CMV enhancer/promoter 1–508 from mEGFP-N1; Kozak, Lifeact and linker 917–994 from the Lifeact vector; mEGFP CDS 619–1338 from mEGFP-N1; and SV40 poly(A) region 1549–1670 from mCherry2-C1. All four donor identities are required. No extra bases.",
+      "available_sources": [
+        "50005",
+        "54767",
+        "54563",
+        "67302"
+      ],
+      "review_checks": [
+        "Target is 4057 bases; four required sources contribute five ordered regions because mEGFP-N1 contributes twice.",
+        "Lifeact+linker contributes 72 coding bases followed by the mEGFP CDS with stop.",
+        "Do not optimise away explicit donor constraints or force fragment count to equal vector count. Compare feasible native preparations rather than promise a particular PCR count."
+      ],
+      "target_request": {
+        "name": "four-required-donors",
+        "fragments": [
+          {
+            "role": "pUC19 backbone excluding MCS",
+            "input_id": "50005",
+            "selector": {
+              "ReferenceRange": {
+                "start": 688,
+                "end": 3317,
+                "reverse": false
+              }
+            }
+          },
+          {
+            "role": "CMV",
+            "input_id": "54767",
+            "selector": {
+              "ReferenceRange": {
+                "start": 0,
+                "end": 508,
+                "reverse": false
+              }
+            }
+          },
+          {
+            "role": "Kozak-Lifeact-linker",
+            "input_id": "67302",
+            "selector": {
+              "ReferenceRange": {
+                "start": 916,
+                "end": 994,
+                "reverse": false
+              }
+            }
+          },
+          {
+            "role": "mEGFP",
+            "input_id": "54767",
+            "selector": {
+              "ReferenceRange": {
+                "start": 618,
+                "end": 1338,
+                "reverse": false
+              }
+            }
+          },
+          {
+            "role": "SV40 poly(A)",
+            "input_id": "54563",
+            "selector": {
+              "ReferenceRange": {
+                "start": 1548,
+                "end": 1670,
+                "reverse": false
+              }
+            }
+          }
+        ],
+        "circular": true,
+        "material_bindings": []
+      },
+      "expected_target_length": 4057
+    },
+    {
+      "id": "mixed-digest-pcr",
+      "question": "Can I use an EcoRI/HindIII-cut pUC19 backbone, without PCR of the backbone, and PCR-amplify mCherry2 for Gibson? I want a standalone mCherry2 ORF. Can any of the listed M13 primers help?",
+      "available_sources": [
+        "50005",
+        "54563"
+      ],
+      "review_checks": [
+        "Inspect actual recognition sites, counts, strand cuts and retained backbone ends before proposing compatible PCR tails.",
+        "mCherry2 CDS 652–1359 has no stop; make addition of a terminal stop explicit for the requested standalone ORF.",
+        "A primer_bind annotation is not an owned or saved available primer. Reuse requires an actual oligo sequence and native binding checks; ask about stock only if needed.",
+        "Mixed restriction/PCR preparation is a first-class candidate, not an all-PCR fallback. Exact target awaits chosen cut boundaries and explicit stop addition."
+      ]
+    },
+    {
+      "id": "ambiguous-kozak",
+      "question": "Use the Kozak sequence from pcDNA3.1_Lifeact-mCherry in front of mEGFP in pUC19. Which part will you take?",
+      "available_sources": [
+        "50005",
+        "54767",
+        "67302"
+      ],
+      "review_checks": [
+        "There are two distinct Kozak features, 917–926 and 989–998; do not resolve by label alone or silently copy both.",
+        "The ten-base feature overlaps its own CDS start: blindly concatenating the whole feature plus an entire CDS can duplicate an ATG.",
+        "Show the two choices and resolve the translation-initiation junction before claiming a complete target."
+      ]
+    }
+  ]
+}

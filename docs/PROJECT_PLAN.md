@@ -55,6 +55,23 @@ Batch shared schema/caller changes and focused native/WASM checks after coherent
 source edits. The user's product review remains primary GUI acceptance. Existing
 scope exclusions and the BAM/BAI deferral remain in force.
 
+## AI cloning-planning experiment (6 December 2026)
+
+Use the [real-plasmid question suite](../fixtures/ai_design/addgene/README.md)
+to drive the [high-level planning tool design](design/QWEN_CLONING_PLANNING.md#multi-vector-refinement-grounded-in-real-plasmids).
+Four public archived Addgene-derived sources and ten questions cover inspection,
+single-vector edits and two-to-four-vector assembly. Six independent reference
+targets exercise actual native imports, frame checks and annotation mapping.
+These are reproducible source/target fixtures, not a completed model benchmark.
+
+The next limited implementation is an explicit revision-bound source roster and
+a first-request `plan_construct` tool for deletion and two-vector replacement,
+then ordered multi-source products and mixed digest/PCR preparation through the
+same interface. Available sources, desired contributions and physical fragments
+remain distinct. Lower requests to the existing independent assembly target and
+typed workflow; verify generated reactions natively. No additional persistent
+protocol format or broad optimizer is required. The tool remains proposed.
+
 ## Institutional deployment batch
 
 - [x] Use the **Collagene icon at the top right** as the account menu. In server mode

@@ -1,4 +1,5 @@
 // Integration tests grouped by scientific responsibility.
+mod ai_design_cases;
 mod assembly_edit_intent;
 mod assembly_edit_protocol;
 mod assembly_intent;

@@ -1,0 +1,72 @@
+{
+  "retrieved_utc": "2026-12-06T16:21:12.488773+00:00",
+  "source_kind": "public Addgene-derived archive snapshot",
+  "direct_addgene_download": "HTTP 403 without authentication; no credential or login bypass attempted",
+  "current_addgene_verification": "Not established by this archive import",
+  "records": [
+    {
+      "addgene_id": "50005",
+      "name": "pUC19",
+      "catalog_url": "https://www.addgene.org/50005/",
+      "original_genbank_url": "https://media.addgene.org/snapgene-media/v2.0.0/sequences/222046/51c2cfab-a3b4-4d62-98df-0c77ec21164e/addgene-plasmid-50005-sequence-222046.gbk",
+      "retrieved_from": "https://huggingface.co/datasets/wconnell/openplasmid",
+      "archive_revision": "cbf7784b8b0aee5228a0d6a1981c165c0b60e6b1",
+      "archive_row_index": 120723,
+      "archive_sequence_type": "full",
+      "filename": "addgene_50005.gb",
+      "sha256": "717f15a03f04b77e8eacb9359b1ef85f0b9abea70e9a05663d542c1c404192a7",
+      "bytes": 8612,
+      "depositing_lab": "Joachim Messing",
+      "publication": "Norrander et al Gene. 1983 Dec;26(1):101-6.",
+      "purpose": "(Empty Backbone)pUC cloning vector"
+    },
+    {
+      "addgene_id": "54767",
+      "name": "mEGFP-N1",
+      "catalog_url": "https://www.addgene.org/54767/",
+      "original_genbank_url": "https://media.addgene.org/snapgene-media/v2.0.0/sequences/204493/a0abfa9a-2f5d-498b-8c73-20832899a0c2/addgene-plasmid-54767-sequence-204493.gbk",
+      "retrieved_from": "https://huggingface.co/datasets/wconnell/openplasmid",
+      "archive_revision": "cbf7784b8b0aee5228a0d6a1981c165c0b60e6b1",
+      "archive_row_index": 89025,
+      "archive_sequence_type": "full",
+      "filename": "addgene_54767.gb",
+      "sha256": "dc7691411848fda598ff62fcf28ad8b3de6c30a551a75d38b38207dff516671e",
+      "bytes": 12730,
+      "depositing_lab": "Michael Davidson",
+      "publication": "Michael Davidson Empty Backbones (unpublished)",
+      "purpose": "(Empty Backbone)Localization: N1 Cloning Vector, Excitation: 488, Emission: 507"
+    },
+    {
+      "addgene_id": "54563",
+      "name": "mCherry2-C1",
+      "catalog_url": "https://www.addgene.org/54563/",
+      "original_genbank_url": "https://media.addgene.org/snapgene-media/v2.0.0/sequences/310151/9f172b7f-f8be-46c9-9a00-50a5c336bb02/addgene-plasmid-54563-sequence-310151.gbk",
+      "retrieved_from": "https://huggingface.co/datasets/wconnell/openplasmid",
+      "archive_revision": "cbf7784b8b0aee5228a0d6a1981c165c0b60e6b1",
+      "archive_row_index": 27893,
+      "archive_sequence_type": "full",
+      "filename": "addgene_54563.gb",
+      "sha256": "85609c5f7ec22e37c176d5563a4fe1b074fa98875c12ebc132c735785507afd6",
+      "bytes": 12445,
+      "depositing_lab": "Michael Davidson",
+      "publication": "Michael Davidson Empty Backbones (unpublished)",
+      "purpose": "(Empty Backbone)Localization: C1 Cloning Vector, Excitation: 587, Emission: 610"
+    },
+    {
+      "addgene_id": "67302",
+      "name": "pcDNA3.1_Lifeact-mCherry",
+      "catalog_url": "https://www.addgene.org/67302/",
+      "original_genbank_url": "https://media.addgene.org/snapgene-media/v2.0.0/sequences/116165/1a6f6f28-df82-4839-908b-5cafff5a633f/addgene-plasmid-67302-sequence-116165.gbk",
+      "retrieved_from": "https://huggingface.co/datasets/wconnell/openplasmid",
+      "archive_revision": "cbf7784b8b0aee5228a0d6a1981c165c0b60e6b1",
+      "archive_row_index": 126545,
+      "archive_sequence_type": "full",
+      "filename": "addgene_67302.gb",
+      "sha256": "f91cb8531c6449e73cc15381ca6152ed35a812da4e1163eca375b5efeed216ea",
+      "bytes": 17162,
+      "depositing_lab": "Moritoshi Sato",
+      "publication": "Kawano et al Nat Commun. 2015 Feb 24;6:6256. doi: 10.1038/ncomms7256.",
+      "purpose": "Fluorescent indicator for F-actin"
+    }
+  ]
+}

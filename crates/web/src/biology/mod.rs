@@ -42,6 +42,8 @@ pub(crate) mod structure;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "construct_qc_view/vector_class/mod.rs"]
 mod vector_class_tests;
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod workspace_panels;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "construct_qc_view/causal/mod.rs"]

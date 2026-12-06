@@ -55,6 +55,21 @@ Batch shared schema/caller changes and focused native/WASM checks after coherent
 source edits. The user's product review remains primary GUI acceptance. Existing
 scope exclusions and the BAM/BAI deferral remain in force.
 
+## Completed technical-debt batch (6 December 2026)
+
+The five findings in the [parallel source audit](audits/technical-debt-2026-12-06.md)
+are implemented. Account-owned workspaces are disposed on explicit logout or a
+change of identity, while same-owner transient reconnects retain a frozen view.
+Chat history uses a bounded native writer with terminal retry; compilation and
+preparation choices share one immutable source replay frame, independently of
+verification. Domain views now own the previously compressed inline shell code.
+
+The integration record in the audit tracks focused native/WASM verification.
+The readable App remains above the 3,000-line review threshold: it owns shared
+session/controller composition and callback wiring; future feature rendering
+must stay in domain views, and further shell growth requires extracting wiring.
+It remains below the 5,000-line limit. Existing product exclusions remain.
+
 ## AI cloning-planning experiment (6 December 2026)
 
 Use the [real-plasmid question suite](../fixtures/ai_design/addgene/README.md)

@@ -317,18 +317,34 @@ impl Workflow {
     /// Rebuild derived steps; incomplete builder drafts retain no stale workflow.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn refresh_builder(&mut self) -> Result<(), String> {
-        let Some(builder) = &self.builder else {
+        let compiled = {
+            let sources = native_sources::NativeSources::frozen(self);
+            self.compile_builder(&sources)
+        };
+        self.adopt_builder(compiled)
+    }
+    /// Compile against one immutable source frame before changing derived steps.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn compile_builder(
+        &self,
+        sources: &native_sources::NativeSources<'_>,
+    ) -> Option<Result<Vec<Operation>, String>> {
+        let builder = self.builder.as_ref().filter(|builder| builder.enabled)?;
+        Some(if builder.method.is_none() {
+            Ok(Vec::new())
+        } else {
+            self.generate_with_sources(sources)
+        })
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn adopt_builder(
+        &mut self,
+        compiled: Option<Result<Vec<Operation>, String>>,
+    ) -> Result<(), String> {
+        let Some(compiled) = compiled else {
             return Ok(());
         };
-        if !builder.enabled {
-            return Ok(());
-        }
-        if builder.method.is_none() {
-            self.plan.steps.clear();
-            self.prune_topo_preparations()?;
-            return Ok(());
-        }
-        match self.generate() {
+        match compiled {
             Ok(steps) => {
                 self.plan.steps = steps;
                 self.prune_topo_preparations()?;
@@ -1356,11 +1372,6 @@ impl BuilderChoices {
         Ok(())
     }
     #[cfg(not(target_arch = "wasm32"))]
-    fn calculate(workflow: &Workflow) -> Option<Self> {
-        let sources = native_sources::NativeSources::frozen(workflow);
-        Self::calculate_with_sources(workflow, &sources)
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     fn calculate_with_sources(
         workflow: &Workflow,
         sources: &native_sources::NativeSources<'_>,
@@ -1558,7 +1569,17 @@ pub(crate) fn resolve_for_protocol(
     use collagene_model::Error;
     workflow.validate_structure().map_err(Error::Format)?;
     let request_fingerprint = workflow.fingerprint().map_err(Error::Format)?;
-    let draft_error = workflow.refresh_builder().err();
+    // Compilation and its source choices inspect the same immutable originals
+    // and retained-origin recipes. Share only this phase's native source cache;
+    // the emitted plan is still independently executed below.
+    let (compiled, choices) = {
+        let sources = native_sources::NativeSources::frozen(&workflow);
+        (
+            workflow.compile_builder(&sources),
+            BuilderChoices::calculate_with_sources(&workflow, &sources),
+        )
+    };
+    let draft_error = workflow.adopt_builder(compiled).err();
     let mut evaluation = None;
     let assessment = if let Some(error) = draft_error {
         Assessment {
@@ -1585,7 +1606,6 @@ pub(crate) fn resolve_for_protocol(
             },
         }
     };
-    let choices = BuilderChoices::calculate(&workflow);
     let result = ResolvedWorkflow {
         request_fingerprint,
         workflow,

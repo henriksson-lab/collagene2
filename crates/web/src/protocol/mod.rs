@@ -33,3 +33,6 @@ pub(crate) mod hierarchical_fusion_edit;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod staged_digest_edit;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod manual_plan_view;

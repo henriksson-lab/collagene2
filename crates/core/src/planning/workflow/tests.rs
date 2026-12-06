@@ -100,6 +100,180 @@ fn calculate(w: &Workflow) -> Assessment {
     }
     assessment
 }
+
+/// A real saved PCR source consumed by both compilation and digest previews.
+fn saved_pcr_digest() -> Workflow {
+    use crate::{
+        chemistry::Strand,
+        documents::workspace::Workspace,
+        material::{
+            capsule,
+            lineage::{EventBinding, InputEventBinding},
+            outputs,
+            run::{MaterialOrigin, Selection},
+        },
+    };
+    let random = source(731);
+    let bases = random.sequence.as_str();
+    let original = Molecule::dna(
+        "Original PCR template",
+        &format!(
+            "{}CCCGGG{}CCCGGG{}",
+            &bases[..20],
+            &bases[26..140],
+            &bases[146..]
+        ),
+        Topology::Linear,
+    )
+    .unwrap();
+    let target = Molecule::dna(
+        "Independent PCR target",
+        original.sequence.as_str(),
+        Topology::Linear,
+    )
+    .unwrap();
+    let plan = DesignPlan {
+        name: "Retained PCR source".into(),
+        standard: None,
+        target_revision: target.revision(),
+        inputs: vec![PlanInput {
+            id: "template".into(),
+            revision: original.revision(),
+            molecule: original.clone(),
+        }],
+        steps: vec![Operation::Pcr {
+            template: Source::Input("template".into()),
+            forward: Primer::new("F", &original.sequence.as_str()[..20], "").unwrap(),
+            reverse: Primer::new(
+                "R",
+                &reverse_complement(&original.sequence.as_str()[160..]).unwrap(),
+                "",
+            )
+            .unwrap(),
+            template_strand: Strand::Top,
+            parental_template_treatment: None,
+        }],
+    };
+    let workspace = Workspace::from_documents("Saved stock", vec![original, target], 0).unwrap();
+    let binding = |index: usize| {
+        let document = &workspace.documents[index];
+        EventBinding {
+            document_id: document.id.clone(),
+            event_id: document.head_event.clone().unwrap(),
+            revision: document.head.clone(),
+        }
+    };
+    let committed = outputs::finalize(
+        &workspace,
+        &plan,
+        binding(1),
+        vec![InputEventBinding {
+            input_id: "template".into(),
+            event: binding(0),
+        }],
+        &outputs::Options {
+            name: "Saved PCR stock".into(),
+            save_primers: false,
+            show_prepared: false,
+            allow_incomplete: false,
+        },
+    )
+    .unwrap();
+    let event = committed.receipt.construct.clone();
+    let origin = capsule::capsule(
+        &committed.workspace,
+        &Selection {
+            run_id: committed.receipt.run.run_id,
+            step_index: 0,
+            event: event.clone(),
+        },
+    )
+    .unwrap();
+    let saved = committed.workspace.revisions[&event.revision].clone();
+    let mut workflow = Workflow::new("Digest retained PCR source".into());
+    workflow
+        .capture(
+            &saved,
+            event.document_id,
+            event.event_id,
+            Some((23, 143)),
+            false,
+        )
+        .unwrap();
+    workflow.components[0].material_origin = Some(MaterialOrigin::Run(origin));
+    workflow.builder = Some(Builder {
+        enabled: true,
+        circular: false,
+        arrangement: vec![Placement::Component {
+            component: "component-1".into(),
+            reverse: false,
+        }],
+        method: Some(BuilderMethod::RestrictionLigation(ligation::Settings {
+            preparations: vec![preparation::ComponentPreparation {
+                component: "component-1".into(),
+                preparation: preparation::Preparation::Digest {
+                    generation: None,
+                    enzymes: vec!["smai".into()],
+                    fragment_index: 1,
+                    conditions: None,
+                    pcr: None,
+                    product_flanks: None,
+                    repair: None,
+                    tail: None,
+                    end_treatment: None,
+                },
+            }],
+            ..Default::default()
+        })),
+    });
+    workflow
+}
+
+#[test]
+fn resolution_shares_retained_source_replay_between_compilation_and_choices() {
+    let workflow = saved_pcr_digest();
+    let mut separate = workflow.clone();
+    native_sources::take_replay_count();
+    separate.refresh_builder().unwrap();
+    let expected_choices = BuilderChoices::calculate_with_sources(
+        &separate,
+        &native_sources::NativeSources::frozen(&separate),
+    );
+    assert_eq!(
+        native_sources::take_replay_count(),
+        2,
+        "Separate immutable phases each replay the saved source"
+    );
+    let expected_steps = postcard::to_allocvec(&separate.plan.steps).unwrap();
+    let expected_choices = serde_json::to_value(expected_choices).unwrap();
+
+    for _ in 0..2 {
+        let resolved = resolve(workflow.clone()).unwrap();
+        assert_eq!(
+            native_sources::take_replay_count(),
+            1,
+            "One fresh source replay serves this resolution; no cache survives into the next call"
+        );
+        assert_eq!(
+            postcard::to_allocvec(&resolved.workflow.plan.steps).unwrap(),
+            expected_steps
+        );
+        assert_eq!(
+            serde_json::to_value(&resolved.choices).unwrap(),
+            expected_choices
+        );
+        assert!(
+            resolved.assessment.ready(true),
+            "{}",
+            resolved.assessment.detail
+        );
+        assert_eq!(
+            resolved.assessment.product.as_ref().unwrap().sequence.len(),
+            120
+        );
+        resolved.validate_receipt().unwrap();
+    }
+}
 #[test]
 fn captured_sources_are_frozen_and_binary_roundtrip_keeps_partial_builder() {
     let mut parent = source(731);

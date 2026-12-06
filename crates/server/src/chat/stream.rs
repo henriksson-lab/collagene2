@@ -58,7 +58,7 @@ pub(super) fn response(
     messages: Vec<chat::Message>,
     selection_model: chat::ModelChoice,
     planning_instruction: std::result::Result<String, String>,
-    recording: Option<collagene_chat_history::Turn>,
+    recording: Option<collagene_chat_history::QueuedTurn>,
     authorized: impl Fn() -> bool + Send + 'static,
     permit: tokio::sync::OwnedSemaphorePermit,
 ) -> Response {
@@ -76,7 +76,7 @@ pub(super) fn response(
                     .0
                     .chat
                     .history
-                    .event(turn, &event.kind, &event.payload);
+                    .event(turn, &event.kind, event.payload);
             }
         });
         let response = match planning_instruction {
@@ -113,9 +113,9 @@ pub(super) fn response(
                     .0
                     .chat
                     .history
-                    .event(turn, "error", &serde_json::json!({"message":message}));
+                    .event(turn, "error", serde_json::json!({"message":message}));
             }
-            state.0.chat.history.finish(turn, status);
+            state.0.chat.history.finish(turn, status).await;
         }
         response
     });

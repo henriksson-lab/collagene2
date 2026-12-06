@@ -12,6 +12,15 @@ use crate::{
 use collagene_model::Molecule;
 use std::{cell::RefCell, collections::BTreeMap};
 
+#[cfg(test)]
+thread_local! {
+    static SOURCE_REPLAYS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+#[cfg(test)]
+pub(super) fn take_replay_count() -> usize {
+    SOURCE_REPLAYS.with(|count| count.replace(0))
+}
+
 #[derive(Clone)]
 pub(super) enum Kind {
     Original,
@@ -97,6 +106,8 @@ impl<'a> NativeSources<'a> {
             .find(|source| source.id == id)
             .ok_or("Captured source is unavailable.")?;
         let prepared = if let Some(origin) = self.workflow.source_material_origin(id) {
+            #[cfg(test)]
+            SOURCE_REPLAYS.with(|count| count.set(count.get() + 1));
             let fresh = origin.replay(&source.molecule).map_err(|e| e.to_string())?;
             if fresh.incomplete() {
                 return Err(

@@ -30,3 +30,6 @@ pub(crate) mod sequence_view;
 
 #[cfg(any(target_arch = "wasm32", test))]
 mod annotation_merge;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod annotation_panel;

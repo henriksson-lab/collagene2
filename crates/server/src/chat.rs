@@ -288,12 +288,12 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
                     .0
                     .chat
                     .history
-                    .begin(member.author.id.as_str(), &conversation_id, &metadata);
+                    .begin(member.author.id.as_str(), &conversation_id, metadata);
             if let Some(turn) = &recording {
                 state.0.chat.history.event(
                     turn,
                     "submitted",
-                    &serde_json::json!({"messages":messages}),
+                    serde_json::json!({"messages":messages}),
                 );
             }
             let authorization = state.clone();

@@ -4,10 +4,7 @@ use serde::Serialize;
 use serde_json::Value;
 use std::{
     path::Path,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, Mutex},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -41,13 +38,26 @@ struct Recording {
     store: Store,
     id: i64,
     story: i64,
-    finished: AtomicBool,
+    state: Mutex<RecordingState>,
+}
+#[derive(Clone, Copy)]
+enum RecordingState {
+    Active,
+    Ending(Status),
+    Finished,
 }
 impl Drop for Recording {
     fn drop(&mut self) {
-        if !self.finished.swap(true, Ordering::SeqCst) {
-            let _ = self.store.finish(self.id, Status::Cancelled);
-        }
+        let state = self
+            .state
+            .get_mut()
+            .unwrap_or_else(|error| error.into_inner());
+        let status = match *state {
+            RecordingState::Active => Status::Cancelled,
+            RecordingState::Ending(status) => status,
+            RecordingState::Finished => return,
+        };
+        let _ = self.store.finish(self.id, status);
     }
 }
 impl Turn {
@@ -58,20 +68,39 @@ impl Turn {
         self.0.story
     }
     pub fn event(&self, kind: &str, payload: &Value) -> Result<()> {
-        if self.0.finished.load(Ordering::SeqCst) {
+        let mut state = self
+            .0
+            .state
+            .lock()
+            .map_err(|_| Error::Invalid("AI history turn is unavailable"))?;
+        if !matches!(*state, RecordingState::Active) {
             return Err(Error::Invalid("AI history turn has already ended"));
         }
         if let Err(error) = self.0.store.append(self.id(), kind, payload) {
-            self.0.finished.store(true, Ordering::SeqCst);
-            let _ = self.0.store.finish(self.id(), Status::Incomplete);
+            *state = RecordingState::Ending(Status::Incomplete);
+            if self.0.store.finish(self.id(), Status::Incomplete).is_ok() {
+                *state = RecordingState::Finished;
+            }
             return Err(error);
         }
         Ok(())
     }
     pub fn finish(&self, status: Status) -> Result<()> {
-        if !self.0.finished.swap(true, Ordering::SeqCst) {
-            self.0.store.finish(self.id(), status)?;
-        }
+        let mut state = self
+            .0
+            .state
+            .lock()
+            .map_err(|_| Error::Invalid("AI history turn is unavailable"))?;
+        let status = match *state {
+            RecordingState::Active => status,
+            RecordingState::Ending(pending) => pending,
+            RecordingState::Finished => return Ok(()),
+        };
+        // Stop accepting events immediately, but retain the first requested
+        // terminal state until its transaction commits. Later finish/drop can retry.
+        *state = RecordingState::Ending(status);
+        self.0.store.finish(self.id(), status)?;
+        *state = RecordingState::Finished;
         Ok(())
     }
 }
@@ -109,7 +138,7 @@ pub(crate) fn now() -> Result<i64> {
     )
     .map_err(|_| Error::Invalid("System clock exceeds history bounds"))
 }
-fn identifier(value: &str) -> bool {
+pub(crate) fn identifier(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 128
         && value
@@ -221,7 +250,7 @@ PRAGMA user_version=1; COMMIT;")?;
             store: self.clone(),
             id,
             story,
-            finished: AtomicBool::new(false),
+            state: Mutex::new(RecordingState::Active),
         })))
     }
     fn append(&self, turn: i64, kind: &str, payload: &Value) -> Result<()> {

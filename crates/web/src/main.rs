@@ -1,3 +1,6 @@
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "accounts/lifecycle.rs"]
+mod account_lifecycle_tests;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod accounts;
 pub(crate) mod ai;

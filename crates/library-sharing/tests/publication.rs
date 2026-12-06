@@ -365,7 +365,7 @@ fn hash_bytes(bytes: &[u8]) -> String {
 }
 
 #[test]
-fn current_and_historical_app_state_is_local_but_future_or_scientific_schemas_are_not_guessed() {
+fn known_workspace_state_is_local_but_unsupported_versions_and_product_evidence_are_rejected() {
     let mut frame = Workspace::from_documents(
         "Local library",
         vec![
@@ -396,12 +396,13 @@ fn current_and_historical_app_state_is_local_but_future_or_scientific_schemas_ar
             "annotation-display-v1",
             "lab-library-bindings-v1",
             "lab-library-branches-v1",
+            "feature-library-v1",
         ]
         .map(str::to_owned),
     );
     for kind in &kinds {
-        // These are recognized App-side local state families, not native product
-        // evidence. No decoding or interpretation of their private working DNA,
+        // These are recognized workspace-only state and catalog families, not
+        // native product evidence. No interpretation of their private working DNA,
         // source pins or future design fields is necessary to omit them safely.
         let bytes=serde_json::to_vec(&serde_json::json!({"kind":kind,"unpublished_source":frame.revisions[&frame.documents[1].head],"private_working_text":"DO NOT PUBLISH","unfinished":true})).unwrap();
         frame.attachments.insert(
@@ -450,7 +451,7 @@ fn current_and_historical_app_state_is_local_but_future_or_scientific_schemas_ar
         "assembly-design-v2",
         "pcr-output-reference-v1",
         "mismatch-pcr-output-v1",
-        "feature-library-v1",
+        "feature-library-v2",
         "future-scientific-graph-v1",
     ] {
         let mut unsupported = frame.clone();

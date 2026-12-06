@@ -3,10 +3,12 @@ mod activity;
 pub mod catalog;
 mod config;
 mod conversation;
+pub use conversation::TOTAL_BUDGET as CHAT_BUDGET;
 mod document;
 pub mod provider;
 mod session;
 mod store;
+pub mod tools;
 mod trace;
 
 use collagene_chat_protocol::{
@@ -293,22 +295,18 @@ impl Host {
             .selected_provider(&selection_model, 2048)
             .await?
             .with_trace(on_trace.clone());
-        tokio::time::timeout(
-            Duration::from_secs(180),
-            conversation::answer(
-                &provider,
-                molecule,
-                selection,
-                selected_feature,
-                messages,
-                &planning_instruction,
-                permit,
-                &*on_tool,
-                &*on_trace,
-            ),
+        conversation::answer(
+            &provider,
+            molecule,
+            selection,
+            selected_feature,
+            messages,
+            &planning_instruction,
+            permit,
+            &*on_tool,
+            &*on_trace,
         )
         .await
-        .map_err(|_| "The AI request timed out. Try a more focused question.")?
     }
 }
 #[cfg(test)]

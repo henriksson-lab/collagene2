@@ -1,419 +1,297 @@
-//! Development-only context experiment; all MCP work stays in process.
+//! Evaluate the current application harness; no second conversation/tool runner.
+//! Expected/native baselines are saved for evaluators and never added to prompts.
 mod fixtures;
 
-use collagene_chat_host::catalog::Catalog;
-use collagene_chat_host::provider::Provider;
-use collagene_mcp::server::CollageneServer;
-use rmcp::{RoleClient, ServiceExt, model::CallToolRequestParams, service::RunningService};
+use collagene_chat_host::{Config, ConfigStore, DEFAULT_MODEL, Host, TraceEvent};
+use collagene_chat_protocol::{DEFAULT_PLANNING_INSTRUCTION, Message, ModelChoice, Role};
+use collagene_core::{formats::sequence::import_genbank, sequence::translation::translate_cds};
+use collagene_model::Molecule;
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, path::PathBuf, time::Instant};
-
-type Client = RunningService<RoleClient, ()>;
-const SYSTEM: &str = "Answer the question about the bound current plasmid. Use native analysis tools for sequence-dependent claims; reading frame is not established by length alone. The declared gene and CDS refer to the current source, not a proven biological function. Tool results contain computed findings; annotations are source claims. Retrieve only what is needed, then give a concise conclusion and supporting facts. If tool categories are offered, ask discover_tools for a category before using its tools. Discovery categories replace each other and take effect on the next request. Do not invent tools or pretend you have run them.";
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Instant,
+};
 
 struct Arguments {
     out: PathBuf,
+    config_root: Option<PathBuf>,
     model: String,
+    connection: Option<String>,
     cases: Vec<String>,
-    modes: Vec<String>,
+    input: Option<PathBuf>,
+    question: Option<String>,
     offline: bool,
     models: bool,
-    max_tokens: u32,
 }
 impl Arguments {
     fn parse() -> Result<Self, String> {
-        let mut result = Self {
+        let mut value = Self {
             out: PathBuf::new(),
-            model: String::new(),
-            cases: vec!["forward_reference".into()],
-            modes: vec!["focused".into(), "staged".into()],
+            config_root: None,
+            model: DEFAULT_MODEL.into(),
+            connection: None,
+            cases: vec![
+                "forward_reference".into(),
+                "reverse_reference".into(),
+                "single_base_insertion".into(),
+            ],
+            input: None,
+            question: None,
             offline: false,
             models: false,
-            max_tokens: 2048,
         };
         let mut args = std::env::args().skip(1);
-        while let Some(argument) = args.next() {
-            match argument.as_str() {
-                "--offline" => result.offline = true,
-                "--models" => result.models = true,
-                "--out" => result.out = PathBuf::from(args.next().ok_or("--out needs a path")?),
-                "--model" => result.model = args.next().ok_or("--model needs an ID")?,
+        while let Some(flag) = args.next() {
+            match flag.as_str() {
+                "--offline" => value.offline = true,
+                "--models" => value.models = true,
+                "--out" => value.out = args.next().ok_or("--out needs a new directory")?.into(),
+                "--config-root" => {
+                    value.config_root =
+                        Some(args.next().ok_or("--config-root needs a directory")?.into())
+                }
+                "--model" => value.model = args.next().ok_or("--model needs an ID")?,
+                "--connection" => {
+                    value.connection = Some(args.next().ok_or("--connection needs an ID")?)
+                }
                 "--cases" => {
-                    result.cases = args
+                    value.cases = args
                         .next()
                         .ok_or("--cases needs names")?
                         .split(',')
                         .map(str::to_owned)
                         .collect()
                 }
-                "--modes" => {
-                    result.modes = args
-                        .next()
-                        .ok_or("--modes needs names")?
-                        .split(',')
-                        .map(str::to_owned)
-                        .collect()
+                "--input" => {
+                    value.input = Some(args.next().ok_or("--input needs a GenBank path")?.into())
                 }
-                "--max-tokens" => {
-                    result.max_tokens = args
-                        .next()
-                        .ok_or("--max-tokens needs a number")?
-                        .parse()
-                        .map_err(|_| "Invalid token budget")?
-                }
+                "--question" => value.question = Some(args.next().ok_or("--question needs text")?),
                 _ => {
                     return Err(format!(
-                        "Unknown argument {argument}. Use --out PATH [--offline | --models | --model ID] [--cases forward_reference,reverse_reference,single_base_insertion] [--modes focused,staged,broad] [--max-tokens N]."
+                        "Unknown argument {flag}. Use --out NEW_DIR [--offline] [--config-root DIR] [--model ID] [--connection ID] [--cases NAMES | --input GENBANK --question TEXT] [--models]."
                     ));
                 }
             }
         }
-        if result.models {
-            return Ok(result);
+        if !value.models && value.out.as_os_str().is_empty() {
+            return Err("Supply an explicit new --out directory.".into());
         }
-        if result.out.as_os_str().is_empty() {
-            return Err("Supply an explicit --out directory.".into());
-        }
-        if !result.offline && result.model.is_empty() {
-            return Err("Supply an explicit discovered --model ID.".into());
-        }
-        if result.cases.is_empty()
-            || result.cases.len() > 3
-            || result.modes.is_empty()
-            || result.modes.len() > 3
-            || result
-                .modes
-                .iter()
-                .any(|mode| !matches!(mode.as_str(), "focused" | "staged" | "broad"))
-            || !(128..=4096).contains(&result.max_tokens)
+        if value.input.is_some() != value.question.is_some()
+            || value.cases.is_empty()
+            || value.cases.len() > 10
         {
-            return Err("Invalid experiment cases, modes or token budget.".into());
+            return Err(
+                "Use --input and --question together, or select 1–10 named fixture cases.".into(),
+            );
         }
-        Ok(result)
+        Ok(value)
     }
 }
-
-async fn call(client: &Client, name: &str, arguments: Value) -> Result<Value, String> {
-    let arguments = arguments
-        .as_object()
-        .ok_or("Tool arguments must be an object")?
-        .clone();
-    let response = client
-        .call_tool(CallToolRequestParams::new(name.to_owned()).with_arguments(arguments))
-        .await
+struct Case {
+    name: String,
+    molecule: Molecule,
+    question: String,
+    feature: Option<usize>,
+    expected: Value,
+    native: Value,
+}
+fn import(text: &str) -> Result<Molecule, String> {
+    let mut report = import_genbank(text).map_err(|error| error.to_string())?;
+    if report.molecules.len() != 1 {
+        return Err("Use one complete GenBank record.".into());
+    }
+    let molecule = report.molecules.remove(0);
+    molecule.validate().map_err(|error| error.to_string())?;
+    Ok(molecule)
+}
+fn cases(args: &Arguments) -> Result<Vec<Case>, String> {
+    if let Some(path) = &args.input {
+        if fs::metadata(path).map_err(|error| error.to_string())?.len() > 8 << 20 {
+            return Err("Input exceeds the 8 MiB evaluation-file bound.".into());
+        }
+        return Ok(vec![Case {
+            name: "input".into(),
+            molecule: import(&fs::read_to_string(path).map_err(|error| error.to_string())?)?,
+            question: args.question.clone().ok_or("Missing question")?,
+            feature: None,
+            expected: Value::Null,
+            native: Value::Null,
+        }]);
+    }
+    let fixtures = fixtures::cases();
+    for name in &args.cases {
+        if !fixtures.iter().any(|case| case.name == name) {
+            return Err(format!("Unknown fixture {name}"));
+        }
+    }
+    fixtures
+        .into_iter()
+        .filter(|case| args.cases.iter().any(|name| name == case.name))
+        .map(|case| {
+            let molecule = import(&case.genbank)?;
+            let native = translate_cds(&molecule, &molecule.features[0])
+                .map_err(|error| error.to_string())?;
+            if json!(native.complete_under_model) != case.expected["complete_under_model"]
+                || json!(native.stored_translation_matches)
+                    != case.expected["stored_translation_matches"]
+                || native.internal_stops
+                    < case.expected["minimum_internal_stops"]
+                        .as_u64()
+                        .unwrap_or_default() as usize
+            {
+                return Err(format!("Native fixture baseline differs in {}", case.name));
+            }
+            Ok(Case {
+                name: case.name.into(),
+                molecule,
+                question: case.question,
+                feature: Some(0),
+                expected: case.expected,
+                native: serde_json::to_value(native).map_err(|error| error.to_string())?,
+            })
+        })
+        .collect()
+}
+fn private_output(path: &Path) -> Result<(), String> {
+    let mut directory = fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        directory.mode(0o700);
+    }
+    directory.create(path).map_err(|error| error.to_string())
+}
+fn save(root: &Path, name: &str, value: &Value) -> Result<(), String> {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options
+        .open(root.join(name))
         .map_err(|error| error.to_string())?;
-    if response.is_error == Some(true) {
-        return Err(serde_json::to_string(&response.content).map_err(|error| error.to_string())?);
+    // The operator owns this private output; bound the complete diagnostic file.
+    let bytes = serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?;
+    if bytes.len() > 64 << 20 {
+        return Err("Evaluation trace exceeds 64 MiB.".into());
     }
-    response
-        .structured_content
-        .ok_or("Native tool returned no structured result".into())
-}
-
-async fn read_report(client: &Client, artifact: &Value) -> Result<Value, String> {
-    let mut text = String::new();
-    let mut start = 0;
-    loop {
-        let page = call(
-            client,
-            "read_artifact",
-            json!({"artifact_id":artifact,"start":start,"max_bytes":16384}),
-        )
-        .await?;
-        let part = page["text"].as_str().ok_or("Missing artifact text")?;
-        if text.len().saturating_add(part.len()) > 128 * 1024 {
-            return Err("CDS report exceeds experiment budget".into());
-        }
-        text.push_str(part);
-        if page["done"] == true {
-            break;
-        }
-        let next = page["next_start"]
-            .as_u64()
-            .ok_or("Missing artifact continuation")?;
-        if next <= start {
-            return Err("Non-progressing artifact read".into());
-        }
-        start = next;
-    }
-    serde_json::from_str(&text).map_err(|error| error.to_string())
-}
-
-async fn cds_card(client: &Client, summary: Value) -> Result<Value, String> {
-    let report = read_report(client, &summary["artifact_id"]).await?;
-    let cds = &report["cds"];
-    if !cds.is_object() {
-        return Err("Missing native CDS report".into());
-    }
-    Ok(
-        json!({"document":summary["document"],"feature_index":summary["feature_index"],
-        "location":cds["location"],"genetic_code":summary["code"],"codon_start":cds["codon_start"],
-        "protein_length":summary["amino_acids"],"has_terminal_stop":cds["has_terminal_stop"],
-        "internal_stops":cds["internal_stops"],"trailing_bases":cds["translation"]["trailing_bases"],
-        "unresolved_codons":cds["translation"]["unresolved_codons"],"possible_stop_codons":cds["translation"]["possible_stop_codons"],
-        "complete_under_model":cds["complete_under_model"],"stored_translation_matches":cds["stored_translation_matches"],
-        "warnings":cds["warnings"],"artifact_id":summary["artifact_id"]}),
-    )
-}
-
-fn save(out: &std::path::Path, name: &str, report: &Value) -> Result<(), String> {
-    use std::io::Write;
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(out.join(name))
-        .map_err(|error| error.to_string())?;
-    let mut bytes = serde_json::to_vec_pretty(report).map_err(|error| error.to_string())?;
-    bytes.push(b'\n');
     file.write_all(&bytes).map_err(|error| error.to_string())
 }
-
-async fn conversation(
-    client: &Client,
-    definitions: &[Value],
-    context: &Value,
-    provider: &Provider,
-    mode: &str,
-) -> Value {
-    let mut catalog = match Catalog::new(definitions.to_vec()) {
-        Ok(catalog) => catalog,
-        Err(error) => return json!({"error":error}),
-    };
-    let selected = match mode {
-        "focused" => catalog.set_focused("translation"),
-        "broad" => catalog.set_broad(),
-        _ => Ok(()),
-    };
-    if let Err(error) = selected {
-        return json!({"error":error});
+#[tokio::main]
+async fn main() {
+    if let Err(error) = run().await {
+        eprintln!("Evaluation failed: {error}");
+        std::process::exit(1);
     }
-    let mut messages = vec![
-        json!({"role":"system","content":SYSTEM}),
-        json!({"role":"user","content":context.to_string()}),
-    ];
-    let mut trace = Vec::new();
-    let mut answer = Value::Null;
-    let mut failure = Value::Null;
-    for round in 0..6 {
-        let tools = catalog.active_tools();
-        let exposed: BTreeSet<_> = tools
-            .iter()
-            .filter_map(|tool| tool["name"].as_str().map(str::to_owned))
-            .collect();
-        let metric = catalog.metrics().unwrap_or(Value::Null);
-        let started = Instant::now();
-        let response = match provider.chat(&messages, &tools).await {
-            Ok(response) => response,
-            Err(error) => {
-                failure = json!(error);
-                break;
-            }
-        };
-        let choice = &response["choices"][0];
-        let message = &choice["message"];
-        if !message.is_object() {
-            failure = json!("Provider returned no assistant message");
-            break;
-        }
-        let calls = message["tool_calls"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default();
-        trace.push(json!({"round":round,"elapsed_ms":started.elapsed().as_millis(),"metrics":metric,
-            "messages_json_bytes":serde_json::to_vec(&messages).map(|bytes|bytes.len()).unwrap_or_default(),
-            "usage":response["usage"],"finish_reason":choice["finish_reason"],
-            "assistant_content":message["content"],"tool_calls":calls}));
-        let mut assistant = json!({"role":"assistant","content":message["content"]});
-        if !calls.is_empty() {
-            assistant["tool_calls"] = json!(calls);
-        }
-        if let Some(reasoning) = message.get("reasoning_content") {
-            assistant["reasoning_content"] = reasoning.clone();
-        }
-        messages.push(assistant);
-        if calls.is_empty() {
-            if choice["finish_reason"] == "length" {
-                failure = json!("Generation truncated before a complete answer");
-            } else {
-                answer = message["content"].clone();
-            }
-            break;
-        }
-        if calls.len() > 8 {
-            failure = json!("Too many tool calls in one response");
-            break;
-        }
-        for tool in &calls {
-            let name = tool["function"]["name"].as_str().unwrap_or("");
-            let id = tool["id"].as_str().unwrap_or("");
-            let arguments = tool["function"]["arguments"]
-                .as_str()
-                .and_then(|text| serde_json::from_str::<Value>(text).ok());
-            // Authorization uses the schemas sent BEFORE this response, even if discovery occurs in this batch.
-            let output = if !exposed.contains(name) {
-                Err("Tool was not exposed in this request; discover a category and wait for the next turn.".into())
-            } else if !catalog.allows(name) && name != "discover_tools" {
-                // The request snapshot remains authoritative after a category replacement.
-                execute_native(client, name, arguments).await
-            } else if name == "discover_tools" {
-                arguments
-                    .ok_or("Invalid discovery argument JSON".into())
-                    .and_then(|args| catalog.activate_arguments(&args))
-            } else {
-                execute_native(client, name, arguments).await
-            };
-            let result = match output {
-                Ok(result) => result,
-                Err(error) => json!({"error":error}),
-            };
-            trace.push(json!({"tool":name,"result":result}));
-            messages.push(json!({"role":"tool","tool_call_id":id,"content":result.to_string()}));
-        }
-    }
-    if answer.is_null() && failure.is_null() {
-        failure = json!("Tool-round budget exhausted");
-    }
-    json!({"model":provider.model,"provider":provider.configuration(),"system_prompt":SYSTEM,
-        "engine_version":collagene_core::verification::ENGINE_VERSION,"mode":mode,"answer":answer,"error":failure,"trace":trace})
 }
-
-async fn execute_native(
-    client: &Client,
-    name: &str,
-    arguments: Option<Value>,
-) -> Result<Value, String> {
-    let result = call(client, name, arguments.ok_or("Invalid tool argument JSON")?).await?;
-    let result = if name == "translate_cds" {
-        cds_card(client, result).await?
+async fn run() -> Result<(), String> {
+    let args = Arguments::parse()?;
+    if args.offline {
+        let cases = cases(&args)?;
+        private_output(&args.out)?;
+        for case in cases {
+            save(
+                &args.out,
+                &format!("{}-baseline.json", case.name),
+                &json!({"expected":case.expected,"native":case.native}),
+            )?;
+        }
+        return Ok(());
+    }
+    let config = if let Some(root) = &args.config_root {
+        ConfigStore::open(root)?
+            .load()?
+            .ok_or("No saved AI configuration in --config-root")?
     } else {
-        result
+        Config::from_environment()?
     };
-    if serde_json::to_vec(&result)
-        .map_err(|error| error.to_string())?
-        .len()
-        > 16384
-    {
-        return Err(
-            "Native result exceeds the context-card budget; request a focused result.".into(),
-        );
-    }
-    Ok(result)
-}
-
-#[tokio::main(flavor = "multi_thread", worker_threads = 2)]
-async fn main() -> Result<(), String> {
-    let arguments = Arguments::parse()?;
-    if arguments.models {
+    let choice = ModelChoice {
+        connection_id: args
+            .connection
+            .clone()
+            .or_else(|| config.default_connection.clone())
+            .ok_or("Choose --connection")?,
+        model: args.model.clone(),
+    };
+    let host = Host::new(config)?;
+    if args.models {
         println!(
             "{}",
-            serde_json::to_string(
-                &Provider::from_environment(String::new(), arguments.max_tokens)?
-                    .models()
-                    .await?
-            )
-            .map_err(|error| error.to_string())?
+            serde_json::to_string_pretty(&host.models(true).await)
+                .map_err(|error| error.to_string())?
         );
         return Ok(());
     }
-    let cases = fixtures::cases();
-    if arguments
-        .cases
-        .iter()
-        .any(|name| !cases.iter().any(|case| case.name == name))
-    {
-        return Err("Unknown fixture case".into());
-    }
-    std::fs::create_dir_all(&arguments.out).map_err(|error| error.to_string())?;
-    let provider = if arguments.offline {
-        None
-    } else {
-        Some(Provider::from_environment(
-            arguments.model,
-            arguments.max_tokens,
-        )?)
-    };
-    let mut baselines = Vec::new();
-    for case in cases
-        .into_iter()
-        .filter(|case| arguments.offline || arguments.cases.iter().any(|name| name == case.name))
-    {
-        let (server_io, client_io) = tokio::io::duplex(65536);
-        let server = tokio::spawn(async move {
-            let service = CollageneServer::default()
-                .serve(server_io)
-                .await
-                .map_err(|error| error.to_string())?;
-            service.waiting().await.map_err(|error| error.to_string())
-        });
-        let client = ().serve(client_io).await.map_err(|error| error.to_string())?;
-        let definitions = client
-            .list_tools(Default::default())
-            .await
-            .map_err(|error| error.to_string())?
-            .tools;
-        let definitions = definitions
-            .iter()
-            .map(|tool| serde_json::to_value(tool).map_err(|error| error.to_string()))
-            .collect::<Result<Vec<_>, _>>()?;
-        let imported = call(&client, "import_document", json!({"text":case.genbank})).await?;
-        let document = &imported["documents"][0];
-        let reference = json!({"id":document["id"],"revision":document["revision"]});
-        let summary = call(
-            &client,
-            "translate_cds",
-            json!({"document":reference,"feature_index":0}),
-        )
-        .await?;
-        let baseline = cds_card(&client, summary).await?;
-        for key in ["complete_under_model", "stored_translation_matches"] {
-            if baseline[key] != case.expected[key] {
-                return Err(format!("Native fixture {key} mismatch in {}", case.name));
-            }
+    let cases = cases(&args)?;
+    private_output(&args.out)?;
+    for case in cases {
+        // These baselines never enter Host::chat or the provider's context.
+        save(
+            &args.out,
+            &format!("{}-baseline.json", case.name),
+            &json!({"expected":case.expected,"native":case.native}),
+        )?;
+        if args.offline {
+            continue;
         }
-        if baseline["internal_stops"].as_u64().unwrap_or_default()
-            < case.expected["minimum_internal_stops"]
-                .as_u64()
-                .unwrap_or_default()
-        {
-            return Err("Fixture internal-stop expectation failed".into());
-        }
-        let context = json!({"question":case.question,"current_document":{"reference":reference,"name":document["name"],
-            "topology":"circular","alphabet":"DNA","length":document["length"]},
-            "focus":{"annotation":"reporter","kind":"CDS","feature_index":0},
-            "context_complete":false,"note":"Sequence and detailed CDS findings are available through native tools, not included in this initial card."});
-        let metrics = Catalog::new(definitions.clone())?.metrics()?;
-        baselines.push(
-            json!({"case":case.name,"expected":case.expected,"native":baseline,"catalog":metrics}),
-        );
-        if let Some(provider) = &provider {
-            for mode in &arguments.modes {
-                eprintln!("Running {} / {} / {}", provider.model, case.name, mode);
-                let mut report =
-                    conversation(&client, &definitions, &context, provider, mode).await;
-                report["case"] = json!(case.name);
-                report["initial_context"] = context.clone();
-                report["native_expected"] = baseline.clone();
-                save(
-                    &arguments.out,
-                    &format!("{}-{mode}.json", case.name),
-                    &report,
-                )?;
-                println!(
-                    "{}",
-                    json!({"case":case.name,"mode":mode,"answer":report["answer"],"error":report["error"]})
-                );
-                if !report["error"].is_null() {
-                    return Err("Stopped after recorded provider/protocol failure; inspect the saved report.".into());
+        let trace = Arc::new(Mutex::new(Vec::<TraceEvent>::new()));
+        let events = trace.clone();
+        let truncated = Arc::new(AtomicBool::new(false));
+        let dropped = truncated.clone();
+        let observer = Arc::new(move |event: TraceEvent| {
+            if let Ok(mut events) = events.lock() {
+                if events.len() < 512 {
+                    events.push(event);
+                } else {
+                    dropped.store(true, Ordering::Relaxed);
                 }
             }
-        }
-        client.cancel().await.map_err(|error| error.to_string())?;
-        server.await.map_err(|error| error.to_string())??;
+        });
+        let started = Instant::now();
+        let response = host
+            .chat(
+                case.molecule,
+                None,
+                case.feature,
+                vec![Message {
+                    role: Role::User,
+                    content: case.question.clone(),
+                }],
+                choice.clone(),
+                DEFAULT_PLANNING_INSTRUCTION.into(),
+                Arc::new(|_| {}),
+                observer,
+            )
+            .await;
+        let events = trace
+            .lock()
+            .map_err(|_| "Evaluation trace is unavailable")?;
+        let provider_requests = events
+            .iter()
+            .filter(|event| event.kind == "provider_request")
+            .count();
+        let tool_errors = events
+            .iter()
+            .filter(|event| event.kind == "tool_error")
+            .count();
+        let report = json!({"case":case.name,"question":case.question,"model":choice.model,"elapsed_seconds":started.elapsed().as_secs_f64(),"provider_requests":provider_requests,"tool_errors":tool_errors,"response":response,"trace_complete":!truncated.load(Ordering::Relaxed),"trace":&*events});
+        save(
+            &args.out,
+            &format!("{}-conversation.json", case.name),
+            &report,
+        )?;
+        println!(
+            "{}",
+            json!({"case":case.name,"provider_requests":provider_requests,"tool_errors":tool_errors,"response":report["response"]})
+        );
     }
-    save(
-        &arguments.out,
-        "native-baselines.json",
-        &json!({"cases":baselines,"inference":provider.is_some()}),
-    )?;
     Ok(())
 }

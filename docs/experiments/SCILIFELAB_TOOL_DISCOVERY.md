@@ -1,51 +1,73 @@
-# SciLifeLab tool-discovery pilot
+# SciLifeLab harness evaluation
 
-This development experiment compares how to supply Collagene tools and current-plasmid context. It is separate from the application UI and does not access the lab database.
+`crates/chat-host/examples/llm_context/main.rs` runs the current application's
+`Host::chat`, including its native session, compact tool interface and budget.
+It does not access the lab database or implement a second conversation loop.
+The dated pilot observations below remain historical evidence.
 
-The Rust example is `crates/chat-host/examples/llm_context/main.rs`. It embeds the real MCP server in process and imports synthetic GenBank records. Native translation checks establish the expected findings before any model request. The model receives the question, current document reference and the relevant annotation index, but no expected answer or precomputed translation findings.
+## Current interface and limits
 
-## Compared modes
+Basic inspection tools are available from the first request. Discovery selects
+an additional advanced group while retaining those basic tools. Rust binds the
+current document and supplies routine limits/defaults; the model supplies the
+query, feature or region. No `task` classifier or permissive old-argument decoder
+is involved.
 
-| Mode | Initially advertised tools |
-| --- | --- |
-| `focused` | Six translation/sequence tools |
-| `staged` | Only `discover_tools(category)`; choosing a category exposes its tools on the next request |
-| `broad` | The union of inspection, translation, restriction and primer tools |
+The harness permits up to eleven working provider requests and one answer-only
+final request. One 240-second clock reserves its final 30 seconds for synthesis.
+Native/discovery counters are distinct, with at most 48 total tool invocations,
+eight requested calls per response and 2,048 output tokens per provider request.
+Tool results are compact bounded cards; full native artifacts remain available
+through explicit reads. Evidence and incompleteness survive finalization.
 
-Categories are a static mapping: inspection, translation, restriction, primers and cloning. Discovery has no `task` argument and does no semantic routing. Categories replace each other. Every native call must have been advertised in the request that produced it; discovering a category cannot authorize additional calls bundled into that same response.
+The three synthetic fixtures cover intact forward/reverse CDSs and a one-base
+insertion. Native translation establishes evaluator baselines before inference;
+those expected findings never enter the prompt. They check sequence reasoning,
+not biological activity or model performance on cloning plans.
 
-The full native catalog contains 256 tools and serializes to 1,797,866 JSON bytes. The focused set uses 9,213 bytes; the initial discovery definition uses 864 bytes. These are byte measurements, not token estimates. Reports also record the provider's token usage when returned.
+## Run the current harness
 
-## Fixtures and limits
-
-Three fixtures cover an intact forward CDS, an intact reverse CDS and a one-base insertion that disrupts the CDS. The native engine checks translation, internal stops, trailing bases and agreement with the stored protein reference. These fixtures test sequence interpretation and tool use, not biological activity or cloning-planning quality.
-
-Each conversation permits at most six model requests, eight tool calls per response, and 2,048 output tokens per request by default. Tool results have a 16 KiB context budget. Translation returns a compact card derived from the native detailed report, including stop and trailing-base findings that the ordinary MCP summary omits. Raw DNA and the entire tool catalog are not placed into the initial context.
-
-## Running
-
-Build the example with `cargo build -p collagene-chat-host --example llm_context`. Use the workstation's shared build/temp directories when running here.
-
-First verify all native fixtures without contacting a model:
+Build with `cargo build -p collagene-chat-host --example llm_context`, using the
+workstation's existing shared build/temp directories. Verify native fixtures
+without model access:
 
 ```sh
 cargo run -p collagene-chat-host --example llm_context -- \
   --offline --out /path/to/new-offline-results
 ```
 
-Then compare modes with an explicit available model ID:
+Run selected fixtures through the real application harness:
 
 ```sh
 cargo run -p collagene-chat-host --example llm_context -- \
-  --model MODEL_ID \
+  --model Qwen3-235B-A22B \
   --cases forward_reference,single_base_insertion \
-  --modes focused,staged \
   --out /path/to/new-model-results
 ```
 
-`--models` lists model IDs. Authentication uses `SCILIFELAB_API_KEY`, or the existing private `~/scilifelab_api.txt` file. Credentials are not written into reports. The default endpoint is `https://openllm.scilifelab.se/api`; authenticated redirects are disabled.
+Or ask a question about a public imported plasmid:
 
-Output directories must not already contain the report filenames: reports use exclusive creation. Each report includes the initial context, model configuration, prompt, tool calls/results, usage, answer or failure, and native expected findings for human review. Expected findings are stored after the conversation and never sent to the model. A failed conversation is recorded and stops that invocation; select another mode explicitly to inspect it independently.
+```sh
+cargo run -p collagene-chat-host --example llm_context -- \
+  --config-root /path/to/private/server-storage \
+  --input fixtures/ai_design/addgene/addgene_67302.gb \
+  --question 'Are Lifeact and mCherry in frame, and what is between them?' \
+  --out /path/to/new-plasmid-results
+```
+
+`--config-root` reads the existing private saved AI configuration without changing
+it; `--connection ID` selects one of its connections. Without it, configuration
+uses `SCILIFELAB_API_KEY` or the private `~/scilifelab_api.txt` file. `--models`
+queries available models through the current Host. Credentials are excluded from
+reports.
+
+The output directory must be new. It and its reports are owner-only on Unix.
+Each case has separate baseline and conversation files. Conversations include
+actual context, advertised tools, provider messages/results, answer/failure,
+request/error counts and timing. Baselines/rubrics remain evaluator-only. Use
+[the real-plasmid question suite](../../fixtures/ai_design/addgene/README.md) to
+judge target fidelity, frame/stop handling and unnecessary steps. A successful
+request alone does not demonstrate a correct cloning strategy.
 
 ## First observations — 2026-12-05
 
@@ -70,7 +92,7 @@ For a question with an obvious tool group, focused tools were cheaper and faster
 
 The larger model also correctly rejected the disrupted CDS in both modes, citing the internal stops, trailing nucleotide and protein-reference mismatch. It did not invent the exact inserted base or its position. This gives four completed larger-model conversations across two fixtures. The reverse-strand fixture has passed native checks but has not yet been tested with a model.
 
-The practical next steps are to compare discovery with the broad tool set, compare native retrieval with a compact factual card supplied upfront, and examine how to present coordinates and limit unsupported functional claims. Smaller-model tool argument failures need a focused interface experiment before interpreting them as a failure to reason about sequences.
+These observations describe the earlier pilot, not the current tool interface. The current runner above uses the application harness directly; it does not retain a separate broad/focused conversation implementation. Subsequent comparisons should record the actual current request definitions and native results.
 
 Local raw reports:
 

@@ -1,8 +1,5 @@
-//! Static, read-only tool groups for the development context experiment.
-//!
-//! Definitions keep their native MCP shape. The provider adapter alone converts
-//! them to its function-call representation. Discovery changes the next request's
-//! definitions; its result never repeats their argument schemas.
+//! Compact chat definitions with a stable basic set and one advanced category.
+use crate::tools::{self, BASIC_TOOLS};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -21,62 +18,33 @@ struct Category {
 const CATEGORIES: &[Category] = &[
     Category {
         name: "inspection",
-        description: "Inspect the imported plasmids, annotations, sequence regions and saved primers.",
-        tools: &[
-            "list_documents",
-            "view_tracks",
-            "read_sequence_region",
-            "search_document",
-            "read_artifact",
-        ],
+        description: "List the available source documents.",
+        tools: &["list_documents"],
     },
     Category {
         name: "translation",
-        description: "Translate an annotated CDS or selected DNA and inspect reading frames and ORFs.",
-        tools: &[
-            "view_tracks",
-            "read_sequence_region",
-            "translate_cds",
-            "translate_sequence",
-            "find_orfs",
-            "read_artifact",
-        ],
+        description: "Whole-sequence translation and ORF prediction.",
+        tools: &["translate_sequence", "find_orfs"],
     },
     Category {
         name: "restriction",
-        description: "Look up restriction enzymes and inspect cuts, diagnostic digests and reaction conditions.",
-        tools: &[
-            "lookup_enzyme_catalog",
-            "inspect_restriction",
-            "design_diagnostic_digest",
-            "predict_gel",
-            "assess_restriction_conditions",
-            "read_artifact",
-        ],
+        description: "Read formulation-specific buffer, temperature and methylation evidence.",
+        tools: &["resolve_enzyme_evidence"],
     },
     Category {
         name: "primers",
-        description: "Resolve and analyze primers, design primer candidates and simulate PCR products.",
+        description: "Resolve, analyze and design primers; reconstruct exact PCR candidates.",
         tools: &[
             "resolve_primer",
             "analyze_primer",
             "design_primers",
             "simulate_pcr",
-            "read_sequence_region",
-            "read_artifact",
         ],
     },
     Category {
         name: "cloning",
-        description: "Preview overlap compatibility and supported cloning reactions without editing or saving a workflow.",
-        tools: &[
-            "check_overlap_profile",
-            "simulate_golden_gate",
-            "simulate_tailing",
-            "simulate_end_repair",
-            "simulate_oligo_annealing",
-            "read_artifact",
-        ],
+        description: "Inspect a supported digest-fragment end-repair preparation.",
+        tools: &["simulate_end_repair"],
     },
 ];
 
@@ -96,10 +64,10 @@ pub struct Catalog {
 }
 
 impl Catalog {
-    /// A new staged session exposes only discover_tools, not the native catalog.
+    /// Basic inspections are available immediately; discovery changes only advanced tools.
     pub fn new(tools: Vec<Value>) -> Result<Self, String> {
         if tools.len() > MAX_NATIVE_TOOLS {
-            return Err("The native tool catalog exceeds the experiment's size limit.".into());
+            return Err("The native tool catalog exceeds the supported size limit.".into());
         }
         let native_catalog_json_bytes = json_bytes(&tools)?;
         if native_catalog_json_bytes > MAX_NATIVE_DEFINITION_BYTES {
@@ -118,6 +86,7 @@ impl Catalog {
         let allowed: BTreeSet<_> = CATEGORIES
             .iter()
             .flat_map(|category| category.tools.iter().copied())
+            .chain(BASIC_TOOLS.iter().copied())
             .collect();
         let mut definitions = BTreeMap::new();
         let mut seen = BTreeSet::new();
@@ -131,12 +100,12 @@ impl Catalog {
                 return Err(format!("Duplicate or reserved native tool name: {name}"));
             }
             if allowed.contains(name) {
-                definitions.insert(name.to_owned(), tool);
+                definitions.insert(name.to_owned(), tools::definition(name, &tool)?);
             }
         }
         for name in allowed {
             if !definitions.contains_key(name) {
-                return Err(format!("Required experiment tool is unavailable: {name}"));
+                return Err(format!("Required chat tool is unavailable: {name}"));
             }
         }
         Ok(Self {
@@ -158,7 +127,7 @@ impl Catalog {
             .join(" ");
         json!({
             "name": DISCOVERY_NAME,
-            "description": format!("Choose one category of native Collagene tools to expose on the next model request. The chosen category replaces the previous category. {descriptions}"),
+            "description": format!("Basic inspection tools are already available and stay available. Choose an advanced category for the next request; it replaces only the previous advanced group. {descriptions}"),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -179,14 +148,13 @@ impl Catalog {
 
     pub fn activate(&mut self, category: &str) -> Result<Value, String> {
         if !self.discovery_enabled {
-            return Err("discover_tools is not available in this baseline mode.".into());
+            return Err("Tool discovery is disabled in this session.".into());
         }
         self.select(category)?;
         let tools: Vec<_> = self
-            .active
-            .iter()
+            .names()
             .map(|name| {
-                let description = self.definitions[*name]
+                let description = self.definitions[name]
                     .get("description")
                     .and_then(Value::as_str)
                     .unwrap_or_default()
@@ -200,7 +168,8 @@ impl Catalog {
             "category": category,
             "tools": tools,
             "available_on": "next_model_request",
-            "replaces_previous_category": true
+            "replaces_previous_advanced_category": true,
+            "basic_tools_remain_available": true
         }))
     }
 
@@ -211,37 +180,22 @@ impl Catalog {
         Ok(())
     }
 
-    /// Broad baseline deliberately omits the large cloning-reaction schemas.
-    pub fn set_broad(&mut self) -> Result<(), String> {
-        let names = CATEGORIES
-            .iter()
-            .filter(|category| category.name != "cloning")
-            .flat_map(|category| category.tools.iter().copied())
-            .collect::<BTreeSet<_>>();
-        if names.len() > MAX_ACTIVE_TOOLS {
-            return Err("The broad experiment tool set exceeds its size limit.".into());
-        }
-        self.active = names.into_iter().collect();
-        self.discovery_enabled = false;
-        Ok(())
-    }
-
     pub fn active_tools(&self) -> Vec<Value> {
-        let mut tools = Vec::with_capacity(self.active.len() + usize::from(self.discovery_enabled));
+        let mut tools = Vec::with_capacity(
+            BASIC_TOOLS.len() + self.active.len() + usize::from(self.discovery_enabled),
+        );
         if self.discovery_enabled {
             tools.push(Self::discovery_tool());
         }
-        tools.extend(
-            self.active
-                .iter()
-                .map(|name| self.definitions[*name].clone()),
-        );
+        tools.extend(self.names().map(|name| self.definitions[name].clone()));
         tools
     }
 
     /// The host must check this before forwarding a model call to native MCP.
     pub fn allows(&self, name: &str) -> bool {
-        (self.discovery_enabled && name == DISCOVERY_NAME) || self.active.contains(&name)
+        (self.discovery_enabled && name == DISCOVERY_NAME)
+            || BASIC_TOOLS.contains(&name)
+            || self.active.contains(&name)
     }
 
     /// Byte counts describe serialized JSON, not estimated model token counts.
@@ -256,15 +210,27 @@ impl Catalog {
         }))
     }
 
+    fn names(&self) -> impl Iterator<Item = &'static str> + '_ {
+        BASIC_TOOLS
+            .iter()
+            .copied()
+            .chain(self.active.iter().copied())
+    }
+
     fn select(&mut self, name: &str) -> Result<(), String> {
         let category = CATEGORIES
             .iter()
             .find(|category| category.name == name)
             .ok_or_else(|| format!("Unknown tool category: {name}"))?;
-        if category.tools.len() + 1 > MAX_ACTIVE_TOOLS {
-            return Err("The selected experiment tool set exceeds its size limit.".into());
+        if category.tools.len() + BASIC_TOOLS.len() + 1 > MAX_ACTIVE_TOOLS {
+            return Err("The selected chat tool set exceeds its size limit.".into());
         }
-        self.active = category.tools.to_vec();
+        self.active = category
+            .tools
+            .iter()
+            .copied()
+            .filter(|name| !BASIC_TOOLS.contains(name))
+            .collect();
         Ok(())
     }
 }
@@ -274,3 +240,6 @@ fn json_bytes(value: &impl serde::Serialize) -> Result<usize, String> {
         .map(|bytes| bytes.len())
         .map_err(|error| format!("Could not serialize tool definitions: {error}"))
 }
+
+#[cfg(test)]
+mod tests;

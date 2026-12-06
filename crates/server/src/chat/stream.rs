@@ -82,7 +82,7 @@ pub(super) fn response(
         let response = match planning_instruction {
             Err(message) => chat::Response::Failed { message },
             Ok(planning_instruction) => match tokio::time::timeout(
-                Duration::from_secs(240),
+                collagene_chat_host::CHAT_BUDGET + Duration::from_secs(15),
                 state.0.chat.host.chat(
                     molecule,
                     selection,

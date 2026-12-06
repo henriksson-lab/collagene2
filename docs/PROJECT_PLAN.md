@@ -83,22 +83,39 @@ session/controller composition and callback wiring; future feature rendering
 must stay in domain views, and further shell growth requires extracting wiring.
 It remains below the 5,000-line limit. Existing product exclusions remain.
 
-## AI cloning-planning experiment (6 December 2026)
+## Active AI planning goal (6 December 2026)
 
-Use the [real-plasmid question suite](../fixtures/ai_design/addgene/README.md)
-to drive the [high-level planning tool design](design/QWEN_CLONING_PLANNING.md#multi-vector-refinement-grounded-in-real-plasmids).
-Four public archived Addgene-derived sources and ten questions cover inspection,
-single-vector edits and two-to-four-vector assembly. Six independent reference
-targets exercise actual native imports, frame checks and annotation mapping.
-These are reproducible source/target fixtures, not a completed model benchmark.
+Implement harness improvements 1–5 first, then the native `plan_construct` tool.
+Harness implementation is complete: the focused native build passed, with 34
+chat-host tests and five server chat tests passing. The high-level planner and
+explicit donor-source interface are in progress. Live qualitative evaluation
+will exercise the integrated application harness, not a second tool runner.
+Use [the recorded failures and design](design/QWEN_CLONING_PLANNING.md) and
+[real-plasmid questions](../fixtures/ai_design/addgene/README.md) to check behavior.
+Two recorded failures exhausted our six model requests; neither was truncated by
+the provider. Discovery, nested arguments and oversized results consumed turns.
 
-The next limited implementation is an explicit revision-bound source roster and
-a first-request `plan_construct` tool for deletion and two-vector replacement,
-then ordered multi-source products and mixed digest/PCR preparation through the
-same interface. Available sources, desired contributions and physical fragments
-remain distinct. Lower requests to the existing independent assembly target and
-typed workflow; verify generated reactions natively. No additional persistent
-protocol format or broad optimizer is required. The tool remains proposed.
+1. Reserve an answer-only final request and allow at most twelve provider requests,
+   with separate bounded tool counts and one shared time budget across hosts.
+2. Replace raw internal tool DTOs in chat with small typed current requests; Rust
+   owns exact document bindings and routine defaults. Keep basic inspection tools
+   available while discovering bounded advanced groups.
+3. Return compact bounded cards with full native artifacts available on demand,
+   explicit incompleteness/continuation, and actionable argument/tool errors.
+4. Check the current harness with scripted providers and a small set of public
+   plasmid questions; do not dump answer rubrics into prompts or claim model
+   performance from fixture-validation tests alone.
+5. Then implement `plan_construct`: an explicit revision-bound source roster,
+   backbone edits or ordered product contributions, independent intended target,
+   existing native preparation/primer design and verification, and compact results
+   linking to the one canonical workflow artifact. Start with deletion/two-source
+   replacement, then three/four-source ordered assemblies and mixed digest/PCR
+   through the same interface. Respect donor constraints and saved primers.
+
+Source vectors, intended contributions and physical fragments remain distinct.
+No alternate persisted workflow representation, natural-language classifier,
+legacy argument decoder or broad optimizer is required. Existing data/config and
+explicit development no-auth are preserved. CI/preview delivery runs in background.
 
 ## Institutional deployment batch
 

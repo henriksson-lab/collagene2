@@ -1379,7 +1379,7 @@ impl CollageneServer {
             let feature=molecule.features.get(args.feature_index).ok_or_else(||bad("CDS annotation index does not exist"))?;
             let report=translation::translate_cds(&molecule,feature).map_err(bad)?;
             let artifact=server.session.analysis_artifact(&json!({"document":args.document,"engine_version":verification::ENGINE_VERSION,"cds":report}))?;
-            output(json!({"document":args.document,"feature_index":args.feature_index,"location":report.location,"code":report.translation.options.genetic_code,"protein_preview":report.protein.chars().take(2000).collect::<String>(),"amino_acids":report.protein.len(),"preview_truncated":report.protein.len()>2000,"complete_under_model":report.complete_under_model,"stored_translation_matches":report.stored_translation_matches,"warnings":report.warnings,"artifact_id":artifact}))
+            output(json!({"document":args.document,"feature_index":args.feature_index,"location":report.location,"code":report.translation.options.genetic_code,"protein_preview":report.protein.chars().take(2000).collect::<String>(),"amino_acids":report.protein.len(),"preview_truncated":report.protein.len()>2000,"codon_start":report.codon_start,"has_terminal_stop":report.has_terminal_stop,"internal_stops":report.internal_stops,"trailing_bases":report.translation.trailing_bases,"unresolved_codons":report.translation.unresolved_codons,"possible_stop_codons":report.translation.possible_stop_codons,"complete_under_model":report.complete_under_model,"stored_translation_matches":report.stored_translation_matches,"warnings":report.warnings,"artifact_id":artifact}))
         }).await
     }
     #[tool(

@@ -48,6 +48,28 @@ impl CollageneServer {
         let molecule = collagene_core::protocol::load_document(bytes).map_err(bad)?;
         self.session.insert_documents(vec![molecule], vec![])
     }
+    /// Trusted native embedding: retain bounded structured evidence in the same
+    /// immutable artifact owner used by tools. This grants no verification or
+    /// material authority. Encoding retains native compute admission on cancel.
+    pub async fn retain_json_artifact(
+        &self,
+        value: serde_json::Value,
+    ) -> Result<String, ErrorData> {
+        let permit = self
+            .compute_gate
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(bad)?;
+        let session = self.session.clone();
+        tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            let text = response::bounded_json_limit(&value, 16 << 20)?;
+            session.text_artifact(text, "application/json", "native-analysis.json")
+        })
+        .await
+        .map_err(|error| ErrorData::internal_error(error.to_string(), None))?
+    }
     pub(crate) async fn compute<F>(&self, job: F) -> Result<CallToolResult, ErrorData>
     where
         F: FnOnce() -> Result<CallToolResult, ErrorData> + Send + 'static,

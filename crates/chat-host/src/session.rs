@@ -4,6 +4,11 @@ use collagene_model::Molecule;
 use rmcp::{RoleClient, ServiceExt, model::CallToolRequestParams, service::RunningService};
 use serde_json::{Value, json};
 
+mod cards;
+mod errors;
+
+pub(crate) const MAX_TOOL_RESULT_BYTES: usize = 16 << 10;
+
 type Client = RunningService<RoleClient, ()>;
 pub(crate) struct Session {
     client: Client,
@@ -11,6 +16,7 @@ pub(crate) struct Session {
     server: CollageneServer,
     admission: std::sync::Arc<tokio::sync::OwnedSemaphorePermit>,
     pub document: Value,
+    source_length: usize,
 }
 impl Drop for Session {
     fn drop(&mut self) {
@@ -72,6 +78,7 @@ impl Session {
             server,
             admission: std::sync::Arc::new(admission),
             document,
+            source_length: molecule.sequence.len(),
         })
     }
     pub async fn definitions(&self) -> Result<Vec<Value>, String> {
@@ -95,7 +102,7 @@ impl Session {
             .client
             .call_tool(CallToolRequestParams::new(name.to_owned()).with_arguments(arguments))
             .await
-            .map_err(|_| "Native sequence analysis failed.")?;
+            .map_err(|error| errors::transport(name, error))?;
         if response.is_error == Some(true) {
             let text = response
                 .content
@@ -103,81 +110,37 @@ impl Session {
                 .filter_map(|content| content.as_text().map(|text| text.text.as_str()))
                 .collect::<Vec<_>>()
                 .join(" ");
-            return Err(text.chars().take(1000).collect());
+            return Err(errors::rejected(name, &text));
         }
         response
             .structured_content
             .ok_or("Native analysis returned no result.".into())
     }
     pub async fn execute(&self, name: &str, arguments: Value) -> Result<Value, String> {
-        // A model cannot substitute a stale or unrelated current-document binding.
-        if arguments
-            .get("document")
-            .is_some_and(|reference| reference != &self.document)
-        {
-            return Err(
-                "Use the bound current_document.reference object exactly as supplied.".into(),
-            );
+        let native_arguments =
+            crate::tools::prepare(name, arguments.clone(), &self.document, self.source_length)?;
+        let result = self.call(name, native_arguments).await?;
+        // Literal DNA and artifact pages retain exact text and native offsets.
+        // Host argument bounds guarantee their ordinary encoded envelope fits.
+        if matches!(name, "read_sequence_region" | "read_artifact") {
+            if !cards::within_budget(&result) {
+                return Err("The literal result page exceeds the chat envelope. Request a smaller explicit region or artifact page.".into());
+            }
+            return Ok(result);
         }
-        let result = self.call(name, arguments).await?;
-        let result = if name == "translate_cds" {
-            self.cds_card(result).await?
-        } else {
-            result
+        let card = cards::project(name, &result, &arguments);
+        let existing_artifact = result
+            .get("artifact_id")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let (artifact, artifact_error) = match existing_artifact {
+            Some(artifact) => (Some(artifact), None),
+            None => match self.server.retain_json_artifact(result).await {
+                Ok(artifact) => (Some(artifact), None),
+                Err(error) => (None, Some(errors::rejected(name, &error.message))),
+            },
         };
-        if serde_json::to_vec(&result)
-            .map_err(|_| "Invalid analysis result.")?
-            .len()
-            > 16 << 10
-        {
-            return Err("The analysis result is too large for chat. Request a smaller region or fewer items.".into());
-        }
-        Ok(result)
-    }
-    async fn cds_card(&self, summary: Value) -> Result<Value, String> {
-        let mut text = String::new();
-        let mut start = 0;
-        loop {
-            let page = self
-                .call(
-                    "read_artifact",
-                    json!({"artifact_id":summary["artifact_id"],"start":start,"max_bytes":16384}),
-                )
-                .await?;
-            let part = page["text"]
-                .as_str()
-                .ok_or("Missing native translation report.")?;
-            if text.len().saturating_add(part.len()) > 128 << 10 {
-                return Err("Native translation report exceeds the chat budget.".into());
-            }
-            text.push_str(part);
-            if page["done"] == true {
-                break;
-            }
-            let next = page["next_start"]
-                .as_u64()
-                .ok_or("Invalid translation continuation.")?;
-            if next <= start {
-                return Err("Invalid translation continuation.".into());
-            }
-            start = next;
-        }
-        let report: Value =
-            serde_json::from_str(&text).map_err(|_| "Invalid native translation report.")?;
-        let cds = &report["cds"];
-        if !cds.is_object() {
-            return Err("Missing native CDS findings.".into());
-        }
-        let location: collagene_model::Location = serde_json::from_value(cds["location"].clone())
-            .map_err(|_| "Missing native CDS location.")?;
-        let spans: Vec<_> = location.spans().into_iter().map(|(start,end,reverse)|json!({"first_base":start+1,"last_base":end,"strand":if reverse{"reverse"}else{"forward"}})).collect();
-        Ok(
-            json!({"document":summary["document"],"feature_index":summary["feature_index"],"coordinate_convention":"one-based inclusive","spans":spans,
-            "genetic_code":summary["code"],"codon_start":cds["codon_start"],"protein_length":summary["amino_acids"],"has_terminal_stop":cds["has_terminal_stop"],
-            "internal_stops":cds["internal_stops"],"trailing_bases":cds["translation"]["trailing_bases"],"unresolved_codons":cds["translation"]["unresolved_codons"],
-            "possible_stop_codons":cds["translation"]["possible_stop_codons"],"complete_under_model":cds["complete_under_model"],
-            "stored_translation_matches":cds["stored_translation_matches"],"warnings":cds["warnings"],"artifact_id":summary["artifact_id"]}),
-        )
+        card.finish(&self.document, artifact, artifact_error)
     }
 }
 
@@ -203,10 +166,7 @@ mod tests {
             .unwrap();
         let session = Session::open(&molecule, admission).await.unwrap();
         let report = session
-            .execute(
-                "translate_cds",
-                json!({"document":session.document,"feature_index":0}),
-            )
+            .execute("translate_cds", json!({"feature_index":0}))
             .await
             .unwrap();
         assert_eq!(report["coordinate_convention"], "one-based inclusive");
@@ -231,5 +191,74 @@ mod tests {
                 .await
                 .is_err()
         );
+    }
+    #[tokio::test]
+    async fn compact_catalog_retains_native_evidence_and_actionable_argument_errors() {
+        let molecule =
+            Molecule::dna("catalog", "ATGGCTTAA", collagene_model::Topology::Circular).unwrap();
+        let admission = std::sync::Arc::new(tokio::sync::Semaphore::new(1))
+            .acquire_owned()
+            .await
+            .unwrap();
+        let session = Session::open(&molecule, admission).await.unwrap();
+        let card = session
+            .execute("lookup_enzyme_catalog", json!({"query":""}))
+            .await
+            .unwrap();
+        assert!(cards::within_budget(&card));
+        assert!(!card["enzymes"].as_array().unwrap().is_empty());
+        assert_eq!(card["presentation"]["bound_document"], session.document);
+        let artifact = card["artifact_id"].as_str().unwrap();
+        let page = session
+            .execute("read_artifact", json!({"artifact_id":artifact,"start":0}))
+            .await
+            .unwrap();
+        assert!(!page["text"].as_str().unwrap().is_empty());
+        assert_eq!(page["encoding"], "utf-8");
+        let error = session
+            .call(
+                "read_sequence_region",
+                json!({"document":session.document,"start":0}),
+            )
+            .await
+            .unwrap_err();
+        assert!(error.contains("end"), "{error}");
+        assert!(!error.contains("Native sequence analysis failed"));
+        let error = session
+            .execute("read_sequence_region", json!({"start":0}))
+            .await
+            .unwrap_err();
+        assert!(error.contains("end"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn large_cds_uses_canonical_native_scalar_summary() {
+        let sequence = format!("ATG{}TAA", "GCT".repeat(80_000));
+        let mut molecule =
+            Molecule::dna("large_cds", &sequence, collagene_model::Topology::Linear).unwrap();
+        molecule.features.push(collagene_model::Feature {
+            kind: "CDS".into(),
+            location: collagene_model::Location::range(0, sequence.len()),
+            needs_review: false,
+            qualifiers: vec![("codon_start".into(), Some("1".into()))],
+        });
+        let admission = std::sync::Arc::new(tokio::sync::Semaphore::new(1))
+            .acquire_owned()
+            .await
+            .unwrap();
+        let session = Session::open(&molecule, admission).await.unwrap();
+        let card = session
+            .execute("translate_cds", json!({"feature_index":0}))
+            .await
+            .unwrap();
+        assert!(cards::within_budget(&card));
+        assert_eq!(card["has_terminal_stop"], true);
+        assert_eq!(card["internal_stops"], 0);
+        assert_eq!(card["trailing_bases"], 0);
+        assert_eq!(card["unresolved_codons"], 0);
+        assert_eq!(card["complete_under_model"], true);
+        assert!(card["protein_length"].as_u64().unwrap() > 65_000);
+        assert_eq!(card["presentation"]["bound_document"], session.document);
+        assert!(card["artifact_id"].is_string());
     }
 }

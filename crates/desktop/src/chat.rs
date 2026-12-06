@@ -1,0 +1,224 @@
+//! Local inference shares the lab host and binary chat protocol, without a lab login.
+use collagene_chat_host::{Config, ConfigStore, Host};
+use collagene_chat_protocol as wire;
+use std::{
+    collections::HashMap,
+    path::Path,
+    sync::{Arc, Mutex},
+};
+use tauri::ipc::{InvokeBody, JavaScriptChannelId};
+use tokio::sync::{Semaphore, oneshot};
+
+pub struct ChatState {
+    host: Host,
+    store: ConfigStore,
+    configuration: tokio::sync::Mutex<()>,
+    active: Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>,
+    permits: Semaphore,
+}
+impl ChatState {
+    pub fn open(root: &Path) -> Result<Self, String> {
+        if !root.exists() {
+            let mut builder = std::fs::DirBuilder::new();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                builder.mode(0o700);
+            }
+            builder
+                .create(root)
+                .map_err(|_| "Cannot create private AI settings directory.")?;
+        }
+        let store = ConfigStore::open(root)?;
+        let config = store.load()?.unwrap_or_default();
+        Ok(Self {
+            host: Host::new(config)?,
+            store,
+            configuration: tokio::sync::Mutex::new(()),
+            active: Arc::new(Mutex::new(HashMap::new())),
+            permits: Semaphore::new(4),
+        })
+    }
+    pub fn cancel_all(&self) {
+        if let Ok(mut active) = self.active.lock() {
+            for (_, cancel) in active.drain() {
+                let _ = cancel.send(());
+            }
+        }
+    }
+    async fn dispatch(
+        &self,
+        request: wire::Request,
+        observer: collagene_chat_host::ToolObserver,
+    ) -> wire::Response {
+        let result = match request {
+            wire::Request::Settings => return wire::Response::Settings(self.host.settings()),
+            wire::Request::Models { refresh } => return self.host.models(refresh).await,
+            wire::Request::TestConnection { selection } => {
+                return self.host.test_connection(selection).await;
+            }
+            wire::Request::Chat {
+                molecule,
+                selection,
+                selected_feature,
+                messages,
+                selection_model,
+            } => {
+                return self
+                    .host
+                    .chat(
+                        molecule,
+                        selection,
+                        selected_feature,
+                        messages,
+                        selection_model,
+                        observer,
+                    )
+                    .await;
+            }
+            wire::Request::Configure {
+                connections,
+                default_connection,
+                enabled,
+            } => {
+                let _configuration = self.configuration.lock().await;
+                let next =
+                    self.host
+                        .configuration()
+                        .updated(connections, default_connection, enabled);
+                next.and_then(|config| {
+                    self.store.save(&config)?;
+                    self.host.replace_config(config)
+                })
+            }
+        };
+        match result {
+            Ok(settings) => wire::Response::Settings(settings),
+            Err(message) => wire::Response::Failed { message },
+        }
+    }
+}
+struct ActiveRequest {
+    active: Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>,
+    id: String,
+}
+impl Drop for ActiveRequest {
+    fn drop(&mut self) {
+        if let Ok(mut active) = self.active.lock() {
+            active.remove(&self.id);
+        }
+    }
+}
+fn trusted(window: &tauri::WebviewWindow) -> Result<(), String> {
+    if window.label() == "main"
+        && window
+            .url()
+            .ok()
+            .as_ref()
+            .is_some_and(crate::policy::trusted_url)
+    {
+        Ok(())
+    } else {
+        Err("AI access is restricted to the embedded main window.".into())
+    }
+}
+#[tauri::command]
+pub async fn collagene_chat(
+    request: tauri::ipc::Request<'_>,
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, ChatState>,
+) -> Result<tauri::ipc::Response, String> {
+    trusted(&window)?;
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err("AI requests must use the binary chat protocol.".into());
+    };
+    if bytes.len() > wire::MAX_REQUEST_BYTES {
+        return Err("AI request exceeds its size limit.".into());
+    }
+    let decoded = wire::decode_request(bytes).map_err(|error| error.to_string())?;
+    let streaming = matches!(decoded, wire::Request::Chat { .. });
+    let id = request
+        .headers()
+        .get("x-collagene-chat-request")
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| {
+            !value.is_empty()
+                && value.len() <= 64
+                && value
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        })
+        .ok_or("Invalid AI request identity.")?
+        .to_owned();
+    let channel = request
+        .headers()
+        .get("x-collagene-chat-channel")
+        .and_then(|value| value.to_str().ok())
+        .ok_or("Missing AI event channel.")?
+        .parse::<JavaScriptChannelId>()
+        .map_err(|_| "Invalid AI event channel.")?
+        .channel_on::<_, tauri::ipc::Response>(window.as_ref().clone());
+    let _permit = state
+        .permits
+        .try_acquire()
+        .map_err(|_| "AI is busy. Try again shortly.")?;
+    let (cancel, cancelled) = oneshot::channel();
+    {
+        let mut active = state
+            .active
+            .lock()
+            .map_err(|_| "AI request registry is unavailable.")?;
+        if active.contains_key(&id) {
+            return Err("AI request identity is already active.".into());
+        }
+        active.insert(id.clone(), cancel);
+    }
+    let _active = ActiveRequest {
+        active: state.active.clone(),
+        id,
+    };
+    let progress = channel.clone();
+    let observer = Arc::new(move |call| {
+        if let Ok(frame) = wire::encode_stream_frame(&wire::Response::ToolCall(call)) {
+            let _ = progress.send(tauri::ipc::Response::new(frame));
+        }
+    });
+    let answer = tokio::select! {
+        result = tokio::time::timeout(std::time::Duration::from_secs(240), state.dispatch(decoded, observer)) => result.unwrap_or_else(|_| wire::Response::Failed { message: "The AI request timed out.".into() }),
+        _ = cancelled => wire::Response::Failed { message: "AI request cancelled.".into() },
+    };
+    let bytes = if streaming {
+        wire::encode_stream_frame(&answer)
+    } else {
+        wire::encode_response(&answer)
+    }
+    .map_err(|error| error.to_string())?;
+    channel
+        .send(tauri::ipc::Response::new(bytes))
+        .map_err(|_| "Could not deliver the AI reply.")?;
+    Ok(tauri::ipc::Response::new(Vec::new()))
+}
+#[tauri::command]
+pub fn collagene_chat_cancel(
+    request: tauri::ipc::Request<'_>,
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, ChatState>,
+) -> Result<(), String> {
+    trusted(&window)?;
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Invalid AI cancellation.".into());
+    };
+    if bytes.len() > 64 {
+        return Err("Invalid AI cancellation.".into());
+    }
+    let id = std::str::from_utf8(bytes).map_err(|_| "Invalid AI cancellation.")?;
+    if let Some(cancel) = state
+        .active
+        .lock()
+        .map_err(|_| "AI request registry is unavailable.")?
+        .remove(id)
+    {
+        let _ = cancel.send(());
+    }
+    Ok(())
+}

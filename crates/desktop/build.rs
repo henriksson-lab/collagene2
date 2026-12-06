@@ -23,10 +23,13 @@ fn main() {
         "desktop frontend requires dist/index.html"
     );
     asset_compatibility::check_native_bridge(&frontend).expect("desktop requires current native-execution assets and main Leptos WASM with its collagene_rpc bridge");
-    tauri_build::try_build(
-        tauri_build::Attributes::new()
-            .app_manifest(tauri_build::AppManifest::new().commands(&["collagene_rpc"])),
-    )
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            "collagene_rpc",
+            "collagene_chat",
+            "collagene_chat_cancel",
+        ]),
+    ))
     .expect("build the restricted Collagene desktop manifest");
 }
 fn check_assets(

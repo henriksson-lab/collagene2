@@ -1,6 +1,8 @@
 //! Bounded binary chat boundary. Credentials travel only in administrator configuration.
 use collagene_model::Molecule;
 use serde::{Deserialize, Serialize};
+mod connections;
+pub use connections::*;
 
 pub const PATH: &str = "/api/chat";
 pub const MEDIA_TYPE: &str = "application/vnd.collagene.chat";
@@ -13,8 +15,8 @@ pub const MAX_STREAM_BYTES: usize = 1 << 20;
 pub const MAX_MESSAGES: usize = 12;
 pub const MAX_MESSAGE_BYTES: usize = 8192;
 pub const MAX_SEQUENCE_BASES: usize = 1_000_000;
-const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x02";
-const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x02";
+const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x03";
+const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x03";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -44,14 +46,18 @@ pub struct Message {
 #[derive(Clone, Serialize, Deserialize)]
 pub enum Request {
     Settings,
+    Models {
+        refresh: bool,
+    },
     Configure {
-        #[serde(deserialize_with = "endpoint_text")]
-        endpoint: String,
-        #[serde(deserialize_with = "model_text")]
-        model: String,
-        #[serde(deserialize_with = "key_text")]
-        api_key: Option<String>,
+        #[serde(deserialize_with = "connections::input_rows")]
+        connections: Vec<ConnectionInput>,
+        #[serde(deserialize_with = "connections::optional_id_text")]
+        default_connection: Option<String>,
         enabled: bool,
+    },
+    TestConnection {
+        selection: ModelChoice,
     },
     Chat {
         molecule: Molecule,
@@ -59,17 +65,8 @@ pub enum Request {
         selected_feature: Option<usize>,
         #[serde(deserialize_with = "message_rows")]
         messages: Vec<Message>,
+        selection_model: ModelChoice,
     },
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Settings {
-    #[serde(deserialize_with = "endpoint_text")]
-    pub endpoint: String,
-    #[serde(deserialize_with = "model_text")]
-    pub model: String,
-    pub configured: bool,
-    pub enabled: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,6 +94,12 @@ fn detail_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Erro
 pub enum Response {
     ToolCall(ToolCall),
     Settings(Settings),
+    Models(ModelCatalog),
+    ConnectionTest {
+        #[serde(deserialize_with = "message_text")]
+        message: String,
+        tool_calling: bool,
+    },
     Answer {
         #[serde(deserialize_with = "message_text")]
         message: String,
@@ -152,28 +155,23 @@ pub fn validate_chat(
 impl Request {
     pub fn validate(&self) -> Result<(), Error> {
         match self {
-            Self::Settings => Ok(()),
+            Self::Settings | Self::Models { .. } => Ok(()),
             Self::Configure {
-                endpoint,
-                model,
-                api_key,
+                connections,
+                default_connection,
                 ..
-            } => {
-                if endpoint.len() > 2048
-                    || model.len() > 256
-                    || api_key.as_ref().is_some_and(|key| key.len() > 8192)
-                {
-                    Err(Error::TooLarge)
-                } else {
-                    Ok(())
-                }
-            }
+            } => connections::validate_connections(connections, default_connection),
+            Self::TestConnection { selection } => selection.validate(),
             Self::Chat {
                 molecule,
                 selection,
                 selected_feature,
                 messages,
-            } => validate_chat(molecule, *selection, *selected_feature, messages),
+                selection_model,
+            } => {
+                selection_model.validate()?;
+                validate_chat(molecule, *selection, *selected_feature, messages)
+            }
         }
     }
 }
@@ -191,8 +189,10 @@ impl Response {
                     return Err(Error::Invalid);
                 }
             }
-            Self::Settings(settings) => {
-                if settings.endpoint.len() > 2048 || settings.model.len() > 256 {
+            Self::Settings(settings) => settings.validate()?,
+            Self::Models(catalog) => catalog.validate()?,
+            Self::ConnectionTest { message, .. } => {
+                if message.len() > MAX_MESSAGE_BYTES {
                     return Err(Error::TooLarge);
                 }
             }
@@ -302,7 +302,9 @@ impl StreamDecoder {
                     self.terminal = true;
                 }
                 Response::Failed { .. } => self.terminal = true,
-                Response::Settings(_) => return Err(Error::Invalid),
+                Response::Settings(_) | Response::Models(_) | Response::ConnectionTest { .. } => {
+                    return Err(Error::Invalid);
+                }
             }
             responses.push(response);
             offset += 4 + length;
@@ -429,6 +431,10 @@ mod tests {
             molecule: Molecule::dna("p", "ATGGCTTAA", collagene_model::Topology::Circular).unwrap(),
             selection: Some((3, 3)),
             selected_feature: None,
+            selection_model: ModelChoice {
+                connection_id: "scilifelab".into(),
+                model: "Qwen3-235B-A22B".into(),
+            },
             messages: vec![Message {
                 role: Role::User,
                 content: "Is the selection in frame?".into(),
@@ -478,6 +484,46 @@ mod tests {
         }
         let payload = postcard::to_allocvec(&request).unwrap();
         assert!(decode_request(&[REQUEST_MAGIC, payload.as_slice()].concat()).is_err());
+    }
+    #[test]
+    fn empty_catalog_is_valid_and_selection_and_connection_bounds_are_checked() {
+        let response = Response::Models(ModelCatalog::default());
+        assert_eq!(
+            decode_response(&encode_response(&response).unwrap()).unwrap(),
+            response
+        );
+        let bad = Request::TestConnection {
+            selection: ModelChoice {
+                connection_id: "unknown".into(),
+                model: String::new(),
+            },
+        };
+        assert!(encode_request(&bad).is_err());
+        let input = ConnectionInput {
+            id: "local".into(),
+            name: "Local".into(),
+            kind: ConnectionKind::OpenAiCompatible,
+            endpoint: "http://127.0.0.1:8000/v1".into(),
+            default_model: String::new(),
+            api_key: None,
+            clear_api_key: false,
+            enabled: true,
+        };
+        let request = Request::Configure {
+            connections: vec![input; MAX_CONNECTIONS + 1],
+            default_connection: None,
+            enabled: true,
+        };
+        let payload = postcard::to_allocvec(&request).unwrap();
+        assert!(decode_request(&[REQUEST_MAGIC, payload.as_slice()].concat()).is_err());
+        let response = Response::Models(ModelCatalog {
+            connections: vec![ConnectionModels {
+                connection_id: "local".into(),
+                models: (0..MAX_MODELS + 1).map(|i| format!("model-{i}")).collect(),
+                error: None,
+            }],
+        });
+        assert!(encode_response(&response).is_err());
     }
     #[test]
     fn stream_handles_split_frames_and_rejects_missing_or_repeated_completion() {

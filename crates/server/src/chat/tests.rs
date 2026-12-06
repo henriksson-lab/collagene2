@@ -1,4 +1,7 @@
 use super::*;
+use std::sync::atomic::{AtomicU64, Ordering};
+const SETTINGS_FILE: &str = "ai-chat.json";
+static NEXT_FILE: AtomicU64 = AtomicU64::new(1);
 
 struct PrivateRoot(std::path::PathBuf);
 impl PrivateRoot {
@@ -27,14 +30,17 @@ impl Drop for PrivateRoot {
 #[test]
 fn saved_ai_credentials_are_private_and_internal_versions_are_checked() {
     let root = PrivateRoot::new();
-    let store = SettingsStore::open(&root.0).unwrap();
+    let store = ConfigStore::open(&root.0).unwrap();
     assert!(store.load().unwrap().is_none());
     let mut config = Config::default();
-    config.api_key = Some("synthetic-test-key".into());
-    store.save(config.clone()).unwrap();
+    config.connections[0].api_key = Some("synthetic-test-key".into());
+    store.save(&config).unwrap();
     let loaded = store.load().unwrap().unwrap();
-    assert_eq!(loaded.api_key, config.api_key);
-    assert_eq!(loaded.model, config.model);
+    assert_eq!(loaded.connections[0].api_key, config.connections[0].api_key);
+    assert_eq!(
+        loaded.connections[0].default_model,
+        config.connections[0].default_model
+    );
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -43,7 +49,7 @@ fn saved_ai_credentials_are_private_and_internal_versions_are_checked() {
     }
     let mut saved: serde_json::Value =
         serde_json::from_slice(&std::fs::read(root.0.join(SETTINGS_FILE)).unwrap()).unwrap();
-    saved["version"] = serde_json::json!(0);
+    saved["version"] = serde_json::json!(1);
     std::fs::write(
         root.0.join(SETTINGS_FILE),
         serde_json::to_vec(&saved).unwrap(),
@@ -57,8 +63,8 @@ fn saved_ai_credentials_are_private_and_internal_versions_are_checked() {
 fn ai_settings_do_not_follow_symlinks_or_accept_public_credentials() {
     use std::os::unix::fs::{PermissionsExt, symlink};
     let root = PrivateRoot::new();
-    let store = SettingsStore::open(&root.0).unwrap();
-    store.save(Config::default()).unwrap();
+    let store = ConfigStore::open(&root.0).unwrap();
+    store.save(&Config::default()).unwrap();
     let path = root.0.join(SETTINGS_FILE);
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
     assert!(store.load().is_err());
@@ -112,7 +118,8 @@ async fn chat_settings_require_current_lab_membership_and_never_return_credentia
     let access = database.trusted_host_access(&lab.id).unwrap();
     let mut configuration = Config::default();
     let secret = "provider-key-must-never-be-returned";
-    configuration.api_key = Some(secret.into());
+    configuration.connections[0].api_key = Some(secret.into());
+    configuration.enabled = false;
     let state = ServerState::new(
         database,
         access,
@@ -185,22 +192,87 @@ async fn chat_settings_require_current_lab_membership_and_never_return_credentia
             .all(|window| window != secret.as_bytes())
     );
     assert!(
-        matches!(chat::decode_response(&bytes).unwrap(), chat::Response::Settings(settings) if settings.configured)
+        matches!(chat::decode_response(&bytes).unwrap(), chat::Response::Settings(settings) if settings.connections[0].has_api_key)
     );
     let response = app
+        .clone()
         .oneshot(request(
             true,
             "https://lab.example",
             true,
             &chat::Request::Configure {
-                endpoint: Config::default().endpoint,
-                model: Config::default().model,
-                api_key: Some("replacement-key".into()),
-                enabled: true,
+                connections: vec![],
+                default_connection: None,
+                enabled: false,
             },
         ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     assert!(!private.0.join(SETTINGS_FILE).exists());
+    let response = app
+        .clone()
+        .oneshot(request(
+            true,
+            "https://lab.example",
+            true,
+            &chat::Request::TestConnection {
+                selection: chat::ModelChoice {
+                    connection_id: "scilifelab".into(),
+                    model: "Qwen3-235B-A22B".into(),
+                },
+            },
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let response = app
+        .oneshot(request(
+            true,
+            "https://lab.example",
+            true,
+            &chat::Request::Models { refresh: false },
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = to_bytes(response.into_body(), chat::MAX_RESPONSE_BYTES)
+        .await
+        .unwrap();
+    assert!(
+        matches!(chat::decode_response(&bytes).unwrap(),chat::Response::Models(catalog) if catalog.connections.iter().all(|connection|connection.models.is_empty()))
+    );
+}
+
+#[tokio::test]
+async fn changing_a_connection_never_reuses_another_endpoint_credential() {
+    let root = PrivateRoot::new();
+    let mut config = Config::default();
+    config.connections[0].api_key = Some("only-for-scilifelab".into());
+    let chat = Chat::open(config, &root.0).unwrap();
+    let response = chat
+        .configure(
+            vec![chat::ConnectionInput {
+                id: "scilifelab".into(),
+                name: "Local".into(),
+                kind: chat::ConnectionKind::OpenAiCompatible,
+                endpoint: "http://127.0.0.1:8000/v1".into(),
+                default_model: "".into(),
+                api_key: None,
+                clear_api_key: false,
+                enabled: true,
+            }],
+            Some("scilifelab".into()),
+            true,
+        )
+        .await;
+    assert!(
+        matches!(response,chat::Response::Settings(settings) if !settings.connections[0].has_api_key)
+    );
+    let persisted = ConfigStore::open(&root.0).unwrap().load().unwrap().unwrap();
+    assert_eq!(persisted.connections[0].api_key, None);
+    assert_eq!(
+        persisted.connections[0].kind,
+        chat::ConnectionKind::OpenAiCompatible
+    );
 }

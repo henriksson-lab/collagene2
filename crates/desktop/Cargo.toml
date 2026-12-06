@@ -13,6 +13,9 @@ default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
 
 [dependencies]
+collagene-chat-host = { path = "../chat-host" }
+collagene-chat-protocol = { path = "../chat-protocol" }
+tokio = { version = "=1.54.1", features = ["sync", "macros", "time"] }
 collagene-analysis-transport = { path = "../analysis-transport" }
 collagene-desktop-host = { path = "../desktop-host" }
 collagene-desktop-protocol = { path = "../desktop-protocol" }

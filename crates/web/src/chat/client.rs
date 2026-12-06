@@ -9,7 +9,7 @@ pub(super) async fn ask(
     progress: Option<leptos::prelude::Callback<wire::ToolCall>>,
 ) -> Result<wire::Response, String> {
     if crate::platform::desktop_rpc::is_desktop() {
-        return Err("Connect to a lab server to use AI chat.".into());
+        return super::desktop_client::ask(request, controller, progress).await;
     }
     let session = crate::library::library_client::browser_session();
     let context = session
@@ -106,7 +106,9 @@ pub(super) async fn ask(
     }
     .await;
     window.clear_timeout_with_handle(timer);
-    controller.abort();
+    if result.is_err() {
+        controller.abort();
+    }
     result
 }
 

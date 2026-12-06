@@ -32,10 +32,21 @@ pub(super) struct ServerConfig {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ChatConfig {
-    pub endpoint: Option<String>,
-    pub model: Option<String>,
+    pub connections: Vec<ChatConnectionConfig>,
+    pub default_connection: Option<String>,
+    pub enabled: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ChatConnectionConfig {
+    pub id: String,
+    pub name: String,
+    pub kind: collagene_chat_protocol::ConnectionKind,
+    pub endpoint: String,
+    pub default_model: String,
     pub key_file: Option<PathBuf>,
-    pub enabled: Option<bool>,
+    pub enabled: bool,
 }
 
 #[derive(Deserialize)]
@@ -117,8 +128,17 @@ impl ServerConfig {
         if let Some(path) = &mut config.mcp_storage_root {
             resolve(path)?;
         }
-        if let Some(path) = config.chat.as_mut().and_then(|chat| chat.key_file.as_mut()) {
-            resolve(path)?;
+        if let Some(chat) = &mut config.chat {
+            if chat.connections.len() > collagene_chat_protocol::MAX_CONNECTIONS {
+                return Err(Error::Configuration(
+                    "at most eight AI connections may be configured",
+                ));
+            }
+            for connection in &mut chat.connections {
+                if let Some(path) = &mut connection.key_file {
+                    resolve(path)?;
+                }
+            }
         }
         if let Some(path) = config
             .oidc
@@ -182,7 +202,13 @@ mod tests {
             "issuer": "https://identity.example", "client_id": "collagene",
             "client_secret_file": "oidc-secret"
         });
-        json["chat"] = serde_json::json!({"key_file": "private-ai-key"});
+        json["chat"] = serde_json::json!({
+            "enabled":true,"default_connection":"scilifelab","connections":[{
+                "id":"scilifelab","name":"SciLifeLab","kind":"SciLifeLab",
+                "endpoint":"https://openllm.scilifelab.se/api","default_model":"Qwen3-235B-A22B",
+                "key_file":"private-ai-key","enabled":true
+            }]
+        });
         let base = std::env::temp_dir().join("config-location");
         let config = ServerConfig::parse(&serde_json::to_vec(&json).unwrap(), &base).unwrap();
         assert_eq!(config.storage_root, base.join("database"));
@@ -192,7 +218,7 @@ mod tests {
         assert_eq!(oidc.client_secret_file, Some(base.join("oidc-secret")));
         assert!(!oidc.allow_loopback_http);
         assert_eq!(
-            config.chat.unwrap().key_file,
+            config.chat.unwrap().connections.remove(0).key_file,
             Some(base.join("private-ai-key"))
         );
     }

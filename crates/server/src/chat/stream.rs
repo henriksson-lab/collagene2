@@ -56,6 +56,7 @@ pub(super) fn response(
     selection: Option<(usize, usize)>,
     selected_feature: Option<usize>,
     messages: Vec<chat::Message>,
+    selection_model: chat::ModelChoice,
     authorized: impl Fn() -> bool + Send + 'static,
     permit: tokio::sync::OwnedSemaphorePermit,
 ) -> Response {
@@ -67,11 +68,14 @@ pub(super) fn response(
         });
         match tokio::time::timeout(
             Duration::from_secs(240),
-            state
-                .0
-                .chat
-                .host
-                .chat(molecule, selection, selected_feature, messages, observer),
+            state.0.chat.host.chat(
+                molecule,
+                selection,
+                selected_feature,
+                messages,
+                selection_model,
+                observer,
+            ),
         )
         .await
         {

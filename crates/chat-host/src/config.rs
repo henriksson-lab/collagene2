@@ -1,40 +1,90 @@
 use crate::provider::Provider;
-use collagene_chat_protocol::Settings;
+use collagene_chat_protocol::{ConnectionInput, ConnectionKind, ConnectionSettings, Settings};
 use serde::{Deserialize, Serialize};
 use std::{io::Read, path::PathBuf};
 
 pub const DEFAULT_ENDPOINT: &str = "https://openllm.scilifelab.se/api";
 pub const DEFAULT_MODEL: &str = "Qwen3-235B-A22B";
 
-// No Debug: this native configuration owns the provider credential.
+// No Debug: saved connections own their provider credentials.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Connection {
+    pub id: String,
+    pub name: String,
+    pub kind: ConnectionKind,
+    pub endpoint: String,
+    pub default_model: String,
+    pub api_key: Option<String>,
+    pub enabled: bool,
+}
+impl Connection {
+    pub fn settings(&self) -> ConnectionSettings {
+        ConnectionSettings {
+            id: self.id.clone(),
+            name: self.name.clone(),
+            kind: self.kind,
+            endpoint: self.endpoint.clone(),
+            default_model: self.default_model.clone(),
+            has_api_key: self.api_key.is_some(),
+            enabled: self.enabled,
+        }
+    }
+    pub fn validate(&self) -> Result<(), String> {
+        ConnectionInput {
+            id: self.id.clone(),
+            name: self.name.clone(),
+            kind: self.kind,
+            endpoint: self.endpoint.clone(),
+            default_model: self.default_model.clone(),
+            api_key: self.api_key.clone(),
+            clear_api_key: false,
+            enabled: self.enabled,
+        }
+        .validate()
+        .map_err(|_| "Invalid AI connection settings.".to_owned())?;
+        Provider::validate_endpoint(self.kind, &self.endpoint)?;
+        Ok(())
+    }
+}
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
-    pub endpoint: String,
-    pub model: String,
-    pub api_key: Option<String>,
+    pub connections: Vec<Connection>,
+    pub default_connection: Option<String>,
     pub enabled: bool,
 }
 impl Default for Config {
     fn default() -> Self {
-        Self {
-            endpoint: DEFAULT_ENDPOINT.into(),
-            model: DEFAULT_MODEL.into(),
-            api_key: None,
-            enabled: true,
-        }
+        Self::scilifelab(DEFAULT_ENDPOINT.into(), DEFAULT_MODEL.into(), None, true)
     }
 }
 impl Config {
+    pub fn scilifelab(
+        endpoint: String,
+        model: String,
+        api_key: Option<String>,
+        enabled: bool,
+    ) -> Self {
+        Self {
+            connections: vec![Connection {
+                id: "scilifelab".into(),
+                name: "SciLifeLab".into(),
+                kind: ConnectionKind::SciLifeLab,
+                endpoint,
+                default_model: model,
+                api_key,
+                enabled: true,
+            }],
+            default_connection: Some("scilifelab".into()),
+            enabled,
+        }
+    }
     pub fn from_environment() -> Result<Self, String> {
-        let mut config = Self::default();
-        if let Ok(value) = std::env::var("SCILIFELAB_BASE_URL") {
-            config.endpoint = value;
-        }
-        if let Ok(value) = std::env::var("SCILIFELAB_MODEL") {
-            config.model = value;
-        }
-        config.api_key = match std::env::var("SCILIFELAB_API_KEY") {
+        let endpoint =
+            std::env::var("SCILIFELAB_BASE_URL").unwrap_or_else(|_| DEFAULT_ENDPOINT.into());
+        let model = std::env::var("SCILIFELAB_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into());
+        let api_key = match std::env::var("SCILIFELAB_API_KEY") {
             Ok(value) if !value.trim().is_empty() => Some(value.trim().to_owned()),
             _ => match std::env::var_os("HOME") {
                 Some(home) => {
@@ -62,34 +112,142 @@ impl Config {
                 None => None,
             },
         };
+        let config = Self::scilifelab(endpoint, model, api_key, true);
         config.validate()?;
         Ok(config)
     }
     pub fn validate(&self) -> Result<(), String> {
-        if self.endpoint.len() > 2048 || self.endpoint.trim() != self.endpoint {
-            return Err("Invalid AI endpoint.".into());
+        if self.connections.len() > collagene_chat_protocol::MAX_CONNECTIONS {
+            return Err("Too many AI connections.".into());
         }
-        Provider::validate_endpoint(&self.endpoint)?;
-        if self.model.is_empty()
-            || self.model.len() > 256
-            || self.model.trim() != self.model
-            || self.model.chars().any(char::is_control)
+        let mut ids = std::collections::BTreeSet::new();
+        for connection in &self.connections {
+            connection.validate()?;
+            if !ids.insert(&connection.id) {
+                return Err("AI connection IDs must be unique.".into());
+            }
+        }
+        if self
+            .default_connection
+            .as_ref()
+            .is_some_and(|id| !ids.contains(id))
         {
-            return Err("Enter a model ID of at most 256 characters.".into());
-        }
-        if self.api_key.as_ref().is_some_and(|key| {
-            key.is_empty() || key.len() > 8192 || key.chars().any(char::is_whitespace)
-        }) {
-            return Err("The AI API key is empty or malformed.".into());
+            return Err("Choose an existing default AI connection.".into());
         }
         Ok(())
     }
+    pub fn updated(
+        &self,
+        inputs: Vec<ConnectionInput>,
+        default_connection: Option<String>,
+        enabled: bool,
+    ) -> Result<Self, String> {
+        let mut connections = Vec::new();
+        for input in inputs {
+            input
+                .validate()
+                .map_err(|_| "Invalid AI connection settings.".to_owned())?;
+            let saved_key = if input.clear_api_key {
+                None
+            } else {
+                self.connections
+                    .iter()
+                    .find(|saved| {
+                        saved.id == input.id
+                            && saved.endpoint == input.endpoint
+                            && saved.kind == input.kind
+                    })
+                    .and_then(|saved| saved.api_key.clone())
+            };
+            connections.push(Connection {
+                id: input.id,
+                name: input.name,
+                kind: input.kind,
+                endpoint: input.endpoint,
+                default_model: input.default_model,
+                api_key: input.api_key.or(saved_key),
+                enabled: input.enabled,
+            });
+        }
+        let result = Self {
+            connections,
+            default_connection,
+            enabled,
+        };
+        result.validate()?;
+        Ok(result)
+    }
     pub fn settings(&self) -> Settings {
         Settings {
-            endpoint: self.endpoint.clone(),
-            model: self.model.clone(),
-            configured: self.api_key.is_some(),
+            connections: self.connections.iter().map(Connection::settings).collect(),
+            default_connection: self.default_connection.clone(),
             enabled: self.enabled,
         }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn input(connection: &Connection) -> ConnectionInput {
+        ConnectionInput {
+            id: connection.id.clone(),
+            name: connection.name.clone(),
+            kind: connection.kind,
+            endpoint: connection.endpoint.clone(),
+            default_model: connection.default_model.clone(),
+            api_key: None,
+            clear_api_key: false,
+            enabled: true,
+        }
+    }
+    #[test]
+    fn keys_are_scoped_to_the_same_connection_and_can_be_cleared() {
+        let config = Config::scilifelab(
+            DEFAULT_ENDPOINT.into(),
+            DEFAULT_MODEL.into(),
+            Some("private-key".into()),
+            true,
+        );
+        assert_eq!(
+            config
+                .updated(
+                    vec![input(&config.connections[0])],
+                    Some("scilifelab".into()),
+                    true
+                )
+                .unwrap()
+                .connections[0]
+                .api_key
+                .as_deref(),
+            Some("private-key")
+        );
+        let mut changed = input(&config.connections[0]);
+        changed.kind = ConnectionKind::OpenAiCompatible;
+        changed.endpoint = "http://127.0.0.1:8080/v1".into();
+        assert!(
+            config
+                .updated(vec![changed], None, true)
+                .unwrap()
+                .connections[0]
+                .api_key
+                .is_none()
+        );
+        let mut cleared = input(&config.connections[0]);
+        cleared.clear_api_key = true;
+        assert!(
+            config
+                .updated(vec![cleared], None, true)
+                .unwrap()
+                .connections[0]
+                .api_key
+                .is_none()
+        );
+        assert!(
+            config
+                .updated(vec![], None, true)
+                .unwrap()
+                .connections
+                .is_empty()
+        );
     }
 }

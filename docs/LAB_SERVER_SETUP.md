@@ -414,30 +414,57 @@ separate directory before relying on backups; do not overwrite a live database.
 
 ## Optional AI chat
 
-An administrator can enable the assistant in **Settings → AI**. The initial
-provider is SciLifeLab OpenLLM, using `Qwen3-235B-A22B`. Enter the API key there;
-the browser sends it to your Collagene server, which keeps it in the private
-`ai-chat.json` file under `storage_root`. The key is never returned to browsers.
-Leaving the key blank when editing settings keeps the current key. These saved
-settings survive restarts and take precedence over startup AI settings.
+Administrators configure connections in **Settings → AI**. Users choose an
+available model in the chat panel; their choice does not change the lab default.
+SciLifeLab OpenLLM uses `Qwen3-235B-A22B` by default when it is available. Model
+lists are discovered from each connection, and chat remains unavailable when no
+models are available. Refresh discovery after starting a local inference server.
 
-For deployment without entering credentials in the GUI, add an optional object
-to the server configuration:
+API keys are kept in the private `ai-chat.json` file under `storage_root` and
+never returned to browsers. A blank key field retains a key only for the same
+connection and endpoint. Saved settings survive restarts and take precedence over
+startup AI settings.
+
+To configure initial connections without entering credentials in the GUI:
 
 ```json
 "chat": {
-  "endpoint": "https://openllm.scilifelab.se/api",
-  "model": "Qwen3-235B-A22B",
-  "key_file": "/etc/collagene/scilifelab-api-key",
-  "enabled": true
+  "enabled": true,
+  "default_connection": "scilifelab",
+  "connections": [
+    {
+      "id": "scilifelab",
+      "name": "SciLifeLab",
+      "kind": "SciLifeLab",
+      "endpoint": "https://openllm.scilifelab.se/api",
+      "default_model": "Qwen3-235B-A22B",
+      "key_file": "/etc/collagene/scilifelab-api-key",
+      "enabled": true
+    },
+    {
+      "id": "lab-gpu",
+      "name": "Lab GPU",
+      "kind": "OpenAiCompatible",
+      "endpoint": "http://127.0.0.1:8000/v1",
+      "default_model": "",
+      "enabled": true
+    }
+  ]
 }
 ```
 
 The key file must be readable by the service account, owner-only (mode `0600` on
-Unix), and outside the public asset directory. When `chat` is present without
-`key_file`, the server reads `SCILIFELAB_API_KEY` from its environment. It never
-implicitly reads an operator's home directory. Without configured or saved AI
-settings, chat starts disabled.
+Unix), and outside the public asset directory. `key_file` is optional for a local
+server that does not require authentication. Keys are never borrowed from another
+connection or implicitly read from an operator's home directory or environment.
+Without configured or saved AI settings, chat starts disabled.
+
+Local inference servers must expose an OpenAI-compatible models and chat API.
+Start the inference server separately and enable its model-specific tool-calling
+support. Use the connection test in AI settings to check it. In this example,
+`127.0.0.1` refers to the Collagene server machine; use an explicitly configured
+LAN endpoint for a separate GPU host. Requests pass through Collagene's backend,
+so browsers do not contact inference servers directly.
 
 Questions send the current plasmid and selected region to the Collagene server.
 The server gives the selected model compact annotation context and lets it

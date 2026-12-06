@@ -16,12 +16,17 @@ pub(crate) fn ChatPanel(
 ) -> impl IntoView {
     let tools = RwSignal::new(Vec::<ToolTrace>::new());
     let tool_display = RwSignal::new(ToolDisplay::Brief);
-    let show_counter = RwSignal::new(true);
+    let show_counter = RwSignal::new(false);
     let messages = RwSignal::new(Vec::<wire::Message>::new());
     let draft = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let error = RwSignal::new(String::new());
-    let model = RwSignal::new("Qwen3-235B-A22B".to_owned());
+    let selected_model = RwSignal::new(None::<wire::ModelChoice>);
+    let catalog = RwSignal::new(wire::ModelCatalog {
+        connections: Vec::new(),
+    });
+    let discovering = RwSignal::new(false);
+    let desktop = crate::platform::desktop_rpc::is_desktop();
     let settings = RwSignal::new(None::<wire::Settings>);
     let request = StoredValue::new_local(None::<web_sys::AbortController>);
     let settings_request = StoredValue::new_local(None::<web_sys::AbortController>);
@@ -30,6 +35,14 @@ pub(crate) fn ChatPanel(
     let alive = StoredValue::new_local(Rc::new(Cell::new(true)));
     let generation = StoredValue::new_local(Rc::new(Cell::new(0u64)));
     let context = use_context::<crate::accounts::session::AccountContext>();
+    let available_models = Memo::new(move |_| {
+        settings.with(|settings| {
+            settings
+                .as_ref()
+                .map(|settings| super::models::choices(settings, &catalog.get()))
+                .unwrap_or_default()
+        })
+    });
     let cancel = Callback::new(move |()| {
         generation.with_value(|value| value.set(value.get().wrapping_add(1)));
         request.update_value(|request| {
@@ -76,31 +89,47 @@ pub(crate) fn ChatPanel(
     });
     Effect::new(move |_| {
         let _ = identity.get();
-        let connection = crate::library::library_client::analysis_connection();
+        let connection = if desktop {
+            (0, true)
+        } else {
+            crate::library::library_client::analysis_connection()
+        };
         cancel.run(());
         messages.set(Vec::new());
         tools.set(Vec::new());
         draft.set(String::new());
         error.set(String::new());
-        if !connection.1 {
+        if !desktop && !connection.1 {
             error.set("Connect to the lab to use AI chat.".into());
         }
     });
-    Effect::new(move |_| {
-        let _ = super::settings_revision();
-        let connection = crate::library::library_client::analysis_connection();
+    let load_models = Callback::new(move |refresh: bool| {
+        let connection = untrack(crate::library::library_client::analysis_connection);
         settings_generation.with_value(|value| value.set(value.get().wrapping_add(1)));
         settings_request.update_value(|request| {
             if let Some(controller) = request.take() {
                 controller.abort();
             }
         });
-        settings.set(None);
-        if crate::platform::desktop_rpc::is_desktop() {
-            error.set("Connect to a lab server to use AI chat.".into());
-            return;
-        }
-        if !connection.1 {
+        cancel.run(());
+        tools.update(|tools| ToolTrace::stop(tools, "Stopped."));
+        messages.update(|messages| {
+            if messages
+                .last()
+                .is_some_and(|message| message.role == wire::Role::User)
+            {
+                if let Some(message) = messages.pop() {
+                    draft.set(message.content);
+                }
+            }
+        });
+        if !desktop && !connection.1 {
+            settings.set(None);
+            catalog.set(wire::ModelCatalog {
+                connections: Vec::new(),
+            });
+            selected_model.set(None);
+            discovering.set(false);
             return;
         }
         let Ok(controller) = web_sys::AbortController::new() else {
@@ -109,53 +138,79 @@ pub(crate) fn ChatPanel(
         let current = settings_generation.get_value().get();
         let alive = alive.get_value();
         let settings_generation = settings_generation.get_value();
-        let previous = untrack(|| model.get());
         settings_request.set_value(Some(controller.clone()));
+        discovering.set(true);
+        error.set(String::new());
         spawn_local(async move {
-            let result = client::ask(wire::Request::Settings, &controller, None).await;
+            let result =
+                async {
+                    let settings =
+                        match client::ask(wire::Request::Settings, &controller, None).await? {
+                            wire::Response::Settings(value) => value,
+                            _ => return Err("Could not load AI settings.".to_owned()),
+                        };
+                    let catalog =
+                        match client::ask(wire::Request::Models { refresh }, &controller, None)
+                            .await?
+                        {
+                            wire::Response::Models(value) => value,
+                            _ => return Err("Could not load models.".to_owned()),
+                        };
+                    Ok((settings, catalog))
+                }
+                .await;
             if !alive.get()
                 || settings_generation.get() != current
-                || untrack(crate::library::library_client::analysis_connection) != connection
+                || (!desktop
+                    && untrack(crate::library::library_client::analysis_connection) != connection)
             {
                 return;
             }
+            discovering.set(false);
             match result {
-                Ok(wire::Response::Settings(value)) => {
-                    if value.model != previous {
-                        cancel.run(());
-                        messages.set(Vec::new());
-                        tools.set(Vec::new());
-                    }
-                    model.set(value.model.clone());
+                Ok((value, discovered)) => {
+                    let available = super::models::choices(&value, &discovered);
+                    let previous = selected_model.get_untracked();
+                    let chosen = match previous {
+                        Some(previous) => available
+                            .iter()
+                            .any(|(choice, _)| choice == &previous)
+                            .then_some(previous),
+                        None => super::models::default_choice(&value, &available),
+                    };
+                    selected_model.set(chosen);
                     settings.set(Some(value));
-                    error.set(String::new());
+                    catalog.set(discovered);
                 }
-                Err(message) => error.set(message),
-                _ => error.set("Could not load AI settings.".into()),
+                Err(message) => {
+                    catalog.set(wire::ModelCatalog {
+                        connections: Vec::new(),
+                    });
+                    selected_model.set(None);
+                    error.set(message);
+                }
             }
         });
     });
+    Effect::new(move |_| {
+        let _ = super::settings_revision();
+        if !desktop {
+            let _ = crate::library::library_client::analysis_connection();
+        }
+        load_models.run(false);
+    });
     let send = Callback::new(move |()| {
         let question = draft.get_untracked().trim().to_owned();
-        if question.is_empty() || busy.get_untracked() {
+        if question.is_empty() || busy.get_untracked() || discovering.get_untracked() {
             return;
         }
-        if !settings.with_untracked(|value| {
-            value
-                .as_ref()
-                .is_some_and(|value| value.enabled && value.configured)
-        }) {
-            error.set(
-                settings
-                    .with_untracked(|value| match value {
-                        None => "AI settings are not available yet.",
-                        Some(value) if !value.enabled => "Enable AI chat in Settings.",
-                        _ => "Configure AI in Settings.",
-                    })
-                    .into(),
-            );
+        let Some(selection_model) = selected_model.get_untracked().filter(|selected| {
+            available_models
+                .with_untracked(|available| available.iter().any(|(choice, _)| choice == selected))
+        }) else {
+            error.set("Choose an available model.".into());
             return;
-        }
+        };
         if question.len() > 8192 {
             error.set("Keep the question below 8,192 bytes.".into());
             return;
@@ -191,6 +246,7 @@ pub(crate) fn ChatPanel(
             selection: selection.get_untracked(),
             selected_feature: selected_feature.get_untracked(),
             messages: history.clone(),
+            selection_model,
         };
         tools.set(Vec::new());
         messages.set(history);
@@ -203,7 +259,8 @@ pub(crate) fn ChatPanel(
             if !alive.try_with_value(|value| value.get()).unwrap_or(false)
                 || generation.try_with_value(|value| value.get()) != Some(current)
                 || identity.try_get_untracked().as_ref() != Some(&expected_source)
-                || untrack(crate::library::library_client::analysis_connection) != connection
+                || (!desktop
+                    && untrack(crate::library::library_client::analysis_connection) != connection)
             {
                 return;
             }
@@ -216,18 +273,14 @@ pub(crate) fn ChatPanel(
             if !alive.get()
                 || generation.get() != current
                 || identity.get_untracked() != source
-                || untrack(crate::library::library_client::analysis_connection) != connection
+                || (!desktop
+                    && untrack(crate::library::library_client::analysis_connection) != connection)
             {
                 return;
             }
             busy.set(false);
             match result {
-                Ok(wire::Response::Answer {
-                    message,
-                    model: chosen,
-                    ..
-                }) => {
-                    model.set(chosen);
+                Ok(wire::Response::Answer { message, .. }) => {
                     messages.update(|messages| {
                         messages.push(wire::Message {
                             role: wire::Role::Assistant,
@@ -259,10 +312,22 @@ pub(crate) fn ChatPanel(
         error.set(String::new());
     });
     view! {<section class="ai-chat" aria-label="AI chat" on:contextmenu=move |event:web_sys::MouseEvent|event.stop_propagation()>
-        <header class="ai-chat-heading"><div><h2>"AI"</h2><span class="ai-model">{move ||model.get()}</span></div>
+        <header class="ai-chat-heading"><div><h2>"AI"</h2></div>
             <button class="text-tool" disabled=move ||messages.with(Vec::is_empty)&&!busy.get() on:click=move |_|clear.run(())>"New chat"</button>
             <button class="icon-button" aria-label="Close AI chat" title="Close AI chat" on:click=move |_|on_close.run(())>"×"</button>
         </header>
+        <div class="ai-model-controls">
+            <select aria-label="AI model" disabled=move ||busy.get()||discovering.get()||available_models.with(Vec::is_empty)
+                prop:value=move ||selected_model.with(|selected| available_models.with(|available| available.iter().position(|(choice, _)| Some(choice)==selected.as_ref()).map(|index|index.to_string()).unwrap_or_default()))
+                on:change=move |event| {
+                    let chosen=event_target_value(&event).parse::<usize>().ok().and_then(|index|available_models.with_untracked(|available|available.get(index).map(|(choice,_)|choice.clone())));
+                    selected_model.set(chosen);
+                }>
+                <option value="" disabled>{move ||if discovering.get(){"Loading models…"}else if available_models.with(Vec::is_empty){"No models available"}else{"Choose model"}}</option>
+                {move ||available_models.get().into_iter().enumerate().map(|(index,(_,label))|view!{<option value=index.to_string()>{label}</option>}).collect_view()}
+            </select>
+            <button class="text-tool" title="Refresh models" aria-label="Refresh models" disabled=move ||busy.get()||discovering.get() on:click=move |_|load_models.run(true)>"↻"</button>
+        </div>
         <div class="ai-tool-controls">
             <label>"Tool calls "<select aria-label="AI tool-call display" prop:value=move ||tool_display.get().value() on:change=move|event|tool_display.set(ToolDisplay::from_value(&event_target_value(&event)))><option value="off">"Off"</option><option value="brief">"Brief"</option><option value="detailed">"Detailed"</option></select></label>
             <label><input type="checkbox" prop:checked=move ||show_counter.get() on:change=move|event|show_counter.set(event_target_checked(&event))/>" Counter"</label>
@@ -270,20 +335,25 @@ pub(crate) fn ChatPanel(
         <div class="ai-conversation" node_ref=transcript role="log" aria-live="polite" aria-busy=move ||busy.get().to_string()>
             {move ||messages.get().into_iter().map(|message| {
                 let user=message.role==wire::Role::User;
-                view!{<article class="ai-message" class:ai-user=user><span class="ai-message-author">{if user{"You"}else{"AI"}}</span><div class="ai-message-content">{message.content}</div></article>}
+                let content=if user {
+                    view!{<div class="ai-message-content">{message.content}</div>}.into_any()
+                } else {
+                    view!{<div class="ai-message-content ai-markdown" inner_html=super::markdown::render(&message.content)/>}.into_any()
+                };
+                view!{<article class="ai-message" class:ai-user=user><span class="ai-message-author">{if user{"You"}else{"AI"}}</span>{content}</article>}
             }).collect_view()}
             <ToolActivity tools display=tool_display counter=show_counter/>
             <Show when=move ||busy.get()><p class="ai-chat-progress" role="status">"Analyzing…"</p></Show>
         </div>
         <Show when=move ||!error.get().is_empty()><p class="ai-chat-error" role="alert">{move ||error.get()}</p></Show>
-        <Show when=move ||settings.with(|value|value.as_ref().is_some_and(|value|!value.enabled||!value.configured))>
-            <div class="ai-chat-unconfigured"><span>"AI is not configured."</span><button class="text-tool" on:click=move |_|if let Some(context)=context{context.settings.set(Some(crate::accounts::settings::Section::Ai));}>"AI settings"</button></div>
+        <Show when=move ||settings.with(|value|value.as_ref().is_some_and(|value|!value.enabled||value.connections.is_empty()))>
+            <div class="ai-chat-unconfigured"><span>{move ||settings.with(|value|if value.as_ref().is_some_and(|value|!value.enabled){"AI is disabled."}else{"No AI connections."})}</span><button class="text-tool" on:click=move |_|if let Some(context)=context{context.settings.set(Some(crate::accounts::settings::Section::Ai));}>"AI settings"</button></div>
         </Show>
         <form class="ai-composer" on:submit=move |event|{event.prevent_default();send.run(());}>
             <textarea aria-label="Message to AI" placeholder="Ask about this plasmid…" maxlength="8192" rows="3" prop:value=move ||draft.get() on:input=move |event|draft.set(event_target_value(&event)) on:keydown=move |event:web_sys::KeyboardEvent|{
                 if event.key()=="Enter"&&!event.shift_key()&&!event.is_composing(){event.prevent_default();send.run(());}
             }/>
-            <div class="ai-composer-actions"><Show when=move ||busy.get() fallback=move ||view!{<button class="button primary" type="submit" disabled=move ||draft.get().trim().is_empty()||settings.with(|value|value.as_ref().is_none_or(|value|!value.enabled||!value.configured))>"Send"</button>}><button class="button secondary" type="button" on:click=move |_|{
+            <div class="ai-composer-actions"><Show when=move ||busy.get() fallback=move ||view!{<button class="button primary" type="submit" disabled=move ||draft.get().trim().is_empty()||discovering.get()||selected_model.get().is_none()>"Send"</button>}><button class="button secondary" type="button" on:click=move |_|{
                 cancel.run(());
                 tools.update(|tools|ToolTrace::stop(tools,"Stopped."));
                 messages.update(|messages|{if messages.last().is_some_and(|message|message.role==wire::Role::User){if let Some(message)=messages.pop(){draft.set(message.content);}}});

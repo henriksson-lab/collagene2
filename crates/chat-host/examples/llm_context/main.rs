@@ -306,9 +306,12 @@ async fn main() -> Result<(), String> {
     if arguments.models {
         println!(
             "{}",
-            Provider::from_environment(String::new(), arguments.max_tokens)?
-                .models()
-                .await?
+            serde_json::to_string(
+                &Provider::from_environment(String::new(), arguments.max_tokens)?
+                    .models()
+                    .await?
+            )
+            .map_err(|error| error.to_string())?
         );
         return Ok(());
     }

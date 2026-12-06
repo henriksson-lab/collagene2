@@ -1,6 +1,9 @@
 //! Current-document AI conversation; inference and credentials stay on the host.
 mod client;
+mod desktop_client;
 mod divider;
+mod markdown;
+mod models;
 mod panel;
 mod settings;
 

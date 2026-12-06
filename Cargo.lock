@@ -1324,6 +1324,8 @@ dependencies = [
 name = "collagene-chat-host"
 version = "0.0.4"
 dependencies = [
+ "cap-fs-ext",
+ "cap-std",
  "collagene-chat-protocol",
  "collagene-core",
  "collagene-mcp",
@@ -1403,6 +1405,8 @@ version = "0.0.4"
 dependencies = [
  "blake3",
  "collagene-analysis-transport",
+ "collagene-chat-host",
+ "collagene-chat-protocol",
  "collagene-desktop-host",
  "collagene-desktop-mcp",
  "collagene-desktop-protocol",
@@ -1423,6 +1427,7 @@ dependencies = [
  "tauri-runtime",
  "tauri-runtime-wry",
  "tauri-utils",
+ "tokio",
 ]
 
 [[package]]
@@ -1894,6 +1899,7 @@ dependencies = [
  "js-sys",
  "leptos",
  "postcard",
+ "pulldown-cmark",
  "serde",
  "serde_json",
  "wasm-bindgen",
@@ -6297,6 +6303,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "pulldown-cmark"
+version = "0.13.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e9f068eba8e7071c5f9511831b44f32c740d5adf574e990f946ddb53db2f314e"
+dependencies = [
+ "bitflags 2.13.2",
+ "memchr",
+ "pulldown-cmark-escape",
+ "unicase",
+]
+
+[[package]]
+name = "pulldown-cmark-escape"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "007d8adb5ddab6f8e3f491ac63566a7d5002cc7ed73901f72057943fa71ae1ae"
+
+[[package]]
 name = "pxfm"
 version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8849,6 +8873,12 @@ checksum = "96bd2f2237fe450fcd0a1d2f5f4e91711124f7857ba2e964247776ebeeb7b0c4"
 dependencies = [
  "unic-common",
 ]
+
+[[package]]
+name = "unicase"
+version = "2.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
 
 [[package]]
 name = "unicode-bidi"

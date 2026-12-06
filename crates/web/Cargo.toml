@@ -29,6 +29,7 @@ serde_json.workspace = true
 serde.workspace = true
 postcard.workspace = true
 blake3.workspace = true
+pulldown-cmark = { version = "=0.13.4", default-features = false, features = ["html"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 leptos = { version = "=0.8.21", features = ["csr"] }

@@ -7,6 +7,9 @@ pub(crate) mod assembly;
 pub(crate) mod biology;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod chat;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "chat/markdown.rs"]
+mod chat_markdown_tests;
 pub(crate) mod cloning;
 pub(crate) mod genomes;
 pub(crate) mod history;

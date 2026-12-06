@@ -2,6 +2,7 @@
 #[cfg(any(target_os = "android", target_os = "ios"))]
 compile_error!("Collagene desktop supports Windows, macOS and Linux; mobile is deferred.");
 mod catalog_gate;
+mod chat;
 mod policy;
 mod settings;
 mod startup_error;
@@ -384,11 +385,18 @@ fn run(options: settings::GuiOptions) -> Result<(), Box<dyn std::error::Error>> 
     let allow_loopback_http = options.allow_loopback_http;
     let storage_override = options.storage_root;
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![collagene_rpc])
+        .invoke_handler(tauri::generate_handler![
+            collagene_rpc,
+            chat::collagene_chat,
+            chat::collagene_chat_cancel
+        ])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
                 if let Some(state) = window.try_state::<NativeState>() {
                     let _ = state.analysis.close_window(&state.access);
+                    if let Some(chat) = window.try_state::<chat::ChatState>() {
+                        chat.cancel_all();
+                    }
                     let _ = state.control.revoke_window(&state.access);
                 }
             }
@@ -420,6 +428,7 @@ fn run(options: settings::GuiOptions) -> Result<(), Box<dyn std::error::Error>> 
             getrandom::fill(&mut source_scope)
                 .map_err(|_| "Cannot initialize private source scope")?;
             settings::persist(&configuration, &root)?;
+            app.manage(chat::ChatState::open(&configuration.join("ai"))?);
             app.manage(NativeState {
                 host: Arc::new(Mutex::new(host)),
                 catalog_gate: Arc::new(catalog_gate::CatalogGate::new(!catalog_available)),

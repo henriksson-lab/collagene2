@@ -114,6 +114,7 @@ fn workspace_only(kind: &str) -> bool {
             | "assembly-design-v1"
             | "primer-pair-draft-v2"
             | "annotation-display-v1"
+            | "feature-library-v1"
             | "lab-library-bindings-v1"
             | "lab-library-branches-v1"
         )

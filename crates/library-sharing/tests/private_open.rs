@@ -60,6 +60,83 @@ fn fixture() -> (Workspace, Selection, String) {
     };
     (w, pin, hash)
 }
+
+#[test]
+fn private_record_capture_excludes_global_feature_library_without_losing_selected_history() {
+    use collagene_core::sequence::annotations::library::{FeatureLibrary, save_library};
+    use collagene_model::{Feature, Location};
+    use sharing::service::{Outcome, Request};
+
+    let (mut source, selected, original) = fixture();
+    let mut template = Molecule::dna(
+        "Library-only template",
+        "TTGACACGTATAGCATGCTACGTAG",
+        Topology::Linear,
+    )
+    .unwrap();
+    template.features.push(Feature {
+        kind: "promoter".into(),
+        location: Location::range(0, template.sequence.len()),
+        qualifiers: vec![("label".into(), Some("Library-only promoter".into()))],
+        needs_review: false,
+    });
+    let mut library = FeatureLibrary::new("Lab annotation templates", "1").unwrap();
+    library.add_feature(&template, 0).unwrap();
+    let bytes = save_library(&library).unwrap();
+    let library_hash = blake3::hash(&bytes).to_hex().to_string();
+    source.attachments.insert(
+        library_hash.clone(),
+        WorkspaceAttachment {
+            kind: "feature-library-v1".into(),
+            name: "Lab annotation templates".into(),
+            media_type: "application/json".into(),
+            bytes,
+        },
+    );
+    source.validate().unwrap();
+    let before = workspace::save_workspace(&source).unwrap();
+    let Outcome::Captured { archive, selection } = (Request::CapturePrivate {
+        workspace: source.clone(),
+        selection: selected.clone(),
+    })
+    .execute()
+    .unwrap() else {
+        panic!("expected one captured private record");
+    };
+    let record = workspace::load_workspace(&archive).unwrap();
+    assert_eq!(selection, selected);
+    assert_eq!(record.documents.len(), 1);
+    assert_eq!(record.documents[0].id, selected.document_id);
+    assert_eq!(record.documents[0].head, selected.revision);
+    assert_eq!(record.documents[0].head_event, selected.head_event);
+    assert_eq!(record.history.len(), 1);
+    let event = source
+        .history
+        .iter()
+        .find(|event| Some(&event.id) == selected.head_event.as_ref())
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(&record.history[0]).unwrap(),
+        serde_json::to_value(event).unwrap()
+    );
+    assert_eq!(
+        record.revisions[&selected.revision],
+        source.revisions[&selected.revision]
+    );
+    assert_eq!(
+        record.attachments[&original].bytes,
+        source.attachments[&original].bytes
+    );
+    assert!(!record.attachments.contains_key(&library_hash));
+    assert_eq!(workspace::save_workspace(&source).unwrap(), before);
+
+    source.attachments.get_mut(&library_hash).unwrap().kind = "unknown-feature-library".into();
+    assert!(matches!(
+        sharing::project_private_document_closure(&source, &selected),
+        Err(sharing::Error::UnsupportedAttachment(kind)) if kind == "unknown-feature-library"
+    ));
+}
+
 #[test]
 fn private_reopen_keeps_exact_original_but_restores_only_selected_native_dependency_graph() {
     let (w, pin, hash) = fixture();

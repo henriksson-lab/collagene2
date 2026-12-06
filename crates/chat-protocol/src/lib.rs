@@ -15,8 +15,26 @@ pub const MAX_STREAM_BYTES: usize = 1 << 20;
 pub const MAX_MESSAGES: usize = 12;
 pub const MAX_MESSAGE_BYTES: usize = 8192;
 pub const MAX_SEQUENCE_BASES: usize = 1_000_000;
-const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x04";
-const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x04";
+pub const MAX_PLANNING_INSTRUCTION_BYTES: usize = 4096;
+pub const DEFAULT_PLANNING_INSTRUCTION: &str = "For cloning designs, favour the simplest practical approach with as few steps and fragments as possible. Avoid gene synthesis unless I ask for it. Reuse suitable existing primers when it makes sense. Use the supplied context and available tools to check the information needed before proposing a design; ask me only for information you cannot obtain.";
+
+pub fn validate_planning_instruction(value: &str) -> Result<(), Error> {
+    if value.len() > MAX_PLANNING_INSTRUCTION_BYTES {
+        return Err(Error::TooLarge);
+    }
+    if value
+        .chars()
+        .any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t'))
+    {
+        return Err(Error::Invalid);
+    }
+    Ok(())
+}
+fn planning_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    bounded_text::<D, MAX_PLANNING_INSTRUCTION_BYTES>(d)
+}
+const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x05";
+const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x05";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -46,6 +64,11 @@ pub struct Message {
 #[derive(Clone, Serialize, Deserialize)]
 pub enum Request {
     Settings,
+    UserPreferences,
+    SaveUserPreferences {
+        #[serde(deserialize_with = "planning_text")]
+        planning_instruction: String,
+    },
     Models {
         refresh: bool,
     },
@@ -96,6 +119,10 @@ fn detail_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Erro
 pub enum Response {
     ToolCall(ToolCall),
     Settings(Settings),
+    UserPreferences {
+        #[serde(deserialize_with = "planning_text")]
+        planning_instruction: String,
+    },
     Models(ModelCatalog),
     ConnectionTest {
         #[serde(deserialize_with = "message_text")]
@@ -157,7 +184,10 @@ pub fn validate_chat(
 impl Request {
     pub fn validate(&self) -> Result<(), Error> {
         match self {
-            Self::Settings | Self::Models { .. } => Ok(()),
+            Self::Settings | Self::UserPreferences | Self::Models { .. } => Ok(()),
+            Self::SaveUserPreferences {
+                planning_instruction,
+            } => validate_planning_instruction(planning_instruction),
             Self::Configure {
                 connections,
                 default_connection,
@@ -196,6 +226,9 @@ impl Response {
                 }
             }
             Self::Settings(settings) => settings.validate()?,
+            Self::UserPreferences {
+                planning_instruction,
+            } => validate_planning_instruction(planning_instruction)?,
             Self::Models(catalog) => catalog.validate()?,
             Self::ConnectionTest { message, .. } => {
                 if message.len() > MAX_MESSAGE_BYTES {
@@ -308,7 +341,10 @@ impl StreamDecoder {
                     self.terminal = true;
                 }
                 Response::Failed { .. } => self.terminal = true,
-                Response::Settings(_) | Response::Models(_) | Response::ConnectionTest { .. } => {
+                Response::Settings(_)
+                | Response::UserPreferences { .. }
+                | Response::Models(_)
+                | Response::ConnectionTest { .. } => {
                     return Err(Error::Invalid);
                 }
             }
@@ -434,6 +470,31 @@ fn tool_rows<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::E
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn planning_preferences_are_bounded_and_roundtrip_without_changing_connections() {
+        for instruction in ["", DEFAULT_PLANNING_INSTRUCTION, "Use PCR.\nReuse primers."] {
+            let request = Request::SaveUserPreferences {
+                planning_instruction: instruction.into(),
+            };
+            assert!(
+                matches!(decode_request(&encode_request(&request).unwrap()).unwrap(),Request::SaveUserPreferences{planning_instruction} if planning_instruction==instruction)
+            );
+            let response = Response::UserPreferences {
+                planning_instruction: instruction.into(),
+            };
+            assert_eq!(
+                decode_response(&encode_response(&response).unwrap()).unwrap(),
+                response
+            );
+        }
+        assert!(
+            encode_request(&Request::SaveUserPreferences {
+                planning_instruction: "x".repeat(MAX_PLANNING_INSTRUCTION_BYTES + 1)
+            })
+            .is_err()
+        );
+        assert!(validate_planning_instruction("bad\0text").is_err());
+    }
     use super::*;
     fn request() -> Request {
         Request::Chat {

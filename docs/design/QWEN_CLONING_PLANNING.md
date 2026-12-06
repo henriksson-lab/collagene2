@@ -62,3 +62,48 @@ Compare independent fresh sessions using the current prompt, the short planning 
 Judge the answers against the expected target and reaction structure, not agreement with the model's self-reflection. Check correct deletion boundaries and product size, one retained amplicon, primer direction when discussed, no invented marker identity, no false annotation overlap, and no claim of native verification without a matching result. A conceptual answer does not need a tool call when complete geometry is already available.
 
 Repeat with renamed annotations, a genuinely across-origin deletion, reverse-oriented features and a requested deletion that intersects a feature the user wants preserved. When exact primers are requested, native target/product and primer checks provide the acceptance evidence. The expected-result rubric remains evaluator-only and must not be included as an answer key in the model's prompt.
+
+## Recommended first design tool
+
+A stronger next step is a high-level `plan_construct` tool, advertised alongside
+`discover_tools` from the first request. The current chat cloning category exposes
+reaction simulations but not the existing inverse-PCR design or independent
+assembly-intent builders. Asking the model to assemble those low-level operations
+manually also spends the six-round budget on discovery and category changes.
+
+The model should declare an ordered desired product, rather than invent PCR
+fragments and primer tails. Initial scope: the bound current plasmid, with
+selectors for explicit regions, unambiguous named features, current selection,
+and optional literal inserted bases. Preserve an explicit orientation on parts.
+For low-level coordinate selectors, retain the existing zero-based half-open
+convention and return resolved human coordinates so mistakes are inspectable.
+For the synthetic example, retaining `[0, 320)` and `[450, 4800)` declares the
+4,670 bp circular product. A deletion convenience operation should let the model
+specify the removed region or selected feature directly, with native code
+constructing its complement.
+
+Native responsibilities:
+
+1. Resolve selectors and construct the intended sequence independently using the
+   existing assembly-intent machinery. Reject ambiguous feature names, invalid
+   ranges and unclear compound locations rather than guessing.
+2. Coalesce adjacent source contributions, including circular adjacency. Two
+   retained coordinate ranges around a deletion must not become two physical
+   fragments merely because they were submitted as two rows.
+3. Detect simple deletion/insertion/replacement geometry and prefer one inverse
+   PCR plus appropriate recircularization when feasible. Reuse the existing
+   inverse-PCR compiler/verifier and primer-reuse algorithms. Do not rank methods
+   by step count alone when a shorter design is not feasible.
+4. Check primer binding and reconstruct the product against the independently
+   declared target. Reuse suitable primers only when their actual sequences work;
+   otherwise return concrete new primers or the missing information.
+5. Return a compact proposed method, ordered steps, product length, primers and
+   essential unresolved choices. Keep full native evidence available separately.
+   Do not imply laboratory success or silently introduce gene synthesis.
+
+This should be one orchestration layer over current native representations, not
+another protocol format or a second scientific implementation. The model chooses
+biological intent and presents results; native code performs coordinate work,
+primer design and product validation. This section is a proposal, not an already
+implemented tool. Test the supplied deletion case first, then extend to additional
+sources and cloning methods without changing the basic intent interface.

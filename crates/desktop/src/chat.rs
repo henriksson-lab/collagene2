@@ -53,6 +53,27 @@ impl ChatState {
     ) -> wire::Response {
         let result = match request {
             wire::Request::Settings => return wire::Response::Settings(self.host.settings()),
+            wire::Request::UserPreferences => {
+                return match self.store.load_user_preferences("desktop") {
+                    Ok(planning_instruction) => wire::Response::UserPreferences {
+                        planning_instruction,
+                    },
+                    Err(message) => wire::Response::Failed { message },
+                };
+            }
+            wire::Request::SaveUserPreferences {
+                planning_instruction,
+            } => {
+                return match self
+                    .store
+                    .save_user_preferences("desktop", &planning_instruction)
+                {
+                    Ok(planning_instruction) => wire::Response::UserPreferences {
+                        planning_instruction,
+                    },
+                    Err(message) => wire::Response::Failed { message },
+                };
+            }
             wire::Request::Models { refresh } => return self.host.models(refresh).await,
             wire::Request::TestConnection { selection } => {
                 return self.host.test_connection(selection).await;
@@ -65,6 +86,10 @@ impl ChatState {
                 selection_model,
                 conversation_id: _,
             } => {
+                let planning_instruction = match self.store.load_user_preferences("desktop") {
+                    Ok(value) => value,
+                    Err(message) => return wire::Response::Failed { message },
+                };
                 return self
                     .host
                     .chat(
@@ -73,6 +98,7 @@ impl ChatState {
                         selected_feature,
                         messages,
                         selection_model,
+                        planning_instruction,
                         observer,
                         Arc::new(|_| {}),
                     )

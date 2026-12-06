@@ -50,6 +50,25 @@ impl Chat {
             ingress: Arc::new(Semaphore::new(4)),
         })
     }
+    fn planning_instruction(&self, owner: &str) -> std::result::Result<String, String> {
+        match &self.store {
+            Some(store) => store.load_user_preferences(owner),
+            None => Ok(chat::DEFAULT_PLANNING_INSTRUCTION.into()),
+        }
+    }
+    fn save_user_preferences(&self, owner: &str, planning_instruction: &str) -> chat::Response {
+        let result = self
+            .store
+            .as_ref()
+            .ok_or_else(|| "Personal AI settings are unavailable.".to_owned())
+            .and_then(|store| store.save_user_preferences(owner, planning_instruction));
+        match result {
+            Ok(planning_instruction) => chat::Response::UserPreferences {
+                planning_instruction,
+            },
+            Err(message) => chat::Response::Failed { message },
+        }
+    }
     async fn configure(
         &self,
         connections: Vec<chat::ConnectionInput>,
@@ -178,6 +197,20 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
     );
     let result = match decoded {
         chat::Request::Settings => chat::Response::Settings(state.0.chat.host.settings()),
+        chat::Request::UserPreferences => {
+            match state.0.chat.planning_instruction(member.author.id.as_str()) {
+                Ok(planning_instruction) => chat::Response::UserPreferences {
+                    planning_instruction,
+                },
+                Err(message) => chat::Response::Failed { message },
+            }
+        }
+        chat::Request::SaveUserPreferences {
+            planning_instruction,
+        } => state
+            .0
+            .chat
+            .save_user_preferences(member.author.id.as_str(), &planning_instruction),
         chat::Request::Configure {
             connections,
             default_connection,
@@ -248,7 +281,8 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
             let document_digest = serde_json::to_writer(&mut source_hash, &molecule)
                 .ok()
                 .map(|_| source_hash.finalize().to_hex().to_string());
-            let metadata = serde_json::json!({"connection_id":selection_model.connection_id,"endpoint":endpoint,"model":selection_model.model,"document_name":molecule.name,"document_digest":document_digest,"selection":selection,"selected_feature":selected_feature});
+            let planning_instruction = state.0.chat.planning_instruction(member.author.id.as_str());
+            let metadata = serde_json::json!({"connection_id":selection_model.connection_id,"endpoint":endpoint,"model":selection_model.model,"document_name":molecule.name,"document_digest":document_digest,"selection":selection,"selected_feature":selected_feature,"planning_instruction":planning_instruction.as_ref().ok()});
             let recording =
                 state
                     .0
@@ -271,6 +305,7 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
                 selected_feature,
                 messages,
                 selection_model,
+                planning_instruction,
                 recording,
                 move || {
                     authorization

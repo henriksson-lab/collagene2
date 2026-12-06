@@ -57,6 +57,7 @@ pub(super) fn response(
     selected_feature: Option<usize>,
     messages: Vec<chat::Message>,
     selection_model: chat::ModelChoice,
+    planning_instruction: std::result::Result<String, String>,
     recording: Option<collagene_chat_history::Turn>,
     authorized: impl Fn() -> bool + Send + 'static,
     permit: tokio::sync::OwnedSemaphorePermit,
@@ -78,23 +79,27 @@ pub(super) fn response(
                     .event(turn, &event.kind, &event.payload);
             }
         });
-        let response = match tokio::time::timeout(
-            Duration::from_secs(240),
-            state.0.chat.host.chat(
-                molecule,
-                selection,
-                selected_feature,
-                messages,
-                selection_model,
-                observer,
-                trace,
-            ),
-        )
-        .await
-        {
-            Ok(response) => response,
-            Err(_) => chat::Response::Failed {
-                message: "The AI request timed out. Try a shorter question.".into(),
+        let response = match planning_instruction {
+            Err(message) => chat::Response::Failed { message },
+            Ok(planning_instruction) => match tokio::time::timeout(
+                Duration::from_secs(240),
+                state.0.chat.host.chat(
+                    molecule,
+                    selection,
+                    selected_feature,
+                    messages,
+                    selection_model,
+                    planning_instruction,
+                    observer,
+                    trace,
+                ),
+            )
+            .await
+            {
+                Ok(response) => response,
+                Err(_) => chat::Response::Failed {
+                    message: "The AI request timed out. Try a shorter question.".into(),
+                },
             },
         };
         if let Some(turn) = &recording {

@@ -414,6 +414,13 @@ separate directory before relying on backups; do not overwrite a live database.
 
 ## Optional AI chat
 
+Users can edit **Your planning instructions** in **Settings → AI**, or reset them
+to the default. These personal instructions favour simple practical cloning,
+avoid gene synthesis unless requested, reuse suitable primers, and check the
+information needed before proposing a design. The current question takes
+precedence. Instructions are saved per account on the server (per local profile
+in Tauri) and recorded with the actual prompt history.
+
 Administrators configure connections in **Settings → AI**. Users choose an
 available model in the chat panel; their choice does not change the lab default.
 SciLifeLab OpenLLM uses `Qwen3-235B-A22B` by default when it is available. Model

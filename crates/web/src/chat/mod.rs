@@ -5,6 +5,7 @@ mod divider;
 mod markdown;
 mod models;
 mod panel;
+mod preferences;
 mod settings;
 
 pub(crate) use divider::ChatDivider;

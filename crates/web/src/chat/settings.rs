@@ -149,6 +149,8 @@ pub(crate) fn AiSettings() -> impl IntoView {
     });
     view! {<section class="ai-settings">
         <h2>"AI"</h2>
+        <super::preferences::PlanningPreferences/>
+        <h3>"Connections"</h3>
         <Show when=move ||!error.get().is_empty()><p class="account-error" role="alert">{move ||error.get()}</p></Show>
         <Show when=move ||!test_result.get().is_empty()><p class="ai-settings-status" role="status">{move ||test_result.get()}</p></Show>
         <form on:submit=move |event| {

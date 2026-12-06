@@ -222,6 +222,7 @@ impl Host {
         selected_feature: Option<usize>,
         messages: Vec<Message>,
         selection_model: ModelChoice,
+        planning_instruction: String,
         on_tool: ToolObserver,
         on_trace: TraceObserver,
     ) -> Response {
@@ -232,6 +233,7 @@ impl Host {
                 selected_feature,
                 messages,
                 selection_model,
+                planning_instruction,
                 on_tool,
                 on_trace.clone(),
             )
@@ -267,6 +269,7 @@ impl Host {
         selected_feature: Option<usize>,
         messages: Vec<Message>,
         selection_model: ModelChoice,
+        planning_instruction: String,
         on_tool: ToolObserver,
         on_trace: TraceObserver,
     ) -> Result<Response, String> {
@@ -275,9 +278,11 @@ impl Host {
         selection_model
             .validate()
             .map_err(|error| error.to_string())?;
+        collagene_chat_protocol::validate_planning_instruction(&planning_instruction)
+            .map_err(|error| error.to_string())?;
         on_trace(TraceEvent::new(
             "source",
-            serde_json::json!({"molecule":molecule,"selection":selection,"selected_feature":selected_feature,"messages":messages,"selection_model":selection_model}),
+            serde_json::json!({"molecule":molecule,"selection":selection,"selected_feature":selected_feature,"messages":messages,"selection_model":selection_model,"planning_instruction":planning_instruction}),
         ));
         let permit = self
             .permits
@@ -296,6 +301,7 @@ impl Host {
                 selection,
                 selected_feature,
                 messages,
+                &planning_instruction,
                 permit,
                 &*on_tool,
                 &*on_trace,
@@ -376,6 +382,7 @@ mod tests {
                     connection_id: "scilifelab".into(),
                     model: DEFAULT_MODEL.into(),
                 },
+                collagene_chat_protocol::DEFAULT_PLANNING_INSTRUCTION.into(),
                 Arc::new(|_| {}),
                 Arc::new(move |event| capture.lock().unwrap().push(event)),
             )

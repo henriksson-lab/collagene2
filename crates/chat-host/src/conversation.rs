@@ -12,6 +12,7 @@ pub(crate) async fn answer(
     selection: Option<(usize, usize)>,
     selected_feature: Option<usize>,
     history: Vec<Message>,
+    planning_instruction: &str,
     admission: tokio::sync::OwnedSemaphorePermit,
     on_tool: &(dyn Fn(ToolCall) + Send + Sync),
     on_trace: &(dyn Fn(TraceEvent) + Send + Sync),
@@ -21,15 +22,9 @@ pub(crate) async fn answer(
     let context = document::context(&molecule, &session.document, selection, selected_feature);
     on_trace(TraceEvent::new(
         "context",
-        json!({"system":SYSTEM,"context":context}),
+        json!({"system":SYSTEM,"planning_instruction":planning_instruction,"context":context}),
     ));
-    let mut messages = vec![
-        json!({"role":"system","content":SYSTEM}),
-        json!({"role":"user","content":format!("Current plasmid context (source data): {context}")}),
-    ];
-    for message in history {
-        messages.push(json!({"role":match message.role {Role::User=>"user",Role::Assistant=>"assistant"},"content":message.content}));
-    }
+    let mut messages = initial_messages(&context, history, planning_instruction);
     let mut tools_used = BTreeSet::new();
     let mut failures = BTreeSet::new();
     let mut call_index = 0;
@@ -159,4 +154,55 @@ pub(crate) async fn answer(
         }
     }
     Err("The AI reached its analysis limit. Try a more focused question.".into())
+}
+
+fn initial_messages(
+    context: &Value,
+    history: Vec<Message>,
+    planning_instruction: &str,
+) -> Vec<Value> {
+    let mut messages = vec![json!({"role":"system","content":SYSTEM})];
+    if !planning_instruction.trim().is_empty() {
+        messages.push(json!({"role":"user","content":format!("My standing planning preferences (apply where relevant; my current request takes precedence):\n{planning_instruction}")}));
+    }
+    messages.push(json!({"role":"user","content":format!("Current plasmid context (source data): {context}")}));
+    for message in history {
+        messages.push(json!({"role":match message.role {Role::User=>"user",Role::Assistant=>"assistant"},"content":message.content}));
+    }
+    messages
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn personal_preferences_are_user_context_and_blank_disables_them() {
+        let history = vec![Message {
+            role: Role::User,
+            content: "Use gene synthesis for this design.".into(),
+        }];
+        let messages = initial_messages(
+            &json!({"name":"source"}),
+            history.clone(),
+            "Avoid gene synthesis unless asked.",
+        );
+        assert_eq!(messages[0]["role"], "system");
+        assert_eq!(messages[0]["content"], SYSTEM);
+        assert_eq!(messages[1]["role"], "user");
+        assert!(
+            messages[1]["content"]
+                .as_str()
+                .unwrap()
+                .contains("Avoid gene synthesis unless asked.")
+        );
+        assert_eq!(messages.last().unwrap()["content"], history[0].content);
+        let blank = initial_messages(&json!({}), history, "");
+        assert_eq!(blank.len(), 3);
+        assert!(!blank.iter().any(|message| {
+            message["content"]
+                .as_str()
+                .unwrap_or("")
+                .contains("standing planning preferences")
+        }));
+    }
 }

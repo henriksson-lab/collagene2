@@ -243,6 +243,52 @@ async fn chat_settings_require_current_lab_membership_and_never_return_credentia
     assert!(
         matches!(chat::decode_response(&bytes).unwrap(),chat::Response::Models(catalog) if catalog.connections.iter().all(|connection|connection.models.is_empty()))
     );
+    let custom_instruction = "Reuse suitable existing primers and favour a single PCR.";
+    let response = app
+        .clone()
+        .oneshot(request(
+            true,
+            "https://lab.example",
+            true,
+            &chat::Request::UserPreferences,
+        ))
+        .await
+        .unwrap();
+    let bytes = to_bytes(response.into_body(), chat::MAX_RESPONSE_BYTES)
+        .await
+        .unwrap();
+    assert!(
+        matches!(chat::decode_response(&bytes).unwrap(),chat::Response::UserPreferences{planning_instruction} if planning_instruction==chat::DEFAULT_PLANNING_INSTRUCTION)
+    );
+    let response = app
+        .clone()
+        .oneshot(request(
+            true,
+            "https://lab.example",
+            true,
+            &chat::Request::SaveUserPreferences {
+                planning_instruction: custom_instruction.into(),
+            },
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = to_bytes(response.into_body(), chat::MAX_RESPONSE_BYTES)
+        .await
+        .unwrap();
+    assert!(
+        matches!(chat::decode_response(&bytes).unwrap(),chat::Response::UserPreferences{planning_instruction} if planning_instruction==custom_instruction)
+    );
+    let personal = ConfigStore::open(&private.0).unwrap();
+    assert_eq!(
+        personal.load_user_preferences(reader.id.as_str()).unwrap(),
+        custom_instruction
+    );
+    assert_eq!(
+        personal.load_user_preferences(admin.id.as_str()).unwrap(),
+        chat::DEFAULT_PLANNING_INSTRUCTION
+    );
+    assert!(!private.0.join(SETTINGS_FILE).exists());
     let question = chat::Request::Chat {
         molecule: collagene_model::Molecule::dna(
             "Trace fixture",
@@ -299,6 +345,7 @@ async fn chat_settings_require_current_lab_membership_and_never_return_credentia
     let exported = String::from_utf8(exported).unwrap();
     assert!(exported.contains("What is this plasmid?"));
     assert!(exported.contains("Trace fixture"));
+    assert!(exported.contains(custom_instruction));
     assert!(!exported.contains(secret));
 }
 

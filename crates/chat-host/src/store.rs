@@ -41,32 +41,9 @@ impl ConfigStore {
         })
     }
     pub fn load(&self) -> Result<Option<Config>, String> {
-        let mut options = cap_std::fs::OpenOptions::new();
-        options.read(true).follow(FollowSymlinks::No);
-        let mut file = match self.directory.open_with(FILE, &options) {
-            Ok(file) => file.into_std(),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(_) => return Err("Cannot read private AI settings.".into()),
+        let Some(bytes) = self.read_bytes(FILE, LIMIT)? else {
+            return Ok(None);
         };
-        let metadata = file.metadata().map_err(|_| "Cannot inspect AI settings.")?;
-        if !metadata.is_file() || metadata.len() > LIMIT as u64 {
-            return Err("Invalid AI settings file.".into());
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::MetadataExt;
-            if metadata.mode() & 0o077 != 0 {
-                return Err("AI settings file must be owner-only.".into());
-            }
-        }
-        let mut bytes = Vec::new();
-        Read::by_ref(&mut file)
-            .take(LIMIT as u64 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|_| "Cannot read AI settings.")?;
-        if bytes.len() > LIMIT {
-            return Err("AI settings exceed their size limit.".into());
-        }
         #[derive(Deserialize)]
         struct Header {
             version: u16,
@@ -91,6 +68,80 @@ impl ConfigStore {
         if bytes.len() > LIMIT {
             return Err("AI settings exceed their size limit.".into());
         }
+        self.write_bytes(FILE, &bytes)
+    }
+    pub fn load_user_preferences(&self, owner: &str) -> Result<String, String> {
+        let filename = user_filename(owner)?;
+        let Some(bytes) = self.read_bytes(&filename, 32 * 1024)? else {
+            return Ok(collagene_chat_protocol::DEFAULT_PLANNING_INSTRUCTION.into());
+        };
+        #[derive(Deserialize)]
+        struct Header {
+            version: u16,
+        }
+        let header: Header =
+            serde_json::from_slice(&bytes).map_err(|_| "Invalid personal AI settings.")?;
+        if header.version != 1 {
+            return Err("Unsupported personal AI settings version.".into());
+        }
+        let saved: UserPreferences =
+            serde_json::from_slice(&bytes).map_err(|_| "Invalid personal AI settings.")?;
+        if saved.owner != owner {
+            return Err("Personal AI settings belong to another account.".into());
+        }
+        collagene_chat_protocol::validate_planning_instruction(&saved.planning_instruction)
+            .map_err(|_| "Invalid planning instructions.")?;
+        Ok(saved.planning_instruction)
+    }
+    pub fn save_user_preferences(
+        &self,
+        owner: &str,
+        planning_instruction: &str,
+    ) -> Result<String, String> {
+        let filename = user_filename(owner)?;
+        collagene_chat_protocol::validate_planning_instruction(planning_instruction).map_err(
+            |_| "Planning instructions exceed their limit or contain invalid characters.",
+        )?;
+        let bytes = serde_json::to_vec(&UserPreferences {
+            version: 1,
+            owner: owner.into(),
+            planning_instruction: planning_instruction.into(),
+        })
+        .map_err(|_| "Cannot encode personal AI settings.")?;
+        self.write_bytes(&filename, &bytes)?;
+        Ok(planning_instruction.into())
+    }
+    fn read_bytes(&self, filename: &str, limit: usize) -> Result<Option<Vec<u8>>, String> {
+        let mut options = cap_std::fs::OpenOptions::new();
+        options.read(true).follow(FollowSymlinks::No);
+        let mut file = match self.directory.open_with(filename, &options) {
+            Ok(file) => file.into_std(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(_) => return Err("Cannot read private AI settings.".into()),
+        };
+        let metadata = file.metadata().map_err(|_| "Cannot inspect AI settings.")?;
+        if !metadata.is_file() || metadata.len() > limit as u64 {
+            return Err("Invalid AI settings file.".into());
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            if metadata.mode() & 0o077 != 0 {
+                return Err("AI settings file must be owner-only.".into());
+            }
+        }
+        let mut bytes = Vec::new();
+        Read::by_ref(&mut file)
+            .take(limit as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| "Cannot read AI settings.")?;
+        if bytes.len() > limit {
+            return Err("AI settings exceed their size limit.".into());
+        }
+
+        Ok(Some(bytes))
+    }
+    fn write_bytes(&self, filename: &str, bytes: &[u8]) -> Result<(), String> {
         let temporary = format!(
             ".ai-chat-{}-{}.tmp",
             std::process::id(),
@@ -112,7 +163,8 @@ impl ConfigStore {
             file.write_all(b"\n")?;
             file.sync_all()?;
             drop(file);
-            self.directory.rename(&temporary, &self.directory, FILE)?;
+            self.directory
+                .rename(&temporary, &self.directory, filename)?;
             #[cfg(unix)]
             self.directory.open(".")?.sync_all()?;
             Ok(())
@@ -121,5 +173,98 @@ impl ConfigStore {
             let _ = self.directory.remove_file(&temporary);
         }
         result.map_err(|_| "Could not save private AI settings.".into())
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UserPreferences {
+    version: u16,
+    owner: String,
+    planning_instruction: String,
+}
+fn user_filename(owner: &str) -> Result<String, String> {
+    if owner.is_empty() || owner.len() > 128 || owner.chars().any(char::is_control) {
+        return Err("Invalid AI settings account.".into());
+    }
+    Ok(format!(
+        "ai-user-{}.json",
+        blake3::hash(owner.as_bytes()).to_hex()
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    struct Root(std::path::PathBuf);
+    impl Root {
+        fn new() -> Self {
+            let root = std::env::temp_dir().join(format!(
+                "collagene-user-ai-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            let mut builder = std::fs::DirBuilder::new();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                builder.mode(0o700);
+            }
+            builder.create(&root).unwrap();
+            Self(root)
+        }
+    }
+    impl Drop for Root {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    #[test]
+    fn personal_instructions_are_private_persistent_and_account_scoped() {
+        let root = Root::new();
+        let store = ConfigStore::open(&root.0).unwrap();
+        let default = collagene_chat_protocol::DEFAULT_PLANNING_INSTRUCTION;
+        assert_eq!(store.load_user_preferences("alice").unwrap(), default);
+        store
+            .save_user_preferences("alice", "Prefer one PCR when practical.")
+            .unwrap();
+        assert_eq!(
+            ConfigStore::open(&root.0)
+                .unwrap()
+                .load_user_preferences("alice")
+                .unwrap(),
+            "Prefer one PCR when practical."
+        );
+        assert_eq!(store.load_user_preferences("bob").unwrap(), default);
+        store.save_user_preferences("alice", "").unwrap();
+        assert_eq!(store.load_user_preferences("alice").unwrap(), "");
+        store.save_user_preferences("alice", default).unwrap();
+        assert_eq!(store.load_user_preferences("alice").unwrap(), default);
+        assert!(
+            store
+                .save_user_preferences("alice", &"x".repeat(4097))
+                .is_err()
+        );
+        assert_eq!(store.load_user_preferences("alice").unwrap(), default);
+        let path = root.0.join(user_filename("alice").unwrap());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(path.metadata().unwrap().permissions().mode() & 0o077, 0);
+        }
+        let mut saved: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        saved["owner"] = serde_json::json!("bob");
+        std::fs::write(&path, serde_json::to_vec(&saved).unwrap()).unwrap();
+        assert!(store.load_user_preferences("alice").is_err());
+        saved["owner"] = serde_json::json!("alice");
+        saved["version"] = serde_json::json!(2);
+        std::fs::write(&path, serde_json::to_vec(&saved).unwrap()).unwrap();
+        assert!(
+            store
+                .load_user_preferences("alice")
+                .unwrap_err()
+                .contains("Unsupported")
+        );
     }
 }

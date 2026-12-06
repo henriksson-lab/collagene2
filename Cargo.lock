@@ -1334,6 +1334,7 @@ dependencies = [
 name = "collagene-chat-host"
 version = "0.0.4"
 dependencies = [
+ "blake3",
  "cap-fs-ext",
  "cap-std",
  "collagene-chat-protocol",

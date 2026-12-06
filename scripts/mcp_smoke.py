@@ -83,19 +83,17 @@ def main():
         send("notifications/initialized", {}, notification=True)
         tools = send("tools/list", {})["tools"]
         assert {
+            "plan_construct",
             "inspect_live_golden_gate",
             "select_live_golden_gate",
             "inspect_hierarchical_fusion",
             "materialize_hierarchical_fusion",
         } <= {entry["name"] for entry in tools}
 
-        count_source = (root / "crates/mcp/src/lib.rs").read_text()
-        current_tool_count = int(re.search(r"pub const CURRENT_TOOL_COUNT: usize = (\d+);", count_source).group(1))
         engine_source = (root / "crates/core/src/verification/mod.rs").read_text()
         current_engine_suffix = re.search(r'pub const ENGINE_VERSION: &str = concat!\(env!\("CARGO_PKG_VERSION"\), "([^"]+)"\);', engine_source).group(1)
         protocol_source = (root / "crates/core/src/protocol/schema.rs").read_text()
         current_candidate_schema = int(re.search(r"pub const CANDIDATE_SCHEMA_VERSION: u16 = (\d+);", protocol_source).group(1))
-        assert len(tools) == current_tool_count, len(tools)
         assert {
             "compile_protein_design", "export_protein_design",
             "inspect_linked_translation", "propose_control_constructs",

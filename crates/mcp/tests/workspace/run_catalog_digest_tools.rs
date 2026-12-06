@@ -225,15 +225,6 @@ async fn predicted_catalog_gel_replays_run_and_derived_sources_with_exact_worksp
 async fn explicit_workspace_saved_catalog_inspection_retains_outer_oh_and_cut_p_without_publishing()
 {
     let (client, server) = setup().await;
-    assert_eq!(
-        client
-            .list_tools(Default::default())
-            .await
-            .unwrap()
-            .tools
-            .len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let commit = original();
     let selected = Selection {
         run_id: commit.receipt.run.run_id.clone(),

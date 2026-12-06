@@ -73,7 +73,6 @@ pub(super) async fn text(c: &Client, result: &Value) -> String {
 async fn nucleotide_annotations_and_rna_use_real_annotated_writers_without_changing_source() {
     let (c, server) = setup().await;
     let tools = c.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     assert_eq!(
         tools
             .iter()

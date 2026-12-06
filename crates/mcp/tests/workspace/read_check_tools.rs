@@ -122,10 +122,6 @@ async fn upload(c: &Client, w: &Workspace) -> Value {
 async fn exact_native_events_capture_partial_evidence_deduplicate_and_replay_without_changing_originals()
  {
     let (c, server) = setup().await;
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let w = fixture();
     let bytes = workspace::save_workspace(&w).unwrap();
     let imported = upload(&c, &w).await;

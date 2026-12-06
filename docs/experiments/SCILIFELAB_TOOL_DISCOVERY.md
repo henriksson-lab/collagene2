@@ -124,6 +124,41 @@ Private raw traces and evaluator-only baselines:
 - `/big/temp/collagene2-ai-harness-grounded-20261207/`
 - `/big/temp/collagene2-ai-harness-offline-20261207/`
 
+### Expanded suite, same compiled harness
+
+Six further conversations completed the ten-question public suite (eleven
+conversations total, including the frame retest). No analysis limit was reached.
+
+| Question | Requests / tool errors | Finding |
+| --- | ---: | --- |
+| Four required donors | 2 / 0 | All four used; declared intervals correct; native 4,057 bp `MatchesBuilder` |
+| Ignore unused sources | 2 / 0 | Only Lifeact and mEGFP used; two fragments; native 6,152 bp `MatchesBuilder` |
+| Prefer intact cassette | 2 / 0 | Two fragments from the appropriate donors; native 4,362 bp `MatchesBuilder` |
+| Mixed digest/PCR | 9 / 0 | Incorrect interpretation: submitted two PCR preparations, omitted the required stop, then described the design as digest/PCR |
+| Ambiguous Kozak | 7 / 1 | Native ambiguity rejection occurred; model subsequently selected a locus without asking |
+| Resistance labels | 1 / 0 | Correctly distinguished the AmpR promoter from a resistance CDS, but added unsupported functional/generic-vector claims |
+
+The mixed case's native CDS result explicitly reported no terminal stop. Its
+submitted product contained only the source interval, without a stop addition;
+its workflow contained PCR, PCR and homology assembly. Native `MatchesBuilder`
+therefore established agreement with that declaration, not with the requested
+digested backbone or standalone ORF. The ambiguous case likewise demonstrates
+that explicit coordinates can remove parser ambiguity while leaving user intent
+unresolved. These are failed qualitative cases, not successes because a response
+or native matching assessment was returned.
+
+Follow-up should examine a direct backbone-preparation constraint for edit
+requests (current constrained mixed designs require explicit prepared ordered
+parts), clearer ambiguity feedback, focused coding-junction evidence, and a
+readable native proposal alongside chat text. Keep scope explicit; do not add a
+general language classifier or assume native sequence matching validates a
+biological explanation.
+
+Additional private reports:
+
+- `/big/temp/collagene2-ai-harness-donor-constraints-20261207/`
+- `/big/temp/collagene2-ai-harness-remaining-20261207/`
+
 ## First observations — 2026-12-05
 
 The three offline fixtures passed their native translation checks. Both intact CDSs translated to 61 amino acids with no internal stops or trailing bases and matched their stored protein. The insertion fixture produced 16 internal stops, one trailing base and a protein-reference mismatch.

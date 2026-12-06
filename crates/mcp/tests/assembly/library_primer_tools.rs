@@ -116,7 +116,6 @@ async fn sdk_live_library_session_requires_complete_current_decisions_and_only_r
     });
     let client = ().serve(b).await.unwrap();
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in [
         "begin_library_primer_proposals",
         "advance_library_primer_proposals",

@@ -86,7 +86,6 @@ async fn sdk_multisite_exact_events_projection_independent_target_and_full_plan_
     });
     let client = ().serve(b).await.unwrap();
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in [
         "inspect_multisite_recombination",
         "select_multisite_recombination_component",

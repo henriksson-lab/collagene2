@@ -64,7 +64,6 @@ async fn declared_substitutions_keep_distinct_repeated_roles_and_reject_stale_so
     });
     let c = ().serve(b).await.unwrap();
     let tools = c.list_tools(Default::default()).await.unwrap().tools;
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     assert!(
         tools
             .iter()

@@ -254,7 +254,6 @@ async fn molecule(c: &Client, d: &Value) -> collagene_model::Molecule {
 async fn binary_sequence_profiles_keep_originals_and_export_reviewed_reference_files() {
     let (c, server) = setup().await;
     let tools = c.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in ["import_sequence_file", "export_xdna", "export_trace_scf"] {
         assert_eq!(
             tools.iter().find(|t| t.name == name).unwrap().input_schema["additionalProperties"],

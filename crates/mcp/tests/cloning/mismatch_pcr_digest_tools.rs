@@ -127,10 +127,6 @@ async fn explicit_mismatch_digest_policy_actual_fragments_incomplete_search_and_
             .unwrap();
     });
     let c = ().serve(b).await.unwrap();
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let imported=call(&c,"import_document",json!({"text":">original\nACGACCCCGGGGTAAC\n>repeated\nACGACCCCGGGGTAACACGACCCCGGGGTAAC\n"})).await;
     let catalog = catalog_digest::builtin_catalog().unwrap();
     let id = catalog

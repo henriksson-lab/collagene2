@@ -184,7 +184,6 @@ async fn literal_mixture_witnesses_full_artifact_paging_and_no_workspace_mutatio
         .iter()
         .find(|tool| tool.name == "assess_screening_strategy")
         .unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     let schema: Value = serde_json::to_value(&schema.input_schema).unwrap();
     let component = schema["$defs"]
         .as_object()

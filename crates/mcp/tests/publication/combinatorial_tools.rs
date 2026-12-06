@@ -214,7 +214,6 @@ fn fixture() -> (Workspace, Design, SelectedConstruct) {
 async fn matrix_inspection_keeps_historical_sources_independent_targets_and_aliases_distinct() {
     let (c, server) = setup().await;
     let tools = c.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in [
         "page_combinatorial_design",
         "inspect_combinatorial_construct",

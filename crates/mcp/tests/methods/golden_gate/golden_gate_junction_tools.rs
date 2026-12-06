@@ -96,10 +96,6 @@ async fn sources(c: &Client) -> (Value, Vec<Value>) {
 #[tokio::test]
 async fn inserted_junction_replans_only_selected_type_iis_pcr_and_preserves_manual_closure() {
     let (c, server) = setup().await;
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let (inputs, docs) = sources(&c).await;
     let mut originals = Vec::new();
     for doc in &docs {

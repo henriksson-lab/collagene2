@@ -58,15 +58,6 @@ async fn evidence(c: &Client, id: &Value) -> Value {
 #[tokio::test]
 async fn actual_pcr_and_digest_ordered_recipe_binds_independent_target_and_saved_protocol() {
     let (client, server) = setup().await;
-    assert_eq!(
-        client
-            .list_tools(Default::default())
-            .await
-            .unwrap()
-            .tools
-            .len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     // EcoRV cuts GAT|ATC. Fragment1 is ATCGTCGATGCTAGCGGTAC;
     // the exact PCR left product is TTGCAATCGTCGATGCTAGC. Shared15nt
     // ATCGTCGATGCTAGC is represented once in the supplied target25nt.

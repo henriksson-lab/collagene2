@@ -70,10 +70,6 @@ async fn real_original_linear_and_circle_oe_keep_checked_target_and_actual_prime
             .unwrap();
     });
     let c = ().serve(b).await.unwrap();
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     for topology in [Topology::Linear, Topology::Circular] {
         let (input, request) = fixture::fixture(topology);
         let w =

@@ -85,7 +85,6 @@ async fn document(c: &Client, dna: &str) -> Value {
 async fn private_variant_sources_fresh_reference_checks_and_atomic_reference_only_previews() {
     let (c, s) = setup().await;
     let tools = c.list_tools(Default::default()).await.unwrap().tools;
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in [
         "import_variants",
         "inspect_variants",

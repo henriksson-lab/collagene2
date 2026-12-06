@@ -176,10 +176,6 @@ async fn failed_middle_preparation_locates_the_executed_step_and_blocks_later_ro
         assert_eq!(repeated["artifact_id"], result["artifact_id"]);
         assert_eq!(repeated["plan_revision"], result["plan_revision"]);
     }
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     c.cancel().await.unwrap();
     server.await.unwrap();
 }

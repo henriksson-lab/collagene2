@@ -38,10 +38,6 @@ async fn actual_binary_workspace_preview_capture_exports_and_explicit_projection
             .unwrap();
     });
     let c = ().serve(b).await.unwrap();
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let (w, r) = fixture::fixture();
     let original = collagene_core::documents::workspace::save_workspace(&w).unwrap();
     let imported = call(

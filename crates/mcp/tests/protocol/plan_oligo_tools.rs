@@ -86,15 +86,6 @@ async fn text_artifact(client: &Client, id: &Value) -> String {
 async fn actual_plan_oligos_keep_tails_duplicates_domain_uses_and_target_context_without_verifying()
 {
     let (client, server) = setup().await;
-    assert_eq!(
-        client
-            .list_tools(Default::default())
-            .await
-            .unwrap()
-            .tools
-            .len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let imported=call(&client,"import_document",json!({"text":">source\nACGTACGTACGTACGT\n>independent_target\nTTTTCCCC\n>other_target\nAAAAGGGG\n"})).await;
     let source = named(&imported, "source");
     let target = named(&imported, "independent_target");

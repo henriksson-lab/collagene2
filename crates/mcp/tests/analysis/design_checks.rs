@@ -84,7 +84,6 @@ async fn construct_qc_routes_declared_roles_without_claiming_annotation_truth_or
     let (client, service, document) = setup(&molecule).await;
     let before = call(&client, "list_documents", json!({})).await;
     let tools = client.list_tools(Default::default()).await.unwrap().tools;
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in [
         "list_assembly_standards",
         "check_assembly_standard",

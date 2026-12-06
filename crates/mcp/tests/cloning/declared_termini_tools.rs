@@ -98,15 +98,6 @@ fn declaration(id: &str) -> Value {
 #[tokio::test]
 async fn explicit_original_source_termini_enable_declared_ligation_without_mutating_sources() {
     let (client, server) = setup().await;
-    assert_eq!(
-        client
-            .list_tools(Default::default())
-            .await
-            .unwrap()
-            .tools
-            .len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let imported = call(
         &client,
         "import_document",

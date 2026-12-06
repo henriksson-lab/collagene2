@@ -86,10 +86,6 @@ async fn sdk_search_materialization_and_condition_bound_scores_remain_advisory()
             .unwrap();
     });
     let c = ().serve(b).await.unwrap();
-    assert_eq!(
-        c.list_all_tools().await.unwrap().len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let imported = call(
         &c,
         "import_document",

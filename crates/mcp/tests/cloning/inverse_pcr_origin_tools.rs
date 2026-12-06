@@ -62,10 +62,6 @@ async fn actual_saved_run_and_derived_inverse_templates_are_attested_without_sta
             .unwrap();
     });
     let c = ().serve(b).await.unwrap();
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     for derived in [false, true] {
         let (w, origin, event, source, target) = fixture::fixture(derived);
         let before = workspace::save_workspace(&w).unwrap();

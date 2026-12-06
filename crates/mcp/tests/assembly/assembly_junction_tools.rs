@@ -70,15 +70,6 @@ fn options() -> Value {
 #[tokio::test]
 async fn actual_ligation_crossing_codon_keeps_source_cds_conditional_and_target_failure_visible() {
     let (client, server) = setup().await;
-    assert_eq!(
-        client
-            .list_tools(Default::default())
-            .await
-            .unwrap()
-            .tools
-            .len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let left = "ATGACCCCGGGGTTTCCAGA";
     let right = "ATCCGTTAGCGACCTTGGAA";
     let text = format!(

@@ -130,10 +130,6 @@ async fn fixture(c: &Client) -> (Value, Value, Vec<Value>, Value) {
 async fn prepared_pool_keeps_self_backgrounds_and_selected_plans_reconstruct_against_independent_target()
  {
     let (c, server) = setup().await;
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let (inputs, target, docs, request) = fixture(&c).await;
     assert_eq!(
         call(

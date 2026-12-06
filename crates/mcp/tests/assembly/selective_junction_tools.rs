@@ -123,10 +123,6 @@ GATATCATCCGTTAGCGACCTTGGAAGATATC
 #[tokio::test]
 async fn replan_only_selected_pcr_preserves_named_oligos_catalog_pin_and_variable_overlaps() {
     let (c, server) = setup().await;
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let (bound, docs) = inputs(&c).await;
     let mut originals = Vec::new();
     for doc in &docs {

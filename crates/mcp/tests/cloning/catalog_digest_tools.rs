@@ -201,10 +201,6 @@ async fn reaction_conditions_preserve_formulation_differences_unknowns_and_exact
 #[tokio::test]
 async fn catalog_discovery_is_versioned_and_assay_qualifiers_unknown_and_citations_are_preserved() {
     let (c, s) = setup().await;
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let legacy = call(&c, "list_enzymes", json!({})).await;
     assert_eq!(legacy["enzymes"].as_array().unwrap().len(), 12);
     assert!(

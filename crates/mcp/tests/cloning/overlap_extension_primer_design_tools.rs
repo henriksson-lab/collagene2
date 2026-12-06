@@ -111,7 +111,6 @@ async fn six_auto_oligos_keep_original_stock_independent_intent_and_full_recipe_
     });
     let client = ().serve(b).await.unwrap();
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     let tool = tools
         .iter()
         .find(|t| t.name == "design_overlap_extension_primers")

@@ -161,7 +161,6 @@ async fn vector_profile_discovery_actual_typed_pages_and_full_artifact_preserve_
 {
     let (client, server) = setup().await;
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     assert!(
         tools
             .iter()

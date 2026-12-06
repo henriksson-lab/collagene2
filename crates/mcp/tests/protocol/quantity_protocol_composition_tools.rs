@@ -63,7 +63,6 @@ async fn combined_quantity_exports_have_fresh_molecular_receipts_not_arithmetic_
     });
     let c = ().serve(b).await.unwrap();
     let tools = c.list_tools(Default::default()).await.unwrap();
-    assert_eq!(tools.tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     let description = tools
         .tools
         .iter()

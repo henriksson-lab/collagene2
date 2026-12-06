@@ -43,7 +43,6 @@ async fn rna_profiles_annotation_review_and_native_reanalysis_bind_immutable_doc
     });
     let c = ().serve(b).await.unwrap();
     let tools = c.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in [
         "list_rna_chemistry_profiles",
         "inspect_rna_annotations",

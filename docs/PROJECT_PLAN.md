@@ -129,6 +129,14 @@ Follow-up from the live trials: fusion/frame explanations remain unreliable.
 Even with native inspection, Qwen added unsupported linker/regulatory details.
 Evaluate a more focused native coding-junction inspection interface; retain
 the distinction between native sequence verification and model explanation.
+The expanded suite also exposed intent mismatches: a requested digest backbone
+became PCR-only, a standalone CDS remained without its required stop, and an
+ambiguous Kozak request was resolved without asking the user. Native checks
+correctly assessed the submitted declarations; those declarations were wrong or
+underspecified relative to the question. Follow up on an explicit backbone
+preparation option for edit requests, clearer ambiguity feedback, and showing
+the native proposal alongside the model's explanation. Do not mask these gaps
+with a natural-language classifier or claim full biological validation.
 
 ## Institutional deployment batch
 

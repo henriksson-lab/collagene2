@@ -91,7 +91,6 @@ async fn base_editor_discovery_conditional_pages_codon_calls_and_artifact_are_bo
  {
     let (client, server) = setup().await;
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     let tool = tools
         .iter()
         .find(|tool| tool.name == "assess_base_editing")

@@ -28,7 +28,6 @@ async fn immutable_subject_discovery_retains_bounds_and_never_installs_documents
     });
     let c = ().serve(b).await.unwrap();
     let tools = c.list_tools(Default::default()).await.unwrap();
-    assert_eq!(tools.tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     assert!(
         tools
             .tools

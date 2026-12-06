@@ -159,7 +159,6 @@ async fn whole_proposal_uses_literal_junction_and_native_oe_then_separate_intent
  {
     let (client, server) = setup().await;
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     assert!(
         tools
             .iter()

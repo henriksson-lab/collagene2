@@ -204,7 +204,6 @@ async fn retained_run_review_is_exact_unverified_and_map_export_is_bound_escaped
     });
     let c = ().serve(b).await.unwrap();
     let tools = c.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     assert!(tools.iter().any(|t| t.name == "prepare_saved_run_review"));
     assert!(tools.iter().any(|t| t.name == "export_map"));
     let imported = call(

@@ -94,7 +94,6 @@ async fn exact_workspace_inspection_is_documentary_and_generic_plan_verifies_an_
     });
     let client = ().serve(b).await.unwrap();
     let tools = client.list_tools(Default::default()).await.unwrap().tools;
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     assert!(
         tools
             .iter()

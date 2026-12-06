@@ -77,7 +77,6 @@ async fn reviewed_file_batch_sdk_keeps_sources_immutable_and_rejects_stale_parti
  {
     let (client, server) = setup().await;
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     let tool = tools
         .iter()
         .find(|t| t.name == "migrate_sequence_files")

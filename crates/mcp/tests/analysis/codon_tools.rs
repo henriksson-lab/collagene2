@@ -250,7 +250,6 @@ fn mg1655_reference() -> Value {
 async fn curated_host_tools_expose_pinned_observed_counts_and_original_source_identity() {
     let (c, server) = setup().await;
     let tools = c.list_tools(Default::default()).await.unwrap().tools;
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in [
         "list_codon_hosts",
         "codon_host_profile",

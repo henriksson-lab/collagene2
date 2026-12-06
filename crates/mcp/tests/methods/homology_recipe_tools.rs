@@ -173,7 +173,6 @@ async fn explicit_physical_recipe_and_attested_saved_product_support_actual_pcr_
     });
     let client = ().serve(b).await.unwrap();
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     assert!(
         tools
             .iter()

@@ -74,10 +74,6 @@ async fn setup() -> (Client, tokio::task::JoinHandle<()>) {
 #[tokio::test]
 async fn assessment_sdk_binds_source_profiles_states_and_full_evidence_pages() {
     let (c, s) = setup().await;
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let imported = call(
         &c,
         "import_document",

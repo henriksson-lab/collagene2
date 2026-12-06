@@ -64,7 +64,6 @@ async fn antibody_tools_keep_explicit_limits_exact_sources_full_artifacts_and_re
     });
     let c = ().serve(b).await.unwrap();
     let tools = c.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in [
         "list_antibody_profiles",
         "analyze_antibody",

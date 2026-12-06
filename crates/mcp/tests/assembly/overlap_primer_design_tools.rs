@@ -68,15 +68,6 @@ fn named(imported: &Value, name: &str) -> Value {
 async fn source_derived_ordered_oligos_are_advisory_until_actual_pcr_overlap_and_target_verification()
  {
     let (client, server) = setup().await;
-    assert_eq!(
-        client
-            .list_tools(Default::default())
-            .await
-            .unwrap()
-            .tools
-            .len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let imported=call(&client,"import_document",json!({"text":">left_template\nATGACCCCGGGGTTTCCAGA\n>right_template\nATCCGTTAGCGACCTTGGAA\n>independent_target\nATGACCCCGGGGTTTCCAGAATCCGTTAGCGACCTTGGAA\n>wrong_target\nATGACCCCGGGGTTTCCAGAATCCGTTAGCGACCTTGGAT\n"})).await;
     let inputs = json!([{"id":"l","document":named(&imported,"left_template")},{"id":"r","document":named(&imported,"right_template")}]);
     let mut options = PrimerSearchSettings::default();

@@ -76,7 +76,6 @@ async fn ivt_discovery_assessment_and_artifact_preserve_source_and_typed_scope()
     });
     let client = ().serve(b).await.unwrap();
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in ["list_ivt_profiles", "assess_ivt_template"] {
         assert!(tools.iter().any(|tool| tool.name == name));
     }

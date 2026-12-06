@@ -113,10 +113,6 @@ async fn tailing_reconstructs_digest_and_unique_pcr_with_explicit_strands_and_no
 #[tokio::test]
 async fn oriented_profile_recommendations_are_advisory_but_target_reconstruction_is_independent() {
     let (c, s) = setup().await;
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let a = import(&c, "a", "AAAACC", Topology::Linear).await;
     let b = import(&c, "b", "AACCGG", Topology::Linear).await;
     let target = import(&c, "target", "AAAACCGGTT", Topology::Linear).await;

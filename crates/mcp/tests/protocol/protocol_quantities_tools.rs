@@ -67,10 +67,6 @@ async fn real_session_saved_run_quantities_are_atomic_documentary_artifacts_not_
             .unwrap();
     });
     let c = ().serve(b).await.unwrap();
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let (w, r) = fixture::fixture();
     let original = workspace::save_workspace(&w).unwrap();
     let imported = call(

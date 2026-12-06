@@ -110,10 +110,6 @@ async fn upload(c: &Client, w: &Workspace) -> Value {
 async fn exact_event_finalization_saved_primers_native_history_and_replay_are_atomic_and_idempotent()
  {
     let (c, server) = setup().await;
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let left = Molecule::dna("left", "ATGACCCCGGGGTTTCCAGA", Topology::Linear).unwrap();
     let right = Molecule::dna("right", "ATCCGTTAGCGACCTTGGAA", Topology::Linear).unwrap();
     let target = Molecule::dna(

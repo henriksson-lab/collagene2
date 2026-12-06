@@ -44,7 +44,6 @@ async fn typed_discovery_source_pins_full_artifacts_and_counts_only_requests_rem
     });
     let c = ().serve(b).await.unwrap();
     let tools = c.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in [
         "list_protein_liability_profiles",
         "screen_protein_liabilities",

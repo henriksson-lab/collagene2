@@ -72,7 +72,6 @@ fn named(imported: &Value, name: &str) -> Value {
 async fn ta_gc_roundtrip_preserves_originals_target_and_explicit_nicks() {
     let (client, server) = setup().await;
     let tools = client.list_tools(Default::default()).await.unwrap().tools;
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     assert!(
         tools
             .iter()

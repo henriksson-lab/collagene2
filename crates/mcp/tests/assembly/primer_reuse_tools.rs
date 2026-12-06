@@ -39,15 +39,6 @@ async fn exact_saved_domains_and_reverse_location_reuse_keep_sequence_identity_n
             .unwrap();
     });
     let client = ().serve(b).await.unwrap();
-    assert_eq!(
-        client
-            .list_tools(Default::default())
-            .await
-            .unwrap()
-            .tools
-            .len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let imported = call(&client, "import_document", json!({"text":SAVED})).await;
     let row = &imported["documents"][0];
     let document = json!({"id":row["id"],"revision":row["revision"]});

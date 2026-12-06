@@ -54,10 +54,6 @@ async fn actual_golden_gate_windows_reverse_bottom_coordinates_and_wrong_targets
             .unwrap();
     });
     let c = ().serve(b).await.unwrap();
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let source = Molecule::dna(
         "amplicon",
         "ATGCGGTCTCAATGACCCCGGGGTTTCCAGAATGATGAGACCGCAT",

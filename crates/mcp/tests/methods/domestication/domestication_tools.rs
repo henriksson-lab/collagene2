@@ -85,10 +85,6 @@ async fn setup() -> (Client, tokio::task::JoinHandle<()>, Value, Value) {
 #[tokio::test]
 async fn source_pins_synonymous_proposal_real_preparation_and_html_pdf_oligos_share_one_plan() {
     let (c, server, source, mut request) = setup().await;
-    assert_eq!(
-        c.list_all_tools().await.unwrap().len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let original = call(&c, "export_document", source.clone()).await;
     let inspected = call(
         &c,

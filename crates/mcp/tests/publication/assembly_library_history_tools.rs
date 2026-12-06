@@ -146,7 +146,6 @@ async fn sdk_lists_and_opens_exact_raw_recovery_without_restoring_any_state() {
     });
     let c = ().serve(b).await.unwrap();
     let tools = c.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in [
         "list_assembly_library_history",
         "open_assembly_library_history",

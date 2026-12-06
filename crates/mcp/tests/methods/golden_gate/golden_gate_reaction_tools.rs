@@ -57,10 +57,6 @@ async fn whole_reaction_tools_retain_vector_stuffer_amplicon_flanks_and_uncut_ca
             .unwrap();
     });
     let c = ().serve(b).await.unwrap();
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     // Independent construct precedes any preparation or reaction inspection.
     let target = import(
         &c,

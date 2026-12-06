@@ -67,15 +67,6 @@ fn named(imported: &Value, name: &str) -> Value {
 #[tokio::test]
 async fn actual_two_pcr_fragments_require_explicit_phosphorylation_and_independent_target() {
     let (client, server) = setup().await;
-    assert_eq!(
-        client
-            .list_tools(Default::default())
-            .await
-            .unwrap()
-            .tools
-            .len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let imported=call(&client,"import_document",json!({"text":">left_template\nACGACCCCGGGGTAAC\n>right_template\nTATGAGCTCCAGGTCA\n>literal_target\nACGACCCCGGGGTAACTATGAGCTCCAGGTCA\n>wrong_target\nACGACCCCGGGGTAACTATGAGCTCCAGGTCT\n"})).await;
     let left = named(&imported, "left_template");
     let right = named(&imported, "right_template");

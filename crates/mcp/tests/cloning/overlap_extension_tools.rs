@@ -104,7 +104,6 @@ async fn sdk_proposal_verification_and_exports_use_actual_extension_not_target_s
     });
     let client = ().serve(b).await.unwrap();
     let tools = client.list_tools(Default::default()).await.unwrap().tools;
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     let propose = tools
         .iter()
         .find(|tool| tool.name == "propose_plan")

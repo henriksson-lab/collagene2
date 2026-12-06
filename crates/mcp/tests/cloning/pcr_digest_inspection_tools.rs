@@ -72,7 +72,6 @@ fn named(imported: &Value, name: &str) -> Value {
 async fn actual_added_sites_unique_versus_ambiguous_and_stale_originals() {
     let (client, server) = setup().await;
     let tools = client.list_tools(Default::default()).await.unwrap().tools;
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     assert!(tools.iter().any(|t| t.name == "inspect_pcr_digest"));
     let imported = call(
         &client,

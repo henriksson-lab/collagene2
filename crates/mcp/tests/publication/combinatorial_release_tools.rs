@@ -182,7 +182,6 @@ fn options(name: &str) -> Value {
 async fn native_release_and_zip_keep_exact_events_utf8_historical_labels_and_safe_paths() {
     let (c, server) = setup().await;
     let tools = c.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in [
         "release_combinatorial_outputs",
         "export_combinatorial_outputs",

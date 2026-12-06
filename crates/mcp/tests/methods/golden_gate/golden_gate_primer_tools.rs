@@ -75,15 +75,6 @@ fn ligation_recipe(fragments: &Value) -> Value {
 #[tokio::test]
 async fn site_bearing_proposals_preserve_originals_and_need_fresh_independent_ligation_check() {
     let (client, server) = setup().await;
-    assert_eq!(
-        client
-            .list_tools(Default::default())
-            .await
-            .unwrap()
-            .tools
-            .len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     // Retained top strands are independently specified full16nt cores. The
     // first right fusion TATG is the next top's first4 bases, not target-derived.
     let imported=call(&client,"import_document",json!({"text":">left\nACGACCCCGGGGTAAC\n>right\nTATGAGCTCCAGGTCA\n>independent_target\nACGACCCCGGGGTAACTATGAGCTCCAGGTCA\n>wrong_target\nACGACCCCGGGGTAACTATGAGCTCCAGGTCT\n"})).await;

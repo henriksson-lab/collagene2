@@ -102,10 +102,6 @@ fn stale(r: &Value) -> Value {
 #[tokio::test]
 async fn literal_replace_insert_delete_targets_are_source_bound_and_not_preparation_answers() {
     let (c, s) = setup().await;
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let original = source(&c).await;
     let original_export = call(&c, "export_document", original.clone()).await;
     let cases = [

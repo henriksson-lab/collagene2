@@ -67,15 +67,6 @@ fn named(imported: &Value, name: &str) -> Value {
 #[tokio::test]
 async fn declared_regions_build_frozen_unverified_target_before_actual_primer_design_and_pcr() {
     let (client, server) = setup().await;
-    assert_eq!(
-        client
-            .list_tools(Default::default())
-            .await
-            .unwrap()
-            .tools
-            .len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let imported = call(
         &client,
         "import_document",

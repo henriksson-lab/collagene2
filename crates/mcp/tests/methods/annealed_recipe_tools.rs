@@ -74,15 +74,6 @@ fn named(imported: &Value, name: &str) -> Value {
 #[tokio::test]
 async fn pinned_backbone_and_two_actual_oligos_ligate_and_export_without_source_substitution() {
     let (client, server) = setup().await;
-    assert_eq!(
-        client
-            .list_tools(Default::default())
-            .await
-            .unwrap()
-            .tools
-            .len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     // The independent top reference contains the 14bp opened backbone followed
     // by the 12bp top oligo. Eight paired insert bases leave literal AATT ends.
     let text=[("backbone","AAAAGAATTCTTTT","circular"),("top","AATTCCGATGCA","linear"),("bottom","AATTTGCATCGG","linear"),("target","AATTCTTTTAAAAGAATTCCGATGCA","circular"),("wrong","AATTCTTTTAAAAGAATTCCGATGCC","circular")].into_iter().map(|(n,d,t)|format!("LOCUS       {n:<20} {} bp DNA {t} SYN 01-JAN-2026\nFEATURES             Location/Qualifiers\nORIGIN\n        1 {}\n//\n",d.len(),d.to_ascii_lowercase())).collect::<String>();

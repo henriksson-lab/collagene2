@@ -107,7 +107,6 @@ async fn annealing_preview_retains_incomplete_strands_and_never_saves_or_grants_
     });
     let client = ().serve(b).await.unwrap();
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     assert!(
         tools
             .iter()

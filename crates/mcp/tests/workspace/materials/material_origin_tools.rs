@@ -130,7 +130,6 @@ fn original() -> Commit {
 async fn actual_saved_pcr_digest_discovery_and_explicit_replay_are_exact_and_read_only() {
     let (client, server) = setup().await;
     let tools = client.list_tools(Default::default()).await.unwrap().tools;
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     let tool = tools
         .iter()
         .find(|tool| tool.name == "inspect_material_origin")

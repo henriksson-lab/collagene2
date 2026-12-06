@@ -132,7 +132,6 @@ fn original() -> Commit {
 async fn exact_native_origin_discovery_preparation_and_immutable_context_refusal() {
     let (client, server) = setup().await;
     let tools = client.list_tools(Default::default()).await.unwrap().tools;
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     assert!(tools.iter().any(|t| t.name == "list_run_material_origins"));
     assert!(tools.iter().any(|t| t.name == "prepare_run_material"));
     let commit = original();

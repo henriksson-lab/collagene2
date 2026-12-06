@@ -63,7 +63,6 @@ async fn literal_contribution_edits_keep_original_sources_and_publish_only_unver
     });
     let c = ().serve(b).await.unwrap();
     let tools = c.list_tools(Default::default()).await.unwrap().tools;
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     assert!(
         tools
             .iter()

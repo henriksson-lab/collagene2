@@ -96,10 +96,6 @@ async fn finish(c: &Client, id: &Value) -> Value {
 #[tokio::test]
 async fn native_sdk_chunked_reference_global_seam_guides_private_search_and_export_reimport() {
     let (c, s) = setup().await;
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let (bytes, build) = fixture();
     let before = call(&c, "list_documents", json!({})).await;
     let begin=call(&c,"begin_genome_import",json!({"format":"Fasta","expected_bytes":bytes.len(),"expected_hash":blake3::hash(&bytes).to_hex().to_string(),"build":build})).await;

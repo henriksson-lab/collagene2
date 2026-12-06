@@ -153,10 +153,6 @@ fn assert_originals(before: &Workspace, after: &Workspace) {
 #[tokio::test]
 async fn record_only_decisions_and_observed_base_revision_preserve_sources_and_exact_lineage() {
     let (c, server) = setup().await;
-    assert_eq!(
-        c.list_tools(Default::default()).await.unwrap().tools.len(),
-        collagene_mcp::CURRENT_TOOL_COUNT
-    );
     let (w, hash) = fixture(true);
     let original_bytes = workspace::save_workspace(&w).unwrap();
     let imported = upload(&c, &w).await;

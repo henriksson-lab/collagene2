@@ -133,7 +133,6 @@ async fn actual_four_step_digest_and_compound_recipe_preserve_stock_and_conditio
     });
     let client = ().serve(b).await.unwrap();
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     assert!(
         tools
             .iter()

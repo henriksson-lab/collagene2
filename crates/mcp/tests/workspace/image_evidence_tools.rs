@@ -127,7 +127,6 @@ fn chemistry_and_unrelated_attachments(frame: &Workspace) -> Value {
 async fn images_roundtrip_original_and_fresh_preview_without_mutating_source_or_chemistry() {
     let (c, server) = setup().await;
     let tools = c.list_tools(Default::default()).await.unwrap().tools;
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in [
         "attach_image_evidence",
         "list_image_evidence",

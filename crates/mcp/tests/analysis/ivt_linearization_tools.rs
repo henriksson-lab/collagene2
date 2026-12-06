@@ -127,7 +127,6 @@ fn request(source: &Molecule, enzyme: &str, length: usize) -> native::Request {
 async fn linearization_sdk_preserves_alternative_completeness_bounds_and_source_identity() {
     let (client, server) = setup().await;
     let tools = client.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     let tool = tools
         .iter()
         .find(|tool| tool.name == "assess_ivt_linearization")

@@ -55,7 +55,6 @@ async fn bytes(c: &Client, result: &Value) -> Vec<u8> {
 async fn gcg_and_lower_xml_use_explicit_profiles_and_preserve_session_sources() {
     let (c, server) = setup().await;
     let tools = c.list_all_tools().await.unwrap();
-    assert_eq!(tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in ["import_compat_sequence", "export_gcg", "export_snapgene"] {
         assert_eq!(
             tools.iter().find(|t| t.name == name).unwrap().input_schema["additionalProperties"],

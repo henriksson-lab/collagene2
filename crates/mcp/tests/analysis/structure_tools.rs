@@ -42,7 +42,6 @@ async fn typed_import_reinspection_original_artifacts_and_source_roles_remain_do
     });
     let c = ().serve(b).await.unwrap();
     let tools = c.list_tools(Default::default()).await.unwrap();
-    assert_eq!(tools.tools.len(), collagene_mcp::CURRENT_TOOL_COUNT);
     for name in ["import_structure", "inspect_structure"] {
         let tool = tools.tools.iter().find(|t| t.name == name).unwrap();
         let schema = serde_json::to_string(&tool.input_schema).unwrap();

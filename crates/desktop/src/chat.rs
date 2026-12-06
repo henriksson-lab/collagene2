@@ -80,6 +80,7 @@ impl ChatState {
             }
             wire::Request::Chat {
                 molecule,
+                sources,
                 selection,
                 selected_feature,
                 messages,
@@ -94,6 +95,7 @@ impl ChatState {
                     .host
                     .chat(
                         molecule,
+                        sources,
                         selection,
                         selected_feature,
                         messages,

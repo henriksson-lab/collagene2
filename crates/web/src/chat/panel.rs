@@ -2,7 +2,7 @@ use super::client;
 use collagene_chat_protocol as wire;
 use collagene_model::Molecule;
 use leptos::prelude::*;
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, collections::BTreeSet, rc::Rc};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
 
@@ -12,6 +12,8 @@ pub(crate) fn ChatPanel(
     selection: RwSignal<Option<(usize, usize)>>,
     selected_feature: RwSignal<Option<usize>>,
     identity: Memo<String>,
+    source_options: Memo<Vec<super::sources::SourceOption>>,
+    capture_source: Callback<(String, String), Result<Molecule, String>>,
     on_close: Callback<()>,
 ) -> impl IntoView {
     let tools = RwSignal::new(Vec::<ToolTrace>::new());
@@ -23,6 +25,16 @@ pub(crate) fn ChatPanel(
     let busy = RwSignal::new(false);
     let error = RwSignal::new(String::new());
     let selected_model = RwSignal::new(None::<wire::ModelChoice>);
+    let selected_sources = RwSignal::new(BTreeSet::<String>::new());
+    let selected_roster = Memo::new(move |_| {
+        source_options.with(|options| {
+            selected_sources.with(|selected| super::sources::selected_options(options, selected))
+        })
+    });
+    Effect::new(move |_| {
+        let options = source_options.get();
+        selected_sources.update(|selected| super::sources::retain_open_sources(&options, selected));
+    });
     let catalog = RwSignal::new(wire::ModelCatalog {
         connections: Vec::new(),
     });
@@ -97,6 +109,7 @@ pub(crate) fn ChatPanel(
     });
     Effect::new(move |_| {
         let _ = identity.get();
+        let _ = selected_roster.get();
         let connection = if desktop {
             (0, true)
         } else {
@@ -228,6 +241,30 @@ pub(crate) fn ChatPanel(
             error.set("Keep the question below 8,192 bytes.".into());
             return;
         }
+        let current_molecule = molecule.get_untracked();
+        let roster = selected_roster.get_untracked();
+        let sources = roster
+            .iter()
+            .map(|source| {
+                capture_source
+                    .run((source.id.clone(), source.revision.clone()))
+                    .map(|molecule| wire::Source {
+                        alias: super::sources::alias(source),
+                        molecule,
+                    })
+            })
+            .collect::<Result<Vec<_>, _>>();
+        let sources = match sources {
+            Ok(sources) => sources,
+            Err(message) => {
+                error.set(message);
+                return;
+            }
+        };
+        if wire::validate_sources(&current_molecule, &sources).is_err() {
+            error.set("The selected plasmids exceed the AI source limit.".into());
+            return;
+        }
         let Ok(controller) = web_sys::AbortController::new() else {
             error.set("Cannot start AI request.".into());
             return;
@@ -256,7 +293,8 @@ pub(crate) fn ChatPanel(
         });
         let outgoing = wire::Request::Chat {
             conversation_id: current_conversation_id,
-            molecule: molecule.get_untracked(),
+            molecule: current_molecule,
+            sources,
             selection: selection.get_untracked(),
             selected_feature: selected_feature.get_untracked(),
             messages: history.clone(),
@@ -269,10 +307,12 @@ pub(crate) fn ChatPanel(
         error.set(String::new());
         request.set_value(Some(controller.clone()));
         let expected_source = source.clone();
+        let expected_roster = roster.clone();
         let progress = Callback::new(move |call: wire::ToolCall| {
             if !alive.try_with_value(|value| value.get()).unwrap_or(false)
                 || generation.try_with_value(|value| value.get()) != Some(current)
                 || identity.try_get_untracked().as_ref() != Some(&expected_source)
+                || selected_roster.try_get_untracked().as_ref() != Some(&expected_roster)
                 || (!desktop
                     && untrack(crate::library::library_client::analysis_connection) != connection)
             {
@@ -287,6 +327,7 @@ pub(crate) fn ChatPanel(
             if !alive.get()
                 || generation.get() != current
                 || identity.get_untracked() != source
+                || selected_roster.get_untracked() != roster
                 || (!desktop
                     && untrack(crate::library::library_client::analysis_connection) != connection)
             {
@@ -328,6 +369,7 @@ pub(crate) fn ChatPanel(
     });
     view! {<section class="ai-chat" aria-label="AI chat" on:contextmenu=move |event:web_sys::MouseEvent|event.stop_propagation()>
         <header class="ai-chat-heading"><h2>"AI"</h2>
+        <super::sources::SourceChooser current_name=Memo::new(move |_|molecule.with(|molecule|molecule.name.clone())) options=source_options selected=selected_sources busy/>
         <div class="ai-model-controls">
             <select aria-label="AI model" disabled=move ||busy.get()||discovering.get()||available_models.with(Vec::is_empty)
                 prop:value=move ||selected_model.with(|selected| available_models.with(|available| available.iter().position(|(choice, _)| Some(choice)==selected.as_ref()).map(|index|index.to_string()).unwrap_or_default()))

@@ -322,6 +322,80 @@ pub(super) fn project(name: &str, result: &Value, arguments: &Value) -> Card {
     let mut card = Card::new();
     card.fields(result, COMMON);
     match name {
+        "plan_construct" => {
+            card.fields(
+                result,
+                &[
+                    "request_fingerprint",
+                    "method",
+                    "target",
+                    "step_count",
+                    "steps_complete",
+                ],
+            );
+            if let Some(assessment) = result.get("assessment") {
+                card.value(
+                    "assessment",
+                    small_fields(assessment, &["status", "detail", "product"]),
+                );
+            }
+            if let Some(verification) = result.get("verification") {
+                if verification.is_null() {
+                    card.value("verification", Value::Null);
+                } else {
+                    card.value(
+                        "verification",
+                        small_fields(
+                            verification,
+                            &[
+                                "status",
+                                "engine_version",
+                                "plan_revision",
+                                "target_revision",
+                                "exhaustive_alternative_search",
+                                "finding_count",
+                                "findings_truncated",
+                                "assumptions_truncated",
+                            ],
+                        ),
+                    );
+                    let findings = json!({"verification_findings":verification["findings"]});
+                    card.rows(&findings, "verification_findings", 6, |row| {
+                        small_fields(
+                            row,
+                            &[
+                                "rule",
+                                "verdict",
+                                "scope",
+                                "message",
+                                "subjects",
+                                "coordinates",
+                            ],
+                        )
+                    });
+                }
+            }
+            card.rows(result, "used_sources", 8, |row| {
+                small_fields(row, &["id", "revision", "name"])
+            });
+            card.rows(result, "contributions", 32, |row| {
+                small_fields(
+                    row,
+                    &[
+                        "source",
+                        "revision",
+                        "start",
+                        "end",
+                        "reverse",
+                        "component_id",
+                        "request_parts",
+                    ],
+                )
+            });
+            card.rows(result, "steps", 32, |row| {
+                small_fields(row, &["index", "kind", "operation"])
+            });
+        }
         "translate_cds" => {
             card.fields(
                 result,

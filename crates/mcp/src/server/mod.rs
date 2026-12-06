@@ -131,6 +131,7 @@ impl Default for CollageneServer {
                 + Self::base_editing_router()
                 + Self::assembly_intents_router()
                 + Self::assembly_router()
+                + Self::construct_router()
                 + Self::hierarchical_fusion_router()
                 + Self::catalog_router()
                 + Self::cloning_router()

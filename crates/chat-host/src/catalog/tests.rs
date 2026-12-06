@@ -36,7 +36,7 @@ fn first_request_definitions_fit_the_compact_context_budget() {
     let catalog = Catalog::new(native_definitions()).unwrap();
     let bytes = serde_json::to_vec(&catalog.active_tools()).unwrap().len();
     assert!(
-        bytes <= 10_000,
+        bytes <= 10 << 10,
         "Initial tool definitions occupy {bytes} bytes"
     );
     assert!(

@@ -1,10 +1,14 @@
-//! A request-scoped native MCP session, containing only the submitted document.
+//! A request-scoped native MCP session, containing only explicitly submitted sources.
+use collagene_chat_protocol::Source;
 use collagene_mcp::server::CollageneServer;
 use collagene_model::Molecule;
 use rmcp::{RoleClient, ServiceExt, model::CallToolRequestParams, service::RunningService};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 mod cards;
+#[cfg(test)]
+mod construct_tests;
 mod errors;
 
 pub(crate) const MAX_TOOL_RESULT_BYTES: usize = 16 << 10;
@@ -16,7 +20,8 @@ pub(crate) struct Session {
     server: CollageneServer,
     admission: std::sync::Arc<tokio::sync::OwnedSemaphorePermit>,
     pub document: Value,
-    source_length: usize,
+    pub sources: BTreeMap<String, Value>,
+    source_lengths: BTreeMap<String, usize>,
 }
 impl Drop for Session {
     fn drop(&mut self) {
@@ -42,22 +47,38 @@ impl Drop for Session {
 impl Session {
     pub async fn open(
         molecule: &Molecule,
+        sources: &[Source],
         admission: tokio::sync::OwnedSemaphorePermit,
     ) -> Result<Self, String> {
         let server = CollageneServer::default();
-        let bytes =
-            collagene_core::protocol::save_document(molecule).map_err(|error| error.to_string())?;
-        let result = server
-            .preload_document_bytes(&bytes)
-            .map_err(|_| "Could not prepare the current plasmid for analysis.")?;
-        let summary = result
-            .structured_content
-            .ok_or("Missing current plasmid summary.")?;
-        let document = &summary["documents"][0];
-        if !document["id"].is_string() || !document["revision"].is_string() {
-            return Err("Missing current plasmid reference.".into());
+        collagene_chat_protocol::validate_sources(molecule, sources)
+            .map_err(|error| error.to_string())?;
+        let mut references = BTreeMap::new();
+        let mut lengths = BTreeMap::new();
+        for (alias, molecule) in std::iter::once(("current", molecule)).chain(
+            sources
+                .iter()
+                .map(|source| (source.alias.as_str(), &source.molecule)),
+        ) {
+            let bytes = collagene_core::protocol::save_document(molecule)
+                .map_err(|error| error.to_string())?;
+            let result = server
+                .preload_document_bytes(&bytes)
+                .map_err(|error| errors::rejected("prepare_source", &error.message))?;
+            let summary = result
+                .structured_content
+                .ok_or("Missing source plasmid summary.")?;
+            let reference = &summary["documents"][0];
+            if !reference["id"].is_string() || !reference["revision"].is_string() {
+                return Err("Missing source plasmid reference.".into());
+            }
+            references.insert(
+                alias.to_owned(),
+                json!({"id":reference["id"],"revision":reference["revision"]}),
+            );
+            lengths.insert(alias.to_owned(), molecule.sequence.len());
         }
-        let document = json!({"id":document["id"],"revision":document["revision"]});
+        let document = references["current"].clone();
         let (server_io, client_io) = tokio::io::duplex(65536);
         let worker = server.clone();
         let task = tokio::spawn(async move {
@@ -78,7 +99,8 @@ impl Session {
             server,
             admission: std::sync::Arc::new(admission),
             document,
-            source_length: molecule.sequence.len(),
+            sources: references,
+            source_lengths: lengths,
         })
     }
     pub async fn definitions(&self) -> Result<Vec<Value>, String> {
@@ -117,8 +139,36 @@ impl Session {
             .ok_or("Native analysis returned no result.".into())
     }
     pub async fn execute(&self, name: &str, arguments: Value) -> Result<Value, String> {
-        let native_arguments =
-            crate::tools::prepare(name, arguments.clone(), &self.document, self.source_length)?;
+        let mut arguments = arguments;
+        let alias = if crate::tools::document_scoped(name) {
+            match arguments
+                .as_object_mut()
+                .and_then(|object| object.remove("source"))
+            {
+                Some(Value::String(alias)) => alias,
+                Some(_) => return Err("source must be an available source alias.".into()),
+                None => "current".into(),
+            }
+        } else {
+            "current".into()
+        };
+        let document = self.sources.get(&alias).ok_or_else(|| {
+            format!("Unknown source alias {alias}. Use an alias from the supplied source roster.")
+        })?;
+        let mut native_arguments = crate::tools::prepare(
+            name,
+            arguments.clone(),
+            document,
+            self.source_lengths[&alias],
+        )?;
+        if name == "plan_construct" {
+            native_arguments["inputs"] = json!(
+                self.sources
+                    .iter()
+                    .map(|(alias, reference)| json!({"id":alias,"document":reference}))
+                    .collect::<Vec<_>>()
+            );
+        }
         let result = self.call(name, native_arguments).await?;
         // Literal DNA and artifact pages retain exact text and native offsets.
         // Host argument bounds guarantee their ordinary encoded envelope fits.
@@ -127,6 +177,10 @@ impl Session {
                 return Err("The literal result page exceeds the chat envelope. Request a smaller explicit region or artifact page.".into());
             }
             return Ok(result);
+        }
+        // Preserve the alias in continuation requests; native offsets stay exact.
+        if crate::tools::document_scoped(name) && alias != "current" {
+            arguments["source"] = json!(alias);
         }
         let card = cards::project(name, &result, &arguments);
         let existing_artifact = result
@@ -140,7 +194,7 @@ impl Session {
                 Err(error) => (None, Some(errors::rejected(name, &error.message))),
             },
         };
-        card.finish(&self.document, artifact, artifact_error)
+        card.finish(document, artifact, artifact_error)
     }
 }
 
@@ -164,7 +218,7 @@ mod tests {
             .acquire_owned()
             .await
             .unwrap();
-        let session = Session::open(&molecule, admission).await.unwrap();
+        let session = Session::open(&molecule, &[], admission).await.unwrap();
         let report = session
             .execute("translate_cds", json!({"feature_index":0}))
             .await
@@ -200,7 +254,7 @@ mod tests {
             .acquire_owned()
             .await
             .unwrap();
-        let session = Session::open(&molecule, admission).await.unwrap();
+        let session = Session::open(&molecule, &[], admission).await.unwrap();
         let card = session
             .execute("lookup_enzyme_catalog", json!({"query":""}))
             .await
@@ -246,7 +300,7 @@ mod tests {
             .acquire_owned()
             .await
             .unwrap();
-        let session = Session::open(&molecule, admission).await.unwrap();
+        let session = Session::open(&molecule, &[], admission).await.unwrap();
         let card = session
             .execute("translate_cds", json!({"feature_index":0}))
             .await

@@ -226,6 +226,52 @@ pub fn App() -> impl IntoView {
                 .unwrap_or_default()
         })
     });
+    let chat_source_options = Memo::new(move |_| {
+        documents.with(|documents| {
+            let current = documents
+                .get(active.get())
+                .map(|document| document.id.as_str());
+            open_tabs.with(|tabs| {
+                documents
+                    .iter()
+                    .filter(|document| {
+                        Some(document.id.as_str()) != current && tabs.ids().contains(&document.id)
+                    })
+                    .map(|document| crate::chat::SourceOption {
+                        id: document.id.clone(),
+                        name: document.molecule.name.clone(),
+                        revision: document.head_revision().to_owned(),
+                    })
+                    .collect::<Vec<_>>()
+            })
+        })
+    });
+    let capture_chat_source = Callback::new(
+        move |(id, revision): (String, String)| -> Result<Molecule, String> {
+            if workspace_restoring.get_untracked() {
+                return Err("Wait for the workspace update to finish.".into());
+            }
+            if !open_tabs.with_untracked(|tabs| tabs.ids().contains(&id)) {
+                return Err("The selected source is no longer open.".into());
+            }
+            documents.with_untracked(|documents| {
+                if documents
+                    .get(active.get_untracked())
+                    .is_some_and(|document| document.id == id)
+                {
+                    return Err("The current plasmid is already included.".into());
+                }
+                let document = documents
+                    .iter()
+                    .find(|document| document.id == id)
+                    .ok_or("The selected source is no longer available.")?;
+                if document.head_revision() != revision {
+                    return Err("The selected source changed. Choose it again.".into());
+                }
+                Ok(document.molecule.clone())
+            })
+        },
+    );
     let selection = RwSignal::new(None::<(usize, usize)>);
     let selected_feature = RwSignal::new(None::<usize>);
     let feature_for_editor = RwSignal::new(None::<usize>);
@@ -3990,6 +4036,8 @@ pub fn App() -> impl IntoView {
                                         selection
                                         selected_feature
                                         identity=chat_identity
+                                        source_options=chat_source_options
+                                        capture_source=capture_chat_source
                                         on_close=Callback::new(move |()| chat_open.set(false))
                                     />
                                 </div>

@@ -296,6 +296,15 @@ async fn chat_settings_require_current_lab_membership_and_never_return_credentia
             collagene_model::Topology::Circular,
         )
         .unwrap(),
+        sources: vec![chat::Source {
+            alias: "donor".into(),
+            molecule: collagene_model::Molecule::dna(
+                "Donor fixture",
+                "GGGCCC",
+                collagene_model::Topology::Circular,
+            )
+            .unwrap(),
+        }],
         selection: None,
         selected_feature: None,
         messages: vec![chat::Message {
@@ -345,6 +354,8 @@ async fn chat_settings_require_current_lab_membership_and_never_return_credentia
     let exported = String::from_utf8(exported).unwrap();
     assert!(exported.contains("What is this plasmid?"));
     assert!(exported.contains("Trace fixture"));
+    assert!(exported.contains("Donor fixture"));
+    assert!(exported.contains("source_roster"));
     assert!(exported.contains(custom_instruction));
     assert!(!exported.contains(secret));
 }

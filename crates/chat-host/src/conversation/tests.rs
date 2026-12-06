@@ -65,10 +65,10 @@ async fn fixture() -> (Session, Catalog, Vec<Value>) {
     let admission = Arc::new(tokio::sync::Semaphore::new(1))
         .try_acquire_owned()
         .unwrap();
-    let session = Session::open(&molecule, admission).await.unwrap();
+    let session = Session::open(&molecule, &[], admission).await.unwrap();
     let mut catalog = Catalog::new(session.definitions().await.unwrap()).unwrap();
     catalog.set_focused("inspection").unwrap();
-    let context = document::context(&molecule, &session.document, None, None);
+    let context = document::context(&molecule, &[], &session.sources, None, None).unwrap();
     let messages = initial_messages(
         &context,
         vec![Message {

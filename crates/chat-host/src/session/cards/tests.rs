@@ -1,4 +1,16 @@
 use super::*;
+
+#[test]
+fn large_construct_diagnostic_preserves_native_unresolved_status() {
+    let card = finish(
+        "plan_construct",
+        &json!({"assessment":{"status":"CannotCheck","detail":"\n".repeat(4096),"product":null},"verification":null}),
+        &json!({}),
+    );
+    assert_eq!(card["assessment"]["status"], "CannotCheck");
+    assert!(card["assessment"].get("detail").is_none());
+    assert!(within_budget(&card));
+}
 fn document() -> Value {
     json!({"id":"current","revision":"a".repeat(64)})
 }

@@ -9,7 +9,7 @@ The dated pilot observations below remain historical evidence.
 
 Basic inspection tools are available from the first request. Discovery selects
 an additional advanced group while retaining those basic tools. Rust binds the
-current document and supplies routine limits/defaults; the model supplies the
+selected immutable source and supplies routine limits/defaults; the model supplies the
 query, feature or region. No `task` classifier or permissive old-argument decoder
 is involved.
 
@@ -19,6 +19,12 @@ Native/discovery counters are distinct, with at most 48 total tool invocations,
 eight requested calls per response and 2,048 output tokens per provider request.
 Tool results are compact bounded cards; full native artifacts remain available
 through explicit reads. Evidence and incompleteness survive finalization.
+
+`plan_construct` is available alongside basic inspection. It accepts a desired
+backbone edit or ordered contributions and delegates preparation and verification
+to the existing native workflow owners. The current source is `current`; donors
+must be selected explicitly in the chat's Sources menu. Their prompt cards share
+one 16 KiB budget. Tool calls use aliases, not model-supplied document revisions.
 
 The three synthetic fixtures cover intact forward/reverse CDSs and a one-base
 insertion. Native translation establishes evaluator baselines before inference;
@@ -55,6 +61,17 @@ cargo run -p collagene-chat-host --example llm_context -- \
   --out /path/to/new-plasmid-results
 ```
 
+Use the public multi-source case suite through the same harness:
+
+```sh
+cargo run -p collagene-chat-host --example llm_context -- \
+  --plasmid-cases delete-lifeact,swap-fluorophore,three-vector-cassette \
+  --out /path/to/new-design-results
+```
+
+Only each case's question and explicitly selected source snapshots enter the
+conversation. The runner saves its review checks separately for the evaluator.
+
 `--config-root` reads the existing private saved AI configuration without changing
 it; `--connection ID` selects one of its connections. Without it, configuration
 uses `SCILIFELAB_API_KEY` or the private `~/scilifelab_api.txt` file. `--models`
@@ -68,6 +85,44 @@ request/error counts and timing. Baselines/rubrics remain evaluator-only. Use
 [the real-plasmid question suite](../../fixtures/ai_design/addgene/README.md) to
 judge target fidelity, frame/stop handling and unnecessary steps. A successful
 request alone does not demonstrate a correct cloning strategy.
+
+## Current harness observations — 6–7 December 2026
+
+Focused checks passed: 39 chat-host tests, nine wire tests, five server chat tests,
+eight native construct tests and four donor-selection tests. The construct tests
+compare six independent public-plasmid target sequences, with circular rotation
+allowed. The WASM check and three synthetic offline native baselines passed.
+Initial tool definitions occupy 10,067 bytes, within a 10 KiB budget.
+
+Five fresh `Qwen3-235B-A22B` conversations used the actual Host runner:
+
+| Question | Model requests | Tool errors | Native result |
+| --- | ---: | ---: | --- |
+| Delete Lifeact/linker | 2 | 0 | Inverse PCR; 6,071 bp; `MatchesBuilder` |
+| Replace mCherry with mEGFP | 2 | 0 | HiFi; 6,152 bp; `MatchesBuilder` |
+| Assemble three specified donors | 2 | 0 | HiFi; 4,188 bp; `MatchesBuilder` |
+| Lifeact/mCherry frame, initial prompt | 1 | 0 | No native tool; wrong linker peptide |
+| Same frame question, stronger grounding instruction | 2 | 0 | Inspected tracks, but did not translate the requested junction |
+
+The three construction trials chose the expected fragment counts and their
+native targets matched the independent references. They took 34–45 seconds.
+No trial exhausted its analysis budget. Actual per-request prompt usage ranged
+from 6,809 to 10,757 tokens. These observations do not establish a model context
+limit or a general success rate.
+
+The frame trial initially invented `GSGSGS`; the native reference linker is
+`GDPPVAT`. Adding direct interval translation to the basic tool set and a stronger
+native-evidence instruction induced inspection, but the model still supplied
+unsupported sequence/regulatory details. Likewise, successful construction
+checks do not validate extra biological commentary. A focused coding-junction
+inspection interface merits further evaluation; tool use alone is not sufficient
+grounding. Do not equate these explanations with the native target assessment.
+
+Private raw traces and evaluator-only baselines:
+
+- `/big/temp/collagene2-ai-harness-public-20261207/`
+- `/big/temp/collagene2-ai-harness-grounded-20261207/`
+- `/big/temp/collagene2-ai-harness-offline-20261207/`
 
 ## First observations — 2026-12-05
 

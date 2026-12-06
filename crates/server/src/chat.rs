@@ -259,6 +259,7 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
         }
         chat::Request::Chat {
             molecule,
+            sources,
             selection,
             selected_feature,
             messages,
@@ -282,7 +283,11 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
                 .ok()
                 .map(|_| source_hash.finalize().to_hex().to_string());
             let planning_instruction = state.0.chat.planning_instruction(member.author.id.as_str());
-            let metadata = serde_json::json!({"connection_id":selection_model.connection_id,"endpoint":endpoint,"model":selection_model.model,"document_name":molecule.name,"document_digest":document_digest,"selection":selection,"selected_feature":selected_feature,"planning_instruction":planning_instruction.as_ref().ok()});
+            let source_roster = std::iter::once((chat::CURRENT_SOURCE_ALIAS, &molecule))
+                .chain(sources.iter().map(|source| (source.alias.as_str(), &source.molecule)))
+                .map(|(alias, source)|serde_json::json!({"alias":alias,"name":source.name,"revision":source.revision()}))
+                .collect::<Vec<_>>();
+            let metadata = serde_json::json!({"connection_id":selection_model.connection_id,"endpoint":endpoint,"model":selection_model.model,"document_name":molecule.name,"document_digest":document_digest,"source_roster":source_roster,"selection":selection,"selected_feature":selected_feature,"planning_instruction":planning_instruction.as_ref().ok()});
             let recording =
                 state
                     .0
@@ -301,6 +306,7 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
             return stream::response(
                 state,
                 molecule,
+                sources,
                 selection,
                 selected_feature,
                 messages,

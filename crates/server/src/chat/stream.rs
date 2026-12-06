@@ -53,6 +53,7 @@ impl Conversation {
 pub(super) fn response(
     state: ServerState,
     molecule: collagene_model::Molecule,
+    sources: Vec<chat::Source>,
     selection: Option<(usize, usize)>,
     selected_feature: Option<usize>,
     messages: Vec<chat::Message>,
@@ -85,6 +86,7 @@ pub(super) fn response(
                 collagene_chat_host::CHAT_BUDGET + Duration::from_secs(15),
                 state.0.chat.host.chat(
                     molecule,
+                    sources,
                     selection,
                     selected_feature,
                     messages,

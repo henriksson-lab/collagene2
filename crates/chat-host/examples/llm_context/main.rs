@@ -3,7 +3,7 @@
 mod fixtures;
 
 use collagene_chat_host::{Config, ConfigStore, DEFAULT_MODEL, Host, TraceEvent};
-use collagene_chat_protocol::{DEFAULT_PLANNING_INSTRUCTION, Message, ModelChoice, Role};
+use collagene_chat_protocol::{DEFAULT_PLANNING_INSTRUCTION, Message, ModelChoice, Role, Source};
 use collagene_core::{formats::sequence::import_genbank, sequence::translation::translate_cds};
 use collagene_model::Molecule;
 use serde_json::{Value, json};
@@ -24,6 +24,7 @@ struct Arguments {
     model: String,
     connection: Option<String>,
     cases: Vec<String>,
+    plasmid_cases: Vec<String>,
     input: Option<PathBuf>,
     question: Option<String>,
     offline: bool,
@@ -36,6 +37,7 @@ impl Arguments {
             config_root: None,
             model: DEFAULT_MODEL.into(),
             connection: None,
+            plasmid_cases: vec![],
             cases: vec![
                 "forward_reference".into(),
                 "reverse_reference".into(),
@@ -60,6 +62,14 @@ impl Arguments {
                 "--connection" => {
                     value.connection = Some(args.next().ok_or("--connection needs an ID")?)
                 }
+                "--plasmid-cases" => {
+                    value.plasmid_cases = args
+                        .next()
+                        .ok_or("--plasmid-cases needs fixture case IDs")?
+                        .split(',')
+                        .map(str::to_owned)
+                        .collect();
+                }
                 "--cases" => {
                     value.cases = args
                         .next()
@@ -74,7 +84,7 @@ impl Arguments {
                 "--question" => value.question = Some(args.next().ok_or("--question needs text")?),
                 _ => {
                     return Err(format!(
-                        "Unknown argument {flag}. Use --out NEW_DIR [--offline] [--config-root DIR] [--model ID] [--connection ID] [--cases NAMES | --input GENBANK --question TEXT] [--models]."
+                        "Unknown argument {flag}. Use --out NEW_DIR [--offline] [--config-root DIR] [--model ID] [--connection ID] [--cases NAMES | --plasmid-cases IDS | --input GENBANK --question TEXT] [--models]."
                     ));
                 }
             }
@@ -85,6 +95,8 @@ impl Arguments {
         if value.input.is_some() != value.question.is_some()
             || value.cases.is_empty()
             || value.cases.len() > 10
+            || value.plasmid_cases.len() > 10
+            || (!value.plasmid_cases.is_empty() && value.input.is_some())
         {
             return Err(
                 "Use --input and --question together, or select 1–10 named fixture cases.".into(),
@@ -96,6 +108,7 @@ impl Arguments {
 struct Case {
     name: String,
     molecule: Molecule,
+    sources: Vec<Source>,
     question: String,
     feature: Option<usize>,
     expected: Value,
@@ -111,6 +124,9 @@ fn import(text: &str) -> Result<Molecule, String> {
     Ok(molecule)
 }
 fn cases(args: &Arguments) -> Result<Vec<Case>, String> {
+    if !args.plasmid_cases.is_empty() {
+        return plasmid_cases(&args.plasmid_cases);
+    }
     if let Some(path) = &args.input {
         if fs::metadata(path).map_err(|error| error.to_string())?.len() > 8 << 20 {
             return Err("Input exceeds the 8 MiB evaluation-file bound.".into());
@@ -118,6 +134,7 @@ fn cases(args: &Arguments) -> Result<Vec<Case>, String> {
         return Ok(vec![Case {
             name: "input".into(),
             molecule: import(&fs::read_to_string(path).map_err(|error| error.to_string())?)?,
+            sources: vec![],
             question: args.question.clone().ok_or("Missing question")?,
             feature: None,
             expected: Value::Null,
@@ -150,6 +167,7 @@ fn cases(args: &Arguments) -> Result<Vec<Case>, String> {
             Ok(Case {
                 name: case.name.into(),
                 molecule,
+                sources: vec![],
                 question: case.question,
                 feature: Some(0),
                 expected: case.expected,
@@ -157,6 +175,67 @@ fn cases(args: &Arguments) -> Result<Vec<Case>, String> {
             })
         })
         .collect()
+}
+fn plasmid_cases(names: &[String]) -> Result<Vec<Case>, String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/ai_design/addgene");
+    let suite: Value = serde_json::from_slice(
+        &fs::read(root.join("cases.json")).map_err(|error| error.to_string())?,
+    )
+    .map_err(|error| error.to_string())?;
+    let records = suite["cases"]
+        .as_array()
+        .ok_or("Invalid plasmid case suite.")?;
+    let mut cases = Vec::new();
+    for name in names {
+        let record = records
+            .iter()
+            .find(|record| record["id"].as_str() == Some(name))
+            .ok_or_else(|| format!("Unknown plasmid case: {name}"))?;
+        let ids = record["available_sources"]
+            .as_array()
+            .ok_or("Missing selected source list.")?;
+        let mut current = None;
+        let mut sources = Vec::new();
+        let mut labels = Vec::new();
+        for id in ids {
+            let id = id.as_str().ok_or("Invalid source ID.")?;
+            let (alias, display) = match id {
+                "50005" => ("puc19", "pUC19"),
+                "54767" => ("megfp", "mEGFP-N1"),
+                "54563" => ("mcherry2", "mCherry2-C1"),
+                "67302" => ("lifeact", "pcDNA3.1_Lifeact-mCherry"),
+                _ => return Err("Unknown public fixture source.".into()),
+            };
+            let molecule = import(
+                &fs::read_to_string(root.join(format!("addgene_{id}.gb")))
+                    .map_err(|error| error.to_string())?,
+            )?;
+            if current.is_none() {
+                current = Some(molecule);
+                labels.push(format!("current = {display}"));
+            } else {
+                sources.push(Source {
+                    alias: alias.into(),
+                    molecule,
+                });
+                labels.push(format!("{alias} = {display}"));
+            }
+        }
+        cases.push(Case {
+            name: name.clone(),
+            molecule: current.ok_or("A case needs a current plasmid.")?,
+            sources,
+            question: format!(
+                "{}\nSelected sources: {}.",
+                record["question"].as_str().ok_or("Missing question.")?,
+                labels.join("; ")
+            ),
+            feature: None,
+            expected: record.clone(),
+            native: Value::Null,
+        });
+    }
+    Ok(cases)
 }
 fn private_output(path: &Path) -> Result<(), String> {
     let mut directory = fs::DirBuilder::new();
@@ -259,6 +338,7 @@ async fn run() -> Result<(), String> {
         let response = host
             .chat(
                 case.molecule,
+                case.sources,
                 None,
                 case.feature,
                 vec![Message {

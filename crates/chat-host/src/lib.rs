@@ -8,11 +8,11 @@ mod document;
 pub mod provider;
 mod session;
 mod store;
-pub mod tools;
+mod tools;
 mod trace;
 
 use collagene_chat_protocol::{
-    ConnectionModels, Message, ModelCatalog, ModelChoice, Response, Settings,
+    ConnectionModels, Message, ModelCatalog, ModelChoice, Response, Settings, Source,
 };
 use collagene_model::Molecule;
 pub use config::{Config, Connection, DEFAULT_ENDPOINT, DEFAULT_MODEL};
@@ -220,6 +220,7 @@ impl Host {
     pub async fn chat(
         &self,
         molecule: Molecule,
+        sources: Vec<Source>,
         selection: Option<(usize, usize)>,
         selected_feature: Option<usize>,
         messages: Vec<Message>,
@@ -231,6 +232,7 @@ impl Host {
         let result = self
             .answer(
                 molecule,
+                sources,
                 selection,
                 selected_feature,
                 messages,
@@ -267,6 +269,7 @@ impl Host {
     async fn answer(
         &self,
         molecule: Molecule,
+        sources: Vec<Source>,
         selection: Option<(usize, usize)>,
         selected_feature: Option<usize>,
         messages: Vec<Message>,
@@ -275,8 +278,14 @@ impl Host {
         on_tool: ToolObserver,
         on_trace: TraceObserver,
     ) -> Result<Response, String> {
-        collagene_chat_protocol::validate_chat(&molecule, selection, selected_feature, &messages)
-            .map_err(|error| error.to_string())?;
+        collagene_chat_protocol::validate_chat(
+            &molecule,
+            &sources,
+            selection,
+            selected_feature,
+            &messages,
+        )
+        .map_err(|error| error.to_string())?;
         selection_model
             .validate()
             .map_err(|error| error.to_string())?;
@@ -284,7 +293,7 @@ impl Host {
             .map_err(|error| error.to_string())?;
         on_trace(TraceEvent::new(
             "source",
-            serde_json::json!({"molecule":molecule,"selection":selection,"selected_feature":selected_feature,"messages":messages,"selection_model":selection_model,"planning_instruction":planning_instruction}),
+            serde_json::json!({"molecule":molecule,"sources":sources,"selection":selection,"selected_feature":selected_feature,"messages":messages,"selection_model":selection_model,"planning_instruction":planning_instruction}),
         ));
         let permit = self
             .permits
@@ -298,6 +307,7 @@ impl Host {
         conversation::answer(
             &provider,
             molecule,
+            sources,
             selection,
             selected_feature,
             messages,
@@ -365,11 +375,17 @@ mod tests {
         )
         .unwrap();
         let expected = serde_json::to_value(&molecule).unwrap();
+        let sources = vec![Source {
+            alias: "donor".into(),
+            molecule: molecule.clone(),
+        }];
+        let expected_sources = serde_json::to_value(&sources).unwrap();
         let events = Arc::new(std::sync::Mutex::new(Vec::new()));
         let capture = events.clone();
         let response = host
             .chat(
                 molecule,
+                sources,
                 Some((1, 5)),
                 None,
                 vec![Message {
@@ -395,6 +411,7 @@ mod tests {
             vec!["source", "error"]
         );
         assert_eq!(events[0].payload["molecule"], expected);
+        assert_eq!(events[0].payload["sources"], expected_sources);
         assert_eq!(events[0].payload["selection"], serde_json::json!([1, 5]));
         assert_eq!(
             events[0].payload["messages"][0]["content"],

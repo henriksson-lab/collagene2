@@ -13,15 +13,35 @@ use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
 pub const BASIC_TOOLS: &[&str] = &[
+    "plan_construct",
     "search_document",
     "view_tracks",
     "read_sequence_region",
     "translate_cds",
+    "translate_sequence",
     "lookup_enzyme_catalog",
     "inspect_restriction",
     "read_artifact",
 ];
 
+/// Tools whose model-facing source alias is resolved by the owning session.
+pub(crate) fn document_scoped(name: &str) -> bool {
+    matches!(
+        name,
+        "search_document"
+            | "view_tracks"
+            | "inspect_restriction"
+            | "read_sequence_region"
+            | "translate_cds"
+            | "translate_sequence"
+            | "find_orfs"
+            | "resolve_primer"
+            | "analyze_primer"
+            | "design_primers"
+            | "simulate_pcr"
+            | "simulate_end_repair"
+    )
+}
 fn integer(description: &str, minimum: usize, maximum: usize) -> Value {
     json!({"type":"integer","description":description,"minimum":minimum,"maximum":maximum})
 }
@@ -47,14 +67,27 @@ pub fn definition(name: &str, native: &Value) -> Result<Value, String> {
     if native["name"].as_str() != Some(name) {
         return Err("Chat definition does not match its native tool.".into());
     }
-    let (description, properties, required) = match name {
+    if name == "plan_construct" {
+        let mut schema = serde_json::to_value(schemars::schema_for!(
+            collagene_core::planning::construct::Request
+        ))
+        .map_err(|error| error.to_string())?;
+        if let Some(object) = schema.as_object_mut() {
+            object.remove("$schema");
+            object.remove("title");
+        }
+        return Ok(json!({"name":name,
+            "description":"Recommended first design tool. Describe the desired edit or ordered assembly from available source aliases, without inventing steps or primers. Empty edit insert deletes the selected region. Native algorithms generate a canonical workflow and report exact assessment; an incomplete design is not verified. Defaults to the simplest supported method.",
+            "inputSchema":schema}));
+    }
+    let (description, mut properties, required) = match name {
         "list_documents" => (
             "List the documents explicitly available in this chat.",
             json!({}),
             vec![],
         ),
         "search_document" => (
-            "Find sequence, annotations, primers or catalog restriction sites in the current plasmid. Coordinates are zero-based half-open.",
+            "Find sequence, annotations, primers or catalog restriction sites in the selected source. Coordinates are zero-based half-open.",
             json!({
             "query":text("Sequence or annotation/enzyme text to find.",4096),
             "mode":choice(&["All","Sequence","Annotations","Primers","Enzymes"]),
@@ -62,7 +95,7 @@ pub fn definition(name: &str, native: &Value) -> Result<Value, String> {
             vec!["query"],
         ),
         "view_tracks" => (
-            "Inspect current-plasmid annotations/primers in a zero-based half-open interval. Omit the interval for the first 10,000 source bases. Optional CDS or selected-frame translation; cuts use inspect_restriction.",
+            "Inspect selected-source annotations/primers in a zero-based half-open interval. Omit the interval for the first 10,000 source bases. Optional CDS or selected-frame translation; cuts use inspect_restriction.",
             json!({
             "start":integer("First reference base, zero-based.",0,10_000_000),
             "end":integer("Exclusive end; at most 10,000 bases after start. Circular intervals may cross zero once.",1,20_000_000),
@@ -79,9 +112,9 @@ pub fn definition(name: &str, native: &Value) -> Result<Value, String> {
         ),
         "translate_cds" | "resolve_primer" => (
             if name == "translate_cds" {
-                "Check translation, frame and stop codons of one annotated CDS in the current plasmid."
+                "Check translation, frame and stop codons of one annotated CDS in the selected source."
             } else {
-                "Resolve an annotated primer's actual sequence/domains from the current plasmid; this does not establish available oligo stock."
+                "Resolve an annotated primer's actual sequence/domains from the selected source; this does not establish available oligo stock."
             },
             json!({"feature_index":integer("Feature index supplied by current source context or inspection.",0,99_999)}),
             vec!["feature_index"],
@@ -93,7 +126,7 @@ pub fn definition(name: &str, native: &Value) -> Result<Value, String> {
             vec!["query"],
         ),
         "inspect_restriction" => (
-            "Inspect current-plasmid recognition sites, signed strand cuts and assumed-complete digest fragments. Native lookup resolves enzyme ambiguity; activity is not established.",
+            "Inspect selected-source recognition sites, signed strand cuts and assumed-complete digest fragments. Native lookup resolves enzyme ambiguity; activity is not established.",
             json!({
             "enzymes":{"type":"array","items":text("Exact enzyme ID or uniquely resolved name.",128),"minItems":1,"maxItems":16},
             "site_start":integer("Returned next_site_start for another site page; omit initially.",0,10_000),
@@ -107,29 +140,29 @@ pub fn definition(name: &str, native: &Value) -> Result<Value, String> {
             vec!["artifact_id"],
         ),
         "translate_sequence" => (
-            "Translate the current sequence in one frame. Use translate_cds for CDS qualifiers and view_tracks for a selected interval.",
+            "Translate the selected source in one frame. Use translate_cds for CDS qualifiers and view_tracks for a selected interval.",
             json!({
             "frame":integer("Frame offset 0, 1 or 2.",0,2),"reverse":boolean("Translate reverse complement."),"genetic_code":integer("NCBI genetic code; defaults to standard code 1.",1,33)}),
             vec![],
         ),
         "find_orfs" => (
-            "Find bounded ORF candidates in the current plasmid. These are predictions, not proof of gene identity.",
+            "Find bounded ORF candidates in the selected source. These are predictions, not proof of gene identity.",
             json!({
             "min_amino_acids":integer("Shortest candidate to report; defaults to 20.",1,100_000),"both_strands":boolean("Defaults to true."),"genetic_code":integer("NCBI code; defaults to 1.",1,33)}),
             vec![],
         ),
         "analyze_primer" => (
-            "Analyze an explicitly resolved primer and optional partner against the current plasmid using native default thermodynamic conditions. Do not invent annealing/tail boundaries.",
+            "Analyze an explicitly resolved primer and optional partner against the selected source using native default thermodynamic conditions. Do not invent annealing/tail boundaries.",
             json!({"primer":primer_schema(),"partner":primer_schema()}),
             vec!["primer"],
         ),
         "simulate_pcr" => (
-            "Reconstruct exact PCR candidates on the current plasmid from explicit resolved primer domains. Returns competing products/completeness; no experimental success is inferred.",
+            "Reconstruct exact PCR candidates on the selected source from explicit resolved primer domains. Returns competing products/completeness; no experimental success is inferred.",
             json!({"forward":primer_schema(),"reverse":primer_schema()}),
             vec!["forward", "reverse"],
         ),
         "design_primers" => (
-            "Design native primer candidates for an exact current-plasmid interval. Zero-based half-open boundaries; optional 5′ tails are additions, not synthesis orders.",
+            "Design native primer candidates for an exact selected-source interval. Zero-based half-open boundaries; optional 5′ tails are additions, not synthesis orders.",
             json!({
             "start":integer("First retained base, zero-based.",0,10_000_000),"end":integer("Exclusive end; may cross a circular origin once.",1,20_000_000),
             "forward_tail":dna("Optional forward-primer 5′ extension."),"reverse_tail":dna("Optional reverse-primer 5′ extension, in oligo orientation."),
@@ -152,6 +185,9 @@ pub fn definition(name: &str, native: &Value) -> Result<Value, String> {
         ),
         _ => return Err(format!("Tool {name} has no chat interface.")),
     };
+    if document_scoped(name) {
+        properties["source"] = text("Available source alias; omit for current.", 32);
+    }
     Ok(
         json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":properties,"required":required,"additionalProperties":false}}),
     )
@@ -377,7 +413,7 @@ fn reference(document: &Value) -> Result<Value, String> {
             .as_str()
             .is_none_or(|s| s.is_empty() || s.len() > 256)
     {
-        return Err("The current plasmid reference is unavailable.".into());
+        return Err("The selected source reference is unavailable.".into());
     }
     Ok(json!({"id":document["id"],"revision":document["revision"]}))
 }
@@ -409,9 +445,13 @@ pub fn prepare(
     }
     let document = reference(document)?;
     if source_length == 0 || source_length > collagene_model::MAX_SEQUENCE_LEN {
-        return Err("The current plasmid length is unavailable.".into());
+        return Err("The selected source length is unavailable.".into());
     }
     match name {
+        "plan_construct" => {
+            let request: collagene_core::planning::construct::Request = parse(name, args)?;
+            Ok(json!({"request":request}))
+        }
         "list_documents" => {
             let _: Empty = parse(name, args)?;
             Ok(json!({}))

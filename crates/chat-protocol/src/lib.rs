@@ -3,6 +3,10 @@ use collagene_model::Molecule;
 use serde::{Deserialize, Serialize};
 mod connections;
 pub use connections::*;
+mod sources;
+pub use sources::{
+    CURRENT_SOURCE_ALIAS, MAX_SOURCES, Source, valid_source_alias, validate_sources,
+};
 
 pub const PATH: &str = "/api/chat";
 pub const MEDIA_TYPE: &str = "application/vnd.collagene.chat";
@@ -33,8 +37,8 @@ pub fn validate_planning_instruction(value: &str) -> Result<(), Error> {
 fn planning_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     bounded_text::<D, MAX_PLANNING_INSTRUCTION_BYTES>(d)
 }
-const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x05";
-const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x05";
+const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x06";
+const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x06";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -86,6 +90,8 @@ pub enum Request {
         #[serde(deserialize_with = "conversation_text")]
         conversation_id: String,
         molecule: Molecule,
+        #[serde(deserialize_with = "sources::source_rows")]
+        sources: Vec<Source>,
         selection: Option<(usize, usize)>,
         selected_feature: Option<usize>,
         #[serde(deserialize_with = "message_rows")]
@@ -145,14 +151,12 @@ pub enum Response {
 
 pub fn validate_chat(
     molecule: &Molecule,
+    sources: &[Source],
     selection: Option<(usize, usize)>,
     selected_feature: Option<usize>,
     messages: &[Message],
 ) -> Result<(), Error> {
-    molecule.validate().map_err(|_| Error::Invalid)?;
-    if molecule.sequence.len() > MAX_SEQUENCE_BASES || molecule.features.len() > 4096 {
-        return Err(Error::TooLarge);
-    }
+    validate_sources(molecule, sources)?;
     if selection.is_some_and(|(start, end)| start > end || end > molecule.sequence.len())
         || selected_feature.is_some_and(|index| index >= molecule.features.len())
         || messages.is_empty()
@@ -197,6 +201,7 @@ impl Request {
             Self::Chat {
                 conversation_id,
                 molecule,
+                sources,
                 selection,
                 selected_feature,
                 messages,
@@ -206,7 +211,7 @@ impl Request {
                     return Err(Error::Invalid);
                 }
                 selection_model.validate()?;
-                validate_chat(molecule, *selection, *selected_feature, messages)
+                validate_chat(molecule, sources, *selection, *selected_feature, messages)
             }
         }
     }
@@ -500,6 +505,7 @@ mod tests {
         Request::Chat {
             conversation_id: "conversation-test".into(),
             molecule: Molecule::dna("p", "ATGGCTTAA", collagene_model::Topology::Circular).unwrap(),
+            sources: Vec::new(),
             selection: Some((3, 3)),
             selected_feature: None,
             selection_model: ModelChoice {
@@ -523,8 +529,14 @@ mod tests {
             }
         ));
         let mut wrong = bytes.clone();
-        wrong[REQUEST_MAGIC.len() - 1] = 3;
+        wrong[REQUEST_MAGIC.len() - 1] = 5;
         assert!(matches!(decode_request(&wrong), Err(Error::Version)));
+        let mut old_response = encode_response(&Response::Models(ModelCatalog::default())).unwrap();
+        old_response[RESPONSE_MAGIC.len() - 1] = 5;
+        assert!(matches!(
+            decode_response(&old_response),
+            Err(Error::Version)
+        ));
         let mut suffixed = bytes;
         suffixed.push(0);
         assert!(decode_request(&suffixed).is_err());
@@ -548,6 +560,34 @@ mod tests {
             let payload = postcard::to_allocvec(&request).unwrap();
             assert!(decode_request(&[REQUEST_MAGIC, payload.as_slice()].concat()).is_err());
         }
+    }
+    #[test]
+    fn explicit_donor_snapshots_roundtrip_and_reject_oversized_raw_rosters() {
+        let mut request = request();
+        let Request::Chat { sources, .. } = &mut request else {
+            unreachable!()
+        };
+        sources.push(Source {
+            alias: "donor".into(),
+            molecule: Molecule::dna("Donor", "ATGGCT", collagene_model::Topology::Linear).unwrap(),
+        });
+        let decoded = decode_request(&encode_request(&request).unwrap()).unwrap();
+        assert!(
+            matches!(decoded, Request::Chat {sources,..} if sources.len()==1 && sources[0].alias=="donor" && sources[0].molecule.name=="Donor")
+        );
+        let Request::Chat { sources, .. } = &mut request else {
+            unreachable!()
+        };
+        *sources = (0..MAX_SOURCES)
+            .map(|index| Source {
+                alias: format!("donor_{index}"),
+                molecule: Molecule::dna("Donor", "ATGC", collagene_model::Topology::Linear)
+                    .unwrap(),
+            })
+            .collect();
+        assert!(encode_request(&request).is_err());
+        let raw = postcard::to_allocvec(&request).unwrap();
+        assert!(decode_request(&[REQUEST_MAGIC, raw.as_slice()].concat()).is_err());
     }
     #[test]
     fn malicious_history_lengths_are_rejected_on_decode() {

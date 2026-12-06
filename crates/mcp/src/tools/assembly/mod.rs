@@ -1,5 +1,6 @@
 pub mod assembly_library_history_tools;
 pub mod combinatorial_tools;
+pub mod construct_tools;
 pub mod control_tools;
 pub mod domestication_tools;
 pub mod fusion_design_tools;

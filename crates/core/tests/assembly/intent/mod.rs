@@ -11,5 +11,6 @@ mod assembly_junctions;
 mod assembly_material_intent;
 mod assembly_substitution_intent;
 mod assembly_substitution_protocol;
+mod construct_planning;
 mod selective_junction_edit;
 mod selective_junction_protocol;

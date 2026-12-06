@@ -7,10 +7,12 @@ mod models;
 mod panel;
 mod preferences;
 mod settings;
+mod sources;
 
 pub(crate) use divider::ChatDivider;
 pub(crate) use panel::ChatPanel;
 pub(crate) use settings::AiSettings;
+pub(crate) use sources::SourceOption;
 
 use leptos::prelude::{ArcRwSignal, Get, Update};
 thread_local! {

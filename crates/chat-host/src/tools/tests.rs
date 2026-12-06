@@ -255,3 +255,51 @@ fn model_definitions_are_small_and_do_not_leak_native_protocol_fields() {
     assert!(definition("unknown", &json!({"name":"unknown"})).is_err());
     assert!(definition("translate_cds", &json!({"name":"other"})).is_err());
 }
+
+#[test]
+fn construct_request_uses_the_native_owner_without_accepting_source_references() {
+    let input = call(
+        "plan_construct",
+        json!({"name":"deletion","product":{"kind":"edit","backbone":"current","region":{"kind":"range","start":40,"end":60},"insert":[]}}),
+    );
+    let request: collagene_core::planning::construct::Request =
+        serde_json::from_value(input["request"].clone()).unwrap();
+    assert!(matches!(
+        request.product,
+        collagene_core::planning::construct::Product::Edit { .. }
+    ));
+    assert!(input.get("inputs").is_none());
+    assert!(prepare("plan_construct", json!({"name":"bad","inputs":[],"product":{"kind":"assemble","parts":[],"circular":true}}), &document(), 1000).is_err());
+    let generated = definition("plan_construct", &json!({"name":"plan_construct"})).unwrap();
+    let expected = serde_json::to_value(schemars::schema_for!(
+        collagene_core::planning::construct::Request
+    ))
+    .unwrap();
+    assert_eq!(generated["inputSchema"]["$defs"], expected["$defs"]);
+    assert_eq!(
+        generated["inputSchema"]["properties"],
+        expected["properties"]
+    );
+    assert!(
+        generated["inputSchema"]["properties"]
+            .get("inputs")
+            .is_none()
+    );
+    assert!(
+        definition(
+            "read_sequence_region",
+            &json!({"name":"read_sequence_region"})
+        )
+        .unwrap()["inputSchema"]["properties"]["source"]
+            .is_object()
+    );
+    assert!(
+        definition(
+            "lookup_enzyme_catalog",
+            &json!({"name":"lookup_enzyme_catalog"})
+        )
+        .unwrap()["inputSchema"]["properties"]
+            .get("source")
+            .is_none()
+    );
+}

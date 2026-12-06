@@ -478,6 +478,48 @@ backup command does not include credentials. Keep reverse-proxy read timeouts at
 least 300 seconds as in the nginx example above, since tool-assisted answers can
 take longer than a single model request.
 
+### Inspect and export AI conversations
+
+New server conversations are recorded in the separate private
+`<storage_root>/ai-history.sqlite` database. Records include questions, actual
+model context, tool definitions and results, replies, and interrupted or failed
+turns. Connection credentials and HTTP authorization headers are excluded. This
+database is not included in library-only backups.
+
+Run the operator commands as the service account, using the same storage root as
+the server. List conversations first, then replace `1` with the desired story ID:
+
+```sh
+sudo -u collagene /opt/collagene/collagene-server history-list \
+  --storage-root /var/lib/collagene/database
+sudo -u collagene /opt/collagene/collagene-server history-show \
+  --storage-root /var/lib/collagene/database --story 1
+sudo -u collagene /opt/collagene/collagene-server history-export \
+  --storage-root /var/lib/collagene/database --story 1 --format jsonl \
+  --output /var/lib/collagene/story-1.jsonl
+sudo -u collagene /opt/collagene/collagene-server history-export \
+  --storage-root /var/lib/collagene/database --story 1 --format trl-sft \
+  --output /var/lib/collagene/story-1-sft.jsonl
+```
+
+JSONL preserves the trace; `trl-sft` derives per-round training examples with the
+actual tools and message history. Exported answers are unreviewed unless selected
+through an explicit curated round list; completed requests are not necessarily
+correct training examples. Export files are private and must not already exist.
+
+There is no automatic age deletion. Remove old conversations explicitly:
+
+```sh
+sudo -u collagene /opt/collagene/collagene-server history-prune \
+  --storage-root /var/lib/collagene/database --older-than-days 90
+```
+
+Active conversations are preserved. Add `--compact` during maintenance with the
+server stopped to reclaim SQLite file space. Recorded payload is currently capped
+at 1 GiB; recording failures are reported in server logs and partial traces are
+marked incomplete. See [AI conversation history](design/AI_CONVERSATION_HISTORY.md)
+for filters, limits and export details.
+
 ## Update the installation
 
 1. Build the chosen version's server and frontend together.

@@ -11,7 +11,7 @@ use collagene_core::{
 };
 use leptos::prelude::*;
 use std::{
-    cell::{Cell, RefCell},
+    cell::Cell,
     rc::Rc,
     sync::{
         Arc,
@@ -26,9 +26,7 @@ pub fn ProtocolLayoutView(
     snapshot: Callback<(), Result<Workspace, String>>,
     validate: Callback<Workspace, Result<(), String>>,
     on_restore: Callback<Workspace>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     workspace_busy: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     on_close: Callback<()>,
 ) -> impl IntoView {
     let initial = (|| {
@@ -67,9 +65,6 @@ pub fn ProtocolLayoutView(
     let saved = RwSignal::new(None::<String>);
     let executor = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let nonce = StoredValue::new_local(Rc::new(Cell::new(0u32)));
-    let transaction = StoredValue::new_local(Rc::new(RefCell::new(
-        None::<crate::platform::storage::Transaction>,
-    )));
     let lease = StoredValue::new_local(Rc::new(
         crate::platform::commit_lease::CommitLease::default(),
     ));
@@ -80,9 +75,7 @@ pub fn ProtocolLayoutView(
         if let Some(w) = executor.get_value() {
             w.close();
         }
-        if let Some(tx) = transaction.with_value(|t| t.borrow().clone()) {
-            let _ = tx.abort();
-        } else if lease.with_value(|l| l.cancel_unstarted()) {
+        if lease.with_value(|l| l.cancel_unstarted()) {
             workspace_busy.set(false);
         }
     });
@@ -118,19 +111,11 @@ pub fn ProtocolLayoutView(
             {
                 return Err("Review these exact assignments before saving.".into());
             }
-            let database = if capture {
-                Some(
-                    db.get_value()
-                        .ok_or("Native recovery storage is unavailable")?,
-                )
-            } else {
-                None
-            };
             let key = form_key()?;
             let worker = Rc::new(NativeAnalysisSession::new()?);
-            Ok((frame, scope, request, context, database, key, worker))
+            Ok((frame, scope, request, context, key, worker))
         })();
-        let (frame, pinned, request, context, database, key, w) = match ready {
+        let (frame, pinned, request, context, key, w) = match ready {
             Ok(v) => v,
             Err(e) => {
                 status.set(e);
@@ -148,12 +133,11 @@ pub fn ProtocolLayoutView(
                 return;
             }
             workspace_busy.set(true);
-            save_generation.update(|g| *g = g.wrapping_add(1));
         }
         pending.set(true);
         executor.set_value(Some(w.clone()));
         let alive = run_alive.clone();
-        let pending_tx = transaction.get_value();
+
         let lock = lease.get_value();
         let counter = nonce.get_value();
         spawn_local(async move {
@@ -210,16 +194,11 @@ pub fn ProtocolLayoutView(
                         let listed = model::saved_layouts(&commit.workspace, &pinned.batch_hash)?;
                         let mut rebound =
                             model::Scope::capture(&commit.workspace, 0, pinned.batch_hash.clone())?;
-                        let next = crate::workspace::workspace_commit::persist(
-                            database.as_ref().ok_or("Missing recovery storage")?,
+                        let next = crate::workspace::workspace_commit::prepare(
                             commit.workspace,
-                            frame,
                             validate,
-                            w.clone(),
                             guard,
-                            pending_tx,
-                        )
-                        .await?;
+                        )?;
                         on_restore.run(next);
                         if alive.load(Ordering::Relaxed) {
                             rebound.epoch = epoch.get_untracked();

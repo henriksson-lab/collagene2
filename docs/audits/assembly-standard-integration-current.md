@@ -97,7 +97,8 @@ not an invented measurement and not an absent review. Incomplete native searches
 IUPAC ambiguity and unsupported pins/source scopes never become conformity.
 
 The host stores exact editable source/profile/body declarations, including inactive
-constructs and previous recovery snapshots. Event inventories are checked against
+constructs and retained explicit design history. Automatic persistence uses individual
+record mutations; full editor snapshots are exported explicitly. Event inventories are checked against
 real retained document/event/revision identities. Reopening restores declarations,
 not a report-derived material token, ready flag or old format pass. Changed source
 bindings remain editable/stale until explicit rebind/clear; numeric body offsets

@@ -39,7 +39,7 @@ and cancels pending output work. Disposing the app cancels the initial PCR
 worker too; both phases check their owning view before accessing signals. The complete staged workspace is validated
 before publishing any document or attachment. The new reference's history parent
 is the exact template event; that event is also retained in its PCR metadata.
-Primer-only output leaves the current source active. Usual workspace autosave
+Primer-only output leaves the current source active. Usual per-record saving
 and native export retain the installed references and collections.
 
 An opaque `pcr-output-reference-v1` JSON attachment records the original source

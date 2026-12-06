@@ -143,6 +143,8 @@ pub enum PayloadKind {
 pub enum WorkspaceSharing {
     DocumentClosure,
     ExplicitWholeWorkspace,
+    /// Selected native record and dependencies, including private documentary originals.
+    PrivateDocumentClosure,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -3,9 +3,9 @@
 use crate::library::library_bindings;
 use crate::library::library_bindings::Binding;
 use crate::library::library_bindings::Bindings;
-use crate::library::library_view::Captured;
-use crate::library::library_view::LocalDocument;
 use crate::library::library_view::Opened;
+use crate::library::persistence::record::Captured;
+use crate::library::persistence::record::LocalDocument;
 use collagene_core::documents::workspace::{Workspace, WorkspaceAttachment};
 use collagene_library_protocol as wire;
 use collagene_library_sharing::{
@@ -41,6 +41,17 @@ pub fn record_binding(attachments: &mut Attachments, binding: Binding) -> Result
         library_bindings::ATTACHMENT_KIND,
         "Lab library links",
         records.encode()?,
+    )
+}
+
+/// Transient bindings come from the authenticated record session, never archive authority.
+pub fn install_bindings(attachments: &mut Attachments, bindings: &Bindings) -> Result<(), String> {
+    attachments.retain(|_, asset| asset.kind != library_bindings::ATTACHMENT_KIND);
+    replace_attachment(
+        attachments,
+        library_bindings::ATTACHMENT_KIND,
+        "Library links",
+        bindings.encode()?,
     )
 }
 
@@ -136,6 +147,7 @@ fn selection(local: &LocalDocument) -> Selection {
 }
 fn captured(
     local: LocalDocument,
+    context: String,
     archive: Vec<u8>,
     returned: Selection,
     private: bool,
@@ -158,15 +170,19 @@ fn captured(
                 .map_err(|error| error.to_string())?,
         }),
         sharing: Some(if private {
-            wire::WorkspaceSharing::ExplicitWholeWorkspace
+            wire::WorkspaceSharing::PrivateDocumentClosure
         } else {
             wire::WorkspaceSharing::DocumentClosure
         }),
     };
     payload.validate().map_err(|error| error.to_string())?;
-    Ok(CaptureOutcome::Ready(Captured { local, payload }))
+    Ok(CaptureOutcome::Ready(Captured {
+        local,
+        payload,
+        context,
+    }))
 }
-/// Native local persistence retains the complete private snapshot.
+/// Native local persistence retains this record and its exact private dependencies.
 pub async fn capture_private_local(
     frame: Workspace,
     epoch: u64,
@@ -174,6 +190,7 @@ pub async fn capture_private_local(
 ) -> Result<CaptureOutcome, String> {
     bindings(&frame.attachments)?;
     let local = current(&frame, epoch)?;
+    let context = crate::library::persistence::context::fingerprint(&frame.attachments);
     if request.approved.is_some() || !request.choices.is_empty() {
         return Err("Publication review does not apply to a private local catalog save. Prepare a fresh local save.".into());
     }
@@ -190,7 +207,9 @@ pub async fn capture_private_local(
     })
     .await?;
     match result {
-        Outcome::Captured { archive, selection } => captured(local, archive, selection, true),
+        Outcome::Captured { archive, selection } => {
+            captured(local, context, archive, selection, true)
+        }
         _ => Err("Unexpected private library preparation response.".into()),
     }
 }
@@ -216,6 +235,7 @@ pub async fn capture_batch(
         locals.push(current(&frame, epoch)?);
     }
     let selections = locals.iter().map(selection).collect();
+    let context = crate::library::persistence::context::fingerprint(&frame.attachments);
     let request = if private {
         service::Request::CapturePrivateBatch {
             workspace: frame,
@@ -241,8 +261,13 @@ pub async fn capture_batch(
             .checked_add(publication.archive.len())
             .filter(|bytes| *bytes <= wire::MAX_ARCHIVE_BYTES)
             .ok_or("The selected library import exceeds 64 MiB.")?;
-        let CaptureOutcome::Ready(value) =
-            captured(local, publication.archive, publication.selection, private)?
+        let CaptureOutcome::Ready(value) = captured(
+            local,
+            context.clone(),
+            publication.archive,
+            publication.selection,
+            private,
+        )?
         else {
             return Err("Unexpected library preparation response.".into());
         };
@@ -259,6 +284,7 @@ pub async fn capture(
 ) -> Result<CaptureOutcome, String> {
     bindings(&frame.attachments)?;
     let local = current(&frame, epoch)?;
+    let context = crate::library::persistence::context::fingerprint(&frame.attachments);
     if request.approved.is_some() && request.expected.is_none() {
         return Err(
             "Reviewed publication requires its exact local document and workspace epoch pin."
@@ -283,7 +309,9 @@ pub async fn capture(
     })
     .await?;
     match result {
-        Outcome::Captured { archive, selection } => captured(local, archive, selection, false),
+        Outcome::Captured { archive, selection } => {
+            captured(local, context, archive, selection, false)
+        }
         Outcome::ChoicesRequired(requirements) => Ok(CaptureOutcome::ChoicesRequired {
             local,
             requirements,
@@ -327,8 +355,13 @@ pub async fn decode(opened: &Opened) -> Result<Decoded, String> {
                         .map(|event| event.as_str().to_owned()),
                 },
                 private: opened.guard.is_private_local()
-                    && opened.payload.sharing
-                        == Some(wire::WorkspaceSharing::ExplicitWholeWorkspace),
+                    && matches!(
+                        opened.payload.sharing,
+                        Some(
+                            wire::WorkspaceSharing::PrivateDocumentClosure
+                                | wire::WorkspaceSharing::ExplicitWholeWorkspace
+                        )
+                    ),
             }
         }
         wire::PayloadKind::CloningWorkflow => {
@@ -415,7 +448,13 @@ pub async fn merge(
         selection: decoded.selection.clone(),
         options,
         private: opened.guard.is_private_local()
-            && opened.payload.sharing == Some(wire::WorkspaceSharing::ExplicitWholeWorkspace),
+            && matches!(
+                opened.payload.sharing,
+                Some(
+                    wire::WorkspaceSharing::PrivateDocumentClosure
+                        | wire::WorkspaceSharing::ExplicitWholeWorkspace
+                )
+            ),
     })
     .await?;
     if !opened.guard.is_current() {
@@ -504,43 +543,57 @@ pub fn current_workflow(
         workspace_epoch: epoch,
     })
 }
-pub async fn capture_workflow(
+/// Normalize workflow sources for collection, explicit export and mutation preparation.
+pub async fn prepare_workflow(
     workspace: Workspace,
     workflow: collagene_core::planning::workflow::Workflow,
-    id: u64,
-    epoch: u64,
-    request: CaptureRequest,
-) -> Result<CaptureOutcome, String> {
-    let local = current_workflow(&workflow, id, epoch)?;
-    if request.approved.is_some()
-        || !request.choices.is_empty()
-        || request
-            .expected
-            .as_ref()
-            .is_some_and(|expected| expected != &local)
-    {
-        return Err("Workflow changed; prepare a fresh save.".into());
-    }
-    let Outcome::WorkflowCaptured { bytes, .. } = native(service::Request::CaptureWorkflow {
+) -> Result<collagene_core::planning::workflow::Workflow, String> {
+    let (workflow, _bytes) = capture_workflow_parts(workspace, workflow).await?;
+    Ok(workflow)
+}
+async fn capture_workflow_parts(
+    workspace: Workspace,
+    workflow: collagene_core::planning::workflow::Workflow,
+) -> Result<(collagene_core::planning::workflow::Workflow, Vec<u8>), String> {
+    let Outcome::WorkflowCaptured { bytes, workflow } = native(service::Request::CaptureWorkflow {
         workspace,
         workflow,
     })
     .await?
     else {
-        return Err("Unexpected workflow save response.".into());
+        return Err("Unexpected workflow preparation response.".into());
     };
+    Ok((workflow, bytes))
+}
+/// Capture once, then bind the record identity to the native-normalized workflow.
+pub async fn capture_workflow_record(
+    workspace: Workspace,
+    workflow: collagene_core::planning::workflow::Workflow,
+    id: u64,
+    epoch: u64,
+) -> Result<(Captured, collagene_core::planning::workflow::Workflow), String> {
+    let context = crate::library::persistence::context::fingerprint(&workspace.attachments);
+    let (workflow, bytes) = capture_workflow_parts(workspace, workflow).await?;
+    let local = current_workflow(&workflow, id, epoch)?;
     let payload = wire::Payload {
         kind: wire::PayloadKind::CloningWorkflow,
         archive_hash: wire::Digest::of(&bytes),
-        bytes: wire::Blob::new(bytes).map_err(|e| e.to_string())?,
+        bytes: wire::Blob::new(bytes).map_err(|error| error.to_string())?,
         selection: None,
         sharing: None,
     };
-    payload.validate().map_err(|e| e.to_string())?;
+    payload.validate().map_err(|error| error.to_string())?;
     if payload.archive_hash != local.revision {
         return Err("Native workflow save changed its revision.".into());
     }
-    Ok(CaptureOutcome::Ready(Captured { local, payload }))
+    Ok((
+        Captured {
+            local,
+            payload,
+            context,
+        },
+        workflow,
+    ))
 }
 pub async fn decode_workflow(
     opened: &Opened,
@@ -561,21 +614,6 @@ pub async fn decode_workflow(
         return Err("Workflow library selection changed during import.".into());
     }
     Ok(workflow)
-}
-
-pub async fn prepare_workflow(
-    workspace: Workspace,
-    workflow: collagene_core::planning::workflow::Workflow,
-) -> Result<collagene_core::planning::workflow::Workflow, String> {
-    match native(service::Request::CaptureWorkflow {
-        workspace,
-        workflow,
-    })
-    .await?
-    {
-        Outcome::WorkflowCaptured { workflow, .. } => Ok(workflow),
-        _ => Err("Unexpected workflow preparation response.".into()),
-    }
 }
 
 pub fn checkout_workflow(

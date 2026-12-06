@@ -1,4 +1,4 @@
-//! Process-local catalog admission. Working-editor files do not take this gate.
+//! Process-local catalog admission. View preferences do not take this gate.
 use std::sync::{
     RwLock, RwLockReadGuard, RwLockWriteGuard,
     atomic::{AtomicBool, Ordering},

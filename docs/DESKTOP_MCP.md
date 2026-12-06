@@ -3,7 +3,7 @@
 `collagene-desktop-mcp` prepares a memory-only MCP session from explicitly
 selected **saved local catalog revisions**. The desktop executable can serve that
 session over stdio in the same process; it neither launches the GUI nor runs an
-external scientific executable. The same 184-tool registry is available in standalone and embedded sessions.
+external scientific executable. The same native tool registry is available in standalone and embedded sessions.
 
 The shell/operator chooses selections as `doc-32hex@revision64hex`. The revision
 is an immutable local library revision ID, not a molecule content revision or a
@@ -27,8 +27,8 @@ is returned or served.
 The root arguments are trusted shell configuration. MCP tools cannot provide
 paths, select further native database records, read credentials or write the
 local catalog. `open_local_repository` checks the native private-root policy and
-opens `repository.sqlite` only. No MCP path opens, reads or writes
-`working.sqlite`, current/previous recovery slots or view preferences. Bare
+opens the selected saved catalog only. MCP does not read view preferences,
+the frontend pending-save queue or unsaved editor state. Bare
 `--mcp` requires neither login nor a repository.
 
 ## Exact source scope and material evidence
@@ -87,6 +87,6 @@ The in-process SDK fixtures use a real native SQLite repository and duplex MCP
 transport. They cover strict pin parsing, empty-session zero filesystem access,
 a saved PCR product with exact FromRun reconstruction and independent target,
 exclusion of a private unrelated plasmid, unchanged local catalog/checkpoint,
-absence of the working database, literal `.cg2` without invented workspace
+no preference or pending-save access, literal `.cg2` without invented workspace
 history, and atomic failure when a later selected revision is missing. They use
 no browser, GUI, HTTP server, network service or operating-system vault.

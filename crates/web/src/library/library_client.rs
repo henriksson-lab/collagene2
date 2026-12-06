@@ -178,6 +178,29 @@ impl Session {
             .await?;
         analysis::decode_response_for(&response, request).map_err(|e| e.to_string())
     }
+    /// Stable, durable mutations use their separate receipt-bearing namespace.
+    pub async fn sync_request(
+        &self,
+        request: &collagene_library_sync::RequestEnvelope,
+        external: &web_sys::AbortSignal,
+    ) -> Result<collagene_library_sync::ResponseEnvelope, String> {
+        use collagene_library_sync as sync;
+        let bytes = sync::encode_request(request).map_err(|error| error.to_string())?;
+        let response = self
+            .binary_request(
+                &bytes,
+                external,
+                BinaryProfile {
+                    path: sync::ENDPOINT,
+                    media: sync::MEDIA_TYPE,
+                    request_limit: sync::HEADER_BYTES + sync::MAX_MESSAGE_BYTES,
+                    response_limit: sync::HEADER_BYTES + sync::MAX_RESPONSE_BYTES,
+                    timeout_ms: 60_000,
+                },
+            )
+            .await?;
+        sync::decode_response_for(&response, request).map_err(|error| error.to_string())
+    }
     async fn binary_request(
         &self,
         bytes: &[u8],
@@ -572,7 +595,7 @@ impl LibraryClient for DesktopSession {
                 match bootstrap {
                     desktop::Success::Bootstrap(b) => {
                         *self.context.borrow_mut() = Some(b.library_context.ok_or(
-                            "Saved library is paused; inspect native recovery status. Working-editor autosave remains available."
+                            "The local library is paused. Check its recovery status and export unsaved changes before restarting."
                         )?)
                     }
                     _ => return Err("Unexpected local library bootstrap".into()),

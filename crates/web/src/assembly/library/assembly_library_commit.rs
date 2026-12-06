@@ -19,7 +19,7 @@ pub struct Staged {
     pub proposal_revision: String,
     pub draft: Draft,
 }
-/// Keep recovery and ordinary autosave on the same bounded raw-state codec.
+/// Validate the runtime draft with the bounded raw-state codec.
 pub fn raw_encode(draft: &Draft) -> Result<Vec<u8>, String> {
     model::encode_raw(draft)
 }
@@ -76,7 +76,7 @@ fn impact(value: &topology::RowImpact) -> Impact {
 }
 /// Stage both the raw replacement and its exact recovery in a private frame.
 /// The UI must recheck its draft/epoch/fingerprint and persist this WHOLE frame in
-/// one transaction before installing `draft`; an autosave is not this operation.
+/// before installing `draft`; background record saving follows the commit.
 pub fn stage(
     frame: &Workspace,
     current: &Draft,

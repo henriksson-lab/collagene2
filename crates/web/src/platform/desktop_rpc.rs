@@ -143,7 +143,7 @@ pub async fn dispatch_guarded(
     guard: impl Fn() -> Result<(), String>,
 ) -> Result<wire::Outcome, String> {
     // Local catalog, working-file and preference operations serialize. Remote
-    // HTTP sync uses a separate lane so it cannot delay local autosaves.
+    // HTTP sync uses a separate lane so it cannot delay local record saves.
     // Cancellation bypasses both lanes.
     let lane = LANE.with(Clone::clone);
     let _guard = if matches!(

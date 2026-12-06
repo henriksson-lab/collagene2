@@ -226,6 +226,27 @@ fn offline_crud_and_private_archives_survive_restart_without_transport_or_creden
             bytes,
         },
     );
+    let raw = workspace::save_workspace(&frame).unwrap();
+    let selected = pin(&frame, "document-1");
+    let forged = store::Payload {
+        kind: store::PayloadKind::WorkspaceArchive,
+        archive_hash: store::Digest::parse(wire::Digest::of(&raw).as_str()).unwrap(),
+        bytes: raw,
+        selection: Some(store::NativeSelection {
+            document_id: selected.document_id,
+            revision: store::Digest::parse(selected.revision).unwrap(),
+            head_event: selected.head_event,
+        }),
+        sharing: Some(store::WorkspaceSharing::PrivateDocumentClosure),
+    };
+    assert!(matches!(
+        repo.mutate_local(durable::MutationOperation::ImportDocument {
+            folder: Some(folder.id.clone()),
+            name: "Not a document closure".into(),
+            payload: forged
+        }),
+        Err(repository::Error::Native)
+    ));
     let doc = import(
         &mut repo,
         &frame,
@@ -251,9 +272,19 @@ fn offline_crud_and_private_archives_survive_restart_without_transport_or_creden
     );
     let stored = reopened.open_document(&doc.id, None).unwrap();
     let loaded = workspace::load_workspace(&stored.bytes).unwrap();
+    let expected = collagene_library_sharing::project_private_document_closure(
+        &frame,
+        &pin(&frame, "document-1"),
+    )
+    .unwrap();
     assert_eq!(
         serde_json::to_value(&loaded).unwrap(),
-        serde_json::to_value(&frame).unwrap()
+        serde_json::to_value(&expected.workspace).unwrap()
+    );
+    assert!(loaded.attachments.is_empty());
+    assert_eq!(
+        stored.sharing,
+        Some(store::WorkspaceSharing::PrivateDocumentClosure)
     );
     assert_eq!(reopened.remotes().count(), 0);
     assert!(
@@ -312,11 +343,12 @@ fn interrupted_creation_restarts_with_same_nonce_no_duplicate_and_keeps_later_pr
             .attachments
             .is_empty()
     );
-    assert!(
-        !workspace::load_workspace(&repo.open_document(&doc.id, None).unwrap().bytes)
-            .unwrap()
-            .attachments
-            .is_empty()
+    let current =
+        workspace::load_workspace(&repo.open_document(&doc.id, None).unwrap().bytes).unwrap();
+    assert!(current.attachments.is_empty());
+    assert_eq!(
+        current.head("document-1").unwrap(),
+        frame.head("document-1").unwrap()
     );
     assert_ne!(binding.common_local_revision, changed.head.id);
     assert_eq!(repo.document(&doc.id).unwrap().head.id, changed.head.id);

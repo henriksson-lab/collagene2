@@ -67,7 +67,7 @@ coordinates. [Architecture, display limits and remaining work](MAP_LABELS.md).
 - `restriction_inspection` supplies bounded multi-enzyme recognition and lazy physical-product reconstruction. The previous strict analysis and chemistry APIs remain separate and compatible. Enzyme definitions are data, including exact recognition and strand-cut geometry.
 - Worker schema 20 supplied typed inspection, fragment materialization and source-event installation. Schema 21 appends catalog-pinned variants and retains those earlier layouts. Normal scientific envelopes remain bounded at 32 MiB; only the explicit installation variants join the 128 MiB workspace-message whitelist.
 - `restriction_history` uses the existing `Workspace`, revision events and document histories. It reconstructs a selected fragment afresh and retains its exact source event as its sole computational parent. History labels and producer records cannot restore physical or verified-plan authority.
-- The digest panel controls requests and evidence pages; `digest_product` handles guarded atomic native installation, while `storage` supplies the reusable cancellable current/previous transaction. Later workflows can use the same state and persistence seams.
+- The digest panel controls requests and evidence pages; `digest_product` handles guarded atomic native installation, while per-record persistence preserves prepared library mutations until their durable receipts. Explicit workspace files remain a separate exchange feature.
 
 ## Scientific interpretation
 
@@ -79,7 +79,7 @@ Product construction runs fresh chemistry and the established annotation project
 
 ## Current-state and persistence rules
 
-A request binds the exact document event, sequence revision, enzyme definitions and options. Switching documents, advancing an equal-content event, changing options or restoring a workspace invalidates prior results. Source/epoch/envelope guards reject obsolete responses. Fragment opening operates on an immutable snapshot, reconstructs in the worker and prepares a native archive before committing it. Current and previous recovery slots commit together; cancellation can abort an uncommitted replacement. Validation/capacity/quota errors preserve the prior workspace.
+A request binds the exact document event, sequence revision, enzyme definitions and options. Switching documents, advancing an equal-content event, changing options or restoring a workspace invalidates prior results. Source/epoch/envelope guards reject obsolete responses. Fragment opening operates on an immutable snapshot, reconstructs in the worker and prepares a native archive before committing it. Cancellation and validation checks protect the complete editor installation. Affected records then save individually through the durable queue; save failures remain pending rather than rolling back the editor.
 
 The viewer and format adapters retain their existing limits and extension points. This MVP is a delivery gate within the full project plan; it does not replace the remaining cloning, catalog, collaboration, scale or Tauri work.
 

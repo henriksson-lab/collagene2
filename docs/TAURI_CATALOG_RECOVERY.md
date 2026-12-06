@@ -10,13 +10,12 @@ The desktop saved-library backup controls now distinguish three actions:
 
 Until Collagene is closed and reopened, the current window states **pending
 restart**. Saved-library writes and synchronization are paused. Current editor
-contents, working-editor autosave/recovery and ordinary file export remain
-available. On the next successful native startup, the host independently checks
+contents and explicit file export remain available. Automatic record saves are
+paused until the catalog is available. On the next successful native startup, the host independently checks
 and opens the selected managed database; only its native `ActiveAfterRestart`
 status permits the UI to say the recovered library is active.
 
-The private storage root, working.sqlite and its current/previous recovery frames
-remain in place. The original repository.sqlite is preserved as a rollback source;
+The private storage root and independent view preferences remain in place. The original repository.sqlite is preserved as a rollback source;
 no database bytes are overwritten or merged. Credential storage stays scoped to
 the existing private root and trusted native identities. Restart clears in-memory
 sessions; restoring a saved catalog does not copy secrets into a backup/archive.
@@ -32,8 +31,8 @@ The shell uses a shared catalog admission gate for local library requests, nativ
 synchronization and catalog management. Adoption requires an exclusive lease;
 it refuses while a catalog job is running, including remote I/O. After native
 acceptance, even a lost response leaves the shell's catalog gate paused. Small
-activation-status queries remain available. Working-editor commands, controls,
-source import and confined file exports do not take this catalog gate.
+activation-status queries remain available. Preferences, operation controls, source import and confined file exports do not
+take this catalog gate. Document saves use the gated catalog.
 
 The UI initially pauses saved-library controls until it has checked activation
 status. A pending result invalidates the local library client epoch and clears
@@ -73,10 +72,10 @@ These native fixture groups pass in the recorded 9000367 Ubuntu CI run.
 
 A failed startup adoption no longer blocks the working editor. A changed source,
 corrupt target or unreadable selector starts a native editor-only session:
-working-file metadata, current/previous autosave, preferences, source import and
-confined exports remain usable. Saved-library and synchronization services stay
+preferences, source import and confined exports remain usable. Unsaved editor
+state can be preserved in an explicit workspace file; record saves are paused. Saved-library and synchronization services stay
 paused; the interface never invents a lab identity or silently switches catalogs.
-The single current version-5 Bootstrap returns real working state, an optional
+The single current version-7 Bootstrap returns view preferences, an optional
 catalog context and explicit catalog status for both healthy and editor-only
 sessions. Native frame validation accepts only the current schema.
 
@@ -85,11 +84,11 @@ shows it and offers **Cancel pending switch; keep previous library**. Cancellati
 is pinned to the accepted operation, review digest and activation generation.
 Native acceptance appends a terminal cancellation record and consumes that
 generation without deleting its acceptance or changing the selected catalog.
-Both database branches and working-editor files are preserved. Cancellation does
+Both database branches and explicit exported workspace files are preserved. Cancellation does
 not rebind live connections: restart before using the previous saved library.
 A lost response leaves controls paused and triggers a fresh native status query.
 A corrupt journal with no authenticated pending identity offers no cancellation;
-its diagnostic remains visible while editor autosave and export remain available.
+its diagnostic remains visible while in-memory editing and explicit export remain available.
 
 Pure source fixtures pin cancellation to the exact accepted review and generation,
 and ensure editor-only admission permits status/cancellation while rejecting

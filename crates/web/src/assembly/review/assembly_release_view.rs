@@ -17,7 +17,7 @@ use collagene_core::{
 };
 use leptos::prelude::*;
 use std::{
-    cell::{Cell, RefCell},
+    cell::Cell,
     rc::Rc,
     sync::{
         Arc,
@@ -64,10 +64,7 @@ pub fn AssemblyReleaseView(
     snapshot: Callback<(), Result<Workspace, String>>,
     validate: Callback<Workspace, Result<(), String>>,
     on_restore: Callback<Workspace>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     workspace_busy: RwSignal<bool>,
-    loaded: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     message: RwSignal<String>,
     on_success: Callback<String>,
 ) -> impl IntoView {
@@ -84,9 +81,6 @@ pub fn AssemblyReleaseView(
     let status = RwSignal::new(String::new());
     let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let generation = StoredValue::new_local(Rc::new(Cell::new(0u64)));
-    let transaction = StoredValue::new_local(Rc::new(RefCell::new(
-        None::<crate::platform::storage::Transaction>,
-    )));
     let lease = StoredValue::new_local(Rc::new(CommitLease::default()));
     let alive = Arc::new(AtomicBool::new(true));
     let cancel = Callback::new(move |()| {
@@ -95,9 +89,7 @@ pub fn AssemblyReleaseView(
             w.close();
         }
         worker.set_value(None);
-        if let Some(tx) = transaction.with_value(|value| value.borrow().clone()) {
-            let _ = tx.abort();
-        } else if lease.with_value(|value| value.cancel_unstarted()) {
+        if lease.with_value(|value| value.cancel_unstarted()) {
             workspace_busy.set(false);
         }
         scope.set(None);
@@ -115,9 +107,7 @@ pub fn AssemblyReleaseView(
         if let Some(w) = worker.get_value() {
             w.close();
         }
-        if let Some(tx) = transaction.with_value(|value| value.borrow().clone()) {
-            let _ = tx.abort();
-        } else if lease.with_value(|value| value.cancel_unstarted()) {
+        if lease.with_value(|value| value.cancel_unstarted()) {
             workspace_busy.set(false);
         }
     });
@@ -266,7 +256,7 @@ pub fn AssemblyReleaseView(
                 }
             };
             workspace_busy.set(true);
-            save_generation.update(|value| *value = value.wrapping_add(1));
+
             scope.set(Some(bound.clone()));
             worker.set_value(Some(w.clone()));
             working.set(true);
@@ -526,13 +516,10 @@ pub fn AssemblyReleaseView(
                 let w = worker
                     .get_value()
                     .ok_or("The private release worker is unavailable.")?;
-                let database = db
-                    .get_value()
-                    .ok_or("Browser recovery storage is unavailable; no outputs were published.")?;
                 let frame = snapshot.run(())?;
-                Ok((bound, w, database, frame))
+                Ok((bound, w, frame))
             })();
-            let (bound, w, database, frame) = match prepared {
+            let (bound, w, frame) = match prepared {
                 Ok(value) => value,
                 Err(error) => {
                     status.set(error);
@@ -540,10 +527,10 @@ pub fn AssemblyReleaseView(
                 }
             };
             publishing.set(true);
-            status.set("Publishing all selected outputs with current/previous browser recovery in one transaction…".into());
+            status.set("Publishing selected outputs…".into());
             let nonce = generation.get_value();
             let lock = lease.get_value();
-            let pending = transaction.get_value();
+
             let alive = alive.clone();
             spawn_local(async move {
                 let token = bound.nonce;
@@ -577,22 +564,16 @@ pub fn AssemblyReleaseView(
                         .validate_binding(&bound.context, &bound.fingerprint)
                         .map_err(|e| e.to_string())?;
                     let manifest = commit.manifest_hash.clone();
-                    let frame = crate::workspace::workspace_commit::persist(
-                        &database,
+                    let frame = crate::workspace::workspace_commit::prepare(
                         commit.workspace,
-                        frame,
                         validate,
-                        w.clone(),
                         guard,
-                        pending,
-                    )
-                    .await?;
+                    )?;
                     Ok::<_, String>((frame, manifest))
                 }
                 .await;
                 match result {
                     Ok((frame, manifest)) => {
-                        loaded.set(true);
                         message.set("Selected constructs, retained history and requested oligos were published atomically. Laboratory success is not asserted.".into());
                         on_restore.run(frame);
                         on_success.run(manifest);

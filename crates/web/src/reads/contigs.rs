@@ -764,10 +764,7 @@ pub fn ContigArchivePanel(
     snapshot: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
     validate: Callback<collagene_core::documents::workspace::Workspace, Result<(), String>>,
     on_restore: Callback<collagene_core::documents::workspace::Workspace>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     busy: RwSignal<bool>,
-    loaded: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     epoch: RwSignal<u64>,
     message: RwSignal<String>,
 ) -> impl IntoView {
@@ -782,12 +779,6 @@ pub fn ContigArchivePanel(
             if busy.get_untracked() {
                 return;
             }
-            let Some(database) = db.get_value() else {
-                status.set(
-                    "Browser storage is unavailable; the assembly has not been recorded.".into(),
-                );
-                return;
-            };
             let input = request.get_value();
             if epoch.get_untracked() != input.epoch {
                 status.set(
@@ -797,7 +788,7 @@ pub fn ContigArchivePanel(
                 return;
             }
             busy.set(true);
-            save_generation.update(|n| *n = n.wrapping_add(1));
+
             let prepared = (|| -> Result<_, String> {
                 let frame = snapshot.run(())?;
                 let fingerprint =
@@ -878,14 +869,11 @@ pub fn ContigArchivePanel(
                     }.map_err(|e|e.to_string())?;
                     derived.contribute(&mut next).map_err(|e|e.to_string())?;next.active_document=document_id;
                 }
-                next.validate_receipt().map_err(|e|e.to_string())?;validate.run(next.clone())?;guard()?;
-                let current=crate::workspace::session::encode_workspace(next.clone(),u32::MAX-31).await?;let previous=crate::workspace::session::encode_workspace(frame,u32::MAX-32).await?;guard()?;
-                crate::platform::storage::replace_workspace(&database,&current,&previous).await?;
+                next.validate_receipt().map_err(|e|e.to_string())?;validate.run(next.clone())?;guard()?;guard()?;
                 Ok::<_,String>(next)
             }.await;
                 match result {
                     Ok(frame) => {
-                        loaded.set(true);
                         message.set("Assembly evidence recorded with exact source events. Historical records do not restore verification; consensus use requires fresh reconstruction.".into());
                         on_restore.run(frame);
                     }
@@ -899,7 +887,7 @@ pub fn ContigArchivePanel(
             });
         }
     };
-    view! {<section class="contig-archive-panel"><p>"Recording replays the assembly against its exact retained read events, then updates the current and recovery workspaces in one transaction."</p><p class="helper">"A stored report is historical producer evidence, not a verified physical molecule. Read heads and undo/redo remain unchanged. Opening a consensus is an explicit action and gives its document every contributing source-event parent."</p><p>{move||request.with_value(|r|format!("{} source events · {} recorded contigs · {}",r.bindings.len(),r.report.contigs.len(),if r.contig_id.is_some(){"Record evidence and open the selected consensus"}else{"Record evidence without opening a consensus"}))}</p><button class="button primary" disabled=move||busy.get() on:click=record>"Record read assembly"</button><p role="status">{move||status.get()}</p></section>}
+    view! {<section class="contig-archive-panel"><p>"Recording replays the assembly against its exact retained read events, then records its evidence and selected consensus together."</p><p class="helper">"A stored report is historical producer evidence, not a verified physical molecule. Read heads and undo/redo remain unchanged. Opening a consensus is an explicit action and gives its document every contributing source-event parent."</p><p>{move||request.with_value(|r|format!("{} source events · {} recorded contigs · {}",r.bindings.len(),r.report.contigs.len(),if r.contig_id.is_some(){"Record evidence and open the selected consensus"}else{"Record evidence without opening a consensus"}))}</p><button class="button primary" disabled=move||busy.get() on:click=record>"Record read assembly"</button><p role="status">{move||status.get()}</p></section>}
 }
 
 #[component]

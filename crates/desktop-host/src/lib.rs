@@ -10,7 +10,7 @@ mod exports;
 pub use exports::DesktopExports;
 mod library;
 mod permissions;
-mod working;
+mod preferences;
 use collagene_desktop_protocol as wire;
 pub use collagene_desktop_protocol::{MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, OperationState};
 use collagene_lab_library as store;
@@ -32,10 +32,8 @@ pub enum HostError {
     Invalid(&'static str),
     #[error("native desktop persistence unavailable")]
     Unavailable,
-    #[error("private working storage is corrupt; inspect previous recovery data")]
+    #[error("private native storage is corrupt")]
     Corrupt,
-    #[error("working state changed in another window")]
-    WorkingConflict(wire::WorkingMetadata),
     #[error("view preferences changed in another window")]
     PreferencesConflict(wire::Preferences),
     #[error("local library operation rejected")]
@@ -46,7 +44,7 @@ pub enum HostError {
 pub type HostResult<T> = std::result::Result<T, HostError>;
 
 /// Trusted native operator entry point for a saved-library session. Unlike the
-/// editor host this does not open or initialize working/recovery state.
+/// editor host this does not open or initialize view preferences.
 /// No IPC/MCP request may supply the root passed here.
 pub fn open_local_repository(
     configured_root: impl AsRef<Path>,
@@ -74,7 +72,7 @@ struct LocalCatalog {
 }
 pub struct DesktopHost {
     catalog: Option<LocalCatalog>,
-    working: working::Working,
+    preferences: preferences::Preferences,
     control: HostControl,
     _root: PathBuf,
     // Last field: release process lease only after every owned connection closes.
@@ -104,15 +102,23 @@ fn convert<T: Serialize, U: DeserializeOwned>(value: &T) -> HostResult<U> {
     serde_json::from_slice(&out.0).map_err(|_| HostError::Unavailable)
 }
 fn failure(error: HostError) -> wire::Failure {
-    match error{
-    HostError::Invalid(message)=>wire::Failure::Invalid{message:base::Text::new(message).expect("static bounded desktop message")},
-    HostError::WorkingConflict(meta)=>wire::Failure::Conflict{current:wire::Conflict::Working(meta)},
-    HostError::PreferencesConflict(prefs)=>wire::Failure::Conflict{current:wire::Conflict::Preferences(prefs)},
-    HostError::Cancelled=>wire::Failure::Cancelled,
-    HostError::Library(error)=>wire::Failure::Library(error),
-    HostError::Corrupt=>wire::Failure::Invalid{message:base::Text::new("Private working data failed native validation; previous recovery can be inspected separately.").expect("bounded static recovery message")},
-    _=>wire::Failure::Unavailable,
-}
+    match error {
+        HostError::Invalid(message) => wire::Failure::Invalid {
+            message: base::Text::new(message).expect("static bounded desktop message"),
+        },
+        HostError::PreferencesConflict(prefs) => wire::Failure::Conflict {
+            current: wire::Conflict::Preferences(prefs),
+        },
+        HostError::Cancelled => wire::Failure::Cancelled,
+        HostError::Library(error) => wire::Failure::Library(error),
+        HostError::Corrupt => wire::Failure::Invalid {
+            message: base::Text::new(
+                "Private native data failed validation. Preserve the existing files.",
+            )
+            .expect("bounded static recovery message"),
+        },
+        _ => wire::Failure::Unavailable,
+    }
 }
 fn commit_gate(
     control: &HostControl,
@@ -145,9 +151,8 @@ impl DesktopHost {
         // The shell supplies a configured private root; request data never does.
         let root = permissions::root(configured_root.as_ref())?;
         let catalog_lease = catalog_backup::CatalogLease::acquire(&root)?;
-        // Working data is opened independently, before any optional catalog startup.
-        let working_path = permissions::database(&root, "working.sqlite")?;
-        let working = working::Working::open(&working_path)?;
+        let preferences_path = permissions::database(&root, "preferences.sqlite")?;
+        let preferences = preferences::Preferences::open(&preferences_path)?;
         let catalog = (|| -> HostResult<LocalCatalog> {
             let path = catalog_backup::startup_catalog_path(&root, &catalog_lease)?;
             let mut repository = collagene_repository::Repository::open(&path)
@@ -174,7 +179,7 @@ impl DesktopHost {
         .ok();
         Ok(Self {
             catalog,
-            working,
+            preferences,
             control: HostControl::new(),
             _root: root,
             _catalog_lease: catalog_lease,
@@ -202,7 +207,7 @@ impl DesktopHost {
             self.catalog.as_ref().map(|c| c.generation),
         );
         if matches!(status, wire::CatalogStatus::Ready { .. }) && self.catalog_context().is_err() {
-            return wire::CatalogStatus::Paused{message:base::Text::new("Saved catalog connection is unavailable. Editor recovery remains available; restart after resolving catalog integrity.").expect("bounded static catalog status"),activation:None};
+            return wire::CatalogStatus::Paused{message:base::Text::new("Saved catalog connection is unavailable. Restart after resolving catalog integrity.").expect("bounded static catalog status"),activation:None};
         }
         status
     }
@@ -211,7 +216,7 @@ impl DesktopHost {
         self.control.authorize()
     }
     /// A second trusted native connection permits remote I/O to proceed without
-    /// owning the working-file host mutex. IPC cannot choose this fixed path.
+    /// owning the editor preference mutex. IPC cannot choose this fixed path.
     pub fn open_catalog_backup(&self) -> HostResult<catalog_backup::DesktopCatalogBackups> {
         let lab = self
             .catalog
@@ -228,7 +233,7 @@ impl DesktopHost {
     pub fn open_repository_connection(&self) -> HostResult<collagene_repository::Repository> {
         if !self.catalog_available() {
             return Err(HostError::Invalid(
-                "Saved catalog is unavailable; editor recovery remains available.",
+                "Saved catalog is unavailable; Restart after resolving the saved catalog.",
             ));
         }
         let catalog = self.catalog.as_ref().ok_or(HostError::Unavailable)?;
@@ -276,14 +281,13 @@ impl DesktopHost {
                 let catalog = if library_context.is_none()
                     && matches!(catalog, wire::CatalogStatus::Ready { .. })
                 {
-                    wire::CatalogStatus::Paused{message:base::Text::new("Saved catalog context is unavailable. Working editor recovery remains available.").expect("bounded static message"),activation:None}
+                    wire::CatalogStatus::Paused{message:base::Text::new("Saved catalog context is unavailable. Restart after resolving the saved catalog.").expect("bounded static message"),activation:None}
                 } else {
                     catalog
                 };
                 S::Bootstrap(wire::Bootstrap {
                     library_context,
-                    working: self.working.metadata()?,
-                    preferences: self.working.preferences()?,
+                    preferences: self.preferences.preferences()?,
                     catalog,
                 })
             }
@@ -291,52 +295,21 @@ impl DesktopHost {
             C::Library(command) => {
                 if !self.catalog_available() {
                     return Err(HostError::Invalid(
-                        "Saved catalog is paused; editor recovery remains available.",
+                        "Saved catalog is paused; Restart after resolving the saved catalog.",
                     ));
                 }
                 self.local_library(access, op, command, accepted)
                     .map(S::Library)?
             }
-            C::WorkingMetadata => S::WorkingMetadata(self.working.metadata()?),
-            C::ReadWorking {
-                slot,
-                expected_version,
-            } => {
-                let (version, bytes) = self.working.read(*slot, expected_version)?;
-                S::WorkingArchive {
-                    slot: *slot,
-                    version,
-                    archive: base::Blob::new(bytes).map_err(|_| HostError::Unavailable)?,
-                }
-            }
-            C::SaveCurrent {
-                expected_version,
-                archive,
-            } => S::WorkingMetadata(self.working.save(expected_version, archive, None, || {
-                commit_gate(&control, access, op, accepted)
-            })?),
-            C::ReplaceWorking {
-                expected_version,
-                current,
-                previous,
-            } => S::WorkingMetadata(self.working.save(
-                expected_version,
-                current,
-                Some(previous.as_slice()),
-                || commit_gate(&control, access, op, accepted),
-            )?),
-            C::RecoverPrevious { expected_version } => {
-                S::WorkingMetadata(self.working.recover(expected_version, || {
-                    commit_gate(&control, access, op, accepted)
-                })?)
-            }
-            C::ReadPreferences => S::Preferences(self.working.preferences()?),
+            C::ReadPreferences => S::Preferences(self.preferences.preferences()?),
             C::SavePreferences {
                 expected_version,
                 bytes,
-            } => S::Preferences(self.working.save_preferences(expected_version, bytes, || {
-                commit_gate(&control, access, op, accepted)
-            })?),
+            } => S::Preferences(self.preferences.save_preferences(
+                expected_version,
+                bytes,
+                || commit_gate(&control, access, op, accepted),
+            )?),
             C::Cancel { .. } | C::OperationStatus { .. } | C::ExportFile { .. } => {
                 return Err(HostError::Wire);
             }
@@ -355,7 +328,7 @@ impl DesktopHost {
             return Err(HostError::Wire);
         }
         // Frame checksum already validated; use its digest without hashing or
-        // allocating the complete128MiB replacement body again.
+        // allocating the complete library body again.
         let mut hash = String::with_capacity(64);
         for byte in &bytes[10..42] {
             use std::fmt::Write;
@@ -451,8 +424,7 @@ mod tests {
         }
     }
     #[test]
-    fn commit_gate_rolls_back_real_repository_effect_and_too_late_cancel_does_not_undo_working_write()
-     {
+    fn commit_gate_rolls_back_repository_effect_and_too_late_cancel_does_not_undo_preferences() {
         let root = std::env::temp_dir().join(format!(
             "collagene-native-gate-{}-{}",
             std::process::id(),
@@ -496,26 +468,14 @@ mod tests {
                 .entries
                 .is_empty()
         );
-        let molecule = collagene_model::Molecule::dna(
-            "Working data",
-            "ACGTACGT",
-            collagene_model::Topology::Linear,
-        )
-        .unwrap();
-        let frame = collagene_core::documents::workspace::Workspace::from_documents(
-            "Private workspace",
-            vec![molecule],
-            0,
-        )
-        .unwrap();
-        let archive = collagene_core::documents::workspace::save_workspace(&frame).unwrap();
+        let preferences = b"view preferences";
         let id = op(2);
         control
-            .begin(&window, &id, base::Digest::of(b"real working save"))
+            .begin(&window, &id, base::Digest::of(b"real preference save"))
             .unwrap();
         let saved = host
-            .working
-            .save(&None, &archive, None, || {
+            .preferences
+            .save_preferences(&None, preferences, || {
                 control.committing(&window, &id)?;
                 assert_eq!(
                     cancel(&control, &window, id.clone()),
@@ -525,16 +485,10 @@ mod tests {
             })
             .unwrap();
         assert!(saved.version.is_some());
-        assert_eq!(
-            host.working
-                .read(wire::WorkingSlot::Current, &saved.version)
-                .unwrap()
-                .1,
-            archive
-        );
+        assert_eq!(host.preferences.preferences().unwrap(), saved);
         drop(host);
         let reopened = DesktopHost::open(&root).unwrap();
-        assert_eq!(reopened.working.metadata().unwrap(), saved);
+        assert_eq!(reopened.preferences.preferences().unwrap(), saved);
         drop(reopened);
         let _ = std::fs::remove_dir_all(root);
     }
@@ -553,30 +507,17 @@ mod tests {
             .begin(&window, &id, base::Digest::of(b"commit then revoke"))
             .unwrap();
         let accepted = AtomicBool::new(false);
-        let frame = collagene_core::documents::workspace::Workspace::from_documents(
-            "Committed private workspace",
-            vec![
-                collagene_model::Molecule::dna(
-                    "DNA",
-                    "ACGTACGT",
-                    collagene_model::Topology::Linear,
-                )
-                .unwrap(),
-            ],
-            0,
-        )
-        .unwrap();
-        let archive = collagene_core::documents::workspace::save_workspace(&frame).unwrap();
+        let preferences = b"committed preferences";
         let saved = host
-            .working
-            .save(&None, &archive, None, || {
+            .preferences
+            .save_preferences(&None, preferences, || {
                 commit_gate(&control, &window, &id, &accepted)?;
                 control.revoke_window(&window)?;
                 Ok(())
             })
             .unwrap();
         assert!(
-            matches!(execution_outcome(&control,&window,&id,accepted.load(Ordering::Acquire),Ok(wire::Success::WorkingMetadata(saved.clone()))),wire::Outcome::Success(wire::Success::WorkingMetadata(m)) if m==saved)
+            matches!(execution_outcome(&control,&window,&id,accepted.load(Ordering::Acquire),Ok(wire::Success::Preferences(saved.clone()))),wire::Outcome::Success(wire::Success::Preferences(m)) if m==saved)
         );
         assert!(matches!(
             execution_outcome(&control, &window, &id, true, Err(HostError::Unavailable)),
@@ -614,7 +555,7 @@ mod tests {
         assert_eq!(first, replay);
         drop(host);
         let reopened = DesktopHost::open(&root).unwrap();
-        assert_eq!(reopened.working.metadata().unwrap(), saved);
+        assert_eq!(reopened.preferences.preferences().unwrap(), saved);
         drop(reopened);
         let _ = std::fs::remove_dir_all(root);
     }

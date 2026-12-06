@@ -472,7 +472,7 @@ pub(crate) fn discard_malformed(frame: &Workspace, hash: &str) -> Result<Workspa
     next.validate_receipt().map_err(|e| e.to_string())?;
     Ok(next)
 }
-/// Save a new named snapshot. This never replaces the active autosave or an
+/// Save a new named snapshot. This never replaces the active draft or an
 /// existing named design. Names refer to saved snapshots; Draft.name stays intact.
 pub(crate) fn save(
     frame: &Workspace,

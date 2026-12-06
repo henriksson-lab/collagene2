@@ -25,8 +25,11 @@ identity, edit fields and workspace epoch. Opening recomputes the declared refer
 from the exact retained source event, rejects altered target content, then stages
 its child document and `mutation-intent-v1` evidence together. Repeat requests reuse
 only the same target and source event; equal-content source aliases remain distinct.
-Normal browser workspace recovery saves the resulting state. This is not a new
-experimental product or a stored positive verification result.
+The resulting document and its associated evidence enter the normal per-record
+save queue. The editor installation is guarded independently of the later durable
+library receipt; a failed save remains pending for retry. Explicit workspace files
+retain the complete session. This is not a new experimental product or a stored
+positive verification result. See [record saving](RECORD_SAVING.md).
 
 Six core edit groups, two binary protocol groups, two real MCP SDK groups and two
 native history-staging cases passed. Existing native web unit cases, the full

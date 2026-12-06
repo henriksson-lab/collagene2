@@ -23,12 +23,12 @@ primer sheet. Source heads are not rewound. Historical list/open operations chec
 structure and retained events, while fresh protocol production additionally
 recompiles current declarations to reject substituted/self-targeting run records.
 
-The web installs all outputs through one guarded current/previous IndexedDB
-transaction. Draft, options, workspace fingerprint, epoch and operation owner must
-still agree. Cancellation closes the retained worker used for both reconstruction
-and persistence encoding; token-owned commit leases prevent an old completion
-from unlocking a newer write. Actual transactions retain their lease until their
-outcome resolves.
+The web installs the complete checked output set into the editor only while the
+draft, options, source fingerprint, epoch and operation owner still agree.
+Cancellation or stale reconstruction leaves the original editor state intact.
+Affected documents then save individually through the [record queue](RECORD_SAVING.md);
+this does not promise one database transaction spanning every released record.
+The release manifest can also be retained in an explicit workspace file.
 
 ## Portable ZIP
 

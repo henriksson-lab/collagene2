@@ -8,7 +8,12 @@ Direct volumes accept explicit µL, nL, or mL units. Mass dilution uses ng/µL; 
 
 Review, saved-record listing, opening, capture, and exports run through the native worker. Listing returns bounded summaries; the interface filters those summaries by exact plan and event bindings without replaying every quantity record on render. Binding availability and arithmetic completeness are separate. Records whose plan or events are missing remain visible as unavailable, while other saved quantities can still be opened.
 
-Saving validates the current workspace scope, receives the immutable native capture, and persists the full workspace with current/previous recovery through the existing storage transaction. The interface reports success only after the storage acknowledgement. Restoring the resulting workspace deliberately clears current scientific review. A parent-owned message confirms the save and directs the user to reopen the run or review the retained candidate. No scientific receipt survives that reset as current authority.
+Saving validates the current source scope and installs the immutable native
+attachment only while its context remains current. Record-associated changes enter
+the per-record save queue; workspace-only quantity declarations remain in explicit
+workspace exports. No whole-workspace recovery transaction is performed. Opening
+historical declarations does not restore current scientific review or verification.
+See [record saving](RECORD_SAVING.md).
 
 Standalone quantity CSV/HTML/PDF and combined cloning-instruction HTML/PDF exports use the saved attachment's native export operation. Context, selected record hash, and format are checked before delivery; the source scope is checked again at export admission. Completion follows the actual file-save acknowledgement. Combined exports show the fresh molecular result separately from quantity completeness. Dilution review shows readable exact additions, rounding deviation and achieved concentration; findings are paginated. Export warnings remain visible. The native workspace archive retains the quantity attachment and its exact bindings; ordinary single-plasmid publication does not imply publication of quantity reports.
 

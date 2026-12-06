@@ -159,7 +159,7 @@ impl DesktopHost {
     ) -> HostResult<wire::Success> {
         if !self.catalog_available() {
             return Err(HostError::Invalid(
-                "Saved catalog is paused; editor recovery remains available.",
+                "Saved catalog is paused. Restart after resolving the saved catalog.",
             ));
         }
         let control = self.control.clone();

@@ -27,9 +27,11 @@ are optional in the UI: blank notes generate factual choice-specific provenance,
 while custom text is retained. Changing a choice refreshes an automatic note instead
 of retaining a statement about a previous allele. Unselected sites remain unreviewed.
 
-Preview is separately reconstructed and read-only. Saving uses a cancellable private
-worker and one IndexedDB current/previous recovery transaction; no partial review or
-new reference is installed on failure/cancellation. Record-only saves preserve the
+Preview is separately reconstructed and read-only. A cancellable native preparation
+installs the complete checked review into the editor; failed or stale preparation
+does not install a partial result. Affected records then save through the separate
+[durable record queue](RECORD_SAVING.md); a pending database save is not an editor
+rollback or a completed save. Record-only saves preserve the
 pinned construct; a new derived reference becomes the explicitly checked construct
 and requires fresh read validation. Recorded decisions reopen from the original
 checked construct, seeding editable choices without restoring fresh evidence.

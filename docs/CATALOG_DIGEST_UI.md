@@ -36,7 +36,8 @@ GenBank fragment export starts a fresh catalog product request and validates its
 catalog/source/options/index binding before exporting. Opening a fragment uses the
 existing single `DigestOpenPanel` installation pipeline, including a fresh worker
 request, decoded archive/options/index binding, source-history parent, workspace
-fingerprint/epoch checks, and atomic current/previous IndexedDB transaction.
+fingerprint/epoch checks and atomic editor installation. Affected record content
+then enters the durable per-record save queue; there is no workspace recovery slot.
 
 Saved native and imported GenBank/EMBL catalog selections are explicitly unverified
 producer claims. They can be downloaded as bounded JSON from the provenance

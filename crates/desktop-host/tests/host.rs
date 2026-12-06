@@ -60,12 +60,6 @@ fn success(outcome: wire::Outcome) -> wire::Success {
         other => panic!("{other:?}"),
     }
 }
-fn metadata(host: &mut DesktopHost, w: &WindowAccess, n: u64) -> wire::WorkingMetadata {
-    match success(call(host, w, n, wire::Command::WorkingMetadata)) {
-        wire::Success::WorkingMetadata(m) => m,
-        other => panic!("{other:?}"),
-    }
-}
 fn archive(name: &str) -> Vec<u8> {
     let molecule = Molecule::dna(
         name,
@@ -87,251 +81,33 @@ fn archive(name: &str) -> Vec<u8> {
     );
     workspace::save_workspace(&frame).unwrap()
 }
-fn read(
-    host: &mut DesktopHost,
-    w: &WindowAccess,
-    n: u64,
-    slot: wire::WorkingSlot,
-    version: &Option<Digest>,
-) -> Vec<u8> {
-    match success(call(
-        host,
-        w,
-        n,
-        wire::Command::ReadWorking {
-            slot,
-            expected_version: version.clone(),
-        },
-    )) {
-        wire::Success::WorkingArchive { archive, .. } => archive.into_vec(),
-        other => panic!("{other:?}"),
-    }
-}
 #[test]
-fn current_caller_backup_preferences_restart_and_stale_windows_use_independent_cas() {
+fn preferences_survive_restart_and_stale_window_cannot_overwrite_them() {
     let disk = Disk::new();
     let mut host = DesktopHost::open(&disk.0).unwrap();
     let first = host.authorize_window().unwrap();
     let second = host.authorize_window().unwrap();
-    let bootstrap = match success(call(&mut host, &first, 1, wire::Command::Bootstrap)) {
-        wire::Success::Bootstrap(b) => b,
-        other => panic!("{other:?}"),
-    };
-    assert!(bootstrap.working.version.is_none());
-    assert!(bootstrap.preferences.version.is_none());
-    let a = archive("On-disk current A");
-    let b = archive("Replacement B");
-    let unsaved = archive("Unsaved in-memory caller backup");
-    let c = archive("Current-only C");
     let saved = match success(call(
         &mut host,
         &first,
-        2,
-        wire::Command::SaveCurrent {
-            expected_version: None,
-            archive: Blob::new(a).unwrap(),
-        },
-    )) {
-        wire::Success::WorkingMetadata(m) => m,
-        other => panic!("{other:?}"),
-    };
-    let replaced = match success(call(
-        &mut host,
-        &first,
-        3,
-        wire::Command::ReplaceWorking {
-            expected_version: saved.version.clone(),
-            current: Blob::new(b).unwrap(),
-            previous: Blob::new(unsaved.clone()).unwrap(),
-        },
-    )) {
-        wire::Success::WorkingMetadata(m) => m,
-        other => panic!("{other:?}"),
-    };
-    let current = match success(call(
-        &mut host,
-        &first,
-        4,
-        wire::Command::SaveCurrent {
-            expected_version: replaced.version.clone(),
-            archive: Blob::new(c.clone()).unwrap(),
-        },
-    )) {
-        wire::Success::WorkingMetadata(m) => m,
-        other => panic!("{other:?}"),
-    };
-    assert_eq!(
-        read(
-            &mut host,
-            &first,
-            5,
-            wire::WorkingSlot::Previous,
-            &current.version
-        ),
-        unsaved
-    );
-    assert!(
-        matches!(call(&mut host,&second,6,wire::Command::SaveCurrent{expected_version:saved.version,archive:Blob::new(archive("stale write")).unwrap()}),wire::Outcome::Failure(wire::Failure::Conflict{current:wire::Conflict::Working(m)}) if m.version==current.version)
-    );
-    let prefs = match success(call(
-        &mut host,
-        &first,
-        7,
+        1,
         wire::Command::SavePreferences {
             expected_version: None,
-            bytes: Blob::new(br#"{"zoom":1.5}"#.to_vec()).unwrap(),
+            bytes: Blob::new(b"sequence and map".to_vec()).unwrap(),
         },
     )) {
         wire::Success::Preferences(p) => p,
         other => panic!("{other:?}"),
     };
     assert!(
-        matches!(call(&mut host,&second,8,wire::Command::SavePreferences{expected_version:None,bytes:Blob::new(vec![]).unwrap()}),wire::Outcome::Failure(wire::Failure::Conflict{current:wire::Conflict::Preferences(p)}) if p.version==prefs.version)
-    );
-    assert_eq!(metadata(&mut host, &first, 9).version, current.version);
-    drop(host);
-    let mut reopened = DesktopHost::open(&disk.0).unwrap();
-    let w = reopened.authorize_window().unwrap();
-    let state = metadata(&mut reopened, &w, 10);
-    assert_eq!(state, current);
-    assert_eq!(
-        read(
-            &mut reopened,
-            &w,
-            11,
-            wire::WorkingSlot::Current,
-            &state.version
-        ),
-        c
-    );
-    assert_eq!(
-        read(
-            &mut reopened,
-            &w,
-            12,
-            wire::WorkingSlot::Previous,
-            &state.version
-        ),
-        unsaved
-    );
-    match success(call(&mut reopened, &w, 13, wire::Command::ReadPreferences)) {
-        wire::Success::Preferences(p) => assert_eq!(p, prefs),
-        other => panic!("{other:?}"),
-    }
-    let same = match success(call(
-        &mut reopened,
-        &w,
-        14,
-        wire::Command::SaveCurrent {
-            expected_version: state.version.clone(),
-            archive: Blob::new(c).unwrap(),
-        },
-    )) {
-        wire::Success::WorkingMetadata(m) => m,
-        other => panic!("{other:?}"),
-    };
-    assert_ne!(same.version, state.version);
-}
-#[test]
-fn invalid_native_pair_is_atomic_and_corrupt_current_cannot_replace_good_recovery() {
-    let disk = Disk::new();
-    let mut host = DesktopHost::open(&disk.0).unwrap();
-    let w = host.authorize_window().unwrap();
-    let current = archive("Current");
-    let previous = archive("Known-good previous");
-    let state = match success(call(
-        &mut host,
-        &w,
-        1,
-        wire::Command::ReplaceWorking {
-            expected_version: None,
-            current: Blob::new(current.clone()).unwrap(),
-            previous: Blob::new(previous.clone()).unwrap(),
-        },
-    )) {
-        wire::Success::WorkingMetadata(m) => m,
-        other => panic!("{other:?}"),
-    };
-    assert!(matches!(
-        call(
-            &mut host,
-            &w,
-            2,
-            wire::Command::ReplaceWorking {
-                expected_version: state.version.clone(),
-                current: Blob::new(archive("Must roll back")).unwrap(),
-                previous: Blob::new(b"not an archive".to_vec()).unwrap()
-            }
-        ),
-        wire::Outcome::Failure(wire::Failure::Invalid { .. })
-    ));
-    assert_eq!(metadata(&mut host, &w, 3), state);
-    let db = rusqlite::Connection::open(disk.0.join("working.sqlite")).unwrap();
-    let mut corrupt = current;
-    *corrupt.last_mut().unwrap() ^= 1;
-    db.execute(
-        "UPDATE working SET current_archive=?1 WHERE singleton=1",
-        [&corrupt],
-    )
-    .unwrap();
-    drop(db);
-    assert!(matches!(
-        call(
-            &mut host,
-            &w,
-            4,
-            wire::Command::ReadWorking {
-                slot: wire::WorkingSlot::Current,
-                expected_version: state.version.clone()
-            }
-        ),
-        wire::Outcome::Failure(wire::Failure::Invalid { .. })
-    ));
-    assert_eq!(
-        read(
-            &mut host,
-            &w,
-            5,
-            wire::WorkingSlot::Previous,
-            &state.version
-        ),
-        previous
-    );
-    let recovered = match success(call(
-        &mut host,
-        &w,
-        6,
-        wire::Command::RecoverPrevious {
-            expected_version: state.version.unwrap(),
-        },
-    )) {
-        wire::Success::WorkingMetadata(m) => m,
-        other => panic!("{other:?}"),
-    };
-    assert_eq!(
-        read(
-            &mut host,
-            &w,
-            7,
-            wire::WorkingSlot::Current,
-            &recovered.version
-        ),
-        previous
-    );
-    assert_eq!(
-        read(
-            &mut host,
-            &w,
-            8,
-            wire::WorkingSlot::Previous,
-            &recovered.version
-        ),
-        previous
+        matches!(call(&mut host,&second,2,wire::Command::SavePreferences{expected_version:None,bytes:Blob::new(b"stale settings".to_vec()).unwrap()}),wire::Outcome::Failure(wire::Failure::Conflict{current:wire::Conflict::Preferences(p)}) if p==saved)
     );
     drop(host);
     let mut host = DesktopHost::open(&disk.0).unwrap();
-    let w = host.authorize_window().unwrap();
-    assert_eq!(metadata(&mut host, &w, 9), recovered);
+    let window = host.authorize_window().unwrap();
+    assert!(
+        matches!(success(call(&mut host,&window,3,wire::Command::ReadPreferences)),wire::Success::Preferences(p) if p==saved)
+    );
 }
 #[test]
 fn native_window_scope_cancel_before_dispatch_and_control_lane_do_not_mutate_storage() {
@@ -356,15 +132,17 @@ fn native_window_scope_cancel_before_dispatch_and_control_lane_do_not_mutate_sto
             ..
         })
     ));
-    let command = wire::Command::SaveCurrent {
+    let command = wire::Command::SavePreferences {
         expected_version: None,
-        archive: Blob::new(archive("cancelled")).unwrap(),
+        bytes: Blob::new(b"cancelled view preferences".to_vec()).unwrap(),
     };
     assert!(matches!(
         call(&mut host, &a, 100, command.clone()),
         wire::Outcome::Failure(wire::Failure::Cancelled)
     ));
-    assert!(metadata(&mut host, &a, 2).version.is_none());
+    assert!(
+        matches!(success(call(&mut host,&a,2,wire::Command::ReadPreferences)),wire::Success::Preferences(p) if p.version.is_none())
+    );
     assert!(matches!(
         call(&mut host, &b, 100, command),
         wire::Outcome::Success(_)
@@ -504,7 +282,7 @@ fn event(frame: &Workspace, index: usize) -> EventBinding {
     }
 }
 #[test]
-fn native_run_history_and_fromrun_material_survive_working_restart() {
+fn native_run_history_and_fromrun_material_survive_local_record_restart() {
     let disk = Disk::new();
     let source = Molecule::dna(
         "Source",
@@ -563,27 +341,64 @@ fn native_run_history_and_fromrun_material_survive_working_restart() {
             revision: product.revision.clone(),
         },
     };
-    let bytes = workspace::save_workspace(&recorded.workspace).unwrap();
+    let selection = collagene_library_sharing::Selection {
+        document_id: origin.event.document_id.clone(),
+        revision: origin.event.revision.clone(),
+        head_event: Some(origin.event.event_id.clone()),
+    };
+    let closure = collagene_library_sharing::project_private_document_closure(
+        &recorded.workspace,
+        &selection,
+    )
+    .unwrap();
+    let bytes = workspace::save_workspace(&closure.workspace).unwrap();
+    let payload = library::Payload {
+        kind: library::PayloadKind::WorkspaceArchive,
+        archive_hash: Digest::of(&bytes),
+        bytes: Blob::new(bytes).unwrap(),
+        selection: Some(library::NativeSelection {
+            document_id: library::NativeId::new(&selection.document_id).unwrap(),
+            revision: Digest::new(&selection.revision).unwrap(),
+            head_event: selection
+                .head_event
+                .as_ref()
+                .map(library::NativeId::new)
+                .transpose()
+                .unwrap(),
+        }),
+        sharing: Some(library::WorkspaceSharing::PrivateDocumentClosure),
+    };
     let mut host = DesktopHost::open(&disk.0).unwrap();
     let w = host.authorize_window().unwrap();
-    let state = match success(call(
+    let id = match success(call(
         &mut host,
         &w,
         1,
-        wire::Command::SaveCurrent {
-            expected_version: None,
-            archive: Blob::new(bytes).unwrap(),
-        },
+        wire::Command::Library(library::Request::ImportDocument {
+            folder: None,
+            name: library::Text::new("PCR product").unwrap(),
+            payload,
+        }),
     )) {
-        wire::Success::WorkingMetadata(m) => m,
+        wire::Success::Library(library::Success::Imported(d)) => d.id,
         other => panic!("{other:?}"),
     };
     drop(host);
     let mut host = DesktopHost::open(&disk.0).unwrap();
     let w = host.authorize_window().unwrap();
-    let body = read(&mut host, &w, 2, wire::WorkingSlot::Current, &state.version);
+    let body = match success(call(
+        &mut host,
+        &w,
+        2,
+        wire::Command::Library(library::Request::OpenDocument { id, revision: None }),
+    )) {
+        wire::Success::Library(library::Success::Opened { payload, .. }) => {
+            payload.bytes.into_vec()
+        }
+        other => panic!("{other:?}"),
+    };
     let loaded = workspace::load_workspace(&body).unwrap();
-    assert_eq!(loaded.history.len(), recorded.workspace.history.len());
+    assert_eq!(loaded.history.len(), closure.workspace.history.len());
     assert_eq!(
         run_material::reconstruct(&loaded, &origin)
             .unwrap()
@@ -604,11 +419,11 @@ fn unix_new_roots_and_sqlite_files_are_private_and_insecure_existing_storage_is_
     assert_eq!(root.uid(), unsafe { libc::geteuid() });
     for name in [
         "repository.sqlite",
-        "working.sqlite",
+        "preferences.sqlite",
         "repository.sqlite-wal",
         "repository.sqlite-shm",
-        "working.sqlite-wal",
-        "working.sqlite-shm",
+        "preferences.sqlite-wal",
+        "preferences.sqlite-shm",
     ] {
         if let Ok(meta) = std::fs::metadata(disk.0.join(name)) {
             assert_eq!(meta.permissions().mode() & 0o777, 0o600, "{name}");
@@ -622,7 +437,7 @@ fn unix_new_roots_and_sqlite_files_are_private_and_insecure_existing_storage_is_
     let file = disk.0.join("repository.sqlite");
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
     let paused = DesktopHost::open(&disk.0)
-        .expect("unsafe catalog permissions must leave private working recovery accessible");
+        .expect("unsafe catalog permissions must leave view preferences accessible");
     assert!(
         !paused.catalog_available(),
         "unsafe catalog is never opened as authoritative material"

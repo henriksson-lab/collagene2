@@ -181,6 +181,7 @@ pub(super) fn DocumentFileMenu(
                     <button class="button secondary" disabled=move||workspace_restoring.get()||!has_open_document.get() on:click=document_settings>"Document settings…"</button>
                     <hr/>
                     <button class="button secondary" disabled=move||workspace_restoring.get() on:click=move|_|{modal_error.set(String::new());modal.set("migration");}>"Import files or folder…"</button>
+                    <button class="button secondary" disabled=move||workspace_restoring.get() on:click=move|_|{modal_error.set(String::new());modal.set("workspace");}>"Workspace files…"</button>
                     <button class="button secondary" on:click=save_file>"Save .cg2"</button>
                     <button class="button secondary" on:click=export_genbank>{genbank_label}</button>
                     <hr/>

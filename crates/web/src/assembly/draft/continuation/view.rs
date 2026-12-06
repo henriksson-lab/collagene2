@@ -3,12 +3,12 @@ use crate::{
     assembly::draft::{assembly_strategy_view::AssemblyStrategyPicker, model::Draft},
     cloning::preparation::cloning_methods_model::Mode,
     history::{run_origin_model::PinnedOrigin, run_origin_view::SourceOriginPicker},
-    platform::{analysis::NativeAnalysisSession, commit_lease::CommitLease},
+    platform::commit_lease::CommitLease,
 };
 use collagene_core::{documents::workspace::Workspace, material::lineage::EventBinding};
 use leptos::prelude::*;
 use std::{
-    cell::{Cell, RefCell},
+    cell::Cell,
     rc::Rc,
     sync::{
         Arc,
@@ -25,10 +25,7 @@ pub(crate) fn SavedProductContinuation(
     snapshot: Callback<(), Result<Workspace, String>>,
     validate: Callback<Workspace, Result<(), String>>,
     on_restore: Callback<Workspace>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     workspace_busy: RwSignal<bool>,
-    loaded: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     message: RwSignal<String>,
     on_close: Callback<()>,
     on_started: Callback<()>,
@@ -44,20 +41,12 @@ pub(crate) fn SavedProductContinuation(
     let pending = RwSignal::new(false);
     let nonce = StoredValue::new_local(Rc::new(Cell::new(0u64)));
     let lease = StoredValue::new_local(Rc::new(CommitLease::default()));
-    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
-    let transaction = StoredValue::new_local(Rc::new(RefCell::new(
-        None::<crate::platform::storage::Transaction>,
-    )));
+
     let alive = Arc::new(AtomicBool::new(true));
     let cancel = Callback::new(move |()| {
         nonce.with_value(|value| value.set(value.get().wrapping_add(1)));
-        if let Some(worker) = worker.get_value() {
-            worker.close();
-        }
-        worker.set_value(None);
-        if let Some(tx) = transaction.with_value(|tx| tx.borrow().clone()) {
-            let _ = tx.abort();
-        } else if lease.with_value(|lease| lease.cancel_unstarted()) {
+
+        if lease.with_value(|lease| lease.cancel_unstarted()) {
             workspace_busy.set(false);
         }
         pending.set(false);
@@ -140,7 +129,7 @@ pub(crate) fn SavedProductContinuation(
         }
     });
     // Any change to method, prep, name, or selected native origin cancels a
-    // pending transaction before its commit point, without modifying the draft.
+    // pending edit before installation, without modifying the draft.
     Effect::new(move |_| {
         let _ = settings.get();
         let _ = pin.get();
@@ -164,13 +153,10 @@ pub(crate) fn SavedProductContinuation(
             let handoff = saved.prepare(selected.clone(), declared.clone())?;
             let staged = draft
                 .with_untracked(|draft| handoff.stage(&frame, draft, epoch.get_untracked()))?;
-            let database = db.get_value().ok_or(
-                "Browser recovery storage is unavailable; the current draft was not replaced.",
-            )?;
-            let encoder = Rc::new(NativeAnalysisSession::new()?);
-            Ok::<_, String>((saved, selected, declared, frame, staged, database, encoder))
+
+            Ok::<_, String>((saved, selected, declared, staged))
         })();
-        let (saved, selected, declared, previous, staged, database, encoder) = match prepared {
+        let (saved, selected, declared, staged) = match prepared {
             Ok(value) => value,
             Err(error) => {
                 status.set(error);
@@ -186,13 +172,12 @@ pub(crate) fn SavedProductContinuation(
             return;
         }
         workspace_busy.set(true);
-        save_generation.update(|value| *value = value.wrapping_add(1));
-        worker.set_value(Some(encoder.clone()));
+
         pending.set(true);
         status.set("Saving the current draft and next assembly together…".into());
         let recovery_name = staged.recovery.name.clone();
         let alive = start_alive.clone();
-        let pending_transaction = transaction.get_value();
+
         spawn_local(async move {
             let guard = || {
                 if !alive.load(Ordering::Relaxed)
@@ -205,20 +190,12 @@ pub(crate) fn SavedProductContinuation(
                 let current = snapshot.run(())?;
                 draft.with_untracked(|draft| saved.current(&current, draft, epoch.get_untracked()))
             };
-            let result = crate::workspace::workspace_commit::persist(
-                &database,
-                staged.workspace,
-                previous,
-                validate,
-                encoder.clone(),
-                guard,
-                pending_transaction,
-            )
-            .await;
+            let result =
+                crate::workspace::workspace_commit::prepare(staged.workspace, validate, guard);
             match result {
                 Ok(frame) => {
-                    // Durable success outlives this panel's owner/visibility.
-                    loaded.set(true);
+                    // All source guards passed; install the complete edit synchronously.
+
                     message.set(format!("Previous raw design saved as ‘{recovery_name}’. Review preparation, additional sources and an independent intended construct for the next assembly."));
                     on_restore.run(frame);
                     on_started.run(());
@@ -229,13 +206,12 @@ pub(crate) fn SavedProductContinuation(
                     }
                 }
             }
-            encoder.close();
+
             if lock.release(token) {
                 workspace_busy.set(false);
             }
             if alive.load(Ordering::Relaxed) && generation.get() == token {
                 pending.set(false);
-                worker.set_value(None);
             }
         });
     });

@@ -337,6 +337,23 @@ fn private_batch_capture_projects_selected_graphs_and_keeps_exact_source_attachm
             assert!(sharing::project_document_closure(&workspace, selection).is_err());
         }
     }
+    let single = Request::CapturePrivate {
+        workspace: source.clone(),
+        selection: selected.clone(),
+    }
+    .execute()
+    .unwrap();
+    let Outcome::Captured { archive, selection } = single else {
+        panic!("expected one private record");
+    };
+    let record = workspace::load_workspace(&archive).unwrap();
+    assert_eq!(record.documents.len(), 1);
+    assert_eq!(record.documents[0].id, selected.document_id);
+    assert_eq!(selection, selected);
+    assert_eq!(
+        record.attachments[&original].bytes,
+        source.attachments[&original].bytes
+    );
     let duplicate = Request::CapturePrivateBatch {
         workspace: source,
         selections: vec![selected.clone(), selected],

@@ -25,6 +25,8 @@ pub(crate) mod library_tree;
 pub(crate) mod library_tree_menu;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod library_view;
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod persistence;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod remote_library_view;
 #[cfg(any(target_arch = "wasm32", test))]

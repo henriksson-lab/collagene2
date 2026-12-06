@@ -72,7 +72,7 @@ Saved comparisons reopen as historical results, never with a restored fresh
 flag. **Compare pinned versions** explicitly reruns the current engine on those
 retained inputs. Saving current evidence requires an unchanged source/options
 context; cancellation and late worker responses cannot restore an obsolete result.
-Normal autosave and native workspace export retain comparison attachments.
+Record-associated comparisons follow native document-closure saving; explicit workspace export retains the complete comparison attachments.
 
 No external alignment executable, multiple-alignment engine, read mapper or
 BAM/index integration is introduced. Integrated reference/read/chromatogram review

@@ -11,7 +11,7 @@ use collagene_core::{
 };
 use leptos::prelude::*;
 use std::{
-    cell::{Cell, RefCell},
+    cell::Cell,
     rc::Rc,
     sync::{
         Arc,
@@ -28,10 +28,7 @@ pub fn ReadReviewCapturePanel(
     snapshot: Callback<(), Result<Workspace, String>>,
     validate: Callback<Workspace, Result<(), String>>,
     on_restore: Callback<read_review::Commit>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     busy: RwSignal<bool>,
-    loaded: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     epoch: RwSignal<u64>,
     message: RwSignal<String>,
 ) -> impl IntoView {
@@ -41,18 +38,12 @@ pub fn ReadReviewCapturePanel(
     let completed = RwSignal::new(false);
     let alive = Arc::new(AtomicBool::new(true));
     let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
-    let transaction = StoredValue::new_local(Rc::new(RefCell::new(
-        None::<crate::platform::storage::Transaction>,
-    )));
     let generation = StoredValue::new_local(Rc::new(Cell::new(0u64)));
     let owns_lock = StoredValue::new_local(Rc::new(Cell::new(false)));
     let cancel = Callback::new(move |()| {
         generation.with_value(|g| g.set(g.get().wrapping_add(1)));
         if let Some(w) = worker.get_value() {
             w.close();
-        }
-        if let Some(tx) = transaction.with_value(|t| t.borrow().clone()) {
-            let _ = tx.abort();
         }
         status.set(
             "Review saving cancelled. No partial review or revised reference was installed.".into(),
@@ -65,9 +56,7 @@ pub fn ReadReviewCapturePanel(
         if let Some(w) = worker.get_value() {
             w.close();
         }
-        if let Some(tx) = transaction.with_value(|t| t.borrow().clone()) {
-            let _ = tx.abort();
-        } else if owns_lock.with_value(|o| o.replace(false)) {
+        if owns_lock.with_value(|o| o.replace(false)) {
             busy.set(false);
         }
     });
@@ -89,18 +78,15 @@ pub fn ReadReviewCapturePanel(
                             .into(),
                     );
                 }
-                let database = db
-                    .get_value()
-                    .ok_or("Recovery storage is unavailable. No review was saved.")?;
                 let frame = snapshot.run(())?;
                 let original = fingerprint(&frame)?;
                 let r = request.get_value();
                 let revision =
                     read_review::commit_revision(&frame, &r).map_err(|e| e.to_string())?;
                 let w = Rc::new(NativeAnalysisSession::new()?);
-                Ok((database, frame, original, r, revision, w))
+                Ok((frame, original, r, revision, w))
             })();
-            let (database, frame, original, r, revision, w) = match prepared {
+            let (frame, original, r, revision, w) = match prepared {
                 Ok(p) => p,
                 Err(e) => {
                     status.set(e);
@@ -110,12 +96,12 @@ pub fn ReadReviewCapturePanel(
             worker.set_value(Some(w.clone()));
             let generation = generation.get_value();
             let owns_lock = owns_lock.get_value();
-            let transaction = transaction.get_value();
+
             generation.set(generation.get().wrapping_add(1));
             let token = generation.get();
             owns_lock.set(true);
             busy.set(true);
-            save_generation.update(|g| *g = g.wrapping_add(1));
+
             status.set(
                 "Replaying source evidence and reconstructing the explicit review decisions…"
                     .into(),
@@ -161,25 +147,14 @@ pub fn ReadReviewCapturePanel(
                     };
                     guard()?;
                     validate.run(commit.workspace.clone())?;
-                    let current =
-                        crate::workspace::session::encode_workspace(commit.workspace.clone(), u32::MAX - 241)
-                            .await?;
-                    let previous = crate::workspace::session::encode_workspace(frame, u32::MAX - 242).await?;
                     guard()?;
-                    crate::platform::storage::replace_workspace_cancellable(
-                        &database,
-                        &current,
-                        &previous,
-                        transaction.clone(),
-                    )
-                    .await?;
                     Ok::<_, String>(commit)
                 }
                 .await;
                 match result {
                     Ok(commit) => {
-                        // Durable completion is the commit point; restore even if the modal closed immediately afterwards.
-                        loaded.set(true);
+                        // The guarded result is installed as one complete edit.
+
                         message.set("Read review saved with exact source evidence. Any revised reference requires a new read check; review decisions do not establish experimental identity or chemical state.".into());
                         if alive.load(Ordering::Relaxed) {
                             completed.set(true);
@@ -201,5 +176,5 @@ pub fn ReadReviewCapturePanel(
         }
     };
     let run = StoredValue::new_local(run);
-    view! {<section class="read-review-capture"><h2>"Save read review"</h2><p>"Reconstruct the decisions from fresh source evidence and save them in one recovery transaction. Original read/reference heads remain unchanged. A revised reference is a separate derived design and must be checked again."</p><p>{request.with_value(|r|format!("{} decisions · {} · source check {}",r.decisions.len(),r.name,r.attachment_hash))}</p><p role="status">{move||status.get()}</p><button class="button primary" disabled=move||busy.get()||completed.get()||epoch.get()!=captured_epoch on:click=move|_|run.with_value(|r|r())>"Save read review"</button><button class="button secondary" disabled=move||!busy.get()||!owns_lock.with_value(|o|o.get()) on:click=move|_|cancel.run(())>"Cancel saving review"</button></section>}
+    view! {<section class="read-review-capture"><h2>"Save read review"</h2><p>"Reconstruct the decisions from fresh source evidence and retain them with their exact source events. Original read/reference heads remain unchanged. A revised reference is a separate derived design and must be checked again."</p><p>{request.with_value(|r|format!("{} decisions · {} · source check {}",r.decisions.len(),r.name,r.attachment_hash))}</p><p role="status">{move||status.get()}</p><button class="button primary" disabled=move||busy.get()||completed.get()||epoch.get()!=captured_epoch on:click=move|_|run.with_value(|r|r())>"Save read review"</button><button class="button secondary" disabled=move||!busy.get()||!owns_lock.with_value(|o|o.get()) on:click=move|_|cancel.run(())>"Cancel saving review"</button></section>}
 }

@@ -5,7 +5,7 @@ mod bounded;
 pub use bounded::{Blob, Rows, Text};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u16 = 2;
+pub const SCHEMA_VERSION: u16 = 3;
 /// Current native catalog format reported by backup/recovery metadata. This is
 /// independent of the library transport envelope version above.
 pub const DATABASE_SCHEMA_VERSION: u32 = 2;
@@ -151,6 +151,8 @@ impl PayloadKind {
 pub enum WorkspaceSharing {
     DocumentClosure,
     ExplicitWholeWorkspace,
+    /// Selected native record and dependencies, including private documentary originals.
+    PrivateDocumentClosure,
 }
 dto! {pub struct NativeSelection {pub document_id:NativeId,pub revision:Digest,pub head_event:Option<NativeId>}}
 dto! {pub struct Payload {

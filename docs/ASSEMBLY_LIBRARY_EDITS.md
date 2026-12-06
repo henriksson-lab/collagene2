@@ -38,14 +38,12 @@ workspace fingerprint, plus acknowledgement of that exact proposal. The host
 validates both full draft models and every captured source, including inactive,
 removed and working choices. Equal DNA in another event is not a replacement.
 
-The new active draft and immutable recovery record are staged in one private
-workspace. A single cancellable IndexedDB transaction installs that frame with
-the previous recovery workspace. No earlier autosave can install a lossy
-intermediate. The same retained Rust worker encodes both frames; cancellation
-closes pending encodes or aborts the transaction. Token-owned commit leases prevent
-old cancelled completions from unlocking a subsequent write. Root-owned application callbacks outlive the dock or modal that initiated the
-write. A durable successful commit reaches the application even if that panel
-closes immediately afterward.
+The new active draft and immutable change record are staged together in a private
+native result. The host checks cancellation, operation ownership and source context
+before installing that complete result in the editor. Workspace-only draft/library
+state remains available in explicit workspace exports; associated saved record
+content follows the separate per-record queue. This is not a previous-workspace
+recovery transaction or a guarantee of one database commit for the whole editor.
 
 ## Exact raw recovery and restoration
 

@@ -182,7 +182,7 @@ pub(crate) fn check_catalog_connection(root: &Path, path: &Path) -> HostResult<(
     let j = journal(root)?;
     if j.pending.is_some() || location_path(root, &j.current)? != path {
         return Err(invalid(
-            "Catalog adoption was accepted. Restart before using the saved catalog; editor recovery remains available.",
+            "Catalog adoption was accepted. Restart before using the saved catalog. Restart after resolving the saved catalog.",
         ));
     }
     Ok(())
@@ -465,7 +465,7 @@ pub(crate) fn catalog_session_status(
             activation: activation.expect("checked present"),
         };
     }
-    C::Paused{message:Text::new(if activation.is_none(){"Saved catalog activation history failed integrity checks. Editor recovery remains available; catalog access and activation cancellation are blocked."}else{"Saved catalog could not be opened safely or this session is paused. Editor recovery remains available. If an activation is pending, cancel that exact choice; restart after resolving the catalog."}).expect("bounded static catalog status"),activation}
+    C::Paused{message:Text::new(if activation.is_none(){"Saved catalog activation history failed integrity checks. Catalog access and activation cancellation are blocked."}else{"Saved catalog could not be opened safely or this session is paused. If an activation is pending, cancel that exact choice; restart after resolving the catalog."}).expect("bounded static catalog status"),activation}
 }
 pub(super) fn replay_adoption(
     root: &Path,

@@ -1,8 +1,6 @@
 //! Real temporary native state; no shell, network, browser or credential service.
-use collagene_core::documents::workspace::{self, Workspace};
 use collagene_desktop_host::{DesktopHost, WindowAccess, catalog_backup::DesktopCatalogBackups};
 use collagene_desktop_protocol::{self as w, library as b};
-use collagene_model::{Molecule, Topology};
 use std::{
     fs,
     path::PathBuf,
@@ -67,31 +65,8 @@ fn bootstrap(host: &mut DesktopHost, access: &WindowAccess, n: u64) -> w::Bootst
         x => panic!("bootstrap {x:?}"),
     }
 }
-fn archive(name: &str) -> Vec<u8> {
-    let m = Molecule::dna(
-        name,
-        "AGTCCGATGCTACGTAGGACTTCAGACCTGTAGATCGTCA",
-        Topology::Linear,
-    )
-    .unwrap();
-    let mut frame = Workspace::from_documents("Private current editor", vec![m], 0).unwrap();
-    let bytes = format!("{{\"unfinished\":\"{name}\"}}").into_bytes();
-    frame.attachments.insert(
-        blake3::hash(&bytes).to_hex().to_string(),
-        workspace::WorkspaceAttachment {
-            kind: "private-recovery-fixture-v1".into(),
-            name: "Unpublished editor draft".into(),
-            media_type: "application/json".into(),
-            bytes,
-        },
-    );
-    workspace::save_workspace(&frame).unwrap()
-}
 struct Seed {
     disk: Disk,
-    current: Vec<u8>,
-    previous: Vec<u8>,
-    meta: w::WorkingMetadata,
     prefs: w::Preferences,
     accepted: w::CatalogActivationReceipt,
 }
@@ -99,21 +74,6 @@ fn seed() -> Seed {
     let disk = Disk::new();
     let mut host = DesktopHost::open(&disk.0).unwrap();
     let access = host.authorize_window().unwrap();
-    let current = archive("Latest private editor");
-    let previous = archive("Unsaved in-memory backup");
-    let meta = match good(host_call(
-        &mut host,
-        &access,
-        1,
-        w::Command::ReplaceWorking {
-            expected_version: None,
-            current: b::Blob::new(current.clone()).unwrap(),
-            previous: b::Blob::new(previous.clone()).unwrap(),
-        },
-    )) {
-        w::Success::WorkingMetadata(m) => m,
-        _ => panic!("working"),
-    };
     let prefs = match good(host_call(
         &mut host,
         &access,
@@ -171,9 +131,6 @@ fn seed() -> Seed {
     drop(host);
     Seed {
         disk,
-        current,
-        previous,
-        meta,
         prefs,
         accepted,
     }
@@ -185,27 +142,7 @@ fn assert_editor(
     n: u64,
 ) -> w::Bootstrap {
     let boot = bootstrap(host, access, n);
-    assert_eq!(boot.working, seed.meta);
     assert_eq!(boot.preferences, seed.prefs);
-    for (offset, slot, expected) in [
-        (1, w::WorkingSlot::Current, &seed.current),
-        (2, w::WorkingSlot::Previous, &seed.previous),
-    ] {
-        match good(host_call(
-            host,
-            access,
-            n + offset,
-            w::Command::ReadWorking {
-                slot,
-                expected_version: seed.meta.version.clone(),
-            },
-        )) {
-            w::Success::WorkingArchive { archive, .. } => {
-                assert_eq!(&*archive, expected.as_slice())
-            }
-            x => panic!("read {x:?}"),
-        }
-    }
     boot
 }
 fn cancel(seed: &Seed) -> w::CatalogBackupCommand {
@@ -230,7 +167,7 @@ fn changed_source_opens_editor_only_and_exact_cancel_survives_retry_restart_with
     .unwrap();
     drop(old);
     let mut host = DesktopHost::open(&seed.disk.0)
-        .expect("catalog failure must not block working editor startup");
+        .expect("catalog failure must not block preference bootstrap");
     assert!(!host.catalog_available());
     let access = host.authorize_window().unwrap();
     let boot = assert_editor(&seed, &mut host, &access, 100);

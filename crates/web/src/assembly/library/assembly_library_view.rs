@@ -4,7 +4,6 @@ use crate::assembly::library::assembly_library_commit as bridge;
 use crate::assembly::library::assembly_library_topology as topology;
 use crate::assembly::library::assembly_library_topology::Change;
 use crate::assembly::library::assembly_library_topology::Proposal;
-use crate::platform::analysis::NativeAnalysisSession;
 use crate::platform::commit_lease::CommitLease;
 use crate::sources::identity::SourceInfo;
 use collagene_core::{
@@ -14,7 +13,7 @@ use collagene_core::{
 use collagene_model::Molecule;
 use leptos::prelude::*;
 use std::{
-    cell::{Cell, RefCell},
+    cell::Cell,
     rc::Rc,
     sync::{
         Arc,
@@ -39,10 +38,7 @@ pub fn AssemblyLibraryView(
     snapshot: Callback<(), Result<Workspace, String>>,
     validate: Callback<Workspace, Result<(), String>>,
     on_restore: Callback<Workspace>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     workspace_busy: RwSignal<bool>,
-    loaded: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     message: RwSignal<String>,
 ) -> impl IntoView {
     let review = RwSignal::new(None::<Arc<Review>>);
@@ -52,20 +48,12 @@ pub fn AssemblyLibraryView(
     let edit_locked = RwSignal::new(false);
     let generation = StoredValue::new_local(Rc::new(Cell::new(0u64)));
     let lease = StoredValue::new_local(Rc::new(CommitLease::default()));
-    let transaction = StoredValue::new_local(Rc::new(RefCell::new(
-        None::<crate::platform::storage::Transaction>,
-    )));
-    let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
+
     let alive = Arc::new(AtomicBool::new(true));
     let cancel = Callback::new(move |()| {
         generation.with_value(|value| value.set(value.get().wrapping_add(1)));
-        if let Some(worker) = worker.get_value() {
-            worker.close();
-        }
-        worker.set_value(None);
-        if let Some(tx) = transaction.with_value(|value| value.borrow().clone()) {
-            let _ = tx.abort();
-        } else if lease.with_value(|value| value.cancel_unstarted()) {
+
+        if lease.with_value(|value| value.cancel_unstarted()) {
             workspace_busy.set(false);
         }
         pending.set(false);
@@ -76,12 +64,7 @@ pub fn AssemblyLibraryView(
     on_cleanup(move || {
         cleanup_alive.store(false, Ordering::Relaxed);
         generation.with_value(|value| value.set(value.get().wrapping_add(1)));
-        if let Some(worker) = worker.get_value() {
-            worker.close();
-        }
-        if let Some(tx) = transaction.with_value(|value| value.borrow().clone()) {
-            let _ = tx.abort();
-        } else if lease.with_value(|value| value.cancel_unstarted()) {
+        if lease.with_value(|value| value.cancel_unstarted()) {
             workspace_busy.set(false);
         }
     });
@@ -217,18 +200,15 @@ pub fn AssemblyLibraryView(
             {
                 return Err("Staged library edit differs from the reviewed proposal.".into());
             }
-            let database = db
-                .get_value()
-                .ok_or("Browser recovery storage is unavailable; no edit was installed.")?;
-            let encoder = Rc::new(NativeAnalysisSession::new()?);
+
             let nonce = generation.get_value();
             let token = nonce.get().wrapping_add(1);
             let lock = lease.get_value();
             lock.acquire(token)?;
             nonce.set(token);
-            Ok((saved, frame, staged, database, encoder, nonce, token, lock))
+            Ok((saved, staged, nonce, token, lock))
         })();
-        let (saved, previous, staged, database, encoder, nonce, token, lock) = match prepared {
+        let (saved, staged, nonce, token, lock) = match prepared {
             Ok(value) => value,
             Err(error) => {
                 status.set(error);
@@ -236,11 +216,10 @@ pub fn AssemblyLibraryView(
             }
         };
         workspace_busy.set(true);
-        save_generation.update(|value| *value = value.wrapping_add(1));
-        worker.set_value(Some(encoder.clone()));
+
         pending.set(true);
-        status.set("Saving the reviewed edit, exact recovery snapshot and previous workspace in one transaction…".into());
-        let pending_transaction = transaction.get_value();
+        status.set("Applying the reviewed library edit…".into());
+
         let alive = apply_alive.clone();
         spawn_local(async move {
             let guard = || -> Result<(), String> {
@@ -250,22 +229,12 @@ pub fn AssemblyLibraryView(
                 current.run(saved.clone()).map(|_| ())
             };
             let record_hash = staged.record_hash.clone();
-            let result = crate::workspace::workspace_commit::persist(
-                &database,
-                staged.workspace,
-                previous,
-                validate,
-                encoder.clone(),
-                guard,
-                pending_transaction,
-            )
-            .await;
+            let result =
+                crate::workspace::workspace_commit::prepare(staged.workspace, validate, guard);
             match result {
                 Ok(frame) => {
-                    loaded.set(true);
                     message.set(format!("Library edit and exact recovery saved together. Recovery {} is available in library history. Scientific evidence must be recomputed.",record_hash.get(..12).unwrap_or(&record_hash)));
-                    // Durable success must reach App even if this panel closes
-                    // immediately after the transaction's commit event.
+                    // Install the complete, validated edit in one synchronous update.
                     on_restore.run(frame);
                 }
                 Err(error) => {
@@ -274,20 +243,19 @@ pub fn AssemblyLibraryView(
                     }
                 }
             }
-            encoder.close();
+
             if lock.release(token) {
                 workspace_busy.set(false);
             }
             if alive.load(Ordering::Relaxed) && nonce.get() == token {
                 pending.set(false);
-                worker.set_value(None);
             }
         });
     };
     view!{
         <super::primer_proposals::view::LibraryPrimerProposals draft=draft epoch=epoch
-            snapshot=snapshot validate=validate on_restore=on_restore db=db workspace_busy=workspace_busy
-            loaded=loaded save_generation=save_generation message=message/>
+            snapshot=snapshot validate=validate on_restore=on_restore workspace_busy=workspace_busy
+            message=message/>
         <details class="assembly-library-edit"><summary>"Edit source-bin layout and recover drafts"</summary>
         <p class="helper">"Add or reorder source bins. Review primers and junctions after changing adjacent parts."</p>
         <fieldset disabled=move||edit_locked.get() style="border:0;margin:0;padding:0;min-width:0">

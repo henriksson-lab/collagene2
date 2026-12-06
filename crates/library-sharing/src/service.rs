@@ -12,7 +12,7 @@ pub const MAX_FRAME_BYTES: usize = 128 * 1024 * 1024;
 const MAX_ARCHIVE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_SCHEMA_BYTES: usize = 8 << 20;
 const HEADER: usize = 42;
-const VERSION: u16 = 4;
+const VERSION: u16 = 5;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Request {
     WorkflowSchema {
@@ -362,19 +362,12 @@ impl Request {
                 selection,
             } => {
                 workspace.validate().map_err(error)?;
-                let selected = workspace
-                    .documents
-                    .iter()
-                    .find(|document| document.id == selection.document_id)
-                    .ok_or("Selected private document is unavailable.")?;
-                if selected.head != selection.revision
-                    || selected.head_event != selection.head_event
-                    || workspace.active_document != selection.document_id
-                {
-                    return Err("Selected private document changed.".into());
-                }
-                let archive = collagene_core::documents::workspace::save_workspace(&workspace)
+                validate_selection(&selection)?;
+                let projection = crate::project_private_document_closure(&workspace, &selection)
                     .map_err(error)?;
+                let archive =
+                    collagene_core::documents::workspace::save_workspace(&projection.workspace)
+                        .map_err(error)?;
                 Ok(Outcome::Captured { archive, selection })
             }
             Self::DecodeArchive {
@@ -556,6 +549,53 @@ mod tests {
     use collagene_core::documents::workspace::{self, WorkspaceAttachment};
     use collagene_design_exchange as sbol;
     use collagene_model::{Molecule, Topology};
+    #[test]
+    fn empty_and_incomplete_workflow_drafts_capture_without_a_scientific_protocol() {
+        use collagene_core::{
+            cloning::overlap::profiles::OverlapMethod,
+            planning::workflow::{BuilderMethod, Workflow, overlap},
+        };
+        let source = Molecule::dna(
+            "Source",
+            "AGTCCGATGCTACGTAGGACTTCAGACCTGTAGATCGTCA",
+            Topology::Linear,
+        )
+        .unwrap();
+        let workspace =
+            Workspace::from_documents("Current documents", vec![source.clone()], 0).unwrap();
+        let empty = Workflow::new("Unfinished assembly".into());
+        let mut incomplete = empty.clone();
+        let document = &workspace.documents[0];
+        incomplete
+            .capture(
+                &source,
+                document.id.clone(),
+                document.head_event.clone().unwrap(),
+                None,
+                false,
+            )
+            .unwrap();
+        incomplete.builder.as_mut().unwrap().method = Some(BuilderMethod::Overlap(
+            overlap::Settings::new(OverlapMethod::Gibson, 20),
+        ));
+        for draft in [empty, incomplete] {
+            let Outcome::WorkflowCaptured { workflow, bytes } = Request::CaptureWorkflow {
+                workspace: workspace.clone(),
+                workflow: draft,
+            }
+            .execute()
+            .unwrap() else {
+                panic!("expected a persisted draft");
+            };
+            assert!(workflow.plan.steps.is_empty());
+            let decoded = Workflow::decode(&bytes).unwrap();
+            assert_eq!(
+                decoded.fingerprint().unwrap(),
+                workflow.fingerprint().unwrap()
+            );
+            assert_eq!(decoded.components.len(), workflow.components.len());
+        }
+    }
     #[test]
     fn native_publication_recomputes_review_and_preserves_private_source() {
         let raw=br#"{"@context":{"sbol":"http://sbols.org/v3#"},"@graph":[{"@id":"https://example.test/c","@type":"sbol:Component","sbol:hasNamespace":{"@id":"https://example.test"},"sbol:type":[{"@id":"https://identifiers.org/SBO:0000251"},{"@id":"http://identifiers.org/SO:0000987"}],"sbol:hasSequence":{"@id":"https://example.test/s"}},{"@id":"https://example.test/s","@type":"sbol:Sequence","sbol:hasNamespace":{"@id":"https://example.test"},"sbol:encoding":{"@id":"https://identifiers.org/edam:format_1207"},"sbol:elements":"AGTCCGATGCTACGTAGGACTTCA"},{"@id":"https://example.test/private-activity","@type":"https://example.test/Activity","https://example.test/note":"PRIVATE-NEVER-PUBLISHED"}]}"#.to_vec();

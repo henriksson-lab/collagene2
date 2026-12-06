@@ -26,23 +26,9 @@ fn frame(raw: &[u8]) -> Vec<u8> {
     b.extend_from_slice(raw);
     b
 }
-fn metadata(current: &[u8], previous: Option<&[u8]>) -> WorkingMetadata {
-    WorkingMetadata {
-        version: Some(Digest::of(b"independent pair version")),
-        current: Some(SlotMetadata {
-            archive_hash: Digest::of(current),
-            bytes: current.len() as u64,
-        }),
-        previous: previous.map(|p| SlotMetadata {
-            archive_hash: Digest::of(p),
-            bytes: p.len() as u64,
-        }),
-    }
-}
-
 #[test]
 fn desktop_frames_reject_wrong_namespace_versions_corruption_and_length_before_decode() {
-    let r = request(Command::WorkingMetadata);
+    let r = request(Command::ReadPreferences);
     let b = encode_request(&r).unwrap();
     assert_eq!(&b[..4], b"DTQ\0");
     assert_eq!(decode_request(&b).unwrap(), r);
@@ -70,74 +56,7 @@ fn desktop_frames_reject_wrong_namespace_versions_corruption_and_length_before_d
 }
 
 #[test]
-fn caller_previous_working_archive_is_bound_independently_and_read_cas_is_exact() {
-    // These are deliberately opaque byte fixtures: native host/loaders, not IPC,
-    // establish valid workspace contents and scientific ancestry.
-    let current = b"new current native archive";
-    let previous = b"caller's independent previous archive";
-    let r = request(Command::ReplaceWorking {
-        expected_version: None,
-        current: Blob::new(current.to_vec()).unwrap(),
-        previous: Blob::new(previous.to_vec()).unwrap(),
-    });
-    let reply = response(
-        &r,
-        Outcome::Success(Success::WorkingMetadata(metadata(current, Some(previous)))),
-    );
-    reply.validate_for(&r).unwrap();
-    assert_eq!(
-        decode_response_for(&encode_response(&reply).unwrap(), &r).unwrap(),
-        reply
-    );
-    let mut duplicated = reply.clone();
-    let Outcome::Success(Success::WorkingMetadata(m)) = &mut duplicated.outcome else {
-        unreachable!()
-    };
-    m.previous = metadata(current, None).current;
-    assert_eq!(duplicated.validate_for(&r), Err(Error::Mismatch));
-    let version = Digest::of(b"pinned pair");
-    let read = request(Command::ReadWorking {
-        slot: WorkingSlot::Previous,
-        expected_version: Some(version.clone()),
-    });
-    let good = response(
-        &read,
-        Outcome::Success(Success::WorkingArchive {
-            slot: WorkingSlot::Previous,
-            version: version.clone(),
-            archive: Blob::new(previous.to_vec()).unwrap(),
-        }),
-    );
-    good.validate_for(&read).unwrap();
-    let wrong = response(
-        &read,
-        Outcome::Success(Success::WorkingArchive {
-            slot: WorkingSlot::Current,
-            version,
-            archive: Blob::new(current.to_vec()).unwrap(),
-        }),
-    );
-    assert_eq!(wrong.validate_for(&read), Err(Error::Mismatch));
-    assert!(
-        request(Command::SaveCurrent {
-            expected_version: None,
-            archive: Blob::new(vec![]).unwrap()
-        })
-        .validate()
-        .is_err()
-    );
-    assert!(
-        SlotMetadata {
-            archive_hash: Digest::of(b"x"),
-            bytes: (MAX_ARCHIVE_BYTES + 1) as u64
-        }
-        .validate()
-        .is_err()
-    );
-}
-
-#[test]
-fn working_and_preference_conflicts_cannot_cross_scopes_or_claim_unchanged_versions() {
+fn preference_conflicts_cannot_claim_unchanged_versions() {
     let old = Digest::of(b"old version");
     let bytes = Blob::new(b"small view prefs".to_vec()).unwrap();
     let r = request(Command::SavePreferences {
@@ -156,13 +75,6 @@ fn working_and_preference_conflicts_cannot_cross_scopes_or_claim_unchanged_versi
     )
     .validate_for(&r)
     .unwrap();
-    let wrong = response(
-        &r,
-        Outcome::Failure(Failure::Conflict {
-            current: Conflict::Working(metadata(b"workspace", None)),
-        }),
-    );
-    assert_eq!(wrong.validate_for(&r), Err(Error::Mismatch));
     let stale = response(
         &r,
         Outcome::Failure(Failure::Conflict {
@@ -224,9 +136,9 @@ fn small_control_path_checks_whole_control_and_reports_commit_too_late_honestly(
     let mut oversized = bytes[HEADER_BYTES..].to_vec();
     oversized.resize(MAX_CONTROL_BYTES + 1, 0);
     assert_eq!(decode_control(&frame(&oversized)), Err(Error::TooLarge));
-    let normal = request(Command::SaveCurrent {
-        expected_version: None,
-        archive: Blob::new(vec![1; 4096]).unwrap(),
+    let normal = request(Command::ExportFile {
+        suggested_name: Text::new("sequence.gb").unwrap(),
+        bytes: Blob::new(vec![1; 4096]).unwrap(),
     });
     let mut raw = encode_request(&normal).unwrap();
     assert_eq!(decode_control(&raw).unwrap(), None);

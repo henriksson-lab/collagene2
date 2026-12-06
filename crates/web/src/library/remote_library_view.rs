@@ -233,7 +233,9 @@ pub fn RemoteLibraryPane(
     on_local_change: Callback<()>,
     on_open: Callback<
         crate::library::library_view::Opened,
-        crate::library::library_view::LocalResult<crate::library::library_view::LocalDocument>,
+        crate::library::library_view::LocalResult<
+            crate::library::persistence::record::LocalDocument,
+        >,
     >,
 ) -> impl IntoView {
     let client = StoredValue::new_local(client);
@@ -329,7 +331,9 @@ fn RemoteStorePane(
     on_local_change: Callback<()>,
     on_open: Callback<
         crate::library::library_view::Opened,
-        crate::library::library_view::LocalResult<crate::library::library_view::LocalDocument>,
+        crate::library::library_view::LocalResult<
+            crate::library::persistence::record::LocalDocument,
+        >,
     >,
 ) -> impl IntoView {
     let client = StoredValue::new_local(client);

@@ -263,18 +263,58 @@ fn selected(payload: &store::Payload) -> Result<NativePin> {
             if d.head != pin.revision.as_str() || d.head_event != pin.head_event {
                 return Err(Error::Native);
             }
-            Ok(NativePin::Workspace(Selection {
+            let selection = Selection {
                 document_id: d.id.clone(),
                 revision: d.head.clone(),
                 head_event: d.head_event.clone(),
-            }))
+            };
+            if payload.sharing == Some(store::WorkspaceSharing::PrivateDocumentClosure) {
+                let inventory = sharing::inspect_private_document_closure(&frame, &selection)
+                    .map_err(|_| Error::Native)?;
+                if frame.active_document != selection.document_id
+                    || frame.documents.len() != inventory.document_heads.len()
+                    || frame.documents.iter().any(|doc| {
+                        inventory.document_heads.get(&doc.id).is_none_or(|head| {
+                            head.revision != doc.head || head.head_event != doc.head_event
+                        }) || !doc.undo.is_empty()
+                            || !doc.redo.is_empty()
+                            || !doc.undo_events.is_empty()
+                            || !doc.redo_events.is_empty()
+                    })
+                    || frame
+                        .revisions
+                        .keys()
+                        .cloned()
+                        .collect::<std::collections::BTreeSet<_>>()
+                        != inventory.revisions
+                    || frame
+                        .history
+                        .iter()
+                        .map(|event| event.id.clone())
+                        .collect::<std::collections::BTreeSet<_>>()
+                        != inventory.events
+                    || !frame.candidates.is_empty()
+                    || frame.active_candidate.is_some()
+                    || frame
+                        .attachments
+                        .keys()
+                        .cloned()
+                        .collect::<std::collections::BTreeSet<_>>()
+                        != inventory.attachments
+                {
+                    return Err(Error::Native);
+                }
+            }
+            Ok(NativePin::Workspace(selection))
         }
     }
 }
-/// Private full workspaces stay local; sharing describes archive scope, never
-/// permission to publish it. Queueing separately derives a precise closure.
+/// Persist one private record/dependency closure, including exact private source
+/// evidence. Queueing separately derives its permitted public closure.
 pub fn private_workspace(frame: &Workspace, pin: &Selection) -> Result<store::Payload> {
-    let bytes = workspace::save_workspace(frame).map_err(|_| Error::Native)?;
+    let projection =
+        sharing::project_private_document_closure(frame, pin).map_err(|_| Error::Native)?;
+    let bytes = workspace::save_workspace(&projection.workspace).map_err(|_| Error::Native)?;
     let payload = store::Payload {
         kind: store::PayloadKind::WorkspaceArchive,
         archive_hash: store::Digest::parse(wire::Digest::of(&bytes).as_str())?,
@@ -284,7 +324,7 @@ pub fn private_workspace(frame: &Workspace, pin: &Selection) -> Result<store::Pa
             revision: store::Digest::parse(pin.revision.clone())?,
             head_event: pin.head_event.clone(),
         }),
-        sharing: Some(store::WorkspaceSharing::ExplicitWholeWorkspace),
+        sharing: Some(store::WorkspaceSharing::PrivateDocumentClosure),
     };
     selected(&payload)?;
     Ok(payload)

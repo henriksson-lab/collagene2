@@ -22,7 +22,7 @@ use collagene_core::{
 };
 use leptos::prelude::*;
 use std::{
-    cell::{Cell, RefCell},
+    cell::Cell,
     collections::BTreeSet,
     rc::Rc,
     sync::{
@@ -61,10 +61,7 @@ pub(crate) fn LibraryPrimerProposals(
     snapshot: Callback<(), Result<Workspace, String>>,
     validate: Callback<Workspace, Result<(), String>>,
     on_restore: Callback<Workspace>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     workspace_busy: RwSignal<bool>,
-    loaded: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     message: RwSignal<String>,
 ) -> impl IntoView {
     let selected = RwSignal::new(BTreeSet::<String>::new());
@@ -81,9 +78,6 @@ pub(crate) fn LibraryPrimerProposals(
     let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let nonce = StoredValue::new_local(Rc::new(Cell::new(0u32)));
     let lease = StoredValue::new_local(Rc::new(CommitLease::default()));
-    let transaction = StoredValue::new_local(Rc::new(RefCell::new(
-        None::<crate::platform::storage::Transaction>,
-    )));
     let alive = Arc::new(AtomicBool::new(true));
     let guard = Callback::new(move |saved: Arc<Capture>| {
         draft.with_untracked(|draft| {
@@ -108,9 +102,7 @@ pub(crate) fn LibraryPrimerProposals(
             worker.close();
         }
         worker.set_value(None);
-        if let Some(tx) = transaction.with_value(|t| t.borrow().clone()) {
-            let _ = tx.abort();
-        } else if lease.with_value(|l| l.cancel_unstarted()) {
+        if lease.with_value(|l| l.cancel_unstarted()) {
             workspace_busy.set(false);
         }
         capture.set(None);
@@ -333,12 +325,9 @@ pub(crate) fn LibraryPrimerProposals(
             let live = worker
                 .get_value()
                 .ok_or("Primer session expired; propose again.")?;
-            let database = db
-                .get_value()
-                .ok_or("Browser recovery storage is unavailable.")?;
-            Ok::<_, String>((saved, decisions, frame, live, database))
+            Ok::<_, String>((saved, decisions, frame, live))
         })();
-        let (saved, decisions, frame, live, database) = match prepared {
+        let (saved, decisions, frame, live) = match prepared {
             Ok(value) => value,
             Err(error) => {
                 status.set(error);
@@ -351,7 +340,7 @@ pub(crate) fn LibraryPrimerProposals(
         pending.set(true);
         status.set("Checking accepted changes…".into());
         let lock = lease.get_value();
-        let pending_transaction = transaction.get_value();
+
         spawn_local(async move {
             let result = async {
                 let reply = ask(
@@ -388,12 +377,9 @@ pub(crate) fn LibraryPrimerProposals(
                     &proposal,
                     &saved.fingerprint,
                 )?;
-                let encoder = Rc::new(NativeAnalysisSession::new()?);
                 lock.acquire(u64::from(token))?;
                 workspace_busy.set(true);
-                save_generation.update(|value| *value = value.wrapping_add(1));
-                // Cancellation now aborts the same transaction as layout edits.
-                worker.set_value(Some(encoder.clone()));
+
                 let check = || {
                     if !alive.load(Ordering::Relaxed) || generation.get() != token {
                         return Err("Application cancelled.".into());
@@ -401,17 +387,8 @@ pub(crate) fn LibraryPrimerProposals(
                     guard.run(saved.clone())?;
                     saved.workspace_current(&snapshot.run(())?)
                 };
-                let result = crate::workspace::workspace_commit::persist(
-                    &database,
-                    staged.workspace,
-                    previous,
-                    validate,
-                    encoder.clone(),
-                    check,
-                    pending_transaction,
-                )
-                .await;
-                encoder.close();
+                let result =
+                    crate::workspace::workspace_commit::prepare(staged.workspace, validate, check);
                 if lock.release(u64::from(token)) {
                     workspace_busy.set(false);
                 }
@@ -421,7 +398,6 @@ pub(crate) fn LibraryPrimerProposals(
             live.close();
             match result {
                 Ok(frame) => {
-                    loaded.set(true);
                     message.set("Reviewed library primers and exact recovery saved. Recheck the selected assemblies before use.".into());
                     on_restore.run(frame);
                 }

@@ -1,6 +1,6 @@
 //! workspace ownership boundary.
 #[cfg(target_arch = "wasm32")]
-pub(crate) mod autosave;
+pub(crate) mod drafts;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod clipboard;
 #[cfg(any(target_arch = "wasm32", test))]

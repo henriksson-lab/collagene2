@@ -107,7 +107,7 @@ async fn selected_saved_pcr_closure_replays_fromrun_without_private_documents_or
     .unwrap();
     let secret_revision = secret.revision();
     let frame = Workspace::from_documents(
-        "Private local working archive",
+        "Private source archive",
         vec![source.clone(), target.clone(), secret],
         0,
     )
@@ -175,17 +175,20 @@ async fn selected_saved_pcr_closure_replays_fromrun_without_private_documents_or
         document: document.id.clone(),
         revision: document.head.id.clone(),
     };
-    let working_path = root.0.join("working.sqlite");
-    let working_before = std::fs::read(&working_path).unwrap();
+    let preferences_path = root.0.join("preferences.sqlite");
+    let preferences_before = std::fs::read(&preferences_path).unwrap();
     let session = create(&root.0, &[pin]).unwrap();
     assert_eq!(
-        std::fs::read(&working_path).unwrap(),
-        working_before,
-        "read-only MCP preload must preserve the live desktop working store"
+        std::fs::read(&preferences_path).unwrap(),
+        preferences_before,
+        "read-only MCP preload must preserve the live desktop preference store"
     );
     let inventory = session.preloaded[0].inventory.as_ref().unwrap();
     assert!(!inventory.revisions.contains(&secret_revision));
-    assert!(inventory.omitted.documents >= 1);
+    assert_eq!(
+        inventory.omitted.documents, 0,
+        "Stored records already contain their dependency closure"
+    );
     let workspace = session.preloaded[0].receipt["workspace"].clone();
     let reference = json!({"id":workspace["id"],"revision":workspace["revision"]});
     let (a, b) = tokio::io::duplex(65536);
@@ -262,10 +265,10 @@ async fn bare_native_snapshot_is_literal_and_failed_exact_selection_never_serves
         document: document.id.clone(),
         revision: document.head.id.clone(),
     };
-    // A GUI working database can contain unsaved private work. The MCP factory
+    // The GUI preference database is independent. The MCP factory
     // must not even open it (the sentinel is intentionally not SQLite).
-    drop(desktop); // Close this fixture's real working store before replacing it.
-    let working_path = root.0.join("working.sqlite");
+    drop(desktop); // Close this fixture's preference store before replacing it.
+    let preferences_path = root.0.join("preferences.sqlite");
     let mut options = std::fs::OpenOptions::new();
     options.write(true).truncate(true);
     #[cfg(unix)]
@@ -274,15 +277,15 @@ async fn bare_native_snapshot_is_literal_and_failed_exact_selection_never_serves
         options.mode(0o600);
     }
     use std::io::Write;
-    let mut working = options.open(&working_path).unwrap();
-    working
-        .write_all(b"private unsaved GUI recovery sentinel")
+    let mut preferences = options.open(&preferences_path).unwrap();
+    preferences
+        .write_all(b"private GUI preference sentinel")
         .unwrap();
-    drop(working);
+    drop(preferences);
     let session = create(&root.0, &[pin.clone()]).unwrap();
     assert_eq!(
-        std::fs::read(&working_path).unwrap(),
-        b"private unsaved GUI recovery sentinel"
+        std::fs::read(&preferences_path).unwrap(),
+        b"private GUI preference sentinel"
     );
     assert!(session.preloaded[0].inventory.is_none());
     let bad = NativeSelection {

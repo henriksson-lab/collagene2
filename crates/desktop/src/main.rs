@@ -96,7 +96,7 @@ impl NativeState {
             .sync
             .as_ref()
             .ok_or_else(|| {
-                "Saved library is unavailable; working-editor autosave remains available."
+                "Saved library is unavailable. Restart after resolving the saved catalog."
                     .to_owned()
             })?
             .lock()
@@ -220,7 +220,7 @@ fn sync_failure(request: &sync::RequestEnvelope, cancelled: bool) -> sync::Respo
 fn catalog_admission_error(error: catalog_gate::Error) -> String {
     match error {
         catalog_gate::Error::Busy=>"A saved-library operation is in progress. Wait for it to finish before switching libraries.".into(),
-        catalog_gate::Error::PendingRestart=>"Saved-library access is paused. Check library recovery status before saving or synchronizing; working-editor autosave remains available.".into(),
+        catalog_gate::Error::PendingRestart=>"Saved-library access is paused. Check library recovery status before saving or synchronizing. Restart after resolving the saved catalog.".into(),
         catalog_gate::Error::Unavailable=>"Saved-library admission is unavailable. Retain local work and restart Collagene.".into(),
     }
 }
@@ -320,7 +320,7 @@ async fn collagene_rpc(
     if bytes.len() > limit {
         return Err("Native request exceeds its binary protocol limit.".into());
     }
-    // Backup/recovery tag12 has its own scoped dispatcher. The legacy small
+    // Backup/recovery tag7 has its own scoped dispatcher. The small
     // control decoder accepts only Cancel/Status and must not see that tag.
     if !syncing && !backing_up {
         if let Some(response) = state
@@ -331,9 +331,9 @@ async fn collagene_rpc(
             return bounded_response(response, response_limit);
         }
     }
-    // Remote HTTPS and local working-file writes have separate admission lanes
+    // Remote HTTPS and local record writes have separate admission lanes
     // and separate host mutexes. Their shared catalog uses immutable-head and
-    // checkpoint CAS, so network latency cannot stop local working-file saves.
+    // checkpoint CAS, so network latency cannot stop local record saves.
     let exporting = !syncing && collagene_desktop_protocol::export_request_hint(bytes);
     let lease = JobLease::acquire(if backing_up {
         &state.backup_active

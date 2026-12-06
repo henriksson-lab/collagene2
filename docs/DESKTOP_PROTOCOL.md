@@ -7,7 +7,7 @@ existing native document/workspace formats. No JSON integer-array transport,
 filesystem path, actor claim, window credential or network command is introduced.
 
 The trusted host supplies window access, the owned repository/profile root and
-the local library scope out of band. Bootstrap returns working-editor metadata and an optional genuine host-derived
+the local library scope out of band. Bootstrap returns view preferences and an optional genuine host-derived
 `LabContext`, together with catalog availability. Supplying an identifier in a
 request does not grant access. This
 crate is portable Rust/serde and contains no Tauri, SQLite, native filesystem,
@@ -20,7 +20,7 @@ Frames use a separate namespace from browser/server library and sync traffic:
 | Bytes | Meaning |
 | --- | --- |
 | 0–3 | `DTQ\0` request or `DTR\0` response |
-| 4–5 | little-endian schema, current **5** |
+| 4–5 | little-endian schema, current **7** |
 | 6–9 | little-endian payload length |
 | 10–41 | BLAKE3 of postcard payload bytes |
 | 42 onward | postcard payload, with no trailing data |
@@ -29,9 +29,8 @@ Only the current schema is accepted. Commands and replies share this schema;
 unsupported development versions are rejected. Response encoding binds the
 exchange and operation IDs to the actual request.
 
-The request payload limit is 129 MiB, allowing two independently supplied native
-64 MiB workspaces plus bounded metadata. Responses are limited to 65 MiB, working
-slots to 64 MiB each, and view preferences to 1,024 bytes. Custom bounded byte,
+The request payload limit is 66 MiB. Responses are limited to 65 MiB and view
+preferences to 1,024 bytes. Custom bounded byte,
 string and collection DTOs are reused from the library protocol. Framing,
 version, direction, declared length, checksum and complete consumption are checked
 before a typed request is executed. Byte integrity does not establish native
@@ -44,34 +43,23 @@ window/actor assertion accepted from the byte body.
 
 ## Commands
 
-- `Bootstrap`: local library context, current/previous working metadata and view
-  preferences.
-- `Library`: existing bounded ordinary local folder/document requests. Results
-  preserve typed library successes and domain failures. They are dispatched only
-  against the host's owned offline repository, not a client-selected database.
-- `WorkingMetadata` and `ReadWorking`: inspect current/previous slots and read a
-  slot, optionally pinned to the known working-pair version.
-- `SaveCurrent`: save a native workspace with expected pair-version CAS; the
-  native storage policy controls current/previous rotation.
-- `ReplaceWorking`: supply **both** current and caller-selected previous native
-  archives under one expected pair version. These are independent byte bodies;
-  the previous body must never silently become another copy of current.
-- `RecoverPrevious`: explicitly recover under an exact known pair-version pin.
+- `Bootstrap`: local library context, catalog availability and view preferences.
+- `Library`: bounded local folder/document requests, including record imports and
+  revision saves. They target the host's owned repository, not a caller-selected
+  database. Durable native operation receipts make exact write retries idempotent.
 - `ReadPreferences`/`SavePreferences`: independent bounded preferences version/CAS.
 - `Cancel`/`OperationStatus`: window-scoped operation control; no data/profile
   selector or unrestricted host command is carried.
 
-Working metadata is `{version, current, previous}`; each present slot includes
-its exact archive hash and byte count. A present slot requires a version. An
-initialized empty pair may also have a version, depending on native storage.
-Preferences have their own `{version, bytes}` and do not share working-pair CAS.
+Preferences have their own `{version, bytes}` and compare-and-swap precondition.
 An uninitialized preference value has no version and empty bytes; explicit
-clearing may produce a versioned empty value.
+clearing can produce a versioned empty value. A conflict returns the current
+preference metadata rather than overwriting another window's settings.
 
-The expected version on a write is a compare-and-swap precondition, not a request
-to overwrite whatever is current. Working and preference conflicts carry their
-current typed metadata separately. Replies for Save/Replace bind returned slot
-hashes/sizes to the supplied bodies. Read replies bind slot and requested version.
+There are no automatic whole-workspace save or previous-slot recovery commands.
+Explicit workspace files remain supported by the native archive services. The
+frontend pending queue stores prepared individual record mutations, not sessions.
+
 Local library replies retain ordinary document/folder IDs, archive descriptors,
 revision parents, metadata generations and page snapshots.
 
@@ -94,13 +82,13 @@ durable remote mutation receipts or scientific verification.
 `decode_control` is a deliberately narrow fast path. It checks the request
 namespace/version/exact declared size and borrows only the exchange ID, operation
 ID and command tag. For normal jobs it returns `None` immediately, without
-decoding/allocating a possible 128 MiB archive pair or hashing that entire body.
+decoding/allocating a possible large record payload or hashing that entire body.
 **None is not normal-request validation**: the ordinary host path must still call
 `decode_request`, which verifies the full checksum and payload before execution.
 
 For Cancel/Status tags the complete frame must be at most 1 KiB. Its checksum and
 full typed command are verified before `Some(ControlRequest)` is returned. This
-lets native control dispatch run before a working-archive host mutex while
+lets native control dispatch run before the ordinary native host mutex while
 preserving all validation required to perform a control action.
 
 ## Native and security boundary
@@ -108,28 +96,21 @@ preserving all validation required to perform a control action.
 Only the actual native host can bind a message to WindowAccess and its configured
 profile. Native document/archive loaders still check formats, expansion limits,
 exact history/events and source ancestry. Imported metadata, operation status,
-hashes and IPC success do not bootstrap reusable physical material. Working data
-and caller-provided backups require those same loaders before being committed.
+hashes and IPC success do not bootstrap reusable physical material. Record payloads
+and explicit imported archives require the corresponding native loaders.
 
-Failures distinguish bounded public Invalid messages, working/preferences
-conflicts, cancellation, service unavailability and typed local library failures.
+Failures distinguish bounded public Invalid messages, preference conflicts, cancellation, service unavailability and typed local library failures.
 They carry no raw database errors, paths, authentication material or arbitrary
 host execution instructions. Preferences are a small opaque view-data payload,
 not a replacement for native archives or a credential storage API.
 
 ## Source fixtures and integration status
 
-Focused fixtures cover namespace/version/length/checksum rejection, caller-owned
-previous bytes independently bound from current, read/version conflicts, isolated
-preference CAS, cancellation at Committing, small-control limits, hostile ID
-lengths, required full validation after a normal fast-path result, and unrelated
-library conflicts/operation IDs failing reply binding.
-
-The desktop host and browser bridge are separate work owned by their respective
-adapters. No builds, existing source changes, root manifest or lockfile edits were
-performed by this worker; the parent coordinates native/WASM validation and
-registration. Adding this protocol alone does not enable a Tauri application or
-claim completed offline/remote-sync integration.
+Fixtures cover frame namespace/version/length/checksum rejection, preference CAS,
+cancellation at Committing, small-control limits, hostile identifiers and exact
+library reply/operation binding. The coordinated native/WASM checks and installed
+GUI review are recorded separately; this document does not establish acceptance
+of the per-record autosave integration.
 
 ## Saved catalog backup lane
 

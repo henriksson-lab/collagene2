@@ -29,9 +29,9 @@ Live validation pages all sites, uncovered ranges, insertions/calls and per-read
 columns. Reference navigation retains exact base ranges or insertion carets; read
 navigation opens current call coordinates with the stored/original mappings kept
 visible. Historical sources fork without rewinding heads. Saving recomputes in a
-private worker, validates the response token and live workspace, then commits current
-and previous recovery states in one cancellable IndexedDB transaction. A failed or
-cancelled capture installs no partial check. Positive reports are not restored by
+private worker and validates the response token and live workspace before installing
+the complete result in the editor. A failed or cancelled preparation installs no
+partial check. Associated record content then enters the [durable save queue](RECORD_SAVING.md). Positive reports are not restored by
 loading native files, JSON or UI state.
 
 Five core fixture groups, two binary worker cases and two real MCP SDK groups passed,

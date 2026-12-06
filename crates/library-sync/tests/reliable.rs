@@ -27,7 +27,7 @@ fn request(n: u8, expected_lab: wire::LabId, operation: MutationOperation) -> Re
 fn frame(raw: &[u8]) -> Vec<u8> {
     let mut b = vec![];
     b.extend_from_slice(b"CSQ\0");
-    b.extend_from_slice(&2u16.to_le_bytes());
+    b.extend_from_slice(&SCHEMA_VERSION.to_le_bytes());
     b.extend_from_slice(&(raw.len() as u32).to_le_bytes());
     b.extend_from_slice(blake3::hash(raw).as_bytes());
     b.extend_from_slice(raw);
@@ -35,7 +35,7 @@ fn frame(raw: &[u8]) -> Vec<u8> {
 }
 
 #[test]
-fn sync_namespace_bounds_and_malformed_frames_do_not_alias_library_v1() {
+fn sync_namespace_bounds_and_malformed_frames_do_not_alias_library_frames() {
     let request = RequestEnvelope {
         request_id: 1,
         expected_lab: wire::LabId::new("lab-00000000000000000000000000000001").unwrap(),
@@ -61,14 +61,17 @@ fn sync_namespace_bounds_and_malformed_frames_do_not_alias_library_v1() {
     *corrupted.last_mut().unwrap() ^= 1;
     assert_eq!(decode_request(&corrupted), Err(Error::Integrity));
     let mut future = bytes.clone();
-    future[4..6].copy_from_slice(&3u16.to_le_bytes());
-    assert_eq!(decode_request(&future), Err(Error::Version(3)));
+    future[4..6].copy_from_slice(&(SCHEMA_VERSION + 1).to_le_bytes());
+    assert_eq!(
+        decode_request(&future),
+        Err(Error::Version(SCHEMA_VERSION + 1))
+    );
     let mut trailing = bytes[HEADER_BYTES..].to_vec();
     trailing.push(0);
     assert_eq!(decode_request(&frame(&trailing)), Err(Error::Malformed));
     let mut huge = vec![0; HEADER_BYTES];
     huge[..4].copy_from_slice(b"CSQ\0");
-    huge[4..6].copy_from_slice(&2u16.to_le_bytes());
+    huge[4..6].copy_from_slice(&SCHEMA_VERSION.to_le_bytes());
     huge[6..10].copy_from_slice(&((MAX_MESSAGE_BYTES + 1) as u32).to_le_bytes());
     assert_eq!(decode_request(&huge), Err(Error::TooLarge));
     let mut huge_reply = huge;

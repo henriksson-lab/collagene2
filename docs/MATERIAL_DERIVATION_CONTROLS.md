@@ -36,12 +36,11 @@ original workspace fingerprint. `validate_received(installed, decoded)` checks
 the native context/source/archive receipt and equality with the actual received
 archive. This is **receipt validation, not transaction completion**.
 
-The integrated UI rechecks the current source/choice and workspace before worker
-dispatch, before persistence, and before visible apply; it then atomically stores
-current and previous recovery frames using existing cancellation/rollback rules.
-Only after that transaction succeeds does the integrated panel open the product and report success.
-Cancellation or failed persistence must leave the reference preview and original
-workspace unchanged. Findings and inherited incompleteness remain visible.
+The integrated UI rechecks the current source, choice and workspace before native
+preparation and visible installation. Cancellation, invalid data or a stale result
+leave the original editor state intact. A successful installation opens the product;
+its durable record-save status is reported separately by the automatic queue.
+Findings and inherited incompleteness remain visible.
 
 Five native fixture groups cover source/epoch/oligo/geometry invalidation,
 validated receipt versus uncommitted workspace, explicit derived origins, and

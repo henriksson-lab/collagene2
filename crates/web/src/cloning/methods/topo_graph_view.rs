@@ -237,23 +237,18 @@ pub fn GraphCaptureControls(
     validate: Callback<Workspace, Result<(), String>>,
     on_restore: Callback<Workspace>,
     epoch: RwSignal<u64>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     workspace_busy: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     message: RwSignal<String>,
 ) -> impl IntoView {
     use crate::cloning::methods::topo_graph_model::CaptureKind;
     use crate::cloning::methods::topo_graph_model::Scope;
-    use std::cell::{Cell, RefCell};
+    use std::cell::Cell;
     let name = RwSignal::new(String::new());
     let prefix = RwSignal::new("0".to_string());
     let status = RwSignal::new(String::new());
     let pending = RwSignal::new(false);
     let nonce = StoredValue::new_local(Rc::new(Cell::new(0u64)));
     let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
-    let tx = StoredValue::new_local(Rc::new(RefCell::new(
-        None::<crate::platform::storage::Transaction>,
-    )));
     let lease = StoredValue::new_local(Rc::new(
         crate::platform::commit_lease::CommitLease::default(),
     ));
@@ -264,20 +259,11 @@ pub fn GraphCaptureControls(
         if let Some(w) = worker.get_value() {
             w.close();
         }
-        if let Some(transaction) = tx.with_value(|t| t.borrow().clone()) {
-            let _ = transaction.abort();
-        } else if lease.with_value(|l| l.cancel_unstarted()) {
+        if lease.with_value(|l| l.cancel_unstarted()) {
             workspace_busy.set(false);
         }
     });
     let cancel = move |_| {
-        if let Some(transaction) = tx.with_value(|t| t.borrow().clone()) {
-            status.set(match transaction.abort() {
-                Ok(()) => "Save cancellation requested; waiting for storage.".into(),
-                Err(e) => e,
-            });
-            return;
-        }
         nonce.with_value(|n| n.set(n.get().wrapping_add(1)));
         if let Some(w) = worker.get_value() {
             w.close();
@@ -287,7 +273,7 @@ pub fn GraphCaptureControls(
             workspace_busy.set(false);
         }
         pending.set(false);
-        status.set("Graph save cancelled before storage.".into());
+        status.set("Graph save cancelled.".into());
     };
     let save_alive = alive.clone();
     let save = Callback::new(move |kind: CaptureKind| {
@@ -299,18 +285,14 @@ pub fn GraphCaptureControls(
             candidate.guard.run(())?;
             let frame = snapshot.run(())?;
             let scope = Scope::capture(&frame, &candidate.request, epoch.get_untracked())?;
-            let database = db
-                .get_value()
-                .ok_or("Workspace recovery storage is unavailable")?;
             Ok((
                 candidate,
                 frame,
                 scope,
-                database,
                 Rc::new(NativeAnalysisSession::new()?),
             ))
         })();
-        let (candidate, frame, scope, database, w) = match prepared {
+        let (candidate, frame, scope, w) = match prepared {
             Ok(v) => v,
             Err(e) => {
                 status.set(e);
@@ -326,11 +308,10 @@ pub fn GraphCaptureControls(
             return;
         }
         workspace_busy.set(true);
-        save_generation.update(|g| *g = g.wrapping_add(1));
+
         pending.set(true);
         worker.set_value(Some(w.clone()));
-        tx.with_value(|t| *t.borrow_mut() = None);
-        let pending_tx = tx.get_value();
+
         let alive = save_alive.clone();
         spawn_local(async move {
             let scope = Arc::new(scope);
@@ -354,7 +335,7 @@ pub fn GraphCaptureControls(
                 result.receipt.validate_binding(&scope.context_revision).map_err(|e|e.to_string())?;
                 if result.receipt.source_workspace_fingerprint!=scope.fingerprint{return Err("Graph capture source workspace changed".into());}
                 let saved_name=result.receipt.summary.name.clone();
-                let next=crate::workspace::workspace_commit::persist(&database,result.workspace,frame,validate,w.clone(),guard,pending_tx).await?;
+                let next=crate::workspace::workspace_commit::prepare(result.workspace, validate, guard)?;
                 if message.try_get_untracked().is_some(){on_restore.run(next);message.set(format!("Graph saved: {saved_name}. Select it under saved graph source to continue. No sequence document was replaced."));}
                 Ok::<_,String>(())
             }.await;

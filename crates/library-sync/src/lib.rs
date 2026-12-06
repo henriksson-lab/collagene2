@@ -8,7 +8,7 @@ use library::{
     PayloadKind, RevisionId, RevisionSummary, Text, WorkspaceSharing,
 };
 use serde::{Deserialize, Serialize};
-pub const SCHEMA_VERSION: u16 = 2;
+pub const SCHEMA_VERSION: u16 = 3;
 pub const HEADER_BYTES: usize = 42;
 pub const MAX_MESSAGE_BYTES: usize = library::MAX_MESSAGE_BYTES;
 pub const MAX_RESPONSE_BYTES: usize = 2 << 20;

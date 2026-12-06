@@ -16,7 +16,7 @@ use collagene_core::{
 };
 use leptos::prelude::*;
 use std::{
-    cell::{Cell, RefCell},
+    cell::Cell,
     rc::Rc,
     sync::{
         Arc,
@@ -74,14 +74,10 @@ pub fn AssemblyFinalizePanel(
     target: EventBinding,
     preferred_bindings: Vec<InputEventBinding>,
     snapshot: Callback<(), Result<Workspace, String>>,
-    recovery_snapshot: Callback<(), Result<Workspace, String>>,
     validate: Callback<Workspace, Result<(), String>>,
     on_restore: Callback<Workspace>,
     on_created: Callback<EventBinding>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     busy: RwSignal<bool>,
-    loaded: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     epoch: RwSignal<u64>,
     message: RwSignal<String>,
 ) -> impl IntoView {
@@ -118,19 +114,12 @@ pub fn AssemblyFinalizePanel(
     let completed = RwSignal::new(false);
     let alive = Arc::new(AtomicBool::new(true));
     let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
-    let transaction = StoredValue::new_local(Rc::new(RefCell::new(
-        None::<crate::platform::storage::Transaction>,
-    )));
     let owns_lock = StoredValue::new_local(Rc::new(Cell::new(false)));
     let generation = StoredValue::new_local(Rc::new(Cell::new(0u64)));
     let cancel = Callback::new(move |()| {
         generation.with_value(|g| g.set(g.get().wrapping_add(1)));
         if let Some(worker) = worker.get_value() {
             worker.close();
-        }
-        let pending = transaction.with_value(|pending| pending.borrow().clone());
-        if let Some(tx) = pending {
-            let _ = tx.abort();
         }
         status.set("Creating outputs was cancelled. No partial outputs were installed.".into());
     });
@@ -144,10 +133,7 @@ pub fn AssemblyFinalizePanel(
         if let Some(worker) = worker.get_value() {
             worker.close();
         }
-        let pending = transaction.with_value(|pending| pending.borrow().clone());
-        if let Some(tx) = pending {
-            let _ = tx.abort();
-        } else if owns_lock.with_value(|lock| lock.replace(false)) {
+        if owns_lock.with_value(|lock| lock.replace(false)) {
             busy.set(false);
         }
     });
@@ -282,9 +268,6 @@ pub fn AssemblyFinalizePanel(
                             .into(),
                     );
                 }
-                let database = db
-                    .get_value()
-                    .ok_or("Browser recovery storage is unavailable; no outputs were created.")?;
                 let binding = binding
                     .get_value()
                     .ok_or("Exact source events are unavailable; review the assembly again.")?;
@@ -317,7 +300,7 @@ pub fn AssemblyFinalizePanel(
                             .into(),
                     );
                 }
-                let previous = recovery_snapshot.run(())?;
+
                 let plan = plan.get_value();
                 let revision = cloning_outputs::finalize_revision(
                     &frame,
@@ -328,11 +311,9 @@ pub fn AssemblyFinalizePanel(
                 )
                 .map_err(|e| e.to_string())?;
                 let worker = Rc::new(NativeAnalysisSession::new()?);
-                Ok((
-                    database, binding, options, frame, previous, plan, revision, worker,
-                ))
+                Ok((binding, options, frame, plan, revision, worker))
             })();
-            let (database, binding, options, frame, previous, plan, revision, w) = match prepared {
+            let (binding, options, frame, plan, revision, w) = match prepared {
                 Ok(value) => value,
                 Err(error) => {
                     status.set(error);
@@ -342,12 +323,12 @@ pub fn AssemblyFinalizePanel(
             worker.set_value(Some(w.clone()));
             let generation = generation.get_value();
             let owns_lock = owns_lock.get_value();
-            let transaction = transaction.get_value();
+
             generation.set(generation.get().wrapping_add(1));
             let request_generation = generation.get();
             owns_lock.set(true);
             busy.set(true);
-            save_generation.update(|g| *g = g.wrapping_add(1));
+
             status.set("Reconstructing the plan and retaining every product with its exact source history…".into());
             let alive = alive.clone();
             spawn_local(async move {
@@ -382,25 +363,20 @@ pub fn AssemblyFinalizePanel(
                     };
                     guard()?;
                     validate.run(commit.workspace.clone())?;
-                    let current = crate::workspace::session::encode_workspace(commit.workspace.clone(),u32::MAX - 211).await?;
-                    let previous = crate::workspace::session::encode_workspace(previous,u32::MAX - 212).await?;
                     guard()?;
-                    crate::platform::storage::replace_workspace_cancellable(&database,&current,&previous,transaction.clone()).await?;
                     Ok::<_,String>((commit.workspace, commit.receipt.construct))
                 }.await;
                 match result {
                     Ok((workspace, construct)) => {
-                        // The durable transaction is the commit point. Restore even
-                        // if the modal was closed just after that transaction committed.
-                        loaded.set(true);
+                        // Install all reconstructed outputs together after the final guard.
+
                         message.set("Assembly outputs created with full reconstruction history. Document visibility is a presentation choice; experimental success is not established.".into());
                         if alive.load(Ordering::Relaxed) {
                             completed.set(true);
                             status.set("Assembly outputs created.".into());
                         }
                         on_restore.run(workspace);
-                        // The exact finalized presentation event survives durable
-                        // restore. Selecting a usable native origin remains explicit.
+                        // Keep the exact finalized presentation event for material selection.
                         on_created.run(construct);
                     }
                     Err(error) => {

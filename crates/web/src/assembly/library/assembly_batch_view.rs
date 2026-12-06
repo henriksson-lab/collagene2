@@ -14,7 +14,7 @@ use collagene_core::{
 };
 use leptos::prelude::*;
 use std::{
-    cell::{Cell, RefCell},
+    cell::Cell,
     rc::Rc,
     sync::{
         Arc,
@@ -63,10 +63,7 @@ pub fn AssemblyBatchView(
     validate: Callback<Workspace, Result<(), String>>,
     on_restore: Callback<Workspace>,
     attachment_available: Callback<String, bool>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     workspace_busy: RwSignal<bool>,
-    loaded: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     message: RwSignal<String>,
     on_release: Callback<String>,
 ) -> impl IntoView {
@@ -85,9 +82,6 @@ pub fn AssemblyBatchView(
     let layout_batch = RwSignal::new(None::<String>);
     let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let generation = StoredValue::new_local(Rc::new(Cell::new(0u64)));
-    let transaction = StoredValue::new_local(Rc::new(RefCell::new(
-        None::<crate::platform::storage::Transaction>,
-    )));
     let owns_lock = StoredValue::new_local(Rc::new(
         crate::platform::commit_lease::CommitLease::default(),
     ));
@@ -98,9 +92,7 @@ pub fn AssemblyBatchView(
             w.close();
         }
         worker.set_value(None);
-        if let Some(tx) = transaction.with_value(|value| value.borrow().clone()) {
-            let _ = tx.abort();
-        } else if owns_lock.with_value(|value| value.cancel_unstarted()) {
+        if owns_lock.with_value(|value| value.cancel_unstarted()) {
             workspace_busy.set(false);
         }
         scope.set(None);
@@ -116,9 +108,7 @@ pub fn AssemblyBatchView(
         if let Some(w) = worker.get_value() {
             w.close();
         }
-        if let Some(tx) = transaction.with_value(|value| value.borrow().clone()) {
-            let _ = tx.abort();
-        } else if owns_lock.with_value(|value| value.cancel_unstarted()) {
+        if owns_lock.with_value(|value| value.cancel_unstarted()) {
             workspace_busy.set(false);
         }
     });
@@ -318,17 +308,14 @@ pub fn AssemblyBatchView(
                 let w = worker
                     .get_value()
                     .ok_or("The private batch worker is unavailable; rerun.")?;
-                let database = db
-                    .get_value()
-                    .ok_or("Browser recovery storage is unavailable; no record was saved.")?;
                 let frame = snapshot.run(())?;
                 let fingerprint = run_lineage::workspace_receipt_fingerprint(&frame)
                     .map_err(|e| e.to_string())?;
                 let revision =
                     batch::capture_revision(&frame, &binding.context).map_err(|e| e.to_string())?;
-                Ok((binding, w, database, frame, fingerprint, revision))
+                Ok((binding, w, frame, fingerprint, revision))
             })();
-            let (binding, w, database, frame, fingerprint, revision) = match prepared {
+            let (binding, w, frame, fingerprint, revision) = match prepared {
                 Ok(v) => v,
                 Err(e) => {
                     status.set(e);
@@ -338,7 +325,7 @@ pub fn AssemblyBatchView(
             let nonce = generation.get_value();
             let token = nonce.get().wrapping_add(1);
             nonce.set(token);
-            let pending = transaction.get_value();
+
             let lock = owns_lock.get_value();
             if let Err(error) = lock.acquire(token) {
                 status.set(error);
@@ -346,10 +333,8 @@ pub fn AssemblyBatchView(
             }
             workspace_busy.set(true);
             capturing.set(true);
-            save_generation.update(|n| *n = n.wrapping_add(1));
-            status.set(
-                "Saving immutable batch evidence and browser recovery in one transaction…".into(),
-            );
+
+            status.set("Recording batch evidence…".into());
             let alive = alive.clone();
             spawn_local(async move {
                 let guard = || -> Result<(), String> {
@@ -398,21 +383,11 @@ pub fn AssemblyBatchView(
                             "Batch receipt differs from the current workspace/session.".into()
                         );
                     }
-                    crate::workspace::workspace_commit::persist(
-                        &database,
-                        commit.workspace,
-                        frame,
-                        validate,
-                        w.clone(),
-                        guard,
-                        pending,
-                    )
-                    .await
+                    crate::workspace::workspace_commit::prepare(commit.workspace, validate, guard)
                 }
                 .await;
                 match result {
                     Ok(frame) => {
-                        loaded.set(true);
                         message.set("Batch evidence saved as a historical native record. Construct release still requires fresh reconstruction.".into());
                         on_restore.run(frame);
                     }
@@ -509,7 +484,7 @@ pub fn AssemblyBatchView(
         <p class="helper" role="status">{move||status.get()}</p>
         <button class="text-tool" disabled=move||workspace_busy.get() on:click=load_history>"Load saved batch records"</button>
         <BatchHistory history open_record replay on_release on_layout=Callback::new(move|hash:String|layout_batch.set(Some(hash))) busy=workspace_busy/>
-        {move||layout_batch.get().map(|batch_hash|view!{<crate::protocol::protocol_layout_view::ProtocolLayoutView batch_hash epoch snapshot validate on_restore db workspace_busy save_generation on_close=Callback::new(move|()|layout_batch.set(None))/>})}
+        {move||layout_batch.get().map(|batch_hash|view!{<crate::protocol::protocol_layout_view::ProtocolLayoutView batch_hash epoch snapshot validate on_restore workspace_busy on_close=Callback::new(move|()|layout_batch.set(None))/>})}
 
     </details>}.into_any()
 }

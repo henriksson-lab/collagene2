@@ -51,9 +51,7 @@ pub fn SavedRunReviewPanel(
     epoch: RwSignal<u64>,
     validate: Callback<Workspace, Result<(), String>>,
     on_restore: Callback<Workspace>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     workspace_busy: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     message: RwSignal<String>,
     on_edit_plan: Callback<Arc<PreparedReview>, Result<(), String>>,
 ) -> impl IntoView {
@@ -330,7 +328,7 @@ pub fn SavedRunReviewPanel(
                 <h5>{format!("{} reconstructed products / {} step outcomes",r.reconstructed_count(),r.planned_steps)}</h5>{products}
                 <button class="text-tool" disabled=move||product_page.get()==0 on:click=move|_|product_page.update(|v|*v=v.saturating_sub(1))>"Previous products"</button>
                 <button class="text-tool" disabled=move|| { (product_page.get()+1)*25>=product_count } on:click=move|_|product_page.update(|v|*v+=1)>"Next products"</button>
-                {outcomes}<crate::assembly::review::assembly_outputs::AssemblyOutputs capture=Callback::new(move|()|checked_prepared.run(()).map(|p|(p.candidate.plan.clone(),p.target.clone()))) identity epoch/><crate::protocol::protocol_quantities_view::ReactionQuantitiesView capture=quantity_binding identity epoch snapshot validate on_restore db workspace_busy save_generation message/>
+                {outcomes}<crate::assembly::review::assembly_outputs::AssemblyOutputs capture=Callback::new(move|()|checked_prepared.run(()).map(|p|(p.candidate.plan.clone(),p.target.clone()))) identity epoch/><crate::protocol::protocol_quantities_view::ReactionQuantitiesView capture=quantity_binding identity epoch snapshot validate on_restore workspace_busy message/>
             </section>}
         })}
     </details>}

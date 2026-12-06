@@ -1308,10 +1308,7 @@ pub fn DonorOpenPanel(
     snapshot: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
     validate: Callback<collagene_core::documents::workspace::Workspace, Result<(), String>>,
     on_restore: Callback<collagene_core::documents::workspace::Workspace>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     busy: RwSignal<bool>,
-    loaded: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     epoch: RwSignal<u64>,
     message: RwSignal<String>,
 ) -> impl IntoView {
@@ -1332,10 +1329,6 @@ pub fn DonorOpenPanel(
             if busy.get_untracked() {
                 return;
             }
-            let Some(database) = db.get_value() else {
-                status.set("Browser storage is unavailable; no product was opened.".into());
-                return;
-            };
             let input = request.get_value();
             if input.epoch != epoch.get_untracked() {
                 status.set(
@@ -1344,7 +1337,7 @@ pub fn DonorOpenPanel(
                 return;
             }
             busy.set(true);
-            save_generation.update(|v| *v = v.wrapping_add(1));
+
             let prepared = (|| -> Result<_, String> {
                 let frame = snapshot.run(())?;
                 let fingerprint =
@@ -1387,10 +1380,9 @@ pub fn DonorOpenPanel(
                 let result=async{let fresh=replay_donor(&source,&target,&input,&w).await?;let guard=||->Result<(),String>{if !alive.load(Ordering::Relaxed)||epoch.get_untracked()!=input.epoch{return Err("Dialog closed or workspace changed. Nothing was opened.".into());}let current=snapshot.run(())?;if collagene_core::material::lineage::workspace_receipt_fingerprint(&current).map_err(|e|e.to_string())?!=fingerprint{return Err("The workspace changed during donor reconstruction. Nothing was opened.".into());}Ok(())};guard()?;let product=producer_product(&fresh,input.edited)?;let mut next=frame.clone();let histories=collagene_core::documents::history::DocumentHistory::restore_receipts(&next).map_err(|e|e.to_string())?;let source_history=histories.iter().find(|h|h.id==input.source.binding.document_id).ok_or("Original source history is unavailable.")?;let prefix=format!("crispr-{}-{}",if input.edited{"edited"}else{"donor"},&product.revision()[..24]);let mut id=prefix.clone();let mut suffix=1usize;while next.documents.iter().any(|d|d.id==id){id=format!("{prefix}-{suffix}");suffix+=1;}let derived={
                     let analysis_origin = AnalysisOrigin::preview(AnalysisProducer::CrisprDesign, product.revision());
                     collagene_core::documents::history::DocumentHistory::derive_from_events(&[(source_history,input.source.binding.event_id.as_str())], id.clone(), product, format!("Literal CRISPR {} design; source event {}; independently compared target requirement {} / {}; no cellular editing or experimental ancestry is established",if input.edited{"edited reference"}else{"donor template"},input.source.binding.event_id,input.target.binding.document_id,input.target.binding.event_id), analysis_origin)
-                }.map_err(|e|e.to_string())?;derived.contribute(&mut next).map_err(|e|e.to_string())?;next.active_document=id;next.validate_receipt().map_err(|e|e.to_string())?;validate.run(next.clone())?;guard()?;let current=crate::workspace::session::encode_workspace(next.clone(),u32::MAX-52).await?;let previous=crate::workspace::session::encode_workspace(frame,u32::MAX-53).await?;guard()?;crate::platform::storage::replace_workspace(&database,&current,&previous).await?;Ok::<_,String>(next)}.await;
+                }.map_err(|e|e.to_string())?;derived.contribute(&mut next).map_err(|e|e.to_string())?;next.active_document=id;next.validate_receipt().map_err(|e|e.to_string())?;validate.run(next.clone())?;guard()?;guard()?;Ok::<_,String>(next)}.await;
                 match result {
                     Ok(frame) => {
-                        loaded.set(true);
                         message.set("Opened a freshly checked sequence design with source-only ancestry and noncausal target provenance. Native restoration does not restore current verification.".into());
                         on_restore.run(frame);
                     }

@@ -1,4 +1,4 @@
-//! Managed saved-catalog backup. No working editor file, external credential,
+//! Managed saved-catalog backup. No view preferences, external credential,
 //! frontend path, remote transport or biological archive IPC is involved.
 use crate::{HostControl, HostError, HostResult, JobStart, WindowAccess, permissions};
 use collagene_desktop_protocol::OperationId;
@@ -790,7 +790,7 @@ impl CatalogBackupService {
         Ok(receipt)
     }
 }
-/// Dedicated native raw-IPC lane, independent of the editor/working host mutex.
+/// Dedicated native raw-IPC lane, independent of the editor preference host mutex.
 pub struct DesktopCatalogBackups {
     service: std::sync::Mutex<Option<CatalogBackupService>>,
     root: PathBuf,
@@ -1322,8 +1322,7 @@ mod tests {
         (repo, lab)
     }
     #[test]
-    fn real_saved_catalog_history_private_state_restart_and_recovery_copy_do_not_touch_working_autosave()
-     {
+    fn saved_catalog_history_restart_and_recovery_copy_preserve_view_preferences() {
         let t = Temp::new();
         let (mut repo, lab) = setup(&t);
         let (payload, selection) = native();
@@ -1338,7 +1337,7 @@ mod tests {
         else {
             panic!("import")
         };
-        let sentinel = t.0.join("working.sqlite");
+        let sentinel = t.0.join("preferences.sqlite");
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]
@@ -1569,8 +1568,8 @@ mod tests {
         assert_eq!(fs::read_dir(&outside.0).unwrap().count(), 0);
     }
     #[test]
-    fn recovery_adoption_is_exact_idempotent_restart_bound_and_preserves_private_editor_and_original()
-     {
+    fn recovery_adoption_is_exact_idempotent_restart_bound_and_preserves_preferences_and_original()
+    {
         let t = Temp::new();
         let (mut repo, lab) = setup(&t);
         let (payload, selection) = native();
@@ -1610,7 +1609,7 @@ mod tests {
             collagene_desktop_protocol::CatalogActivationStatus::PendingRestart(_)
         ));
         // Editor state is a separate namespace; even opaque unsaved bytes are untouched.
-        let working = t.0.join("working.sqlite");
+        let working = t.0.join("preferences.sqlite");
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
         #[cfg(unix)]
@@ -1621,7 +1620,7 @@ mod tests {
         options
             .open(&working)
             .unwrap()
-            .write_all(b"independent editor recovery")
+            .write_all(b"independent view preferences")
             .unwrap();
         drop(repo);
         drop(service);
@@ -1633,7 +1632,7 @@ mod tests {
                 .join(op(301).as_str())
                 .join("library.sqlite")
         );
-        assert_eq!(fs::read(&working).unwrap(), b"independent editor recovery");
+        assert_eq!(fs::read(&working).unwrap(), b"independent view preferences");
         assert!(t.0.join("repository.sqlite").is_file());
         assert!(!catalog_activation_pending(&t.0).unwrap());
         assert!(check_catalog_connection(&t.0, &t.0.join("repository.sqlite")).is_err());

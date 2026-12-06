@@ -11,7 +11,7 @@ use collagene_core::{
 };
 use leptos::prelude::*;
 use std::{
-    cell::{Cell, RefCell},
+    cell::Cell,
     rc::Rc,
     sync::{
         Arc,
@@ -27,9 +27,7 @@ pub fn ReactionQuantitiesView(
     snapshot: Callback<(), Result<Workspace, String>>,
     validate: Callback<Workspace, Result<(), String>>,
     on_restore: Callback<Workspace>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     workspace_busy: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     message: RwSignal<String>,
 ) -> impl IntoView {
     // Capture only small immutable identities for display; workspace validation
@@ -48,9 +46,6 @@ pub fn ReactionQuantitiesView(
     let copy_targets = RwSignal::new(Vec::<String>::new());
     let worker = StoredValue::new_local(None::<Rc<NativeAnalysisSession>>);
     let counter = StoredValue::new_local(Rc::new(Cell::new(0u64)));
-    let tx = StoredValue::new_local(Rc::new(RefCell::new(
-        None::<crate::platform::storage::Transaction>,
-    )));
     let lease = StoredValue::new_local(Rc::new(
         crate::platform::commit_lease::CommitLease::default(),
     ));
@@ -61,9 +56,7 @@ pub fn ReactionQuantitiesView(
         if let Some(w) = worker.get_value() {
             w.close();
         }
-        if let Some(t) = tx.with_value(|t| t.borrow().clone()) {
-            let _ = t.abort();
-        } else if lease.with_value(|l| l.cancel_unstarted()) {
+        if lease.with_value(|l| l.cancel_unstarted()) {
             workspace_busy.set(false);
         }
     });
@@ -131,18 +124,10 @@ pub fn ReactionQuantitiesView(
             {
                 return Err("Review these quantities before saving.".into());
             }
-            let database = if save {
-                Some(
-                    db.get_value()
-                        .ok_or("Native recovery storage is unavailable")?,
-                )
-            } else {
-                None
-            };
             let w = Rc::new(NativeAnalysisSession::new()?);
-            Ok((frame, draft, request, context, database, w))
+            Ok((frame, draft, request, context, w))
         })();
-        let (frame, draft, request, context, database, w) = match preparation {
+        let (frame, draft, request, context, w) = match preparation {
             Ok(v) => v,
             Err(e) => {
                 status.set(e);
@@ -160,14 +145,13 @@ pub fn ReactionQuantitiesView(
                 return;
             }
             workspace_busy.set(true);
-            save_generation.update(|v| *v = v.wrapping_add(1));
         }
         pending.set(true);
         worker.set_value(Some(w.clone()));
         let alive = run_alive.clone();
         let nonce = counter.get_value();
         let lock = lease.get_value();
-        let pending_tx = tx.get_value();
+
         spawn_local(async move {
             let guard = || -> Result<(), String> {
                 if !alive.load(Ordering::Relaxed) || nonce.get() != token {
@@ -217,16 +201,7 @@ pub fn ReactionQuantitiesView(
                         {
                             return Err("Quantity capture source changed.".into());
                         }
-                        let next = crate::workspace::workspace_commit::persist(
-                            database.as_ref().ok_or("Missing recovery storage")?,
-                            commit.workspace,
-                            frame,
-                            validate,
-                            w.clone(),
-                            guard,
-                            pending_tx,
-                        )
-                        .await?;
+                        let next = crate::workspace::workspace_commit::prepare(commit.workspace, validate, guard)?;
                         on_restore.run(next);
                         // Restoration deliberately clears current science and
                         // may dispose this view. Feedback belongs to the parent.

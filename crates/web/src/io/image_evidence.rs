@@ -347,7 +347,7 @@ pub fn ImageEvidenceDialog(
                     // Adoption closes this dialog. The owned notice and captured label remain
                     // valid after disposal; do not read the child arena on durable success.
                     on_saved(format!(
-                        "Attached image '{}' to '{}'. Native workspace saveability was checked; local autosave will retain its original and preview.",
+                        "Attached image '{}' to '{}'.",
                         summary.record.name, document_name
                     ));
                 }

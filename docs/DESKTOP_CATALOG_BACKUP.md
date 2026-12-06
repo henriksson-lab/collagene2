@@ -11,14 +11,14 @@ No external program, browser, HTTP request or key provider participates.
 The service opens only the existing, nonempty selected managed catalog (initially
 `ROOT/repository.sqlite`), validates
 its native database identity and exact single local-lab scope, and keeps a separate
-SQLite handle. It never opens, reads, initializes or overwrites `working.sqlite`.
+SQLite handle. It does not read view preferences, the frontend pending-save queue
+or unsaved editor state.
 This is a backup of the **saved local catalog**: folders, document revisions,
 complete stored private archives, native history/evidence and reliable repository
-receipts/checkpoints/outbox state. Unsaved editor content and current/previous
-working autosaves are not claimed to be included.
+receipts/checkpoints/outbox state. Unacknowledged edits and workspace-only drafts
+are not included; export a workspace file to preserve that editor state.
 
-The shell gives backup work its own admission lane/mutex, independent of working
-file persistence. SQLite's online backup API provides a consistent committed
+The shell gives backup work its own admission lane/mutex, independent of frontend pending-save bookkeeping. SQLite's online backup API provides a consistent committed
 snapshot while ordinary local writers continue. The shell supplies cancellation
 and operation-status controls; once mutation acceptance occurs it must not report
 that accepted filesystem work was rolled back. List replies remain read-only and cancellable before acceptance. Create, Verify
@@ -130,7 +130,7 @@ Six embedded native fixture groups exercise:
 
 - A real saved PCR/FromRun workspace with private saved design data, backup/restart,
   unchanged original bytes, fresh native replay from a recovery and an unreadable-as-
-  SQLite `working.sqlite` sentinel that remains untouched.
+  independent preferences data that remains untouched.
 - Lost receipt, source advance, original-byte acknowledgement, unpublished intent
   refusal, action-ID reuse and wrong selected recovery hash before durable writes.
 - Complete201-entry pending-intent pagination and stale continuation rejection.
@@ -207,9 +207,8 @@ clients query fresh ActivationStatus.
 The shell holds exclusive catalog admission while accepting; running catalog or
 sync jobs make it busy. Accepted selection is **pending restart**, not live. Shell
 admission rechecks durable pending state even if the response is lost, and the
-native library dispatcher refuses old-catalog work. Working-editor reads/saves,
-current/previous recovery, preferences, exports and operation controls remain
-available. Exact acceptance is discoverable on reload without a reply receipt.
+native library dispatcher refuses old-catalog work. The in-memory editor, preferences, exports and operation controls remain
+available. Record saves stay paused until a trusted catalog is available. Exact acceptance is discoverable on reload without a reply receipt.
 
 At startup, before opening writable catalog handles, an exclusive native
 `catalog-session.lock` lease prevents a second writable desktop process using this
@@ -225,8 +224,7 @@ or its selected database is damaged.
 
 Repeated recovery adoptions and rollback-to-original use the same review/CAS flow;
 all prior catalog files remain in place, together with the immutable selection
-journal. The root, working.sqlite/current/previous autosaves, preferences and OS
-credential namespaces do not change. No in-process SQLite-handle swap is claimed.
+journal. The root, preferences and OS credential namespaces do not change. No in-process SQLite-handle swap is claimed.
 
 MCP preload uses `Repository::open_read_only`: SQLite READ_ONLY and query_only,
 existing schema/scope/state validation, no initialization/migration/default inserts.
@@ -242,19 +240,19 @@ repeated adoption and rollback, stale source/generation refusal, lost-intent ref
 exclusive desktop leases, read-only MCP coexistence/mutation refusal, and unsupported-version rejection. The parent executes coordinated tests; this source worker ran
 no compiler, GUI, browser, network or live-data checks.
 
-## Editor-only recovery startup and exact cancellation (DTQ/DTR5)
+## Editor-only recovery startup and exact cancellation
 
 A failed catalog activation does **not** prevent opening the native working editor.
-The host opens its independent working store before attempting catalog startup and
-keeps an optional catalog connection. If a pending source/target changed, a catalog
+The host opens its independent preferences store and keeps an optional catalog
+connection. If a pending source/target changed, a catalog
 is missing/unsafe, or the activation journal is corrupt, the window can still load
-current/previous working archives, preserve drafts/history, save working data and
-preferences, export files and use operation controls. Library/sync factories refuse
+edit imported data in memory, retain preferences, export explicit workspace files
+and use operation controls. Automatic record saves remain paused. Library/sync factories refuse
 without trusted catalog availability. No empty replacement catalog or fictitious
 lab context stands in for the missing connection.
 
-The single `Bootstrap` request/result uses the current schema5 and carries real
-working metadata/preferences, an optional genuine library context, and
+The single `Bootstrap` request/result uses the current schema7 and carries
+preferences, an optional genuine library context, and
 `CatalogStatus::Ready` or `Paused`. Paused always has no catalog context. Its
 bounded public diagnostic and optional activation record distinguish an exact
 known pending choice from a journal that could not be trusted. Cached bootstrap

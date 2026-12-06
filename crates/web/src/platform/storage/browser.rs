@@ -76,13 +76,13 @@ pub async fn open() -> Result<IdbDatabase, String> {
         .map_err(|_| "IndexedDB is unavailable")?
         .ok_or("IndexedDB is unavailable")?;
     let open = factory
-        .open_with_u32("collagene", 1)
+        .open_with_u32("collagene-preferences", 1)
         .map_err(|_| "Cannot open browser database")?;
     let _upgrade = {
         let observed = open.clone();
         Listener::new(open.unchecked_ref(), "upgradeneeded", move |_| {
             if let Ok(db) = observed.result().and_then(|v| v.dyn_into::<IdbDatabase>()) {
-                let _ = db.create_object_store("workspace");
+                let _ = db.create_object_store("preferences");
             }
         })?
     };
@@ -90,39 +90,6 @@ pub async fn open() -> Result<IdbDatabase, String> {
     result?
         .dyn_into::<IdbDatabase>()
         .map_err(|_| "Invalid database connection".into())
-}
-pub async fn load(db: &IdbDatabase) -> Result<Option<Vec<u8>>, String> {
-    load_key(db, "current").await
-}
-pub async fn load_previous(db: &IdbDatabase) -> Result<Option<Vec<u8>>, String> {
-    load_key(db, "previous").await
-}
-async fn load_key(db: &IdbDatabase, key: &str) -> Result<Option<Vec<u8>>, String> {
-    let tx = db
-        .transaction_with_str("workspace")
-        .map_err(|_| "Cannot read autosave")?;
-    let completion = TransactionCompletion::new(&tx)?;
-    let pending = tx
-        .object_store("workspace")
-        .map_err(|_| "Cannot read autosave store")?
-        .get(&JsValue::from_str(key))
-        .map_err(|_| "Cannot read autosave record")?;
-    let value = request(&pending).await?;
-    completion.committed().await?;
-    archive_bytes(value)
-}
-fn archive_bytes(value: JsValue) -> Result<Option<Vec<u8>>, String> {
-    if value.is_undefined() {
-        return Ok(None);
-    }
-    if !value.is_instance_of::<js_sys::Uint8Array>() {
-        return Err("Stored workspace is not binary data.".into());
-    }
-    let value = value.unchecked_into::<js_sys::Uint8Array>();
-    if value.length() as usize > collagene_desktop_protocol::MAX_ARCHIVE_BYTES {
-        return Err("Stored workspace exceeds 64 MiB.".into());
-    }
-    Ok(Some(value.to_vec()))
 }
 /// Own terminal observers before queueing work. Cancellation aborts a pending
 /// write; only `complete` acknowledges commit, and `abort` acknowledges failure.
@@ -157,9 +124,7 @@ impl TransactionCompletion {
                     finished.set(true);
                     let sender = sender.borrow_mut().take();
                     if let Some(sender) = sender {
-                        let _ = sender.send(Err(
-                            "Autosave transaction failed; export a file to keep your work".into(),
-                        ));
+                        let _ = sender.send(Err("Could not save view preferences".into()));
                     }
                 })?
             };
@@ -179,7 +144,7 @@ impl TransactionCompletion {
     async fn committed(mut self) -> Result<(), String> {
         (&mut self.receiver)
             .await
-            .map_err(|_| "Autosave interrupted".to_string())?
+            .map_err(|_| "View preference operation interrupted".to_string())?
     }
 }
 impl Drop for TransactionCompletion {
@@ -191,75 +156,18 @@ impl Drop for TransactionCompletion {
         }
     }
 }
-pub async fn save(db: &IdbDatabase, bytes: &[u8]) -> Result<(), String> {
-    let tx = db
-        .transaction_with_str_and_mode("workspace", IdbTransactionMode::Readwrite)
-        .map_err(|_| "Cannot start autosave")?;
-    let completion = TransactionCompletion::new(&tx)?;
-    let value = js_sys::Uint8Array::from(bytes);
-    tx.object_store("workspace")
-        .map_err(|_| "Cannot access autosave store")?
-        .put_with_key(&value, &JsValue::from_str("current"))
-        .map_err(|_| "Cannot write autosave")?;
-    completion.committed().await
-}
-
-/// Replacing the workspace and its recovery copy is one transaction. A
-/// caller-owned handle permits aborting an uncommitted atomic replacement on
-/// cancellation/unmount. Successful completion is the commit point.
-pub async fn replace_workspace_cancellable(
-    db: &IdbDatabase,
-    current: &[u8],
-    previous: &[u8],
-    pending: Rc<RefCell<Option<super::Transaction>>>,
-) -> Result<(), String> {
-    let tx = db
-        .transaction_with_str_and_mode("workspace", IdbTransactionMode::Readwrite)
-        .map_err(|_| "Cannot start workspace recovery transaction")?;
-    let completion = TransactionCompletion::new(&tx)?;
-    let store = tx
-        .object_store("workspace")
-        .map_err(|_| "Cannot access workspace recovery store")?;
-    *pending.borrow_mut() = Some(super::Transaction::Browser(tx.clone()));
-    // A synchronous second-request failure must also roll back the first put.
-    // Dropping an IndexedDB transaction does not abort its queued requests.
-    let queued = (|| {
-        store
-            .put_with_key(
-                &js_sys::Uint8Array::from(previous),
-                &JsValue::from_str("previous"),
-            )
-            .map_err(|_| "Cannot retain previous workspace")?;
-        store
-            .put_with_key(
-                &js_sys::Uint8Array::from(current),
-                &JsValue::from_str("current"),
-            )
-            .map_err(|_| "Cannot restore workspace")?;
-        Ok::<_, &str>(())
-    })();
-    if let Err(error) = queued {
-        let _ = tx.abort();
-        pending.borrow_mut().take();
-        return Err(error.into());
-    }
-    let result = completion.committed().await;
-    pending.borrow_mut().take();
-    result
-}
-
 const VIEW_PREFERENCES_KEY: &str = "view-preferences-v1";
 const MAX_VIEW_PREFERENCES_BYTES: usize = 1024;
 
-/// Display settings occupy their own bounded record, outside workspace recovery
-/// slots. Read a genuine typed array; never coerce arbitrary stored JS values.
+/// Display settings occupy their own bounded record. Read a genuine typed
+/// array; never coerce arbitrary stored JS values.
 pub async fn load_view_preferences(db: &IdbDatabase) -> Result<Option<Vec<u8>>, String> {
     let tx = db
-        .transaction_with_str("workspace")
+        .transaction_with_str("preferences")
         .map_err(|_| "Cannot read workspace view preferences")?;
     let completion = TransactionCompletion::new(&tx)?;
     let pending = (|| {
-        tx.object_store("workspace")
+        tx.object_store("preferences")
             .map_err(|_| "Cannot access workspace view preference store")?
             .get(&JsValue::from_str(VIEW_PREFERENCES_KEY))
             .map_err(|_| "Cannot read workspace view preference record")
@@ -301,11 +209,11 @@ pub async fn save_view_preferences(db: &IdbDatabase, bytes: &[u8]) -> Result<(),
         return Err("Workspace view preferences exceed 1024 bytes".into());
     }
     let tx = db
-        .transaction_with_str_and_mode("workspace", IdbTransactionMode::Readwrite)
+        .transaction_with_str_and_mode("preferences", IdbTransactionMode::Readwrite)
         .map_err(|_| "Cannot start workspace view preference save")?;
     let completion = TransactionCompletion::new(&tx)?;
     let queued = (|| {
-        tx.object_store("workspace")
+        tx.object_store("preferences")
             .map_err(|_| "Cannot access workspace view preference store")?
             .put_with_key(
                 &js_sys::Uint8Array::from(bytes),
@@ -322,67 +230,4 @@ pub async fn save_view_preferences(db: &IdbDatabase, bytes: &[u8]) -> Result<(),
         .committed()
         .await
         .map_err(|_| "Workspace view preference save did not complete".into())
-}
-
-/// Compare the raw original and queue both writes in the same IndexedDB request
-/// callback/transaction. No asynchronous gap can overwrite another tab's work.
-pub async fn recover_workspace_cancellable(
-    db: &IdbDatabase,
-    current: &[u8],
-    original: &[u8],
-    pending: Rc<RefCell<Option<super::Transaction>>>,
-) -> Result<(), String> {
-    let tx = db
-        .transaction_with_str_and_mode("workspace", IdbTransactionMode::Readwrite)
-        .map_err(|_| "Cannot start workspace recovery")?;
-    let completion = TransactionCompletion::new(&tx)?;
-    let store = tx
-        .object_store("workspace")
-        .map_err(|_| "Cannot access workspace recovery")?;
-    let get = store
-        .get(&JsValue::from_str("current"))
-        .map_err(|_| "Cannot inspect stored workspace")?;
-    *pending.borrow_mut() = Some(super::Transaction::Browser(tx.clone()));
-    let failure = Rc::new(RefCell::new(None::<String>));
-    let _success = {
-        let observed = get.clone();
-        let tx = tx.clone();
-        let failure = failure.clone();
-        let original = original.to_vec();
-        let current = js_sys::Uint8Array::from(current);
-        Listener::new(get.unchecked_ref(), "success", move |_| {
-            let queued = (|| {
-                let stored = archive_bytes(
-                    observed
-                        .result()
-                        .map_err(|_| "Cannot inspect stored workspace")?,
-                )?;
-                if stored.as_deref() != Some(original.as_slice()) {
-                    return Err("Stored workspace changed; reopen recovery.".to_string());
-                }
-                store
-                    .put_with_key(
-                        &js_sys::Uint8Array::from(original.as_slice()),
-                        &JsValue::from_str("previous"),
-                    )
-                    .map_err(|_| "Cannot retain original workspace")?;
-                store
-                    .put_with_key(&current, &JsValue::from_str("current"))
-                    .map_err(|_| "Cannot write recovered workspace")?;
-                Ok::<_, String>(())
-            })();
-            if let Err(error) = queued {
-                *failure.borrow_mut() = Some(error);
-                let _ = tx.abort();
-            }
-        })?
-    };
-    let result = completion.committed().await;
-    pending.borrow_mut().take();
-    let error = failure.borrow_mut().take();
-    if let Some(error) = error {
-        Err(error)
-    } else {
-        result
-    }
 }

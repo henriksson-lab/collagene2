@@ -1238,7 +1238,7 @@ impl Workflow {
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn encode(&self) -> Result<Vec<u8>, String> {
-        self.validate()?;
+        self.validate_draft()?;
         let body = postcard::to_allocvec(self).map_err(|e| e.to_string())?;
         if body.len() > MAX_FILE_BYTES - MAGIC.len() {
             return Err("Workflow file exceeds 8 MiB.".into());
@@ -1257,7 +1257,7 @@ impl Workflow {
         if !remaining.is_empty() {
             return Err("Unexpected trailing workflow data.".into());
         }
-        value.validate()?;
+        value.validate_draft()?;
         Ok(value)
     }
     pub fn fingerprint(&self) -> Result<String, String> {

@@ -4,6 +4,7 @@ use crate::library::library_bindings::Binding;
 use crate::library::library_bindings::Bindings;
 use crate::library::library_bindings::Remote;
 use crate::library::library_client::Client;
+use crate::library::persistence::record::{Captured, LocalDocument};
 use collagene_library_protocol as wire;
 use leptos::prelude::*;
 use std::{cell::Cell, future::Future, pin::Pin, rc::Rc};
@@ -11,18 +12,6 @@ use wasm_bindgen_futures::{JsFuture, spawn_local};
 
 pub type LocalResult<T> = Pin<Box<dyn Future<Output = Result<T, String>>>>;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LocalDocument {
-    pub id: String,
-    pub name: String,
-    pub revision: wire::Digest,
-    pub head_event: Option<String>,
-    pub workspace_epoch: u64,
-}
-pub struct Captured {
-    pub local: LocalDocument,
-    pub payload: wire::Payload,
-}
 pub struct Opened {
     pub document: wire::Document,
     pub revision: wire::RevisionSummary,
@@ -151,6 +140,8 @@ pub fn LibraryPane(
         crate::library::library_documents::CaptureRequest,
         LocalResult<crate::library::library_documents::CaptureOutcome>,
     >,
+    queue_capture: Callback<(Captured, Option<wire::FolderId>), LocalResult<()>>,
+    needs_review: Memo<bool>,
     on_open: Callback<Opened, LocalResult<LocalDocument>>,
     on_component: Callback<(Option<u64>, String), LocalResult<()>>,
     on_binding: Callback<(u64, Binding), Result<(), String>>,
@@ -294,7 +285,6 @@ pub fn LibraryPane(
         let nav = navigation.get_untracked();
         spawn_local(async move {
             let result = async {
-                let mut captured = None;
                 let request = match &command {
                     Command::Browse(target) => target.request()?,
                     Command::Request(request, _) => request.clone(),
@@ -353,7 +343,7 @@ pub fn LibraryPane(
                                 let selected = value.payload.selection.as_ref()
                                     .ok_or("The saved document needs its history.")?;
                                 if value.payload.sharing != Some(if client.is_local() {
-                                    wire::WorkspaceSharing::ExplicitWholeWorkspace
+                                    wire::WorkspaceSharing::PrivateDocumentClosure
                                 } else { wire::WorkspaceSharing::DocumentClosure })
                                     || selected.document_id.as_str() != value.local.id
                                     || selected.revision != value.local.revision
@@ -363,28 +353,17 @@ pub fn LibraryPane(
                             }
                             wire::PayloadKind::NativeDocument => return Err("Save the document with its history.".into()),
                         }
-                        let remote = remote
-                            .get_untracked()
-                            .ok_or("Connect to the lab library first.")?;
-                        let binding = bindings.with_untracked(|bindings| {
-                            bindings.get(&remote, &value.local.id).cloned()
-                        });
-                        let request = if let Some(binding) = binding {
-                            wire::Request::SaveRevision {
-                                id: binding.remote_document,
-                                base_revision: binding.remote_revision,
-                                payload: value.payload,
-                            }
-                        } else {
-                            wire::Request::ImportDocument {
-                                folder: nav.parent(),
-                                name: wire::Text::new(&value.local.name)
-                                    .map_err(|error| error.to_string())?,
-                                payload: value.payload,
-                            }
-                        };
-                        captured = Some(value.local);
-                        request
+                        if locked.get_untracked() || current.get_untracked().as_ref() != Some(&value.local) {
+                            return Err("The document changed while reviewing imported sources. Review it again.".into());
+                        }
+                        queue_capture.run((value, nav.parent())).await?;
+                        if life.get() == sequence {
+                            publication.set(None);
+                            sequence_requirements.set(None);
+                            publication_choices.set(Default::default());
+                            status.set(String::new());
+                        }
+                        return Ok(());
                     }
                 };
                 let reply = client.request(request).await?;
@@ -473,30 +452,6 @@ pub fn LibraryPane(
                         } else {
                             status.set(format!("Opened {}.", local.name));
                         }
-                    }
-                    wire::Success::Imported(document) | wire::Success::Saved { document, .. } => {
-                        let local =
-                            captured.ok_or("Library save has no captured document receipt.")?;
-                        let remote = remote.get_untracked().ok_or("Library session changed.")?;
-                        on_binding.run((
-                            local.workspace_epoch,
-                            Binding {
-                                remote,
-                                local_document: local.id,
-                                local_revision: local.revision,
-                                local_head_event: local.head_event,
-                                remote_document: document.id,
-                                remote_revision: document.head.id,
-                            },
-                        ))?;
-                        busy.set(false);
-                        runner.get_value().expect("installed library handler").run(
-                            Command::Browse(nav.refresh(format!(
-                                "Saved {}. Local edits made during the save remain local.",
-                                local.name
-                            ))),
-                        );
-                        return Ok(());
                     }
                     wire::Success::Revisions(page) => {
                         let Command::Request(
@@ -749,7 +704,7 @@ pub fn LibraryPane(
                     <input type="search" aria-label="Search lab documents and folders" placeholder="Find plasmids or workflows" prop:value=move||search.get() on:input=move|event|search.set(event_target_value(&event))/><button type="submit" class="text-tool" disabled=move||busy.get()>"Find"</button>
                 </form>
                 <details class="library-actions library-add-menu" data-transient-menu=""><summary aria-label="Library actions">"+"</summary><button class="text-tool" disabled=move||busy.get()||locked.get() on:click=move|_|{name.set(String::new());editor.set(Some(NameEditor::Folder));}>"New folder"</button>
-                    <button class="text-tool" disabled=move||busy.get()||locked.get()||current.with(Option::is_none) on:click=move|_|prepare_publication.run(())>{move ||if current_binding.get().is_some(){"Save changes"}else{"Save to library"}}</button>
+                    <Show when=move ||needs_review.get()><button class="text-tool" disabled=move ||busy.get()||locked.get()||current.with(Option::is_none) on:click=move |_|prepare_publication.run(())>"Review imported sources…"</button></Show>
                     <button class="text-tool" disabled=move||busy.get() on:click=move |_|{tree.set(Default::default());search.set(String::new());send.run(Command::Browse(Navigation::default()));}>"Refresh"</button>
                 </details>
                     <Show when=move||!local>
@@ -785,9 +740,9 @@ pub fn LibraryPane(
                         </section>
                     })}
                     {move||publication.get().map(|pending|view!{<section class="library-publication-review" aria-label="Documentary subset publication review">
-                        <h4>"Save imported document"</h4><p>{pending.capture.local.name.clone()}</p>
+                        <h4>"Review imported sources"</h4><p>{pending.capture.local.name.clone()}</p>
                         <p>"Only linked records are shared. The original SBOL file stays local."</p>
-                        <button class="button secondary" disabled=move||busy.get()||locked.get() on:click=move|_|approve_publication.run(())>"Save to library"</button><button class="text-tool" disabled=move||busy.get() on:click=move|_|{publication.set(None);status.set(String::new());}>"Cancel"</button>
+                        <button class="button secondary" disabled=move||busy.get()||locked.get() on:click=move|_|approve_publication.run(())>"Use reviewed sources"</button><button class="text-tool" disabled=move||busy.get() on:click=move|_|{publication.set(None);status.set(String::new());}>"Cancel"</button>
                     </section>})}
                     </Show>
 

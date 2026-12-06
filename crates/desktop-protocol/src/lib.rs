@@ -4,13 +4,12 @@
 pub use collagene_library_protocol as library;
 use library::{Blob, Digest, LabContext, Text};
 use serde::{Deserialize, Serialize};
-pub const SCHEMA_VERSION: u16 = 6;
+pub const SCHEMA_VERSION: u16 = 7;
 mod catalog_backup;
 pub use catalog_backup::*;
 pub const HEADER_BYTES: usize = 42;
 pub const MAX_EXPORT_BYTES: usize = 64 << 20;
-pub const MAX_ARCHIVE_BYTES: usize = 64 << 20;
-pub const MAX_REQUEST_BYTES: usize = 129 << 20;
+pub const MAX_REQUEST_BYTES: usize = 66 << 20;
 pub const MAX_RESPONSE_BYTES: usize = 65 << 20;
 pub const MAX_CONTROL_BYTES: usize = 1024;
 pub const MAX_PREFERENCE_BYTES: usize = 1024;
@@ -68,11 +67,6 @@ impl From<OperationId> for Text<128> {
 }
 macro_rules! dto{($($t:tt)*)=>{#[derive(Debug,Clone,PartialEq,Eq,Serialize,Deserialize)]#[serde(deny_unknown_fields)]$($t)*};}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum WorkingSlot {
-    Current,
-    Previous,
-}
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OperationState {
     Unknown,
     Queued,
@@ -86,11 +80,6 @@ pub enum OperationState {
 dto! {pub enum Command{
     Bootstrap,
     Library(library::Request),
-    WorkingMetadata,
-    ReadWorking{slot:WorkingSlot,expected_version:Option<Digest>},
-    SaveCurrent{expected_version:Option<Digest>,archive:Blob<MAX_ARCHIVE_BYTES>},
-    ReplaceWorking{expected_version:Option<Digest>,current:Blob<MAX_ARCHIVE_BYTES>,previous:Blob<MAX_ARCHIVE_BYTES>},
-    RecoverPrevious{expected_version:Digest},
     ReadPreferences,
     SavePreferences{expected_version:Option<Digest>,bytes:Blob<MAX_PREFERENCE_BYTES>},
     Cancel{operation_id:OperationId},
@@ -99,14 +88,11 @@ dto! {pub enum Command{
     CatalogBackup(CatalogBackupCommand),
 }}
 dto! {pub struct RequestEnvelope{pub request_id:u64,pub operation_id:OperationId,pub command:Command}}
-dto! {pub struct SlotMetadata{pub archive_hash:Digest,pub bytes:u64}}
-dto! {pub struct WorkingMetadata{pub version:Option<Digest>,pub current:Option<SlotMetadata>,pub previous:Option<SlotMetadata>}}
 dto! {pub struct Preferences{pub version:Option<Digest>,pub bytes:Blob<MAX_PREFERENCE_BYTES>}}
 dto! {pub enum CatalogStatus {Ready{activation:CatalogActivationStatus},Paused{message:Text<1024>,activation:Option<CatalogActivationStatus>}}}
-dto! {pub struct Bootstrap {pub library_context:Option<LabContext>,pub working:WorkingMetadata,pub preferences:Preferences,pub catalog:CatalogStatus}}
+dto! {pub struct Bootstrap {pub library_context:Option<LabContext>,pub preferences:Preferences,pub catalog:CatalogStatus}}
 impl Bootstrap {
     pub fn validate(&self) -> Result<(), Error> {
-        self.working.validate()?;
         self.preferences.validate()?;
         match (&self.catalog, &self.library_context) {
             (CatalogStatus::Ready { activation }, Some(context)) => {
@@ -142,13 +128,12 @@ impl Bootstrap {
     }
 }
 dto! {pub enum Success{
-    Bootstrap(Bootstrap),Library(library::Success),WorkingMetadata(WorkingMetadata),
-    WorkingArchive{slot:WorkingSlot,version:Digest,archive:Blob<MAX_ARCHIVE_BYTES>},
+    Bootstrap(Bootstrap),Library(library::Success),
     Preferences(Preferences),Cancelled{operation_id:OperationId,status:OperationState},Status{operation_id:OperationId,status:OperationState},
     Exported{name:Text<256>,hash:Digest,bytes:u64},
     CatalogBackup(CatalogBackupSuccess),
 }}
-dto! {pub enum Conflict{Working(WorkingMetadata),Preferences(Preferences)}}
+dto! {pub enum Conflict{Preferences(Preferences)}}
 dto! {pub enum Failure{Invalid{message:Text<1024>},Conflict{current:Conflict},Cancelled,Unavailable,Library(library::Failure)}}
 dto! {pub enum Outcome{Success(Success),Failure(Failure)}}
 dto! {pub struct ResponseEnvelope{pub request_id:u64,pub operation_id:OperationId,pub outcome:Outcome}}
@@ -200,15 +185,6 @@ pub fn export_file_name(operation: &OperationId, suggested: &str) -> Result<Text
     ))
     .map_err(Error::from)
 }
-fn archive_shape(bytes: &[u8]) -> Result<(), Error> {
-    if bytes.is_empty() {
-        return Err(Error::Invalid("empty native working archive"));
-    }
-    if bytes.len() > MAX_ARCHIVE_BYTES {
-        return Err(Error::TooLarge);
-    }
-    Ok(())
-}
 fn message(s: &str) -> Result<(), Error> {
     if s.trim().is_empty()
         || s.chars()
@@ -227,33 +203,7 @@ impl RequestEnvelope {
             Command::CatalogBackup(c) => c.validate()?,
             Command::Library(r) => r.validate()?,
             Command::ExportFile { suggested_name, .. } => validate_export_name(suggested_name)?,
-            Command::SaveCurrent { archive, .. } => archive_shape(archive)?,
-            Command::ReplaceWorking {
-                current, previous, ..
-            } => {
-                archive_shape(current)?;
-                archive_shape(previous)?;
-            }
             _ => {}
-        }
-        Ok(())
-    }
-}
-impl SlotMetadata {
-    pub fn validate(&self) -> Result<(), Error> {
-        if self.bytes == 0 || self.bytes > MAX_ARCHIVE_BYTES as u64 {
-            return Err(Error::Invalid("working slot size"));
-        }
-        Ok(())
-    }
-}
-impl WorkingMetadata {
-    pub fn validate(&self) -> Result<(), Error> {
-        if self.version.is_none() && (self.current.is_some() || self.previous.is_some()) {
-            return Err(Error::Invalid("unversioned working slots"));
-        }
-        for slot in [&self.current, &self.previous].into_iter().flatten() {
-            slot.validate()?;
         }
         Ok(())
     }
@@ -280,8 +230,6 @@ impl Success {
             }
             Self::Bootstrap(b) => b.validate()?,
             Self::Library(s) => s.validate()?,
-            Self::WorkingMetadata(m) => m.validate()?,
-            Self::WorkingArchive { archive, .. } => archive_shape(archive)?,
             Self::Preferences(p) => p.validate()?,
             Self::Cancelled { status, .. }
                 if !matches!(
@@ -305,9 +253,6 @@ impl Failure {
         match self {
             Self::Invalid { message: s } => message(s)?,
             Self::Conflict {
-                current: Conflict::Working(m),
-            } => m.validate()?,
-            Self::Conflict {
                 current: Conflict::Preferences(p),
             } => p.validate()?,
             Self::Library(f) => {
@@ -325,10 +270,6 @@ impl Failure {
         }
         Ok(())
     }
-}
-fn slot_matches(m: &Option<SlotMetadata>, bytes: &[u8]) -> bool {
-    m.as_ref()
-        .is_some_and(|m| m.bytes == bytes.len() as u64 && m.archive_hash == Digest::of(bytes))
 }
 impl ResponseEnvelope {
     pub fn validate(&self) -> Result<(), Error> {
@@ -366,35 +307,6 @@ impl ResponseEnvelope {
             }
             (Command::Bootstrap, Outcome::Success(Success::Bootstrap(_))) => true,
             (Command::Library(r), Outcome::Success(Success::Library(s))) => library_matches(r, s),
-            (Command::WorkingMetadata, Outcome::Success(Success::WorkingMetadata(_))) => true,
-            (
-                Command::ReadWorking {
-                    slot,
-                    expected_version,
-                },
-                Outcome::Success(Success::WorkingArchive {
-                    slot: actual,
-                    version,
-                    ..
-                }),
-            ) => slot == actual && expected_version.as_ref().is_none_or(|v| v == version),
-            (
-                Command::SaveCurrent { archive, .. },
-                Outcome::Success(Success::WorkingMetadata(m)),
-            ) => m.version.is_some() && slot_matches(&m.current, archive),
-            (
-                Command::ReplaceWorking {
-                    current, previous, ..
-                },
-                Outcome::Success(Success::WorkingMetadata(m)),
-            ) => {
-                m.version.is_some()
-                    && slot_matches(&m.current, current)
-                    && slot_matches(&m.previous, previous)
-            }
-            (Command::RecoverPrevious { .. }, Outcome::Success(Success::WorkingMetadata(m))) => {
-                m.version.is_some() && m.current.is_some()
-            }
             (Command::ReadPreferences, Outcome::Success(Success::Preferences(_))) => true,
             (Command::SavePreferences { bytes, .. }, Outcome::Success(Success::Preferences(p))) => {
                 p.version.is_some() && p.bytes == *bytes
@@ -416,26 +328,6 @@ impl ResponseEnvelope {
             (Command::Library(r), Outcome::Failure(Failure::Library(f))) => {
                 library_failure_matches(r, f)
             }
-            (
-                Command::ReadWorking {
-                    expected_version, ..
-                }
-                | Command::SaveCurrent {
-                    expected_version, ..
-                }
-                | Command::ReplaceWorking {
-                    expected_version, ..
-                },
-                Outcome::Failure(Failure::Conflict {
-                    current: Conflict::Working(m),
-                }),
-            ) => &m.version != expected_version,
-            (
-                Command::RecoverPrevious { expected_version },
-                Outcome::Failure(Failure::Conflict {
-                    current: Conflict::Working(m),
-                }),
-            ) => m.version.as_ref() != Some(expected_version),
             (
                 Command::SavePreferences {
                     expected_version, ..
@@ -750,7 +642,7 @@ pub fn export_request_hint(bytes: &[u8]) -> bool {
         return false;
     }
     postcard::take_from_bytes::<(u64, &str, u32)>(&bytes[HEADER_BYTES..])
-        .is_ok_and(|((id, op, tag), _)| id != 0 && operation_id(op) && tag == 11)
+        .is_ok_and(|((id, op, tag), _)| id != 0 && operation_id(op) && tag == 6)
 }
 /// Fast path only for small controls. None defers checksum/full operation
 /// validation to decode_request; it does not validate a normal archive job.
@@ -762,10 +654,10 @@ pub fn decode_control(bytes: &[u8]) -> Result<Option<ControlRequest>, Error> {
         return Err(Error::Invalid("control prefix"));
     }
 
-    if tag < 9 || tag == 11 || tag == 12 {
+    if tag < 4 || tag == 6 || tag == 7 {
         return Ok(None);
     }
-    if tag > 10 {
+    if tag > 5 {
         return Err(Error::Malformed);
     }
     if bytes.len() > MAX_CONTROL_BYTES {
@@ -800,7 +692,7 @@ pub fn catalog_backup_request_hint(bytes: &[u8]) -> bool {
     let Ok(raw) = payload(REQUEST_MAGIC, bytes, MAX_REQUEST_BYTES) else {
         return false;
     };
-    postcard::take_from_bytes::<(u64, &str, u32)>(raw).is_ok_and(|((_, _, tag), _)| tag == 12)
+    postcard::take_from_bytes::<(u64, &str, u32)>(raw).is_ok_and(|((_, _, tag), _)| tag == 7)
 }
 
 /// Untrusted lane hint; the host must still fully validate the request.

@@ -786,44 +786,71 @@ impl Handle {
             change(&mut next)?;
             invalidate_builder_derivation(&mut next);
             next.prune_topo_preparations()?;
-            let bytes = self.admit(&next)?;
-            self.controller
-                .budget
-                .update_value(|budget| budget.record(self.id, bytes));
-            self.controller.entries.update(|entries| {
-                if let Some(entry) = entries.iter_mut().find(|entry| entry.id == self.id) {
-                    if entry.data.lab_settings.primer_conditions
-                        != next.lab_settings.primer_conditions
-                    {
-                        entry.primer_conditions_draft =
-                            Some(crate::primers::conditions::Draft::from_conditions(
-                                &next.lab_settings.primer_conditions,
-                            ));
-                    }
-                    entry.data = next;
-                    entry.data_generation = entry.data_generation.wrapping_add(1);
-                    entry.assessment = None;
-                    entry.choices = None;
-                    entry.created = None;
-                    entry.ticket = entry.ticket.wrapping_add(1);
-                    entry.revision = entry.revision.wrapping_add(1);
-                    if let Some(run) = entry.active_run.take() {
-                        run.store(false, Ordering::Relaxed);
-                    }
-                    entry.running = false;
-                    entry.error = entry
-                        .primer_conditions_draft
-                        .as_ref()
-                        .and_then(|draft| draft.prepare().err())
-                        .unwrap_or_default();
-                }
-            });
-            Ok::<_, String>(())
+            self.install_data(next)
         })();
-        if let Err(error) = &result {
-            self.error(error.clone());
+        result.inspect_err(|error| self.error(error.clone()))
+    }
+
+    /// Install native source normalization without treating its verified output
+    /// as a new authored builder change. The submitted source must still be current.
+    pub(crate) fn install_captured(
+        self,
+        expected_fingerprint: &str,
+        prepared: Workflow,
+    ) -> Result<(), String> {
+        let current = self
+            .controller
+            .entries
+            .with_untracked(|entries| {
+                entries
+                    .iter()
+                    .find(|entry| entry.id == self.id)
+                    .map(|entry| entry.data.fingerprint())
+            })
+            .transpose()?
+            .ok_or("Workflow closed while saving")?;
+        if current != expected_fingerprint {
+            return Err("Workflow changed while saving".into());
         }
-        result
+        if prepared.fingerprint()? == expected_fingerprint {
+            return Ok(());
+        }
+        self.install_data(prepared)
+    }
+
+    fn install_data(self, next: Workflow) -> Result<(), String> {
+        let bytes = self.admit(&next)?;
+        self.controller
+            .budget
+            .update_value(|budget| budget.record(self.id, bytes));
+        self.controller.entries.update(|entries| {
+            if let Some(entry) = entries.iter_mut().find(|entry| entry.id == self.id) {
+                if entry.data.lab_settings.primer_conditions != next.lab_settings.primer_conditions
+                {
+                    entry.primer_conditions_draft =
+                        Some(crate::primers::conditions::Draft::from_conditions(
+                            &next.lab_settings.primer_conditions,
+                        ));
+                }
+                entry.data = next;
+                entry.data_generation = entry.data_generation.wrapping_add(1);
+                entry.assessment = None;
+                entry.choices = None;
+                entry.created = None;
+                entry.ticket = entry.ticket.wrapping_add(1);
+                entry.revision = entry.revision.wrapping_add(1);
+                if let Some(run) = entry.active_run.take() {
+                    run.store(false, Ordering::Relaxed);
+                }
+                entry.running = false;
+                entry.error = entry
+                    .primer_conditions_draft
+                    .as_ref()
+                    .and_then(|draft| draft.prepare().err())
+                    .unwrap_or_default();
+            }
+        });
+        Ok(())
     }
     pub fn apply(self, change: impl FnOnce(&mut Workflow) -> Result<(), String>) {
         let _ = self.edit(change);

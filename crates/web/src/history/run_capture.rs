@@ -2,8 +2,6 @@
 use crate::history::run_event_model::Request as EventRequest;
 use crate::history::run_event_model::Role;
 use crate::platform::analysis;
-use crate::platform::storage;
-use crate::workspace::session::encode_workspace;
 use collagene_core::{
     documents::workspace::Workspace,
     material::lineage::{self as run_lineage, EventBinding, InputEventBinding},
@@ -63,10 +61,7 @@ pub fn RunCapturePanel(
     snapshot: Callback<(), Result<Workspace, String>>,
     validate: Callback<Workspace, Result<(), String>>,
     on_restore: Callback<Workspace>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     busy: RwSignal<bool>,
-    loaded: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     epoch: RwSignal<u64>,
     message: RwSignal<String>,
 ) -> impl IntoView {
@@ -134,12 +129,8 @@ pub fn RunCapturePanel(
             status.set("The workspace changed. Reopen the exact plan before recording.".into());
             return;
         }
-        let Some(database) = db.get_value() else {
-            status.set("Browser storage is unavailable; the run has not been recorded.".into());
-            return;
-        };
         busy.set(true);
-        save_generation.update(|g| *g = g.wrapping_add(1));
+
         let result = (|| {
             let frame = snapshot.run(())?;
             let plan = plan.get_value();
@@ -219,16 +210,12 @@ pub fn RunCapturePanel(
                 };
                 guard()?;
                 validate.run(commit.workspace.clone())?;
-                let current = encode_workspace(commit.workspace.clone(), u32::MAX - 21).await?;
-                let previous = encode_workspace(frame, u32::MAX - 22).await?;
                 guard()?;
-                storage::replace_workspace(&database, &current, &previous).await?;
                 Ok::<_, String>(commit.workspace)
             }
             .await;
             match result {
                 Ok(frame) => {
-                    loaded.set(true);
                     message.set("Cloning run recorded with reconstructed products and exact source events. The independent target is unchanged. Replay is required for current verification.".into());
                     on_restore.run(frame);
                 }
@@ -398,9 +385,7 @@ pub fn RunDetailsPanel(
     epoch: RwSignal<u64>,
     validate: Callback<Workspace, Result<(), String>>,
     on_restore: Callback<Workspace>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     workspace_busy: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     message: RwSignal<String>,
     on_open_event: Callback<EventRequest, Result<(), String>>,
     on_continue: Callback<EventRequest, Result<(), String>>,
@@ -572,8 +557,6 @@ pub fn RunDetailsPanel(
         });
     };
 
-    let historical_alive = alive.clone();
-
     let cancel_history = Callback::new(move |()| {
         if !evidence_pending.get_untracked() {
             return;
@@ -592,7 +575,7 @@ pub fn RunDetailsPanel(
             <p class="run-authority">"Recorded history · unverified on opening"</p>
             <p class="helper">"Saved status and engine describe a historical assessment. Fresh replay is session evidence only. Neither an imported record nor a replay proves which physical reagents were used."</p>
             <RunProvenanceOverview record epoch opened_epoch open_event/>
-            <crate::history::saved_run_review_view::SavedRunReviewPanel snapshot run_id=run_id.get_value() epoch on_edit_plan validate on_restore db workspace_busy save_generation message/>
+            <crate::history::saved_run_review_view::SavedRunReviewPanel snapshot run_id=run_id.get_value() epoch on_edit_plan validate on_restore workspace_busy message/>
             {move||match record.get_value(){
                 Err(error)=>view!{<p role="alert">{error}</p>}.into_any(),
                 Ok(record)=>{

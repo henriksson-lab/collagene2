@@ -198,9 +198,7 @@ pub fn TopoPanel(
     get_workspace: Callback<(), Result<collagene_core::documents::workspace::Workspace, String>>,
     validate: Callback<collagene_core::documents::workspace::Workspace, Result<(), String>>,
     on_restore: Callback<collagene_core::documents::workspace::Workspace>,
-    db: StoredValue<Option<crate::platform::storage::Database>, LocalStorage>,
     workspace_busy: RwSignal<bool>,
-    save_generation: RwSignal<u64>,
     message: RwSignal<String>,
 ) -> impl IntoView {
     let draft = RwSignal::new(Draft::default());
@@ -1116,7 +1114,7 @@ pub fn TopoPanel(
                 {move||cacc_proposal.get().map(|(_,ordered)|view!{<section><h4>"Forward oligo prefix proposal — not applied"</h4><pre>{ordered}</pre><p class="helper">"Four new literal bases will be supplied by this ordered primer. The existing annealing length and independent target stay unchanged; native PCR and transfer checks may still reject the design."</p><button class="button secondary" disabled=move||locked.get()||busy.get() on:click=apply_cacc>"Apply this exact forward oligo"</button></section>})}
             </Show>
             </details></Show>
-            <crate::cloning::methods::topo_graph_view::GraphCaptureControls capture=graph_capture initial=graph_initial reviewed=graph_reviewed pending_steps=graph_suffix locked=graph_locked snapshot=get_workspace validate on_restore epoch db workspace_busy save_generation message/>
+            <crate::cloning::methods::topo_graph_view::GraphCaptureControls capture=graph_capture initial=graph_initial reviewed=graph_reviewed pending_steps=graph_suffix locked=graph_locked snapshot=get_workspace validate on_restore epoch  workspace_busy message/>
             <button class="button primary full" disabled=move||busy.get()||locked.get()||context.get().is_err() on:click=move|_|inspect.run(())>{move||draft.with(|value|if value.mode==PreparationMode::Ta{"Inspect both TA orientations"}else{"Inspect both directional orientations"})}</button>
             <Show when=move||busy.get()><button class="button secondary full" on:click=move|_|{cancel.run(());status.set("TOPO calculation cancelled; no late result will be used.".into());}>"Cancel TOPO"</button></Show>
             <p class="helper" role="status">{move||if status.get().is_empty(){context.get().err().unwrap_or_default()}else{status.get()}}</p>

@@ -104,8 +104,7 @@ fn payload(w: &Workspace) -> library::Payload {
     }
 }
 #[test]
-fn private_local_catalog_keeps_original_graph_native_history_and_unrelated_local_branches_after_restart()
- {
+fn explicit_whole_workspace_catalog_keeps_original_graph_history_and_branches_after_restart() {
     let disk = Disk::new();
     let w = frame();
     let original = payload(&w);

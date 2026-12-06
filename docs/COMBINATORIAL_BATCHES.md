@@ -50,13 +50,12 @@ targets/products, moving source heads or changing history. The record retains th
 typed request, ordered row evidence and recorded scientific engine.
 
 The host checks declaration, request, epoch, generation and source-workspace
-fingerprint before installation. A save validates and encodes both current and
-previous recovery states, then commits them in one cancellable IndexedDB
-transaction. Assembly editing controls are disabled during this commit. Cancellation
-terminates the same worker used for encoding; an old cancelled completion cannot
-unlock a subsequent save because commit leases have distinct operation owners.
-An active transaction retains its lease until abort/commit is resolved. A durable
-successful commit is restored even if its panel closes just after commit.
+fingerprint before installing the complete checked result in the editor. Editing
+controls are disabled during installation; cancellation or a stale result leaves
+the original state installed. Associated record content is then saved through the
+[per-record queue](RECORD_SAVING.md). Workspace-only batch evidence remains in
+explicit workspace files; there is no current/previous recovery transaction or
+claim that all affected database records commit together.
 
 Native loading/listing validates record bytes, hashes, shape and retained source
 events, but remains historical. Neither JSON nor a saved receipt reconstructs a

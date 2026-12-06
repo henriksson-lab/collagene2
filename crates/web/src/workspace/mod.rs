@@ -1,7 +1,5 @@
 //! workspace ownership boundary.
 #[cfg(target_arch = "wasm32")]
-pub(crate) mod drafts;
-#[cfg(target_arch = "wasm32")]
 pub(crate) mod clipboard;
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod clipboard_model;
@@ -11,6 +9,8 @@ pub(crate) mod document_explorer;
 pub(crate) mod document_tabs_model;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod documents;
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod drafts;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod reference_controller;
 #[cfg(target_arch = "wasm32")]

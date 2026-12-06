@@ -6,6 +6,7 @@ use wasm_bindgen_futures::JsFuture;
 pub(super) async fn ask(
     request: wire::Request,
     controller: &web_sys::AbortController,
+    progress: Option<leptos::prelude::Callback<wire::ToolCall>>,
 ) -> Result<wire::Response, String> {
     if crate::platform::desktop_rpc::is_desktop() {
         return Err("Connect to a lab server to use AI chat.".into());
@@ -15,6 +16,7 @@ pub(super) async fn ask(
         .context()
         .ok_or("Connect to the lab to use AI chat.")?;
     let connection = leptos::prelude::untrack(crate::library::library_client::analysis_connection);
+    let streaming = matches!(request, wire::Request::Chat { .. });
     let bytes = wire::encode_request(&request).map_err(|error| error.to_string())?;
     let abort = controller.clone();
     let timeout = wasm_bindgen::closure::Closure::<dyn FnMut()>::new(move || abort.abort());
@@ -40,7 +42,14 @@ pub(super) async fn ask(
             .map_err(|_| "Cannot prepare AI request")?;
         for name in ["Content-Type", "Accept"] {
             http.headers()
-                .set(name, wire::MEDIA_TYPE)
+                .set(
+                    name,
+                    if name == "Accept" && streaming {
+                        wire::STREAM_MEDIA_TYPE
+                    } else {
+                        wire::MEDIA_TYPE
+                    },
+                )
                 .map_err(|_| "Cannot set AI message type")?;
         }
         http.headers()
@@ -75,9 +84,19 @@ pub(super) async fn ask(
             .get("content-type")
             .ok()
             .flatten()
-            .is_none_or(|value| value.split(';').next().unwrap_or("").trim() != wire::MEDIA_TYPE)
+            .is_none_or(|value| {
+                value.split(';').next().unwrap_or("").trim()
+                    != if streaming {
+                        wire::STREAM_MEDIA_TYPE
+                    } else {
+                        wire::MEDIA_TYPE
+                    }
+            })
         {
             return Err("Unexpected AI response type.".into());
+        }
+        if streaming {
+            return read_conversation(&response, progress, connection).await;
         }
         let data = crate::platform::http::read_bounded(&response, wire::MAX_RESPONSE_BYTES).await?;
         match wire::decode_response(&data).map_err(|error| error.to_string())? {
@@ -88,5 +107,68 @@ pub(super) async fn ask(
     .await;
     window.clear_timeout_with_handle(timer);
     controller.abort();
+    result
+}
+
+async fn read_conversation(
+    response: &web_sys::Response,
+    progress: Option<leptos::prelude::Callback<wire::ToolCall>>,
+    connection: (u64, bool),
+) -> Result<wire::Response, String> {
+    use leptos::prelude::*;
+    let reader = response
+        .body()
+        .ok_or("Missing AI response")?
+        .get_reader()
+        .dyn_into::<web_sys::ReadableStreamDefaultReader>()
+        .map_err(|_| "Cannot read AI response")?;
+    let result = async {
+        let mut decoder = wire::StreamDecoder::default();
+        let mut terminal = None;
+        loop {
+            let chunk = JsFuture::from(reader.read())
+                .await
+                .map_err(|_| "AI response interrupted.")?;
+            if untrack(crate::library::library_client::analysis_connection) != connection {
+                return Err("The lab connection changed; AI response discarded.".to_owned());
+            }
+            if js_sys::Reflect::get(&chunk, &"done".into())
+                .ok()
+                .and_then(|value| value.as_bool())
+                == Some(true)
+            {
+                break;
+            }
+            let value = js_sys::Reflect::get(&chunk, &"value".into())
+                .map_err(|_| "Invalid AI response chunk")?;
+            let bytes = js_sys::Uint8Array::new(&value);
+            if bytes.length() as usize > wire::MAX_STREAM_BYTES {
+                return Err("AI response exceeds its size limit.".into());
+            }
+            for event in decoder
+                .push(&bytes.to_vec())
+                .map_err(|error| error.to_string())?
+            {
+                match event {
+                    wire::Response::ToolCall(call) => {
+                        if let Some(progress) = progress {
+                            progress.run(call);
+                        }
+                    }
+                    wire::Response::Failed { message } => return Err(message),
+                    response => terminal = Some(response),
+                }
+            }
+        }
+        decoder
+            .finish()
+            .map_err(|_| "AI response ended before the answer arrived.")?;
+        terminal.ok_or("AI returned no answer.".to_owned())
+    }
+    .await;
+    if result.is_err() {
+        let _ = reader.cancel();
+    }
+    reader.release_lock();
     result
 }

@@ -2,8 +2,7 @@
 use crate::primers::pcr::pcr_overlay::Kind;
 use crate::primers::pcr::pcr_overlay::Overlay;
 use crate::primers::pcr::pcr_overlay::Role;
-use crate::viewer::map::map_labels;
-use crate::viewer::map::map_labels::View;
+use crate::viewer::map::camera::View;
 use collagene_model::Topology;
 use std::f64::consts::{PI, TAU};
 use web_sys::CanvasRenderingContext2d as Ctx;
@@ -69,7 +68,7 @@ pub fn map(ctx: &Ctx, overlay: &Overlay, view: View, length: usize) -> Vec<Hit> 
     if length == 0 || view.width <= 0. || view.height <= 0. {
         return hits;
     }
-    let radius = map_labels::radius(view);
+    let radius = view.radius();
     let n = length as f64;
     ctx.save();
     ctx.set_font("11px system-ui");
@@ -91,31 +90,28 @@ pub fn map(ctx: &Ctx, overlay: &Overlay, view: View, length: usize) -> Vec<Hit> 
             let start = span.start as f64 / n * TAU - PI / 2. + view.rotation;
             let end = span.end as f64 / n * TAU - PI / 2. + view.rotation;
             ctx.begin_path();
-            let _ = ctx.arc(view.width / 2., view.height / 2., r, start, end);
+            let _ = ctx.arc(view.center().0, view.center().1, r, start, end);
             ctx.stroke();
             if matches!(span.role, Role::Forward | Role::Reverse) {
                 let a = if span.reverse { start } else { end };
                 arrow(
                     ctx,
-                    view.width / 2. + r * a.cos(),
-                    view.height / 2. + r * a.sin(),
+                    view.center().0 + r * a.cos(),
+                    view.center().1 + r * a.sin(),
                     a + if span.reverse { -PI / 2. } else { PI / 2. },
                 );
             }
             let a = middle / n * TAU - PI / 2. + view.rotation;
-            (
-                view.width / 2. + r * a.cos(),
-                view.height / 2. + r * a.sin(),
-            )
+            (view.center().0 + r * a.cos(), view.center().1 + r * a.sin())
         } else {
-            let y = view.height / 2.
+            let y = view.center().1
                 - match span.role {
                     Role::Forward | Role::Mismatch => 52.,
                     Role::Reverse | Role::Ambiguous => 34.,
                     Role::Amplified => 16.,
                 };
-            let x = view.width / 2. + (span.start as f64 / n * 1.6 - 0.8) * radius;
-            let end = view.width / 2. + (span.end as f64 / n * 1.6 - 0.8) * radius;
+            let x = view.center().0 + (span.start as f64 / n * 1.6 - 0.8) * radius;
+            let end = view.center().0 + (span.end as f64 / n * 1.6 - 0.8) * radius;
             ctx.begin_path();
             ctx.move_to(x, y);
             ctx.line_to(end, y);
@@ -178,16 +174,15 @@ pub fn map_span_hit(
     if length == 0 {
         return None;
     }
-    let radius = map_labels::radius(view);
+    let radius = view.radius();
     if radius <= 0. {
         return None;
     }
     let p = if view.topology == Topology::Circular {
-        ((y - view.height / 2.).atan2(x - view.width / 2.) - view.rotation + PI / 2.)
-            .rem_euclid(TAU)
+        ((y - view.center().1).atan2(x - view.center().0) - view.rotation + PI / 2.).rem_euclid(TAU)
             / TAU
     } else {
-        ((x - view.width / 2.) / radius + 0.8) / 1.6
+        ((x - view.center().0) / radius + 0.8) / 1.6
     };
     if !(0.0..1.0).contains(&p) {
         return None;
@@ -202,10 +197,10 @@ pub fn map_span_hit(
                 return false;
             }
             if view.topology == Topology::Circular {
-                ((x - view.width / 2.).hypot(y - view.height / 2.) - radius * offset(s.role)).abs()
+                ((x - view.center().0).hypot(y - view.center().1) - radius * offset(s.role)).abs()
                     <= 8.
             } else {
-                let lane = view.height / 2.
+                let lane = view.center().1
                     - match s.role {
                         Role::Forward | Role::Mismatch => 52.,
                         Role::Reverse | Role::Ambiguous => 34.,

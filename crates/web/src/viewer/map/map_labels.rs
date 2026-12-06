@@ -1,5 +1,6 @@
 //! Source-bound measured map labels. Full text and one actual-part anchor are
 //! cached once; camera frames copy only small numeric layout inputs.
+use super::camera::View;
 use crate::viewer::sequence::annotation_geometry::PreparedGeometry;
 use collagene_map_label_layout as label_layout;
 use collagene_model::{Molecule, Topology};
@@ -20,15 +21,6 @@ const MAX_NAME_BYTES: usize = 4 * 1024 * 1024;
 const MAX_SINGLE_NAME_BYTES: usize = 4 * 1024;
 const MAX_VARIANT_CHARS: usize = 512;
 const MAX_INLINE_GLYPHS: usize = 65_536;
-
-#[derive(Clone, Copy, Debug)]
-pub struct View {
-    pub width: f64,
-    pub height: f64,
-    pub rotation: f64,
-    pub zoom: f64,
-    pub topology: Topology,
-}
 
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct LabelStats {
@@ -118,67 +110,46 @@ pub struct Cache {
     candidate_key: Option<(Option<usize>, usize)>,
 }
 
-fn valid_view(view: View) -> bool {
-    view.width.is_finite()
-        && view.height.is_finite()
-        && view.rotation.is_finite()
-        && view.zoom.is_finite()
-        && view.width > 0.
-        && view.height > 0.
-        && view.width <= label_layout::MAX_VIEWPORT
-        && view.height <= label_layout::MAX_VIEWPORT
-        && (0.1..=10.).contains(&view.zoom)
-}
-
-/// Shared geometry scale: normalized feature arcs remain below .615r;
-/// linear bars span +/- .8r. The host must use this same radius for GPU scale,
-/// coordinate ticks, source-pointer projection and label anchors.
-pub fn radius(view: View) -> f64 {
-    if !valid_view(view) {
-        return 0.;
-    }
-    let available = match view.topology {
-        Topology::Circular => ((view.width - 220.) / 1.32).min((view.height - 76.) / 1.32),
-        Topology::Linear => ((view.width - 32.) / 1.6).min(view.height * 0.9),
-    };
-    available.max(1.) * view.zoom
-}
-
 fn columns(view: View) -> Option<Vec<Column>> {
-    if !valid_view(view) || view.width < 160. || view.height < 160. {
+    if !view.valid() || view.width < 160. || view.height < 160. {
         return None;
     }
     let (w, h) = (view.width, view.height);
     Some(match view.topology {
         Topology::Circular => {
-            let r = radius(view);
-            let width = (r * 0.38).clamp(80., 170.);
-            let cy = h / 2.;
-            let cx = w / 2.;
+            let r = view.radius();
+            let (cx, cy) = view.center();
+            let width = (r * 0.38).clamp(80., 170.).min(cx - 36.);
+            let top = (cy - r * 0.4).max(12.);
+            let bottom = (cy + r * 0.4).min(h - 12.);
+            if width <= 0. || bottom - top < LINE {
+                return None;
+            }
+
             vec![
                 Column {
                     side: Side::Left,
                     rect: Rect {
                         x: cx - width - 24.,
-                        y: cy - r * 0.4,
+                        y: top,
                         width,
-                        height: r * 0.8,
+                        height: bottom - top,
                     },
                 },
                 Column {
                     side: Side::Right,
                     rect: Rect {
                         x: cx + 24.,
-                        y: cy - r * 0.4,
+                        y: top,
                         width,
-                        height: r * 0.8,
+                        height: bottom - top,
                     },
                 },
             ]
         }
         Topology::Linear => {
             let cy = h / 2.;
-            let top = cy + 0.28 * radius(view) + 12.;
+            let top = cy + 0.28 * view.radius() + 12.;
             let bottom = h - 72.;
             if bottom - top < 20. {
                 return None;
@@ -266,7 +237,7 @@ fn curved_inline(name: &Name, view: &View, distance: f64) -> Option<(Rect, Vec<C
     let angle = (name.arc_start + name.arc_end) / 2. * TAU - PI / 2. + view.rotation;
     let direction = if angle.sin() > 0. { -1. } else { 1. };
     let baseline = (name.ascent - name.descent) / 2.;
-    let (cx, cy) = (view.width / 2., view.height / 2.);
+    let (cx, cy) = view.center();
     let mut cursor = 0.;
     let mut placed = Vec::with_capacity(name.glyphs.len());
     let (mut min_x, mut min_y, mut max_x, mut max_y) = (
@@ -588,8 +559,8 @@ impl Cache {
             frame.stats.limited = true;
             return frame;
         }
-        let r = radius(*view);
-        let (cx, cy) = (view.width / 2., view.height / 2.);
+        let r = view.radius();
+        let (cx, cy) = view.center();
         let mut labels = Vec::with_capacity(self.candidates.len());
         let mut label_sources = Vec::with_capacity(self.candidates.len());
         for &candidate in &self.candidates {

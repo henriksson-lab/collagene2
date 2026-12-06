@@ -14,6 +14,9 @@ pub(crate) fn ChatPanel(
     identity: Memo<String>,
     on_close: Callback<()>,
 ) -> impl IntoView {
+    let tools = RwSignal::new(Vec::<ToolTrace>::new());
+    let tool_display = RwSignal::new(ToolDisplay::Brief);
+    let show_counter = RwSignal::new(true);
     let messages = RwSignal::new(Vec::<wire::Message>::new());
     let draft = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
@@ -51,7 +54,14 @@ pub(crate) fn ChatPanel(
     });
     Effect::new(move |_| {
         let _ = messages.with(Vec::len);
+        let _ = tools.with(Vec::len);
         let _ = busy.get();
+        let follow = transcript.get().is_none_or(|element| {
+            element.scroll_height() - element.scroll_top() - element.client_height() < 96
+        });
+        if !follow {
+            return;
+        }
         if let Some(window) = web_sys::window() {
             let alive = alive.get_value();
             let frame = wasm_bindgen::closure::Closure::once_into_js(move || {
@@ -69,6 +79,7 @@ pub(crate) fn ChatPanel(
         let connection = crate::library::library_client::analysis_connection();
         cancel.run(());
         messages.set(Vec::new());
+        tools.set(Vec::new());
         draft.set(String::new());
         error.set(String::new());
         if !connection.1 {
@@ -101,7 +112,7 @@ pub(crate) fn ChatPanel(
         let previous = untrack(|| model.get());
         settings_request.set_value(Some(controller.clone()));
         spawn_local(async move {
-            let result = client::ask(wire::Request::Settings, &controller).await;
+            let result = client::ask(wire::Request::Settings, &controller, None).await;
             if !alive.get()
                 || settings_generation.get() != current
                 || untrack(crate::library::library_client::analysis_connection) != connection
@@ -113,6 +124,7 @@ pub(crate) fn ChatPanel(
                     if value.model != previous {
                         cancel.run(());
                         messages.set(Vec::new());
+                        tools.set(Vec::new());
                     }
                     model.set(value.model.clone());
                     settings.set(Some(value));
@@ -180,15 +192,27 @@ pub(crate) fn ChatPanel(
             selected_feature: selected_feature.get_untracked(),
             messages: history.clone(),
         };
+        tools.set(Vec::new());
         messages.set(history);
         draft.set(String::new());
         busy.set(true);
         error.set(String::new());
         request.set_value(Some(controller.clone()));
+        let expected_source = source.clone();
+        let progress = Callback::new(move |call: wire::ToolCall| {
+            if !alive.try_with_value(|value| value.get()).unwrap_or(false)
+                || generation.try_with_value(|value| value.get()) != Some(current)
+                || identity.try_get_untracked().as_ref() != Some(&expected_source)
+                || untrack(crate::library::library_client::analysis_connection) != connection
+            {
+                return;
+            }
+            tools.update(|tools| ToolTrace::record(tools, call));
+        });
         let alive = alive.get_value();
         let generation = generation.get_value();
         spawn_local(async move {
-            let result = client::ask(outgoing, &controller).await;
+            let result = client::ask(outgoing, &controller, Some(progress)).await;
             if !alive.get()
                 || generation.get() != current
                 || identity.get_untracked() != source
@@ -212,6 +236,7 @@ pub(crate) fn ChatPanel(
                     });
                 }
                 outcome => {
+                    tools.update(|tools| ToolTrace::stop(tools, "Analysis did not finish."));
                     messages.update(|messages| {
                         messages.pop();
                     });
@@ -229,6 +254,7 @@ pub(crate) fn ChatPanel(
     let clear = Callback::new(move |()| {
         cancel.run(());
         messages.set(Vec::new());
+        tools.set(Vec::new());
         draft.set(String::new());
         error.set(String::new());
     });
@@ -237,11 +263,16 @@ pub(crate) fn ChatPanel(
             <button class="text-tool" disabled=move ||messages.with(Vec::is_empty)&&!busy.get() on:click=move |_|clear.run(())>"New chat"</button>
             <button class="icon-button" aria-label="Close AI chat" title="Close AI chat" on:click=move |_|on_close.run(())>"×"</button>
         </header>
+        <div class="ai-tool-controls">
+            <label>"Tool calls "<select aria-label="AI tool-call display" prop:value=move ||tool_display.get().value() on:change=move|event|tool_display.set(ToolDisplay::from_value(&event_target_value(&event)))><option value="off">"Off"</option><option value="brief">"Brief"</option><option value="detailed">"Detailed"</option></select></label>
+            <label><input type="checkbox" prop:checked=move ||show_counter.get() on:change=move|event|show_counter.set(event_target_checked(&event))/>" Counter"</label>
+        </div>
         <div class="ai-conversation" node_ref=transcript role="log" aria-live="polite" aria-busy=move ||busy.get().to_string()>
             {move ||messages.get().into_iter().map(|message| {
                 let user=message.role==wire::Role::User;
                 view!{<article class="ai-message" class:ai-user=user><span class="ai-message-author">{if user{"You"}else{"AI"}}</span><div class="ai-message-content">{message.content}</div></article>}
             }).collect_view()}
+            <ToolActivity tools display=tool_display counter=show_counter/>
             <Show when=move ||busy.get()><p class="ai-chat-progress" role="status">"Analyzing…"</p></Show>
         </div>
         <Show when=move ||!error.get().is_empty()><p class="ai-chat-error" role="alert">{move ||error.get()}</p></Show>
@@ -254,8 +285,96 @@ pub(crate) fn ChatPanel(
             }/>
             <div class="ai-composer-actions"><Show when=move ||busy.get() fallback=move ||view!{<button class="button primary" type="submit" disabled=move ||draft.get().trim().is_empty()||settings.with(|value|value.as_ref().is_none_or(|value|!value.enabled||!value.configured))>"Send"</button>}><button class="button secondary" type="button" on:click=move |_|{
                 cancel.run(());
+                tools.update(|tools|ToolTrace::stop(tools,"Stopped."));
                 messages.update(|messages|{if messages.last().is_some_and(|message|message.role==wire::Role::User){if let Some(message)=messages.pop(){draft.set(message.content);}}});
             }>"Stop"</button></Show></div>
         </form>
     </section>}
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ToolDisplay {
+    Off,
+    Brief,
+    Detailed,
+}
+impl ToolDisplay {
+    fn value(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Brief => "brief",
+            Self::Detailed => "detailed",
+        }
+    }
+    fn from_value(value: &str) -> Self {
+        match value {
+            "off" => Self::Off,
+            "detailed" => Self::Detailed,
+            _ => Self::Brief,
+        }
+    }
+}
+#[derive(Clone)]
+struct ToolTrace {
+    index: u32,
+    name: String,
+    arguments: String,
+    result: String,
+    stage: wire::ToolStage,
+}
+impl ToolTrace {
+    fn record(tools: &mut Vec<Self>, call: wire::ToolCall) {
+        if call.stage == wire::ToolStage::Started {
+            tools.push(Self {
+                index: call.index,
+                name: call.name,
+                arguments: call.details,
+                result: String::new(),
+                stage: call.stage,
+            });
+        } else if let Some(tool) = tools.iter_mut().find(|tool| tool.index == call.index) {
+            tool.stage = call.stage;
+            tool.result = call.details;
+        }
+    }
+    fn stop(tools: &mut [Self], message: &str) {
+        for tool in tools {
+            if tool.stage == wire::ToolStage::Started {
+                tool.stage = wire::ToolStage::Failed;
+                tool.result = message.into();
+            }
+        }
+    }
+    fn status(&self) -> &'static str {
+        match self.stage {
+            wire::ToolStage::Started => "Running",
+            wire::ToolStage::Completed => "Done",
+            wire::ToolStage::Failed => "Failed",
+        }
+    }
+}
+#[component]
+fn ToolActivity(
+    tools: RwSignal<Vec<ToolTrace>>,
+    display: RwSignal<ToolDisplay>,
+    counter: RwSignal<bool>,
+) -> impl IntoView {
+    view! {<Show when=move ||tools.with(|tools|!tools.is_empty())&&(counter.get()||display.get()!=ToolDisplay::Off)>
+        <section class="ai-tool-activity" aria-label="AI tool calls">
+            <Show when=move ||counter.get()><div class="ai-tool-counter" role="status">{move ||tools.with(|tools|format!("Tool calls: {} · {} complete",tools.len(),tools.iter().filter(|tool|tool.stage!=wire::ToolStage::Started).count()))}</div></Show>
+            <Show when=move ||display.get()!=ToolDisplay::Off>
+                {move ||tools.get().into_iter().map(|tool|{
+                    let status=tool.status();
+                    let has_result=!tool.result.is_empty();
+                    let arguments=StoredValue::new(tool.arguments);
+                    let result=StoredValue::new(tool.result);
+                    view!{<div class="ai-tool-call" class:ai-tool-failed=tool.stage==wire::ToolStage::Failed><div class="ai-tool-name"><span>{tool.name}</span><span>{status}</span></div>
+                        <Show when=move ||display.get()==ToolDisplay::Detailed>
+                            <div class="ai-tool-details"><strong>"Arguments"</strong><pre>{move ||arguments.get_value()}</pre><Show when=move ||has_result><strong>"Result"</strong><pre>{move ||result.get_value()}</pre></Show></div>
+                        </Show>
+                    </div>}
+                }).collect_view()}
+            </Show>
+        </section>
+    </Show>}
 }

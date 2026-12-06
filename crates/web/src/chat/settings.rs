@@ -50,7 +50,7 @@ pub(crate) fn AiSettings() -> impl IntoView {
         busy.set(true);
         error.set(String::new());
         spawn_local(async move {
-            let result = client::ask(message, &controller).await;
+            let result = client::ask(message, &controller, None).await;
             if !alive.get()
                 || generation.get() != current
                 || untrack(crate::library::library_client::analysis_connection) != connection

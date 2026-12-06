@@ -1,7 +1,6 @@
 //! Cached restriction recognition/cut display. No science is recomputed here.
 use crate::restriction::restriction_label_groups;
-use crate::viewer::map::map_labels;
-use crate::viewer::map::map_labels::View;
+use crate::viewer::map::camera::View;
 use collagene_core::cloning::restriction::inspection::InspectionSite;
 use collagene_map_label_layout::{
     self as layout, Column, Label, Outcome, OverflowReason, Point, Rect, Side, Size, Viewport,
@@ -599,8 +598,8 @@ impl Cache {
     ) -> Frame {
         use layout::radial::{FanOutcome, fan_out};
         let center = Point {
-            x: view.width / 2.,
-            y: view.height / 2.,
+            x: view.center().0,
+            y: view.center().1,
         };
         let backbone = radius * 0.66;
         let project = |fraction: f64, r: f64| {
@@ -918,7 +917,7 @@ impl Cache {
             labels: 0,
             limited: self.failed,
         };
-        let radius = map_labels::radius(view);
+        let radius = view.radius();
         if self.failed || radius <= 0. || view.width < 80. || view.height < 80. {
             frame.limited |= self.total > 0;
             return frame;
@@ -928,7 +927,7 @@ impl Cache {
         }
         self.circle_active = false;
         self.candidates(selected);
-        let (cx, cy) = (view.width / 2., view.height / 2.);
+        let (cx, cy) = view.center();
         let project = |fraction: f64, r: f64| {
             if view.topology == Topology::Circular {
                 let a = fraction * TAU - PI / 2. + view.rotation;

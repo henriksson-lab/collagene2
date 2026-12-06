@@ -6,11 +6,15 @@ pub const PATH: &str = "/api/chat";
 pub const MEDIA_TYPE: &str = "application/vnd.collagene.chat";
 pub const MAX_REQUEST_BYTES: usize = 16 << 20;
 pub const MAX_RESPONSE_BYTES: usize = 128 << 10;
+pub const STREAM_MEDIA_TYPE: &str = "application/vnd.collagene.chat-stream";
+pub const MAX_TOOL_CALLS: usize = 48;
+pub const MAX_TOOL_DETAIL_BYTES: usize = 4096;
+pub const MAX_STREAM_BYTES: usize = 1 << 20;
 pub const MAX_MESSAGES: usize = 12;
 pub const MAX_MESSAGE_BYTES: usize = 8192;
 pub const MAX_SEQUENCE_BASES: usize = 1_000_000;
-const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x01";
-const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x01";
+const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x02";
+const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x02";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -68,8 +72,30 @@ pub struct Settings {
     pub enabled: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ToolStage {
+    Started,
+    Completed,
+    Failed,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ToolCall {
+    pub index: u32,
+    #[serde(deserialize_with = "tool_text")]
+    pub name: String,
+    pub stage: ToolStage,
+    #[serde(deserialize_with = "detail_text")]
+    pub details: String,
+}
+fn tool_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    bounded_text::<D, 128>(d)
+}
+fn detail_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    bounded_text::<D, MAX_TOOL_DETAIL_BYTES>(d)
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Response {
+    ToolCall(ToolCall),
     Settings(Settings),
     Answer {
         #[serde(deserialize_with = "message_text")]
@@ -155,6 +181,16 @@ impl Request {
 impl Response {
     fn validate(&self) -> Result<(), Error> {
         match self {
+            Self::ToolCall(call) => {
+                if call.index == 0
+                    || call.index as usize > MAX_TOOL_CALLS
+                    || call.name.is_empty()
+                    || call.name.len() > 128
+                    || call.details.len() > MAX_TOOL_DETAIL_BYTES
+                {
+                    return Err(Error::Invalid);
+                }
+            }
             Self::Settings(settings) => {
                 if settings.endpoint.len() > 2048 || settings.model.len() > 256 {
                     return Err(Error::TooLarge);
@@ -200,6 +236,89 @@ pub fn decode_response(bytes: &[u8]) -> Result<Response, Error> {
     let response: Response = decode(RESPONSE_MAGIC, bytes, MAX_RESPONSE_BYTES)?;
     response.validate()?;
     Ok(response)
+}
+pub fn encode_stream_frame(response: &Response) -> Result<Vec<u8>, Error> {
+    let body = encode_response(response)?;
+    let mut frame = Vec::with_capacity(body.len() + 4);
+    frame.extend_from_slice(&(body.len() as u32).to_le_bytes());
+    frame.extend(body);
+    Ok(frame)
+}
+#[derive(Default)]
+pub struct StreamDecoder {
+    pending: Vec<u8>,
+    total: usize,
+    terminal: bool,
+    calls: Vec<(String, bool)>,
+}
+impl StreamDecoder {
+    pub fn push(&mut self, bytes: &[u8]) -> Result<Vec<Response>, Error> {
+        self.total = self.total.checked_add(bytes.len()).ok_or(Error::TooLarge)?;
+        if self.total > MAX_STREAM_BYTES {
+            return Err(Error::TooLarge);
+        }
+        self.pending.extend_from_slice(bytes);
+        let mut responses = Vec::new();
+        let mut offset = 0;
+        while self.pending.len() - offset >= 4 {
+            let length = u32::from_le_bytes(
+                self.pending[offset..offset + 4]
+                    .try_into()
+                    .map_err(|_| Error::Invalid)?,
+            ) as usize;
+            if length > MAX_RESPONSE_BYTES {
+                return Err(Error::TooLarge);
+            }
+            if self.pending.len() - offset - 4 < length {
+                break;
+            }
+            if self.terminal {
+                return Err(Error::Invalid);
+            }
+            let response = decode_response(&self.pending[offset + 4..offset + 4 + length])?;
+            match &response {
+                Response::ToolCall(call) => match call.stage {
+                    ToolStage::Started => {
+                        if call.index as usize != self.calls.len() + 1 {
+                            return Err(Error::Invalid);
+                        }
+                        self.calls.push((call.name.clone(), false));
+                    }
+                    ToolStage::Completed | ToolStage::Failed => {
+                        let (name, done) = self
+                            .calls
+                            .get_mut(call.index as usize - 1)
+                            .ok_or(Error::Invalid)?;
+                        if *done || name != &call.name {
+                            return Err(Error::Invalid);
+                        }
+                        *done = true;
+                    }
+                },
+                Response::Answer { .. } => {
+                    if self.calls.iter().any(|(_, done)| !*done) {
+                        return Err(Error::Invalid);
+                    }
+                    self.terminal = true;
+                }
+                Response::Failed { .. } => self.terminal = true,
+                Response::Settings(_) => return Err(Error::Invalid),
+            }
+            responses.push(response);
+            offset += 4 + length;
+        }
+        if offset > 0 {
+            self.pending.drain(..offset);
+        }
+        Ok(responses)
+    }
+    pub fn finish(&self) -> Result<(), Error> {
+        if self.terminal && self.pending.is_empty() {
+            Ok(())
+        } else {
+            Err(Error::Invalid)
+        }
+    }
 }
 fn encode(magic: &[u8], value: &impl Serialize, max: usize) -> Result<Vec<u8>, Error> {
     let payload = postcard::to_allocvec(value).map_err(|_| Error::Invalid)?;
@@ -327,7 +446,7 @@ mod tests {
             }
         ));
         let mut wrong = bytes.clone();
-        wrong[REQUEST_MAGIC.len() - 1] = 2;
+        wrong[REQUEST_MAGIC.len() - 1] = 1;
         assert!(matches!(decode_request(&wrong), Err(Error::Version)));
         let mut suffixed = bytes;
         suffixed.push(0);
@@ -359,5 +478,66 @@ mod tests {
         }
         let payload = postcard::to_allocvec(&request).unwrap();
         assert!(decode_request(&[REQUEST_MAGIC, payload.as_slice()].concat()).is_err());
+    }
+    #[test]
+    fn stream_handles_split_frames_and_rejects_missing_or_repeated_completion() {
+        let events = vec![
+            Response::ToolCall(ToolCall {
+                index: 1,
+                name: "translate_cds".into(),
+                stage: ToolStage::Started,
+                details: "Feature: 1".into(),
+            }),
+            Response::ToolCall(ToolCall {
+                index: 1,
+                name: "translate_cds".into(),
+                stage: ToolStage::Completed,
+                details: "Protein length: 10".into(),
+            }),
+            Response::Answer {
+                message: "Done".into(),
+                model: "model".into(),
+                tools_used: vec!["translate_cds".into()],
+            },
+        ];
+        let bytes: Vec<_> = events
+            .iter()
+            .flat_map(|event| encode_stream_frame(event).unwrap())
+            .collect();
+        for chunk in [1, 3, 7, bytes.len()] {
+            let mut decoder = StreamDecoder::default();
+            let mut decoded = vec![];
+            for part in bytes.chunks(chunk) {
+                decoded.extend(decoder.push(part).unwrap());
+            }
+            decoder.finish().unwrap();
+            assert_eq!(decoded, events);
+        }
+        let mut decoder = StreamDecoder::default();
+        decoder
+            .push(&encode_stream_frame(&events[0]).unwrap())
+            .unwrap();
+        assert!(
+            decoder
+                .push(&encode_stream_frame(&events[2]).unwrap())
+                .is_err()
+        );
+        let mut decoder = StreamDecoder::default();
+        decoder
+            .push(&encode_stream_frame(&events[0]).unwrap())
+            .unwrap();
+        decoder
+            .push(&encode_stream_frame(&events[1]).unwrap())
+            .unwrap();
+        assert!(
+            decoder
+                .push(&encode_stream_frame(&events[1]).unwrap())
+                .is_err()
+        );
+        assert!(
+            StreamDecoder::default()
+                .push(&u32::MAX.to_le_bytes())
+                .is_err()
+        );
     }
 }

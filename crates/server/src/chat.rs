@@ -1,5 +1,6 @@
 //! Same-origin AI boundary. The provider key and settings file never enter a response.
 use super::*;
+mod stream;
 use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::{ambient_authority, fs::Dir};
 use collagene_chat_host::{Config, Host};
@@ -124,7 +125,7 @@ pub(super) struct Chat {
     host: Host,
     store: Option<SettingsStore>,
     configuration: tokio::sync::Mutex<()>,
-    permits: Semaphore,
+    permits: Arc<Semaphore>,
     ingress: Arc<Semaphore>,
 }
 impl Chat {
@@ -135,7 +136,7 @@ impl Chat {
             host: Host::new(config).expect("constant AI defaults"),
             store: None,
             configuration: tokio::sync::Mutex::new(()),
-            permits: Semaphore::new(2),
+            permits: Arc::new(Semaphore::new(2)),
             ingress: Arc::new(Semaphore::new(4)),
         }
     }
@@ -148,7 +149,7 @@ impl Chat {
             host,
             store: Some(store),
             configuration: tokio::sync::Mutex::new(()),
-            permits: Semaphore::new(2),
+            permits: Arc::new(Semaphore::new(2)),
             ingress: Arc::new(Semaphore::new(4)),
         })
     }
@@ -299,26 +300,26 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
             selected_feature,
             messages,
         } => {
-            let Ok(_permit) = state.0.chat.permits.try_acquire() else {
-                return binary(chat::Response::Failed {
-                    message: "AI is busy. Try again shortly.".into(),
-                });
+            let Ok(permit) = state.0.chat.permits.clone().try_acquire_owned() else {
+                return rejection(StatusCode::TOO_MANY_REQUESTS);
             };
-            match tokio::time::timeout(
-                Duration::from_secs(240),
-                state
-                    .0
-                    .chat
-                    .host
-                    .chat(molecule, selection, selected_feature, messages),
-            )
-            .await
-            {
-                Ok(response) => response,
-                Err(_) => chat::Response::Failed {
-                    message: "The AI request timed out. Try a shorter question.".into(),
+            let authorization = state.clone();
+            let author = member.author.id.clone();
+            return stream::response(
+                state,
+                molecule,
+                selection,
+                selected_feature,
+                messages,
+                move || {
+                    authorization
+                        .0
+                        .members
+                        .authenticate(credential.as_ref())
+                        .is_some_and(|current| current.author.id == author)
                 },
-            }
+                permit,
+            );
         }
     };
     if state

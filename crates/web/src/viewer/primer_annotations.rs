@@ -225,7 +225,7 @@ impl Cache {
         ctx: &Ctx,
         index: usize,
         lane: usize,
-        view: super::map::map_labels::View,
+        view: super::map::camera::View,
         length: usize,
         fallback_position: usize,
     ) {
@@ -236,8 +236,8 @@ impl Cache {
         if length == 0 {
             return;
         }
-        let radius = super::map::map_labels::radius(view);
-        let (cx, cy) = (view.width / 2., view.height / 2.);
+        let radius = view.radius();
+        let (cx, cy) = view.center();
         let circular = view.topology == collagene_model::Topology::Circular;
         let (inner, outer) = collagene_map_label_layout::radial::feature_band(lane);
         let r = (inner + outer) / 2.;

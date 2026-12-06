@@ -1,5 +1,5 @@
 use crate::{catalog::Catalog, document, provider::Provider, session::Session};
-use collagene_chat_protocol::{Message, Response, Role};
+use collagene_chat_protocol::{Message, Response, Role, ToolCall, ToolStage};
 use collagene_model::Molecule;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -13,6 +13,7 @@ pub(crate) async fn answer(
     selected_feature: Option<usize>,
     history: Vec<Message>,
     admission: tokio::sync::OwnedSemaphorePermit,
+    on_tool: &(dyn Fn(ToolCall) + Send + Sync),
 ) -> Result<Response, String> {
     let session = Session::open(&molecule, admission).await?;
     let mut catalog = Catalog::new(session.definitions().await?)?;
@@ -26,6 +27,7 @@ pub(crate) async fn answer(
     }
     let mut tools_used = BTreeSet::new();
     let mut failures = BTreeSet::new();
+    let mut call_index = 0;
     for _round in 0..6 {
         let tools = catalog.active_tools();
         let exposed: BTreeSet<_> = tools
@@ -81,6 +83,19 @@ pub(crate) async fn answer(
             let arguments = tool["function"]["arguments"]
                 .as_str()
                 .and_then(|arguments| serde_json::from_str::<Value>(arguments).ok());
+            if name.len() > 128 {
+                return Err("The AI returned an invalid tool name.".into());
+            }
+            call_index += 1;
+            on_tool(ToolCall {
+                index: call_index,
+                name: name.into(),
+                stage: ToolStage::Started,
+                details: arguments
+                    .as_ref()
+                    .map(crate::activity::details)
+                    .unwrap_or_default(),
+            });
             let output = if !exposed.contains(name) {
                 Err("This tool was not advertised in this request. Discover its category and use it in the next turn.".into())
             } else if name == "discover_tools" {
@@ -93,6 +108,19 @@ pub(crate) async fn answer(
                     None => Err("Tool arguments must be a valid JSON object.".into()),
                 }
             };
+            on_tool(ToolCall {
+                index: call_index,
+                name: name.into(),
+                stage: if output.is_ok() {
+                    ToolStage::Completed
+                } else {
+                    ToolStage::Failed
+                },
+                details: match &output {
+                    Ok(value) => crate::activity::details(value),
+                    Err(error) => crate::activity::details(&json!({"error":error})),
+                },
+            });
             let result = match output {
                 Ok(result) => {
                     if name != "discover_tools" {

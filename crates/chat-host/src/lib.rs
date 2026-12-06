@@ -1,4 +1,5 @@
 //! Native, read-only chat about the current editor document.
+mod activity;
 pub mod catalog;
 mod config;
 mod conversation;
@@ -11,6 +12,7 @@ use collagene_model::Molecule;
 pub use config::{Config, DEFAULT_ENDPOINT, DEFAULT_MODEL};
 use std::sync::{Arc, RwLock};
 use tokio::sync::Semaphore;
+pub type ToolObserver = Arc<dyn Fn(collagene_chat_protocol::ToolCall) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct Host {
@@ -50,9 +52,10 @@ impl Host {
         selection: Option<(usize, usize)>,
         selected_feature: Option<usize>,
         messages: Vec<Message>,
+        on_tool: ToolObserver,
     ) -> Response {
         let result = self
-            .answer(molecule, selection, selected_feature, messages)
+            .answer(molecule, selection, selected_feature, messages, on_tool)
             .await;
         match result {
             Ok(response) => response,
@@ -65,6 +68,7 @@ impl Host {
         selection: Option<(usize, usize)>,
         selected_feature: Option<usize>,
         messages: Vec<Message>,
+        on_tool: ToolObserver,
     ) -> Result<Response, String> {
         collagene_chat_protocol::validate_chat(&molecule, selection, selected_feature, &messages)
             .map_err(|error| error.to_string())?;
@@ -90,6 +94,7 @@ impl Host {
                 selected_feature,
                 messages,
                 permit,
+                &*on_tool,
             ),
         )
         .await

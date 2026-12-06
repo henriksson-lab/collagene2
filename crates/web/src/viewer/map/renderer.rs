@@ -1,9 +1,9 @@
 use crate::primers::pcr::pcr_overlay::Overlay;
 use crate::primers::pcr::pcr_overlay_draw;
 use crate::restriction::restriction_map;
+use crate::viewer::map::camera::View;
 use crate::viewer::map::map_labels;
 use crate::viewer::map::map_labels::LabelStats;
-use crate::viewer::map::map_labels::View;
 use crate::viewer::sequence::annotation_geometry;
 use crate::viewer::sequence::annotation_geometry::PreparedGeometry;
 use collagene_model::{Feature, Molecule, Topology};
@@ -242,17 +242,25 @@ impl State {
         if n == 0 || width <= 0. || height <= 0. {
             return None;
         }
+        let view = View {
+            width,
+            height,
+            rotation: self.rotation,
+            zoom: self.zoom,
+            topology: self.molecule.topology,
+        };
+        let (cx, cy) = view.center();
         let normalized = if self.molecule.topology == Topology::Circular {
-            ((y - height / 2.).atan2(x - width / 2.) - self.rotation + PI / 2.).rem_euclid(TAU)
-                / TAU
+            ((y - cy).atan2(x - cx) - self.rotation + PI / 2.).rem_euclid(TAU) / TAU
         } else {
-            let radius = map_labels::radius(View {
+            let radius = (View {
                 width,
                 height,
                 rotation: self.rotation,
                 zoom: self.zoom,
                 topology: self.molecule.topology,
-            });
+            })
+            .radius();
             if radius <= 0. {
                 return None;
             }
@@ -281,7 +289,15 @@ impl State {
         }
         let local_x = x - rect.left();
         let local_y = y - rect.top();
-        let angle = (local_y - rect.height() / 2.).atan2(local_x - rect.width() / 2.);
+        let (cx, cy) = View {
+            width: rect.width(),
+            height: rect.height(),
+            rotation: self.rotation,
+            zoom: self.zoom,
+            topology: self.molecule.topology,
+        }
+        .center();
+        let angle = (local_y - cy).atan2(local_x - cx);
         let delta = shortest_angle(drag.last_angle, angle);
         drag.last_angle = angle;
         drag.moved |= (x - drag.initial_x).hypot(y - drag.initial_y) > 4.;
@@ -375,7 +391,8 @@ impl State {
             zoom: self.zoom,
             topology: self.molecule.topology,
         };
-        let radius = map_labels::radius(view);
+        let radius = view.radius();
+        let (cx, cy) = view.center();
         let dpr = web_sys::window()
             .map(|w| w.device_pixel_ratio())
             .filter(|v| v.is_finite() && *v > 0.)
@@ -420,6 +437,15 @@ impl State {
         gl.uniform1f(
             gl.get_uniform_location(&self.program, "u_zoom").as_ref(),
             1.,
+        );
+        gl.uniform2f(
+            gl.get_uniform_location(&self.program, "u_offset").as_ref(),
+            0.,
+            if h > 0. {
+                (1. - 2. * cy / h) as f32
+            } else {
+                0.
+            },
         );
         gl.draw_arrays(Gl::TRIANGLES, 0, self.vertices);
         let ctx = &self.overlay_ctx;
@@ -469,10 +495,10 @@ impl State {
                 if n > 0 {
                     for &(a, b) in &self.range_preview {
                         if a < b && b <= n {
-                            let x = w / 2. + (a as f64 / n as f64 * 1.6 - 0.8) * radius;
+                            let x = cx + (a as f64 / n as f64 * 1.6 - 0.8) * radius;
                             ctx.fill_rect(
                                 x,
-                                h / 2. - 9.,
+                                cy - 9.,
                                 (b - a) as f64 / n as f64 * 1.6 * radius,
                                 18.,
                             );
@@ -490,15 +516,15 @@ impl State {
             let linear = self.molecule.topology == Topology::Linear;
             let _ = ctx.fill_text(
                 &self.display_title,
-                w / 2.,
-                if linear { h - 42. } else { h / 2. - 6. },
+                cx,
+                if linear { h - 42. } else { cy - 6. },
             );
             ctx.set_font("14px system-ui");
             ctx.set_fill_style_str("#72817c");
             let _ = ctx.fill_text(
                 &self.display_subtitle,
-                w / 2.,
-                if linear { h - 18. } else { h / 2. + 20. },
+                cx,
+                if linear { h - 18. } else { cy + 20. },
             );
             ctx.set_font("12px system-ui");
             ctx.set_fill_style_str("#87938e");
@@ -506,16 +532,16 @@ impl State {
             if n > 0 {
                 if linear {
                     for i in 0..=4 {
-                        let x = w / 2. + (i as f64 / 4. * 1.6 - 0.8) * radius;
-                        let _ = ctx.fill_text(&(i * n / 4).max(1).to_string(), x, h / 2. - 8.);
+                        let x = cx + (i as f64 / 4. * 1.6 - 0.8) * radius;
+                        let _ = ctx.fill_text(&(i * n / 4).max(1).to_string(), x, cy - 8.);
                     }
                 } else {
                     for i in 0..8 {
                         let a = i as f64 / 8. * TAU - PI / 2. + self.rotation;
                         let _ = ctx.fill_text(
                             &(i * n / 8 + 1).to_string(),
-                            w / 2. + a.cos() * radius * 0.56,
-                            h / 2. + a.sin() * radius * 0.56 + 4.,
+                            cx + a.cos() * radius * 0.56,
+                            cy + a.sin() * radius * 0.56 + 4.,
                         );
                     }
                 }
@@ -775,7 +801,7 @@ impl MapRenderer {
         let vertex = shader(
             &gl,
             Gl::VERTEX_SHADER,
-            "#version 300 es\nin vec2 a_pos;in vec4 a_color;uniform vec2 u_aspect;uniform float u_rotation;uniform float u_zoom;out vec4 v_color;void main(){float c=cos(u_rotation),s=sin(u_rotation);vec2 p=vec2(a_pos.x*c+a_pos.y*s,a_pos.y*c-a_pos.x*s);gl_Position=vec4(p*u_aspect*u_zoom,0.,1.);v_color=a_color;}",
+            "#version 300 es\nin vec2 a_pos;in vec4 a_color;uniform vec2 u_aspect;uniform float u_rotation;uniform float u_zoom;uniform vec2 u_offset;out vec4 v_color;void main(){float c=cos(u_rotation),s=sin(u_rotation);vec2 p=vec2(a_pos.x*c+a_pos.y*s,a_pos.y*c-a_pos.x*s);gl_Position=vec4(p*u_aspect*u_zoom+u_offset,0.,1.);v_color=a_color;}",
         )?;
         let fragment = shader(
             &gl,
@@ -1133,7 +1159,15 @@ impl MapRenderer {
         else {
             return;
         };
-        let angle = (local_y - rect.height() / 2.).atan2(local_x - rect.width() / 2.);
+        let (cx, cy) = View {
+            width: rect.width(),
+            height: rect.height(),
+            rotation: s.rotation,
+            zoom: s.zoom,
+            topology: s.molecule.topology,
+        }
+        .center();
+        let angle = (local_y - cy).atan2(local_x - cx);
         let start_position =
             (angle - s.rotation + PI / 2.).rem_euclid(TAU) / TAU * s.molecule.sequence.len() as f64;
         s.drag = Some(MapDrag {
@@ -1279,13 +1313,15 @@ impl MapRenderer {
             });
         }
         let pos = s.reference_position(local_x, local_y, rect.width(), rect.height(), false)?;
-        let view_radius = map_labels::radius(View {
+        let hit_view = View {
             width: rect.width(),
             height: rect.height(),
             rotation: s.rotation,
             zoom: s.zoom,
             topology: s.molecule.topology,
-        });
+        };
+        let view_radius = hit_view.radius();
+        let (cx, cy) = hit_view.center();
         for (ordinal, located) in s
             .geometry
             .located
@@ -1297,8 +1333,7 @@ impl MapRenderer {
                 continue;
             }
             let within = if s.molecule.topology == Topology::Circular {
-                let distance =
-                    (local_x - rect.width() / 2.).hypot(local_y - rect.height() / 2.) / view_radius;
+                let distance = (local_x - cx).hypot(local_y - cy) / view_radius;
                 let (inner, outer) =
                     collagene_map_label_layout::radial::feature_band(s.feature_lanes[ordinal]);
                 distance >= inner - 0.012 && distance <= outer + 0.012
@@ -1677,7 +1712,7 @@ fn draw_selection_sectors(
     if n == 0 || radius <= 0. {
         return;
     }
-    let (cx, cy) = (view.width / 2., view.height / 2.);
+    let (cx, cy) = view.center();
     ctx.save();
     ctx.set_fill_style_str(color);
     for &(a, b) in spans {
@@ -1730,7 +1765,7 @@ fn draw_selected_feature_outline(s: &State, view: View, radius: f64) {
     }
     let nf = n as f64;
     let ctx = &s.overlay_ctx;
-    let (cx, cy) = (view.width / 2., view.height / 2.);
+    let (cx, cy) = view.center();
     let terminal = s.terminals[ordinal];
     ctx.save();
     ctx.set_line_join("round");

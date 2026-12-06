@@ -1,5 +1,6 @@
 //! Same-origin AI boundary. The provider key and settings file never enter a response.
 use super::*;
+mod history;
 mod stream;
 use collagene_chat_host::{Config, ConfigStore, Host};
 use collagene_chat_protocol as chat;
@@ -12,6 +13,7 @@ mod tests;
 
 pub(super) struct Chat {
     host: Host,
+    history: history::History,
     store: Option<ConfigStore>,
     configuration: tokio::sync::Mutex<()>,
     permits: Arc<Semaphore>,
@@ -24,6 +26,7 @@ impl Chat {
         Self {
             host: Host::new(config).expect("constant AI defaults"),
             store: None,
+            history: history::History::disabled(),
             configuration: tokio::sync::Mutex::new(()),
             permits: Arc::new(Semaphore::new(2)),
             ingress: Arc::new(Semaphore::new(4)),
@@ -41,6 +44,7 @@ impl Chat {
         Ok(Self {
             host,
             store: Some(store),
+            history: history::History::open(root),
             configuration: tokio::sync::Mutex::new(()),
             permits: Arc::new(Semaphore::new(2)),
             ingress: Arc::new(Semaphore::new(4)),
@@ -226,10 +230,38 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
             selected_feature,
             messages,
             selection_model,
+            conversation_id,
         } => {
             let Ok(permit) = state.0.chat.permits.clone().try_acquire_owned() else {
                 return rejection(StatusCode::TOO_MANY_REQUESTS);
             };
+            let endpoint = state
+                .0
+                .chat
+                .host
+                .configuration()
+                .connections
+                .iter()
+                .find(|connection| connection.id == selection_model.connection_id)
+                .map(|connection| connection.endpoint.clone());
+            let mut source_hash = blake3::Hasher::new();
+            let document_digest = serde_json::to_writer(&mut source_hash, &molecule)
+                .ok()
+                .map(|_| source_hash.finalize().to_hex().to_string());
+            let metadata = serde_json::json!({"connection_id":selection_model.connection_id,"endpoint":endpoint,"model":selection_model.model,"document_name":molecule.name,"document_digest":document_digest,"selection":selection,"selected_feature":selected_feature});
+            let recording =
+                state
+                    .0
+                    .chat
+                    .history
+                    .begin(member.author.id.as_str(), &conversation_id, &metadata);
+            if let Some(turn) = &recording {
+                state.0.chat.history.event(
+                    turn,
+                    "submitted",
+                    &serde_json::json!({"messages":messages}),
+                );
+            }
             let authorization = state.clone();
             let author = member.author.id.clone();
             return stream::response(
@@ -239,6 +271,7 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
                 selected_feature,
                 messages,
                 selection_model,
+                recording,
                 move || {
                     authorization
                         .0

@@ -227,6 +227,7 @@ async fn chat_settings_require_current_lab_membership_and_never_return_credentia
         .unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let response = app
+        .clone()
         .oneshot(request(
             true,
             "https://lab.example",
@@ -242,6 +243,63 @@ async fn chat_settings_require_current_lab_membership_and_never_return_credentia
     assert!(
         matches!(chat::decode_response(&bytes).unwrap(),chat::Response::Models(catalog) if catalog.connections.iter().all(|connection|connection.models.is_empty()))
     );
+    let question = chat::Request::Chat {
+        molecule: collagene_model::Molecule::dna(
+            "Trace fixture",
+            "ACGT",
+            collagene_model::Topology::Circular,
+        )
+        .unwrap(),
+        selection: None,
+        selected_feature: None,
+        messages: vec![chat::Message {
+            role: chat::Role::User,
+            content: "What is this plasmid?".into(),
+        }],
+        selection_model: chat::ModelChoice {
+            connection_id: "scilifelab".into(),
+            model: "Qwen3-235B-A22B".into(),
+        },
+        conversation_id: "trace-fixture".into(),
+    };
+    let response = app
+        .oneshot(request(true, "https://lab.example", true, &question))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = to_bytes(response.into_body(), chat::MAX_STREAM_BYTES)
+        .await
+        .unwrap();
+    let mut decoder = chat::StreamDecoder::default();
+    assert!(matches!(
+        decoder.push(&bytes).unwrap().as_slice(),
+        [chat::Response::Failed { .. }]
+    ));
+    decoder.finish().unwrap();
+    let history = collagene_chat_history::Store::open(&private.0).unwrap();
+    let stories = history
+        .list(&collagene_chat_history::Filter {
+            owner: Some(reader.id.as_str().into()),
+            status: Some("failed".into()),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(stories.len(), 1);
+    assert_eq!(stories[0].turns, 1);
+    assert_eq!(stories[0].running, 0);
+    let mut exported = Vec::new();
+    collagene_chat_history::export_story(
+        &history,
+        stories[0].id,
+        &mut exported,
+        collagene_chat_history::ExportFormat::Jsonl,
+        None,
+    )
+    .unwrap();
+    let exported = String::from_utf8(exported).unwrap();
+    assert!(exported.contains("What is this plasmid?"));
+    assert!(exported.contains("Trace fixture"));
+    assert!(!exported.contains(secret));
 }
 
 #[tokio::test]

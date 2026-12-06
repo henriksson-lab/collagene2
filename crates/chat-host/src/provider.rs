@@ -1,12 +1,15 @@
 //! Native OpenAI-compatible HTTP boundary. Credentials stay scoped to one connection.
-use crate::Connection;
+use crate::{Connection, TraceEvent, TraceObserver};
 use collagene_chat_protocol::ConnectionKind;
 use reqwest::{
     Client, Url,
     header::{AUTHORIZATION, HeaderMap, HeaderValue},
 };
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::{
+    sync::atomic::{AtomicU64, Ordering},
+    time::Duration,
+};
 
 const MAX_RESPONSE: usize = 2 * 1024 * 1024;
 
@@ -15,6 +18,8 @@ pub struct Provider {
     base: String,
     pub model: String,
     max_tokens: u32,
+    on_trace: Option<TraceObserver>,
+    next_call: AtomicU64,
 }
 impl Provider {
     pub fn from_environment(model: String, max_tokens: u32) -> Result<Self, String> {
@@ -98,14 +103,66 @@ impl Provider {
             base: connection.endpoint.trim_end_matches('/').into(),
             model,
             max_tokens,
+            on_trace: None,
+            next_call: AtomicU64::new(0),
         })
     }
     pub fn configuration(&self) -> Value {
         json!({"endpoint":self.base,"model":self.model,"temperature":0.0,"max_tokens":self.max_tokens,"timeout_seconds":90})
     }
-    async fn decode(&self, mut response: reqwest::Response) -> Result<Value, String> {
-        if !response.status().is_success() {
-            let message = match response.status().as_u16() {
+    pub fn with_trace(mut self, on_trace: TraceObserver) -> Self {
+        self.on_trace = Some(on_trace);
+        self
+    }
+    fn trace(&self, kind: &str, payload: Value) {
+        if let Some(observer) = &self.on_trace {
+            observer(TraceEvent::new(kind, payload));
+        }
+    }
+    async fn decode(
+        &self,
+        mut response: reqwest::Response,
+        call_id: Option<u64>,
+    ) -> Result<Value, String> {
+        let status = response.status();
+        if response
+            .content_length()
+            .is_some_and(|size| size > MAX_RESPONSE as u64)
+        {
+            if let Some(call_id) = call_id {
+                self.trace("provider_error",json!({"call_id":call_id,"status":status.as_u16(),"message":"AI response exceeds its byte limit.","limit":MAX_RESPONSE}));
+            }
+            return Err("The AI response was too large. Try a more focused question.".into());
+        }
+        let mut bytes = Vec::new();
+        loop {
+            let chunk = match response.chunk().await {
+                Ok(Some(chunk)) => chunk,
+                Ok(None) => break,
+                Err(error) => {
+                    if let Some(call_id) = call_id {
+                        self.trace("provider_error",json!({"call_id":call_id,"status":status.as_u16(),"message":"Interrupted AI response body.","timeout":error.is_timeout(),"body_complete":false,"raw_body":bytes}));
+                    }
+                    return Err("Could not read the AI response.".into());
+                }
+            };
+            if bytes.len().saturating_add(chunk.len()) > MAX_RESPONSE {
+                if let Some(call_id) = call_id {
+                    self.trace("provider_error",json!({"call_id":call_id,"status":status.as_u16(),"message":"AI response exceeds its byte limit.","limit":MAX_RESPONSE,"body_complete":false,"raw_body":bytes}));
+                }
+                return Err("The AI response was too large. Try a more focused question.".into());
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        let parsed = serde_json::from_slice::<Value>(&bytes);
+        if let Some(call_id) = call_id {
+            match &parsed {
+                Ok(value)=>self.trace("provider_response",json!({"call_id":call_id,"response":value})),
+                Err(_)=>self.trace("provider_error",json!({"call_id":call_id,"status":status.as_u16(),"message":"AI response is not valid JSON.","body_complete":true,"raw_body":bytes})),
+            }
+        }
+        if !status.is_success() {
+            let message = match status.as_u16() {
                 401 | 403 => "The AI provider rejected the API key. Check Settings → AI.",
                 429 => "The AI service is busy. Try again shortly.",
                 400 | 404 | 422 => {
@@ -114,27 +171,15 @@ impl Provider {
                 300..=399 => "The AI endpoint redirected the request. Check Settings → AI.",
                 _ => "The AI service is unavailable. Try again shortly.",
             };
+            if let Some(call_id) = call_id {
+                self.trace(
+                    "provider_error",
+                    json!({"call_id":call_id,"status":status.as_u16(),"message":message}),
+                );
+            }
             return Err(message.into());
         }
-        if response
-            .content_length()
-            .is_some_and(|size| size > MAX_RESPONSE as u64)
-        {
-            return Err("The AI response was too large. Try a more focused question.".into());
-        }
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response
-            .chunk()
-            .await
-            .map_err(|_| "Could not reach the AI service.")?
-        {
-            if bytes.len().saturating_add(chunk.len()) > MAX_RESPONSE {
-                return Err("The AI response was too large. Try a more focused question.".into());
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        serde_json::from_slice(&bytes)
-            .map_err(|_| "The AI service returned an unreadable response. Try again.".into())
+        parsed.map_err(|_| "The AI service returned an unreadable response. Try again.".into())
     }
     pub async fn models(&self) -> Result<Vec<String>, String> {
         let response = self
@@ -144,7 +189,7 @@ impl Provider {
             .send()
             .await
             .map_err(|_| "Could not load models from this connection.")?;
-        Self::model_ids(&self.decode(response).await?)
+        Self::model_ids(&self.decode(response, None).await?)
     }
     fn model_ids(value: &Value) -> Result<Vec<String>, String> {
         let rows = value["data"]
@@ -217,14 +262,25 @@ impl Provider {
         {
             return Err("The AI request exceeds its context budget.".into());
         }
-        let response = self
+        let call_id = self.next_call.fetch_add(1, Ordering::Relaxed) + 1;
+        self.trace(
+            "provider_request",
+            json!({"call_id":call_id,"endpoint":self.base,"request":request}),
+        );
+        let response = match self
             .http
             .post(format!("{}/chat/completions", self.base))
             .json(&request)
             .send()
             .await
-            .map_err(|_| "Could not reach the AI service.")?;
-        self.decode(response).await
+        {
+            Ok(response) => response,
+            Err(error) => {
+                self.trace("provider_error",json!({"call_id":call_id,"message":"Could not reach the AI service.","timeout":error.is_timeout(),"connection_error":error.is_connect()}));
+                return Err("Could not reach the AI service.".into());
+            }
+        };
+        self.decode(response, Some(call_id)).await
     }
 }
 
@@ -289,6 +345,7 @@ mod tests {
                 json!({"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"check-1","type":"function","function":{"name":"collagene_connection_check","arguments":"{\"marker\":\"collagene-connection-check\"}"}}]}}]}),
                 json!({"choices":[{"message":{"role":"assistant","content":"collagene-connection-check"}}]}),
             ];
+            let mut observed_requests = Vec::new();
             for (index, response) in responses.into_iter().enumerate() {
                 let (mut socket, _) = server.accept().unwrap();
                 socket
@@ -317,6 +374,7 @@ mod tests {
                                 assert!(headers.starts_with("post /v1/chat/completions "));
                                 let request: Value =
                                     serde_json::from_slice(&bytes[end + 4..]).unwrap();
+                                observed_requests.push(request.clone());
                                 assert_eq!(request["model"], "local-test");
                                 if index == 1 {
                                     assert!(request["tools"].is_array())
@@ -332,6 +390,7 @@ mod tests {
                 let body = response.to_string();
                 write!(socket,"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",body.len(),body).unwrap();
             }
+            observed_requests
         });
         let connection = Connection {
             id: "local".into(),
@@ -342,9 +401,40 @@ mod tests {
             api_key: None,
             enabled: true,
         };
-        let provider = Provider::new(&connection, "local-test".into(), 256).unwrap();
+        let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let capture = events.clone();
+        let provider = Provider::new(&connection, "local-test".into(), 256)
+            .unwrap()
+            .with_trace(std::sync::Arc::new(move |event| {
+                capture.lock().unwrap().push(event)
+            }));
         assert_eq!(provider.models().await.unwrap(), vec!["local-test"]);
         assert!(provider.test_tools().await.unwrap());
-        worker.join().unwrap();
+        let observed_requests = worker.join().unwrap();
+        let events = events.lock().unwrap();
+        assert_eq!(
+            events
+                .iter()
+                .map(|event| event.kind.as_str())
+                .collect::<Vec<_>>(),
+            vec![
+                "provider_request",
+                "provider_response",
+                "provider_request",
+                "provider_response"
+            ]
+        );
+        for (index, request) in observed_requests.iter().enumerate() {
+            assert_eq!(events[index * 2].payload["call_id"], index + 1);
+            assert_eq!(events[index * 2 + 1].payload["call_id"], index + 1);
+            assert_eq!(&events[index * 2].payload["request"], request);
+            assert_eq!(events[index * 2].payload["endpoint"], connection.endpoint);
+            assert!(events[index * 2 + 1].payload["response"]["choices"].is_array());
+        }
+        assert!(
+            !serde_json::to_string(&*events)
+                .unwrap()
+                .contains("authorization")
+        );
     }
 }

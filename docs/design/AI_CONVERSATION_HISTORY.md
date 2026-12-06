@@ -1,7 +1,8 @@
 # AI conversation history
 
-Proposed next implementation batch. This document contains no real prompts,
-credentials, or plasmid data. It does not change the running chat system.
+Current native storage and CLI design. This document contains no real prompts,
+credentials, or plasmid data. Training recommendations below are external follow-up
+work, not dependencies of the exporter.
 
 ## Purpose and current gap
 
@@ -30,8 +31,8 @@ to the model is a separate prompting decision.
 
 ## Ownership and storage
 
-Use one native `collagene-chat-history` crate with the existing pinned
-`rusqlite` dependency. Store `<storage_root>/ai-history.sqlite` outside static
+The native `collagene-chat-history` crate uses the existing pinned
+`rusqlite` dependency. It stores `<storage_root>/ai-history.sqlite` outside static
 assets, separate from accounts, AI credentials, and the lab library.
 
 Keep the schema small:
@@ -49,8 +50,7 @@ unsupported versions without migrations or fallback readers.
 The chat UI generates a new random conversation ID on **New chat** or a source
 change. Keep it across model changes. The server binds that identifier to the
 current authenticated account; a client identifier cannot select another user's
-records. This requires one direct update to the current chat protocol after the
-model-selection batch is complete.
+records. The current chat protocol carries this conversation ID explicitly.
 
 ## What to record
 
@@ -65,8 +65,8 @@ model context:
    selected model, and generation parameters actually sent in that round.
 4. Each parsed provider response, including returned model identity, tool calls,
    finish reason, usage when provided, and other returned model fields.
-5. Each native tool invocation and its checked arguments, full chat-bounded
-   result or error, and ordering. Include discovery results as received by the
+5. Each native tool invocation with provider-round and call IDs, its checked
+   arguments, full chat-bounded result or error, and ordering. Include discovery results as received by the
    model rather than their UI summary.
 6. Final answer, error, timeout, or cancellation.
 
@@ -82,21 +82,20 @@ received. The UI's 4 KiB detail cap must not cap this trace.
 
 ## Recording and failure handling
 
-Add a request-scoped append observer to the existing native chat path. The
+A request-scoped append observer is attached to the existing native chat path. The
 server supplies owner/story metadata; the host and provider emit typed events
 at the point where context, requests, responses, and tool results are available.
-Keep one current chat implementation and update callers directly.
 
 Write events as they occur, not only after a successful answer. A turn recorder
-marks an unfinished turn cancelled when its future is dropped. An orderly error
+marks an unfinished turn cancelled when its last recording handle is dropped. An orderly error
 or timeout records its own status. On startup, mark leftover running turns
 interrupted so process termination is visible. An export must distinguish these
 partial traces from complete conversations.
 
-Bound individual events, turns, and total recorded payload. Initial proposed
-ceilings are 16 MiB per event, 64 MiB per turn, and 1 GiB per database of trace
-payload; make the database allowance configurable. Check bounds before
-allocation/insertion. Existing chat limits remain authoritative.
+Current fixed limits are 16 MiB per event, 64 MiB per turn, and 1 GiB of recorded
+payload per database. JSON serialization is bounded before insertion. These
+payload limits do not include SQLite's index/page/WAL overhead; compact explicitly
+when reclaiming physical disk space. Existing chat limits remain authoritative.
 
 If a recording limit or storage error is reached, preserve committed events,
 mark the turn incomplete when storage permits, and warn the operator once. Do
@@ -108,8 +107,7 @@ operator action. An optional configured retention policy can be added later.
 
 ## CLI
 
-Use the existing server CLI style. These commands are proposed, not available in
-the current binary:
+The server CLI provides:
 
 ```sh
 collagene-server history-list --storage-root /srv/collagene --limit 50
@@ -121,8 +119,9 @@ collagene-server history-prune --storage-root /srv/collagene --older-than-days 9
 collagene-server history-prune --storage-root /srv/collagene --older-than-days 90 --user USER_ID --compact
 ```
 
-List output shows IDs, owner, dates, model, number of turns, and completion
-status. Support owner, model, status, and time filters. The default show/export
+List output shows IDs, owner, Unix timestamps, models, matching turn counts,
+active counts, and failed/partial counts. Owner, model, status and time filters are
+supported; `--since` takes Unix seconds. Turn counts reflect the applied filters. The default show/export
 format is readable text with ordered turns and tool activity. JSONL export is
 optional for analysis scripts. Stream whole-story exports instead of loading the
 whole database into memory; refuse to overwrite an existing export file.
@@ -132,6 +131,85 @@ and events. Exclude active stories and report the removed story/turn/event count
 SQLite deletion alone does not necessarily reduce database or WAL file size.
 Offer explicit checkpoint/compaction; document that `VACUUM` needs temporary disk
 space and maintenance access, and must not race an active server writer.
+
+## TRL tool-calling export
+
+The database event format is independent of any trainer. `--format trl-sft`
+exports JSONL examples for Hugging Face TRL. TRL accepts structured
+conversations containing assistant `tool_calls`, tool-role responses, and a
+`tools` column of function schemas. Its trainer also accepts conversational
+prompt/completion pairs. [TRL SFT tool calling](https://huggingface.co/docs/trl/sft_trainer#tool-calling-with-sft),
+[TRL dataset formats](https://huggingface.co/docs/trl/dataset_formats#tool-calling).
+
+Command:
+
+```sh
+collagene-server history-export --storage-root /srv/collagene --story STORY_ID --format trl-sft --output /private/train.jsonl
+```
+
+Export one example per selected **provider round**. An optional
+`--approved-rounds FILE` filter selects a manually curated subset. Use `prompt` for the exact
+request message prefix, `completion` for its next assistant message, and `tools`
+for the exact schemas advertised in that request. This matters because Collagene
+changes the advertised category between rounds. Do not combine a whole story
+with the union of every tool: that would teach from capabilities the model did
+not have at that point. Do not invent earlier tool traces when the actual next
+user turn contained only text history.
+
+| Recorded data | Training export |
+| --- | --- |
+| Request `messages` | Ordered `prompt` messages, including the actual system prompt, document context and previous tool interactions present in that request. |
+| Response assistant message | Single next-message `completion`, including its `tool_calls` when present. |
+| Request `tools` | Full function names, descriptions and parameter JSON schemas; no UI description excerpts. |
+| Assistant tool call | Preserve function name, call ID and argument values; convert the API's JSON-encoded argument string to a parsed object. |
+| Tool message | Preserve role, response content and matching `tool_call_id`; retain the tool name when present. |
+| Story/turn/round/model identity | Retained in the raw JSONL trace; export that beside the training dataset for provenance, without adding it to training prompts. |
+
+Transformers expects structured function arguments rather than the API's encoded
+string. Preserve call/result association and order, including multiple calls in
+one assistant message. Validate the selected model's chat template, since call-ID
+requirements vary. Retain the original trace for semantic comparison and reject
+malformed arguments or unmatched results rather than guessing a repair.
+[Transformers tool-use format](https://huggingface.co/docs/transformers/chat_extras).
+
+The `messages` plus `tools` language-modeling form remains an option for a
+reviewed episode whose tool set is fixed. It is not the default Collagene export:
+per-round prompt/completion examples preserve the changing tool availability and
+avoid repeatedly training on all earlier assistant messages in each prefix.
+
+For per-round examples, use completion-only loss so prior messages and tool
+results provide context rather than prediction targets. Assistant-only loss can
+be combined with that setting. A full-conversation dataset needs assistant masks
+from a suitable training chat template; check that tool calls are included and
+tool responses excluded. [TRL loss configuration](https://huggingface.co/docs/trl/sft_trainer#train-on-completion-only),
+[TRL training chat templates](https://huggingface.co/docs/trl/chat_templates).
+
+The exporter validates roles, call/result associations, complete targets and
+argument structure. Test a semantic round trip back to the recorded sequence,
+including parallel calls and category changes. The exporter has no tokenizer or
+trainer dependency. Inspect template rendering, loss masks and token limits later
+in the external training/evaluation environment; these are not prerequisites for
+exporting useful data. Do not silently truncate the source trace. Keep provider
+reasoning fields in the private trace; their treatment as training targets needs
+an explicit template and curation decision, not concatenation into answer text.
+
+Recording a completed answer does **not** establish its quality. Exports are
+available for selected stories/rounds without a separate approval workflow, with
+the CLI reporting exported examples as unreviewed unless selected by the optional
+curated-round filter. The filter itself does not verify biological correctness. Recommend human
+review before positive SFT: assess factual claims, tool choice and any applicable
+native verification. Do not treat successful HTTP completion as biological
+verification. Keep known-bad Qwen replies as diagnostic examples, not implicit
+positive labels. The optional approved-rounds filter can produce a curated
+positive dataset. Structurally invalid or incomplete targets are rejected with
+reasons; a valid unreviewed answer remains exportable.
+
+Keep approval IDs and provenance beside the dataset, leave source events
+unchanged, and report exported/rejected counts with reasons. Split train and
+evaluation sets by story or source-document family so near-identical turns do not
+leak between sets. Never upload a dataset automatically; these exports can contain
+private plasmid sequences and lab conversations. The exporter introduces no
+trainer, model downloads, or fine-tuning jobs.
 
 ## Privacy and acceptance
 

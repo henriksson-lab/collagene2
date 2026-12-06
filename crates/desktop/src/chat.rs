@@ -1,5 +1,5 @@
 //! Local inference shares the lab host and binary chat protocol, without a lab login.
-use collagene_chat_host::{Config, ConfigStore, Host};
+use collagene_chat_host::{ConfigStore, Host};
 use collagene_chat_protocol as wire;
 use std::{
     collections::HashMap,
@@ -63,6 +63,7 @@ impl ChatState {
                 selected_feature,
                 messages,
                 selection_model,
+                conversation_id: _,
             } => {
                 return self
                     .host
@@ -73,6 +74,7 @@ impl ChatState {
                         messages,
                         selection_model,
                         observer,
+                        Arc::new(|_| {}),
                     )
                     .await;
             }

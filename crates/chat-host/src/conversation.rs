@@ -1,4 +1,4 @@
-use crate::{catalog::Catalog, document, provider::Provider, session::Session};
+use crate::{TraceEvent, catalog::Catalog, document, provider::Provider, session::Session};
 use collagene_chat_protocol::{Message, Response, Role, ToolCall, ToolStage};
 use collagene_model::Molecule;
 use serde_json::{Value, json};
@@ -14,10 +14,15 @@ pub(crate) async fn answer(
     history: Vec<Message>,
     admission: tokio::sync::OwnedSemaphorePermit,
     on_tool: &(dyn Fn(ToolCall) + Send + Sync),
+    on_trace: &(dyn Fn(TraceEvent) + Send + Sync),
 ) -> Result<Response, String> {
     let session = Session::open(&molecule, admission).await?;
     let mut catalog = Catalog::new(session.definitions().await?)?;
     let context = document::context(&molecule, &session.document, selection, selected_feature);
+    on_trace(TraceEvent::new(
+        "context",
+        json!({"system":SYSTEM,"context":context}),
+    ));
     let mut messages = vec![
         json!({"role":"system","content":SYSTEM}),
         json!({"role":"user","content":format!("Current plasmid context (source data): {context}")}),
@@ -87,6 +92,10 @@ pub(crate) async fn answer(
                 return Err("The AI returned an invalid tool name.".into());
             }
             call_index += 1;
+            on_trace(TraceEvent::new(
+                "tool_request",
+                json!({"index":call_index,"tool_call_id":id,"name":name,"arguments":tool["function"]["arguments"],"parsed_arguments":arguments}),
+            ));
             on_tool(ToolCall {
                 index: call_index,
                 name: name.into(),
@@ -108,6 +117,16 @@ pub(crate) async fn answer(
                     None => Err("Tool arguments must be a valid JSON object.".into()),
                 }
             };
+            match &output {
+                Ok(result) => on_trace(TraceEvent::new(
+                    "tool_result",
+                    json!({"index":call_index,"tool_call_id":id,"name":name,"result":result}),
+                )),
+                Err(error) => on_trace(TraceEvent::new(
+                    "tool_error",
+                    json!({"index":call_index,"tool_call_id":id,"name":name,"error":error}),
+                )),
+            }
             on_tool(ToolCall {
                 index: call_index,
                 name: name.into(),

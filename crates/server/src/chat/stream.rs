@@ -57,6 +57,7 @@ pub(super) fn response(
     selected_feature: Option<usize>,
     messages: Vec<chat::Message>,
     selection_model: chat::ModelChoice,
+    recording: Option<collagene_chat_history::Turn>,
     authorized: impl Fn() -> bool + Send + 'static,
     permit: tokio::sync::OwnedSemaphorePermit,
 ) -> Response {
@@ -66,7 +67,18 @@ pub(super) fn response(
         let observer: collagene_chat_host::ToolObserver = Arc::new(move |event| {
             let _ = sender.send(event);
         });
-        match tokio::time::timeout(
+        let trace_state = state.clone();
+        let trace_turn = recording.clone();
+        let trace: collagene_chat_host::TraceObserver = Arc::new(move |event| {
+            if let Some(turn) = &trace_turn {
+                trace_state
+                    .0
+                    .chat
+                    .history
+                    .event(turn, &event.kind, &event.payload);
+            }
+        });
+        let response = match tokio::time::timeout(
             Duration::from_secs(240),
             state.0.chat.host.chat(
                 molecule,
@@ -75,6 +87,7 @@ pub(super) fn response(
                 messages,
                 selection_model,
                 observer,
+                trace,
             ),
         )
         .await
@@ -83,7 +96,23 @@ pub(super) fn response(
             Err(_) => chat::Response::Failed {
                 message: "The AI request timed out. Try a shorter question.".into(),
             },
+        };
+        if let Some(turn) = &recording {
+            let status = if matches!(response, chat::Response::Answer { .. }) {
+                collagene_chat_history::Status::Complete
+            } else {
+                collagene_chat_history::Status::Failed
+            };
+            if let chat::Response::Failed { message } = &response {
+                state
+                    .0
+                    .chat
+                    .history
+                    .event(turn, "error", &serde_json::json!({"message":message}));
+            }
+            state.0.chat.history.finish(turn, status);
         }
+        response
     });
     let conversation = Conversation {
         answer: Some(answer),

@@ -7,6 +7,7 @@ mod document;
 pub mod provider;
 mod session;
 mod store;
+mod trace;
 
 use collagene_chat_protocol::{
     ConnectionModels, Message, ModelCatalog, ModelChoice, Response, Settings,
@@ -19,6 +20,7 @@ use std::{
 };
 pub use store::ConfigStore;
 use tokio::sync::{Mutex, Semaphore};
+pub use trace::{TraceEvent, TraceObserver};
 pub type ToolObserver = Arc<dyn Fn(collagene_chat_protocol::ToolCall) + Send + Sync>;
 
 struct Configuration {
@@ -221,6 +223,7 @@ impl Host {
         messages: Vec<Message>,
         selection_model: ModelChoice,
         on_tool: ToolObserver,
+        on_trace: TraceObserver,
     ) -> Response {
         let result = self
             .answer(
@@ -230,11 +233,31 @@ impl Host {
                 messages,
                 selection_model,
                 on_tool,
+                on_trace.clone(),
             )
             .await;
         match result {
-            Ok(response) => response,
-            Err(message) => Response::Failed { message },
+            Ok(response) => {
+                if let Response::Answer {
+                    message,
+                    model,
+                    tools_used,
+                } = &response
+                {
+                    on_trace(TraceEvent::new(
+                        "answer",
+                        serde_json::json!({"message":message,"model":model,"tools_used":tools_used}),
+                    ));
+                }
+                response
+            }
+            Err(message) => {
+                on_trace(TraceEvent::new(
+                    "error",
+                    serde_json::json!({"message":message}),
+                ));
+                Response::Failed { message }
+            }
         }
     }
     async fn answer(
@@ -245,15 +268,26 @@ impl Host {
         messages: Vec<Message>,
         selection_model: ModelChoice,
         on_tool: ToolObserver,
+        on_trace: TraceObserver,
     ) -> Result<Response, String> {
         collagene_chat_protocol::validate_chat(&molecule, selection, selected_feature, &messages)
             .map_err(|error| error.to_string())?;
+        selection_model
+            .validate()
+            .map_err(|error| error.to_string())?;
+        on_trace(TraceEvent::new(
+            "source",
+            serde_json::json!({"molecule":molecule,"selection":selection,"selected_feature":selected_feature,"messages":messages,"selection_model":selection_model}),
+        ));
         let permit = self
             .permits
             .clone()
             .try_acquire_owned()
             .map_err(|_| "AI chat is busy. Try again shortly.")?;
-        let provider = self.selected_provider(&selection_model, 2048).await?;
+        let provider = self
+            .selected_provider(&selection_model, 2048)
+            .await?
+            .with_trace(on_trace.clone());
         tokio::time::timeout(
             Duration::from_secs(180),
             conversation::answer(
@@ -264,6 +298,7 @@ impl Host {
                 messages,
                 permit,
                 &*on_tool,
+                &*on_trace,
             ),
         )
         .await
@@ -309,5 +344,61 @@ mod tests {
                 .all(|row| row.models.is_empty() && row.error.is_none())
         );
         assert!(!host.settings().connections[0].has_api_key);
+    }
+    #[tokio::test]
+    async fn source_trace_is_complete_and_excludes_provider_credentials() {
+        let host = Host::new(Config::scilifelab(
+            DEFAULT_ENDPOINT.into(),
+            DEFAULT_MODEL.into(),
+            Some("private-provider-key".into()),
+            false,
+        ))
+        .unwrap();
+        let molecule = Molecule::dna(
+            "private-source",
+            "ATGGCTTAA",
+            collagene_model::Topology::Circular,
+        )
+        .unwrap();
+        let expected = serde_json::to_value(&molecule).unwrap();
+        let events = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let capture = events.clone();
+        let response = host
+            .chat(
+                molecule,
+                Some((1, 5)),
+                None,
+                vec![Message {
+                    role: collagene_chat_protocol::Role::User,
+                    content: "Inspect the selected region".into(),
+                }],
+                ModelChoice {
+                    connection_id: "scilifelab".into(),
+                    model: DEFAULT_MODEL.into(),
+                },
+                Arc::new(|_| {}),
+                Arc::new(move |event| capture.lock().unwrap().push(event)),
+            )
+            .await;
+        assert!(matches!(response, Response::Failed { .. }));
+        let events = events.lock().unwrap();
+        assert_eq!(
+            events
+                .iter()
+                .map(|event| event.kind.as_str())
+                .collect::<Vec<_>>(),
+            vec!["source", "error"]
+        );
+        assert_eq!(events[0].payload["molecule"], expected);
+        assert_eq!(events[0].payload["selection"], serde_json::json!([1, 5]));
+        assert_eq!(
+            events[0].payload["messages"][0]["content"],
+            "Inspect the selected region"
+        );
+        assert!(
+            !serde_json::to_string(&*events)
+                .unwrap()
+                .contains("private-provider-key")
+        );
     }
 }

@@ -18,6 +18,7 @@ pub(crate) fn ChatPanel(
     let tool_display = RwSignal::new(ToolDisplay::Brief);
     let show_counter = RwSignal::new(false);
     let messages = RwSignal::new(Vec::<wire::Message>::new());
+    let conversation_id = RwSignal::new(None::<String>);
     let draft = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let error = RwSignal::new(String::new());
@@ -42,6 +43,13 @@ pub(crate) fn ChatPanel(
                 .map(|settings| super::models::choices(settings, &catalog.get()))
                 .unwrap_or_default()
         })
+    });
+    let reset_conversation = Callback::new(move |()| match client::new_conversation_id() {
+        Ok(id) => conversation_id.set(Some(id)),
+        Err(message) => {
+            conversation_id.set(None);
+            error.set(message);
+        }
     });
     let cancel = Callback::new(move |()| {
         generation.with_value(|value| value.set(value.get().wrapping_add(1)));
@@ -99,6 +107,7 @@ pub(crate) fn ChatPanel(
         tools.set(Vec::new());
         draft.set(String::new());
         error.set(String::new());
+        reset_conversation.run(());
         if !desktop && !connection.1 {
             error.set("Connect to the lab to use AI chat.".into());
         }
@@ -204,6 +213,10 @@ pub(crate) fn ChatPanel(
         if question.is_empty() || busy.get_untracked() || discovering.get_untracked() {
             return;
         }
+        let Some(current_conversation_id) = conversation_id.get_untracked() else {
+            error.set("Secure randomness is unavailable. Start a new chat to retry.".into());
+            return;
+        };
         let Some(selection_model) = selected_model.get_untracked().filter(|selected| {
             available_models
                 .with_untracked(|available| available.iter().any(|(choice, _)| choice == selected))
@@ -242,6 +255,7 @@ pub(crate) fn ChatPanel(
             content: question.clone(),
         });
         let outgoing = wire::Request::Chat {
+            conversation_id: current_conversation_id,
             molecule: molecule.get_untracked(),
             selection: selection.get_untracked(),
             selected_feature: selected_feature.get_untracked(),
@@ -310,10 +324,11 @@ pub(crate) fn ChatPanel(
         tools.set(Vec::new());
         draft.set(String::new());
         error.set(String::new());
+        reset_conversation.run(());
     });
     view! {<section class="ai-chat" aria-label="AI chat" on:contextmenu=move |event:web_sys::MouseEvent|event.stop_propagation()>
         <header class="ai-chat-heading"><div><h2>"AI"</h2></div>
-            <button class="text-tool" disabled=move ||messages.with(Vec::is_empty)&&!busy.get() on:click=move |_|clear.run(())>"New chat"</button>
+            <button class="text-tool" disabled=move ||messages.with(Vec::is_empty)&&!busy.get()&&conversation_id.get().is_some() on:click=move |_|clear.run(())>"New chat"</button>
             <button class="icon-button" aria-label="Close AI chat" title="Close AI chat" on:click=move |_|on_close.run(())>"×"</button>
         </header>
         <div class="ai-model-controls">
@@ -345,7 +360,7 @@ pub(crate) fn ChatPanel(
             <ToolActivity tools display=tool_display counter=show_counter/>
             <Show when=move ||busy.get()><p class="ai-chat-progress" role="status">"Analyzing…"</p></Show>
         </div>
-        <Show when=move ||!error.get().is_empty()><p class="ai-chat-error" role="alert">{move ||error.get()}</p></Show>
+        <Show when=move ||!error.get().is_empty()||conversation_id.get().is_none()><p class="ai-chat-error" role="alert">{move ||if conversation_id.get().is_none(){"Secure randomness is unavailable. Start a new chat to retry.".to_owned()}else{error.get()}}</p></Show>
         <Show when=move ||settings.with(|value|value.as_ref().is_some_and(|value|!value.enabled||value.connections.is_empty()))>
             <div class="ai-chat-unconfigured"><span>{move ||settings.with(|value|if value.as_ref().is_some_and(|value|!value.enabled){"AI is disabled."}else{"No AI connections."})}</span><button class="text-tool" on:click=move |_|if let Some(context)=context{context.settings.set(Some(crate::accounts::settings::Section::Ai));}>"AI settings"</button></div>
         </Show>
@@ -353,7 +368,7 @@ pub(crate) fn ChatPanel(
             <textarea aria-label="Message to AI" placeholder="Ask about this plasmid…" maxlength="8192" rows="3" prop:value=move ||draft.get() on:input=move |event|draft.set(event_target_value(&event)) on:keydown=move |event:web_sys::KeyboardEvent|{
                 if event.key()=="Enter"&&!event.shift_key()&&!event.is_composing(){event.prevent_default();send.run(());}
             }/>
-            <div class="ai-composer-actions"><Show when=move ||busy.get() fallback=move ||view!{<button class="button primary" type="submit" disabled=move ||draft.get().trim().is_empty()||discovering.get()||selected_model.get().is_none()>"Send"</button>}><button class="button secondary" type="button" on:click=move |_|{
+            <div class="ai-composer-actions"><Show when=move ||busy.get() fallback=move ||view!{<button class="button primary" type="submit" disabled=move ||draft.get().trim().is_empty()||discovering.get()||selected_model.get().is_none()||conversation_id.get().is_none()>"Send"</button>}><button class="button secondary" type="button" on:click=move |_|{
                 cancel.run(());
                 tools.update(|tools|ToolTrace::stop(tools,"Stopped."));
                 messages.update(|messages|{if messages.last().is_some_and(|message|message.role==wire::Role::User){if let Some(message)=messages.pop(){draft.set(message.content);}}});

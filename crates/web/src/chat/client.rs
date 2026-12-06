@@ -3,6 +3,16 @@ use collagene_chat_protocol as wire;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
+/// Reuse the native bridge's cryptographic 128-bit identity generator in both
+/// browser and desktop views. A missing random source never gets a weak fallback.
+pub(super) fn new_conversation_id() -> Result<String, String> {
+    crate::platform::desktop_rpc::new_operation_id()
+        .map(|id| id.as_str().to_owned())
+        .map_err(|_| {
+            "Secure randomness is unavailable. Reopen the application to start AI chat.".into()
+        })
+}
+
 pub(super) async fn ask(
     request: wire::Request,
     controller: &web_sys::AbortController,

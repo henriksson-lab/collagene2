@@ -26,7 +26,9 @@ async fn run() -> Result<()> {
         if !flag.starts_with("--") {
             return Err(Error::Configuration(USAGE));
         }
-        if command == "serve" && flag == "--development-no-auth" {
+        if (command == "serve" && flag == "--development-no-auth")
+            || (command == "history-prune" && flag == "--compact")
+        {
             if options.insert(flag, String::new()).is_some() {
                 return Err(Error::Configuration("duplicate option"));
             }
@@ -38,6 +40,9 @@ async fn run() -> Result<()> {
         }
     }
     match command.as_str() {
+        "history-list" | "history-show" | "history-export" | "history-prune" => {
+            collagene_chat_history::cli::run(&command, &options).map_err(std::io::Error::other)?;
+        }
         "create-admin" => {
             allowed(
                 &options,
@@ -530,7 +535,7 @@ fn database_path(root: &Path, must_exist: bool) -> Result<PathBuf> {
     }
     Ok(path)
 }
-const USAGE: &str = "Usage:\n  collagene-server init --storage-root DIRECTORY --lab-name NAME [--max-lab-bytes N]\n  collagene-server create-admin --storage-root DIRECTORY --username NAME --password-file PATH [--display-name NAME]\n  collagene-server recover-login --storage-root DIRECTORY --username NAME --password-file PATH\n  collagene-server backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N] [--max-lab-bytes N]\n  collagene-server verify-backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N]\n  collagene-server restore-new --storage-root DIRECTORY --lab-id ID --backup-id NAME --destination-root NEW_DIRECTORY [--max-backup-bytes N]\n  collagene-server serve --config FILE [--development-no-auth]";
+const USAGE: &str = "Usage:\n  collagene-server init --storage-root DIRECTORY --lab-name NAME [--max-lab-bytes N]\n  collagene-server create-admin --storage-root DIRECTORY --username NAME --password-file PATH [--display-name NAME]\n  collagene-server recover-login --storage-root DIRECTORY --username NAME --password-file PATH\n  collagene-server backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N] [--max-lab-bytes N]\n  collagene-server verify-backup --storage-root DIRECTORY --lab-id ID --backup-id NAME [--max-backup-bytes N]\n  collagene-server restore-new --storage-root DIRECTORY --lab-id ID --backup-id NAME --destination-root NEW_DIRECTORY [--max-backup-bytes N]\n  collagene-server history-list --storage-root DIRECTORY [--user ID] [--model ID] [--status STATUS] [--since UNIX_SECONDS] [--limit N]\n  collagene-server history-show --storage-root DIRECTORY --story ID\n  collagene-server history-export --storage-root DIRECTORY --story ID --output NEW_FILE [--format text|jsonl|trl-sft] [--approved-rounds FILE]\n  collagene-server history-prune --storage-root DIRECTORY --older-than-days N [--user ID] [--compact]\n  collagene-server serve --config FILE [--development-no-auth]";
 
 #[cfg(test)]
 mod backup_cli_tests {

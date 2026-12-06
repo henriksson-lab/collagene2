@@ -12,6 +12,7 @@ collagene-account-protocol = { path = "../account-protocol" }
 collagene-analysis-host = { path = "../analysis-host" }
 collagene-analysis-transport = { path = "../analysis-transport" }
 collagene-chat-host = { path = "../chat-host" }
+collagene-chat-history = { path = "../chat-history" }
 collagene-chat-protocol = { path = "../chat-protocol" }
 collagene-model = { path = "../model" }
 collagene-source-gateway = { path = "../source-gateway" }

@@ -15,8 +15,8 @@ pub const MAX_STREAM_BYTES: usize = 1 << 20;
 pub const MAX_MESSAGES: usize = 12;
 pub const MAX_MESSAGE_BYTES: usize = 8192;
 pub const MAX_SEQUENCE_BASES: usize = 1_000_000;
-const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x03";
-const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x03";
+const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x04";
+const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x04";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -60,6 +60,8 @@ pub enum Request {
         selection: ModelChoice,
     },
     Chat {
+        #[serde(deserialize_with = "conversation_text")]
+        conversation_id: String,
         molecule: Molecule,
         selection: Option<(usize, usize)>,
         selected_feature: Option<usize>,
@@ -163,12 +165,16 @@ impl Request {
             } => connections::validate_connections(connections, default_connection),
             Self::TestConnection { selection } => selection.validate(),
             Self::Chat {
+                conversation_id,
                 molecule,
                 selection,
                 selected_feature,
                 messages,
                 selection_model,
             } => {
+                if !valid_id(conversation_id) {
+                    return Err(Error::Invalid);
+                }
                 selection_model.validate()?;
                 validate_chat(molecule, *selection, *selected_feature, messages)
             }
@@ -366,6 +372,9 @@ fn bounded_text<'de, D: serde::Deserializer<'de>, const N: usize>(
     }
     d.deserialize_str(Bounded::<N>)
 }
+fn conversation_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    bounded_text::<D, 64>(d)
+}
 fn message_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     bounded_text::<D, MAX_MESSAGE_BYTES>(d)
 }
@@ -428,6 +437,7 @@ mod tests {
     use super::*;
     fn request() -> Request {
         Request::Chat {
+            conversation_id: "conversation-test".into(),
             molecule: Molecule::dna("p", "ATGGCTTAA", collagene_model::Topology::Circular).unwrap(),
             selection: Some((3, 3)),
             selected_feature: None,
@@ -452,11 +462,31 @@ mod tests {
             }
         ));
         let mut wrong = bytes.clone();
-        wrong[REQUEST_MAGIC.len() - 1] = 1;
+        wrong[REQUEST_MAGIC.len() - 1] = 3;
         assert!(matches!(decode_request(&wrong), Err(Error::Version)));
         let mut suffixed = bytes;
         suffixed.push(0);
         assert!(decode_request(&suffixed).is_err());
+    }
+    #[test]
+    fn conversation_ids_are_required_bounded_ascii_identifiers() {
+        for id in [
+            String::new(),
+            "not allowed".into(),
+            "é".into(),
+            "x".repeat(65),
+        ] {
+            let mut request = request();
+            if let Request::Chat {
+                conversation_id, ..
+            } = &mut request
+            {
+                *conversation_id = id;
+            }
+            assert!(encode_request(&request).is_err());
+            let payload = postcard::to_allocvec(&request).unwrap();
+            assert!(decode_request(&[REQUEST_MAGIC, payload.as_slice()].concat()).is_err());
+        }
     }
     #[test]
     fn malicious_history_lengths_are_rejected_on_decode() {

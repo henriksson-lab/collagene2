@@ -55,6 +55,19 @@ Batch shared schema/caller changes and focused native/WASM checks after coherent
 source edits. The user's product review remains primary GUI acceptance. Existing
 scope exclusions and the BAM/BAI deferral remain in force.
 
+## Completed technical-debt follow-up (second review, 6 December 2026)
+
+U1–U3 from the [second parallel audit](audits/technical-debt-2026-12-06-followup.md)
+are implemented. Find/MCP restriction-site search uses the full pinned geometry
+catalog and explicitly marks unresolved mechanisms. Workflow imports are pinned
+to their workspace, connection and owner, with concurrent imports independent.
+Reliable receipt encoding, SQL, lookup and backup verification share one 2 MiB
+bound; reliable metadata schema 2 rejects unsupported versions directly.
+
+The audit's implementation record tracks focused native/WASM verification.
+The base library schema and existing transaction boundaries remain unchanged.
+The earlier T1–T5 batch remains complete.
+
 ## Completed technical-debt batch (6 December 2026)
 
 The five findings in the [parallel source audit](audits/technical-debt-2026-12-06.md)

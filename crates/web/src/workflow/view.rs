@@ -1,5 +1,6 @@
 use super::analysis::{CalculationPin, invalidate_builder_derivation};
 use super::collection::{CaptureCompletion, CaptureQueue, PendingCapture};
+use super::imports::FileImports;
 use crate::workspace::document_tabs_model::{DocumentItem, DocumentKind, Tabs};
 use collagene_core::planning::workflow::{Assessment, BuilderChoices, MAX_FILE_BYTES, Workflow};
 use collagene_core::protocol::{
@@ -1055,6 +1056,15 @@ pub fn WorkflowActions(
     on_migration: Callback<()>,
 ) -> impl IntoView {
     let input = NodeRef::<html::Input>::new();
+    let imports = StoredValue::new(FileImports::default());
+    on_cleanup(move || {
+        let _ = imports.try_update_value(FileImports::cancel);
+    });
+    Effect::new(move |_| {
+        let epoch = controller.workspace_epoch();
+        let connection = crate::library::library_client::analysis_connection();
+        imports.update_value(|imports| imports.retain_scope(epoch, connection));
+    });
     let open = move |_| {
         let file = input.get().and_then(|i| i.files()).and_then(|f| f.get(0));
         if let Some(input) = input.get() {
@@ -1069,19 +1079,67 @@ pub fn WorkflowActions(
                 .set("Workflow file exceeds 8 MiB.".into());
             return;
         }
+        if controller.workspace_busy() {
+            controller
+                .message
+                .set("Wait for the workspace operation to finish.".into());
+            return;
+        }
+        let Some(epoch) = controller.workspace_epoch() else {
+            controller.message.set("Workspace is not ready.".into());
+            return;
+        };
+        let connection = untrack(crate::library::library_client::analysis_connection);
+        let owner = controller.alive.get_value();
+        let Some(pin) = imports.try_update_value(|imports| imports.start(epoch, connection, owner))
+        else {
+            return;
+        };
+        let pin = match pin {
+            Ok(pin) => pin,
+            Err(error) => {
+                controller.message.set(error);
+                return;
+            }
+        };
         spawn_local(async move {
+            let current = || {
+                // Heap-owned flags survive disposal and must be checked before
+                // any captured Controller or component-owned signal is read.
+                if !pin.active() {
+                    return false;
+                }
+                let epoch = controller.workspace_epoch();
+                let connection = untrack(crate::library::library_client::analysis_connection);
+                !untrack(|| controller.workspace_busy())
+                    && imports
+                        .try_with_value(|imports| imports.current(&pin, epoch, connection))
+                        .unwrap_or(false)
+            };
             let result = async {
+                if !current() {
+                    return Ok(());
+                }
                 let buffer = JsFuture::from(file.array_buffer())
                     .await
                     .map_err(|_| "Could not read the workflow file.".to_string())?;
+                if !current() {
+                    return Ok(());
+                }
                 let bytes = js_sys::Uint8Array::new(&buffer).to_vec();
                 let revision = blake3::hash(&bytes).to_hex().to_string();
-                let reply = crate::platform::analysis::analyze(Request {
-                    id: 0,
-                    revision,
-                    job: AnalysisJob::LoadWorkflow { bytes },
-                })
+                let reply = crate::platform::analysis::analyze_cancellable(
+                    Request {
+                        id: 0,
+                        revision,
+                        job: AnalysisJob::LoadWorkflow { bytes },
+                    },
+                    pin.run.clone(),
+                )
                 .await?;
+                if !current() {
+                    return Ok(());
+                }
                 match reply.result {
                     AnalysisResult::WorkflowLoaded(workflow) => {
                         controller.insert(workflow)?;
@@ -1092,8 +1150,12 @@ pub fn WorkflowActions(
                 Ok::<_, String>(())
             }
             .await;
-            if let Err(error) = result {
-                controller.message.set(error);
+            let show_result = current();
+            let _ = imports.try_update_value(|imports| imports.finish(&pin));
+            if show_result {
+                if let Err(error) = result {
+                    controller.message.set(error);
+                }
             }
         });
     };

@@ -208,7 +208,7 @@ fn schema_check(c: &Connection) -> Result<Digest> {
             [],
             |r| r.get(0),
         )?;
-        if v != 1
+        if v != i64::from(mutations::EXTENSION_VERSION)
             || c.query_row("SELECT count(*) FROM cg_reliable_schema", [], |r| {
                 r.get::<_, i64>(0)
             })? != 1
@@ -372,15 +372,21 @@ fn check_reliable(c: &Connection, labs: &[LabPin]) -> Result<()> {
     for lab in labs {
         let mut receipts = 0u64;
         let mut receipt_bytes = 0u64;
-        let mut q=c.prepare("SELECT id,intent,CASE WHEN length(receipt)<=131072 THEN receipt ELSE NULL END,receipt_hash FROM cg_reliable_mutations WHERE lab_id=?1")?;
-        for row in q.query_map([lab.id.as_str()], |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, Option<Vec<u8>>>(2)?,
-                r.get::<_, String>(3)?,
-            ))
-        })? {
+        let mut q = c.prepare(
+            "SELECT id,intent,CASE WHEN length(receipt)<=?2 THEN receipt ELSE NULL END,receipt_hash
+             FROM cg_reliable_mutations WHERE lab_id=?1",
+        )?;
+        for row in q.query_map(
+            params![lab.id.as_str(), mutations::MAX_RECEIPT_BYTES as u64],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, Option<Vec<u8>>>(2)?,
+                    r.get::<_, String>(3)?,
+                ))
+            },
+        )? {
             let (id, intent, bytes, hash) = row?;
             let bytes = bytes.ok_or_else(|| invalid("receipt bound"))?;
             if digest(&bytes).as_str() != hash {
@@ -439,8 +445,8 @@ fn check_reliable(c: &Connection, labs: &[LabPin]) -> Result<()> {
             checkpoint_bytes += bytes.len() as u64;
             checkpoints += 1;
         }
-        if receipts > 100_000
-            || receipt_bytes > 64 * 1024 * 1024
+        if receipts > mutations::MAX_RECEIPTS_PER_LAB
+            || receipt_bytes > mutations::MAX_RECEIPT_TOTAL_BYTES
             || checkpoint_bytes > 128 * 1024 * 1024
             || checkpoints > 4096
         {

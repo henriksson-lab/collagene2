@@ -1,10 +1,10 @@
 //! Bounded, source-bound searches. Coordinates are zero-based half-open.
 use super::matching::{self, Work};
-use crate::sequence::analysis::starter_enzymes;
+use crate::cloning::restriction::catalog::browsing_catalog;
 use collagene_model::*;
 use serde::{Deserialize, Serialize};
 
-pub const SEARCH_ENGINE_VERSION: &str = "sequence-search-3";
+pub const SEARCH_ENGINE_VERSION: &str = "sequence-search-4";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
@@ -72,6 +72,7 @@ pub struct SearchHit {
         deserialize_with = "collagene_model::decode::bounded_vec::<_, collagene_model::restriction::CutPlacement, 8>"
     )]
     pub cuts: Vec<collagene_model::restriction::CutPlacement>,
+    /// Literal match certainty; enzyme matches do not establish cleavage activity.
     pub certain: bool,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,6 +113,13 @@ impl SearchOptions {
     }
 }
 impl SearchReport {
+    fn spend(&mut self, units: usize) -> bool {
+        let mut work = Work::resume(self.work, self.options.max_work);
+        let admitted = work.take(units);
+        self.work = work.used();
+        self.complete &= admitted;
+        admitted
+    }
     pub fn validate(&self) -> Result<(), Error> {
         self.options.validate()?;
         let bad = || Error::Format("invalid search report bounds or identity".into());
@@ -293,10 +301,30 @@ fn sequence_scan(
     r: &mut SearchReport,
     m: &Molecule,
     pattern: &Sequence,
-    enzyme: Option<&crate::sequence::analysis::Enzyme>,
+    enzyme: Option<&collagene_enzyme_catalog::Enzyme>,
 ) -> Result<(), Error> {
     let n = m.sequence.len();
     let k = pattern.len();
+    let geometry_resolved = if let Some(enzyme) = enzyme {
+        match enzyme.mechanism.require_cuts() {
+            Ok(_) => true,
+            Err(error) => {
+                // Keep bounded recognition evidence without inventing cuts or
+                // treating an example-only footprint as exhaustive specificity.
+                r.complete = false;
+                if r.warnings.len() >= 99 {
+                    return Ok(());
+                }
+                r.warnings.push(format!(
+                    "{}: recognition-only results; cut geometry is unresolved: {error}",
+                    enzyme.name
+                ));
+                false
+            }
+        }
+    } else {
+        false
+    };
     if k > n {
         return Ok(());
     }
@@ -339,8 +367,9 @@ fn sequence_scan(
                 h.certain = placement.certain;
                 if let Some(e) = enzyme {
                     h.enzyme = Some(e.name.clone());
-                    match e.mechanism.placed(k, start, reverse) {
-                        Ok(cuts) => {
+                    h.certain &= e.mechanism.has_complete_recognition_definition();
+                    match geometry_resolved.then(|| e.mechanism.placed(k, start, reverse)) {
+                        Some(Ok(cuts)) => {
                             h.cuts = cuts
                                 .into_iter()
                                 .enumerate()
@@ -353,10 +382,11 @@ fn sequence_scan(
                                 })
                                 .collect();
                         }
-                        Err(error) => {
+                        Some(Err(error)) => {
                             geometry_error = Some(error);
                             return false;
                         }
+                        None => (),
                     }
                 }
                 push(r, h)
@@ -488,26 +518,61 @@ pub fn search_document(m: &Molecule, o: &SearchOptions) -> Result<SearchReport, 
             r.warnings
                 .push("Enzyme search requires DNA; enzyme source skipped.".into());
         } else {
-            let catalog = starter_enzymes();
+            // This full-source-pinned projection contains recognition/geometry
+            // metadata only. Searching grants no reaction-condition or material
+            // authority and does not consult the starter chemistry catalogue.
+            let catalog = browsing_catalog()?;
+            let enzymes = &catalog.edition().enzymes;
+            let mut selected = std::collections::BTreeSet::new();
             for name in &o.enzymes {
-                if !catalog.iter().any(|e| e.name.eq_ignore_ascii_case(name)) {
-                    return Err(Error::Unsupported(format!("unknown enzyme {name}")));
+                let mut found = None;
+                for enzyme in enzymes {
+                    if !r.spend(1 + name.len() + enzyme.id.len() + enzyme.name.len()) {
+                        break;
+                    }
+                    if enzyme.id.eq_ignore_ascii_case(name)
+                        || enzyme.name.eq_ignore_ascii_case(name)
+                    {
+                        found = Some(enzyme.id.as_str());
+                        break;
+                    }
+                }
+                if let Some(id) = found {
+                    selected.insert(id);
+                } else if r.work == o.max_work {
+                    break;
+                } else {
+                    return Err(Error::Unsupported(format!("unknown catalog enzyme {name}")));
                 }
             }
-            for e in catalog {
-                if (!o.enzymes.is_empty()
-                    && !o.enzymes.iter().any(|n| n.eq_ignore_ascii_case(&e.name)))
-                    || !(text_match(&e.name, o, &normalized_query)
-                        || text_match(&e.recognition, o, &normalized_query))
+            for e in enzymes {
+                if r.work == o.max_work || r.warnings.len() >= 99 {
+                    r.complete = false;
+                    break;
+                }
+                if !o.enzymes.is_empty() && !selected.contains(e.id.as_str()) {
+                    continue;
+                }
+                if !r.spend(1 + e.id.len() + e.name.len() + e.recognition.len()) {
+                    break;
+                }
+                if !(text_match(&e.id, o, &normalized_query)
+                    || text_match(&e.name, o, &normalized_query)
+                    || text_match(&e.recognition, o, &normalized_query))
                 {
                     continue;
                 }
                 let p = Sequence::dna(&e.recognition)?;
-                sequence_scan(&mut r, m, &p, Some(&e))?;
+                sequence_scan(&mut r, m, &p, Some(e))?;
             }
         }
     }
-    if !r.complete {
+    if !r.complete
+        && (r.work == o.max_work
+            || r.rows == o.max_rows
+            || r.hits.len() == o.max_hits
+            || r.warnings.len() >= 99)
+    {
         r.warnings.push("Search stopped at a configured hit, row or work bound; results are incomplete across the requested sources.".into());
     }
     Ok(r)

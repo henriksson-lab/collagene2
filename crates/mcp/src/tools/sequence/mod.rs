@@ -315,7 +315,7 @@ impl CollageneServer {
         }).await
     }
     #[tool(
-        description = "Search an immutable document with explicit sequence, annotation, saved-primer, enzyme or all-source mode. DNA/RNA IUPAC and peptide search preserve document alphabet. Bounded hits/work/rows, strand, circular spans, exact source revision and completeness remain explicit. Readonly: selecting or modifying a document is a separate user action. Full report is a JSON artifact."
+        description = "Search an immutable document with explicit sequence, annotation, saved-primer, enzyme or all-source mode. Enzyme search uses the current source-pinned catalog recognition/cut geometry, accepts canonical enzyme names or IDs as filters, and retains unresolved specificity/geometry as incomplete recognition-only evidence; it does not establish cleavage activity, methylation compatibility or physical material. DNA/RNA IUPAC and peptide search preserve document alphabet. Bounded hits/work/rows, strand, circular spans, exact source revision and completeness remain explicit. Readonly: selecting or modifying a document is a separate user action. Full report is a JSON artifact."
     )]
     pub(crate) async fn search_document(
         &self,

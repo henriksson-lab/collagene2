@@ -10,7 +10,7 @@ pub const MAX_CHECKPOINTS_PER_LAB: u64 = 4096;
 pub const MAX_RECEIPT_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_RECEIPT_TOTAL_BYTES: u64 = 64 * 1024 * 1024;
 pub const MAX_RECEIPTS_PER_LAB: u64 = 100_000;
-const EXTENSION_VERSION: u32 = 1;
+pub(crate) const EXTENSION_VERSION: u32 = 2;
 
 struct ReceiptBytes(Vec<u8>);
 impl std::io::Write for ReceiptBytes {
@@ -1061,13 +1061,15 @@ fn extension(tx: &Transaction<'_>) -> Result<()> {
         if count != 0 {
             return Err(MutationError::Corrupt("partial extension schema"));
         }
-        tx.execute_batch(EXTENSION_SCHEMA)?;
+        tx.execute_batch(&extension_schema())?;
     }
     Ok(())
 }
-const EXTENSION_SCHEMA: &str = r#"
+fn extension_schema() -> String {
+    format!(
+        r#"
 CREATE TABLE cg_reliable_schema(singleton INTEGER PRIMARY KEY CHECK(singleton=1),version INTEGER NOT NULL);
-INSERT INTO cg_reliable_schema VALUES(1,1);
+INSERT INTO cg_reliable_schema VALUES(1,{EXTENSION_VERSION});
 CREATE TABLE cg_reliable_usage(
  lab_id TEXT PRIMARY KEY REFERENCES labs(id),
  receipt_count INTEGER NOT NULL DEFAULT 0 CHECK(receipt_count BETWEEN 0 AND 100000),
@@ -1076,7 +1078,7 @@ CREATE TABLE cg_reliable_usage(
 );
 CREATE TABLE cg_reliable_mutations(
  lab_id TEXT NOT NULL REFERENCES labs(id),id TEXT NOT NULL CHECK(length(id)=36),
- intent TEXT NOT NULL CHECK(length(intent)=64),receipt BLOB NOT NULL CHECK(length(receipt)<=131072),
+ intent TEXT NOT NULL CHECK(length(intent)=64),receipt BLOB NOT NULL CHECK(length(receipt)<={MAX_RECEIPT_BYTES}),
  receipt_hash TEXT NOT NULL CHECK(length(receipt_hash)=64),PRIMARY KEY(lab_id,id)
 );
 CREATE TRIGGER cg_reliable_receipt_update BEFORE UPDATE ON cg_reliable_mutations BEGIN SELECT RAISE(ABORT,'immutable receipt');END;
@@ -1088,4 +1090,6 @@ CREATE TABLE cg_reliable_checkpoints(
  PRIMARY KEY(lab_id,namespace,key)
 );
 CREATE TABLE cg_reliable_local_scopes(namespace TEXT PRIMARY KEY,lab_id TEXT NOT NULL UNIQUE REFERENCES labs(id));
-"#;
+"#
+    )
+}

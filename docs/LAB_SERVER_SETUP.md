@@ -539,6 +539,9 @@ Development versions can reject previous internal encodings. Read the release
 notes before updating a database you need to keep; there are no hidden fallback
 decoders. Preserve the previous binary, frontend and complete backup for rollback.
 
+Reliable-operation metadata now uses schema 2. Stores and backups containing
+schema 1 reliable metadata are rejected; the base library schema is unchanged.
+
 ## Troubleshooting
 
 | Symptom | Check |

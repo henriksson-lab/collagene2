@@ -22,6 +22,30 @@ pub struct ConfigStore {
     directory: Dir,
 }
 impl ConfigStore {
+    /// OS-backed advisory lock also serializes rotating credentials across processes.
+    pub(crate) fn lock(&self, name: &str) -> Result<std::fs::File, String> {
+        use fs2::FileExt;
+        let mut options = cap_std::fs::OpenOptions::new();
+        options
+            .read(true)
+            .write(true)
+            .create(true)
+            .follow(FollowSymlinks::No);
+        #[cfg(unix)]
+        {
+            use cap_std::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let file = self
+            .directory
+            .open_with(name, &options)
+            .map_err(|_| "Cannot lock personal AI settings.")?
+            .into_std();
+        file.try_lock_exclusive().map_err(
+            |_| "Personal AI settings are in use by another Collagene instance. Try again shortly.",
+        )?;
+        Ok(file)
+    }
     pub fn open(root: &Path) -> Result<Self, String> {
         let metadata = std::fs::symlink_metadata(root)
             .map_err(|_| "Cannot open private AI settings directory.")?;
@@ -111,7 +135,11 @@ impl ConfigStore {
         self.write_bytes(&filename, &bytes)?;
         Ok(planning_instruction.into())
     }
-    fn read_bytes(&self, filename: &str, limit: usize) -> Result<Option<Vec<u8>>, String> {
+    pub(crate) fn read_bytes(
+        &self,
+        filename: &str,
+        limit: usize,
+    ) -> Result<Option<Vec<u8>>, String> {
         let mut options = cap_std::fs::OpenOptions::new();
         options.read(true).follow(FollowSymlinks::No);
         let mut file = match self.directory.open_with(filename, &options) {
@@ -141,7 +169,10 @@ impl ConfigStore {
 
         Ok(Some(bytes))
     }
-    fn write_bytes(&self, filename: &str, bytes: &[u8]) -> Result<(), String> {
+    pub(crate) fn write_bytes(&self, filename: &str, bytes: &[u8]) -> Result<(), String> {
+        if bytes.len() >= LIMIT {
+            return Err("Private AI settings exceed their size limit.".into());
+        }
         let temporary = format!(
             ".ai-chat-{}-{}.tmp",
             std::process::id(),

@@ -6,12 +6,12 @@ use std::{cell::Cell, rc::Rc};
 use wasm_bindgen_futures::spawn_local;
 
 #[derive(Clone)]
-struct ConnectionDraft {
-    input: wire::ConnectionInput,
-    has_api_key: bool,
+pub(super) struct ConnectionDraft {
+    pub(super) input: wire::ConnectionInput,
+    pub(super) has_api_key: bool,
 }
 impl ConnectionDraft {
-    fn from_settings(value: wire::ConnectionSettings) -> Self {
+    pub(super) fn from_settings(value: wire::ConnectionSettings) -> Self {
         Self {
             input: wire::ConnectionInput {
                 id: value.id,
@@ -30,6 +30,14 @@ impl ConnectionDraft {
 
 #[component]
 pub(crate) fn AiSettings() -> impl IntoView {
+    let personal = RwSignal::new(true);
+    view! {<section class="ai-settings"><h2>"AI"</h2><super::preferences::PlanningPreferences/>
+    <nav class="ai-settings-actions"><button class="text-tool" aria-pressed=move||personal.get().to_string() on:click=move|_|personal.set(true)>"My connections"</button><button class="text-tool" aria-pressed=move||(!personal.get()).to_string() on:click=move|_|personal.set(false)>"Lab connections"</button></nav>
+    <Show when=move||personal.get() fallback=move||view!{<LabConnections/>}><super::personal::PersonalConnections/></Show></section>}
+}
+
+#[component]
+fn LabConnections() -> impl IntoView {
     let context = expect_context::<crate::accounts::session::AccountContext>();
     let desktop = crate::platform::desktop_rpc::is_desktop();
     let admin = Memo::new(move |_| desktop || context.is_administrator());
@@ -148,8 +156,6 @@ pub(crate) fn AiSettings() -> impl IntoView {
         dirty.set(true);
     });
     view! {<section class="ai-settings">
-        <h2>"AI"</h2>
-        <super::preferences::PlanningPreferences/>
         <h3>"Connections"</h3>
         <Show when=move ||!error.get().is_empty()><p class="account-error" role="alert">{move ||error.get()}</p></Show>
         <Show when=move ||!test_result.get().is_empty()><p class="ai-settings-status" role="status">{move ||test_result.get()}</p></Show>
@@ -189,7 +195,7 @@ pub(crate) fn AiSettings() -> impl IntoView {
 }
 
 #[component]
-fn ConnectionEditor(
+pub(super) fn ConnectionEditor(
     row: RwSignal<ConnectionDraft>,
     catalog: RwSignal<wire::ModelCatalog>,
     admin: Memo<bool>,
@@ -243,17 +249,17 @@ fn ConnectionEditor(
         <legend>{move ||row.with(|row|row.input.name.clone())}</legend>
         <div class="ai-connection-fields">
             <label>"Name"<input maxlength="128" required prop:value=move ||row.with(|row|row.input.name.clone()) readonly=move ||!admin.get() disabled=move ||busy.get() on:input=move |event|{row.update(|row|row.input.name=event_target_value(&event));dirty.set(true);}/></label>
-            <label>"Service"<select prop:value=move ||row.with(|row|match row.input.kind {wire::ConnectionKind::SciLifeLab=>"scilifelab",wire::ConnectionKind::OpenAiCompatible=>"openai"}) disabled=move ||!admin.get()||busy.get() on:change=move |event| {
-                let kind=if event_target_value(&event)=="scilifelab" {wire::ConnectionKind::SciLifeLab}else{wire::ConnectionKind::OpenAiCompatible};
-                row.update(|row| {row.input.kind=kind;row.input.api_key=None;row.input.clear_api_key=true;row.has_api_key=false;row.input.endpoint=if kind==wire::ConnectionKind::SciLifeLab {"https://openllm.scilifelab.se/api".into()}else{"http://127.0.0.1:8000/v1".into()};row.input.default_model=if kind==wire::ConnectionKind::SciLifeLab {"Qwen3-235B-A22B".into()}else{String::new()};});dirty.set(true);
-            }><option value="scilifelab">"SciLifeLab"</option><option value="openai">"Hugging Face and similar"</option></select></label>
+            <label>"Service"<select prop:value=move ||row.with(|row|match row.input.kind {wire::ConnectionKind::SciLifeLab=>"scilifelab",wire::ConnectionKind::OpenAiCompatible=>"local",wire::ConnectionKind::OpenAi=>"openai",wire::ConnectionKind::Anthropic=>"anthropic",wire::ConnectionKind::ChatGpt=>"chatgpt"}) disabled=move ||!admin.get()||busy.get() on:change=move |event| {
+                let kind=match event_target_value(&event).as_str(){"scilifelab"=>wire::ConnectionKind::SciLifeLab,"openai"=>wire::ConnectionKind::OpenAi,"anthropic"=>wire::ConnectionKind::Anthropic,_=>wire::ConnectionKind::OpenAiCompatible};
+                row.update(|row| {row.input.kind=kind;row.input.api_key=None;row.input.clear_api_key=true;row.has_api_key=false;row.input.endpoint=match kind {wire::ConnectionKind::SciLifeLab=>"https://openllm.scilifelab.se/api",wire::ConnectionKind::OpenAi=>"https://api.openai.com/v1",wire::ConnectionKind::Anthropic=>"https://api.anthropic.com/v1",_=>"http://127.0.0.1:8000/v1"}.into();row.input.default_model=if kind==wire::ConnectionKind::SciLifeLab {"Qwen3-235B-A22B".into()}else{String::new()};});dirty.set(true);
+            }><option value="scilifelab">"SciLifeLab"</option><option value="local">"Hugging Face and similar"</option><option value="openai">"OpenAI"</option><option value="anthropic">"Anthropic"</option></select></label>
             <label class="ai-connection-wide">"Endpoint"<input type="url" required maxlength="2048" prop:value=move ||row.with(|row|row.input.endpoint.clone()) readonly=move ||!admin.get() disabled=move ||busy.get() on:input=move |event| {row.update(|row|{row.input.endpoint=event_target_value(&event);row.input.api_key=None;row.input.clear_api_key=true;row.has_api_key=false;});dirty.set(true);}/></label>
             <label>"Default model"<select prop:value=move ||row.with(|row|row.input.default_model.clone()) disabled=move ||!admin.get()||busy.get() on:change=move |event|{row.update(|row|row.input.default_model=event_target_value(&event));dirty.set(true);}>
                 <option value="">"Automatic"</option>
                 <Show when=move ||row.with(|row|!row.input.default_model.is_empty()&&!models.with(|models|models.contains(&row.input.default_model)))><option value=move ||row.with(|row|row.input.default_model.clone())>{move ||row.with(|row|format!("{} (unavailable)",row.input.default_model))}</option></Show>
                 {move ||models.get().into_iter().map(|model|view!{<option value=model.clone()>{model.clone()}</option>}).collect_view()}
             </select></label>
-            <Show when=move ||admin.get()><label>"API key"<input type="password" autocomplete="new-password" maxlength="8192" prop:value=move ||row.with(|row|row.input.api_key.clone().unwrap_or_default()) placeholder=move ||row.with(|row|if row.has_api_key&&!row.input.clear_api_key {"Keep current key"}else if row.input.kind==wire::ConnectionKind::SciLifeLab {"API key"}else{"Optional"}) disabled=move ||busy.get() on:input=move |event| {let key=event_target_value(&event);row.update(|row|{row.input.api_key=(!key.is_empty()).then_some(key);if row.input.api_key.is_some(){row.input.clear_api_key=false;}});dirty.set(true);}/></label></Show>
+            <Show when=move ||admin.get()><label>"API key"<input type="password" autocomplete="new-password" maxlength="8192" prop:value=move ||row.with(|row|row.input.api_key.clone().unwrap_or_default()) placeholder=move ||row.with(|row|if row.has_api_key&&!row.input.clear_api_key {"Keep current key"}else if row.input.kind!=wire::ConnectionKind::OpenAiCompatible {"API key"}else{"Optional"}) disabled=move ||busy.get() on:input=move |event| {let key=event_target_value(&event);row.update(|row|{row.input.api_key=(!key.is_empty()).then_some(key);if row.input.api_key.is_some(){row.input.clear_api_key=false;}});dirty.set(true);}/></label></Show>
         </div>
         <div class="ai-connection-options">
             <label class="checkbox-label"><input type="checkbox" prop:checked=move ||row.with(|row|row.input.enabled) disabled=move ||!admin.get()||busy.get() on:change=move |event|{row.update(|row|row.input.enabled=event_target_checked(&event));dirty.set(true);}/>"Enabled"</label>

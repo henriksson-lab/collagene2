@@ -2,7 +2,7 @@
 use super::*;
 mod history;
 mod stream;
-use collagene_chat_host::{Config, ConfigStore, Host};
+use collagene_chat_host::{Config, ConfigStore, Host, Personal};
 use collagene_chat_protocol as chat;
 use std::path::Path;
 
@@ -14,7 +14,8 @@ mod tests;
 pub(super) struct Chat {
     host: Host,
     history: history::History,
-    store: Option<ConfigStore>,
+    store: Option<Arc<ConfigStore>>,
+    personal: Option<Personal>,
     configuration: tokio::sync::Mutex<()>,
     permits: Arc<Semaphore>,
     ingress: Arc<Semaphore>,
@@ -26,6 +27,7 @@ impl Chat {
         Self {
             host: Host::new(config).expect("constant AI defaults"),
             store: None,
+            personal: None,
             history: history::History::disabled(),
             configuration: tokio::sync::Mutex::new(()),
             permits: Arc::new(Semaphore::new(2)),
@@ -33,8 +35,9 @@ impl Chat {
         }
     }
     pub(super) fn open(config: Config, root: &Path) -> Result<Self> {
-        let store =
-            ConfigStore::open(root).map_err(|_| Error::Configuration("AI settings storage"))?;
+        let store = Arc::new(
+            ConfigStore::open(root).map_err(|_| Error::Configuration("AI settings storage"))?,
+        );
         let config = store
             .load()
             .map_err(|_| Error::Configuration("invalid or unsupported AI settings file"))?
@@ -43,6 +46,7 @@ impl Chat {
             Host::new(config).map_err(|_| Error::Configuration("AI provider configuration"))?;
         Ok(Self {
             host,
+            personal: Some(Personal::new(store.clone())),
             store: Some(store),
             history: history::History::open(root),
             configuration: tokio::sync::Mutex::new(()),
@@ -108,6 +112,11 @@ impl Chat {
 
 pub(super) async fn request(State(state): State<ServerState>, request: Request<Body>) -> Response {
     let headers = request.headers();
+    let local_sign_in = headers
+        .get(header::ORIGIN)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|value| url::Url::parse(value).ok())
+        .is_some_and(|url| matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")));
     let credential = match state.0.members.credential(headers) {
         Ok(credential) => credential,
         Err(status) => return rejection(status),
@@ -191,11 +200,74 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
         return rejection(StatusCode::UNAUTHORIZED);
     }
     let member = current_member;
-    let administrative = matches!(
-        &decoded,
-        chat::Request::Configure { .. } | chat::Request::TestConnection { .. }
+    if let chat::Request::ConfigurePersonal { connections, .. } = &decoded {
+        if member.role != collagene_lab_library::collaboration::Role::Maintainer
+            && connections.iter().any(|connection| {
+                !state
+                    .0
+                    .chat
+                    .host
+                    .configuration()
+                    .permits_personal_connection(connection.kind, &connection.endpoint)
+            })
+        {
+            return binary(chat::Response::Failed {
+                message:
+                    "Ask a lab administrator to add this model server under Lab connections first."
+                        .into(),
+            });
+        }
+    }
+    if let Some(personal) = &state.0.chat.personal {
+        if let Some(result) = personal
+            .request(&decoded, member.author.id.as_str(), local_sign_in)
+            .await
+        {
+            if !state
+                .0
+                .members
+                .authenticate(credential.as_ref())
+                .is_some_and(|current| current.author.id == member.author.id)
+            {
+                return rejection(StatusCode::UNAUTHORIZED);
+            }
+            return binary(result);
+        }
+    }
+    let needs_personal = matches!(
+        decoded,
+        chat::Request::AvailableSettings
+            | chat::Request::Models { .. }
+            | chat::Request::TestConnection { .. }
+            | chat::Request::Chat { .. }
     );
+    let host = match &state.0.chat.personal {
+        Some(personal) if needs_personal => {
+            personal
+                .host(
+                    &state.0.chat.host,
+                    member.author.id.as_str(),
+                    member.role == collagene_lab_library::collaboration::Role::Maintainer,
+                )
+                .await
+        }
+        _ => Ok(state.0.chat.host.clone()),
+    };
+    let host = match host {
+        Ok(host) => host,
+        Err(message) => return binary(chat::Response::Failed { message }),
+    };
+    let administrative = matches!(&decoded, chat::Request::Configure { .. });
     let result = match decoded {
+        chat::Request::AvailableSettings => chat::Response::Settings(host.settings()),
+        chat::Request::PersonalSettings
+        | chat::Request::ConfigurePersonal { .. }
+        | chat::Request::StartChatGpt { .. }
+        | chat::Request::PollChatGpt { .. }
+        | chat::Request::CancelChatGpt { .. }
+        | chat::Request::DisconnectChatGpt { .. } => chat::Response::Failed {
+            message: "Personal AI settings are unavailable.".into(),
+        },
         chat::Request::Settings => chat::Response::Settings(state.0.chat.host.settings()),
         chat::Request::UserPreferences => {
             match state.0.chat.planning_instruction(member.author.id.as_str()) {
@@ -229,9 +301,7 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
             let Ok(_permit) = state.0.chat.permits.clone().try_acquire_owned() else {
                 return rejection(StatusCode::TOO_MANY_REQUESTS);
             };
-            match tokio::time::timeout(Duration::from_secs(240), state.0.chat.host.models(refresh))
-                .await
-            {
+            match tokio::time::timeout(Duration::from_secs(240), host.models(refresh)).await {
                 Ok(response) => response,
                 Err(_) => chat::Response::Failed {
                     message: "Model discovery timed out. Try again.".into(),
@@ -239,17 +309,17 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
             }
         }
         chat::Request::TestConnection { selection } => {
-            if member.role != collagene_lab_library::collaboration::Role::Maintainer {
+            if member.role != collagene_lab_library::collaboration::Role::Maintainer
+                && !selection.connection_id.starts_with("personal-")
+                && !selection.connection_id.starts_with("chatgpt-")
+            {
                 return rejection(StatusCode::FORBIDDEN);
             }
             let Ok(_permit) = state.0.chat.permits.clone().try_acquire_owned() else {
                 return rejection(StatusCode::TOO_MANY_REQUESTS);
             };
-            match tokio::time::timeout(
-                Duration::from_secs(240),
-                state.0.chat.host.test_connection(selection),
-            )
-            .await
+            match tokio::time::timeout(Duration::from_secs(240), host.test_connection(selection))
+                .await
             {
                 Ok(response) => response,
                 Err(_) => chat::Response::Failed {
@@ -269,10 +339,7 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
             let Ok(permit) = state.0.chat.permits.clone().try_acquire_owned() else {
                 return rejection(StatusCode::TOO_MANY_REQUESTS);
             };
-            let endpoint = state
-                .0
-                .chat
-                .host
+            let endpoint = host
                 .configuration()
                 .connections
                 .iter()
@@ -305,6 +372,7 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
             let author = member.author.id.clone();
             return stream::response(
                 state,
+                host,
                 molecule,
                 sources,
                 selection,

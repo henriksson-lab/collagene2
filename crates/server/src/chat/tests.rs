@@ -210,6 +210,63 @@ async fn chat_settings_require_current_lab_membership_and_never_return_credentia
         .unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     assert!(!private.0.join(SETTINGS_FILE).exists());
+    let input = chat::ConnectionInput {
+        id: "own".into(),
+        name: "OpenAI".into(),
+        kind: chat::ConnectionKind::OpenAi,
+        endpoint: "https://api.openai.com/v1".into(),
+        default_model: String::new(),
+        api_key: Some("reader-private-key".into()),
+        clear_api_key: false,
+        enabled: true,
+    };
+    let response = app
+        .clone()
+        .oneshot(request(
+            true,
+            "https://lab.example",
+            true,
+            &chat::Request::ConfigurePersonal {
+                connections: vec![input.clone()],
+                default_connection: None,
+                enabled: true,
+            },
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = to_bytes(response.into_body(), chat::MAX_RESPONSE_BYTES)
+        .await
+        .unwrap();
+    assert!(!String::from_utf8_lossy(&bytes).contains("reader-private-key"));
+    assert!(matches!(
+        chat::decode_response(&bytes).unwrap(),
+        chat::Response::PersonalSettings(_)
+    ));
+    let mut unapproved = input;
+    unapproved.kind = chat::ConnectionKind::OpenAiCompatible;
+    unapproved.endpoint = "http://127.0.0.1:8000/v1".into();
+    let response = app
+        .clone()
+        .oneshot(request(
+            true,
+            "https://lab.example",
+            true,
+            &chat::Request::ConfigurePersonal {
+                connections: vec![unapproved],
+                default_connection: None,
+                enabled: true,
+            },
+        ))
+        .await
+        .unwrap();
+    let bytes = to_bytes(response.into_body(), chat::MAX_RESPONSE_BYTES)
+        .await
+        .unwrap();
+    assert!(
+        matches!(chat::decode_response(&bytes).unwrap(),chat::Response::Failed{message} if message.contains("administrator"))
+    );
+
     let response = app
         .clone()
         .oneshot(request(

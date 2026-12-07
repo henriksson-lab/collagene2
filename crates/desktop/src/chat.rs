@@ -1,5 +1,5 @@
 //! Local inference shares the lab host and binary chat protocol, without a lab login.
-use collagene_chat_host::{ConfigStore, Host};
+use collagene_chat_host::{ConfigStore, Host, Personal};
 use collagene_chat_protocol as wire;
 use std::{
     collections::HashMap,
@@ -9,9 +9,30 @@ use std::{
 use tauri::ipc::{InvokeBody, JavaScriptChannelId};
 use tokio::sync::{Semaphore, oneshot};
 
+#[tauri::command]
+pub async fn collagene_chat_open_sign_in(
+    window: tauri::WebviewWindow,
+    url: String,
+) -> Result<(), String> {
+    if window.label() != "main"
+        || url.len() > 8192
+        || !url.starts_with("https://auth.openai.com/api/accounts/authorize?")
+    {
+        return Err("Invalid ChatGPT sign-in link.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        open::that(url).map_err(|_| {
+            "Could not open your browser. Open the sign-in link in your browser.".to_owned()
+        })
+    })
+    .await
+    .map_err(|_| "Could not open your browser.".to_owned())?
+}
+
 pub struct ChatState {
     host: Host,
-    store: ConfigStore,
+    store: Arc<ConfigStore>,
+    personal: Personal,
     configuration: tokio::sync::Mutex<()>,
     active: Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>,
     permits: Semaphore,
@@ -29,10 +50,11 @@ impl ChatState {
                 .create(root)
                 .map_err(|_| "Cannot create private AI settings directory.")?;
         }
-        let store = ConfigStore::open(root)?;
+        let store = Arc::new(ConfigStore::open(root)?);
         let config = store.load()?.unwrap_or_default();
         Ok(Self {
             host: Host::new(config)?,
+            personal: Personal::new(store.clone()),
             store,
             configuration: tokio::sync::Mutex::new(()),
             active: Arc::new(Mutex::new(HashMap::new())),
@@ -51,7 +73,36 @@ impl ChatState {
         request: wire::Request,
         observer: collagene_chat_host::ToolObserver,
     ) -> wire::Response {
+        if let Some(result) = self.personal.request(&request, "desktop", true).await {
+            return result;
+        }
+        let scoped = matches!(
+            &request,
+            wire::Request::AvailableSettings
+                | wire::Request::Models { .. }
+                | wire::Request::TestConnection { .. }
+                | wire::Request::Chat { .. }
+        );
+        let host = match if scoped {
+            self.personal.host(&self.host, "desktop", true).await
+        } else {
+            Ok(self.host.clone())
+        } {
+            Ok(host) => host,
+            Err(message) => return wire::Response::Failed { message },
+        };
         let result = match request {
+            wire::Request::AvailableSettings => return wire::Response::Settings(host.settings()),
+            wire::Request::PersonalSettings
+            | wire::Request::ConfigurePersonal { .. }
+            | wire::Request::StartChatGpt { .. }
+            | wire::Request::PollChatGpt { .. }
+            | wire::Request::CancelChatGpt { .. }
+            | wire::Request::DisconnectChatGpt { .. } => {
+                return wire::Response::Failed {
+                    message: "Personal AI request was not handled.".into(),
+                };
+            }
             wire::Request::Settings => return wire::Response::Settings(self.host.settings()),
             wire::Request::UserPreferences => {
                 return match self.store.load_user_preferences("desktop") {
@@ -74,9 +125,9 @@ impl ChatState {
                     Err(message) => wire::Response::Failed { message },
                 };
             }
-            wire::Request::Models { refresh } => return self.host.models(refresh).await,
+            wire::Request::Models { refresh } => return host.models(refresh).await,
             wire::Request::TestConnection { selection } => {
-                return self.host.test_connection(selection).await;
+                return host.test_connection(selection).await;
             }
             wire::Request::Chat {
                 molecule,
@@ -91,8 +142,7 @@ impl ChatState {
                     Ok(value) => value,
                     Err(message) => return wire::Response::Failed { message },
                 };
-                return self
-                    .host
+                return host
                     .chat(
                         molecule,
                         sources,

@@ -11,15 +11,21 @@ use std::{
     time::Duration,
 };
 
+mod anthropic;
+mod responses;
+
 const MAX_RESPONSE: usize = 2 * 1024 * 1024;
 
 pub struct Provider {
     http: Client,
+    kind: ConnectionKind,
     base: String,
     pub model: String,
     max_tokens: u32,
     on_trace: Option<TraceObserver>,
     next_call: AtomicU64,
+    secrets: Vec<String>,
+    validity: Option<(std::sync::Arc<AtomicU64>, u64)>,
 }
 impl Provider {
     pub fn from_environment(model: String, max_tokens: u32) -> Result<Self, String> {
@@ -42,7 +48,19 @@ impl Provider {
         {
             return Err("Enter an HTTP or HTTPS API URL without credentials or a query.".into());
         }
-        if kind == ConnectionKind::SciLifeLab {
+        if matches!(
+            kind,
+            ConnectionKind::OpenAi | ConnectionKind::ChatGpt | ConnectionKind::Anthropic
+        ) {
+            let expected = if kind == ConnectionKind::Anthropic {
+                "https://api.anthropic.com/v1"
+            } else {
+                "https://api.openai.com/v1"
+            };
+            if base.trim_end_matches('/') != expected {
+                return Err("Use the official provider API endpoint.".into());
+            }
+        } else if kind == ConnectionKind::SciLifeLab {
             if url.scheme() != "https"
                 || !matches!(
                     url.host_str(),
@@ -73,16 +91,15 @@ impl Provider {
     }
     pub fn new(connection: &Connection, model: String, max_tokens: u32) -> Result<Self, String> {
         connection.validate()?;
-        if connection.kind == ConnectionKind::SciLifeLab && connection.api_key.is_none() {
-            return Err("Set the SciLifeLab API key in AI settings.".into());
+        if connection.kind != ConnectionKind::OpenAiCompatible && connection.api_key.is_none() {
+            return Err(if connection.kind == ConnectionKind::ChatGpt {
+                "Sign in to ChatGPT again."
+            } else {
+                "Enter this provider’s API key in AI settings."
+            }
+            .into());
         }
-        let mut headers = HeaderMap::new();
-        if let Some(key) = &connection.api_key {
-            let mut authorization = HeaderValue::from_str(&format!("Bearer {key}"))
-                .map_err(|_| "The API key is malformed.")?;
-            authorization.set_sensitive(true);
-            headers.insert(AUTHORIZATION, authorization);
-        }
+        let headers = connection_headers(connection)?;
         let builder = Client::builder()
             .default_headers(headers)
             .https_only(connection.endpoint.starts_with("https://"))
@@ -100,12 +117,32 @@ impl Provider {
             .map_err(|_| "Could not initialize the AI connection.")?;
         Ok(Self {
             http,
+            kind: connection.kind,
             base: connection.endpoint.trim_end_matches('/').into(),
             model,
             max_tokens,
             on_trace: None,
             next_call: AtomicU64::new(0),
+            secrets: connection.api_key.iter().cloned().collect(),
+            validity: None,
         })
+    }
+    pub(crate) fn with_validity(
+        mut self,
+        validity: Option<(std::sync::Arc<AtomicU64>, u64)>,
+    ) -> Self {
+        self.validity = validity;
+        self
+    }
+    fn current(&self) -> Result<(), String> {
+        if self
+            .validity
+            .as_ref()
+            .is_some_and(|(revision, expected)| revision.load(Ordering::SeqCst) != *expected)
+        {
+            return Err("AI connection changed. Send the question again.".into());
+        }
+        Ok(())
     }
     pub fn configuration(&self) -> Value {
         json!({"endpoint":self.base,"model":self.model,"temperature":0.0,"max_tokens":self.max_tokens,"timeout_seconds":90})
@@ -114,7 +151,8 @@ impl Provider {
         self.on_trace = Some(on_trace);
         self
     }
-    fn trace(&self, kind: &str, payload: Value) {
+    fn trace(&self, kind: &str, mut payload: Value) {
+        redact(&mut payload, &self.secrets);
         if let Some(observer) = &self.on_trace {
             observer(TraceEvent::new(kind, payload));
         }
@@ -130,7 +168,7 @@ impl Provider {
             .is_some_and(|size| size > MAX_RESPONSE as u64)
         {
             if let Some(call_id) = call_id {
-                self.trace("provider_error",json!({"call_id":call_id,"status":status.as_u16(),"message":"AI response exceeds its byte limit.","limit":MAX_RESPONSE}));
+                self.trace("wire_error",json!({"call_id":call_id,"status":status.as_u16(),"message":"AI response exceeds its byte limit.","limit":MAX_RESPONSE}));
             }
             return Err("The AI response was too large. Try a more focused question.".into());
         }
@@ -141,14 +179,14 @@ impl Provider {
                 Ok(None) => break,
                 Err(error) => {
                     if let Some(call_id) = call_id {
-                        self.trace("provider_error",json!({"call_id":call_id,"status":status.as_u16(),"message":"Interrupted AI response body.","timeout":error.is_timeout(),"body_complete":false,"raw_body":bytes}));
+                        self.trace("wire_error",json!({"call_id":call_id,"status":status.as_u16(),"message":"Interrupted AI response body.","timeout":error.is_timeout(),"body_complete":false,"raw_body":String::from_utf8_lossy(&bytes)}));
                     }
                     return Err("Could not read the AI response.".into());
                 }
             };
             if bytes.len().saturating_add(chunk.len()) > MAX_RESPONSE {
                 if let Some(call_id) = call_id {
-                    self.trace("provider_error",json!({"call_id":call_id,"status":status.as_u16(),"message":"AI response exceeds its byte limit.","limit":MAX_RESPONSE,"body_complete":false,"raw_body":bytes}));
+                    self.trace("wire_error",json!({"call_id":call_id,"status":status.as_u16(),"message":"AI response exceeds its byte limit.","limit":MAX_RESPONSE,"body_complete":false,"raw_body":String::from_utf8_lossy(&bytes)}));
                 }
                 return Err("The AI response was too large. Try a more focused question.".into());
             }
@@ -157,8 +195,8 @@ impl Provider {
         let parsed = serde_json::from_slice::<Value>(&bytes);
         if let Some(call_id) = call_id {
             match &parsed {
-                Ok(value)=>self.trace("provider_response",json!({"call_id":call_id,"response":value})),
-                Err(_)=>self.trace("provider_error",json!({"call_id":call_id,"status":status.as_u16(),"message":"AI response is not valid JSON.","body_complete":true,"raw_body":bytes})),
+                Ok(value)=>self.trace("wire_response",json!({"call_id":call_id,"response":value})),
+                Err(_)=>self.trace("wire_error",json!({"call_id":call_id,"status":status.as_u16(),"message":"AI response is not valid JSON.","body_complete":true,"raw_body":String::from_utf8_lossy(&bytes)})),
             }
         }
         if !status.is_success() {
@@ -173,7 +211,7 @@ impl Provider {
             };
             if let Some(call_id) = call_id {
                 self.trace(
-                    "provider_error",
+                    "wire_error",
                     json!({"call_id":call_id,"status":status.as_u16(),"message":message}),
                 );
             }
@@ -182,14 +220,42 @@ impl Provider {
         parsed.map_err(|_| "The AI service returned an unreadable response. Try again.".into())
     }
     pub async fn models(&self) -> Result<Vec<String>, String> {
-        let response = self
-            .http
-            .get(format!("{}/models", self.base))
+        let mut request = self.http.get(format!("{}/models", self.base));
+        if self.kind == ConnectionKind::Anthropic {
+            request = request.query(&[("limit", 128)]);
+        }
+        let response = request
             .timeout(Duration::from_secs(8))
             .send()
             .await
             .map_err(|_| "Could not load models from this connection.")?;
-        Self::model_ids(&self.decode(response, None).await?)
+        let value = self.decode(response, None).await?;
+        if self.kind == ConnectionKind::ChatGpt {
+            return responses::model_ids(&value);
+        }
+        if self.kind == ConnectionKind::OpenAi {
+            let mut rows = value["data"]
+                .as_array()
+                .ok_or("OpenAI returned an invalid model list.")?
+                .iter()
+                .filter(|row| {
+                    let id = row["id"].as_str().unwrap_or("");
+                    (id.starts_with("gpt-")
+                        || id.starts_with("chatgpt-")
+                        || id.starts_with("o1")
+                        || id.starts_with("o3")
+                        || id.starts_with("o4"))
+                        && !["audio", "realtime", "image", "transcribe", "tts"]
+                            .iter()
+                            .any(|part| id.contains(part))
+                })
+                .cloned()
+                .collect::<Vec<_>>();
+            rows.sort_by_key(|row| std::cmp::Reverse(row["created"].as_u64().unwrap_or(0)));
+            rows.truncate(collagene_chat_protocol::MAX_MODELS);
+            return Self::model_ids(&json!({"data":rows}));
+        }
+        Self::model_ids(&value)
     }
     fn model_ids(value: &Value) -> Result<Vec<String>, String> {
         let rows = value["data"]
@@ -217,7 +283,7 @@ impl Provider {
             json!({"role":"user","content":format!("Call collagene_connection_check with marker {marker}. After the result, reply with that marker only.")}),
         ];
         let response = self.chat(&messages, &tools).await?;
-        let assistant = &response["choices"][0]["message"];
+        let assistant = &response["message"];
         let Some(calls) = assistant["tool_calls"].as_array() else {
             return Ok(false);
         };
@@ -240,11 +306,53 @@ impl Provider {
         messages.push(assistant.clone());
         messages.push(json!({"role":"tool","tool_call_id":id,"content":marker}));
         let response = self.chat(&messages, &[]).await?;
-        Ok(response["choices"][0]["message"]["content"]
+        Ok(response["message"]["content"]
             .as_str()
             .is_some_and(|text| text.contains(marker)))
     }
     pub async fn chat(&self, messages: &[Value], tools: &[Value]) -> Result<Value, String> {
+        self.current()?;
+        let call_id = self.next_call.fetch_add(1, Ordering::Relaxed) + 1;
+        let request = json!({"model":self.model,"messages":messages.iter().map(transcript_message).collect::<Vec<_>>(),"tools":tools.iter().map(|tool|json!({"type":"function","function":{"name":tool["name"],"description":tool["description"],"parameters":tool["inputSchema"]}})).collect::<Vec<_>>()});
+        self.trace(
+            "provider_request",
+            json!({"format":1,"call_id":call_id,"endpoint":self.base,"request":request}),
+        );
+        let result = self
+            .chat_inner(messages, tools, call_id)
+            .await
+            .and_then(|response| {
+                self.current()?;
+                Ok(response)
+            });
+        match &result {
+            Ok(response) => {
+                let mut recorded = response.clone();
+                recorded["message"] = transcript_message(&response["message"]);
+                self.trace(
+                    "provider_response",
+                    json!({"format":1,"call_id":call_id,"response":recorded}),
+                );
+            }
+            Err(message) => self.trace(
+                "provider_error",
+                json!({"call_id":call_id,"message":message}),
+            ),
+        }
+        result
+    }
+    async fn chat_inner(
+        &self,
+        messages: &[Value],
+        tools: &[Value],
+        call_id: u64,
+    ) -> Result<Value, String> {
+        if matches!(self.kind, ConnectionKind::OpenAi | ConnectionKind::ChatGpt) {
+            return self.responses(messages, tools, call_id).await;
+        }
+        if self.kind == ConnectionKind::Anthropic {
+            return self.anthropic(messages, tools, call_id).await;
+        }
         let tools: Vec<_> = tools.iter().map(|tool| json!({
             "type":"function", "function": {
                 "name":tool["name"],"description":tool["description"],"parameters":tool["inputSchema"]
@@ -262,9 +370,8 @@ impl Provider {
         {
             return Err("The AI request exceeds its context budget.".into());
         }
-        let call_id = self.next_call.fetch_add(1, Ordering::Relaxed) + 1;
         self.trace(
-            "provider_request",
+            "wire_request",
             json!({"call_id":call_id,"endpoint":self.base,"request":request}),
         );
         let response = match self
@@ -276,16 +383,102 @@ impl Provider {
         {
             Ok(response) => response,
             Err(error) => {
-                self.trace("provider_error",json!({"call_id":call_id,"message":"Could not reach the AI service.","timeout":error.is_timeout(),"connection_error":error.is_connect()}));
+                self.trace("wire_error",json!({"call_id":call_id,"message":"Could not reach the AI service.","timeout":error.is_timeout(),"connection_error":error.is_connect()}));
                 return Err("Could not reach the AI service.".into());
             }
         };
-        self.decode(response, Some(call_id)).await
+        let value = self.decode(response, Some(call_id)).await?;
+        value["choices"]
+            .as_array()
+            .and_then(|rows| rows.first())
+            .cloned()
+            .ok_or_else(|| "The AI service returned no answer.".into())
+    }
+}
+
+fn transcript_message(message: &Value) -> Value {
+    let mut result = serde_json::Map::new();
+    for key in ["role", "content", "tool_calls", "tool_call_id", "name"] {
+        if let Some(value) = message.get(key) {
+            if key == "tool_calls"
+                && (value.is_null() || value.as_array().is_some_and(Vec::is_empty))
+            {
+                continue;
+            }
+            result.insert(key.into(), value.clone());
+        }
+    }
+    Value::Object(result)
+}
+
+fn connection_headers(connection: &Connection) -> Result<HeaderMap, String> {
+    let mut headers = HeaderMap::new();
+    if let Some(key) = &connection.api_key {
+        let mut authorization = HeaderValue::from_str(&format!("Bearer {key}"))
+            .map_err(|_| "The API key is malformed.")?;
+        authorization.set_sensitive(true);
+        if connection.kind == ConnectionKind::Anthropic {
+            let mut key = HeaderValue::from_str(key).map_err(|_| "The API key is malformed.")?;
+            key.set_sensitive(true);
+            headers.insert("x-api-key", key);
+            headers.insert("anthropic-version", HeaderValue::from_static("2023-06-01"));
+        } else {
+            headers.insert(AUTHORIZATION, authorization);
+        }
+    }
+    Ok(headers)
+}
+
+fn redact(value: &mut Value, secrets: &[String]) {
+    match value {
+        Value::String(text) => {
+            for secret in secrets {
+                if !secret.is_empty() {
+                    *text = text.replace(secret, "[redacted]");
+                }
+            }
+        }
+        Value::Array(rows) => {
+            for row in rows {
+                redact(row, secrets)
+            }
+        }
+        Value::Object(fields) => {
+            for value in fields.values_mut() {
+                redact(value, secrets)
+            }
+        }
+        _ => {}
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn trace_scrubs_credentials_and_retired_accounts_stop_calls() {
+        let mut value = serde_json::json!({"error":{"message":"invalid secret-token"},"raw_body":"secret-token"});
+        super::redact(&mut value, &["secret-token".into()]);
+        assert!(!value.to_string().contains("secret-token"));
+        let connection = crate::Connection {
+            id: "openai".into(),
+            name: "OpenAI".into(),
+            kind: collagene_chat_protocol::ConnectionKind::OpenAi,
+            endpoint: "https://api.openai.com/v1".into(),
+            default_model: String::new(),
+            api_key: Some("secret-token".into()),
+            enabled: true,
+        };
+        let revision = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let provider = super::Provider::new(&connection, "test".into(), 256)
+            .unwrap()
+            .with_validity(Some((revision.clone(), 0)));
+        assert!(provider.current().is_ok());
+        revision.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        assert!(provider.current().is_err());
+        assert!(
+            super::Provider::validate_endpoint(connection.kind, "https://evil.example/v1").is_err()
+        );
+    }
     use super::*;
     #[test]
     fn empty_model_lists_are_valid_and_malformed_ids_are_rejected() {
@@ -411,17 +604,21 @@ mod tests {
         assert_eq!(provider.models().await.unwrap(), vec!["local-test"]);
         assert!(provider.test_tools().await.unwrap());
         let observed_requests = worker.join().unwrap();
-        let events = events.lock().unwrap();
+        let all_events = events.lock().unwrap();
+        let events = all_events
+            .iter()
+            .filter(|event| event.kind.starts_with("wire_"))
+            .collect::<Vec<_>>();
         assert_eq!(
             events
                 .iter()
                 .map(|event| event.kind.as_str())
                 .collect::<Vec<_>>(),
             vec![
-                "provider_request",
-                "provider_response",
-                "provider_request",
-                "provider_response"
+                "wire_request",
+                "wire_response",
+                "wire_request",
+                "wire_response"
             ]
         );
         for (index, request) in observed_requests.iter().enumerate() {

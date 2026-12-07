@@ -2,6 +2,8 @@
 mod activity;
 pub mod catalog;
 mod config;
+mod personal;
+pub use personal::Personal;
 mod conversation;
 pub use conversation::TOTAL_BUDGET as CHAT_BUDGET;
 mod document;
@@ -39,6 +41,7 @@ pub struct Host {
     config: Arc<RwLock<Configuration>>,
     models: Arc<Mutex<Option<CachedModels>>>,
     permits: Arc<Semaphore>,
+    validity: Option<(Arc<std::sync::atomic::AtomicU64>, u64)>,
 }
 impl Host {
     pub fn new(config: Config) -> Result<Self, String> {
@@ -50,7 +53,13 @@ impl Host {
             })),
             models: Arc::new(Mutex::new(None)),
             permits: Arc::new(Semaphore::new(2)),
+            validity: None,
         })
+    }
+    pub(crate) fn with_configuration(&self, config: Config) -> Result<Self, String> {
+        let mut host = Self::new(config)?;
+        host.permits = self.permits.clone();
+        Ok(host)
     }
     pub fn settings(&self) -> Settings {
         self.configuration().settings()
@@ -192,6 +201,7 @@ impl Host {
             );
         }
         provider::Provider::new(connection, choice.model.clone(), max_tokens)
+            .map(|provider| provider.with_validity(self.validity.clone()))
     }
     pub async fn test_connection(&self, selection: ModelChoice) -> Response {
         let Ok(_permit) = self.permits.clone().try_acquire_owned() else {
@@ -200,7 +210,7 @@ impl Host {
             };
         };
         let result = async {
-            let provider = self.selected_provider(&selection, 256).await?;
+            let provider = self.selected_provider(&selection, 2048).await?;
             provider.test_tools().await
         }
         .await;

@@ -1,6 +1,45 @@
 //! Model choices come only from the host's discovered catalog.
 use collagene_chat_protocol as wire;
 
+/// A personal form's local IDs must never match a shared connection by accident.
+pub(super) fn personal_catalog(mut catalog: wire::ModelCatalog) -> wire::ModelCatalog {
+    catalog
+        .connections
+        .retain(|row| row.connection_id.starts_with("personal-"));
+    for row in &mut catalog.connections {
+        row.connection_id = row
+            .connection_id
+            .strip_prefix("personal-")
+            .expect("filtered personal ID")
+            .to_owned();
+    }
+    catalog
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn shared_and_personal_forms_cannot_alias_the_same_local_id() {
+        let rows = [
+            ("connection-1", "shared-model"),
+            ("personal-connection-1", "personal-model"),
+            ("chatgpt-account", "subscription-model"),
+        ]
+        .into_iter()
+        .map(|(id, model)| wire::ConnectionModels {
+            connection_id: id.into(),
+            models: vec![model.into()],
+            error: None,
+        })
+        .collect();
+        let catalog = personal_catalog(wire::ModelCatalog { connections: rows });
+        assert_eq!(catalog.connections.len(), 1);
+        assert_eq!(catalog.connections[0].connection_id, "connection-1");
+        assert_eq!(catalog.connections[0].models, vec!["personal-model"]);
+    }
+}
+
 pub(super) fn choices(
     settings: &wire::Settings,
     catalog: &wire::ModelCatalog,

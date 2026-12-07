@@ -28,6 +28,7 @@ fn main() {
             "collagene_rpc",
             "collagene_chat",
             "collagene_chat_cancel",
+            "collagene_chat_open_sign_in",
         ]),
     ))
     .expect("build the restricted Collagene desktop manifest");

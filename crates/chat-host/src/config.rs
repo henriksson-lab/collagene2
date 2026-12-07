@@ -37,12 +37,23 @@ impl Connection {
             kind: self.kind,
             endpoint: self.endpoint.clone(),
             default_model: self.default_model.clone(),
-            api_key: self.api_key.clone(),
+            api_key: if self.kind == ConnectionKind::ChatGpt {
+                None
+            } else {
+                self.api_key.clone()
+            },
             clear_api_key: false,
             enabled: self.enabled,
         }
         .validate()
         .map_err(|_| "Invalid AI connection settings.".to_owned())?;
+        if self.kind == ConnectionKind::ChatGpt
+            && self.api_key.as_ref().is_some_and(|s| {
+                s.is_empty() || s.len() > 16384 || s.chars().any(char::is_whitespace)
+            })
+        {
+            return Err("Invalid ChatGPT credential.".into());
+        }
         Provider::validate_endpoint(self.kind, &self.endpoint)?;
         Ok(())
     }
@@ -60,6 +71,15 @@ impl Default for Config {
     }
 }
 impl Config {
+    /// Personal credentials must not grant an ordinary lab member new network reach.
+    pub fn permits_personal_connection(&self, kind: ConnectionKind, endpoint: &str) -> bool {
+        kind != ConnectionKind::OpenAiCompatible
+            || self.connections.iter().any(|connection| {
+                connection.enabled
+                    && connection.kind == kind
+                    && connection.endpoint.trim_end_matches('/') == endpoint.trim_end_matches('/')
+            })
+    }
     pub fn scilifelab(
         endpoint: String,
         model: String,
@@ -144,6 +164,9 @@ impl Config {
     ) -> Result<Self, String> {
         let mut connections = Vec::new();
         for input in inputs {
+            if input.kind == ConnectionKind::ChatGpt {
+                return Err("Use Continue with ChatGPT to connect this account.".into());
+            }
             input
                 .validate()
                 .map_err(|_| "Invalid AI connection settings.".to_owned())?;

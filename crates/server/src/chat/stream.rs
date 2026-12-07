@@ -52,6 +52,7 @@ impl Conversation {
 }
 pub(super) fn response(
     state: ServerState,
+    host: collagene_chat_host::Host,
     molecule: collagene_model::Molecule,
     sources: Vec<chat::Source>,
     selection: Option<(usize, usize)>,
@@ -84,7 +85,7 @@ pub(super) fn response(
             Err(message) => chat::Response::Failed { message },
             Ok(planning_instruction) => match tokio::time::timeout(
                 collagene_chat_host::CHAT_BUDGET + Duration::from_secs(15),
-                state.0.chat.host.chat(
+                host.chat(
                     molecule,
                     sources,
                     selection,

@@ -421,16 +421,44 @@ information needed before proposing a design. The current question takes
 precedence. Instructions are saved per account on the server (per local profile
 in Tauri) and recorded with the actual prompt history.
 
-Administrators configure connections in **Settings → AI**. Users choose an
+Use **Settings → AI → My connections** for personal OpenAI, Anthropic,
+SciLifeLab or local-model API keys. These connections belong to the authenticated
+Collagene account. **Lab connections** are shared and edited by administrators.
+Choose a service, enter its API key, save, refresh models and use **Test
+connection**. OpenAI and Anthropic fill in their official API endpoints;
+**Hugging Face and similar** connects to a running OpenAI-compatible inference
+server with tool calling.
+
+**Continue with ChatGPT** uses OpenAI's documented open-source/local-app sign-in
+flow. It is available in Tauri and browser installations accessed locally on the
+machine running Collagene. Follow the browser sign-in link and approve plan use;
+the native host receives and validates the callback. Account selection,
+reconnection and sign-out stay in My connections. The host refreshes stored
+credentials without sending tokens to the browser. Shared remote web deployments
+use API keys for now; a browser on another computer cannot receive the host's
+loopback OAuth callback. Claude Pro/Max subscriptions are not API credentials.
+
+API connections use separately billed provider API access. ChatGPT sign-in uses
+the eligible account's plan; Collagene never silently switches to API billing
+when subscription access is unavailable or limited. Available models depend on
+the selected provider and account.
+
+Users choose an
 available model in the chat panel; their choice does not change the lab default.
 SciLifeLab OpenLLM uses `Qwen3-235B-A22B` by default when it is available. Model
 lists are discovered from each connection, and chat remains unavailable when no
 models are available. Refresh discovery after starting a local inference server.
 
-API keys are kept in the private `ai-chat.json` file under `storage_root` and
+Lab API keys are kept in the private `ai-chat.json` file under `storage_root` and
 never returned to browsers. A blank key field retains a key only for the same
 connection and endpoint. Saved settings survive restarts and take precedence over
 startup AI settings.
+
+Account-owned keys and renewable ChatGPT credentials are kept in private
+`ai-personal-*.json` files in the same directory. Include these files and the
+stable `chatgpt-host` identity in protected backups. They are credentials, not
+library documents; do not copy them into public assets or expose them through
+library sharing.
 
 To configure initial connections without entering credentials in the GUI:
 

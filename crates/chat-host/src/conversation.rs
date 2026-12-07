@@ -204,7 +204,7 @@ async fn run(
                 }
                 Err(_) => break StopReason::Time,
             };
-        let choice = &response["choices"][0];
+        let choice = &response;
         let message = &choice["message"];
         if !message.is_object() {
             break StopReason::InvalidResponse;
@@ -257,6 +257,9 @@ async fn run(
         }
         let mut assistant =
             json!({"role":"assistant","content":message["content"],"tool_calls":calls});
+        if let Some(native) = message.get("provider_data") {
+            assistant["provider_data"] = native.clone();
+        }
         if let Some(reasoning) = message.get("reasoning_content") {
             assistant["reasoning_content"] = reasoning.clone();
         }
@@ -447,7 +450,7 @@ async fn finalize(
     let response = timeout_at(budget.deadline, provider.chat(messages, &[]))
         .await
         .map_err(|_| "The AI did not finish its answer before the time limit.")??;
-    let choice = &response["choices"][0];
+    let choice = &response;
     let message = &choice["message"];
     let has_calls = match message.get("tool_calls") {
         None | Some(Value::Null) => false,

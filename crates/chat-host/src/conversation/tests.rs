@@ -130,13 +130,13 @@ impl ChatProvider for ScriptedProvider {
     }
 }
 fn text(answer: &str) -> Value {
-    json!({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":answer}}]})
+    json!({"finish_reason":"stop","message":{"role":"assistant","content":answer}})
 }
 fn call(id: &str, name: &str, arguments: Value) -> Value {
     json!({"id":id,"type":"function","function":{"name":name,"arguments":arguments.to_string()}})
 }
 fn calls(calls: Vec<Value>) -> Value {
-    json!({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","content":null,"tool_calls":calls}}]})
+    json!({"finish_reason":"tool_calls","message":{"role":"assistant","content":null,"tool_calls":calls}})
 }
 async fn fixture() -> (Session, Catalog, Vec<Value>) {
     let molecule = Molecule::dna(
@@ -318,8 +318,8 @@ async fn finalizer_rejects_empty_tool_call_and_truncated_answers_without_fake_re
             "list_documents",
             json!({}),
         )]),
-        json!({"choices":[{"finish_reason":"length","message":{"content":"Unfinished"}}]}),
-        json!({"choices":[]}),
+        json!({"finish_reason":"length","message":{"content":"Unfinished"}}),
+        json!({}),
     ] {
         let provider = ScriptedProvider::new(vec![invalid]);
         let mut budget = Budget::new();

@@ -388,7 +388,8 @@ fn run(options: settings::GuiOptions) -> Result<(), Box<dyn std::error::Error>> 
         .invoke_handler(tauri::generate_handler![
             collagene_rpc,
             chat::collagene_chat,
-            chat::collagene_chat_cancel
+            chat::collagene_chat_cancel,
+            chat::collagene_chat_open_sign_in
         ])
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {

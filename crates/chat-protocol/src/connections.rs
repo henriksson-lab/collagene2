@@ -7,6 +7,9 @@ pub const MAX_MODELS: usize = 128;
 pub enum ConnectionKind {
     SciLifeLab,
     OpenAiCompatible,
+    OpenAi,
+    Anthropic,
+    ChatGpt,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -188,7 +191,7 @@ impl ModelCatalog {
         }
     }
 }
-fn id_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+pub(crate) fn id_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     bounded_text::<D, 64>(d)
 }
 fn name_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {

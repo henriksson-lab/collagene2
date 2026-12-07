@@ -75,6 +75,14 @@ native configuration objects containing keys. Construct provider identity from
 explicit non-secret fields. Capture HTTP status and a safe diagnostic for
 provider failures; never dump credential-bearing HTTP headers into an error.
 
+Current `provider_request` / `provider_response` events carry normalized exchange
+format **1** for text and TRL export, independent of the model company's API.
+Provider-specific continuation blocks stay out of those training messages.
+Exact HTTP JSON/SSE results are retained separately as `wire_request`,
+`wire_response` and `wire_error`, with configured credentials redacted.
+Earlier provider-only envelopes remain available through raw JSONL export;
+unsupported exchange versions are explicitly rejected for training export.
+
 These are the actual bounded chat results, not unlimited underlying artifacts:
 for example, if the chat harness rejects an oversized native result, record that
 rejection. Do not silently substitute the underlying artifact for what the model

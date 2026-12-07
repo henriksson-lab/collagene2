@@ -3,7 +3,9 @@ use collagene_model::Molecule;
 use serde::{Deserialize, Serialize};
 mod connections;
 pub use connections::*;
+mod personal;
 mod proposal;
+pub use personal::*;
 mod sources;
 pub use proposal::{MAX_WORKFLOW_BYTES, MAX_WORKFLOW_NAME_BYTES, WorkflowProposal};
 pub use sources::{
@@ -39,8 +41,8 @@ pub fn validate_planning_instruction(value: &str) -> Result<(), Error> {
 fn planning_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     bounded_text::<D, MAX_PLANNING_INSTRUCTION_BYTES>(d)
 }
-const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x07";
-const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x07";
+const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x08";
+const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x08";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -69,6 +71,31 @@ pub struct Message {
 // Deliberately no Debug: Configure can carry a provider credential.
 #[derive(Clone, Serialize, Deserialize)]
 pub enum Request {
+    AvailableSettings,
+    PersonalSettings,
+    ConfigurePersonal {
+        #[serde(deserialize_with = "connections::input_rows")]
+        connections: Vec<ConnectionInput>,
+        #[serde(deserialize_with = "connections::optional_id_text")]
+        default_connection: Option<String>,
+        enabled: bool,
+    },
+    StartChatGpt {
+        #[serde(deserialize_with = "connections::optional_id_text")]
+        account: Option<String>,
+    },
+    PollChatGpt {
+        #[serde(deserialize_with = "connections::id_text")]
+        attempt: String,
+    },
+    CancelChatGpt {
+        #[serde(deserialize_with = "connections::id_text")]
+        attempt: String,
+    },
+    DisconnectChatGpt {
+        #[serde(deserialize_with = "connections::id_text")]
+        account: String,
+    },
     Settings,
     UserPreferences,
     SaveUserPreferences {
@@ -125,6 +152,12 @@ fn detail_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Erro
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Response {
+    PersonalSettings(PersonalSettings),
+    ChatGptSignIn {
+        attempt: String,
+        url: String,
+    },
+    ChatGptPending,
     ToolCall(ToolCall),
     Settings(Settings),
     UserPreferences {
@@ -191,6 +224,33 @@ pub fn validate_chat(
 impl Request {
     pub fn validate(&self) -> Result<(), Error> {
         match self {
+            Self::PersonalSettings | Self::AvailableSettings => Ok(()),
+            Self::ConfigurePersonal {
+                connections,
+                default_connection,
+                ..
+            } => connections::validate_connections(connections, default_connection),
+            Self::StartChatGpt { account } => {
+                if account.as_ref().is_none_or(|id| valid_id(id)) {
+                    Ok(())
+                } else {
+                    Err(Error::Invalid)
+                }
+            }
+            Self::PollChatGpt { attempt } | Self::CancelChatGpt { attempt } => {
+                if valid_id(attempt) {
+                    Ok(())
+                } else {
+                    Err(Error::Invalid)
+                }
+            }
+            Self::DisconnectChatGpt { account } => {
+                if valid_id(account) {
+                    Ok(())
+                } else {
+                    Err(Error::Invalid)
+                }
+            }
             Self::Settings | Self::UserPreferences | Self::Models { .. } => Ok(()),
             Self::SaveUserPreferences {
                 planning_instruction,
@@ -223,6 +283,26 @@ impl Request {
 impl Response {
     fn validate(&self) -> Result<(), Error> {
         match self {
+            Self::PersonalSettings(value) => {
+                value.connections.validate()?;
+                if value.accounts.len() > 8
+                    || value
+                        .accounts
+                        .iter()
+                        .any(|a| !valid_id(&a.id) || a.label.len() > 256)
+                {
+                    return Err(Error::Invalid);
+                }
+            }
+            Self::ChatGptSignIn { attempt, url } => {
+                if !valid_id(attempt)
+                    || url.len() > 8192
+                    || !url.starts_with("https://auth.openai.com/api/accounts/authorize?")
+                {
+                    return Err(Error::Invalid);
+                }
+            }
+            Self::ChatGptPending => {}
             Self::ToolCall(call) => {
                 if call.index == 0
                     || call.index as usize > MAX_TOOL_CALLS
@@ -354,6 +434,9 @@ impl StreamDecoder {
                 }
                 Response::Failed { .. } => self.terminal = true,
                 Response::Settings(_)
+                | Response::PersonalSettings(_)
+                | Response::ChatGptSignIn { .. }
+                | Response::ChatGptPending
                 | Response::UserPreferences { .. }
                 | Response::Models(_)
                 | Response::ConnectionTest { .. } => {

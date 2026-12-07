@@ -8,6 +8,23 @@ use std::{
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 thread_local! { static NEXT: Cell<u64> = const { Cell::new(0) }; }
+pub(super) async fn open_sign_in(url: &str) -> Result<(), String> {
+    let window = web_sys::window().ok_or("No desktop window.")?;
+    let tauri = js_sys::Reflect::get(&window, &"__TAURI__".into())
+        .map_err(|_| "Desktop bridge unavailable.")?;
+    let core =
+        js_sys::Reflect::get(&tauri, &"core".into()).map_err(|_| "Desktop bridge unavailable.")?;
+    let args = js_sys::Object::new();
+    js_sys::Reflect::set(&args, &"url".into(), &url.into())
+        .map_err(|_| "Could not prepare sign-in.")?;
+    let result = method(&core, "invoke")?
+        .call2(&core, &"collagene_chat_open_sign_in".into(), &args)
+        .map_err(|_| "Could not open sign-in.")?;
+    JsFuture::from(js_sys::Promise::resolve(&result))
+        .await
+        .map_err(|_| "Could not open your browser for sign-in.".to_owned())?;
+    Ok(())
+}
 fn method(object: &JsValue, name: &str) -> Result<js_sys::Function, String> {
     js_sys::Reflect::get(object, &name.into())
         .map_err(|_| "Desktop AI IPC unavailable")?

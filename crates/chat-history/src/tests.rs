@@ -99,10 +99,10 @@ fn tool(name: &str) -> Value {
     json!({"type":"function","function":{"name":name,"description":"Fixture","parameters":{"type":"object"}}})
 }
 fn request(messages: Value, tools: Value) -> Value {
-    json!({"call_id":1,"request":{"model":"fixture","messages":messages,"tools":tools}})
+    json!({"format":1,"call_id":1,"request":{"model":"fixture","messages":messages,"tools":tools}})
 }
 fn response(message: Value) -> Value {
-    json!({"call_id":1,"response":{"model":"fixture","choices":[{"finish_reason":"stop","message":message}]}})
+    json!({"format":1,"call_id":1,"response":{"model":"fixture","finish_reason":"stop","message":message}})
 }
 #[test]
 fn training_export_preserves_round_context_tools_ids_and_structured_arguments() {
@@ -202,7 +202,7 @@ fn invalid_targets_are_reported_but_raw_export_remains_faithful() {
     let raw = String::from_utf8(raw).unwrap();
     let event: Value = serde_json::from_str(raw.lines().last().unwrap()).unwrap();
     assert_eq!(
-        event["payload"]["response"]["choices"][0]["message"]["content"],
+        event["payload"]["response"]["message"]["content"],
         "Result\u{1b}[2J"
     );
 }

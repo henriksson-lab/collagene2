@@ -5,5 +5,5 @@
   "local": true,
   "windows": ["main"],
   "platforms": ["linux", "macOS", "windows"],
-  "permissions": ["allow-collagene-rpc", "allow-collagene-chat", "allow-collagene-chat-cancel"]
+  "permissions": ["allow-collagene-rpc", "allow-collagene-chat", "allow-collagene-chat-cancel", "allow-collagene-chat-open-sign-in"]
 }

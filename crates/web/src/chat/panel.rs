@@ -190,23 +190,25 @@ pub(crate) fn ChatPanel(
         discovering.set(true);
         error.set(String::new());
         spawn_local(async move {
-            let result =
-                async {
-                    let settings =
-                        match client::ask(wire::Request::Settings, &controller, None).await? {
-                            wire::Response::Settings(value) => value,
-                            _ => return Err("Could not load AI settings.".to_owned()),
-                        };
-                    let catalog =
-                        match client::ask(wire::Request::Models { refresh }, &controller, None)
-                            .await?
-                        {
-                            wire::Response::Models(value) => value,
-                            _ => return Err("Could not load models.".to_owned()),
-                        };
-                    Ok((settings, catalog))
-                }
-                .await;
+            let result = async {
+                let settings =
+                    match client::ask(wire::Request::AvailableSettings, &controller, None).await? {
+                        wire::Response::Settings(value) => value,
+                        _ => return Err("Could not load AI settings.".to_owned()),
+                    };
+                let catalog = match client::ask(
+                    wire::Request::Models { refresh },
+                    &controller,
+                    None,
+                )
+                .await?
+                {
+                    wire::Response::Models(value) => value,
+                    _ => return Err("Could not load models.".to_owned()),
+                };
+                Ok((settings, catalog))
+            }
+            .await;
             if !alive.get()
                 || settings_generation.get() != current
                 || (!desktop
@@ -220,10 +222,7 @@ pub(crate) fn ChatPanel(
                     let available = super::models::choices(&value, &discovered);
                     let previous = selected_model.get_untracked();
                     let chosen = match previous {
-                        Some(previous) => available
-                            .iter()
-                            .any(|(choice, _)| choice == &previous)
-                            .then_some(previous),
+                        Some(previous) => Some(previous),
                         None => super::models::default_choice(&value, &available),
                     };
                     selected_model.set(chosen);
@@ -234,7 +233,6 @@ pub(crate) fn ChatPanel(
                     catalog.set(wire::ModelCatalog {
                         connections: Vec::new(),
                     });
-                    selected_model.set(None);
                     error.set(message);
                 }
             }
@@ -516,6 +514,8 @@ pub(crate) fn ChatPanel(
                                     "Loading models…"
                                 } else if available_models.with(Vec::is_empty) {
                                     "No models available"
+                                } else if selected_model.with(|model|model.is_some()) {
+                                    "Selected model unavailable"
                                 } else {
                                     "Choose model"
                                 }

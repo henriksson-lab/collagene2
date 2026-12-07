@@ -69,6 +69,7 @@ pub fn export_story(
                     ExportFormat::Text=>{writeln!(output,"\n[{seq}] {kind} ({at})")?; readable(output,&kind,&payload)?;report.exported+=1;}
                     ExportFormat::Jsonl=>{line(output,&json!({"type":"event","turn_id":turn,"seq":seq,"at":at,"kind":kind,"payload":payload}))?;report.exported+=1;}
                     ExportFormat::TrlSft=>{
+                        if matches!(kind.as_str(),"provider_request"|"provider_response") && payload["format"]!=1 {report.reject(turn,payload["call_id"].as_u64().unwrap_or(0),"unsupported inference exchange version; raw JSONL remains available");continue;}
                         if kind=="provider_request" {
                             let Some(call)=payload["call_id"].as_u64() else {report.reject(turn,0,"request has no call ID");continue};
                             if !seen.insert(call) {report.reject(turn,call,"duplicate provider request");continue;}
@@ -108,7 +109,10 @@ fn readable(output: &mut impl Write, kind: &str, payload: &Value) -> Result<()> 
     let messages = if kind == "provider_request" {
         payload["request"]["messages"].as_array().cloned()
     } else if kind == "provider_response" {
-        Some(vec![payload["response"]["choices"][0]["message"].clone()])
+        payload["response"]
+            .get("message")
+            .filter(|message| message.is_object())
+            .map(|message| vec![message.clone()])
     } else {
         None
     };
@@ -167,7 +171,10 @@ fn training_example(request: &Value, response: &Value) -> std::result::Result<Va
             return Err("duplicate tool schema name");
         }
     }
-    let choice = &response["choices"][0];
+    let choice = response;
+    if !choice["message"].is_object() {
+        return Err("unsupported inference exchange; raw JSONL remains available");
+    }
     if !matches!(
         choice["finish_reason"].as_str(),
         Some("stop" | "tool_calls")

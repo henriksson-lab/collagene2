@@ -5,6 +5,7 @@ mod divider;
 mod markdown;
 mod models;
 mod panel;
+mod personal;
 mod preferences;
 mod settings;
 mod sources;

@@ -181,6 +181,10 @@ pub(crate) fn AiSettings() -> impl IntoView {
                 <Show when=move ||busy.get()><span class="ai-settings-status" role="status">"Loading…"</span></Show>
             </div>
         </form>
+        <p class="ai-settings-status">
+            <a href="https://openllm.scilifelab.se/" target="_blank" rel="noopener noreferrer">"SciLifeLab Open LLM"</a>
+            " provides hosted models. For local Hugging Face models, choose OpenAI-compatible and connect to a model server with tool calling. OpenAI-compatible is the API format, also used by OpenAI the company; it does not require using their models."
+        </p>
     </section>}
 }
 

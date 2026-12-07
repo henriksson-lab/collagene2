@@ -225,9 +225,9 @@ files. CI remains background work; user product review remains GUI acceptance.
 
 ## Implementation record
 
-R1–R9 are implemented in one coordinated source batch. Focused integration
-verification is in progress; the read-only review and source references above
-remain the original finding evidence.
+R1–R9 are implemented and focused integration verification passed against code
+commit `e02d116ebc983af3faeaaaebdee7b5187b96deea`. The read-only review and source
+references above remain the original finding evidence.
 
 - R1: `BuilderMethod` removes component-bound preparations and supporting-source
   references across methods before a component ID can be reused.
@@ -262,3 +262,27 @@ scientific report `science-55`, and publication closure
 `library-document-closure-6`. There are no fallback decoders or migrations for
 the superseded development encodings. No application database was reset or
 migrated for this batch.
+
+Completed verification:
+
+- Coordinated native harness build, WASM frontend check, Linux Tauri check, and
+  matching native server build passed using the shared Cargo cache.
+- Workflow checks: 93 existing/current workflow cases passed, followed by final
+  checks of all later-changed authoring, prefix replay and protocol-output paths.
+- AI and recording: 53 chat-host, 13 wire, 14 history, five server chat, and one
+  model-projection tests passed.
+- Import/storage: 157 sequence-format cases passed, including the four new
+  source-package cases. The pre-existing official Geneious research-data test
+  remains ignored because its separately acquired input is not distributed.
+- Nine library-sharing unit cases, the lab-host publication regression, the
+  corrected repository push/clone regression and two MCP original/native
+  roundtrips passed. Another 29 focused verification unit cases passed.
+- The source layout inventory passes: 2,024 Rust files in 374 directories, zero
+  violations; App remains a reviewed warning at 4,575 lines.
+
+An overly broad initial protocol filter also selected an unrelated expensive
+Golden Gate witness case. That case was stopped after the relevant individual
+protocol cases had passed; it is not included as a successful completed suite.
+No browser, screenshot or application HTTP checks were used for acceptance.
+The preview updater may perform its bounded native settings-protocol smoke after
+installing the exact matching frontend/backend. Full CI continues independently.

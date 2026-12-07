@@ -21,8 +21,9 @@ validation evidence are kept separate; dated execution histories are not pending
 
 The [parallel source review](audits/technical-debt-2026-12-07.md) records nine
 confirmed findings against `abead1d`. R1–R9 are implemented in the coordinated
-batch; focused native/WASM integration verification is in progress. Earlier
-completed batches below remain completed.
+batch. Focused native tests, the WASM compiler check and Linux Tauri compilation
+passed against code commit `e02d116`; the complete platform CI matrix runs in
+the background. Earlier completed batches below remain completed.
 
 | Workstream | Findings | Implementation |
 | --- | --- | --- |

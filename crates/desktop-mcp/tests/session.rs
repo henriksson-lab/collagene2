@@ -435,13 +435,20 @@ fn embedded_foreign_originals_require_the_actual_complete_selected_roster() {
         let _desktop = collagene_desktop_host::DesktopHost::open(&root.0).unwrap();
         let mut repo = repository::Repository::open(root.0.join("repository.sqlite")).unwrap();
         let raw = serde_json::to_vec(&json!({"dnaSequences":[
-            {"id":"seq_selected","name":"Selected foreign source","bases":"ACGTACGT","length":8,"isCircular":false},
-            {"id":"seq_private","name":"PRIVATE FOREIGN RECORD","bases":"TTTTAAAA","length":8,"isCircular":false}
+            {"id":"seq_selected","name":"Selected foreign source","bases":"ACGTACGT","length":8,"isCircular":false,"annotations":[]},
+            {"id":"seq_private","name":"PRIVATE FOREIGN RECORD","bases":"TTTTAAAA","length":8,"isCircular":false,"annotations":[]}
         ]})).unwrap();
         let report = collagene_core::formats::benchling::try_import(&raw)
             .unwrap()
             .unwrap();
         assert_eq!(report.molecules.len(), 2);
+        assert!(
+            report
+                .molecules
+                .iter()
+                .all(|molecule| molecule.metadata["source:benchling:unmapped_field_count"] == "0"),
+            "This complete-source fixture must contain no unresolved foreign objects"
+        );
         let mut selections = Vec::new();
         for molecule in report.molecules {
             let payload = if archived {

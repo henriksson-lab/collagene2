@@ -33,6 +33,7 @@ pub struct VerificationReport {
     #[cfg_attr(feature = "json-schema", schemars(required))]
     pub standard_review: Option<crate::cloning::assembly::standards::declaration::DeclaredReview>,
     pub plan_revision: String,
+    /// Empty when no independent comparison was requested, or admission failed.
     pub target_revision: String,
     pub engine_version: String,
     pub status: Status,
@@ -135,6 +136,11 @@ impl VerificationReport {
         if self.plan_revision != plan.revision() {
             return Err(Error::Format(
                 "advisory verification plan binding changed".into(),
+            ));
+        }
+        if self.target_revision.is_empty() && !plan.target_revision.is_empty() {
+            return Err(Error::Format(
+                "comparison-free reconstruction retains a target-bound plan".into(),
             ));
         }
         let mut gg_sources = std::collections::BTreeMap::<String, String>::new();
@@ -379,8 +385,17 @@ impl VerificationReport {
             && self.findings.iter().any(|finding| {
                 finding.rule == RuleId::Admission && finding.scope == CheckScope::Plan
             });
+        let comparison_free = self.target_revision.is_empty()
+            && self.status != Status::ConsistentUnderAssumptions
+            && !self.findings.iter().any(|finding| {
+                matches!(
+                    finding.rule,
+                    RuleId::TargetAgreement | RuleId::TargetBinding
+                ) || matches!(finding.scope, CheckScope::Target { .. })
+            });
         if self.engine_version != super::ENGINE_VERSION
-            || (!rejected_admission && (!hex(&self.plan_revision) || !hex(&self.target_revision)))
+            || (!rejected_admission
+                && (!hex(&self.plan_revision) || !(hex(&self.target_revision) || comparison_free)))
         {
             return Err(Error::Format(
                 "verification report engine/binding shape changed".into(),

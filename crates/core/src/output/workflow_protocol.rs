@@ -223,19 +223,17 @@ pub fn export(
     }
     let mut plan = resolved.workflow.plan.clone();
     plan.name = resolved.workflow.name.clone();
-    plan.target_revision = target.revision();
-    let appendix = orientation_appendix(&resolved.workflow)?;
-    let checked = if resolved.workflow.builder_enabled() {
-        CheckedProtocol::from_evaluation(
-            &plan,
-            target,
-            evaluation.ok_or_else(|| bad("Protocol evaluation is unavailable."))?,
-        )?
+    plan.target_revision = if resolved.workflow.builder_enabled() {
+        target.revision()
     } else {
-        // A workflow-only document has no independent target. Native resolution
-        // first obtains its product; this comparison binds output to that product.
-        CheckedProtocol::new(&plan, target)
+        String::new()
     };
+    let appendix = orientation_appendix(&resolved.workflow)?;
+    let checked = CheckedProtocol::from_evaluation(
+        &plan,
+        target,
+        evaluation.ok_or_else(|| bad("Protocol evaluation is unavailable."))?,
+    )?;
     let checked = match &appendix {
         Some(appendix) => checked.with_appendix(appendix)?,
         None => checked,
@@ -643,19 +641,18 @@ mod tests {
             assessment.product.as_ref().unwrap().sequence.as_str(),
             FINAL
         );
-        let comparison = parent.plan.inputs[0].molecule.clone();
         let mut prefix_plan = parent.plan.clone();
-        prefix_plan.target_revision = comparison.revision();
+        prefix_plan.target_revision.clear();
         let mut complete_plan = workflow.plan.clone();
-        complete_plan.target_revision = comparison.revision();
+        complete_plan.target_revision.clear();
         let prefix_producers = prefix_plan.producer_revisions().unwrap();
         let complete_producers = complete_plan.producer_revisions().unwrap();
         let producer = prefix_producers[0]
             .as_ref()
             .expect("PCR has bound dependencies");
         assert_eq!(Some(producer), complete_producers[0].as_ref());
-        let prefix = crate::verification::engine::verify(&prefix_plan, &comparison);
-        let complete = crate::verification::engine::verify(&complete_plan, &comparison);
+        let prefix = crate::verification::engine::reconstruct(&prefix_plan);
+        let complete = crate::verification::engine::reconstruct(&complete_plan);
         assert_eq!(
             complete
                 .product(0)

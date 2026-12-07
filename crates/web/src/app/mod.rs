@@ -2143,7 +2143,7 @@ pub fn App() -> impl IntoView {
             }
             Ok(())
         });
-        crate::io::native_files::download(source, profile, guard, message);
+        crate::io::native_files::download(source, profile, Default::default(), guard, message);
     });
     let save_candidate = move |_| {
         let current = candidate.get_untracked().or_else(|| {
@@ -3602,7 +3602,7 @@ pub fn App() -> impl IntoView {
                                                             import_oligos
                                                                 .run((
                                                                     table,
-                                                                    formats::ImportReport {
+                                                                    formats::ImportReport { sources: Default::default(),
                                                                         molecules: Vec::new(),
                                                                         warnings: Vec::new(),
                                                                     },
@@ -4032,6 +4032,7 @@ pub fn App() -> impl IntoView {
                                 </Show>
                                 <div class="document-chat-pane" hidden=move || !chat_open.get()>
                                     <crate::chat::ChatPanel
+                                        visible=chat_open
                                         workflows
                                         molecule
                                         selection

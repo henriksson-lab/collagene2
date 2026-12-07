@@ -3,7 +3,7 @@
 use collagene_core::formats::sequence::ImportReport;
 use serde::{Deserialize, Serialize};
 use std::fmt;
-pub const VERSION: u16 = 2;
+pub const VERSION: u16 = 3;
 pub const MAX_REQUEST: usize = 16 * 1024;
 pub const MAX_RESPONSE: usize = 64 * 1024 * 1024;
 const HEADER: usize = 42;
@@ -296,7 +296,7 @@ mod tests {
 mod benchling_wire_tests {
     use super::*;
     #[test]
-    fn connection_secret_has_no_debug_or_reply_projection_and_v1_is_rejected() {
+    fn connection_secret_has_no_debug_or_reply_projection_and_previous_version_is_rejected() {
         let request = Request {
             id: 9,
             client: [1; 32],
@@ -312,7 +312,7 @@ mod benchling_wire_tests {
             Operation::ConnectBenchling { .. }
         ));
         let mut old = frame;
-        old[4..6].copy_from_slice(&1u16.to_le_bytes());
+        old[4..6].copy_from_slice(&(VERSION - 1).to_le_bytes());
         assert_eq!(decode_request(&old).unwrap_err(), WireError::Invalid);
     }
 }

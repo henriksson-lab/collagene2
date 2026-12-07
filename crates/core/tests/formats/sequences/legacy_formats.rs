@@ -70,7 +70,10 @@ fn original_serializer_schema_preserves_notes_names_features_and_primers() {
         Some("GCTA")
     );
     assert!(molecule.features.iter().all(|f| f.needs_review));
-    assert_eq!(l::original_legacy_bytes(molecule).unwrap(), bytes);
+    assert_eq!(
+        l::original_legacy_bytes(molecule, &report.sources).unwrap(),
+        bytes
+    );
     assert_eq!(report.molecules[0].name, report.molecules[1].name);
     assert_ne!(
         report.molecules[0].metadata["legacy:record_index"],
@@ -98,9 +101,15 @@ fn aligned_gap_columns_are_projected_without_fabricating_duplex_chemistry() {
     assert!(Duplex::from_molecule(molecule).is_err());
     assert_eq!(molecule.metadata["legacy:upper_aligned"], "AC GT TAC");
     assert_eq!(molecule.metadata["legacy:lower_aligned"], "TGCCAAATG");
-    let reopened = protocol::load_document(&protocol::save_document(molecule).unwrap()).unwrap();
-    assert_eq!(reopened.revision(), molecule.revision());
-    assert_eq!(l::original_legacy_bytes(&reopened).unwrap(), bytes);
+    let reopened = protocol::document::NativeDocument::load(
+        &protocol::document::NativeDocument::save(molecule, &report.sources).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(reopened.molecule.revision(), molecule.revision());
+    assert_eq!(
+        l::original_legacy_bytes(&reopened.molecule, &reopened.sources).unwrap(),
+        bytes
+    );
 }
 #[test]
 fn legacy_pair_mismatch_and_iupac_source_bug_never_grant_intact_duplex_authority() {
@@ -212,7 +221,7 @@ fn empty_unoriented_overflow_and_unknown_schema_are_not_silently_repaired() {
     let report = l::import_collagene_xml(unknown.as_bytes()).unwrap();
     assert!(report.warnings.iter().any(|w| w.contains("future")));
     assert_eq!(
-        l::original_legacy_bytes(&report.molecules[0]).unwrap(),
+        l::original_legacy_bytes(&report.molecules[0], &report.sources).unwrap(),
         unknown.as_bytes()
     );
 }
@@ -254,7 +263,10 @@ fn independent_xdna_base_headers_support_dna_rna_protein_and_origin_evidence() {
         assert_eq!(molecule.sequence.as_str(), bases);
         assert_eq!(molecule.metadata["description"], "source comment");
         assert_eq!(molecule.metadata["legacy:xdna_origin_offset"], "2");
-        assert_eq!(l::original_legacy_bytes(molecule).unwrap(), bytes);
+        assert_eq!(
+            l::original_legacy_bytes(molecule, &report.sources).unwrap(),
+            bytes
+        );
     }
 }
 #[test]
@@ -339,11 +351,10 @@ fn xdna_truncation_unknown_flags_lengths_encoding_and_trailing_data_fail_atomica
 #[test]
 fn original_legacy_evidence_rejects_hash_tampering() {
     let bytes = xdna(b"ACGT", 1, false, b"");
-    let mut molecule = l::import_xdna(&bytes, "file").unwrap().molecules.remove(0);
-    molecule
-        .metadata
-        .insert(l::ORIGINAL_BASE64_KEY.into(), "QUJDRA==".into());
-    assert!(l::original_legacy_bytes(&molecule).is_err());
+    let mut report = l::import_xdna(&bytes, "file").unwrap();
+    let molecule = report.molecules.remove(0);
+    report.sources.values_mut().next().unwrap().bytes[0] ^= 1;
+    assert!(l::original_legacy_bytes(&molecule, &report.sources).is_err());
 }
 #[test]
 fn malicious_primer_target_arithmetic_and_nonzero_xdna_origin_do_not_guess_coordinates() {
@@ -418,7 +429,7 @@ fn uninterpreted_material_fields_cannot_erase_unknown_physical_states() {
         assert_eq!(source.metadata["source:legacy:chemistry_unmapped"], "true");
         assert!(Duplex::from_molecule(source).is_err());
         assert_eq!(
-            l::original_legacy_bytes(source).unwrap(),
+            l::original_legacy_bytes(source, &report.sources).unwrap(),
             document.as_bytes()
         );
     }

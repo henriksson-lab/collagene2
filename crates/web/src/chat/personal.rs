@@ -80,6 +80,13 @@ pub(super) fn PersonalConnections() -> impl IntoView {
         let current_generation = generation.get();
         let alive = alive.get_value();
         let connection = untrack(crate::library::library_client::analysis_connection);
+        let changes_settings = matches!(
+            &message,
+            wire::Request::ConfigurePersonal { .. }
+                | wire::Request::StartChatGpt { .. }
+                | wire::Request::DisconnectChatGpt { .. }
+                | wire::Request::RemoveChatGpt { .. }
+        );
         spawn_local(async move {
             let current = || {
                 alive.get()
@@ -135,17 +142,28 @@ pub(super) fn PersonalConnections() -> impl IntoView {
                 match response {
                     wire::Response::PersonalSettings(settings) => {
                         apply.run(settings);
-                        super::settings_changed();
+                        if changes_settings {
+                            super::settings_changed();
+                        }
                     }
-                    wire::Response::ConnectionTest { message, .. } => notice.set(message),
+                    wire::Response::ConnectionTest { message, .. } => {
+                        notice.set(message);
+                        return Ok(());
+                    }
                     wire::Response::Models(models) => {
                         catalog.set(super::models::personal_catalog(models));
                         return Ok(());
                     }
                     _ => return Err("Unexpected AI settings response.".into()),
                 }
-                if let wire::Response::Models(models) =
-                    client::ask(wire::Request::Models { refresh: true }, &controller, None).await?
+                if let wire::Response::Models(models) = client::ask(
+                    wire::Request::Models {
+                        refresh: changes_settings,
+                    },
+                    &controller,
+                    None,
+                )
+                .await?
                 {
                     if !current() {
                         return Ok(());
@@ -232,6 +250,7 @@ pub(super) fn PersonalConnections() -> impl IntoView {
                 children=move |account| {
                     let reconnect = account.id.clone();
                     let disconnect = account.id.clone();
+                    let remove = account.id.clone();
                     let label = if account.connected {
                         account.label
                     } else {
@@ -248,6 +267,10 @@ pub(super) fn PersonalConnections() -> impl IntoView {
                                 on:click=move |_| send.run(wire::Request::DisconnectChatGpt {
                                     account: disconnect.clone(),
                                 })>"Sign out"</button>
+                            <button class="text-tool" disabled=move || busy.get()
+                                on:click=move |_| send.run(wire::Request::RemoveChatGpt {
+                                    account: remove.clone(),
+                                })>"Remove"</button>
                         </div>
                     }
                 }/>
@@ -272,7 +295,11 @@ pub(super) fn PersonalConnections() -> impl IntoView {
                         <ConnectionEditor row catalog admin=Memo::new(|_| true)
                             busy dirty default_connection remove
                             on_test=Callback::new(move |mut selection: wire::ModelChoice| {
-                                selection.connection_id = format!("personal-{}", selection.connection_id);
+                                let Some(id) = wire::personal_connection_id(&selection.connection_id) else {
+                                    error.set("Invalid personal connection.".into());
+                                    return;
+                                };
+                                selection.connection_id = id;
                                 send.run(wire::Request::TestConnection { selection });
                             })/>
                     }/>

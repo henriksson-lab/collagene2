@@ -115,7 +115,7 @@ impl Request {
             reaction_conditions,
         };
         product.validate_bindings_for(self, source)?;
-        crate::protocol::save_document(&product.molecule)?;
+        crate::protocol::validate_document(&product.molecule)?;
         Ok(product)
     }
 }

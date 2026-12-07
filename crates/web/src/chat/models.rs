@@ -5,11 +5,9 @@ use collagene_chat_protocol as wire;
 pub(super) fn personal_catalog(mut catalog: wire::ModelCatalog) -> wire::ModelCatalog {
     catalog
         .connections
-        .retain(|row| row.connection_id.starts_with("personal-"));
+        .retain(|row| wire::personal_local_id(&row.connection_id).is_some());
     for row in &mut catalog.connections {
-        row.connection_id = row
-            .connection_id
-            .strip_prefix("personal-")
+        row.connection_id = wire::personal_local_id(&row.connection_id)
             .expect("filtered personal ID")
             .to_owned();
     }

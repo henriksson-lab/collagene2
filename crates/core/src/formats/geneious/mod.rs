@@ -41,6 +41,7 @@ pub fn try_import(bytes: &[u8]) -> Result<Option<ImportReport>, Error> {
         return Ok(None);
     };
     let mut report = ImportReport {
+        sources: Default::default(),
         molecules: Vec::new(),
         warnings: Vec::new(),
     };
@@ -149,7 +150,7 @@ fn import_member(xml_bytes: &[u8], member_name: &str) -> Result<ImportReport, Er
         return Err(Error::TooLarge);
     }
     let mut normalized = 0usize;
-    let mut report = ImportReport {
+    let mut report = ImportReport { sources: Default::default(),
         molecules: Vec::with_capacity(count),
         warnings: vec![
             "Geneious source annotations and operation records are documentary. Foreign history, links, repositories, display settings and physical stock/chemistry are not reconstructed; the exact original container is retained.".into(),

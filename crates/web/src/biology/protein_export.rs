@@ -86,6 +86,7 @@ pub fn ProteinExportDialog(
                 let result = crate::io::native_files::export(
                     (*source).clone(),
                     ExportProfile::Protein { profile, options },
+                    Default::default(),
                 )
                 .await;
                 if generation.try_get_untracked() != Some(ticket) {

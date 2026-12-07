@@ -138,6 +138,7 @@ fn atomic_input_and_aggregate_evidence_bounds_refuse_valid_looking_amplification
             1001
         ],
         warnings: vec![],
+        sources: Default::default(),
     };
     assert!(matches!(
         report.validate_bounds(),

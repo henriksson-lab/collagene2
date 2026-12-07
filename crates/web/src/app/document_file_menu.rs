@@ -25,14 +25,30 @@ pub(super) fn DocumentFileMenu(
     let message = shell.message;
     let modal = shell.modal;
     let modal_error = shell.modal_error;
-    let save_file = move |_| {
+    let download = move |molecule: Molecule, profile: ExportProfile| {
+        let sources = if matches!(
+            profile,
+            ExportProfile::NativeDocument | ExportProfile::Original(OriginalKind::Collagene)
+        ) {
+            match session.original_sources_for(&molecule) {
+                Ok(sources) => sources,
+                Err(error) => {
+                    message.set(error);
+                    return;
+                }
+            }
+        } else {
+            Default::default()
+        };
         crate::io::native_files::download(
-            molecule.get_untracked(),
-            ExportProfile::NativeDocument,
+            molecule,
+            profile,
+            sources,
             session.export_context_guard(),
             message,
-        )
+        );
     };
+    let save_file = move |_| download(molecule.get_untracked(), ExportProfile::NativeDocument);
     let export_genbank = move |_| {
         let source = molecule.get_untracked();
         if source.sequence.alphabet() == Alphabet::Protein {
@@ -40,12 +56,7 @@ pub(super) fn DocumentFileMenu(
             modal.set("protein_genpept");
             return;
         }
-        crate::io::native_files::download(
-            source,
-            ExportProfile::Text(TextFormat::GenBank),
-            session.export_context_guard(),
-            message,
-        );
+        download(source, ExportProfile::Text(TextFormat::GenBank));
     };
     let export_uniprot = move |_| {
         modal_error.set(String::new());
@@ -95,75 +106,57 @@ pub(super) fn DocumentFileMenu(
         modal.set("document");
     };
     let export_fasta = move |_| {
-        crate::io::native_files::download(
+        download(
             molecule.get_untracked(),
             ExportProfile::Text(TextFormat::Fasta),
-            session.export_context_guard(),
-            message,
         )
     };
     let export_embl = move |_| {
-        crate::io::native_files::download(
+        download(
             molecule.get_untracked(),
             ExportProfile::Text(TextFormat::Embl),
-            session.export_context_guard(),
-            message,
         )
     };
     let original_protein = move |_| {
-        crate::io::native_files::download(
+        download(
             molecule.get_untracked(),
             ExportProfile::Original(OriginalKind::Protein),
-            session.export_context_guard(),
-            message,
         )
     };
     let original_genbank = move |_| {
-        crate::io::native_files::download(
+        download(
             molecule.get_untracked(),
             ExportProfile::Original(OriginalKind::GenBank),
-            session.export_context_guard(),
-            message,
         )
     };
     let original_snapgene = move |_| {
-        crate::io::native_files::download(
+        download(
             molecule.get_untracked(),
             ExportProfile::Original(OriginalKind::SnapGene),
-            session.export_context_guard(),
-            message,
         )
     };
     let original_geneious = move |_| {
-        crate::io::native_files::download(
+        download(
             molecule.get_untracked(),
             ExportProfile::Original(OriginalKind::Geneious),
-            session.export_context_guard(),
-            message,
         )
     };
     let original_benchling = move |_| {
-        crate::io::native_files::download(
+        download(
             molecule.get_untracked(),
             ExportProfile::Original(OriginalKind::Benchling),
-            session.export_context_guard(),
-            message,
         )
     };
     let original_trace = move |_| {
-        crate::io::native_files::download(
+        download(
             molecule.get_untracked(),
             ExportProfile::Original(OriginalKind::Trace),
-            session.export_context_guard(),
-            message,
         )
     };
     let original_legacy = move |_| {
-        crate::io::native_files::download(
+        download(
             molecule.get_untracked(),
             ExportProfile::Original(OriginalKind::Collagene),
-            session.export_context_guard(),
-            message,
         )
     };
     let genbank_label = move || {
@@ -229,7 +222,7 @@ pub(super) fn DocumentFileMenu(
                             <button class="button secondary" on:click=original_trace>"Original trace"</button>
                         </Show>
                         <Show when=move || molecule.with(|doc| {
-                            doc.metadata.contains_key(collagene_core::formats::original::ORIGINAL_BASE64_KEY)
+                            doc.metadata.contains_key(collagene_core::formats::original::SOURCE_HASH_KEY)
                         })>
                             <button class="button secondary" on:click=original_legacy>"Original legacy file"</button>
                         </Show>

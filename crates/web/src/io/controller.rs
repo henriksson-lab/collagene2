@@ -109,6 +109,7 @@ impl ImportController {
             spawn_local(async move {
                 let mut imported = vec![];
                 let mut warnings = vec![];
+                let mut source_files = collagene_core::formats::original::source::Files::new();
                 let file_count = files.len();
                 let mut requested_target = None::<String>;
                 for file in files {
@@ -422,6 +423,13 @@ impl ImportController {
                                 return;
                             }
                             Ok(ImportOutcome::Imported(report)) => {
+                                if let Err(error) = collagene_core::formats::original::source::merge(
+                                    &mut source_files,
+                                    report.sources,
+                                ) {
+                                    message.set(error.to_string());
+                                    return;
+                                }
                                 imported.extend(report.molecules);
                                 warnings.extend(report.warnings);
                             }
@@ -438,7 +446,11 @@ impl ImportController {
                         return;
                     }
                 }
-                if let Err(error) = session.add_documents(imported) {
+                if let Err(error) = session.add_import(formats::ImportReport {
+                    molecules: imported,
+                    warnings: vec![],
+                    sources: source_files,
+                }) {
                     message.set(error);
                     return;
                 }
@@ -715,6 +727,11 @@ impl ImportController {
                     );
                 }
                 let mut staged_attachments = attachments.get_untracked();
+                collagene_core::formats::original::source::merge(
+                    &mut staged_attachments,
+                    report.sources,
+                )
+                .map_err(|error| error.to_string())?;
                 let bytes = serde_json::to_vec(&table).map_err(|e| e.to_string())?;
                 let label = format!(
                     "Oligo collection {}",

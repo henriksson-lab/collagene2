@@ -389,10 +389,11 @@ impl Request {
                 })
             }
             Self::DecodeDocument { bytes, document_id } => {
-                let molecule = collagene_core::protocol::load_document(&bytes).map_err(error)?;
+                let document = collagene_core::protocol::document::NativeDocument::load(&bytes)
+                    .map_err(error)?;
                 let history = collagene_core::documents::history::DocumentHistory::new(
                     &document_id,
-                    molecule,
+                    document.molecule,
                 )
                 .map_err(error)?;
                 let selection = Selection {
@@ -408,7 +409,7 @@ impl Request {
                     history: vec![],
                     candidates: vec![],
                     active_candidate: None,
-                    attachments: Default::default(),
+                    attachments: document.sources,
                 };
                 history.contribute(&mut workspace).map_err(error)?;
                 workspace.validate().map_err(error)?;

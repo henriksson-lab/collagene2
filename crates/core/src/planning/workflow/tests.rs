@@ -5,6 +5,8 @@ use crate::{
     verification::engine::verify,
 };
 use collagene_model::{Molecule, Topology};
+mod component_removal;
+mod reconstruction;
 
 fn source(seed: u64) -> Molecule {
     let mut state = seed;
@@ -92,9 +94,12 @@ fn design(circular: bool, reverse: bool) -> Workflow {
 }
 fn calculate(w: &Workflow) -> Assessment {
     let (plan, target) = w.request().unwrap();
-    let report = verify(&plan, &target);
+    let report = match target.as_ref() {
+        Some(target) => verify(&plan, target),
+        None => crate::verification::engine::reconstruct(&plan),
+    };
     report.validate_for_plan(&plan).unwrap();
-    let assessment = w.assess(&plan, &target, &report);
+    let assessment = w.assess(&plan, target.as_ref(), &report);
     if assessment.status == crate::planning::workflow::AssessmentStatus::CannotCheck {
         panic!("{}: {:?}", assessment.detail, report.findings);
     }
@@ -322,6 +327,7 @@ fn generated_pcr_overlap_reconstructs_both_topologies_and_reversed_components() 
             assert_eq!(calculate(&w).label(), "Matches builder");
             if circular {
                 let (plan, target) = w.request().unwrap();
+                let target = target.unwrap();
                 let report = verify(&plan, &target);
                 let mut rotated = target.clone();
                 let s = target.sequence.as_str();
@@ -656,6 +662,7 @@ fn blunt_and_ta_presets_compile_declared_end_treatments_with_alternatives() {
             let expected = workflow.target().unwrap();
             assert_eq!(expected.sequence.len(), 220 + usize::from(ta) * 2);
             let (plan, target) = result.workflow.request().unwrap();
+            let target = target.unwrap();
             let report = verify(&plan, &target);
             report.validate_for_plan(&plan).unwrap();
             let alternatives = report
@@ -856,8 +863,9 @@ fn failed_native_pcr_explains_the_actual_binding_failure() {
         parental_template_treatment: None,
     });
     let (plan, target) = workflow.request().unwrap();
-    let report = verify(&plan, &target);
-    let assessment = workflow.assess(&plan, &target, &report);
+    assert!(target.is_none());
+    let report = crate::verification::engine::reconstruct(&plan);
+    let assessment = workflow.assess(&plan, None, &report);
     assert_eq!(
         assessment.status,
         crate::planning::workflow::AssessmentStatus::CannotCheck

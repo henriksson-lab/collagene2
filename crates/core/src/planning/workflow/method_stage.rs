@@ -440,14 +440,14 @@ impl Request {
             .report
             .validate_for_plan(&plan)
             .map_err(|e| e.to_string())?;
-        let stage_assessment = local.assess(&plan, &target, &evaluation.report);
+        let stage_assessment = local.assess(&plan, Some(&target), &evaluation.report);
         if append {
             if !stage_assessment.ready(true) {
                 return Err(
                     "The stage does not reconstruct its independently declared product.".into(),
                 );
             }
-            let assessment = edited.assess(&plan, &target, &evaluation.report);
+            let assessment = edited.assess(&plan, Some(&target), &evaluation.report);
             let report = Report {
                 request_fingerprint,
                 outcome: Outcome::Appended {
@@ -1032,10 +1032,9 @@ mod tests {
                 .unwrap();
             draft.workflow.components.last_mut().unwrap().parent_input = Some(root.into());
         }
-        let comparison = parent.plan.inputs[0].molecule.clone();
         let mut plan = parent.plan.clone();
-        plan.target_revision = comparison.revision();
-        let evaluated = crate::verification::engine::verify_with_tracked(&plan, &comparison);
+        plan.target_revision.clear();
+        let evaluated = crate::verification::engine::reconstruct_with_tracked(&plan);
         let actual = (0..2)
             .map(|index| {
                 (

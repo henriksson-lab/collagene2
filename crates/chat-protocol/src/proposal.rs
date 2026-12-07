@@ -106,7 +106,7 @@ mod tests {
     fn previous_wire_version_rejected_and_debug_omits_dna() {
         let answer = answer(b"PRIVATE_SEQUENCE".to_vec());
         let mut encoded = encode_response(&answer).unwrap();
-        encoded[crate::RESPONSE_MAGIC.len() - 1] = 7;
+        encoded[crate::RESPONSE_MAGIC.len() - 1] = 8;
         assert!(matches!(
             decode_response(&encoded),
             Err(crate::Error::Version)

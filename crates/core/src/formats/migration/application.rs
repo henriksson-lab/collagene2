@@ -60,6 +60,21 @@ impl Session {
                     .ok_or(Error::TooLarge)?;
             }
         }
+        for (report, decision) in self.reports.iter().zip(decisions) {
+            if decision.action == Action::Import {
+                for (hash, file) in &report
+                    .as_ref()
+                    .ok_or_else(|| bad("missing parser report"))?
+                    .sources
+                {
+                    if attachment_hashes.insert(hash.clone()) {
+                        attachment_bytes = attachment_bytes
+                            .checked_add(file.bytes.len())
+                            .ok_or(Error::TooLarge)?;
+                    }
+                }
+            }
+        }
         if attachment_hashes.len() + 1 > crate::documents::workspace::MAX_ATTACHMENTS
             || attachment_bytes > crate::documents::workspace::MAX_EXPANDED_BYTES
         {
@@ -234,6 +249,18 @@ impl Session {
         let mut workspace = current.clone();
         for history in histories {
             history.contribute(&mut workspace)?;
+        }
+        for (report, decision) in self.reports.iter().zip(decisions) {
+            if decision.action == Action::Import {
+                crate::formats::original::source::merge(
+                    &mut workspace.attachments,
+                    report
+                        .as_ref()
+                        .ok_or_else(|| bad("missing parser report"))?
+                        .sources
+                        .clone(),
+                )?;
+            }
         }
         for (entry, decision) in self.entries.iter().zip(decisions) {
             if decision.action == Action::Import {

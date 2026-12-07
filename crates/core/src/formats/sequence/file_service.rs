@@ -4,7 +4,7 @@ use crate::formats::{original, protein};
 use collagene_model::{Alphabet, Error, Molecule};
 use serde::{Deserialize, Serialize};
 
-const ENGINE: &str = "native-sequence-files-1";
+const ENGINE: &str = "native-sequence-files-2";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ImportReview {
     Sbol,
@@ -78,6 +78,8 @@ pub enum ExportProfile {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExportRequest {
+    #[serde(deserialize_with = "original::source::deserialize")]
+    pub sources: original::source::Files,
     pub molecule: Molecule,
     pub profile: ExportProfile,
 }
@@ -225,6 +227,19 @@ impl ExportRequest {
     pub fn revision(&self) -> Result<String, Error> {
         collagene_model::bounds::model_preflight(&[&self.molecule])?;
         self.molecule.validate()?;
+        original::source::validate(&self.sources)?;
+        if matches!(
+            self.profile,
+            ExportProfile::NativeDocument | ExportProfile::Original(OriginalKind::Collagene)
+        ) {
+            if original::source::required(&self.molecule, &self.sources)?.len()
+                != self.sources.len()
+            {
+                return Err(bad("Sequence export contains unrelated original files."));
+            }
+        } else if !self.sources.is_empty() {
+            return Err(bad("This export does not require original source files."));
+        }
         if let ExportProfile::Protein { options, .. } = &self.profile {
             if options
                 .locus_date
@@ -239,7 +254,17 @@ impl ExportRequest {
                 return Err(Error::TooLarge);
             }
         }
-        crate::encoding::bounded_json::hash(&(ENGINE, self.molecule.revision(), &self.profile))
+        let sources = self
+            .sources
+            .iter()
+            .map(|(hash, file)| (hash, &file.kind, &file.name, &file.media_type))
+            .collect::<Vec<_>>();
+        crate::encoding::bounded_json::hash(&(
+            ENGINE,
+            self.molecule.revision(),
+            &self.profile,
+            sources,
+        ))
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn execute(&self) -> Result<Artifact, Error> {
@@ -259,7 +284,7 @@ impl ExportRequest {
                 )
             }
             ExportProfile::NativeDocument => (
-                crate::protocol::save_document(m)?,
+                crate::protocol::document::NativeDocument::save(m, &self.sources)?,
                 ".cg2",
                 "application/octet-stream",
                 m.name.clone(),
@@ -340,7 +365,7 @@ impl ExportRequest {
                         (bytes, extension, "application/octet-stream")
                     }
                     OriginalKind::Collagene => {
-                        let bytes = original::original_legacy_bytes(m)?;
+                        let bytes = original::original_legacy_bytes(m, &self.sources)?;
                         let extension = if original::is_collagene_xml(&bytes) {
                             ".xml"
                         } else {
@@ -519,6 +544,7 @@ mod tests {
         let mut molecule = Molecule::dna("unsafe/name", "ACGT", Topology::Linear).unwrap();
         molecule.original_genbank = Some("literal retained original\r\n".into());
         let request = ExportRequest {
+            sources: Default::default(),
             molecule,
             profile: ExportProfile::Original(OriginalKind::GenBank),
         };

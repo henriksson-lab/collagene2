@@ -98,7 +98,8 @@ impl ChatState {
             | wire::Request::StartChatGpt { .. }
             | wire::Request::PollChatGpt { .. }
             | wire::Request::CancelChatGpt { .. }
-            | wire::Request::DisconnectChatGpt { .. } => {
+            | wire::Request::DisconnectChatGpt { .. }
+            | wire::Request::RemoveChatGpt { .. } => {
                 return wire::Response::Failed {
                     message: "Personal AI request was not handled.".into(),
                 };

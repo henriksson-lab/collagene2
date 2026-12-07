@@ -1,10 +1,9 @@
 //! Independently implemented Collagene XML and version-0 XDNA migration.
 //! Stored source geometry/chemistry is evidence, never a trusted reconstructed duplex.
 use crate::formats::sequence::{ImportReport, MAX_IMPORT_BYTES};
-use base64::{Engine, engine::general_purpose::STANDARD};
+pub mod source;
 use collagene_model::{Alphabet, Error, Feature, Location, Molecule, Sequence, Topology};
 use roxmltree::{Document, Node, ParsingOptions};
-pub const ORIGINAL_BASE64_KEY: &str = "legacy:original_base64";
 pub const KIND_KEY: &str = "legacy:format";
 pub const SOURCE_HASH_KEY: &str = "legacy:source_blake3";
 pub const MAX_RECORDS: usize = 1000;
@@ -52,30 +51,14 @@ pub fn is_xdna(bytes: &[u8]) -> bool {
         && bytes[2] <= 1
         && bytes[111] == 255
 }
-pub fn original_legacy_bytes(molecule: &Molecule) -> Result<Vec<u8>, Error> {
+pub fn original_legacy_bytes(
+    molecule: &Molecule,
+    sources: &source::Files,
+) -> Result<Vec<u8>, Error> {
     molecule.validate()?;
-    let raw = molecule
-        .metadata
-        .get(ORIGINAL_BASE64_KEY)
-        .ok_or_else(|| bad("no original legacy file retained"))?;
-    if raw.len() > MAX_IMPORT_BYTES.div_ceil(3) * 4 {
-        return Err(Error::TooLarge);
-    }
-    let bytes = STANDARD
-        .decode(raw)
-        .map_err(|_| bad("invalid retained legacy encoding"))?;
-    bounded(&bytes)?;
-    if molecule.metadata.get(SOURCE_HASH_KEY).map(String::as_str)
-        != Some(blake3::hash(&bytes).to_hex().as_str())
-    {
-        return Err(bad("retained legacy source hash mismatch"));
-    }
-    Ok(bytes)
+    Ok(source::original(molecule, sources)?.to_vec())
 }
 fn attach(molecule: &mut Molecule, bytes: &[u8], kind: &str, index: usize) -> Result<(), Error> {
-    molecule
-        .metadata
-        .insert(ORIGINAL_BASE64_KEY.into(), STANDARD.encode(bytes));
     molecule.metadata.insert(KIND_KEY.into(), kind.into());
     molecule.metadata.insert(
         SOURCE_HASH_KEY.into(),
@@ -83,10 +66,8 @@ fn attach(molecule: &mut Molecule, bytes: &[u8], kind: &str, index: usize) -> Re
     );
     molecule
         .metadata
-        .insert("legacy:record_index".into(), index.to_string());
-    molecule.validate()?;
-    crate::protocol::save_document(molecule)?;
-    Ok(())
+        .insert(source::RECORD_INDEX_KEY.into(), index.to_string());
+    crate::protocol::validate_document(molecule)
 }
 fn attr<'a>(node: Node<'a, 'a>, name: &str) -> Result<&'a str, Error> {
     node.attribute(name)
@@ -97,6 +78,14 @@ fn integer(s: &str) -> Result<i64, Error> {
         return Err(bad("invalid legacy signed coordinate"));
     }
     s.parse().map_err(|_| bad("invalid legacy signed integer"))
+}
+pub(super) fn known_attributes(tag: &str) -> &'static [&'static str] {
+    match tag {
+        "sequence" => &["name", "su", "sl", "circular", "notes"],
+        "annotation" => &["name", "from", "to", "colr", "colg", "colb", "orientation"],
+        "primer" => &["name", "sequence", "target", "orientation"],
+        _ => &[],
+    }
 }
 fn orient(s: &str) -> Result<&str, Error> {
     if matches!(s, "fwd" | "rev" | "none") {
@@ -365,12 +354,7 @@ pub fn import_collagene_xml(bytes: &[u8]) -> Result<ImportReport, Error> {
         if node.tag_name().name().len() > 128 {
             return Err(Error::TooLarge);
         }
-        let known: &[&str] = match node.tag_name().name() {
-            "sequence" => &["name", "su", "sl", "circular", "notes"],
-            "annotation" => &["name", "from", "to", "colr", "colg", "colb", "orientation"],
-            "primer" => &["name", "sequence", "target", "orientation"],
-            _ => &[],
-        };
+        let known = known_attributes(node.tag_name().name());
         if node
             .attributes()
             .any(|attribute| attribute.namespace().is_some() || !known.contains(&attribute.name()))
@@ -400,10 +384,13 @@ pub fn import_collagene_xml(bytes: &[u8]) -> Result<ImportReport, Error> {
     }
     warnings.sort();
     warnings.dedup();
-    Ok(ImportReport {
+    let report = ImportReport {
+        sources: source::package(bytes),
         molecules,
         warnings,
-    })
+    };
+    report.validate_bounds()?;
+    Ok(report)
 }
 
 struct Cursor<'a> {
@@ -625,10 +612,13 @@ pub fn import_xdna(bytes: &[u8], name: &str) -> Result<ImportReport, Error> {
         warnings.push("XDNA feature descriptions/flags/colors are retained. GenBank-like text within descriptions remains literal source evidence rather than unvalidated qualifier/phase claims.".into());
     }
     attach(&mut molecule, bytes, "xdna", 0)?;
-    Ok(ImportReport {
+    let report = ImportReport {
+        sources: source::package(bytes),
         molecules: vec![molecule],
         warnings,
-    })
+    };
+    report.validate_bounds()?;
+    Ok(report)
 }
 
 pub mod collagene_lower_strand;

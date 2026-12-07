@@ -842,3 +842,83 @@ fn indivisible_foreign_original_requires_complete_atomic_source_batch() {
     };
     assert_eq!(imported.documents.len(), 2);
 }
+
+#[test]
+fn collagene_source_package_cannot_publish_an_unselected_private_record() {
+    let original = b"<madgene><oneseq><sequence name='Chosen' su='ACGT' sl='TGCA' circular='false'/></oneseq><oneseq><sequence name='PRIVATE OTHER' su='TTTT' sl='AAAA' circular='false'/></oneseq></madgene>";
+    let report = collagene_core::formats::original::import_collagene_xml(original).unwrap();
+    let documents = report
+        .molecules
+        .iter()
+        .map(|molecule| {
+            let bytes =
+                protocol::document::NativeDocument::save(molecule, &report.sources).unwrap();
+            wire::TreeDocument {
+                path: wire::Rows::new(vec![]).unwrap(),
+                name: wire::Name::new(&molecule.name).unwrap(),
+                payload: wire::Payload {
+                    kind: wire::PayloadKind::NativeDocument,
+                    archive_hash: wire::Digest::of(&bytes),
+                    bytes: wire::Blob::new(bytes).unwrap(),
+                    selection: None,
+                    sharing: None,
+                },
+            }
+        })
+        .collect::<Vec<_>>();
+    let (mut db, access) = setup();
+    assert!(matches!(
+        host::document_publication_scope(&access, &documents[0].payload),
+        Err(host::Error::PublicationScope)
+    ));
+    let partial = call(
+        &mut db,
+        &access,
+        wire::Request::ImportTree {
+            folder: None,
+            expected_catalog_generation: 0,
+            documents: wire::Rows::new(documents[..1].to_vec()).unwrap(),
+        },
+        None,
+    );
+    assert!(matches!(partial, wire::Outcome::Failure(_)));
+    assert_eq!(db.lab(&access).unwrap().catalog_generation, 0);
+    let complete = call(
+        &mut db,
+        &access,
+        wire::Request::ImportTree {
+            folder: None,
+            expected_catalog_generation: 0,
+            documents: wire::Rows::new(documents).unwrap(),
+        },
+        None,
+    );
+    let wire::Success::ImportedTree(imported) = success(complete) else {
+        panic!("expected complete source import")
+    };
+    assert_eq!(imported.documents.len(), 2);
+    for document in imported.documents.iter() {
+        let opened = success(call(
+            &mut db,
+            &access,
+            wire::Request::OpenDocument {
+                id: document.id.clone(),
+                revision: None,
+            },
+            None,
+        ));
+        let wire::Success::Opened { payload, .. } = opened else {
+            panic!("expected opened source-bound native document")
+        };
+        let native = protocol::document::NativeDocument::load(payload.bytes.as_slice()).unwrap();
+        assert_eq!(native.sources.len(), 1);
+        assert_eq!(
+            collagene_core::formats::original::original_legacy_bytes(
+                &native.molecule,
+                &native.sources,
+            )
+            .unwrap(),
+            original
+        );
+    }
+}

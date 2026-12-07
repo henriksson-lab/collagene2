@@ -102,9 +102,14 @@ pub async fn oligo(
 pub async fn export(
     molecule: Molecule,
     profile: ExportProfile,
+    sources: collagene_core::formats::original::source::Files,
 ) -> Result<analysis::PreparedArtifact, String> {
     let source_revision = molecule.revision();
-    let request = ExportRequest { molecule, profile };
+    let request = ExportRequest {
+        molecule,
+        profile,
+        sources,
+    };
     let revision = request.revision().map_err(|e| e.to_string())?;
     let artifact = analysis::prepare_artifact(Request {
         id: next_id(),
@@ -122,13 +127,14 @@ pub async fn export(
 pub fn download(
     molecule: Molecule,
     profile: ExportProfile,
+    sources: collagene_core::formats::original::source::Files,
     guard: Callback<(), Result<(), String>>,
     message: RwSignal<String>,
 ) {
     spawn_local(async move {
         let result = async {
             guard.run(())?;
-            let artifact = export(molecule, profile).await?;
+            let artifact = export(molecule, profile, sources).await?;
             guard.run(())?;
             let warnings = artifact
                 .metadata()

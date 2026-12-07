@@ -485,6 +485,49 @@ impl WorkspaceSession {
         Ok(())
     }
 
+    pub(crate) fn original_sources_for(
+        &self,
+        molecule: &Molecule,
+    ) -> Result<collagene_core::formats::original::source::Files, String> {
+        self.attachments.with_untracked(|files| {
+            collagene_core::formats::original::source::required(molecule, files)
+                .map(|selected| {
+                    selected
+                        .into_iter()
+                        .map(|(hash, file)| (hash.to_owned(), file.clone()))
+                        .collect()
+                })
+                .map_err(|error| error.to_string())
+        })
+    }
+
+    pub(crate) fn add_import(
+        &self,
+        report: collagene_core::formats::sequence::ImportReport,
+    ) -> Result<(), String> {
+        report
+            .validate_bounds()
+            .map_err(|error| error.to_string())?;
+        if report.sources.is_empty() {
+            return self.add_documents(report.molecules);
+        }
+        let mut sources = self.attachments.get_untracked();
+        collagene_core::formats::original::source::merge(&mut sources, report.sources)
+            .map_err(|error| error.to_string())?;
+        let total = sources
+            .values()
+            .try_fold(0usize, |n, source| n.checked_add(source.bytes.len()))
+            .ok_or("Workspace source size overflow")?;
+        if total > collagene_core::documents::workspace::MAX_EXPANDED_BYTES {
+            return Err("Workspace sources exceed the archive limit.".into());
+        }
+        batch(|| {
+            self.add_documents(report.molecules)?;
+            self.attachments.set(sources);
+            Ok(())
+        })
+    }
+
     pub(crate) fn export_context_guard(&self) -> Callback<(), Result<(), String>> {
         let Self {
             documents,

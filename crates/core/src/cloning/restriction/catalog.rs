@@ -373,7 +373,7 @@ pub fn product(
         product,
     };
     p.validate()?;
-    crate::protocol::save_document(&p.product.molecule)?;
+    crate::protocol::validate_document(&p.product.molecule)?;
     Ok(p)
 }
 /// Read bounded unverified producer data. This cannot establish installed catalog

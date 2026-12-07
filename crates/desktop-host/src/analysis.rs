@@ -154,6 +154,7 @@ mod tests {
                 .unwrap();
         let revision = molecule.revision();
         let export = ExportRequest {
+            sources: Default::default(),
             molecule,
             profile: ExportProfile::NativeDocument,
         };

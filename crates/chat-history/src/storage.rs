@@ -146,7 +146,7 @@ pub(crate) fn identifier(value: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'@'))
 }
 impl Store {
-    pub fn open(root: &Path) -> Result<Self> {
+    fn private_root(root: &Path) -> Result<()> {
         let metadata = std::fs::symlink_metadata(root)?;
         if !metadata.is_dir() || metadata.file_type().is_symlink() {
             return Err(Error::Invalid(
@@ -154,6 +154,46 @@ impl Store {
             ));
         }
         private(&metadata)?;
+        Ok(())
+    }
+    /// The OS releases this lock after process exit, including an unclean exit.
+    pub(crate) fn writer_lock(root: &Path) -> Result<std::fs::File> {
+        use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
+        use fs2::FileExt;
+        Self::private_root(root)?;
+        let directory = cap_std::fs::Dir::open_ambient_dir(root, cap_std::ambient_authority())?;
+        let mut options = cap_std::fs::OpenOptions::new();
+        options
+            .read(true)
+            .write(true)
+            .create(true)
+            .follow(FollowSymlinks::No);
+        #[cfg(unix)]
+        {
+            use cap_std::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let file = directory
+            .open_with("ai-history.writer.lock", &options)?
+            .into_std();
+        let metadata = file.metadata()?;
+        if !metadata.is_file() {
+            return Err(Error::Invalid(
+                "AI history writer lock must be a regular private file",
+            ));
+        }
+        private(&metadata)?;
+        file.try_lock_exclusive().map_err(|error| {
+            if error.kind() == std::io::ErrorKind::WouldBlock {
+                Error::Invalid("AI history is already being recorded by another Collagene instance")
+            } else {
+                Error::Io(error)
+            }
+        })?;
+        Ok(file)
+    }
+    pub fn open(root: &Path) -> Result<Self> {
+        Self::private_root(root)?;
         for suffix in [
             "ai-history.sqlite",
             "ai-history.sqlite-wal",
@@ -220,7 +260,7 @@ PRAGMA user_version=1; COMMIT;")?;
             .map_err(|_| Error::Invalid("AI history database is unavailable"))?;
         f(&mut database)
     }
-    pub fn recover_interrupted(&self) -> Result<usize> {
+    pub(crate) fn recover_interrupted(&self) -> Result<usize> {
         self.with(|db| {
             Ok(db.execute(
                 "UPDATE turn SET status='interrupted',ended_at=?1 WHERE status='running'",

@@ -175,17 +175,41 @@ fn import_qualifier(key: &str, value: &Option<String>) -> (String, Option<String
 pub struct ImportReport {
     pub molecules: Vec<Molecule>,
     pub warnings: Vec<String>,
+    #[serde(deserialize_with = "crate::formats::original::source::deserialize")]
+    pub sources: crate::formats::original::source::Files,
 }
 
 impl ImportReport {
     /// Borrowed aggregate admission for normalized models, retained originals and
     /// documentary warnings. This does not establish scientific/provider authority.
     pub fn validate_bounds(&self) -> Result<(), Error> {
+        crate::formats::original::source::validate(&self.sources)?;
+        crate::formats::original::source::validate_references(&self.molecules, &self.sources)?;
         if self.molecules.len() > 1000 {
             return Err(Error::TooLarge);
         }
         collagene_model::bounds::native_frame_preflight(self.molecules.iter(), MAX_IMPORT_BYTES)?;
-        crate::encoding::bounded_json::preflight(self, MAX_IMPORT_BYTES)
+        self.retained_bytes().map(|_| ())
+    }
+    /// Charge binary originals once at their actual byte size, rather than as
+    /// JSON arrays of numeric octets or repeated per-record metadata.
+    pub fn retained_bytes(&self) -> Result<usize, Error> {
+        let mut bytes = crate::encoding::bounded_json::size(
+            &(&self.molecules, &self.warnings),
+            MAX_IMPORT_BYTES,
+        )?;
+        for (hash, file) in &self.sources {
+            let metadata = crate::encoding::bounded_json::size(
+                &(hash, &file.kind, &file.name, &file.media_type),
+                MAX_IMPORT_BYTES,
+            )?;
+            bytes = bytes
+                .checked_add(file.bytes.len())
+                .and_then(|bytes| bytes.checked_add(metadata))
+                .filter(|bytes| *bytes <= MAX_IMPORT_BYTES)
+                .ok_or(Error::TooLarge)?;
+        }
+        Ok(bytes)
     }
 }
 
@@ -212,13 +236,16 @@ pub fn import_bytes(bytes: &[u8]) -> Result<ImportReport, Error> {
     if bytes.starts_with(b"ABIF") || bytes.starts_with(b".scf") {
         let trace = crate::review::reads::traces::import_trace(bytes)?;
         return Ok(ImportReport {
+            sources: Default::default(),
             molecules: vec![trace.attached_molecule()?],
             warnings: trace.warnings,
         });
     }
     if bytes.starts_with(b"CG2\0") {
+        let document = crate::protocol::document::NativeDocument::load(bytes)?;
         return Ok(ImportReport {
-            molecules: vec![crate::protocol::load_document(bytes)?],
+            molecules: vec![document.molecule],
+            sources: document.sources,
             warnings: vec![],
         });
     }
@@ -576,7 +603,7 @@ pub fn export_with_report(molecule: &Molecule, format: TextFormat) -> Result<Exp
     }
     if molecule
         .metadata
-        .contains_key(crate::formats::original::ORIGINAL_BASE64_KEY)
+        .contains_key(crate::formats::original::SOURCE_HASH_KEY)
     {
         warnings.push("Original legacy XML/XDNA source fields and primer/aligned-strand evidence are not fully represented by this text export; retain the native workspace or original legacy file.".into());
     }
@@ -688,6 +715,7 @@ pub fn import_text(text: &str) -> Result<ImportReport, Error> {
     } else {
         let mol = Molecule::dna("Untitled sequence", text, Topology::Linear)?;
         Ok(ImportReport {
+            sources: Default::default(),
             molecules: vec![mol],
             warnings: vec![
                 "Plain sequence has no topology or annotations; imported as linear DNA.".into(),
@@ -906,6 +934,7 @@ fn import_fasta_inner(text: &str, explicit: Option<Alphabet>) -> Result<ImportRe
         );
     }
     let report = ImportReport {
+        sources: Default::default(),
         molecules,
         warnings,
     };
@@ -1034,6 +1063,7 @@ pub fn import_genbank(text: &str) -> Result<ImportReport, Error> {
     }
     warnings.push("Original GenBank text is retained. Headers/qualifiers supported by the parser are exported; unrecognized syntax may require the original attachment.".into());
     Ok(ImportReport {
+        sources: Default::default(),
         molecules,
         warnings,
     })

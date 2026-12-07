@@ -179,7 +179,7 @@ impl Session {
             .ok_or(Error::TooLarge)?;
         let old_bytes = self.reports[index]
             .as_ref()
-            .map(|r| bounded_json::size(r, self.limits.max_retained_bytes))
+            .map(|r| r.retained_bytes())
             .transpose()?
             .unwrap_or(0);
         let mut row = self.rows[index].clone();
@@ -195,7 +195,7 @@ impl Session {
         let mut retained = None;
         match parsed {
             Ok(Some(report)) => {
-                let bytes = bounded_json::size(&report, self.limits.max_retained_bytes);
+                let bytes = report.retained_bytes();
                 match bytes.and_then(|n| {
                     self.retained_bytes
                         .checked_sub(old_bytes)
@@ -256,7 +256,7 @@ impl Session {
         row.validate()?;
         let new_size = retained
             .as_ref()
-            .map(|r| bounded_json::size(r, self.limits.max_retained_bytes))
+            .map(|r| r.retained_bytes())
             .transpose()?
             .unwrap_or(0);
         // Admission of the complete summary roster before committing the changed row.

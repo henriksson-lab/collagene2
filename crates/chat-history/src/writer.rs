@@ -81,11 +81,12 @@ impl Drop for Recording {
 impl Writer {
     /// Call once during native host startup, never from an HTTP request future.
     pub fn open(root: &Path) -> Result<Self> {
+        let ownership = Store::writer_lock(root)?;
         let store = Store::open(root)?;
         store.recover_interrupted()?;
-        Self::start(store)
+        Self::start(store, Some(ownership))
     }
-    fn start(store: Store) -> Result<Self> {
+    fn start(store: Store, ownership: Option<std::fs::File>) -> Result<Self> {
         // Contention delays this one native writer, never an async runtime worker.
         // A short attempt leaves time to repair terminal writes during shutdown.
         store.with(|db| {
@@ -106,6 +107,7 @@ impl Writer {
                     turns: BTreeMap::new(),
                     pending: BTreeMap::new(),
                     warned: false,
+                    _ownership: ownership,
                 }
                 .run();
             })?;
@@ -296,6 +298,8 @@ struct Worker {
     turns: BTreeMap<u64, Turn>,
     pending: BTreeMap<u64, Status>,
     warned: bool,
+    // Drop last, after pending turns and their final storage writes.
+    _ownership: Option<std::fs::File>,
 }
 impl Worker {
     fn warn(&mut self, error: &Error) {

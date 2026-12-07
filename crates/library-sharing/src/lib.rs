@@ -23,7 +23,7 @@ use collagene_core::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-pub const ENGINE_VERSION: &str = "library-document-closure-5";
+pub const ENGINE_VERSION: &str = "library-document-closure-6";
 const MAX_REFERENCE_EDGES: usize = 1_000_000;
 
 #[derive(Debug, thiserror::Error)]
@@ -227,6 +227,7 @@ impl<'a> Graph<'a> {
             } else if matches!(
                 a.kind.as_str(),
                 crate::SBOL_SOURCE_ATTACHMENT_KIND
+                    | collagene_core::formats::original::source::KIND
                     | sbol_subset::SUBSET_KIND
                     | sbol_subset::RECEIPT_KIND
             ) {
@@ -542,6 +543,13 @@ impl<'a> Graph<'a> {
         documentary: bool,
     ) -> Result<Inventory, Error> {
         self.resolve()?;
+        let originals = original_sources::required_assets(self.source, &self.kept_revisions)?;
+        self.edges = self
+            .edges
+            .checked_add(originals.len())
+            .filter(|count| *count <= MAX_REFERENCE_EDGES)
+            .ok_or(Error::TooLarge)?;
+        self.kept_assets.extend(originals);
         if documentary {
             let (sbol_assets, used) = sbol_source::required_assets(
                 self.source,
@@ -612,11 +620,12 @@ pub fn inspect_document_closure(
     selection: &Selection,
 ) -> Result<Inventory, Error> {
     let inventory = Graph::new(source)?.inventory(selection, true)?;
-    original_sources::PublicationSources::from_molecules(
+    original_sources::PublicationSources::from_records(
         inventory
             .revisions
             .iter()
-            .filter_map(|revision| source.revisions.get(revision)),
+            .filter_map(|revision| source.revisions.get(revision))
+            .map(|molecule| (molecule, &source.attachments)),
     )?;
     Ok(inventory)
 }
@@ -655,7 +664,8 @@ pub fn inspect_document_closure_in_batch(
         inventory
             .revisions
             .iter()
-            .filter_map(|revision| source.revisions.get(revision)),
+            .filter_map(|revision| source.revisions.get(revision))
+            .map(|molecule| (molecule, &source.attachments)),
     )?;
     Ok(inventory)
 }
@@ -682,7 +692,8 @@ pub fn project_document_closures(
     original_sources::PublicationSources::from_reviewed_source_batch(
         revisions
             .into_iter()
-            .filter_map(|revision| source.revisions.get(revision)),
+            .filter_map(|revision| source.revisions.get(revision))
+            .map(|molecule| (molecule, &source.attachments)),
     )?;
     selections
         .iter()
@@ -849,11 +860,12 @@ pub fn inspect_protocol_layout_closure(
         graph.run(run)?;
     }
     let inventory = graph.finish_inventory(&selection, true)?;
-    original_sources::PublicationSources::from_molecules(
+    original_sources::PublicationSources::from_records(
         inventory
             .revisions
             .iter()
-            .filter_map(|revision| source.revisions.get(revision)),
+            .filter_map(|revision| source.revisions.get(revision))
+            .map(|molecule| (molecule, &source.attachments)),
     )?;
     Ok(ProtocolLayoutInventory{layout_hash:layout_hash.into(),inventory,notices:vec![
         "Explicit complete-layout publication includes all native references of retained indivisible batch/release records, including rows outside the assigned wells. Review document/event counts before publishing.".into(),

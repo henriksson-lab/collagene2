@@ -2,7 +2,7 @@
 //! Exact originals remain private until every imported source record is in the
 //! actual publication batch. Source metadata counts never authorize disclosure.
 use crate::Error;
-use collagene_core::formats::{benchling, geneious};
+use collagene_core::formats::{benchling, geneious, original};
 use collagene_model::Molecule;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -40,47 +40,48 @@ impl Format {
     }
 }
 
-/// Derived from actual decoded native payloads, never a request-supplied record
-/// count or a foreign source identity. This value has no serialized form.
+/// Derived from actual selected payloads and their retained source files, never
+/// a request-supplied record count. This value has no serialized form.
 pub struct PublicationSources {
     revisions: BTreeSet<String>,
     originals: BTreeMap<(Format, String), blake3::Hash>,
+    collagene: BTreeSet<String>,
 }
 impl PublicationSources {
-    pub fn from_molecules<'a>(
-        molecules: impl IntoIterator<Item = &'a Molecule>,
+    pub fn from_records<'a>(
+        records: impl IntoIterator<Item = (&'a Molecule, &'a original::source::Files)>,
     ) -> Result<Self, Error> {
-        Self::from_selected(molecules, false)
+        Self::from_selected(records, false)
     }
     /// A complete file import is explicitly reviewed as an indivisible original
-    /// source. Source-only foreign objects may accompany all admitted records.
-    /// Ordinary selected-document Save must use `from_molecules` instead.
+    /// source. Ordinary selected-document Save must use `from_records`.
     pub fn from_reviewed_source_batch<'a>(
-        molecules: impl IntoIterator<Item = &'a Molecule>,
+        records: impl IntoIterator<Item = (&'a Molecule, &'a original::source::Files)>,
     ) -> Result<Self, Error> {
-        Self::from_selected(molecules, true)
+        Self::from_selected(records, true)
     }
     fn from_selected<'a>(
-        molecules: impl IntoIterator<Item = &'a Molecule>,
+        records: impl IntoIterator<Item = (&'a Molecule, &'a original::source::Files)>,
         reviewed_whole_source: bool,
     ) -> Result<Self, Error> {
         let mut collected = Vec::new();
-        for molecule in molecules {
+        for record in records {
             if collected.len() >= crate::MAX_REFERENCE_EDGES {
                 return Err(Error::TooLarge);
             }
-            collected.push(molecule);
+            collected.push(record);
         }
         let mut scope = Self {
             revisions: collected
                 .iter()
-                .map(|molecule| molecule.revision())
+                .map(|(molecule, _)| molecule.revision())
                 .collect(),
             originals: BTreeMap::new(),
+            collagene: BTreeSet::new(),
         };
-        let molecules = collected;
-        let mut originals = BTreeMap::<(Format, &str), &Molecule>::new();
-        for molecule in molecules {
+        let mut inline = BTreeMap::<(Format, &str), &Molecule>::new();
+        let mut packages = BTreeMap::<&str, &[u8]>::new();
+        for (molecule, files) in &collected {
             for format in [Format::Geneious, Format::Benchling] {
                 let Some(encoded) = molecule.metadata.get(format.original_key()) else {
                     continue;
@@ -89,23 +90,27 @@ impl PublicationSources {
                     .metadata
                     .get(format.hash_key())
                     .ok_or(Error::OriginalSource("original source checksum is missing"))?;
-                if let Some(previous) = originals.insert((format, hash), molecule) {
+                if let Some(previous) = inline.insert((format, hash), molecule) {
                     if previous.metadata.get(format.original_key()) != Some(encoded) {
                         return Err(Error::OriginalSource("conflicting original source bytes"));
                     }
                 }
             }
+            if let Some((hash, _)) = original::source::binding(molecule)? {
+                // A scientific-only workflow can refer to an original without
+                // including its bytes. There is no container disclosure to admit.
+                if files.contains_key(hash) {
+                    packages.insert(hash, original::source::original(molecule, files)?);
+                }
+            }
         }
-        for ((format, _), molecule) in originals {
+        for ((format, _), molecule) in inline {
             let records = format.import(&format.read(molecule)?)?;
             if records.is_empty() {
                 return Err(Error::OriginalSource(
                     "original source has no admitted records",
                 ));
             }
-            // An edited singleton still owns its one immutable original. A
-            // multi-record source needs every original occurrence retained;
-            // matching provider IDs or mutable record counts are insufficient.
             let multiple_records = records.len() > 1;
             for record in records {
                 let unmapped_key = match format {
@@ -142,15 +147,37 @@ impl PublicationSources {
                 .originals
                 .insert((format, hash.clone()), blake3::hash(encoded.as_bytes()));
         }
+        for (hash, bytes) in packages {
+            let (records, unmapped) = original::source::publication_records(bytes)?;
+            if records.is_empty() {
+                return Err(Error::OriginalSource(
+                    "original source has no admitted records",
+                ));
+            }
+            if unmapped && !reviewed_whole_source {
+                return Err(Error::OriginalSource(
+                    "the original source includes unmapped foreign objects; publish the complete reviewed source",
+                ));
+            }
+            if records.len() > 1
+                && records
+                    .iter()
+                    .any(|record| !scope.revisions.contains(&record.revision()))
+            {
+                return Err(Error::OriginalSource(
+                    "the original source includes records outside this publication; publish the complete reviewed source together",
+                ));
+            }
+            scope.collagene.insert(hash.to_owned());
+        }
         Ok(scope)
     }
-    /// Check another actual selected payload against this already validated batch.
-    /// Cached byte fingerprints avoid repeatedly decoding the same large source.
+    /// Check selected native payloads against the independently admitted batch.
     pub fn validate<'a>(
         &self,
-        molecules: impl IntoIterator<Item = &'a Molecule>,
+        records: impl IntoIterator<Item = (&'a Molecule, &'a original::source::Files)>,
     ) -> Result<(), Error> {
-        for molecule in molecules {
+        for (molecule, files) in records {
             if !self.revisions.contains(&molecule.revision()) {
                 return Err(Error::OriginalSource(
                     "native record is outside the publication batch",
@@ -172,9 +199,38 @@ impl PublicationSources {
                     ));
                 }
             }
+            if let Some((hash, _)) = original::source::binding(molecule)? {
+                if files.contains_key(hash) {
+                    original::source::original(molecule, files)?;
+                    if !self.collagene.contains(hash) {
+                        return Err(Error::OriginalSource(
+                            "original source is outside the reviewed publication batch",
+                        ));
+                    }
+                }
+            }
         }
         Ok(())
     }
+}
+
+pub(crate) fn required_assets(
+    workspace: &collagene_core::documents::workspace::Workspace,
+    revisions: &BTreeSet<String>,
+) -> Result<BTreeSet<String>, Error> {
+    let mut required = BTreeSet::new();
+    for revision in revisions {
+        let molecule = workspace
+            .revisions
+            .get(revision)
+            .ok_or(Error::Unresolved("original source revision"))?;
+        if let Some((hash, _)) = original::source::binding(molecule)? {
+            if required.insert(hash.to_owned()) {
+                original::source::original(molecule, &workspace.attachments)?;
+            }
+        }
+    }
+    Ok(required)
 }
 
 #[cfg(test)]
@@ -186,6 +242,15 @@ mod tests {
     };
     use collagene_core::documents::workspace::Workspace;
     use serde_json::json;
+
+    static NO_SOURCES: original::source::Files = BTreeMap::new();
+    fn inline_records<'a>(
+        molecules: impl IntoIterator<Item = &'a Molecule>,
+    ) -> impl Iterator<Item = (&'a Molecule, &'static original::source::Files)> {
+        molecules
+            .into_iter()
+            .map(|molecule| (molecule, &NO_SOURCES))
+    }
 
     fn fixture() -> (Vec<u8>, Workspace, Vec<Selection>) {
         let record = |id, name, bases| json!({"apiURL":format!("https://example.benchling.com/api/v2/dna-sequences/{id}"),"id":id,"name":name,"bases":bases,"length":8,"isCircular":false,"annotations":[]});
@@ -229,11 +294,15 @@ mod tests {
             assert!(project_document_closure(&projection.workspace, selection).is_err());
             crate::project_document_closure_for_read(&projection.workspace, selection).unwrap();
         }
-        let scope = PublicationSources::from_reviewed_source_batch(
-            projected
-                .iter()
-                .flat_map(|projection| projection.workspace.revisions.values()),
-        )
+        let scope = PublicationSources::from_reviewed_source_batch(projected.iter().flat_map(
+            |projection| {
+                projection
+                    .workspace
+                    .revisions
+                    .values()
+                    .map(|molecule| (molecule, &projection.workspace.attachments))
+            },
+        ))
         .unwrap();
         for (projection, selection) in projected.iter().zip(&selections) {
             crate::inspect_document_closure_in_batch(&projection.workspace, selection, &scope)
@@ -251,19 +320,26 @@ mod tests {
             "Separate foreign occurrences must not collapse because sequence/name agree."
         );
         assert!(
-            PublicationSources::from_molecules(molecules.iter()).is_err(),
+            PublicationSources::from_records(inline_records(molecules.iter())).is_err(),
             "Unsupported source-only records require whole-source review."
         );
-        assert!(PublicationSources::from_reviewed_source_batch(molecules[..1].iter()).is_err());
-        let scope = PublicationSources::from_reviewed_source_batch(molecules.iter()).unwrap();
-        scope.validate(molecules.iter()).unwrap();
+        assert!(
+            PublicationSources::from_reviewed_source_batch(inline_records(molecules[..1].iter()))
+                .is_err()
+        );
+        let scope =
+            PublicationSources::from_reviewed_source_batch(inline_records(molecules.iter()))
+                .unwrap();
+        scope.validate(inline_records(molecules.iter())).unwrap();
         let mut forged = molecules;
         for molecule in &mut forged {
             molecule
                 .metadata
                 .insert("source:geneious:sequence_record_count".into(), "1".into());
         }
-        assert!(PublicationSources::from_reviewed_source_batch(forged.iter()).is_err());
+        assert!(
+            PublicationSources::from_reviewed_source_batch(inline_records(forged.iter())).is_err()
+        );
     }
     #[test]
     fn singleton_edits_keep_original_but_unmapped_foreign_objects_need_whole_source_review() {
@@ -276,13 +352,97 @@ mod tests {
             .molecules
             .remove(0);
         let edited = molecule.replace(0, 1, "T").unwrap();
-        PublicationSources::from_molecules([&edited]).unwrap();
+        PublicationSources::from_records(inline_records([&edited])).unwrap();
         assert_eq!(benchling::original_bytes(&edited).unwrap(), original);
         source["foreignProject"] = json!({"privateDocument":"UNSELECTED"});
         let molecules = benchling::import_api_v2(&serde_json::to_vec(&source).unwrap())
             .unwrap()
             .molecules;
-        assert!(PublicationSources::from_molecules(molecules.iter()).is_err());
-        PublicationSources::from_reviewed_source_batch(molecules.iter()).unwrap();
+        assert!(PublicationSources::from_records(inline_records(molecules.iter())).is_err());
+        PublicationSources::from_reviewed_source_batch(inline_records(molecules.iter())).unwrap();
+    }
+    fn collagene_fixture() -> (Vec<u8>, Workspace, Vec<Selection>) {
+        let bytes = br#"<madgene><oneseq><sequence name="Chosen" su="ACGTACGT" sl="TGCATGCA" circular="false"/></oneseq><oneseq><sequence name="PRIVATE-UNSELECTED" su="TTTTAAAA" sl="AAAATTTT" circular="false"/></oneseq></madgene>"#.to_vec();
+        let report = original::import_collagene_xml(&bytes).unwrap();
+        let mut workspace =
+            Workspace::from_documents("Original project", report.molecules, 0).unwrap();
+        workspace.attachments = report.sources;
+        let selections = workspace
+            .documents
+            .iter()
+            .map(|document| Selection {
+                document_id: document.id.clone(),
+                revision: document.head.clone(),
+                head_event: document.head_event.clone(),
+            })
+            .collect();
+        (bytes, workspace, selections)
+    }
+
+    #[test]
+    fn collagene_project_is_private_until_the_complete_selected_batch_is_published() {
+        let (bytes, mut workspace, selections) = collagene_fixture();
+        let unrelated = original::import_collagene_xml(br#"<oneseq><sequence name="OTHER-PROJECT" su="GGGG" sl="CCCC" circular="false"/></oneseq>"#).unwrap();
+        let unrelated_hash = unrelated.sources.keys().next().unwrap().clone();
+        original::source::merge(&mut workspace.attachments, unrelated.sources).unwrap();
+        assert!(matches!(
+            project_document_closure(&workspace, &selections[0]),
+            Err(Error::OriginalSource(_))
+        ));
+        assert!(project_document_closures(&workspace, &selections[..1]).is_err());
+
+        let private = project_private_document_closure(&workspace, &selections[0]).unwrap();
+        assert_eq!(private.workspace.documents.len(), 1);
+        assert_eq!(private.workspace.attachments.len(), 1);
+        assert!(!private.workspace.attachments.contains_key(&unrelated_hash));
+        let selected = &private.workspace.revisions[&selections[0].revision];
+        assert_eq!(
+            original::source::original(selected, &private.workspace.attachments).unwrap(),
+            bytes
+        );
+        let archive =
+            collagene_core::documents::workspace::save_workspace(&private.workspace).unwrap();
+        let reopened = collagene_core::documents::workspace::load_workspace(&archive).unwrap();
+        assert_eq!(
+            original::source::original(
+                &reopened.revisions[&selections[0].revision],
+                &reopened.attachments
+            )
+            .unwrap(),
+            bytes
+        );
+
+        let projections = project_document_closures(&workspace, &selections).unwrap();
+        let admitted = PublicationSources::from_reviewed_source_batch(projections.iter().flat_map(
+            |projection| {
+                projection
+                    .workspace
+                    .revisions
+                    .values()
+                    .map(|molecule| (molecule, &projection.workspace.attachments))
+            },
+        ))
+        .unwrap();
+        for (projection, selection) in projections.iter().zip(&selections) {
+            assert_eq!(projection.workspace.attachments.len(), 1);
+            crate::inspect_document_closure_in_batch(&projection.workspace, selection, &admitted)
+                .unwrap();
+            assert!(project_document_closure(&projection.workspace, selection).is_err());
+            crate::project_document_closure_for_read(&projection.workspace, selection).unwrap();
+        }
+    }
+
+    #[test]
+    fn collagene_unmapped_source_objects_require_review_and_unretained_scientific_refs_disclose_no_blob()
+     {
+        let report = original::import_collagene_xml(br#"<oneseq><!--PRIVATE NOTE--><sequence name="Only" su="ACGT" sl="TGCA" circular="false"/></oneseq>"#).unwrap();
+        let molecule = &report.molecules[0];
+        assert!(PublicationSources::from_records([(molecule, &report.sources)]).is_err());
+        PublicationSources::from_reviewed_source_batch([(molecule, &report.sources)]).unwrap();
+        PublicationSources::from_records([(molecule, &NO_SOURCES)]).unwrap();
+        let mut edited = molecule.clone();
+        edited.sequence = collagene_model::Sequence::dna("TTTT").unwrap();
+        // Editing cannot turn an original source-only note into mapped content.
+        assert!(PublicationSources::from_records([(&edited, &report.sources)]).is_err());
     }
 }

@@ -148,7 +148,8 @@ pub fn create_with_storage(
             }
             PayloadKind::CloningWorkflow => return Err(Error::InvalidSavedRevision),
             PayloadKind::NativeDocument => {
-                protocol::load_document(&payload.bytes).map_err(|_| Error::InvalidSavedRevision)?;
+                protocol::document::NativeDocument::load(&payload.bytes)
+                    .map_err(|_| Error::InvalidSavedRevision)?;
                 bytes = bytes
                     .checked_add(payload.bytes.len())
                     .ok_or(Error::Capacity)?;

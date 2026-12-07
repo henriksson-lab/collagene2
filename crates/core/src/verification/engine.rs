@@ -41,6 +41,19 @@ pub(crate) mod standard_prior;
 use super::replay_budget::ReplayBudget;
 #[cfg(not(target_arch = "wasm32"))]
 use execution::Execution;
+#[cfg(test)]
+thread_local! {
+    static NATIVE_EVALUATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static TARGET_COMPARISONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+#[cfg(test)]
+pub(crate) fn take_evaluation_count() -> usize {
+    NATIVE_EVALUATIONS.with(|count| count.replace(0))
+}
+#[cfg(test)]
+pub(crate) fn take_target_comparison_count() -> usize {
+    TARGET_COMPARISONS.with(|count| count.replace(0))
+}
 pub(crate) struct Evaluation {
     pub report: VerificationReport,
     pub tracked: Vec<Option<TrackedDuplex>>,
@@ -59,7 +72,20 @@ pub(crate) fn verify_with_tracked(plan: &DesignPlan, target: &Molecule) -> Evalu
     let mut cleavage =
         modified_duplex::CleavageBudget::new(100_000_000).expect("fixed native cleavage bound");
     let mut scientific = ReplayBudget::plan_local(&mut cleavage);
-    evaluate_native(plan, target, &mut scientific, None)
+    evaluate_native(plan, Some(target), &mut scientific, None)
+}
+/// Reconstruct the declared operations without inventing an independent target.
+/// Target-dependent operations remain unavailable in this mode.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn reconstruct(plan: &DesignPlan) -> VerificationReport {
+    reconstruct_with_tracked(plan).report
+}
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn reconstruct_with_tracked(plan: &DesignPlan) -> Evaluation {
+    let mut cleavage =
+        modified_duplex::CleavageBudget::new(100_000_000).expect("fixed native cleavage bound");
+    let mut scientific = ReplayBudget::plan_local(&mut cleavage);
+    evaluate_native(plan, None, &mut scientific, None)
 }
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn verify_with_tracked_scoped(
@@ -67,7 +93,7 @@ pub(crate) fn verify_with_tracked_scoped(
     target: &Molecule,
     scientific: &mut ReplayBudget<'_>,
 ) -> Evaluation {
-    evaluate_native(plan, target, scientific, None)
+    evaluate_native(plan, Some(target), scientific, None)
 }
 /// Default bounded capture for a fresh native caller.
 #[cfg(not(target_arch = "wasm32"))]
@@ -76,7 +102,7 @@ pub(crate) fn verify_with_ancestry(plan: &DesignPlan, target: &Molecule) -> Eval
         modified_duplex::CleavageBudget::new(100_000_000).expect("fixed native cleavage bound");
     let mut scientific = ReplayBudget::plan_local(&mut cleavage);
     let budget = scientific.advice_trace.clone();
-    evaluate_native(plan, target, &mut scientific, Some(budget))
+    evaluate_native(plan, Some(target), &mut scientific, Some(budget))
 }
 /// Nested retained-origin replay shares the actual enclosing trace ledger.
 #[cfg(not(target_arch = "wasm32"))]
@@ -86,13 +112,13 @@ pub(crate) fn verify_with_tracked_ancestry_budget(
     scientific: &mut ReplayBudget<'_>,
     trace_budget: super::ancestry::TraceBudget,
 ) -> Evaluation {
-    evaluate_native(plan, target, scientific, Some(trace_budget))
+    evaluate_native(plan, Some(target), scientific, Some(trace_budget))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn evaluate_native(
     plan: &DesignPlan,
-    target: &Molecule,
+    target: Option<&Molecule>,
     scientific: &mut ReplayBudget<'_>,
     capture_ancestry: Option<super::ancestry::TraceBudget>,
 ) -> Evaluation {
@@ -104,10 +130,16 @@ fn evaluate_native(
 #[cfg(not(target_arch = "wasm32"))]
 fn evaluate_native_inner(
     plan: &DesignPlan,
-    target: &Molecule,
+    target: Option<&Molecule>,
     scientific: &mut ReplayBudget<'_>,
     capture_ancestry: Option<super::ancestry::TraceBudget>,
 ) -> Evaluation {
+    #[cfg(test)]
+    NATIVE_EVALUATIONS.with(|count| count.set(count.get() + 1));
+    #[cfg(test)]
+    if target.is_some() {
+        TARGET_COMPARISONS.with(|count| count.set(count.get() + 1));
+    }
     let mut report = VerificationReport {
         standard_review: None,
         plan_revision: String::new(), target_revision: String::new(),
@@ -160,7 +192,7 @@ fn evaluate_native_inner(
     };
 
     report.plan_revision = plan.revision();
-    report.target_revision = target.revision();
+    report.target_revision = target.map(Molecule::revision).unwrap_or_default();
     report.planned_steps = plan.steps.len();
     report.steps = (0..plan.steps.len())
         .map(|step_index| StepOutcome {

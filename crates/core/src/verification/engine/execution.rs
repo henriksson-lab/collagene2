@@ -9,7 +9,12 @@ use std::cell::Cell;
 pub(super) struct Admission {
     finding_bytes: usize,
 }
-pub(super) fn admit(plan: &DesignPlan, target: &Molecule) -> Result<Admission, Error> {
+pub(super) fn admit(plan: &DesignPlan, target: Option<&Molecule>) -> Result<Admission, Error> {
+    if target.is_none() && !plan.target_revision.is_empty() {
+        return Err(Error::Format(
+            "Reconstruction without comparison cannot retain an independent target binding.".into(),
+        ));
+    }
     if plan.steps.len() > 1000 || plan.inputs.len() > 1000 || plan.name.len() > 1024 {
         return Err(Error::TooLarge);
     }
@@ -42,9 +47,11 @@ pub(super) fn admit(plan: &DesignPlan, target: &Molecule) -> Result<Admission, E
         .iter()
         .map(|input| &input.molecule)
         .collect::<Vec<_>>();
-    models.push(target);
+    models.extend(target);
     collagene_model::bounds::model_preflight(&models)?;
-    evidence_bytes(target, 32 * 1024 * 1024)?;
+    if let Some(target) = target {
+        evidence_bytes(target, 32 * 1024 * 1024)?;
+    }
     crate::material::capsule::plan_resource_preflight(plan)?;
     ReferenceChecks::current(plan)?;
     for operation in &plan.steps {
@@ -240,7 +247,7 @@ impl<'a, 'scope> Execution<'a, 'scope> {
             reason,
         ));
     }
-    pub fn reconstruct(&mut self, plan: &DesignPlan, target: &Molecule) {
+    pub fn reconstruct(&mut self, plan: &DesignPlan, target: Option<&Molecule>) {
         if plan.steps.is_empty() {
             self.finding(CheckFinding::new(
                 RuleId::PlanShape,
@@ -250,8 +257,10 @@ impl<'a, 'scope> Execution<'a, 'scope> {
             ));
             return;
         }
-        let target_bound = target.validate().is_ok() && plan.target_revision == target.revision();
-        if !target_bound {
+        let target_bound = target.is_some_and(|target| {
+            target.validate().is_ok() && plan.target_revision == target.revision()
+        });
+        if target.is_some() && !target_bound {
             self.finding(CheckFinding::new(RuleId::TargetBinding, CheckVerdict::Fail, CheckScope::Plan,
                 "The independent target is invalid or its exact revision differs from the plan binding. Independent source and operation checks continue; target-dependent acceptance is unavailable."));
         }
@@ -477,7 +486,9 @@ impl<'a, 'scope> Execution<'a, 'scope> {
             self.mandatory(CheckFinding::new(RuleId::CheckBudget, CheckVerdict::Indeterminate, CheckScope::Plan,
                 "The shared named-check count, field or byte budget was reached. Detail was refused explicitly; remaining operations were not evaluated and no incomplete finding list establishes consistency."));
         }
-        self.compare_target(plan, target, target_bound);
+        if let Some(target) = target {
+            self.compare_target(plan, target, target_bound);
+        }
     }
     fn primer_admission(&mut self, index: usize, operation: &Operation) {
         let (forward, reverse, exact) = match operation {

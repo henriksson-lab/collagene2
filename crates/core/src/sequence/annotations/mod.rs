@@ -147,7 +147,7 @@ fn derived(
     );
     result.validate()?;
     // Retained source evidence must not create a derived document that native save cannot hold.
-    crate::protocol::save_document(&result)?;
+    crate::protocol::validate_document(&result)?;
     Ok(result)
 }
 
@@ -296,7 +296,7 @@ fn reverse_complement_inner(
         crate::formats::oligos::project_fastq_reverse_complement(source, &mut result)?;
     }
     result.validate()?;
-    crate::protocol::save_document(&result)?;
+    crate::protocol::validate_document(&result)?;
     Ok((result, receipt))
 }
 
@@ -435,7 +435,7 @@ fn extract_region_native(
     }
     result.name = format!("{} region {}–{}", source.name, start + 1, end);
     result.validate()?;
-    crate::protocol::save_document(&result)?;
+    crate::protocol::validate_document(&result)?;
     Ok((result, receipt))
 }
 
@@ -493,7 +493,7 @@ fn change_reference_topology_native(
     )?;
     result.metadata.insert("annotation_mapping:reference_topology_note".into(), "Reference topology declaration only; no physical junction, phosphorylation, nick repair or experimental circularity was established.".into());
     result.validate()?;
-    crate::protocol::save_document(&result)?;
+    crate::protocol::validate_document(&result)?;
     Ok((result, receipt))
 }
 

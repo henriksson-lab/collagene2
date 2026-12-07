@@ -299,7 +299,7 @@ pub(super) fn apply(
         }
     }
     molecule.validate()?;
-    crate::protocol::save_document(&molecule)?;
+    crate::protocol::validate_document(&molecule)?;
     let receipt = MergeReceipt {
         context_revision: review.context_revision.clone(),
         actions,

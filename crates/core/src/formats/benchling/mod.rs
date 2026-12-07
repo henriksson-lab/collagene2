@@ -159,6 +159,7 @@ pub fn try_import(bytes: &[u8]) -> Result<Option<ImportReport>, Error> {
         return Err(Error::TooLarge);
     }
     let mut report = ImportReport {
+        sources: Default::default(),
         molecules: Vec::with_capacity(views.len()),
         warnings: vec![SCOPE.into()],
     };

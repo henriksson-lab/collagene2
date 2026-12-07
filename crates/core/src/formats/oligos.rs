@@ -576,7 +576,7 @@ impl OligoTable {
             }
             molecules.push(m);
         }
-        Ok(ImportReport{molecules,warnings:vec!["Imported oligos are single-stranded reference documents, not intact duplex cloning templates. Use their primer fields for PCR.".into(),"The complete original table is retained once in the oligo collection. A single-row document retains its exact row and table hash, not the entire table; save the workspace/collection to retain every source row.".into()]})
+        Ok(ImportReport{ sources: Default::default(),molecules,warnings:vec!["Imported oligos are single-stranded reference documents, not intact duplex cloning templates. Use their primer fields for PCR.".into(),"The complete original table is retained once in the oligo collection. A single-row document retains its exact row and table hash, not the entire table; save the workspace/collection to retain every source row.".into()]})
     }
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -856,7 +856,7 @@ pub fn import_fastq(bytes: &[u8], encoding: QualityEncoding) -> Result<ImportRep
         }
         molecules.push(molecule);
     }
-    Ok(ImportReport{molecules,warnings:vec![format!("FASTQ imported with explicit {} encoding; no offset was inferred. Original record bytes and supplied scores are retained; paired-read relationships/platform calibration are not inferred.",encoding.text()),"Edits do not invent or silently realign quality values. Current FASTQ export requires the attached called sequence/orientation to remain valid.".into()]})
+    Ok(ImportReport{ sources: Default::default(),molecules,warnings:vec![format!("FASTQ imported with explicit {} encoding; no offset was inferred. Original record bytes and supplied scores are retained; paired-read relationships/platform calibration are not inferred.",encoding.text()),"Edits do not invent or silently realign quality values. Current FASTQ export requires the attached called sequence/orientation to remain valid.".into()]})
 }
 pub fn original_fastq_bytes(molecule: &Molecule) -> Result<Vec<u8>, Error> {
     let raw = molecule
@@ -1055,7 +1055,7 @@ pub fn trim_fastq(source: &Molecule, start: usize, end: usize) -> Result<Molecul
         .metadata
         .insert("fastq:mapped_operation".into(), operation);
     result.validate()?;
-    crate::protocol::save_document(&result)?;
+    crate::protocol::validate_document(&result)?;
     Ok(result)
 }
 pub fn export_fastq(molecule: &Molecule, encoding: QualityEncoding) -> Result<ExportReport, Error> {

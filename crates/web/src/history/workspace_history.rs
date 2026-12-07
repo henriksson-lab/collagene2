@@ -235,8 +235,9 @@ fn OriginalSnapGeneSource(
                                 | -> Result<(), String> {
                                     guard.run(())?;
                                     report.validate_bounds().map_err(|error| error.to_string())?;
-                                    session.add_documents(report.molecules)?;
-                                    shell.message.set(report.warnings.join(" "));
+                                    let notice = report.warnings.join(" ");
+                                    session.add_import(report)?;
+                                    shell.message.set(notice);
                                     Ok(())
                                 })
                             />

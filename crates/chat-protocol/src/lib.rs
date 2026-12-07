@@ -41,8 +41,8 @@ pub fn validate_planning_instruction(value: &str) -> Result<(), Error> {
 fn planning_text<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     bounded_text::<D, MAX_PLANNING_INSTRUCTION_BYTES>(d)
 }
-const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x08";
-const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x08";
+const REQUEST_MAGIC: &[u8] = b"CG2CHATQ\x09";
+const RESPONSE_MAGIC: &[u8] = b"CG2CHATR\x09";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -93,6 +93,10 @@ pub enum Request {
         attempt: String,
     },
     DisconnectChatGpt {
+        #[serde(deserialize_with = "connections::id_text")]
+        account: String,
+    },
+    RemoveChatGpt {
         #[serde(deserialize_with = "connections::id_text")]
         account: String,
     },
@@ -244,7 +248,7 @@ impl Request {
                     Err(Error::Invalid)
                 }
             }
-            Self::DisconnectChatGpt { account } => {
+            Self::DisconnectChatGpt { account } | Self::RemoveChatGpt { account } => {
                 if valid_id(account) {
                     Ok(())
                 } else {
@@ -285,7 +289,8 @@ impl Response {
         match self {
             Self::PersonalSettings(value) => {
                 value.connections.validate()?;
-                if value.accounts.len() > 8
+                if value.connections.connections.len() > MAX_CONNECTIONS
+                    || value.accounts.len() > MAX_CHATGPT_ACCOUNTS
                     || value
                         .accounts
                         .iter()

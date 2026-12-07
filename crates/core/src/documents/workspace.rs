@@ -122,6 +122,10 @@ pub struct WorkspaceAttachment {
     pub kind: String,
     pub name: String,
     pub media_type: String,
+    #[serde(
+        serialize_with = "collagene_model::decode::serialize_bytes",
+        deserialize_with = "collagene_model::decode::bounded_bytes::<_, MAX_ENTRY_BYTES>"
+    )]
     pub bytes: Vec<u8>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -777,6 +781,10 @@ impl Blobs {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn save_workspace(workspace: &Workspace) -> Result<Vec<u8>, Error> {
     workspace.validate()?;
+    crate::formats::original::source::validate_references(
+        workspace.revisions.values(),
+        &workspace.attachments,
+    )?;
     let mut blobs = Blobs::default();
     let mut revisions = BTreeMap::new();
     for (revision, molecule) in &workspace.revisions {
@@ -1463,6 +1471,10 @@ fn load_workspace_inner(bytes: &[u8]) -> Result<Workspace, Error> {
         attachments,
     };
     workspace.validate()?;
+    crate::formats::original::source::validate_references(
+        workspace.revisions.values(),
+        &workspace.attachments,
+    )?;
     if workspace.unresolved_candidate_targets() != manifest.unresolved_candidate_targets {
         return Err(bad("unresolved candidate target manifest differs"));
     }

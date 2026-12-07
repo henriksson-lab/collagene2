@@ -388,8 +388,8 @@ mod tests {
 }
 
 /// One native replay of a finite prefix for sequence inspection and preparation.
-/// The comparison binds execution framing only. Checked TOPO uniquely requires
-/// the existing independent builder target; no fabricated target can accept it.
+/// Ordinary prefixes reconstruct without target comparison. Checked TOPO
+/// requires the existing independent builder target.
 pub(super) struct PrefixReplay<'a> {
     workflow: &'a Workflow,
     end: usize,
@@ -410,25 +410,17 @@ impl<'a> PrefixReplay<'a> {
                 .steps
                 .iter()
                 .any(|operation| matches!(operation, Operation::CheckedTopo { .. }));
-            let comparison = if checked {
+            Some(if checked {
                 if !workflow.builder_enabled() {
                     return Err("Convert checked TOPO to a projection before inspecting this manual workflow.".into());
                 }
-                workflow.target()?
+                let target = workflow.target()?;
+                prefix.target_revision = target.revision();
+                crate::verification::engine::verify_with_tracked(&prefix, &target)
             } else {
-                workflow
-                    .plan
-                    .inputs
-                    .first()
-                    .ok_or("Collect a source first.")?
-                    .molecule
-                    .clone()
-            };
-            prefix.target_revision = comparison.revision();
-            Some(crate::verification::engine::verify_with_tracked(
-                &prefix,
-                &comparison,
-            ))
+                prefix.target_revision.clear();
+                crate::verification::engine::reconstruct_with_tracked(&prefix)
+            })
         };
         Ok(Self {
             workflow,

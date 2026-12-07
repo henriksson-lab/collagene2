@@ -303,8 +303,12 @@ async fn binary_sequence_profiles_keep_originals_and_export_reviewed_reference_f
         let r = molecule(&c, &document(&roundtrip)).await;
         assert_eq!(r.sequence, m.sequence);
         assert_eq!(r.topology, m.topology);
+        let exported = call(&c, "export_document", document(&roundtrip)).await;
+        let package =
+            collagene_core::protocol::document::NativeDocument::load(&bytes(&c, &exported).await)
+                .unwrap();
         assert_eq!(
-            collagene_core::formats::original::original_legacy_bytes(&r).unwrap(),
+            collagene_core::formats::original::original_legacy_bytes(&r, &package.sources).unwrap(),
             emitted
         );
         assert_eq!(call(&c, "export_document", d.clone()).await, before);

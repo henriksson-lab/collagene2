@@ -80,8 +80,31 @@ impl CollageneServer {
     /// Load a literal native .cg2 document without inventing workspace events,
     /// run receipts, or reusable physical-material authority.
     pub fn preload_document_bytes(&self, bytes: &[u8]) -> Result<CallToolResult, ErrorData> {
-        let molecule = collagene_core::protocol::load_document(bytes).map_err(bad)?;
-        self.session.insert_documents(vec![molecule], vec![])
+        let document =
+            collagene_core::protocol::document::NativeDocument::load(bytes).map_err(bad)?;
+        self.session
+            .insert_import(collagene_core::formats::sequence::ImportReport {
+                molecules: vec![document.molecule],
+                sources: document.sources,
+                warnings: vec![],
+            })
+    }
+    /// Trusted native embedding of scientific references. Original-file assets
+    /// are unnecessary for sequence analysis and are not granted to this session.
+    /// This does not invent document events or physical-material authority.
+    pub fn preload_molecules(
+        &self,
+        molecules: Vec<collagene_model::Molecule>,
+    ) -> Result<CallToolResult, ErrorData> {
+        if molecules.len() > crate::session::MAX_DOCUMENT_REVISIONS {
+            return Err(bad("at most 10000 session document revisions"));
+        }
+        collagene_model::bounds::native_frame_preflight(
+            molecules.iter(),
+            crate::session::MAX_STORE_BYTES,
+        )
+        .map_err(bad)?;
+        self.session.insert_documents(molecules, vec![])
     }
     /// Trusted native embedding: retain bounded structured evidence in the same
     /// immutable artifact owner used by tools. This grants no verification or

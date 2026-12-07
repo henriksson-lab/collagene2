@@ -236,9 +236,10 @@ fn selected(payload: &store::Payload) -> Result<NativePin> {
     payload.validate()?;
     match payload.kind {
         store::PayloadKind::NativeDocument => {
-            let molecule = protocol::load_document(&payload.bytes).map_err(|_| Error::Native)?;
+            let document = protocol::document::NativeDocument::load(&payload.bytes)
+                .map_err(|_| Error::Native)?;
             Ok(NativePin::Document {
-                revision: molecule.revision(),
+                revision: document.molecule.revision(),
             })
         }
         store::PayloadKind::CloningWorkflow => {
@@ -367,26 +368,31 @@ fn publish(payload: store::Payload) -> Result<(wire::Payload, NativePin)> {
     let pin = selected(&payload)?;
     match &pin {
         NativePin::Document { .. } => {
-            let molecule = protocol::load_document(&payload.bytes).map_err(|_| Error::Native)?;
-            sharing::original_sources::PublicationSources::from_molecules([&molecule])
-                .map_err(publication_error)?;
+            let document = protocol::document::NativeDocument::load(&payload.bytes)
+                .map_err(|_| Error::Native)?;
+            sharing::original_sources::PublicationSources::from_records([(
+                &document.molecule,
+                &document.sources,
+            )])
+            .map_err(publication_error)?;
             Ok((wire_payload(payload)?, pin))
         }
         NativePin::Workflow { .. } => {
             let workflow = collagene_core::planning::workflow::Workflow::decode(&payload.bytes)
                 .map_err(|_| Error::Native)?;
-            let sources = workflow
+            let no_files = Default::default();
+            let records = workflow
                 .plan
                 .inputs
                 .iter()
-                .map(|input| &input.molecule)
-                .chain(
-                    workflow
-                        .source_context
-                        .iter()
-                        .flat_map(|context| context.revisions.values()),
-                );
-            sharing::original_sources::PublicationSources::from_molecules(sources)
+                .map(|input| (&input.molecule, &no_files))
+                .chain(workflow.source_context.iter().flat_map(|context| {
+                    context
+                        .revisions
+                        .values()
+                        .map(move |molecule| (molecule, &context.attachments))
+                }));
+            sharing::original_sources::PublicationSources::from_records(records)
                 .map_err(publication_error)?;
             Ok((wire_payload(payload)?, pin))
         }

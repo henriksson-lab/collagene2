@@ -696,6 +696,81 @@ fn bare(text: &str) -> store::Payload {
         sharing: None,
     }
 }
+
+#[test]
+fn native_original_package_survives_repository_push_and_clone_without_private_record_leaks() {
+    let a_disk = Disk::new();
+    let b_disk = Disk::new();
+    let mut a = Repository::open(&a_disk.0).unwrap();
+    let mut b = Repository::open(&b_disk.0).unwrap();
+    let mut remote = NativeRemote::new();
+    let ca = remote.config(&mut a);
+    let cb = remote.config(&mut b);
+    for multiple in [false, true] {
+        let chosen =
+            "<oneseq><sequence name='Chosen' su='ACGT' sl='TGCA' circular='false'/></oneseq>";
+        let private = if multiple {
+            "<oneseq><sequence name='PRIVATE OTHER' su='TTTT' sl='AAAA' circular='false'/></oneseq>"
+        } else {
+            ""
+        };
+        let original = format!("<madgene>{chosen}{private}</madgene>");
+        let report =
+            collagene_core::formats::original::import_collagene_xml(original.as_bytes()).unwrap();
+        let bytes = collagene_core::protocol::document::NativeDocument::save(
+            &report.molecules[0],
+            &report.sources,
+        )
+        .unwrap();
+        let payload = store::Payload {
+            kind: store::PayloadKind::NativeDocument,
+            archive_hash: store::Digest::parse(wire::Digest::of(&bytes).as_str()).unwrap(),
+            bytes,
+            selection: None,
+            sharing: None,
+        };
+        let document = match a
+            .mutate_local(durable::MutationOperation::ImportDocument {
+                folder: None,
+                name: "Imported source".into(),
+                payload,
+            })
+            .unwrap()
+        {
+            durable::Applied::Imported(document) => document,
+            other => panic!("{other:?}"),
+        };
+        if multiple {
+            assert!(matches!(
+                a.queue_push(&document.id, &ca.id),
+                Err(repository::Error::OriginalSource(_))
+            ));
+            continue;
+        }
+        let queued = a.queue_push(&document.id, &ca.id).unwrap();
+        a.resume_push(&queued, &mut remote).unwrap();
+        let remote_id = a
+            .document_binding(&document.id, &ca.id)
+            .unwrap()
+            .remote
+            .id
+            .clone();
+        let cloned = b.clone_from(&cb.id, remote_id, None, &mut remote).unwrap();
+        let payload = b.open_document(&cloned.id, None).unwrap();
+        let native =
+            collagene_core::protocol::document::NativeDocument::load(&payload.bytes).unwrap();
+        assert_eq!(native.molecule, report.molecules[0]);
+        assert_eq!(native.sources.len(), 1);
+        assert_eq!(
+            collagene_core::formats::original::original_legacy_bytes(
+                &native.molecule,
+                &native.sources,
+            )
+            .unwrap(),
+            original.as_bytes()
+        );
+    }
+}
 #[test]
 fn explicit_snapshot_pull_bookmarks_eventless_private_body_without_inventing_ancestry() {
     let a_disk = Disk::new();

@@ -19,6 +19,7 @@ use collagene_chat_protocol::{
 use collagene_model::Molecule;
 pub use config::{Config, Connection, DEFAULT_ENDPOINT, DEFAULT_MODEL};
 use std::{
+    collections::{BTreeMap, BTreeSet},
     sync::{Arc, RwLock},
     time::{Duration, Instant},
 };
@@ -34,32 +35,58 @@ struct Configuration {
 struct CachedModels {
     revision: u64,
     at: Instant,
-    catalog: ModelCatalog,
+    row: ConnectionModels,
 }
 #[derive(Clone)]
 pub struct Host {
     config: Arc<RwLock<Configuration>>,
-    models: Arc<Mutex<Option<CachedModels>>>,
+    models: Arc<Mutex<BTreeMap<String, CachedModels>>>,
+    personal_connections: Arc<BTreeSet<String>>,
+    credentials: Option<personal::Credentials>,
     permits: Arc<Semaphore>,
     validity: Option<(Arc<std::sync::atomic::AtomicU64>, u64)>,
 }
 impl Host {
     pub fn new(config: Config) -> Result<Self, String> {
         config.validate()?;
-        Ok(Self {
+        Ok(Self::configured(config))
+    }
+    fn configured(config: Config) -> Self {
+        Self {
             config: Arc::new(RwLock::new(Configuration {
                 config,
                 revision: 0,
             })),
-            models: Arc::new(Mutex::new(None)),
+            models: Arc::new(Mutex::new(BTreeMap::new())),
+            personal_connections: Arc::new(BTreeSet::new()),
+            credentials: None,
             permits: Arc::new(Semaphore::new(2)),
             validity: None,
-        })
+        }
     }
-    pub(crate) fn with_configuration(&self, config: Config) -> Result<Self, String> {
-        let mut host = Self::new(config)?;
+    pub(crate) fn with_configuration(
+        &self,
+        config: Config,
+        personal_connections: BTreeSet<String>,
+        credentials: personal::Credentials,
+    ) -> Result<Self, String> {
+        config.validate_effective()?;
+        let mut host = Self::configured(config);
         host.permits = self.permits.clone();
+        host.personal_connections = Arc::new(personal_connections);
+        host.credentials = Some(credentials);
         Ok(host)
+    }
+    /// Resolve ownership from the native roster, never a request-supplied prefix.
+    pub fn is_personal_connection(&self, id: &str) -> bool {
+        self.personal_connections.contains(id)
+    }
+    fn configuration_snapshot(&self) -> Result<(Config, u64), String> {
+        let state = self
+            .config
+            .read()
+            .map_err(|_| "AI settings are unavailable.")?;
+        Ok((state.config.clone(), state.revision))
     }
     pub fn settings(&self) -> Settings {
         self.configuration().settings()
@@ -90,76 +117,93 @@ impl Host {
         }
     }
     async fn model_catalog(&self, refresh: bool) -> Result<(ModelCatalog, u64), String> {
-        let mut cached = self.models.lock().await;
-        let (config, revision) = {
-            let state = self
-                .config
-                .read()
-                .map_err(|_| "AI settings are unavailable.")?;
-            (state.config.clone(), state.revision)
-        };
-        if !refresh {
-            if let Some(cache) = cached.as_ref().filter(|cache| {
-                cache.revision == revision && cache.at.elapsed() < Duration::from_secs(300)
-            }) {
-                return Ok((cache.catalog.clone(), revision));
-            }
-        }
+        let (config, revision) = self.configuration_snapshot()?;
         let mut jobs = tokio::task::JoinSet::new();
         let enabled = config.enabled;
         for (index, connection) in config.connections.into_iter().enumerate() {
+            let host = self.clone();
             jobs.spawn(async move {
-                let mut row = ConnectionModels {
-                    connection_id: connection.id.clone(),
-                    models: Vec::new(),
-                    error: None,
-                };
-                if enabled && connection.enabled {
-                    match provider::Provider::new(&connection, String::new(), 256) {
-                        Ok(provider) => match provider.models().await {
-                            Ok(models) => row.models = models,
-                            Err(error) => row.error = Some(error),
-                        },
-                        Err(error) => row.error = Some(error),
-                    }
-                }
+                let row = host
+                    .connection_models(connection, enabled, revision, refresh)
+                    .await;
                 (index, row)
             });
         }
         let mut rows = Vec::new();
         while let Some(result) = jobs.join_next().await {
-            rows.push(result.map_err(|_| "Could not discover AI models.")?)
+            rows.push(result.map_err(|_| "Could not discover AI models.")?);
         }
         rows.sort_by_key(|(index, _)| *index);
-        let mut count = 0;
-        let connections = rows
-            .into_iter()
-            .map(|(_, mut row)| {
-                if count + row.models.len() > collagene_chat_protocol::MAX_MODELS {
-                    row.models.clear();
-                    row.error =
-                        Some("The configured connections advertise too many models.".into());
-                }
-                count += row.models.len();
-                row
-            })
-            .collect();
-        if self
-            .config
-            .read()
-            .map_err(|_| "AI settings are unavailable.")?
-            .revision
-            != revision
-        {
+        if self.configuration_snapshot()?.1 != revision {
             return Err("AI connections changed. Refresh the model list.".into());
         }
-        let catalog = ModelCatalog { connections };
-        *cached = Some(CachedModels {
+        Ok((
+            ModelCatalog {
+                connections: rows.into_iter().map(|(_, row)| row).collect(),
+            },
             revision,
-            at: Instant::now(),
-            catalog: catalog.clone(),
-        });
-        Ok((catalog, revision))
+        ))
+    }
+    async fn connection_models(
+        &self,
+        connection: Connection,
+        enabled: bool,
+        revision: u64,
+        refresh: bool,
+    ) -> ConnectionModels {
+        if !refresh {
+            let cached = self.models.lock().await;
+            if let Some(row) = cached.get(&connection.id).filter(|row| {
+                row.revision == revision && row.at.elapsed() < Duration::from_secs(300)
+            }) {
+                return row.row.clone();
+            }
+        }
+        let mut row = ConnectionModels {
+            connection_id: connection.id.clone(),
+            models: Vec::new(),
+            error: None,
+        };
+        if enabled && connection.enabled {
+            let result = async {
+                let connection = self.resolve_connection(connection).await?;
+                provider::Provider::new(&connection, String::new(), 256)?
+                    .models()
+                    .await
+            }
+            .await;
+            match result {
+                Ok(models) => row.models = models,
+                Err(error) => row.error = Some(error),
+            }
+        }
+        let mut cached = self.models.lock().await;
+        if let Ok((current, current_revision)) = self.configuration_snapshot() {
+            if current_revision == revision {
+                // Repeated lab edits must not accumulate removed provider IDs.
+                cached.retain(|id, _| current.connections.iter().any(|entry| &entry.id == id));
+                cached.insert(
+                    row.connection_id.clone(),
+                    CachedModels {
+                        revision,
+                        at: Instant::now(),
+                        row: row.clone(),
+                    },
+                );
+            }
+        }
+        row
+    }
+    async fn resolve_connection(&self, connection: Connection) -> Result<Connection, String> {
+        if connection.kind == collagene_chat_protocol::ConnectionKind::ChatGpt {
+            self.credentials
+                .as_ref()
+                .ok_or("ChatGPT account is unavailable.")?
+                .connection(&connection.id)
+                .await
+        } else {
+            Ok(connection)
+        }
     }
     async fn selected_provider(
         &self,
@@ -169,30 +213,21 @@ impl Host {
         choice
             .validate()
             .map_err(|_| "Choose an available AI model.".to_owned())?;
-        let (catalog, revision) = self.model_catalog(false).await?;
-        let state = self
-            .config
-            .read()
-            .map_err(|_| "AI settings are unavailable.")?;
-        if state.revision != revision {
-            return Err("AI connections changed. Refresh the model list.".into());
-        }
-        if !state.config.enabled {
+        let (config, revision) = self.configuration_snapshot()?;
+        if !config.enabled {
             return Err("AI chat is disabled. Enable it in Settings → AI.".into());
         }
-        let connection = state
-            .config
+        let connection = config
             .connections
-            .iter()
-            .find(|c| c.id == choice.connection_id && c.enabled)
+            .into_iter()
+            .find(|connection| connection.id == choice.connection_id && connection.enabled)
             .ok_or("The selected AI connection is unavailable.")?;
-        let row = catalog
-            .connections
-            .iter()
-            .find(|c| c.connection_id == choice.connection_id)
-            .ok_or("The selected AI connection is unavailable.")?;
-        if let Some(error) = &row.error {
-            return Err(error.clone());
+        // A question about one model must not discover or refresh unrelated providers.
+        let row = self
+            .connection_models(connection.clone(), true, revision, false)
+            .await;
+        if let Some(error) = row.error {
+            return Err(error);
         }
         if !row.models.contains(&choice.model) {
             return Err(
@@ -200,7 +235,11 @@ impl Host {
                     .into(),
             );
         }
-        provider::Provider::new(connection, choice.model.clone(), max_tokens)
+        let connection = self.resolve_connection(connection).await?;
+        if self.configuration_snapshot()?.1 != revision {
+            return Err("AI connections changed. Refresh the model list.".into());
+        }
+        provider::Provider::new(&connection, choice.model.clone(), max_tokens)
             .map(|provider| provider.with_validity(self.validity.clone()))
     }
     pub async fn test_connection(&self, selection: ModelChoice) -> Response {

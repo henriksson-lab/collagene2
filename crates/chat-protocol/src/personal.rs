@@ -19,5 +19,5 @@ pub struct PersonalSettings {
     pub notice: Option<String>,
 }
 fn accounts<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<ChatGptAccount>, D::Error> {
-    bounded_rows::<D, ChatGptAccount, 8>(d)
+    bounded_rows::<D, ChatGptAccount, MAX_CHATGPT_ACCOUNTS>(d)
 }

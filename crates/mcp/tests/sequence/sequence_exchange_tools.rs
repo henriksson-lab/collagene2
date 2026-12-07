@@ -110,11 +110,14 @@ async fn gcg_and_lower_xml_use_explicit_profiles_and_preserve_session_sources() 
     )
     .await;
     let native = call(&c, "export_document", document(&lower)).await;
-    let m = collagene_core::protocol::load_document(&bytes(&c, &native).await).unwrap();
+    let package =
+        collagene_core::protocol::document::NativeDocument::load(&bytes(&c, &native).await)
+            .unwrap();
+    let m = &package.molecule;
     assert_eq!(m.sequence.as_str(), "AGCA");
     assert_eq!(m.metadata["source:legacy:chemistry_unmapped"], "true");
     assert_eq!(
-        collagene_core::formats::original::original_legacy_bytes(&m).unwrap(),
+        collagene_core::formats::original::original_legacy_bytes(m, &package.sources).unwrap(),
         xml.as_bytes()
     );
     reject(

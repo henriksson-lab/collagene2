@@ -726,7 +726,7 @@ pub fn import_bytes(bytes: &[u8], profile: Profile) -> Result<ImportReport, Erro
     if let Some(last) = ranges.last_mut() {
         last.end = bytes.len();
     }
-    let mut report = ImportReport { molecules:Vec::new(),warnings:vec!["Protein annotations imported as documentary data. Exact source records retained; unmodeled headers remain in the original attachment.".into()] };
+    let mut report = ImportReport { sources: Default::default(), molecules:Vec::new(),warnings:vec!["Protein annotations imported as documentary data. Exact source records retained; unmodeled headers remain in the original attachment.".into()] };
     for range in ranges {
         if range.len() > MAX_RECORD_BYTES {
             return Err(Error::TooLarge);

@@ -33,6 +33,7 @@ impl Registration {
     }
     pub fn validate(&self) -> Result<(), String> {
         if !wire::valid_id(&self.id)
+            || !self.id.starts_with("chatgpt-")
             || self.label.len() > 96
             || self.client_id.len() > 256
             || self.subject.len() > 256

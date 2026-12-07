@@ -338,9 +338,7 @@ impl Trace {
                 .to_hex()
                 .to_string(),
         );
-        if crate::protocol::save_document(&molecule)?.len() > MAX_IMPORT_BYTES {
-            return Err(Error::TooLarge);
-        }
+        crate::protocol::validate_document(&molecule)?;
         Ok(molecule)
     }
     /// Explicit view transformation; original bytes, source hash and raw metadata stay unchanged.

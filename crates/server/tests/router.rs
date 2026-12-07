@@ -1575,6 +1575,7 @@ impl collagene_source_gateway::Backend for FixtureSource {
             std::future::pending::<()>().await;
         }
         Ok(collagene_core::formats::sequence::ImportReport {
+            sources: Default::default(),
             molecules: vec![
                 collagene_model::Molecule::dna(
                     "Fixture only",

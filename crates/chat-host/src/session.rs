@@ -61,10 +61,8 @@ impl Session {
                 .iter()
                 .map(|source| (source.alias.as_str(), &source.molecule)),
         ) {
-            let bytes = collagene_core::protocol::save_document(molecule)
-                .map_err(|error| error.to_string())?;
             let result = server
-                .preload_document_bytes(&bytes)
+                .preload_molecules(vec![molecule.clone()])
                 .map_err(|error| errors::rejected("prepare_source", &error.message))?;
             let summary = result
                 .structured_content

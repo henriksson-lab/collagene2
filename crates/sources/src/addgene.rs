@@ -374,7 +374,7 @@ impl AddgeneCatalog {
             report.warnings.push("This Addgene record is explicitly partial; it is not a complete plasmid reference.".into());
         }
         report.warnings.push("Addgene deposited/verified and full/partial categories are retained as provider assertions, not independent experimental verification.".into());
-        collagene_core::protocol::save_document(molecule).map_err(|_| SourceError::TooLarge)?;
+        collagene_core::protocol::validate_document(molecule).map_err(|_| SourceError::TooLarge)?;
         Ok(report)
     }
 }

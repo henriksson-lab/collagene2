@@ -181,6 +181,7 @@ pub(crate) struct WorkspaceUpload {
 }
 #[derive(Default)]
 pub(crate) struct Store {
+    pub(crate) original_sources: collagene_core::formats::original::source::Files,
     pub(crate) documents: BTreeMap<String, Molecule>,
     pub(crate) plans: BTreeMap<String, StoredPlan>,
     pub(crate) artifacts: BTreeMap<String, Artifact>,
@@ -1225,10 +1226,25 @@ impl Session {
         }
         output(response)
     }
+    pub(crate) fn insert_import(
+        &self,
+        report: collagene_core::formats::sequence::ImportReport,
+    ) -> Result<CallToolResult, ErrorData> {
+        report.validate_bounds().map_err(bad)?;
+        self.insert_documents_with_sources(report.molecules, report.warnings, report.sources)
+    }
     pub(crate) fn insert_documents(
         &self,
         molecules: Vec<Molecule>,
         source_warnings: Vec<String>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.insert_documents_with_sources(molecules, source_warnings, BTreeMap::new())
+    }
+    fn insert_documents_with_sources(
+        &self,
+        molecules: Vec<Molecule>,
+        source_warnings: Vec<String>,
+        sources: BTreeMap<String, workspace::WorkspaceAttachment>,
     ) -> Result<CallToolResult, ErrorData> {
         let mut pending = BTreeMap::new();
         let warnings_truncated = source_warnings.len() > 100;
@@ -1242,7 +1258,7 @@ impl Session {
             pending.insert(m.revision(), m);
         }
         let mut store = self.store.lock().unwrap();
-        let mut bytes = 0;
+        let mut bytes = 0usize;
         let mut count = 0;
         for (id, m) in &pending {
             if !store.documents.contains_key(id) {
@@ -1250,12 +1266,47 @@ impl Session {
                 count += 1;
             }
         }
+        for (hash, file) in &sources {
+            if let Some(old) = store.original_sources.get(hash) {
+                if old.kind != file.kind
+                    || old.media_type != file.media_type
+                    || old.bytes != file.bytes
+                {
+                    return Err(bad("Original file conflicts with retained session data"));
+                }
+            } else {
+                bytes = bytes
+                    .checked_add(
+                        file.bytes
+                            .len()
+                            .saturating_add(hash.len())
+                            .saturating_add(file.kind.len())
+                            .saturating_add(file.name.len())
+                            .saturating_add(file.media_type.len())
+                            .saturating_add(128),
+                    )
+                    .ok_or_else(|| bad("Original file budget exceeded"))?;
+            }
+        }
+        if store
+            .original_sources
+            .keys()
+            .chain(sources.keys())
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+            > workspace::MAX_ATTACHMENTS
+        {
+            return Err(bad("Original file count exceeded"));
+        }
         if store.documents.len() + count > MAX_DOCUMENT_REVISIONS {
             return Err(bad("at most 10000 session document revisions"));
         }
         store.reserve(bytes)?;
         let result: Vec<_> = pending.iter().map(|(id, m)| summary(id, m)).collect();
         store.documents.extend(pending);
+        for (hash, file) in sources {
+            store.original_sources.entry(hash).or_insert(file);
+        }
         output(
             json!({"documents":result,"persistence":"session only","warnings":warnings,"warnings_truncated":warnings_truncated}),
         )

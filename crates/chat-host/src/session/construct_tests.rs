@@ -108,3 +108,25 @@ async fn native_construct_tool_retains_independent_target_and_canonical_workflow
     assert!(session.take_proposal().is_none());
     assert!(session.execute("plan_construct", json!({"name":"bad","inputs":[],"product":{"kind":"edit","backbone":"current","region":{"kind":"range","start":40,"end":60},"insert":[]}})).await.is_err());
 }
+
+#[tokio::test]
+async fn scientific_session_accepts_original_source_bindings_without_raw_project_assets() {
+    let mut molecule = Molecule::dna(
+        "Imported source",
+        "ATGGCTTAA",
+        collagene_model::Topology::Circular,
+    )
+    .unwrap();
+    let original = &mut molecule.metadata;
+    original.insert("legacy:format".into(), "collagene-xml".into());
+    original.insert("legacy:source_blake3".into(), "a".repeat(64));
+    original.insert("legacy:record_index".into(), "0".into());
+    assert!(collagene_core::protocol::save_document(&molecule).is_err());
+    let session = session(&molecule, &[]).await;
+    let read = session
+        .execute("read_sequence_region", json!({"start":0,"end":9}))
+        .await
+        .unwrap();
+    assert_eq!(read["sequence"], "ATGGCTTAA");
+    assert_eq!(read["document"], session.document);
+}

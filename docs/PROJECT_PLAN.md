@@ -1,6 +1,6 @@
 # Collagene 2 product and architecture plan
 
-Current implementation priorities updated: 5 December 2026.
+Current implementation priorities updated: 7 December 2026.
 
 Current internal versions are being updated in the active implementation batch;
 source constants and the integration record are authoritative. Unsupported
@@ -16,6 +16,28 @@ The foundation comprises shared `collagene-model` document/location types, a nat
 
 This is the single current implementation plan. Product scope, current work and
 validation evidence are kept separate; dated execution histories are not pending tasks.
+
+## Implemented technical-debt batch (7 December 2026)
+
+The [parallel source review](audits/technical-debt-2026-12-07.md) records nine
+confirmed findings against `abead1d`. R1–R9 are implemented in the coordinated
+batch; focused native/WASM integration verification is in progress. Earlier
+completed batches below remain completed.
+
+| Workstream | Findings | Implementation |
+| --- | --- | --- |
+| Personal AI correctness and runtime | R2, R3, R6 | Admit completed sign-ins atomically, unify aggregate connection bounds/ownership, retain owner-scoped discovery caches, and refresh only needed credentials. |
+| Scientific workflow ownership | R1, R7 | Remove every method's recipes when a component is deleted; reuse fresh reconstruction for workflow-only protocol export without a fake comparison target. |
+| History ownership | R4 | Acquire exclusive writer ownership before recovering interrupted conversations. |
+| Frontend lifecycle | R5, R9 | Keep read-only settings navigation from cancelling chat; defer initial discovery until AI is opened. |
+| Original-project import ownership | R8 | Retain an original Collagene project once per import package with explicit record bindings. |
+
+The implementation uses direct current-format updates: native documents version
+2, worker messages 172, chat messages 9, URL-source messages 3, scientific reports
+`science-55`, and publication closure `library-document-closure-6`. Unsupported
+versions are rejected. Existing databases and preview authentication settings
+are preserved. Layout limits pass; the existing App ownership warning remains
+tracked below. Existing scope exclusions remain unchanged.
 
 ## Implemented audit batch (5 December 2026)
 

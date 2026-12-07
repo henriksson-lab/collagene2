@@ -233,7 +233,7 @@ impl FeatureLibrary {
     pub fn add_feature(&mut self, source: &Molecule, index: usize) -> Result<String, Error> {
         self.validate()?;
         source.validate()?;
-        crate::protocol::save_document(source)?;
+        crate::protocol::validate_document(source)?;
         if source.sequence.alphabet() != Alphabet::Dna {
             return Err(Error::Unsupported(
                 "feature-library templates currently require DNA".into(),

@@ -1324,6 +1324,9 @@ dependencies = [
 name = "collagene-chat-history"
 version = "0.0.5"
 dependencies = [
+ "cap-fs-ext",
+ "cap-std",
+ "fs2",
  "rusqlite",
  "serde",
  "serde_json",

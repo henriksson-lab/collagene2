@@ -38,7 +38,7 @@ impl StepAttempt {
     #[allow(clippy::too_many_arguments)]
     pub fn run(
         plan: &DesignPlan,
-        target: &Molecule,
+        target: Option<&Molecule>,
         index: usize,
         plan_hash: &str,
         producer_revision: &str,
@@ -1123,7 +1123,13 @@ impl StepAttempt {
                         crate::cloning::topo::run_preparation::Task::Check {
                             request: request.clone(),
                             selection: selection.clone(),
-                            target: target.clone(),
+                            target: target
+                                .ok_or_else(|| {
+                                    Error::Format(
+                                        "CheckedTopo requires an independent target.".into(),
+                                    )
+                                })?
+                                .clone(),
                             policy: policy.clone(),
                         }
                     } else {

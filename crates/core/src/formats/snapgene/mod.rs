@@ -772,6 +772,7 @@ pub fn import_with_topology(
         ));
     }
     Ok(ImportReport {
+        sources: Default::default(),
         molecules: vec![molecule],
         warnings: warnings.into_iter().collect(),
     })

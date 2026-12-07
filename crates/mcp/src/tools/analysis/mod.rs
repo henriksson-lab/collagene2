@@ -1330,9 +1330,7 @@ impl CollageneServer {
         self.compute(move || {
             let report =
                 oligo_formats::import_fastq(args.text.as_bytes(), args.encoding).map_err(bad)?;
-            server
-                .session
-                .insert_documents(report.molecules, report.warnings)
+            server.session.insert_import(report)
         })
         .await
     }

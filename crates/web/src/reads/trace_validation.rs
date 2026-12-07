@@ -76,7 +76,7 @@ fn consensus_document(
     );
     document.metadata.insert("duplex_model".into(),"Support-only reference DNA; physical strand/end chemistry is unavailable. Reconstruct the original source graph for physical operations.".into());
     document.metadata.insert("read_validation:note".into(),"Support-only reference-coordinate consensus. N denotes uncovered, low/unknown confidence, unresolved placement, deletion or insufficient support; IUPAC can indicate conflicting eligible calls. Reference annotations are not copied. Retain original read documents/attachments and the independent reference; this is not experimental sample confirmation or physical chemistry.".into());
-    collagene_core::protocol::save_document(&document).map_err(|e| e.to_string())?;
+    collagene_core::protocol::validate_document(&document).map_err(|e| e.to_string())?;
     Ok(document)
 }
 

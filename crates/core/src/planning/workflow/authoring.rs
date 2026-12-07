@@ -119,22 +119,15 @@ fn consumers(workflow: &Workflow, index: usize) -> Vec<usize> {
 pub fn execute(request: &Request) -> Result<Report, String> {
     let workflow = request.apply()?;
     workflow.validate_manual_target()?;
-    // This comparison reference is used only to execute the graph. Neither its
-    // agreement nor aggregate target status is published as design acceptance.
-    let comparison = if workflow.builder_enabled() {
-        workflow.target()?
-    } else {
-        workflow
-            .plan
-            .inputs
-            .first()
-            .ok_or("Collect a source first.")?
-            .molecule
-            .clone()
-    };
     let mut plan = workflow.plan.clone();
-    plan.target_revision = comparison.revision();
-    let evaluation = crate::verification::engine::verify_with_tracked(&plan, &comparison);
+    let evaluation = if workflow.builder_enabled() {
+        let target = workflow.target()?;
+        plan.target_revision = target.revision();
+        crate::verification::engine::verify_with_tracked(&plan, &target)
+    } else {
+        plan.target_revision.clear();
+        crate::verification::engine::reconstruct_with_tracked(&plan)
+    };
     let steps = workflow
         .plan
         .steps
@@ -242,6 +235,37 @@ mod tests {
         changed.workflow.plan.inputs[0].revision =
             changed.workflow.plan.inputs[0].molecule.revision();
         assert!(report.validate_for(&changed).is_err());
+    }
+    #[test]
+    fn manual_graph_inspection_neither_invents_nor_requires_a_comparison_target() {
+        let mut workflow = branched();
+        workflow.builder = None;
+        workflow.plan.target_revision = "f".repeat(64);
+        crate::verification::engine::take_target_comparison_count();
+        let report = execute(&Request {
+            workflow,
+            edit: Edit::Inspect,
+        })
+        .unwrap();
+        assert_eq!(
+            crate::verification::engine::take_target_comparison_count(),
+            0
+        );
+        assert!(
+            report
+                .steps
+                .iter()
+                .all(|step| step.state == "Reconstructed")
+        );
+        let mut empty = Workflow::new("Unfinished manual graph".into());
+        empty.builder = None;
+        let report = execute(&Request {
+            workflow: empty,
+            edit: Edit::Inspect,
+        })
+        .unwrap();
+        assert!(report.steps.is_empty());
+        assert!(report.workflow.plan.inputs.is_empty());
     }
     #[test]
     fn manual_replacement_disables_builder_and_refuses_unavailable_intermediate() {

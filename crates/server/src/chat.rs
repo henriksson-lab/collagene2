@@ -265,7 +265,8 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
         | chat::Request::StartChatGpt { .. }
         | chat::Request::PollChatGpt { .. }
         | chat::Request::CancelChatGpt { .. }
-        | chat::Request::DisconnectChatGpt { .. } => chat::Response::Failed {
+        | chat::Request::DisconnectChatGpt { .. }
+        | chat::Request::RemoveChatGpt { .. } => chat::Response::Failed {
             message: "Personal AI settings are unavailable.".into(),
         },
         chat::Request::Settings => chat::Response::Settings(state.0.chat.host.settings()),
@@ -310,8 +311,7 @@ pub(super) async fn request(State(state): State<ServerState>, request: Request<B
         }
         chat::Request::TestConnection { selection } => {
             if member.role != collagene_lab_library::collaboration::Role::Maintainer
-                && !selection.connection_id.starts_with("personal-")
-                && !selection.connection_id.starts_with("chatgpt-")
+                && !host.is_personal_connection(&selection.connection_id)
             {
                 return rejection(StatusCode::FORBIDDEN);
             }

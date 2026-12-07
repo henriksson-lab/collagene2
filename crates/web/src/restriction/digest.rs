@@ -1021,6 +1021,7 @@ pub fn DigestPanel(
                     let artifact = crate::io::native_files::export(
                         product.molecule.clone(),
                         formats::file_service::ExportProfile::Text(formats::TextFormat::GenBank),
+                        Default::default(),
                     )
                     .await?;
                     let mut findings = product.findings;

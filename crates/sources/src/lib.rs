@@ -755,7 +755,7 @@ fn annotate_canonical(
             m.metadata.insert("source:accession_version".into(), actual);
         }
         // Imported evidence and provenance must still fit a native document payload.
-        collagene_core::protocol::save_document(m).map_err(|_| SourceError::TooLarge)?;
+        collagene_core::protocol::validate_document(m).map_err(|_| SourceError::TooLarge)?;
     }
     if format == DownloadFormat::Fasta {
         report.warnings.push("FASTA does not declare sequence lengths; transport completion does not establish biological completeness. Original record bytes were retained.".into());

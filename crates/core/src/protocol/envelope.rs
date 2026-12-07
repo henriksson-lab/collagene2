@@ -10,6 +10,7 @@ fn current_version(magic: &[u8; 4]) -> u16 {
     match magic {
         b"CGQ\0" | b"CGR\0" => WORKER_SCHEMA_VERSION,
         b"CGP\0" => CANDIDATE_SCHEMA_VERSION,
+        b"CG2\0" => 2,
         _ => 1,
     }
 }
@@ -60,6 +61,14 @@ impl postcard::ser_flavors::Flavor for PayloadCount {
     fn finalize(self) -> Result<usize, postcard::Error> {
         Ok(self.bytes)
     }
+}
+pub(super) fn payload_size<T: Serialize>(value: &T, limit: usize) -> Result<usize, Error> {
+    postcard::serialize_with_flavor(value, PayloadCount { bytes: 0, limit }).map_err(|error| {
+        match error {
+            postcard::Error::SerializeBufferFull => Error::TooLarge,
+            _ => Error::Format(error.to_string()),
+        }
+    })
 }
 pub(crate) fn encode<T: Serialize>(magic: &[u8; 4], value: &T) -> Result<Vec<u8>, Error> {
     encode_with_limit(magic, value, MAX_IMPORT_BYTES)

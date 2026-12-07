@@ -334,6 +334,7 @@ pub fn import_gcg(bytes: &[u8], options: &ImportOptions) -> Result<ImportReport,
         );
     }
     Ok(ImportReport {
+        sources: Default::default(),
         molecules: vec![m],
         warnings,
     })

@@ -266,17 +266,15 @@ fn regenerated_current_edits_preserve_original_source_bytes_without_replaying_ol
     let mut original = header(1, false, "ACGT", "Original note");
     original[4] = 91;
     original.extend_from_slice(&[77, 1, b'0', 1, b'0', 0]);
-    let imported = legacy_formats::import_xdna(&original, "Original filename")
-        .unwrap()
-        .molecules
-        .remove(0);
+    let mut imported_report = legacy_formats::import_xdna(&original, "Original filename").unwrap();
+    let imported = imported_report.molecules.remove(0);
     let current = imported.replace(1, 2, "TT").unwrap();
     assert_eq!(current.sequence.as_str(), "ATTGT");
     let unchanged = current.clone();
     let report = x::export_xdna(&current, Policy::AllowOmissions).unwrap();
     assert_eq!(current, unchanged);
     assert_eq!(
-        legacy_formats::original_legacy_bytes(&current).unwrap(),
+        legacy_formats::original_legacy_bytes(&current, &imported_report.sources).unwrap(),
         original
     );
     assert_eq!(report.bytes[4], 0);

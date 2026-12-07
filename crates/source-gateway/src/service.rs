@@ -812,6 +812,7 @@ mod tests {
             _token: Option<String>,
         ) -> Result<ImportReport, SourceError> {
             Ok(ImportReport {
+                sources: Default::default(),
                 molecules: vec![
                     Molecule::dna("Imported original", "ACGT", Topology::Linear).unwrap(),
                 ],

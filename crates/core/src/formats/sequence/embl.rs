@@ -532,6 +532,7 @@ pub fn import_embl(text: &str) -> Result<ImportReport, Error> {
     }
     warnings.push("Original EMBL records are retained individually in native metadata. Common INSDC features/qualifiers are interpreted; retained reference/header text is not an editable submission model.".into());
     Ok(ImportReport {
+        sources: Default::default(),
         molecules,
         warnings,
     })

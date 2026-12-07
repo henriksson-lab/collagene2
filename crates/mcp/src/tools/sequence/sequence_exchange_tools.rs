@@ -109,14 +109,19 @@ pub fn import_file(
             }
             let trace = traces::import_trace(&bytes)?;
             Ok(formats::ImportReport {
+                sources: Default::default(),
                 molecules: vec![trace.attached_molecule()?],
                 warnings: trace.warnings,
             })
         }
-        SequenceFileFormat::NativeDocument => Ok(formats::ImportReport {
-            molecules: vec![protocol::load_document(&bytes)?],
-            warnings: vec![],
-        }),
+        SequenceFileFormat::NativeDocument => {
+            let document = protocol::document::NativeDocument::load(&bytes)?;
+            Ok(formats::ImportReport {
+                molecules: vec![document.molecule],
+                sources: document.sources,
+                warnings: vec![],
+            })
+        }
     }
 }
 #[derive(Debug, Clone, Deserialize, JsonSchema)]

@@ -290,9 +290,10 @@ pub(crate) fn ImportDialogs(
                         }
                         match result {
                             Ok(report) => {
-                                match session.add_documents(report.molecules) {
+                                let notice = report.warnings.join(" ");
+                                match session.add_import(report) {
                                     Ok(()) => {
-                                        message.set(report.warnings.join(" "));
+                                        message.set(notice);
                                         pending_fastq.set(None);
                                         modal.set("");
                                         panel.set("reads");
@@ -419,11 +420,12 @@ pub(crate) fn ImportDialogs(
                         }
                         match result {
                             Ok(report) => {
-                                if let Err(error) = session.add_documents(report.molecules) {
+                                let notice = report.warnings.join(" ");
+                                if let Err(error) = session.add_import(report) {
                                     modal_error.set(error);
                                     return;
                                 }
-                                message.set(report.warnings.join(" "));
+                                message.set(notice);
                                 modal.set("");
                                 import_text.set(String::new());
                             }
@@ -445,8 +447,9 @@ pub(crate) fn ImportDialogs(
                                 .into(),
                         );
                     }
-                    session.add_documents(report.molecules)?;
-                    message.set(report.warnings.join(" "));
+                    let notice = report.warnings.join(" ");
+                    session.add_import(report)?;
+                    message.set(notice);
                     modal.set("");
                     Ok(())
                 })
@@ -500,7 +503,7 @@ pub(crate) fn ImportDialogs(
                                 guard
                                 on_import=Callback::new(move |report: formats::ImportReport| {
                                     let notice = report.warnings.join(" ");
-                                    session.add_documents(report.molecules)?;
+                                    session.add_import(report)?;
                                     message.set(notice);
                                     modal.set("");
                                     pending_compat_import.set(None);

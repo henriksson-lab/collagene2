@@ -121,7 +121,8 @@ pub fn review_payload(payload: &wire::Payload) -> Result<PublicationReview, Erro
     payload.validate().map_err(|_| Error::Wire)?;
     let inventory = match payload.kind {
         wire::PayloadKind::NativeDocument => {
-            protocol::load_document(payload.bytes.as_slice()).map_err(|_| Error::Native)?;
+            protocol::document::NativeDocument::load(payload.bytes.as_slice())
+                .map_err(|_| Error::Native)?;
             None
         }
         wire::PayloadKind::CloningWorkflow => {
@@ -207,14 +208,14 @@ fn document_publication_scope_in_batch(
         wire::PayloadKind::NativeDocument | wire::PayloadKind::CloningWorkflow
     ) {
         review_payload(payload)?;
-        let molecules = payload_molecules(payload)?;
+        let frames = payload_records(payload)?;
         if let Some(sources) = sources {
             sources
-                .validate(molecules.iter())
+                .validate(frames.iter().flat_map(RecordFrame::records))
                 .map_err(|_| Error::PublicationScope)?;
         } else {
-            collagene_library_sharing::original_sources::PublicationSources::from_molecules(
-                molecules.iter(),
+            collagene_library_sharing::original_sources::PublicationSources::from_records(
+                frames.iter().flat_map(RecordFrame::records),
             )
             .map_err(|_| Error::PublicationScope)?;
         }
@@ -265,55 +266,88 @@ fn document_publication_scope_in_batch(
     PublicationScope::document_closure(access, &review, &permitted).map(Some)
 }
 
-fn payload_molecules(payload: &wire::Payload) -> Result<Vec<collagene_model::Molecule>, Error> {
+/// A payload owns its original files once; records borrow that exact source map.
+struct RecordFrame {
+    molecules: Vec<collagene_model::Molecule>,
+    sources: collagene_core::formats::original::source::Files,
+}
+impl RecordFrame {
+    fn records(
+        &self,
+    ) -> impl Iterator<
+        Item = (
+            &collagene_model::Molecule,
+            &collagene_core::formats::original::source::Files,
+        ),
+    > {
+        self.molecules
+            .iter()
+            .map(|molecule| (molecule, &self.sources))
+    }
+}
+fn payload_records(payload: &wire::Payload) -> Result<Vec<RecordFrame>, Error> {
     Ok(match payload.kind {
         wire::PayloadKind::NativeDocument => {
-            vec![protocol::load_document(payload.bytes.as_slice()).map_err(|_| Error::Native)?]
+            let native = protocol::document::NativeDocument::load(payload.bytes.as_slice())
+                .map_err(|_| Error::Native)?;
+            vec![RecordFrame {
+                molecules: vec![native.molecule],
+                sources: native.sources,
+            }]
         }
-        wire::PayloadKind::WorkspaceArchive => workspace::load_workspace(payload.bytes.as_slice())
-            .map_err(|_| Error::Native)?
-            .revisions
-            .into_values()
-            .collect(),
+        wire::PayloadKind::WorkspaceArchive => {
+            let frame =
+                workspace::load_workspace(payload.bytes.as_slice()).map_err(|_| Error::Native)?;
+            vec![RecordFrame {
+                molecules: frame.revisions.into_values().collect(),
+                sources: frame.attachments,
+            }]
+        }
         wire::PayloadKind::CloningWorkflow => {
             let workflow =
                 collagene_core::planning::workflow::Workflow::decode(payload.bytes.as_slice())
                     .map_err(|_| Error::Native)?;
-            let mut molecules = workflow
-                .plan
-                .inputs
-                .into_iter()
-                .map(|input| input.molecule)
-                .collect::<Vec<_>>();
+            let mut frames = vec![RecordFrame {
+                molecules: workflow
+                    .plan
+                    .inputs
+                    .into_iter()
+                    .map(|input| input.molecule)
+                    .collect(),
+                sources: Default::default(),
+            }];
             if let Some(context) = workflow.source_context {
-                molecules.extend(context.revisions.into_values());
+                frames.push(RecordFrame {
+                    molecules: context.revisions.into_values().collect(),
+                    sources: context.attachments,
+                });
             }
-            molecules
+            frames
         }
     })
 }
 fn tree_sources(
     documents: &[wire::TreeDocument],
 ) -> Result<collagene_library_sharing::original_sources::PublicationSources, Error> {
-    let mut molecules = Vec::new();
+    let mut frames = Vec::new();
     let mut expanded = 0usize;
     for document in documents {
-        for molecule in payload_molecules(&document.payload)? {
+        for frame in payload_records(&document.payload)? {
             expanded = expanded
                 .checked_add(
                     collagene_core::encoding::bounded_json::size(
-                        &molecule,
+                        &(&frame.molecules, &frame.sources),
                         wire::MAX_ARCHIVE_BYTES,
                     )
                     .map_err(|_| Error::Native)?,
                 )
                 .filter(|size| *size <= wire::MAX_ARCHIVE_BYTES)
                 .ok_or(Error::PublicationScope)?;
-            molecules.push(molecule);
+            frames.push(frame);
         }
     }
     collagene_library_sharing::original_sources::PublicationSources::from_reviewed_source_batch(
-        molecules.iter(),
+        frames.iter().flat_map(RecordFrame::records),
     )
     .map_err(|_| Error::PublicationScope)
 }

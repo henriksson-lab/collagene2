@@ -93,7 +93,7 @@ fn failed_event_keeps_incomplete_terminal_pending_until_it_can_commit() {
 #[tokio::test(flavor = "current_thread")]
 async fn recording_and_flush_wait_do_not_block_the_async_runtime() {
     let store = Store::in_memory().unwrap();
-    let writer = Writer::start(store.clone()).unwrap();
+    let writer = Writer::start(store.clone(), None).unwrap();
     let (release, holder) = hold_database(store.clone());
     let turn = writer.begin("owner", "nonblocking", json!({})).unwrap();
     turn.event("source", json!({"order":1})).unwrap();
@@ -124,7 +124,7 @@ async fn recording_and_flush_wait_do_not_block_the_async_runtime() {
 #[test]
 fn writer_repairs_terminal_failure_without_restarting_or_losing_ownership() {
     let store = Store::in_memory().unwrap();
-    let writer = Writer::start(store.clone()).unwrap();
+    let writer = Writer::start(store.clone(), None).unwrap();
     let turn = writer.begin("owner", "repair", json!({})).unwrap();
     flush(&writer);
     terminal_trigger(&store, true);
@@ -160,7 +160,7 @@ fn writer_repairs_terminal_failure_without_restarting_or_losing_ownership() {
 #[test]
 fn saturated_event_queue_keeps_reserved_terminal_and_cancellation_slots() {
     let store = Store::in_memory().unwrap();
-    let writer = Writer::start(store.clone()).unwrap();
+    let writer = Writer::start(store.clone(), None).unwrap();
     let (release, holder) = hold_database(store.clone());
     let turn = writer.begin("owner", "saturation", json!({})).unwrap();
     let clone = turn.clone();
@@ -188,7 +188,7 @@ fn saturated_event_queue_keeps_reserved_terminal_and_cancellation_slots() {
 #[test]
 fn queue_is_bounded_by_retained_bytes_and_admitted_turns() {
     let store = Store::in_memory().unwrap();
-    let writer = Writer::start(store.clone()).unwrap();
+    let writer = Writer::start(store.clone(), None).unwrap();
     let (release, holder) = hold_database(store.clone());
     let turn = writer.begin("owner", "bytes", json!({})).unwrap();
     turn.event("source", Value::String("A".repeat(12 << 20)))
@@ -221,4 +221,98 @@ fn queue_is_bounded_by_retained_bytes_and_admitted_turns() {
     assert_eq!(store.list(&Filter::default()).unwrap().len(), MAX_TURNS + 1);
     let reserved = String::with_capacity(MAX_EVENT_BYTES + 1);
     assert!(payload_charge(&Value::String(reserved), MAX_EVENT_BYTES).is_err());
+}
+
+struct PrivateRoot(std::path::PathBuf);
+impl PrivateRoot {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!(
+            "collagene-history-owner-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        builder.create(&path).unwrap();
+        Self(path)
+    }
+}
+impl Drop for PrivateRoot {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn wait_for_writer_release(root: &std::path::Path) -> std::fs::File {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        if let Ok(lock) = Store::writer_lock(root) {
+            return lock;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "writer did not release ownership"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn another_writer_cannot_recover_live_turns_and_abandoned_turns_recover_after_release() {
+    let root = PrivateRoot::new();
+    let writer = Writer::open(&root.0).unwrap();
+    let turn = writer.begin("owner", "live", json!({})).unwrap();
+    turn.event("question", json!({"text":"still recording"}))
+        .unwrap();
+    flush(&writer);
+    let reader = Store::open(&root.0).unwrap();
+    assert_eq!(statuses(&reader), vec!["running"]);
+    assert!(Writer::open(&root.0).is_err());
+    assert_eq!(statuses(&reader), vec!["running"]);
+    turn.event("answer", json!({"text":"not interrupted"}))
+        .unwrap();
+    turn.finish(Status::Complete);
+    flush(&writer);
+    assert_eq!(statuses(&reader), vec!["complete"]);
+
+    // An outstanding queued turn retains its writer even if the host lets go.
+    drop(writer);
+    assert!(Writer::open(&root.0).is_err());
+    drop(turn);
+    let ownership = wait_for_writer_release(&root.0);
+    // Model an abandoned database row left by an unclean previous process exit.
+    reader.with(|db| {
+        db.execute("INSERT INTO turn(story_id,started_at,status,metadata,payload_bytes) SELECT story_id,started_at,'running','{}',0 FROM turn LIMIT 1", [])?;
+        Ok(())
+    }).unwrap();
+    drop(ownership);
+    let recovered = Writer::open(&root.0).unwrap();
+    assert_eq!(statuses(&reader), vec!["complete", "interrupted"]);
+    drop(recovered);
+    drop(wait_for_writer_release(&root.0));
+}
+
+#[cfg(unix)]
+#[test]
+fn writer_lock_rejects_symlinks_and_public_files() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let root = PrivateRoot::new();
+    let target = root.0.join("target");
+    std::fs::write(&target, b"untouched").unwrap();
+    std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let lock = root.0.join("ai-history.writer.lock");
+    symlink(&target, &lock).unwrap();
+    assert!(Writer::open(&root.0).is_err());
+    assert_eq!(std::fs::read(&target).unwrap(), b"untouched");
+    std::fs::remove_file(&lock).unwrap();
+    std::fs::write(&lock, b"").unwrap();
+    std::fs::set_permissions(&lock, std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(Writer::open(&root.0).is_err());
 }

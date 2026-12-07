@@ -126,6 +126,63 @@ impl BuilderMethod {
             _ => None,
         }
     }
+    /// Withdraw every declaration bound to a removed source before its local ID
+    /// can be reused by another captured component.
+    pub fn remove_component(&mut self, id: &str) {
+        use preparation::Preparation;
+        if let Some(preparations) = self.preparations_mut() {
+            preparations.retain(|entry| {
+                entry.component != id
+                    && match &entry.preparation {
+                        Preparation::Anneal { bottom, .. } => bottom != id,
+                        Preparation::Supplied { input, .. } => input != id,
+                        _ => true,
+                    }
+            });
+        }
+        match self {
+            Self::Overlap(settings) if settings.backbone.as_deref() == Some(id) => {
+                settings.backbone = None;
+            }
+            Self::Mutagenesis(settings) if settings.component == id => {
+                settings.component.clear();
+                settings.options = Default::default();
+            }
+            Self::Recombination(settings) => {
+                if settings.sources.iter().any(|source| source == id) {
+                    for source in &mut settings.sources {
+                        if source == id {
+                            source.clear();
+                        }
+                    }
+                    settings.candidate_id = None;
+                    settings.component_id = None;
+                }
+            }
+            Self::Annealing(settings) if settings.top == id || settings.bottom == id => {
+                if settings.top == id {
+                    settings.top.clear();
+                }
+                if settings.bottom == id {
+                    settings.bottom.clear();
+                }
+                settings.candidate_index = None;
+            }
+            Self::Topo(settings) => {
+                let before = settings.sources.len();
+                settings.sources.retain(
+                    |binding| !matches!(&binding.source, Source::Input(source) if source == id),
+                );
+                if settings.sources.len() != before {
+                    settings.preparation = None;
+                    settings.orientation = None;
+                    settings.component = None;
+                    settings.seed = None;
+                }
+            }
+            _ => (),
+        }
+    }
     /// Seed conventional preparations without inventing a restriction-site choice.
     /// Existing recipes and their explicit primer/treatment settings are retained.
     pub fn prepare_components(&mut self, components: &[String]) {
@@ -871,15 +928,7 @@ impl Workflow {
         }
         if self.builder_enabled() {
             self.plan.steps.clear();
-        }
-        if let Some(BuilderMethod::Overlap(settings)) = self
-            .builder
-            .as_mut()
-            .and_then(|builder| builder.method.as_mut())
-        {
-            if settings.backbone.as_deref() == Some(id) {
-                settings.backbone = None;
-            }
+            self.topo_preparations.clear();
         }
         self.components.retain(|c| c.id != id);
         self.plan.inputs.retain(|p| p.id != id);
@@ -887,18 +936,14 @@ impl Workflow {
             builder
                 .arrangement
                 .retain(|p| !matches!(p,Placement::Component {component,..} if component == id));
-            if let Some(settings) = builder
-                .method
-                .as_mut()
-                .and_then(BuilderMethod::ligation_settings_mut)
-            {
-                settings.preparations.retain(|entry| entry.component != id);
+            if let Some(method) = builder.method.as_mut() {
+                method.remove_component(id);
             }
         }
         Ok(())
     }
     /// Checked TOPO acceptance consumes an independently declared target. A
-    /// workflow-only calculation must never substitute its comparison placeholder.
+    /// workflow-only calculation cannot supply an independent target.
     pub fn validate_manual_target(&self) -> Result<(), String> {
         if !self.builder_enabled()
             && self
@@ -961,34 +1006,32 @@ impl Workflow {
         Ok(())
     }
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn request(&self) -> Result<(DesignPlan, Molecule), String> {
+    pub fn request(&self) -> Result<(DesignPlan, Option<Molecule>), String> {
         self.validate()?;
         self.request_context()
     }
     #[cfg(not(target_arch = "wasm32"))]
-    fn request_context(&self) -> Result<(DesignPlan, Molecule), String> {
+    fn request_context(&self) -> Result<(DesignPlan, Option<Molecule>), String> {
         self.validate_manual_target()?;
         self.lab_settings.validate_for_plan(&self.plan)?;
         if self.plan.steps.is_empty() {
             return Err("Add experimental steps first.".into());
         }
         let target = if self.builder_enabled() {
-            self.target()?
+            Some(self.target()?)
         } else {
-            // A valid comparison placeholder lets the same executor reconstruct a
-            // workflow without builder. Its comparison status is never presented.
-            Molecule::dna("Calculation", "A", Topology::Linear).map_err(|e| e.to_string())?
+            None
         };
         let mut plan = self.plan.clone();
         plan.name = self.name.clone();
-        plan.target_revision = target.revision();
+        plan.target_revision = target.as_ref().map(Molecule::revision).unwrap_or_default();
         Ok((plan, target))
     }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn assess(
         &self,
         plan: &DesignPlan,
-        target: &Molecule,
+        target: Option<&Molecule>,
         report: &VerificationReport,
     ) -> Assessment {
         let product = report.final_product().cloned();
@@ -1028,7 +1071,12 @@ impl Workflow {
             (AssessmentStatus::CannotCheck, reconstruction_failure())
         } else if !self.builder_enabled() {
             (AssessmentStatus::ProductCalculated, "No builder attached.")
-        } else if !plan_target_matches(plan, product.as_ref().unwrap(), target) {
+        } else if target.is_none() {
+            (
+                AssessmentStatus::CannotCheck,
+                "The builder target is unavailable.",
+            )
+        } else if !plan_target_matches(plan, product.as_ref().unwrap(), target.unwrap()) {
             (
                 AssessmentStatus::BuilderMismatch,
                 "The final sequence or topology differs from the intended product.",
@@ -1054,7 +1102,7 @@ impl Workflow {
             detail: detail.into(),
             protocol_target: if product.is_some() {
                 if self.builder_enabled() {
-                    Some(target.clone())
+                    target.cloned()
                 } else {
                     product.clone()
                 }
@@ -1592,9 +1640,12 @@ pub(crate) fn resolve_for_protocol(
         workflow.validate_structure().map_err(Error::Format)?;
         match workflow.request_context() {
             Ok((plan, target)) => {
-                let checked = crate::verification::engine::verify_with_tracked(&plan, &target);
+                let checked = match target.as_ref() {
+                    Some(target) => crate::verification::engine::verify_with_tracked(&plan, target),
+                    None => crate::verification::engine::reconstruct_with_tracked(&plan),
+                };
                 checked.report.validate_for_plan(&plan)?;
-                let assessment = workflow.assess(&plan, &target, &checked.report);
+                let assessment = workflow.assess(&plan, target.as_ref(), &checked.report);
                 evaluation = Some(checked);
                 assessment
             }

@@ -243,6 +243,7 @@ pub(super) mod tests {
             let expected = settings.target(&workflow).unwrap();
             workflow.refresh_builder().unwrap();
             let (plan, target) = workflow.request().unwrap();
+            let target = target.unwrap();
             assert_eq!(expected.revision(), target.revision());
             let report = verify(&plan, &target);
             report.validate_for_plan(&plan).unwrap();

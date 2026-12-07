@@ -16,6 +16,7 @@ use wasm_bindgen_futures::spawn_local;
 
 #[component]
 pub(crate) fn ChatPanel(
+    visible: RwSignal<bool>,
     molecule: Memo<Molecule>,
     selection: RwSignal<Option<(usize, usize)>>,
     selected_feature: RwSignal<Option<usize>>,
@@ -52,6 +53,12 @@ pub(crate) fn ChatPanel(
         connections: Vec::new(),
     });
     let discovering = RwSignal::new(false);
+    let opened = RwSignal::new(false);
+    Effect::new(move |_| {
+        if visible.get() && !opened.get_untracked() {
+            opened.set(true);
+        }
+    });
     let desktop = crate::platform::desktop_rpc::is_desktop();
     let settings = RwSignal::new(None::<wire::Settings>);
     let request = StoredValue::new_local(None::<web_sys::AbortController>);
@@ -239,6 +246,9 @@ pub(crate) fn ChatPanel(
         });
     });
     Effect::new(move |_| {
+        if !opened.get() {
+            return;
+        }
         let _ = super::settings_revision();
         if !desktop {
             let _ = crate::library::library_client::analysis_connection();

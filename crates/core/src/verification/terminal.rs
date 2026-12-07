@@ -177,7 +177,7 @@ pub fn simulate_end_repair(
         fragment_index.to_string(),
     );
     findings.extend(repair.warnings.iter().cloned());
-    crate::protocol::save_document(&molecule)?;
+    crate::protocol::validate_document(&molecule)?;
     let preview = RepairPreview {
         source_revision: source.revision(),
         enzymes: enzymes.to_vec(),
@@ -488,7 +488,7 @@ pub(crate) fn annealed_document_inner(
         .metadata
         .insert("anneal:engine_version".into(), ENGINE_VERSION.into());
     product.validate()?;
-    crate::protocol::save_document(&product)?;
+    crate::protocol::validate_document(&product)?;
     Ok(ProjectedDocument {
         molecule: product,
         projections: vec![

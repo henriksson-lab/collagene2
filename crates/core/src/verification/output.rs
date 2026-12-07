@@ -362,7 +362,14 @@ impl<'a> CheckedProtocol<'a> {
         evaluation: super::engine::Evaluation,
     ) -> Result<Self, Error> {
         evaluation.report.validate_for_plan(plan)?;
-        if evaluation.report.target_revision != target.revision() {
+        let target_matches = if evaluation.report.target_revision.is_empty() {
+            plan.target_revision.is_empty()
+                && evaluation.report.final_product().map(Molecule::revision)
+                    == Some(target.revision())
+        } else {
+            evaluation.report.target_revision == target.revision()
+        };
+        if !target_matches {
             return Err(Error::Format("Protocol evaluation target changed.".into()));
         }
         Ok(Self {

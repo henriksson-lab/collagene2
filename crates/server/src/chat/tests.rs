@@ -289,6 +289,46 @@ async fn chat_settings_require_current_lab_membership_and_never_return_credentia
             true,
             "https://lab.example",
             true,
+            &chat::Request::TestConnection {
+                selection: chat::ModelChoice {
+                    connection_id: "personal-own".into(),
+                    model: "model".into(),
+                },
+            },
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = to_bytes(response.into_body(), chat::MAX_RESPONSE_BYTES)
+        .await
+        .unwrap();
+    assert!(
+        matches!(chat::decode_response(&body).unwrap(), chat::Response::Failed { message } if message.contains("disabled"))
+    );
+    for unknown in ["personal-missing", "chatgpt-missing"] {
+        let response = app
+            .clone()
+            .oneshot(request(
+                true,
+                "https://lab.example",
+                true,
+                &chat::Request::TestConnection {
+                    selection: chat::ModelChoice {
+                        connection_id: unknown.into(),
+                        model: "model".into(),
+                    },
+                },
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+    let response = app
+        .clone()
+        .oneshot(request(
+            true,
+            "https://lab.example",
+            true,
             &chat::Request::Models { refresh: false },
         ))
         .await

@@ -137,7 +137,21 @@ impl Config {
         Ok(config)
     }
     pub fn validate(&self) -> Result<(), String> {
-        if self.connections.len() > collagene_chat_protocol::MAX_CONNECTIONS {
+        self.validate_roster(collagene_chat_protocol::MAX_CONNECTIONS)?;
+        if self
+            .connections
+            .iter()
+            .any(|connection| collagene_chat_protocol::reserved_connection_id(&connection.id))
+        {
+            return Err("AI connection ID uses a reserved namespace.".into());
+        }
+        Ok(())
+    }
+    pub(crate) fn validate_effective(&self) -> Result<(), String> {
+        self.validate_roster(collagene_chat_protocol::MAX_EFFECTIVE_CONNECTIONS)
+    }
+    fn validate_roster(&self, maximum: usize) -> Result<(), String> {
+        if self.connections.len() > maximum {
             return Err("Too many AI connections.".into());
         }
         let mut ids = std::collections::BTreeSet::new();

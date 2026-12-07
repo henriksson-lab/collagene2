@@ -20,6 +20,52 @@ struct Inner {
     host_gate: Mutex<()>,
     pending: Mutex<BTreeMap<String, Pending>>,
     revisions: Mutex<BTreeMap<String, Arc<std::sync::atomic::AtomicU64>>>,
+    runtimes: Mutex<BTreeMap<String, CachedRuntime>>,
+}
+struct CachedRuntime {
+    fingerprint: blake3::Hash,
+    shared_revision: u64,
+    personal_revision: u64,
+    host: Host,
+}
+/// A selected provider can renew its own credential without owning the runtime cache.
+/// Keeping only these fields avoids a Personal -> Host -> Personal ownership cycle.
+#[derive(Clone)]
+pub(crate) struct Credentials {
+    store: Arc<ConfigStore>,
+    owner: String,
+    gate: Arc<tokio::sync::Mutex<()>>,
+    revision: Arc<std::sync::atomic::AtomicU64>,
+    expected_revision: u64,
+}
+impl Credentials {
+    pub async fn connection(&self, id: &str) -> Result<crate::Connection, String> {
+        let _edit = self.gate.lock().await;
+        if self.revision.load(std::sync::atomic::Ordering::SeqCst) != self.expected_revision {
+            return Err("AI connection changed. Send the question again.".into());
+        }
+        let _file = self
+            .store
+            .lock(&format!("{}.lock", Saved::filename(&self.owner)?))?;
+        let mut saved = Saved::load(&self.store, &self.owner)?;
+        let account = saved
+            .accounts
+            .iter_mut()
+            .find(|account| account.id == id && account.connected())
+            .ok_or("Sign in to ChatGPT again.")?;
+        let mut renewed = false;
+        if account.expires_at <= oauth::now()?.saturating_add(90) {
+            renewed = account.refresh().await.is_ok();
+            if !renewed && account.expires_at <= oauth::now()? {
+                return Err("ChatGPT access could not be renewed. Sign in again.".into());
+            }
+        }
+        let connection = account.connection();
+        if renewed {
+            saved.save(&self.store)?;
+        }
+        Ok(connection)
+    }
 }
 
 struct Pending {
@@ -28,7 +74,7 @@ struct Pending {
     result: Arc<Mutex<Option<Result<Registration, String>>>>,
     cancellation: tokio::sync::watch::Sender<bool>,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Saved {
     version: u16,
@@ -36,18 +82,7 @@ struct Saved {
     config: Config,
     accounts: Vec<Registration>,
 }
-impl Personal {
-    pub fn new(store: Arc<ConfigStore>) -> Self {
-        Self {
-            inner: Arc::new(Inner {
-                store,
-                edits: Mutex::new(BTreeMap::new()),
-                host_gate: Mutex::new(()),
-                pending: Mutex::new(BTreeMap::new()),
-                revisions: Mutex::new(BTreeMap::new()),
-            }),
-        }
-    }
+impl Saved {
     fn filename(owner: &str) -> Result<String, String> {
         if owner.is_empty() || owner.len() > 128 || owner.chars().any(char::is_control) {
             return Err("Invalid AI account.".into());
@@ -57,13 +92,35 @@ impl Personal {
             blake3::hash(owner.as_bytes()).to_hex()
         ))
     }
-    fn load(&self, owner: &str) -> Result<Saved, String> {
-        let Some(bytes) = self
-            .inner
-            .store
-            .read_bytes(&Self::filename(owner)?, 128 << 10)?
-        else {
-            return Ok(Saved {
+    fn validate(&self) -> Result<(), String> {
+        if self.version != 1 {
+            return Err("Unsupported personal AI settings.".into());
+        }
+        Self::filename(&self.owner)?;
+        self.config.validate()?;
+        if self
+            .config
+            .connections
+            .iter()
+            .any(|connection| wire::personal_connection_id(&connection.id).is_none())
+        {
+            return Err("Personal connection name is too long.".into());
+        }
+        if self.accounts.len() > wire::MAX_CHATGPT_ACCOUNTS {
+            return Err("Too many ChatGPT accounts. Remove a saved account first.".into());
+        }
+        let mut ids = std::collections::BTreeSet::new();
+        for account in &self.accounts {
+            account.validate()?;
+            if !ids.insert(&account.id) {
+                return Err("ChatGPT account IDs must be unique.".into());
+            }
+        }
+        Ok(())
+    }
+    fn load(store: &ConfigStore, owner: &str) -> Result<Self, String> {
+        let Some(bytes) = store.read_bytes(&Saved::filename(owner)?, 128 << 10)? else {
+            return Ok(Self {
                 version: 1,
                 owner: owner.into(),
                 config: Config {
@@ -74,29 +131,51 @@ impl Personal {
                 accounts: vec![],
             });
         };
-        let saved: Saved =
+        let saved: Self =
             serde_json::from_slice(&bytes).map_err(|_| "Invalid personal AI settings.")?;
-        if saved.version != 1 || saved.owner != owner {
-            return Err("Unsupported personal AI settings.".into());
+        if saved.owner != owner {
+            return Err("Personal AI settings belong to another account.".into());
         }
-        saved.config.validate()?;
-        if saved.accounts.len() > 8 {
-            return Err("Too many ChatGPT accounts.".into());
-        }
-        for account in &saved.accounts {
-            account.validate()?;
-        }
+        saved.validate()?;
         Ok(saved)
     }
-    fn save(&self, saved: &Saved) -> Result<(), String> {
+    fn save(&self, store: &ConfigStore) -> Result<(), String> {
+        self.validate()?;
         let bytes =
-            serde_json::to_vec(saved).map_err(|_| "Could not encode personal AI settings.")?;
+            serde_json::to_vec(self).map_err(|_| "Could not encode personal AI settings.")?;
         if bytes.len() > 128 << 10 {
             return Err("Personal AI settings exceed their limit.".into());
         }
-        self.inner
-            .store
-            .write_bytes(&Self::filename(&saved.owner)?, &bytes)
+        store.write_bytes(&Self::filename(&self.owner)?, &bytes)
+    }
+    fn install(&mut self, account: Registration) -> Result<(), String> {
+        let mut candidate = self.clone();
+        if let Some(saved) = candidate
+            .accounts
+            .iter_mut()
+            .find(|saved| saved.id == account.id)
+        {
+            *saved = account;
+        } else {
+            candidate.accounts.push(account);
+        }
+        candidate.validate()?;
+        *self = candidate;
+        Ok(())
+    }
+}
+impl Personal {
+    pub fn new(store: Arc<ConfigStore>) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                store,
+                edits: Mutex::new(BTreeMap::new()),
+                host_gate: Mutex::new(()),
+                pending: Mutex::new(BTreeMap::new()),
+                revisions: Mutex::new(BTreeMap::new()),
+                runtimes: Mutex::new(BTreeMap::new()),
+            }),
+        }
     }
     fn settings(saved: &Saved, local: bool, notice: Option<String>) -> wire::Response {
         wire::Response::PersonalSettings(wire::PersonalSettings {
@@ -126,29 +205,16 @@ impl Personal {
         let _file = self
             .inner
             .store
-            .lock(&format!("{}.lock", Self::filename(owner)?))?;
-        let mut saved = self.load(owner)?;
+            .lock(&format!("{}.lock", Saved::filename(owner)?))?;
+        let saved = Saved::load(&self.inner.store, owner)?;
         if saved.config.connections.is_empty() && saved.accounts.is_empty() {
             return Ok(base.clone());
         }
-        let mut changed = false;
-        let mut unavailable = std::collections::BTreeSet::new();
-        for account in &mut saved.accounts {
-            if account.connected() && account.expires_at <= oauth::now()?.saturating_add(90) {
-                if account.refresh().await.is_ok() {
-                    changed = true;
-                } else if account.expires_at <= oauth::now()? {
-                    unavailable.insert(account.id.clone());
-                }
-            }
-        }
-        if changed {
-            self.save(&saved)?;
-        }
-        let mut config = base.configuration();
+        let (mut config, shared_revision) = base.configuration_snapshot()?;
+        let mut owned = std::collections::BTreeSet::new();
         if saved.config.enabled {
             if let Some(id) = &saved.config.default_connection {
-                config.default_connection = Some(format!("personal-{id}"));
+                config.default_connection = wire::personal_connection_id(id);
             }
             for mut connection in saved.config.connections {
                 if !custom_endpoints
@@ -156,23 +222,54 @@ impl Personal {
                 {
                     connection.enabled = false;
                 }
-                connection.id = format!("personal-{}", connection.id);
+                connection.id = wire::personal_connection_id(&connection.id)
+                    .ok_or("Invalid personal connection ID.")?;
+                owned.insert(connection.id.clone());
                 config.connections.push(connection);
             }
             for account in saved.accounts.iter().filter(|account| account.connected()) {
-                let mut connection = account.connection();
-                if unavailable.contains(&account.id) {
-                    connection.api_key = None;
-                }
+                let connection = account.connection();
+                owned.insert(connection.id.clone());
                 config.connections.push(connection);
             }
         }
-        let mut host = base.with_configuration(config)?;
+        config.validate_effective()?;
+        let fingerprint = blake3::hash(
+            &serde_json::to_vec(&config).map_err(|_| "Could not identify AI settings.")?,
+        );
         let revision = self.revision(owner)?;
-        host.validity = Some((
-            revision.clone(),
-            revision.load(std::sync::atomic::Ordering::SeqCst),
-        ));
+        let personal_revision = revision.load(std::sync::atomic::Ordering::SeqCst);
+        let mut runtimes = self
+            .inner
+            .runtimes
+            .lock()
+            .map_err(|_| "AI runtimes are unavailable.")?;
+        if let Some(cached) = runtimes.get(owner).filter(|cached| {
+            cached.fingerprint == fingerprint
+                && cached.shared_revision == shared_revision
+                && cached.personal_revision == personal_revision
+                && Arc::ptr_eq(&cached.host.permits, &base.permits)
+        }) {
+            return Ok(cached.host.clone());
+        }
+        let credentials = Credentials {
+            store: self.inner.store.clone(),
+            owner: owner.into(),
+            gate: gate.clone(),
+            revision: revision.clone(),
+            expected_revision: personal_revision,
+        };
+        let mut host = base.with_configuration(config, owned, credentials)?;
+        host.validity = Some((revision, personal_revision));
+        runtimes.insert(
+            owner.into(),
+            CachedRuntime {
+                fingerprint,
+                shared_revision,
+                personal_revision,
+                host: host.clone(),
+            },
+        );
         Ok(host)
     }
     pub async fn request(
@@ -189,6 +286,7 @@ impl Personal {
                 | wire::Request::PollChatGpt { .. }
                 | wire::Request::CancelChatGpt { .. }
                 | wire::Request::DisconnectChatGpt { .. }
+                | wire::Request::RemoveChatGpt { .. }
         ) {
             return None;
         }
@@ -206,8 +304,8 @@ impl Personal {
         let _file = self
             .inner
             .store
-            .lock(&format!("{}.lock", Self::filename(owner)?))?;
-        let mut saved = self.load(owner)?;
+            .lock(&format!("{}.lock", Saved::filename(owner)?))?;
+        let mut saved = Saved::load(&self.inner.store, owner)?;
         let mut notice = None;
         match request {
             wire::Request::PersonalSettings => {}
@@ -218,7 +316,7 @@ impl Personal {
             } => {
                 if connections
                     .iter()
-                    .any(|connection| connection.id.len() > 48)
+                    .any(|connection| wire::personal_connection_id(&connection.id).is_none())
                 {
                     return Err("Personal connection name is too long.".into());
                 }
@@ -227,7 +325,7 @@ impl Personal {
                     default_connection.clone(),
                     *enabled,
                 )?;
-                self.save(&saved)?;
+                saved.save(&self.inner.store)?;
                 self.changed(owner)?;
             }
             wire::Request::StartChatGpt { account } => {
@@ -244,7 +342,7 @@ impl Personal {
                             .ok_or("ChatGPT account is unavailable.")
                     })
                     .transpose()?;
-                if selected.is_none() && saved.accounts.len() >= 8 {
+                if selected.is_none() && saved.accounts.len() >= wire::MAX_CHATGPT_ACCOUNTS {
                     return Err("Remove a saved ChatGPT account first.".into());
                 }
                 let host_id = self.host_id()?;
@@ -299,12 +397,8 @@ impl Personal {
                     flows.remove(attempt);
                     result.ok_or("Sign-in timed out. Try again.")??
                 };
-                if let Some(account) = saved.accounts.iter_mut().find(|a| a.id == result.id) {
-                    *account = result;
-                } else {
-                    saved.accounts.push(result);
-                }
-                self.save(&saved)?;
+                saved.install(result)?;
+                saved.save(&self.inner.store)?;
                 self.changed(owner)?;
             }
             wire::Request::CancelChatGpt { attempt } => {
@@ -319,7 +413,9 @@ impl Personal {
                     }
                 }
             }
-            wire::Request::DisconnectChatGpt { account } => {
+            wire::Request::DisconnectChatGpt { account }
+            | wire::Request::RemoveChatGpt { account } => {
+                let remove = matches!(request, wire::Request::RemoveChatGpt { .. });
                 self.changed(owner)?;
                 {
                     let mut pending = self
@@ -336,15 +432,18 @@ impl Personal {
                         }
                     });
                 }
-                let account = saved
+                let index = saved
                     .accounts
-                    .iter_mut()
-                    .find(|a| &a.id == account)
+                    .iter()
+                    .position(|saved| &saved.id == account)
                     .ok_or("ChatGPT account is unavailable.")?;
-                if !account.disconnect().await {
-                    notice=Some("Signed out locally. Remote revocation was not confirmed; disconnect Collagene in ChatGPT settings.".into());
+                if !saved.accounts[index].disconnect().await {
+                    notice = Some("Signed out locally. Remote revocation was not confirmed; disconnect Collagene in ChatGPT settings.".into());
                 }
-                self.save(&saved)?;
+                if remove {
+                    saved.accounts.remove(index);
+                }
+                saved.save(&self.inner.store)?;
                 self.changed(owner)?;
             }
             _ => return Err("Unsupported personal AI request.".into()),
@@ -352,7 +451,7 @@ impl Personal {
         Ok(Self::settings(&saved, local, notice))
     }
     fn owner_gate(&self, owner: &str) -> Result<Arc<tokio::sync::Mutex<()>>, String> {
-        Self::filename(owner)?;
+        Saved::filename(owner)?;
         let mut edits = self
             .inner
             .edits
@@ -560,5 +659,323 @@ mod tests {
                 .unwrap()
                 .contains("only-alice")
         );
+    }
+    fn registration(index: usize, connected: bool, expires_at: u64) -> Registration {
+        serde_json::from_value(serde_json::json!({
+            "id": format!("chatgpt-fixture-{index}"),
+            "label": format!("Account {index}"),
+            "client_id": format!("oaiapp_fixture_{index}"),
+            "subject": format!("subject-{index}"),
+            "access_token": connected.then_some("fixture-access"),
+            "refresh_token": connected.then_some("fixture-refresh"),
+            "scopes": "chatgpt.tokens.use.direct",
+            "expires_at": expires_at,
+        }))
+        .unwrap()
+    }
+    fn complete(personal: &Personal, owner: &str, attempt: &str, account: Registration) {
+        let (cancellation, _) = tokio::sync::watch::channel(false);
+        personal.inner.pending.lock().unwrap().insert(
+            attempt.into(),
+            Pending {
+                owner: owner.into(),
+                started: Instant::now(),
+                result: Arc::new(Mutex::new(Some(Ok(account)))),
+                cancellation,
+            },
+        );
+    }
+    #[tokio::test]
+    async fn concurrent_completions_preserve_capacity_and_removal_frees_a_slot() {
+        let (_root, personal) = personal();
+        let mut saved = Saved::load(&personal.inner.store, "alice").unwrap();
+        saved.accounts = (0..wire::MAX_CHATGPT_ACCOUNTS - 1)
+            .map(|index| registration(index, false, 0))
+            .collect();
+        saved.save(&personal.inner.store).unwrap();
+        complete(&personal, "alice", "first", registration(7, false, 0));
+        complete(&personal, "alice", "second", registration(8, false, 0));
+        let first = wire::Request::PollChatGpt {
+            attempt: "first".into(),
+        };
+        let second = wire::Request::PollChatGpt {
+            attempt: "second".into(),
+        };
+        let (first, second) = tokio::join!(
+            personal.request(&first, "alice", true),
+            personal.request(&second, "alice", true),
+        );
+        let accepted = [first, second]
+            .iter()
+            .filter(|reply| matches!(reply, Some(wire::Response::PersonalSettings(_))))
+            .count();
+        assert_eq!(accepted, 1);
+        let saved = Saved::load(&personal.inner.store, "alice").unwrap();
+        assert_eq!(saved.accounts.len(), wire::MAX_CHATGPT_ACCOUNTS);
+        let original = personal
+            .inner
+            .store
+            .read_bytes(&Saved::filename("alice").unwrap(), 128 << 10)
+            .unwrap();
+        let mut invalid = saved.clone();
+        invalid.accounts.push(registration(99, false, 0));
+        assert!(invalid.save(&personal.inner.store).is_err());
+        assert_eq!(
+            personal
+                .inner
+                .store
+                .read_bytes(&Saved::filename("alice").unwrap(), 128 << 10)
+                .unwrap(),
+            original
+        );
+
+        // Reconnecting an existing registration remains possible at capacity.
+        complete(
+            &personal,
+            "alice",
+            "reconnect",
+            registration(0, true, u64::MAX),
+        );
+        let response = personal
+            .request(
+                &wire::Request::PollChatGpt {
+                    attempt: "reconnect".into(),
+                },
+                "alice",
+                true,
+            )
+            .await;
+        assert!(matches!(
+            response,
+            Some(wire::Response::PersonalSettings(_))
+        ));
+        assert_eq!(
+            Saved::load(&personal.inner.store, "alice")
+                .unwrap()
+                .accounts
+                .len(),
+            wire::MAX_CHATGPT_ACCOUNTS
+        );
+        let response = personal
+            .request(
+                &wire::Request::DisconnectChatGpt {
+                    account: "chatgpt-fixture-1".into(),
+                },
+                "alice",
+                true,
+            )
+            .await;
+        assert!(
+            matches!(response, Some(wire::Response::PersonalSettings(settings)) if settings.accounts.len() == wire::MAX_CHATGPT_ACCOUNTS)
+        );
+        let response = personal
+            .request(
+                &wire::Request::RemoveChatGpt {
+                    account: "chatgpt-fixture-1".into(),
+                },
+                "alice",
+                true,
+            )
+            .await;
+        assert!(
+            matches!(response, Some(wire::Response::PersonalSettings(settings)) if settings.accounts.len() == wire::MAX_CHATGPT_ACCOUNTS - 1)
+        );
+        complete(
+            &personal,
+            "alice",
+            "replacement",
+            registration(99, false, 0),
+        );
+        let response = personal
+            .request(
+                &wire::Request::PollChatGpt {
+                    attempt: "replacement".into(),
+                },
+                "alice",
+                true,
+            )
+            .await;
+        assert!(
+            matches!(response, Some(wire::Response::PersonalSettings(settings)) if settings.accounts.len() == wire::MAX_CHATGPT_ACCOUNTS)
+        );
+    }
+    fn local_connection(id: &str, endpoint: &str) -> crate::Connection {
+        crate::Connection {
+            id: id.into(),
+            name: id.into(),
+            kind: wire::ConnectionKind::OpenAiCompatible,
+            endpoint: endpoint.into(),
+            default_model: "local-model".into(),
+            api_key: None,
+            enabled: true,
+        }
+    }
+    #[tokio::test]
+    async fn maximum_mixed_roster_has_bounded_unique_owned_connections() {
+        let (_root, personal) = personal();
+        let endpoint = "http://127.0.0.1:8000/v1";
+        let base = Host::new(Config {
+            connections: (0..wire::MAX_CONNECTIONS)
+                .map(|i| local_connection(&format!("shared-{i}"), endpoint))
+                .collect(),
+            default_connection: Some("shared-0".into()),
+            enabled: true,
+        })
+        .unwrap();
+        let mut saved = Saved::load(&personal.inner.store, "alice").unwrap();
+        saved.config.connections = (0..wire::MAX_CONNECTIONS)
+            .map(|i| local_connection(&format!("api-{i}"), endpoint))
+            .collect();
+        saved.config.default_connection = Some("api-0".into());
+        saved.accounts = (0..wire::MAX_CHATGPT_ACCOUNTS)
+            .map(|i| registration(i, true, u64::MAX))
+            .collect();
+        saved.save(&personal.inner.store).unwrap();
+        let host = personal.host(&base, "alice", true).await.unwrap();
+        let settings = host.settings();
+        assert_eq!(settings.connections.len(), wire::MAX_EFFECTIVE_CONNECTIONS);
+        assert_eq!(
+            settings.default_connection.as_deref(),
+            Some("personal-api-0")
+        );
+        let encoded = wire::encode_response(&wire::Response::Settings(settings.clone())).unwrap();
+        assert_eq!(
+            wire::decode_response(&encoded).unwrap(),
+            wire::Response::Settings(settings)
+        );
+        assert!(host.is_personal_connection("personal-api-0"));
+        assert!(host.is_personal_connection("chatgpt-fixture-0"));
+        assert!(!host.is_personal_connection("shared-0"));
+        assert!(!host.is_personal_connection("personal-missing"));
+        assert!(!base.is_personal_connection("personal-api-0"));
+        for reserved in ["personal-api-0", "chatgpt-fixture-0"] {
+            let config = Config {
+                connections: vec![local_connection(reserved, endpoint)],
+                default_connection: None,
+                enabled: true,
+            };
+            assert!(Host::new(config.clone()).is_err());
+            assert!(personal.inner.store.save(&config).is_err());
+        }
+    }
+    struct ModelServer {
+        endpoint: String,
+        requests: Arc<std::sync::atomic::AtomicUsize>,
+        stop: Arc<std::sync::atomic::AtomicBool>,
+        thread: Option<std::thread::JoinHandle<()>>,
+    }
+    impl ModelServer {
+        fn new() -> Self {
+            use std::{
+                io::{Read, Write},
+                net::TcpListener,
+            };
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            listener.set_nonblocking(true).unwrap();
+            let endpoint = format!("http://{}/v1", listener.local_addr().unwrap());
+            let requests = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let thread_requests = requests.clone();
+            let thread_stop = stop.clone();
+            let thread = std::thread::spawn(move || {
+                while !thread_stop.load(std::sync::atomic::Ordering::SeqCst) {
+                    let (mut socket, _) = match listener.accept() {
+                        Ok(socket) => socket,
+                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                            std::thread::sleep(Duration::from_millis(5));
+                            continue;
+                        }
+                        Err(error) => panic!("model fixture failed: {error}"),
+                    };
+                    socket
+                        .set_read_timeout(Some(Duration::from_secs(5)))
+                        .unwrap();
+                    socket
+                        .set_write_timeout(Some(Duration::from_secs(5)))
+                        .unwrap();
+                    let mut request = Vec::new();
+                    while !request.windows(4).any(|bytes| bytes == b"\r\n\r\n") {
+                        let mut buffer = [0; 1024];
+                        let count = socket.read(&mut buffer).unwrap();
+                        assert!(count > 0 && request.len() + count <= 16384);
+                        request.extend_from_slice(&buffer[..count]);
+                    }
+                    assert!(request.starts_with(b"GET /v1/models "));
+                    thread_requests.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    let body = r#"{"data":[{"id":"local-model"}]}"#;
+                    write!(socket, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body).unwrap();
+                }
+            });
+            Self {
+                endpoint,
+                requests,
+                stop,
+                thread: Some(thread),
+            }
+        }
+        fn count(&self) -> usize {
+            self.requests.load(std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+    impl Drop for ModelServer {
+        fn drop(&mut self) {
+            self.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+            self.thread.take().unwrap().join().unwrap();
+        }
+    }
+    #[tokio::test]
+    async fn personal_runtime_reuses_discovery_isolates_owners_and_ignores_unused_expired_accounts()
+    {
+        let (_root, personal) = personal();
+        let server = ModelServer::new();
+        let base_config = Config {
+            connections: vec![],
+            default_connection: None,
+            enabled: true,
+        };
+        let base = Host::new(base_config.clone()).unwrap();
+        for owner in ["alice", "bob"] {
+            let mut saved = Saved::load(&personal.inner.store, owner).unwrap();
+            saved.config.connections = vec![local_connection("local", &server.endpoint)];
+            // This token would require a real remote renewal if unrelated accounts were touched.
+            saved.accounts = vec![registration(0, true, 0)];
+            saved.save(&personal.inner.store).unwrap();
+        }
+        let choice = wire::ModelChoice {
+            connection_id: "personal-local".into(),
+            model: "local-model".into(),
+        };
+        let first =
+            tokio::time::timeout(Duration::from_secs(2), personal.host(&base, "alice", true))
+                .await
+                .unwrap()
+                .unwrap();
+        first.selected_provider(&choice, 256).await.unwrap();
+        let second = personal.host(&base, "alice", true).await.unwrap();
+        assert!(Arc::ptr_eq(&first.models, &second.models));
+        assert!(Arc::ptr_eq(&first.permits, &second.permits));
+        second.selected_provider(&choice, 256).await.unwrap();
+        assert_eq!(server.count(), 1);
+        let bob = personal.host(&base, "bob", true).await.unwrap();
+        assert!(!Arc::ptr_eq(&first.models, &bob.models));
+        bob.selected_provider(&choice, 256).await.unwrap();
+        assert_eq!(server.count(), 2);
+
+        personal.changed("alice").unwrap();
+        let revised = personal.host(&base, "alice", true).await.unwrap();
+        assert!(!Arc::ptr_eq(&first.models, &revised.models));
+        revised.selected_provider(&choice, 256).await.unwrap();
+        assert_eq!(server.count(), 3);
+        base.replace_config(base_config).unwrap();
+        let shared_revised = personal.host(&base, "alice", true).await.unwrap();
+        assert!(!Arc::ptr_eq(&revised.models, &shared_revised.models));
+        shared_revised
+            .selected_provider(&choice, 256)
+            .await
+            .unwrap();
+        assert_eq!(server.count(), 4);
+        let restricted = personal.host(&base, "alice", false).await.unwrap();
+        assert!(restricted.selected_provider(&choice, 256).await.is_err());
+        assert_eq!(server.count(), 4);
     }
 }

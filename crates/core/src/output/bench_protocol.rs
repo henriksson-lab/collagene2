@@ -233,7 +233,9 @@ impl<'a, 'p> BenchProtocol<'a, 'p> {
                 }
             }
             *issue = issue.replace(&checked.report().plan_revision, "current design");
-            *issue = issue.replace(&checked.report().target_revision, "intended product");
+            if !checked.report().target_revision.is_empty() {
+                *issue = issue.replace(&checked.report().target_revision, "intended product");
+            }
         }
         let mut urls = BTreeSet::new();
         let references = lab

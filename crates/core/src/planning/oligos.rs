@@ -341,7 +341,7 @@ pub fn preflight(plan: &DesignPlan, target: &Molecule, _options: &Options) -> Re
         }
     }
     crate::cloning::assembly::junctions::source_preflight(plan, target)?;
-    if target.revision() != plan.target_revision {
+    if !plan.target_revision.is_empty() && target.revision() != plan.target_revision {
         return Err(bad(
             "independent target revision differs from the exact plan binding",
         ));

@@ -1,5 +1,6 @@
 //! Versioned bounded binary messages and validated document serialization.
 pub mod bindings;
+pub mod document;
 pub mod envelope;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod execution;
@@ -10,15 +11,17 @@ pub mod schema;
 pub mod session;
 mod validation;
 
-use self::envelope::{decode, encode};
 use collagene_model::{Error, Molecule};
-pub fn save_document(mol: &Molecule) -> Result<Vec<u8>, Error> {
+use document::NativeDocument;
+pub fn validate_document(mol: &Molecule) -> Result<(), Error> {
     collagene_model::bounds::annotation_edit_preflight(&[mol])?;
     mol.validate()?;
-    encode(b"CG2\0", mol)
+    envelope::payload_size(mol, crate::formats::sequence::MAX_IMPORT_BYTES)?;
+    Ok(())
+}
+pub fn save_document(mol: &Molecule) -> Result<Vec<u8>, Error> {
+    NativeDocument::save(mol, &Default::default())
 }
 pub fn load_document(bytes: &[u8]) -> Result<Molecule, Error> {
-    let mol: Molecule = decode(b"CG2\0", bytes)?;
-    mol.validate()?;
-    Ok(mol)
+    Ok(NativeDocument::load(bytes)?.molecule)
 }

@@ -5,7 +5,6 @@ use crate::formats::{
     original as legacy,
     sequence::{ImportReport, MAX_IMPORT_BYTES},
 };
-use base64::{Engine as _, engine::general_purpose::STANDARD};
 use collagene_model::{Error, Location, Molecule, Topology};
 use roxmltree::{Document, Node, ParsingOptions};
 use serde::{Deserialize, Serialize};
@@ -280,9 +279,6 @@ fn lower_location(
     })
 }
 fn restore_source(molecule: &mut Molecule, bytes: &[u8], index: usize) -> Result<(), Error> {
-    molecule
-        .metadata
-        .insert(legacy::ORIGINAL_BASE64_KEY.into(), STANDARD.encode(bytes));
     molecule.metadata.insert(
         legacy::SOURCE_HASH_KEY.into(),
         blake3::hash(bytes).to_hex().to_string(),
@@ -292,10 +288,8 @@ fn restore_source(molecule: &mut Molecule, bytes: &[u8], index: usize) -> Result
         .insert(legacy::KIND_KEY.into(), "collagene-xml".into());
     molecule
         .metadata
-        .insert("legacy:record_index".into(), index.to_string());
-    molecule.validate()?;
-    crate::protocol::save_document(molecule)?;
-    Ok(())
+        .insert(legacy::source::RECORD_INDEX_KEY.into(), index.to_string());
+    crate::protocol::validate_document(molecule)
 }
 struct Count(usize);
 impl Write for Count {
@@ -327,19 +321,6 @@ pub fn import_with_policy(bytes: &[u8], policy: ReferencePolicy) -> Result<Impor
     if !lower_only {
         return legacy::import_collagene_xml(bytes);
     }
-    // Every output retains the complete original project. Reject impossible
-    // aggregate attachment sizes before making a per-record base64 copy.
-    if bytes
-        .len()
-        .div_ceil(3)
-        .checked_mul(4)
-        .and_then(|n| n.checked_mul(records.len()))
-        .is_none_or(|n| n > MAX_IMPORT_BYTES)
-    {
-        return Err(Error::TooLarge);
-    }
-    // The producer emits no namespaces. Unknown namespace-dependent fragments
-    // cannot be safely detached from ancestor declarations for this opt-in view.
     if doc
         .descendants()
         .filter(Node::is_element)
@@ -352,7 +333,7 @@ pub fn import_with_policy(bytes: &[u8], policy: ReferencePolicy) -> Result<Impor
     }
     let root_unknown = doc.root_element().has_tag_name("madgene")
         && doc.root_element().attributes().next().is_some();
-    let mut output=ImportReport{molecules:Vec::with_capacity(records.len()),warnings:vec!["Explicit lower-only reference policy selected. Actual lower-row calls may be reversed into5′→3′; missing strands, end chemistry, nicks and workflow are not reconstructed.".into()]};
+    let mut output=ImportReport{ sources: legacy::source::package(bytes),molecules:Vec::with_capacity(records.len()),warnings:vec!["Explicit lower-only reference policy selected. Actual lower-row calls may be reversed into5′→3′; missing strands, end chemistry, nicks and workflow are not reconstructed.".into()]};
     let mut total = Count(0);
     for (index, record) in records.into_iter().enumerate() {
         let (sequence, upper, lower) = rows(record)?;
@@ -427,5 +408,6 @@ pub fn import_with_policy(bytes: &[u8], policy: ReferencePolicy) -> Result<Impor
     }
     output.warnings.sort();
     output.warnings.dedup();
+    output.validate_bounds()?;
     Ok(output)
 }

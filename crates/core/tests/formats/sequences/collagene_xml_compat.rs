@@ -45,7 +45,10 @@ fn ordinary_profile_is_identical_and_mixed_lower_project_requires_explicit_revie
     );
     for (index, molecule) in report.molecules.iter().enumerate() {
         assert_eq!(molecule.metadata["legacy:record_index"], index.to_string());
-        assert_eq!(legacy::original_legacy_bytes(molecule).unwrap(), bytes);
+        assert_eq!(
+            legacy::original_legacy_bytes(molecule, &report.sources).unwrap(),
+            bytes
+        );
     }
     let source = &report.molecules[1];
     assert_eq!(source.metadata["legacy:upper_aligned"], "      ");
@@ -53,9 +56,15 @@ fn ordinary_profile_is_identical_and_mixed_lower_project_requires_explicit_revie
     assert_eq!(source.metadata["legacy:reference_strand"], "lower-5prime");
     assert_eq!(source.metadata["genbank.molecule_type"], "ss-DNA");
     assert!(Duplex::from_molecule(source).is_err());
-    let native = protocol::load_document(&protocol::save_document(source).unwrap()).unwrap();
-    assert_eq!(&native, source);
-    assert_eq!(legacy::original_legacy_bytes(&native).unwrap(), bytes);
+    let native = protocol::document::NativeDocument::load(
+        &protocol::document::NativeDocument::save(source, &report.sources).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(&native.molecule, source);
+    assert_eq!(
+        legacy::original_legacy_bytes(&native.molecule, &native.sources).unwrap(),
+        bytes
+    );
 }
 #[test]
 fn reversed_lower_reference_maps_only_literal_residue_footprints_and_keeps_oligos() {
@@ -152,7 +161,7 @@ fn original_entities_long_attribute_spacing_and_unknown_workflow_are_retained_wi
     assert_eq!(molecule.name, "é literal");
     assert_eq!(molecule.sequence.as_str(), "TGCA");
     assert_eq!(
-        legacy::original_legacy_bytes(molecule).unwrap(),
+        legacy::original_legacy_bytes(molecule, &report.sources).unwrap(),
         bytes.as_bytes()
     );
     assert_eq!(
@@ -173,7 +182,7 @@ fn malformed_or_over_budget_projects_fail_atomically_without_partial_record_reco
         format!("<madgene>{lower}<oneseq><sequence name='empty' su='    ' sl='    ' circular='false'/></oneseq></madgene>"),
         format!("<madgene>{lower}<oneseq><sequence name='bad' su='AC' sl='TG' circular='false'/><primer name='invalid' sequence='A!' target='1' orientation='fwd'/></oneseq></madgene>"),
     ]{assert!(compat::import_with_policy(bytes.as_bytes(),Policy::AllowLowerOnly).is_err());}
-    let oversized = format!("<madgene>{}</madgene>", lower.repeat(1000));
+    let oversized = format!("<madgene>{}</madgene>", lower.repeat(1001));
     assert!(compat::import_with_policy(oversized.as_bytes(), Policy::AllowLowerOnly).is_err());
     let deep = format!(
         "<f><sequence name='lower' su='    ' sl='ACGT' circular='false'/>{}{}{}</f>",

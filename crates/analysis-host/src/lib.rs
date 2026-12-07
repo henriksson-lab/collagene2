@@ -521,6 +521,7 @@ mod tests {
         )
         .unwrap();
         let export = ExportRequest {
+            sources: Default::default(),
             molecule,
             profile: ExportProfile::NativeDocument,
         };

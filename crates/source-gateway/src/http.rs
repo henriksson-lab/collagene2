@@ -331,6 +331,7 @@ mod tests {
         ) -> Result<ImportReport, SourceError> {
             self.calls.fetch_add(1, Ordering::Relaxed);
             Ok(ImportReport {
+                sources: Default::default(),
                 molecules: vec![
                     Molecule::dna("Provider record", "ACGT", Topology::Linear).unwrap(),
                 ],

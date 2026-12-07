@@ -12,6 +12,7 @@ mod oligo_orders;
 mod sequence_export;
 mod sequence_export_protocol;
 mod snapgene;
+mod source_packages;
 mod xdna_export;
 
 mod fasta_evidence;

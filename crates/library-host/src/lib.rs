@@ -4,7 +4,7 @@
 use collagene_core::{documents::workspace, protocol};
 use collagene_lab_library as store;
 use collagene_library_protocol as wire;
-use serde::{de::DeserializeOwned, Serialize};
+use serde::{Serialize, de::DeserializeOwned};
 use std::{collections::BTreeSet, io::Write};
 
 #[derive(Debug, thiserror::Error)]

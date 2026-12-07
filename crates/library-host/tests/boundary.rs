@@ -664,9 +664,11 @@ fn cloning_workflows_are_distinct_shared_documents_with_native_validation_and_re
         }
     };
     let initial = payload(&workflow);
-    assert!(host::document_publication_scope(&access, &initial)
-        .unwrap()
-        .is_none());
+    assert!(
+        host::document_publication_scope(&access, &initial)
+            .unwrap()
+            .is_none()
+    );
     let wire::Success::Imported(document) = success(call(
         &mut db,
         &access,

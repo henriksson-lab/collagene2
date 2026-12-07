@@ -1,5 +1,5 @@
 //! GenBank import/export uses the canonical model-layer INSDC location codec.
-use base64::{engine::general_purpose::STANDARD, Engine as _};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use collagene_model::annotations::insdc::location_text;
 use collagene_model::genbank_edit::{self, CitationProjection, SourceOnlyReason, VerifiedLog};
 use collagene_model::*;

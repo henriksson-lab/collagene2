@@ -1,5 +1,5 @@
 //! One immutable original file per imported package; sequence records carry references only.
-use crate::documents::workspace::{WorkspaceAttachment, MAX_ATTACHMENTS};
+use crate::documents::workspace::{MAX_ATTACHMENTS, WorkspaceAttachment};
 use collagene_model::{Error, Molecule};
 use serde::de::{Error as _, MapAccess, Visitor};
 use std::{collections::BTreeMap, fmt};
